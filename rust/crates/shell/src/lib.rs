@@ -5,8 +5,10 @@ pub mod banners;
 pub mod bar;
 mod cameras;
 pub mod card_order;
+pub mod edit_buttons;
 pub mod collapse;
 pub mod compile;
+pub mod contrast;
 pub mod controls;
 pub mod doc;
 mod extra_cameras;
@@ -63,6 +65,7 @@ pub mod keys;
 pub mod view;
 pub mod view_control;
 pub mod walk;
+pub mod whats_on;
 pub mod window;
 pub mod worker;
 

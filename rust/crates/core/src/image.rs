@@ -8,19 +8,19 @@ use std::cell::RefCell;
 /// A function whose plain row loops are built three times, for AVX2, for SSE4.1 and as they are, and picked by what the processor has.
 #[macro_export]
 macro_rules! avx2_too {
-    ($(#[$doc:meta])* $vis:vis fn $name:ident($($arg:ident: $ty:ty),* $(,)?) $(-> $ret:ty)? $body:block) => {
+    ($(#[$doc:meta])* $vis:vis fn $name:ident $(<const $n:ident: usize>)? ($($arg:ident: $ty:ty),* $(,)?) $(-> $ret:ty)? $body:block) => {
         $(#[$doc])*
-        $vis fn $name($($arg: $ty),*) $(-> $ret)? {
+        $vis fn $name $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? {
             #[inline(always)]
-            fn plain($($arg: $ty),*) $(-> $ret)? $body
+            fn plain $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? $body
             #[cfg(target_arch = "x86_64")]
             #[target_feature(enable = "avx2")]
-            fn wide($($arg: $ty),*) $(-> $ret)? {
+            fn wide $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? {
                 plain($($arg),*)
             }
             #[cfg(target_arch = "x86_64")]
             #[target_feature(enable = "sse4.1")]
-            fn mid($($arg: $ty),*) $(-> $ret)? {
+            fn mid $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? {
                 plain($($arg),*)
             }
             #[cfg(target_arch = "x86_64")]
@@ -161,15 +161,18 @@ pub fn with_spares<R>(held: &mut Vec<Vec<u8>>, work: impl FnOnce() -> R) -> R {
 #[derive(Default)]
 pub struct SparePool {
     held: Vec<Vec<u8>>,
+    /// Whether any work asked for a buffer since `take_asked`.
+    asked: bool,
 }
 
 impl SparePool {
     /// Runs one step's work drawing on this pool (with_spares inside it joins in), keeping at most `cap` bytes of buffers afterwards.
     pub fn scope<R>(&mut self, cap: usize, work: impl FnOnce() -> R) -> R {
-        struct Back<'a>(&'a mut Vec<Vec<u8>>, usize);
+        struct Back<'a>(&'a mut Vec<Vec<u8>>, usize, &'a mut bool);
         impl Drop for Back<'_> {
             fn drop(&mut self) {
                 let Some(mut lent) = SPARES.with_borrow_mut(Option::take) else { return };
+                *self.2 |= lent.asked > 0;
                 lent.held.sort_by_key(|b| std::cmp::Reverse(b.capacity()));
                 let mut total = 0;
                 lent.held.retain(|b| {
@@ -187,8 +190,18 @@ impl SparePool {
             return work();
         }
         SPARES.with_borrow_mut(|s| *s = Some(Lent { held: std::mem::take(&mut self.held), asked: 0, cap: Some(cap) }));
-        let _back = Back(&mut self.held, cap);
+        let _back = Back(&mut self.held, cap, &mut self.asked);
         work()
+    }
+
+    /// Whether any work asked for a buffer since the last call.
+    pub fn take_asked(&mut self) -> bool {
+        std::mem::take(&mut self.asked)
+    }
+
+    /// Lets go of every buffer; whether there were any.
+    pub fn clear(&mut self) -> bool {
+        !std::mem::take(&mut self.held).is_empty()
     }
 
     /// Bytes held between steps.
@@ -682,6 +695,17 @@ pub fn planes_up_to_420(planes: &[Vec<u8>; 3], (sw, sh): (usize, usize), out: &m
     resize_linear_into(&planes[0], sw, sh, 1, y, w, (0, 0, w, h));
     resize_linear_into(&planes[1], sw, sh, 1, u, cw, (0, 0, cw, ch));
     resize_linear_into(&planes[2], sw, sh, 1, v, cw, (0, 0, cw, ch));
+}
+
+/// The frame as a w x h I420 one of nothing but a few soft patches, in which nobody can be recognised; None for an empty one.
+pub fn soft_patches(frame: &Frame, w: u32, h: u32) -> Option<Frame> {
+    // At most sixteen a side, and never as many as the frame has pixels
+    let patches = |side: u32| (side as usize / 16).clamp(1, 16);
+    let small = (patches(frame.width), patches(frame.height));
+    let planes = small_yuv(frame, small.0, small.1)?;
+    let mut out = vec![0; PixelFormat::I420.size(w, h)];
+    planes_up_to_420(&planes, small, &mut out, (w as usize, h as usize));
+    Some(Frame::new(w, h, PixelFormat::I420, out))
 }
 
 /// The frame as grey (what grey_of makes of its R, G, B) shrunk by area to w x h, from the luma plane alone when the frame is YUV.
@@ -1331,6 +1355,19 @@ mod tests {
             assert_ne!(at, libc::MAP_FAILED);
             assert_eq!(libc::mprotect(at.byte_add(page), page, libc::PROT_NONE), 0);
             std::slice::from_raw_parts_mut(at.cast::<u8>().add(page - len), len)
+        }
+    }
+
+    #[test]
+    fn soft_patches_leave_the_colours_and_no_edge_at_any_size_and_format() {
+        for (w, h) in [(1280u32, 720u32), (722, 1281), (3840, 2160), (40, 20), (2, 2)] {
+            let stripes: Vec<u8> = (0..w * h).flat_map(|i| if i % w < w / 2 { [200, 40, 40, 255] } else { [40, 40, 200, 255] }).collect();
+            let rgb = Frame::new(w, h, PixelFormat::Rgba, stripes);
+            let out = soft_patches(&rgb, 640, 360).unwrap();
+            assert_eq!((out.width, out.height, out.format), (640, 360, PixelFormat::I420));
+            let row = &out.data[..640];
+            assert!(row.windows(2).all(|y| y[0].abs_diff(y[1]) < 4), "{w}x{h}");
+            assert!(out.data[..640 * 360].iter().all(|y| *y > 40), "{w}x{h} went dark");
         }
     }
 

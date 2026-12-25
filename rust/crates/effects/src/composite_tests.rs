@@ -260,14 +260,15 @@ fn broken_values_are_fixed_rather_than_dropped() {
     // Python's float("nan") can't be in a JSON settings file: it loads as null, which is what's tested here
     let layout = clean_layout(&json!({"name": format!("<b>x</b>{}", "y".repeat(80)), "background": "red", "tiles": [
         {"source_id": "a", "x": 0.9, "w": 0.5, "h": null, "zoom": 99, "border": -3, "radius": true, "border_colour": "#GGGGGG"},
-        {"source_id": "a"}, {"name": "no id"}, {"source_id": "b"}, {"source_id": "c"}, {"source_id": "d"}, {"source_id": "e"}]})).unwrap();
+        {"source_id": "a"}, {"name": "no id"}, {"source_id": "b"}, {"source_id": "c"}, {"source_id": "d"}, {"source_id": "e"},
+        {"source_id": "f"}, {"source_id": "g"}, {"source_id": "h"}, {"source_id": "i"}, {"source_id": "j"}]})).unwrap();
     let tile = &layout.tiles[0];
     assert!(layout.name.chars().count() == MAX_NAME && !layout.name.contains('<'));
     assert_eq!(layout.background, DEFAULT_BACKGROUND);
     assert_eq!((tile.x, tile.w, tile.h, tile.zoom, tile.border, tile.radius, tile.border_colour.as_str()),
                (0.5, 0.5, 1.0, MAX_ZOOM, 0, 0, "#ffffff"));
-    // one each, at most four
-    assert_eq!(layout.tiles.iter().map(|t| t.source_id.as_str()).collect::<Vec<_>>(), ["a", "b", "c", "d"]);
+    // one each, at most nine
+    assert_eq!(layout.tiles.iter().map(|t| t.source_id.as_str()).collect::<String>(), "abcdefghi");
 }
 
 #[test]
@@ -321,4 +322,24 @@ fn a_tile_is_cut_to_the_shape_of_what_it_shows() {
     // the same stream with its sides cropped is narrower, so its box is
     let cropped = refit(&Tile { crop_l: 0.25, crop_r: 0.25, ..tall }, 16.0 / 9.0, canvas);
     assert!(close(cropped.w * canvas / cropped.h, 16.0 / 9.0 * 0.5), "{cropped:?}");
+}
+
+#[test]
+fn every_starting_layout_fits_nine_cameras_in_the_picture_without_one_over_another() {
+    let streams = |n: usize, aspect: f64| -> Vec<Stream> { (0..n).map(|i| (format!("s{i}"), String::new(), aspect)).collect() };
+    let apart = |a: &Tile, b: &Tile| a.x + a.w <= b.x + 1e-9 || b.x + b.w <= a.x + 1e-9 || a.y + a.h <= b.y + 1e-9 || b.y + b.h <= a.y + 1e-9;
+    for n in 2..=9 {
+        for aspect in [16.0 / 9.0, 4.0 / 3.0, 9.0 / 16.0] {
+            let big = big_and_small(&streams(n, aspect), 16.0 / 9.0);
+            for tiles in [grid(&streams(n, aspect), 16.0 / 9.0), side_by_side(&streams(n, aspect), 16.0 / 9.0), big[1..].to_vec()] {
+                assert!(tiles.iter().all(|t| t.x >= -1e-9 && t.y >= -1e-9 && t.x + t.w <= 1.0 + 1e-9 && t.y + t.h <= 1.0 + 1e-9), "{n} at {aspect}: {tiles:?}");
+                assert!(tiles.iter().enumerate().all(|(i, a)| tiles[i + 1..].iter().all(|b| apart(a, b))), "{n} at {aspect}: {tiles:?}");
+            }
+            assert_eq!(big.len(), n);
+        }
+    }
+    let nine = grid(&streams(9, 16.0 / 9.0), 16.0 / 9.0);
+    assert!(nine.iter().all(|t| approx(t.w, nine[0].w) && t.w > 0.3), "three by three");
+    let five = grid(&streams(5, 16.0 / 9.0), 16.0 / 9.0);
+    assert!(approx(five[3].x + five[4].x + five[4].w, 1.0), "the row of two is in the middle");
 }

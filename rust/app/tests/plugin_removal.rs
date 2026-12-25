@@ -991,7 +991,7 @@ fn automatic_streaming_starts_for_a_camera_app_without_any_one_optional_plugin()
         }));
         let camera = Arc::new(WatchedCamera::default());
         let w = build_on(&dir, left_out, camera.clone());
-        w.state.borrow_mut().selected = Some("test:cam".into()); // as picked in the header
+        w.state.borrow_mut().selected = Some("test:cam".into()); // as picked in the header bar
         let workers: Arc<Mutex<Vec<Arc<rig::FakeWorker>>>> = Arc::default();
         *w.streams.maker.borrow_mut() = Some(rig::worker_maker(workers.clone()));
         w.emit(telescope_core::Event::PhoneReady { phone_id: "test:cam".into(), ready: true });

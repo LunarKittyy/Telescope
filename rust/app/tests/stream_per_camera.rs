@@ -674,7 +674,7 @@ fn cut_out_behind_the_panels(name: &str, place: Place) {
         // the person, then the room beside them
         (picture.data[h / 3 * w + w / 4], picture.data[h / 3 * w + w * 3 / 4])
     };
-    let one_picture = |on: bool| ui(&r, "composite", "card", "switch-toggled-by-hand", vec![json!(on)]);
+    let one_picture = |on: bool| ui(&r, "composite", "editor", if on { "put-on" } else { "take-off" }, vec![]);
     assert_eq!(out(true, false), (200, 200), "Background is off and nothing asks for a cut-out");
     one_picture(true);
     // Before the other camera has sent anything, and with both
@@ -710,7 +710,7 @@ fn normal_cut_out_behind_the_panels(name: &str, place: Place) {
     second(&r);
     let tiles = vec![Tile { cut_out: true, ..Tile::boxed("pixel", "Pixel", 0.0, 0.0, 1.0, 1.0) }, Tile::boxed("oneplus", "OnePlus", 0.9, 0.9, 0.1, 0.1)];
     r.configure("composite", json!({"on": false, "layout": layout_dict(&Layout { background: "#000000".into(), ..Layout::of(tiles) })}));
-    ui(&r, "composite", "card", "switch-toggled-by-hand", vec![json!(true)]);
+    ui(&r, "composite", "editor", "put-on", vec![]);
     let mut pipeline = Pipeline::with_balance(Arc::new(Balance::pinned_to(place)));
     pipeline.set_steps(std::mem::take(&mut *r.worker(0).staged.lock().unwrap()));
     for number in 0..6 {

@@ -98,6 +98,18 @@ pub fn test_h264(values: &[u8], w: u32, h: u32, gop: u32, noisy: bool) -> Option
     }
 }
 
+/// test_h264 without noise, in H.265.
+#[doc(hidden)]
+pub fn test_h265(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>>> {
+    #[cfg(ffmpeg)]
+    return testenc::greys(telescope_core::h264::Standard::H265, values, w, h, gop);
+    #[cfg(not(ffmpeg))]
+    {
+        let _ = (values, w, h, gop);
+        None
+    }
+}
+
 /// Sound at 48 kHz in stereo, for tests in other crates: `count` packets of AAC (or Opus) and the codec's own header. `sample` gives each sample from -1 to 1.
 #[doc(hidden)]
 pub fn test_sound(aac: bool, count: usize, sample: &dyn Fn(usize) -> f64) -> Option<(Vec<Vec<u8>>, Vec<u8>)> {
@@ -182,8 +194,10 @@ fn make_decoder(codec: Codec, options: &DecodeOptions, tap: Arc<dyn PacketTap>, 
     if ffmpeg {
         // Only our own taps hand out steps; someone else's PacketTap can't be fed from here
         let tap = arc_tap(&tap);
+        use telescope_core::h264::Standard;
         match codec {
-            Codec::H264 => return Ok(Box::new(h264::H264::new(options.hardware, tap)?)),
+            Codec::H264 => return Ok(Box::new(h264::H264::new(Standard::H264, options.hardware, tap)?)),
+            Codec::H265 => return Ok(Box::new(h264::H264::new(Standard::H265, options.hardware, tap)?)),
             Codec::Mjpeg => return Ok(Box::new(mjpeg::Mjpeg::new()?)),
             Codec::Vp8 => return Ok(Box::new(vp8::Vp8::new()?)),
             _ => {}
@@ -365,16 +379,17 @@ impl Media for FfmpegMedia {
         read_picture(bytes, ffmpeg_available())
     }
 
-    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         #[cfg(ffmpeg)]
         if ffmpeg_available() {
-            return Ok(Box::new(netfeed::open(stream, open, notes)?));
+            let feed = netfeed::open(stream, open, notes)?;
+            return Ok((feed.codec(), Box::new(feed)));
         }
         let _ = (stream, open, notes);
         Err(NetworkError::Failed(decoder_missing("Network stream", FFMPEG_WHY.get().map(String::as_str))))
     }
 
-    fn open_byte_stream(&self, stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    fn open_byte_stream(&self, stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         #[cfg(ffmpeg)]
         if ffmpeg_available() {
             return netfeed::open_bytes(stream, open, notes);

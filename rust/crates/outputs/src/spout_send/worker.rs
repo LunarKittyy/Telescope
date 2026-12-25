@@ -39,6 +39,19 @@ pub enum State {
     Idle,
 }
 
+/// What a sender goes by.
+pub struct Called {
+    /// What programs remember it by (Backend::open_as).
+    pub key: String,
+    pub name: String,
+}
+
+impl From<String> for Called {
+    fn from(name: String) -> Called {
+        Called { key: name.clone(), name }
+    }
+}
+
 /// Whether a picture may still leave: false once something began hiding after it was made.
 pub type MayGo = Box<dyn Fn() -> bool + Send>;
 
@@ -54,6 +67,8 @@ struct Slot {
     /// The picture, and once it is being retried, when it was first tried (a fresh one has no time, however long the thread took to get to it).
     latest: Mutex<Option<(Offer, Option<Instant>)>>,
     ready: Condvar,
+    /// What the sender is to be called from now on.
+    renamed: Mutex<Option<String>>,
     stop: AtomicBool,
     alive: AtomicBool,
 }
@@ -79,11 +94,16 @@ pub struct Worker {
 
 impl Worker {
     /// `keep`: the sender stays up through a pause in the pictures (the card says idle), instead of going after `idle`.
-    pub fn spawn(name: String, backend: Arc<dyn Backend>, tell: Arc<dyn Fn(State) + Send + Sync>, idle: Duration, retry: Duration, keep: bool) -> Option<Worker> {
-        let slot = Arc::new(Slot { latest: Mutex::new(None), ready: Condvar::new(), stop: AtomicBool::new(false), alive: AtomicBool::new(true) });
-        let held = slot.clone();
-        let thread = std::thread::Builder::new().name("spout-send".into()).spawn(move || run(&name, &*backend, &*tell, &held, idle, retry, keep)).ok()?;
+    pub fn spawn(called: impl Into<Called>, backend: Arc<dyn Backend>, tell: Arc<dyn Fn(State) + Send + Sync>, idle: Duration, retry: Duration, keep: bool) -> Option<Worker> {
+        let slot = Arc::new(Slot { latest: Mutex::new(None), ready: Condvar::new(), renamed: Mutex::default(), stop: AtomicBool::new(false), alive: AtomicBool::new(true) });
+        let (held, called) = (slot.clone(), called.into());
+        let thread = std::thread::Builder::new().name("spout-send".into()).spawn(move || run(called, &*backend, &*tell, &held, idle, retry, keep)).ok()?;
         Some(Worker { slot, thread: Some(thread) })
+    }
+
+    /// The sender is called this from the next picture on, or the next quiet moment.
+    pub fn rename(&self, name: &str) {
+        *self.slot.renamed.lock().unwrap_or_else(|e| e.into_inner()) = Some(name.to_string());
     }
 
     /// Whether the thread still takes pictures (it ends after `idle` without one, or when stopped).
@@ -169,12 +189,20 @@ fn pause(slot: &Slot, time: Duration) {
     let _ = slot.ready.wait_timeout_while(latest, time, |_| !slot.stop.load(Ordering::SeqCst));
 }
 
-fn run(name: &str, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), slot: &Arc<Slot>, idle: Duration, retry: Duration, keep: bool) {
+fn run(mut called: Called, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), slot: &Arc<Slot>, idle: Duration, retry: Duration, keep: bool) {
     let _ending = Ending(slot.clone());
     let mut open: Option<(u32, u32, Box<dyn Sender>)> = None;
     let mut bytes = Vec::new();
     loop {
-        let (offer, retried) = match next(slot, idle) {
+        let came = next(slot, idle);
+        if let Some(name) = slot.renamed.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            if let Some((_, _, sender)) = open.as_mut() {
+                sender.rename(&name);
+            }
+            called.name = name;
+        }
+        let name = &called.name;
+        let (offer, retried) = match came {
             // A picture retried past the idle time counts as no picture, so a stream that stopped doesn't send its last one late
             Next::Picture(_, Some(first_try)) if first_try.elapsed() >= idle => {
                 if keep || !retire(slot) {
@@ -219,7 +247,7 @@ fn run(name: &str, backend: &dyn Backend, tell: &(dyn Fn(State) + Send + Sync), 
             break;
         }
         if open.is_none() {
-            match backend.open(name, size.0, size.1) {
+            match backend.open_as(&called.key, name, size.0, size.1) {
                 Ok(sender) => open = Some((size.0, size.1, sender)),
                 Err(why) => {
                     log::warn!("couldn't start the sender {name}: {why}");

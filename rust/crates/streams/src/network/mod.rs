@@ -1,9 +1,12 @@
 //! One stream source for the standard protocols other camera apps and IP cameras speak: RTSP and HTTP (Telescope pulls from the phone
 //! or camera), SRT and RTMP (the app sends to Telescope, which listens only while this source is in use). FFmpeg does the
 //! reading (telescope-media) and this side holds what people add in Add a source, the texts and the status. What comes over HTTP is
-//! downloaded here (`client`, `http`, `hls`, `playlist`), and MJPEG is read here too (`multipart`).
+//! downloaded here (`client`, `http`, `hls`, `playlist`), and MJPEG is read here too (`multipart`). A camera at an HTTP address may have the
+//! camera API (docs/development/camera-api.md), which says where its video is and gives the Camera card its controls (`camera`, `camera_api`).
 
 mod address;
+mod camera;
+mod camera_api;
 mod client;
 mod connection;
 mod hls;
@@ -15,6 +18,12 @@ mod playlist;
 
 pub use address::{parse_http, parse_port, parse_rtsp};
 
+/// The state the Camera card gets from a camera that answers with this, for pictures of the card.
+pub fn camera_state(answer: &Value) -> Option<Value> {
+    camera_api::Camera::read(answer.to_string().as_bytes()).ok().map(|camera| camera.to_state())
+}
+
+use self::camera::{Control, Trouble};
 use self::client::{Client, HttpError};
 use self::http::Opened;
 use self::naming::Named;
@@ -31,11 +40,12 @@ use telescope_core::event::{Event, KindChoice, KindSource, SourceKindOffer};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{pack_camera_fit, unpack_camera_fit, Codec, FeedStopper, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, VideoFeed};
 use telescope_core::host::Poster;
-use telescope_core::names::tag_for;
+use telescope_core::names::{clean_name, tag_for};
 use telescope_core::plugin::ConfigRejected;
 use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
 use telescope_core::web::Web;
 use telescope_core::{Host, Plugin, PluginInfo};
+use url::Url;
 
 pub const PLUGIN_NAME: &str = "network_stream";
 /// The kind in Add a source; its sources' ids start with "network:".
@@ -51,6 +61,8 @@ const FIRST_PORT: u16 = 1024;
 const P_SOUND: &str = "sound";
 /// Posted once a stream's first connection told what it's called.
 const P_NAMED: &str = "named";
+/// Posted once a camera with the camera API answered: its source's id and address, and what it calls itself.
+const P_MET: &str = "met";
 
 /// A stream's own sound. Whether there's any shows once some arrived.
 static SOUND: Kind = Kind { key: "network://wifi/audio", mic_of: MicOf::Stream, once_heard: true, silent: |_| tr("No sound is coming from the stream") };
@@ -66,6 +78,28 @@ struct Saved {
     /// What it's called while nobody has named it (Connection keeps the names people type).
     #[serde(default, skip_serializing_if = "Named::is_empty")]
     named: Named,
+    /// It answered as a camera with the camera API, so it isn't taken for anything else.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    camera: bool,
+    /// The key it asked for. It only ever goes to `address`.
+    #[serde(default, skip_serializing_if = "Key::is_empty")]
+    key: Key,
+}
+
+/// A camera's key, which no log or error text can show.
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+struct Key(String);
+
+impl Key {
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl std::fmt::Debug for Key {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.is_empty() { "no key" } else { "<key>" })
+    }
 }
 
 impl crate::added::Saved for Saved {
@@ -75,6 +109,10 @@ impl crate::added::Saved for Saved {
 }
 
 impl Saved {
+    fn new(protocol: &str, address: String) -> Saved {
+        Saved { id: crate::new_source_id(KIND), protocol: protocol.into(), address, named: Named::default(), camera: false, key: Key::default() }
+    }
+
     fn stream(&self) -> Result<NetworkStream, String> {
         entered(&self.protocol, &self.address)
     }
@@ -125,7 +163,7 @@ fn entered(protocol: &str, text: &str) -> Result<NetworkStream, String> {
         });
     }
     if protocol == "http" {
-        return parse_http(text).map_err(|_| tr("Enter the camera's address, like http://192.168.1.20:8080/video."));
+        return parse_http(&address::with_scheme(text)).map_err(|_| tr("Enter the camera's address, like http://192.168.1.20:8080/video."));
     }
     let port = parse_port(text).ok().filter(|p| *p >= FIRST_PORT).ok_or_else(|| tr("Enter a port number from 1024 to 65535."))?;
     match protocol {
@@ -167,6 +205,9 @@ impl NetworkStreamPlugin {
 
     fn source(&mut self, saved: &Saved) -> Option<Arc<NetworkSource>> {
         let source = NetworkSource { saved: Mutex::new(Some(saved.clone())), web: self.web.clone(), ..self.source_at(&saved.id, saved.stream().ok()?) };
+        // Its camera's controls outlive a source offered again
+        let control = self.sources.get(&saved.id).map(|there| there.control.clone()).unwrap_or_default();
+        let source = NetworkSource { control, ..source };
         let source = Arc::new(source);
         self.sources.insert(saved.id.clone(), source.clone());
         Some(source)
@@ -188,7 +229,29 @@ impl NetworkStreamPlugin {
             saved.tell_apart(&others);
         }
         let saved = saved.clone();
-        if let Some(source) = self.sources.get(source_id).cloned() {
+        self.tell_source(host, saved, &before);
+    }
+
+    /// A camera with the camera API answered: it's kept as one, with its name and the key it took.
+    fn met(&mut self, host: &mut dyn Host, source_id: &str, address: &str, name: &str) {
+        let (others, Some(source)) = (self.names_but(source_id), self.sources.get(source_id)) else { return };
+        let key = Key(source.control.key());
+        let Some(saved) = self.added.saved.iter_mut().find(|s| s.id == source_id && s.address == address) else { return };
+        let (was, before) = (saved.clone(), saved.name());
+        (saved.camera, saved.key) = (true, key);
+        if !saved.named.settled {
+            saved.named = Named { title: clean_name(name), settled: true, ..Named::default() };
+            saved.tell_apart(&others);
+        }
+        if *saved != was {
+            let saved = saved.clone();
+            self.tell_source(host, saved, &before);
+        }
+    }
+
+    /// What was found out about a stream goes to its source and the settings file. `before` is the name it had.
+    fn tell_source(&mut self, host: &mut dyn Host, saved: Saved, before: &str) {
+        if let Some(source) = self.sources.get(&saved.id).cloned() {
             let renamed = saved.name() != before;
             *source.saved() = Some(saved);
             if renamed {
@@ -246,10 +309,10 @@ impl NetworkStreamPlugin {
             icon: "stream".into(),
             card_hint: tr("Start streaming from the app or camera."),
             choices: vec![
-                choice("rtsp", "RTSP", tr("Start an H.264 stream and enter its address."), tr("RTSP address"), "rtsp://192.168.1.20:8554/stream"),
-                listen("srt", "SRT", tr("Send H.264 as the caller, with no passphrase."), "9000", ""),
+                choice("rtsp", "RTSP", tr("Start an H.264 or H.265 stream and enter its address."), tr("RTSP address"), "rtsp://192.168.1.20:8554/stream"),
+                listen("srt", "SRT", tr("Send H.264 or H.265 as the caller, with no passphrase."), "9000", ""),
                 // Any app path and stream key is taken; a full one suits the apps that want one
-                listen("rtmp", "RTMP", tr("Send H.264 from the app to this computer."), "1935", "/live/telescope"),
+                listen("rtmp", "RTMP", tr("Send H.264 or H.265 from the app to this computer."), "1935", "/live/telescope"),
                 choice("http", "HTTP", tr("Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."), tr("HTTP address"), "http://192.168.1.20:8080/video"),
             ],
             sources,
@@ -276,7 +339,7 @@ impl NetworkStreamPlugin {
             return host.emit(Event::SourceAdded { source_id: there.id.clone() });
         }
         let address = address_of(&stream);
-        let mut saved = Saved { id: crate::new_source_id(KIND), protocol: protocol.into(), address, named: Named::default() };
+        let mut saved = Saved::new(protocol, address);
         saved.tell_apart(&self.names_but(""));
         let Some(source) = self.source(&saved) else { return };
         let source_id = saved.id.clone();
@@ -296,6 +359,8 @@ impl NetworkStreamPlugin {
     fn change_address(&mut self, host: &mut dyn Host, source_id: &str, text: &str) {
         let Some(at) = self.added.saved.iter().position(|s| s.id == source_id) else { return };
         let protocol = self.added.saved[at].protocol.clone();
+        // Before the password is put back, which needs a whole address
+        let text = if protocol == "http" { &address::with_scheme(text) } else { text };
         let typed = if takes_login(&protocol) { address::with_password_back(text, &self.added.saved[at].address) } else { text.to_string() };
         let refuse = |host: &mut dyn Host, text: String| host.emit(Event::SourceRefused { kind: KIND.into(), text });
         let stream = match entered(&protocol, &typed) {
@@ -309,6 +374,10 @@ impl NetworkStreamPlugin {
         if self.added.saved[at].address != address {
             let others = self.names_but(source_id);
             let saved = &mut self.added.saved[at];
+            // The old camera's key isn't the new address's to know
+            if address::api_origin(&saved.address) != address::api_origin(&address) {
+                (saved.camera, saved.key) = (false, Key::default());
+            }
             let moved = saved.stream().ok().and_then(|s| naming::host_of(&s)) != naming::host_of(&stream);
             saved.address = address;
             if moved {
@@ -401,6 +470,10 @@ impl Plugin for NetworkStreamPlugin {
                     self.name_found(host, id, address, &data["named"]);
                 }
             }
+            Event::Posted { owner, token, data } if owner == PLUGIN_NAME && token == P_MET => {
+                let text = |key: &str| data[key].as_str().unwrap_or("");
+                self.met(host, text("id"), text("address"), text("name"));
+            }
             Event::SourceAddressEntered { kind, address, choice } if kind == KIND => self.add(host, choice, address),
             Event::SourceKindStepOpened { kind } if kind == KIND => self.announce(host),
             Event::SourceAddressRequested { source_id } => self.offer_address(host, source_id),
@@ -435,6 +508,8 @@ struct NetworkSource {
     mic: Arc<mic::Mic>,
     poster: Option<Arc<dyn Poster>>,
     canvas: Arc<AtomicU64>,
+    /// The controls of a camera with the camera API.
+    control: Arc<Control>,
 }
 
 /// Hands one connection's sound to the source's mic.
@@ -478,6 +553,8 @@ fn format_name(codec: &str) -> String {
         "mpeg4" => "MPEG-4".into(),
         "ac3" => "AC-3".into(),
         "eac3" => "E-AC-3".into(),
+        // One that is refused for more than its codec already comes in words
+        other if other.contains(' ') => other.into(),
         other => other.to_uppercase(),
     }
 }
@@ -486,7 +563,7 @@ impl NetworkSource {
     fn new(media: Arc<dyn Media>, stream: NetworkStream) -> Self {
         Self {
             id: DEV_SOURCE_ID.into(), saved: Mutex::new(None), web: None, naming: AtomicBool::new(false), media, stream, problem: Mutex::new(String::new()), notes: NetworkNotes::default(), rate: Default::default(),
-            mic: Arc::new(mic::Mic::new(&SOUND)), poster: None, canvas: Arc::default(),
+            mic: Arc::new(mic::Mic::new(&SOUND)), poster: None, canvas: Arc::default(), control: Arc::default(),
         }
     }
 
@@ -514,6 +591,11 @@ impl NetworkSource {
         let _ = std::thread::Builder::new().name("stream-name".into()).spawn(work);
     }
 
+    /// The http(s) address, "" for a stream of another kind.
+    fn http_url(&self) -> &str {
+        if let NetworkStream::Http { url } = &self.stream { url } else { "" }
+    }
+
     /// What to tell the person once an open has failed and Telescope waits to try again.
     fn not_started(&self) -> String {
         match &self.stream {
@@ -524,49 +606,93 @@ impl NetworkSource {
 
     /// Opens an http(s) address, whatever it holds.
     fn open_http(&self, url: &str, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
-        let wanted = unpack_camera_fit(self.canvas.load(Ordering::Relaxed)).unwrap_or(AUTO_SIZE);
-        let opened = Client::new(url).and_then(|(client, url)| {
+        let opened = Client::new(url).map_err(Trouble::Http).and_then(|(client, url)| {
             let stop = client.stopper();
             open.watch(move || stop.stop());
-            let stream = match http::open(&client, &url, wanted)? {
-                Opened::Pictures(feed) => return Ok((Codec::Mjpeg, feed)),
-                Opened::Video(stream) => stream,
-            };
-            match self.media.open_byte_stream(stream, open, &self.notes) {
-                Ok(mut feed) => {
-                    self.listen_to(feed.as_mut());
-                    Ok((Codec::H264, feed))
-                }
-                Err(NetworkError::Stopped) => Err(HttpError::Stopped),
-                Err(NetworkError::Unsupported(codec)) => Err(HttpError::Codec(format_name(&codec))),
-                Err(NetworkError::NoVideo) => Err(HttpError::NoVideo),
-                // A part of the stream the server wouldn't give says more than what FFmpeg made of it
-                Err(NetworkError::Failed(why)) => Err(client.last_error().unwrap_or(HttpError::Unreachable(why))),
-                Err(_) => Err(HttpError::Unreachable("the stream didn't open".into())),
+            let Some(origin) = address::api_origin(self.http_url()) else { return Ok(self.read(&client, &url, open)?) };
+            if url.path() == camera_api::PATH || self.saved().as_ref().is_some_and(|s| s.camera) {
+                return self.open_camera(&client, &origin, open);
+            }
+            match self.read(&client, &url, open) {
+                Ok(opened) => Ok(opened),
+                Err(e @ (HttpError::Stopped | HttpError::Unreachable(_) | HttpError::Certificate)) => Err(e.into()),
+                // Something is there but no video, so it may be a camera's address without a path
+                Err(e) => self.open_camera(&client, &origin, open).map_err(|trouble| if trouble == Trouble::NotACamera { e.into() } else { trouble }),
             }
         });
-        let problem = match &opened {
-            Err(HttpError::Unauthorized) => tr("The camera turned down the user name or password. Check them in the stream address."),
-            Err(HttpError::NotFound) => tr("The camera has nothing at that address. Check the path at the end of it."),
-            Err(HttpError::Codec(codec)) => tr("That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from.").field("codec", codec),
-            Err(HttpError::Unread(format)) => tr("That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one.").field("format", format),
-            Err(HttpError::WebPage) => tr("That address is a web page. Enter the address of the video itself."),
-            Err(HttpError::Recording) => tr("That address is a recording, or a live stream that has ended. Telescope only plays live streams."),
-            Err(HttpError::Encrypted) => tr("Telescope can't read encrypted streams."),
-            Err(HttpError::NoVideo) => tr("That stream has no video."),
-            Err(HttpError::NotVideo(kind)) if kind.is_empty() => tr("That address doesn't send video that Telescope can read."),
-            Err(HttpError::NotVideo(kind)) => tr("That address doesn't send video that Telescope can read ({kind}).").field("kind", kind),
-            Err(HttpError::Status(code)) => tr("The camera answered with an error ({code}).").field("code", code),
-            Err(HttpError::Certificate) => tr("The camera's certificate isn't trusted. Use an http:// address if it has one."),
-            Err(HttpError::Unreachable(_)) => self.not_started(),
-            Err(HttpError::Stopped) | Ok(_) => String::new(),
-        };
-        *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
+        *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = opened.as_ref().map_or_else(|trouble| self.problem_of(trouble), |_| String::new());
         if let Ok((_, feed)) = &opened {
             self.rate.remember(feed.as_ref());
-            self.find_name();
         }
         opened.map_err(|e| format!("Network stream: {e}"))
+    }
+
+    /// What to tell the person about an http(s) address that didn't open.
+    fn problem_of(&self, trouble: &Trouble) -> String {
+        let error = match trouble {
+            Trouble::Http(error) => error,
+            Trouble::TooNew => return tr("This camera needs a newer version of Telescope."),
+            Trouble::Said(text) => return tr("The camera's message: {text}").field("text", text),
+            Trouble::NoVideo => return tr("The camera gives no video address Telescope can use. It has to be on the camera itself."),
+            Trouble::NotACamera | Trouble::Key => return tr("Telescope can't read the camera's answer."),
+        };
+        match error {
+            HttpError::Unauthorized => tr("The camera turned down the user name or password. Check them in the stream address."),
+            HttpError::NotFound => tr("The camera has nothing at that address. Check the path at the end of it."),
+            HttpError::Codec(codec) => tr("That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from.").field("codec", codec),
+            HttpError::Unread(format) => tr("That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one.").field("format", format),
+            HttpError::WebPage => tr("That address is a web page. Enter the address of the video itself."),
+            HttpError::Recording => tr("That address is a recording, or a live stream that has ended. Telescope only plays live streams."),
+            HttpError::Encrypted => tr("Telescope can't read encrypted streams."),
+            HttpError::NoVideo => tr("That stream has no video."),
+            HttpError::NotVideo(kind) if kind.is_empty() => tr("That address doesn't send video that Telescope can read."),
+            HttpError::NotVideo(kind) => tr("That address doesn't send video that Telescope can read ({kind}).").field("kind", kind),
+            HttpError::Status(code) => tr("The camera answered with an error ({code}).").field("code", code),
+            HttpError::Certificate => tr("The camera's certificate isn't trusted. Use an http:// address if it has one."),
+            HttpError::Unreachable(_) => self.not_started(),
+            HttpError::Stopped => String::new(),
+        }
+    }
+
+    /// Reads the video at an address.
+    fn read(&self, client: &Client, url: &Url, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), HttpError> {
+        let wanted = unpack_camera_fit(self.canvas.load(Ordering::Relaxed)).unwrap_or(AUTO_SIZE);
+        let stream = match http::open(client, url, wanted)? {
+            Opened::Pictures(feed) => {
+                self.find_name();
+                return Ok((Codec::Mjpeg, feed));
+            }
+            Opened::Video(stream) => stream,
+        };
+        match self.media.open_byte_stream(stream, open, &self.notes) {
+            Ok((codec, mut feed)) => {
+                self.listen_to(feed.as_mut());
+                self.find_name();
+                Ok((codec, feed))
+            }
+            Err(NetworkError::Stopped) => Err(HttpError::Stopped),
+            Err(NetworkError::Unsupported(codec)) => Err(HttpError::Codec(format_name(&codec))),
+            Err(NetworkError::NoVideo) => Err(HttpError::NoVideo),
+            // A part of the stream the server wouldn't give says more than what FFmpeg made of it
+            Err(NetworkError::Failed(why)) => Err(client.last_error().unwrap_or(HttpError::Unreachable(why))),
+            Err(_) => Err(HttpError::Unreachable("the stream didn't open".into())),
+        }
+    }
+
+    /// The video of the camera with the camera API at `origin`. The connection to its controls lasts as long as the video.
+    fn open_camera(&self, client: &Client, origin: &Url, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), Trouble> {
+        let (saved, poster) = (self.saved().clone(), self.poster.clone());
+        let key = saved.as_ref().map(|s| s.key.0.clone()).unwrap_or_default();
+        let met = Box::new(move |camera: &camera_api::Camera| {
+            if let (Some(saved), Some(poster)) = (&saved, &poster) {
+                poster.post(P_MET, json!({"id": saved.id, "address": saved.address, "name": camera.name}));
+            }
+        });
+        let client = client.for_camera(origin);
+        let (connection, camera) = self.control.connect(&client, origin, key, || open.report_needed(&tr("Enter the camera's key on the Camera card")), met)?;
+        open.report_waiting(&self.waiting_for());
+        let video = camera.video_at(origin).filter(|url| client.reaches(url)).ok_or(Trouble::NoVideo)?;
+        Ok(self.read(&client.holding(connection), &video, open)?)
     }
 
     /// Sends the stream's sound to the source's mic.
@@ -601,6 +727,7 @@ impl StreamSource for NetworkSource {
     }
 
     fn prepare(&self, _interactive: bool) -> bool {
+        self.control.begin();
         true
     }
 
@@ -615,7 +742,7 @@ impl StreamSource for NetworkSource {
         }
         let opened = self.media.open_network_stream(&self.stream, open, &self.notes);
         let problem = match &opened {
-            Err(NetworkError::Unsupported(codec)) => tr("Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings.").field("codec", format_name(codec)),
+            Err(NetworkError::Unsupported(codec)) => tr("Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings.").field("codec", format_name(codec)),
             Err(NetworkError::NoVideo) => tr("That stream has no video."),
             Err(NetworkError::WrongLogin) => tr("The camera turned down the user name or password. Check them in the stream address."),
             Err(NetworkError::PortInUse(port)) => tr("Port {port} is already used by another program. Close it or pick another port.").field("port", port),
@@ -624,11 +751,11 @@ impl StreamSource for NetworkSource {
         };
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
         match opened {
-            Ok(mut feed) => {
+            Ok((codec, mut feed)) => {
                 self.rate.remember(feed.as_ref());
                 self.find_name();
                 self.listen_to(feed.as_mut());
-                Ok((Codec::H264, feed))
+                Ok((codec, feed))
             }
             Err(NetworkError::Stopped) => Err("Network stream: stopped".into()),
             Err(NetworkError::Unsupported(codec)) => Err(format!("Network stream: unsupported video ({codec})")),
@@ -640,7 +767,7 @@ impl StreamSource for NetworkSource {
     }
 
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {
-        None
+        address::api_origin(self.http_url()).map(|_| Box::new(camera::Card(self.control.clone())) as Box<dyn ControlClient>)
     }
 
     fn fps(&self) -> u32 {
@@ -662,6 +789,8 @@ impl StreamSource for NetworkSource {
     }
 }
 
+#[cfg(test)]
+mod camera_tests;
 #[cfg(test)]
 mod client_tests;
 #[cfg(test)]

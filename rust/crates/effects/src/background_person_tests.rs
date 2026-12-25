@@ -129,7 +129,7 @@ fn the_person_is_there_in_the_very_first_frame_and_the_room_is_not() {
 }
 
 /// The portrait as a camera turned by `way` quarter turns sees it, and who is where in it.
-fn turned(way: usize, number: u64) -> (Frame, Vec<u8>) {
+fn turned(way: usize) -> (Frame, Vec<u8>) {
     const SCENE: (usize, usize) = (1280, 720);
     let (w, h) = if way % 2 == 1 { (SCENE.1, SCENE.0) } else { SCENE };
     let (scene, mask) = crate::peek::sample_scene(SCENE.0, SCENE.1);
@@ -145,9 +145,7 @@ fn turned(way: usize, number: u64) -> (Frame, Vec<u8>) {
     let rgb: Vec<u8> = (0..w * h).flat_map(|i| scene.data[from(i) * 3..][..3].to_vec()).collect();
     let mut data = vec![0; PixelFormat::I420.size(w as u32, h as u32)];
     rgb_to_420(&rgb, w, h, &mut data, false);
-    let mut frame = Frame::new(w as u32, h as u32, PixelFormat::I420, data);
-    (frame.number, frame.time_ns) = (number, number * 33_333_333);
-    (frame, (0..w * h).map(|i| mask.data[from(i)]).collect())
+    (Frame::new(w as u32, h as u32, PixelFormat::I420, data), (0..w * h).map(|i| mask.data[from(i)]).collect())
 }
 
 /// How many levels the person and the room are from the camera's picture, on average.
@@ -165,8 +163,9 @@ fn someone_filmed_by_a_turned_phone_is_cut_out_too() {
     for way in 0..4 {
         let config = json!({"mode": "blur", "blur": 10});
         let (mut there, mut here) = (card.then(|| pipeline(config.clone())), cpu_step(config));
+        let (mut frame, mask) = turned(way);
         for number in 0..45 {
-            let (frame, mask) = turned(way, number);
+            (frame.number, frame.time_ns) = (number, number * 33_333_333);
             let mut out = frame.clone();
             here.process(&mut out, &Alone);
             let on_card = there.as_mut().map(|there| there.process(frame.clone(), &Alone));

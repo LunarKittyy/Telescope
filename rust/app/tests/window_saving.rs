@@ -221,6 +221,25 @@ fn the_gear_button_opens_settings_without_a_menu() {
 }
 
 #[test]
+fn the_plugins_button_opens_settings_on_the_plugins_tab_wherever_settings_was() {
+    use slint::ComponentHandle;
+    let r = Rig::new("plugins-button");
+    telescope_shell::settings::forget();
+    // Settings not made yet, then open on another tab, then open on Plugins already
+    for before in [None, Some("general"), Some("plugins")] {
+        if let Some(tab) = before {
+            telescope_shell::settings::open(&r.w, tab);
+        }
+        r.w.ui.invoke("plugins-clicked", &[]).unwrap();
+        r.pump();
+        let settings = telescope_shell::settings::current().unwrap();
+        assert!(settings.ui.window().is_visible());
+        assert_eq!(settings.current_tab(), "plugins", "from {before:?}");
+    }
+    telescope_shell::settings::forget();
+}
+
+#[test]
 fn under_dev_desktop_a_restart_is_left_to_it() {
     let restarts = |name: &str, streaming: bool| {
         let r = Rig::new(name);

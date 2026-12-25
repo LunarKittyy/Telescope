@@ -198,7 +198,9 @@ mod tests {
                 message.extend((data.len() as u16).to_be_bytes());
                 message.extend(data);
             }
-            self.0.send_to(&message, &std::net::SocketAddr::from((Ipv4Addr::new(224, 0, 0, 251), 5353)).into()).unwrap();
+            let group = std::net::SocketAddr::from((Ipv4Addr::new(224, 0, 0, 251), 5353)).into();
+            // Windows calls the network unreachable for a moment now and then
+            until("can't send on the loopback", 20, || self.0.send_to(&message, &group).is_ok());
             // As fast as a big network, and slow enough for a busy computer to hear all of it
             std::thread::sleep(Duration::from_micros(300));
         }

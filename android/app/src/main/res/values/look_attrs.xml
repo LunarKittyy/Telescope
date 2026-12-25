@@ -11,6 +11,8 @@
     <attr name="tsSel" format="color" />
     <attr name="tsPress" format="color" />
     <attr name="tsBubble" format="color" />
+    <attr name="tsMenu" format="color" />
+    <attr name="tsMenuHover" format="color" />
     <attr name="tsLine" format="color" />
     <attr name="tsLineStrong" format="color" />
     <attr name="tsLineHover" format="color" />
@@ -22,12 +24,12 @@
     <attr name="tsWell" format="color" />
     <attr name="tsPopOutline" format="color" />
     <attr name="tsShadow" format="color" />
-    <attr name="tsShadowStrong" format="color" />
     <attr name="tsScrim" format="color" />
     <attr name="tsInk" format="color" />
     <attr name="tsInk2" format="color" />
     <attr name="tsFaint" format="color" />
     <attr name="tsDis" format="color" />
+    <attr name="tsMenuDis" format="color" />
     <attr name="tsHot" format="color" />
     <attr name="tsDim" format="color" />
     <attr name="tsAccent" format="color" />
@@ -59,6 +61,8 @@
     <attr name="tsUpdateInk" format="color" />
     <attr name="tsWarn" format="color" />
     <attr name="tsErr" format="color" />
+    <attr name="tsErrMenu" format="color" />
+    <attr name="tsErrMenuLit" format="color" />
     <attr name="tsHueCamera" format="color" />
     <attr name="tsHueLook" format="color" />
     <attr name="tsHueVision" format="color" />

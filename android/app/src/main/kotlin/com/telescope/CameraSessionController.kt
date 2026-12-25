@@ -49,6 +49,7 @@ data class CameraControlSnapshot(
     val frameShutterNs:    Long? = null,
     val afState:           String? = null,  // CONTROL_AF_STATE and CONTROL_AE_STATE by name, see V1State
     val aeState:           String? = null,
+    val autoBitrate:       Int = 0,  // Auto's whole bitrate while it follows the link; 0 = it doesn't
     val dynamicFps:        Int = 0,  // the rate Dynamic stepped down to for a slow link; 0 = the rate asked for
     val lowLight:          Boolean = false,
     val h264Profile:       String? = null,  // "high", "baseline" or "auto" while H.264 runs
@@ -331,6 +332,7 @@ class CameraSessionController(
             frameShutterNs  = frame?.shutterNs,
             afState         = afState,
             aeState         = aeState,
+            autoBitrate     = if (autoFollows && codec == H264Stream.CODEC_H264) H264Stream.defaultBitrate(streamWidth, streamHeight, minOf(currentPhoneFps, heatCap() ?: currentPhoneFps)) else 0,
             dynamicFps      = frameRate?.cap ?: 0,
             lowLight        = currentLowLight,
             h264Profile     = encoder?.profile?.wire,

@@ -367,6 +367,11 @@ pub trait Link: Send + Sync {
     fn start_route(&self, _source_id: Option<&str>, _format: StreamFormat) -> Result<StreamTarget, String> {
         Err("not in this build".into())
     }
+    /// Checks how a phone can be reached ahead of the start_route that follows, which then takes that answer. Blocking: with several cameras to
+    /// start the window asks for all of them at once, each on a thread, so those that are away are waited for together.
+    fn look_for(&self, _source_id: &str) {}
+    /// Drops what look_for found and no start_route took.
+    fn forget_looks(&self) {}
     /// The phone and the route its stream holds, for ensure_streaming and stop_streaming (session_target).
     fn session_target(&self, _source_id: Option<&str>) -> Option<(PairedPhone, RouteSpec)> {
         None

@@ -1239,6 +1239,7 @@ class CameraStreamService : Service() {
                      else listOf(H264Stream.CODEC_MJPEG),
             codec = snap?.codec ?: H264Stream.CODEC_MJPEG,
             bitrate = snap?.bitrate ?: 0,
+            auto_bitrate = snap?.autoBitrate ?: 0,
             dynamic_fps = snap?.dynamicFps ?: 0,
             low_light = snap?.lowLight ?: false,
             h264_profile = snap?.h264Profile,

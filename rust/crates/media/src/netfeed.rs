@@ -1,4 +1,4 @@
-//! Network streams (RTSP, SRT, RTMP and what the streams crate downloads over HTTP) read through libavformat as H.264 access units in Annex B, with the first sound track that
+//! Network streams (RTSP, SRT, RTMP and what the streams crate downloads over HTTP) read through libavformat as H.264 or H.265 access units in Annex B, with the first sound track that
 //! can be played going to a `SoundSink`. The other tracks are left out. What arrives is untrusted: sizes, probing and waiting all have limits and
 //! `FeedStopper::stop` ends a blocked read from another thread.
 
@@ -14,10 +14,10 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use telescope_core::audio::SoundSink;
+use telescope_core::audio::{SoundSink, WaitingSound, ONE_CLOCK_NS, SOUND_LEAD_NS};
 use telescope_core::frame_rate::{FrameRate, SharedRate};
-use telescope_core::h264::{self, Config, Converter, Refusal};
-use telescope_core::media::{ByteStream, Container, FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, StreamBytes, VideoFeed};
+use telescope_core::h264::{self, Config, Converter, Refusal, Standard};
+use telescope_core::media::{ByteStream, Codec, Container, FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, StreamBytes, VideoFeed};
 use telescope_core::time::monotonic_ns;
 
 mod paced;
@@ -53,15 +53,6 @@ const READ_BUFFER: usize = 32 * 1024;
 const MAX_STREAMS: &str = "16";
 /// A new configuration (RTMP sequence header sent again) is a few hundred bytes; this is far more.
 const MAX_EXTRADATA: usize = 256 * 1024;
-
-/// How far the sound may be ahead of the picture when it's handed on: about what the audio buffer holds it back longer than a picture takes.
-const SOUND_LEAD_NS: i64 = 40_000_000;
-/// Sound this far ahead isn't timed by the same clock (a camera with a wrong one), so it isn't held for its picture.
-const MAX_HOLD_NS: i64 = 1_000_000_000;
-/// The longest sound waits for its picture after it arrived, so a sender whose two clocks drift apart doesn't make it later and later.
-const MAX_SOUND_WAIT_NS: u64 = 300_000_000;
-/// The most sound held for its picture, two seconds of it: a sender whose picture times stand still would fill the memory.
-const MAX_HELD: usize = 2 * 96_000;
 
 /// Sound that comes up to this long after its picture is left alone, since holding pictures adds delay for everyone.
 const LATE_ALLOWED_NS: i64 = 30_000_000;
@@ -171,10 +162,10 @@ impl Broken {
     }
 
     /// Whether the picture that came, with `losses` on the way to it, is one to leave out.
-    fn picture(&mut self, data: &[u8], losses: u32) -> bool {
+    fn picture(&mut self, standard: Standard, data: &[u8], losses: u32) -> bool {
         let (here, next) = (std::mem::take(&mut self.here) || losses > 0, std::mem::take(&mut self.next));
         self.next = here;
-        here || next && !h264::has_first_slice(data)
+        here || next && !standard.has_first_slice(data)
     }
 }
 
@@ -451,6 +442,8 @@ fn target(stream: &NetworkStream, transport: Transport, sound: bool) -> Target {
 struct Read {
     ours: bool,
     corrupt: bool,
+    /// What its track is in by now.
+    codec: ff::AVCodecID,
     size: usize,
     data: Option<Vec<u8>>,
     /// A new configuration that came with it, when it is a size worth reading.
@@ -500,15 +493,10 @@ enum To {
     Line(Arc<paced::Line>, u32),
 }
 
-/// Decoded sound waiting for the picture it was recorded with, since many senders send sound sooner than the encoder gives its picture.
+/// Sound that waits for its picture, and how long pictures wait for sound that comes after them.
 #[derive(Default)]
 struct Waiting {
-    /// By when it was recorded on the stream's clock and when it arrived on ours, in nanoseconds.
-    pcm: VecDeque<(Option<i64>, u64, Vec<u8>)>,
-    /// Bytes in pcm.
-    held: usize,
-    /// The newest picture's time on the same clock.
-    picture: Option<i64>,
+    sound: WaitingSound,
     /// How far behind the newest picture sound came lately, the latest one before each picture.
     late: VecDeque<i64>,
     /// The same since the last picture.
@@ -520,19 +508,18 @@ struct Waiting {
 impl Waiting {
     /// Sound recorded at `time` arrived `now`.
     fn arrived(&mut self, time: Option<i64>, now: u64, pcm: Vec<u8>) {
-        if let (Some(sound), Some(picture)) = (time, self.picture) {
+        if let (Some(sound), Some(picture)) = (time, self.sound.newest_picture()) {
             let late = picture.saturating_sub(sound);
-            if late <= MAX_HOLD_NS {
+            if late <= ONE_CLOCK_NS {
                 self.latest = self.latest.max(late);
             }
         }
-        self.held += pcm.len();
-        self.pcm.push_back((time, now, pcm));
+        self.sound.arrived(time, now, pcm);
     }
 
-    /// A picture arrived: how long it should wait for its sound.
-    fn picture(&mut self, time: Option<i64>) {
-        self.picture = time;
+    /// A picture arrived `now`: how long it should wait for its sound.
+    fn picture(&mut self, time: Option<i64>, now: u64) {
+        self.sound.picture(time, now);
         self.late.push_back(std::mem::take(&mut self.latest));
         if self.late.len() > LATE_WINDOW {
             self.late.pop_front();
@@ -540,26 +527,6 @@ impl Waiting {
         let late = self.late.iter().copied().max().unwrap_or(0);
         let wanted = if late <= LATE_ALLOWED_NS { 0 } else { late.min(MAX_PICTURE_HOLD_NS) };
         self.hold += (wanted - self.hold).clamp(-HOLD_STEP_NS, HOLD_STEP_NS);
-    }
-
-    /// The next sound that needn't wait anymore.
-    fn next(&mut self, now: u64) -> Option<Vec<u8>> {
-        let &(time, arrived, _) = self.pcm.front()?;
-        let ahead = match (time, self.picture) {
-            (Some(sound), Some(picture)) => sound.saturating_sub(picture),
-            _ => 0,
-        };
-        if ahead > SOUND_LEAD_NS && ahead <= MAX_HOLD_NS && self.held <= MAX_HELD && now.saturating_sub(arrived) < MAX_SOUND_WAIT_NS {
-            return None;
-        }
-        let (_, _, pcm) = self.pcm.pop_front()?;
-        self.held -= pcm.len();
-        Some(pcm)
-    }
-
-    fn clear(&mut self) {
-        self.pcm.clear();
-        self.held = 0;
     }
 }
 
@@ -588,7 +555,7 @@ impl Track {
         if !self.sink.wanted() {
             self.decoder = None;
             if let To::Waiting(waiting) = &mut self.to {
-                waiting.clear();
+                waiting.sound.clear();
             }
             return;
         }
@@ -619,14 +586,14 @@ impl Track {
 
     fn picture(&mut self, time: Option<i64>) {
         if let To::Waiting(waiting) = &mut self.to {
-            waiting.picture(time);
+            waiting.picture(time, monotonic_ns());
         }
     }
 
     fn hand_on(&mut self) {
         let To::Waiting(waiting) = &mut self.to else { return };
         let now = monotonic_ns();
-        while let Some(pcm) = waiting.next(now) {
+        while let Some(pcm) = waiting.sound.next(now) {
             self.sink.push(&pcm);
         }
     }
@@ -710,15 +677,15 @@ pub fn open(stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Re
 }
 
 /// Opens video the streams crate downloads.
-pub fn open_bytes(stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+pub fn open_bytes(stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
     let control = Arc::new(Control::default());
     let _ = control.download.set(stream.stop);
     let abort = control.clone();
     open.watch(move || abort.stop());
     let download = |bytes| Box::new(Download { bytes, control: control.beside(), error: None, boxes: None });
     let result = match stream.pace {
-        None => open_piece(Box::new(Download { bytes: stream.video, control: control.clone(), error: None, boxes: None }), notes, STALL_TIME).map(|(feed, _)| Box::new(feed) as Box<dyn VideoFeed>),
-        Some(pace) => paced::Paced::open(download(stream.video), stream.sound.map(download), pace, &control, notes).map(|feed| Box::new(feed) as Box<dyn VideoFeed>),
+        None => open_piece(Box::new(Download { bytes: stream.video, control: control.clone(), error: None, boxes: None }), notes, STALL_TIME).map(|(feed, _)| (feed.codec(), Box::new(feed) as Box<dyn VideoFeed>)),
+        Some(pace) => paced::Paced::open(download(stream.video), stream.sound.map(download), pace, &control, notes).map(|(codec, feed)| (codec, Box::new(feed) as Box<dyn VideoFeed>)),
     };
     result.map_err(|error| if control.stopped() { NetworkError::Stopped } else { error })
 }
@@ -731,6 +698,7 @@ fn demuxer(container: Container) -> &'static str {
         Container::Mp4 => "mov",
         Container::Matroska => "matroska",
         Container::H264 => "h264",
+        Container::H265 => "hevc",
     }
 }
 
@@ -999,7 +967,21 @@ unsafe fn stated_rate(st: *mut ff::AVStream) -> Option<f64> {
     per_second((*(*st).codecpar).framerate).or_else(|| per_second((*st).avg_frame_rate))
 }
 
-/// The first video track, checked: H.264 in 8 bits, a size that is allowed and a configuration that makes sense.
+// Takes the format as C's int, since a newer FFmpeg may have one the bindings' enum lacks
+unsafe extern "C" {
+    #[link_name = "av_pix_fmt_desc_get"]
+    fn pixel_layout(format: c_int) -> *const ff::AVPixFmtDescriptor;
+}
+
+fn standard(id: ff::AVCodecID) -> Option<Standard> {
+    match id {
+        ff::AVCodecID::AV_CODEC_ID_H264 => Some(Standard::H264),
+        ff::AVCodecID::AV_CODEC_ID_HEVC => Some(Standard::H265),
+        _ => None,
+    }
+}
+
+/// The first video track, checked: H.264 or H.265 in 8 bits, a size that is allowed and a configuration that makes sense.
 unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Result<(c_int, Converter), NetworkError> {
     let mut found = None;
     for index in 0..(*ctx).nb_streams as usize {
@@ -1012,11 +994,11 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Res
     let Some((index, par)) = found else {
         return Err(NetworkError::NoVideo);
     };
-    if (*par).codec_id != ff::AVCodecID::AV_CODEC_ID_H264 {
-        return Err(NetworkError::Unsupported(codec_name((*par).codec_id)));
-    }
-    if (*par).bits_per_raw_sample > 8 {
-        return Err(NetworkError::Unsupported(format!("H.264 with {} bits", (*par).bits_per_raw_sample)));
+    let standard = standard((*par).codec_id).ok_or_else(|| NetworkError::Unsupported(codec_name((*par).codec_id)))?;
+    // What probing saw, for streams whose parameter sets only come with the pictures (SRT)
+    let layout = pixel_layout((*par).format);
+    if let Some(layout) = layout.as_ref() {
+        standard.check_colour(layout.comp[0].depth.max(0) as u32, layout.log2_chroma_w == 1 && layout.log2_chroma_h == 1).map_err(|why| refused(notes, &why))?;
     }
     let (width, height) = (u64::try_from((*par).width).unwrap_or(0), u64::try_from((*par).height).unwrap_or(0));
     h264::check_size(width, height).map_err(|why| refused(notes, &why))?;
@@ -1025,19 +1007,25 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Res
     } else {
         std::slice::from_raw_parts((*par).extradata, (*par).extradata_size as usize)
     };
-    let config = Config::from_extradata(extra).map_err(|why| refused(notes, &why))?;
+    let config = Config::from_extradata(standard, extra).map_err(|why| refused(notes, &why))?;
     Ok((index, Converter::new(config)))
 }
 
 /// What a refused picture is reported as; one that is too large is also left on the notes for the card.
 fn refused(notes: &NetworkNotes, why: &Refusal) -> NetworkError {
-    if let Refusal::TooLarge { width, height } = why {
-        notes.too_large(*width, *height);
+    match why {
+        Refusal::TooLarge { width, height } => notes.too_large(*width, *height),
+        Refusal::Unsupported(what) => return NetworkError::Unsupported(what.clone()),
+        Refusal::Bad(_) => {}
     }
     NetworkError::Failed(why.to_string())
 }
 
 impl NetFeed {
+    pub fn codec(&self) -> Codec {
+        self.converter.config().standard().codec()
+    }
+
     /// The picture is broken or the configuration changed: nothing is shown until a keyframe comes, and for a limited time.
     fn lose_sync(&mut self) {
         self.converter.lose_sync();
@@ -1067,15 +1055,16 @@ impl NetFeed {
                     let pkt = &*self.packet;
                     let ours = pkt.stream_index == self.video;
                     let size = pkt.size.max(0) as usize;
+                    let codec = (*(**(*self.input.ctx).streams.add(pkt.stream_index as usize)).codecpar).codec_id;
                     let broken = match &mut self.broken {
-                        Some(broken) if ours => !pkt.data.is_null() && broken.picture(std::slice::from_raw_parts(pkt.data, size), losses()),
+                        Some(broken) if ours => !pkt.data.is_null() && broken.picture(self.converter.config().standard(), std::slice::from_raw_parts(pkt.data, size), losses()),
                         Some(broken) => {
                             broken.sound(pkt.pts, losses());
                             false
                         }
                         None => false,
                     };
-                    let mut read = Read { ours, corrupt: ours && (broken || pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0), size, data: None, extradata: None, extradata_size: 0 };
+                    let mut read = Read { ours, codec, corrupt: ours && (broken || pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0), size, data: None, extradata: None, extradata_size: 0 };
                     if ours {
                         let mut side_size = 0usize;
                         let side = ff::av_packet_get_side_data(self.packet, ff::AVPacketSideDataType::AV_PKT_DATA_NEW_EXTRADATA, &mut side_size);
@@ -1112,16 +1101,20 @@ impl NetFeed {
             if !read.ours {
                 continue;
             }
+            // Opened again, it gets a decoder for what it sends now
+            if standard(read.codec) != Some(self.converter.config().standard()) {
+                return Err(FeedEnd::Error(format!("network stream: the video changed to {}", codec_name(read.codec))));
+            }
             if read.size > MAX_PACKET {
                 self.lose_sync();
                 return Err(FeedEnd::Error(format!("network stream: a packet of {} bytes is too big", read.size)));
             }
             if read.extradata_size > MAX_EXTRADATA {
-                return Err(FeedEnd::Error("network stream: the new H.264 configuration is too big".into()));
+                return Err(FeedEnd::Error("network stream: the new configuration is too big".into()));
             }
             // The sender changed its parameter sets (RTMP's sequence header sent again): what follows is read by the new ones
             if let Some(extra) = read.extradata {
-                let config = Config::from_extradata(&extra).map_err(|why| self.refuse(&why))?;
+                let config = Config::from_extradata(self.converter.config().standard(), &extra).map_err(|why| self.refuse(&why))?;
                 self.converter.set_config(config);
                 self.lose_sync();
             }
@@ -1186,7 +1179,7 @@ impl VideoFeed for NetFeed {
     }
 
     fn is_keyframe(&self, data: &[u8]) -> bool {
-        h264::has_idr(data)
+        self.converter.can_start_at(data)
     }
 
     fn show_at_ns(&mut self) -> Option<u64> {
@@ -1239,57 +1232,11 @@ mod tests {
         assert!(!refuses_transport(ff::AVERROR_INVALIDDATA, false, true));
     }
 
-    /// What is handed on of sound recorded at these ms, with the newest picture at `picture`.
-    fn handed_on(sound: &[Option<i64>], picture: Option<i64>) -> usize {
-        let ns = |ms: &i64| ms * 1_000_000;
-        let mut waiting = Waiting { picture: picture.as_ref().map(ns), ..Waiting::default() };
-        for at in sound {
-            waiting.arrived(at.as_ref().map(ns), 0, vec![0; 2]);
-        }
-        std::iter::from_fn(|| waiting.next(0)).count()
-    }
-
-    #[test]
-    fn sound_waits_for_its_picture_but_not_for_a_clock_that_is_off() {
-        assert_eq!(handed_on(&[Some(0), Some(20), Some(41), Some(60)], Some(0)), 2, "the picture is behind");
-        assert_eq!(handed_on(&[Some(0), Some(20)], Some(500)), 2, "the sound is behind");
-        assert_eq!(handed_on(&[Some(5_000), Some(i64::MAX / 1_000_000)], Some(-5_000)), 2, "the two clocks have nothing to do with each other");
-        assert_eq!(handed_on(&[Some(0), Some(500)], None), 2, "no picture yet");
-        assert_eq!(handed_on(&[None, None], Some(0)), 2, "no times at all");
-    }
-
-    #[test]
-    fn sound_held_for_a_picture_that_never_comes_stays_limited() {
-        let mut waiting = Waiting { picture: Some(0), ..Waiting::default() };
-        for _ in 0..1000 {
-            waiting.arrived(Some(500_000_000), 0, vec![0; 1920]);
-            while waiting.next(0).is_some() {}
-        }
-        assert_eq!(waiting.pcm.iter().map(|(_, _, pcm)| pcm.len()).sum::<usize>(), MAX_HELD);
-    }
-
-    #[test]
-    fn sound_never_gets_later_and_later_when_the_senders_clocks_drift_apart() {
-        for parts_per_million in [100, 1000] {
-            let (mut waiting, mut sent, mut latest) = (Waiting::default(), VecDeque::new(), 0);
-            for n in 0..6 * 3600 * 30 {
-                let now = n * 33_333_333;
-                waiting.picture(Some(now));
-                waiting.arrived(Some(now + now / 1_000_000 * parts_per_million), now as u64, vec![0; 3200]);
-                sent.push_back(now);
-                while waiting.next(now as u64).is_some() {
-                    latest = latest.max(now - sent.pop_front().unwrap());
-                }
-            }
-            assert!((200_000_000..340_000_000).contains(&latest), "{} ms late at {parts_per_million} ppm", latest / 1_000_000);
-        }
-    }
-
     /// The hold in ms after 10 s of pictures, with sound that comes `late` ms after its picture every fifth one.
     fn held(late: i64) -> i64 {
         let mut waiting = Waiting::default();
         for n in 0..300 {
-            waiting.picture(Some(n * 33_000_000));
+            waiting.picture(Some(n * 33_000_000), 0);
             if n % 5 == 0 {
                 waiting.arrived(Some((n * 33 - late) * 1_000_000), 0, Vec::new());
             }
@@ -1357,11 +1304,16 @@ mod tests {
             broken.sound(n * 1024, 0);
         }
         broken.sound(6 * 1024, 1);
-        assert!(!broken.picture(WHOLE, 0), "the sound's own loss");
+        assert!(!broken.picture(Standard::H264, WHOLE, 0), "the sound's own loss");
         broken.sound(7 * 1024, 1);
-        assert!(broken.picture(WHOLE, 0), "sound came between the loss and its picture");
-        assert!(!broken.picture(WHOLE, 0), "the next one is whole");
-        assert!(broken.picture(WHOLE, 1) && broken.picture(CUT, 0) && !broken.picture(CUT, 0), "the next one lost its beginning");
+        assert!(broken.picture(Standard::H264, WHOLE, 0), "sound came between the loss and its picture");
+        assert!(!broken.picture(Standard::H264, WHOLE, 0), "the next one is whole");
+        assert!(broken.picture(Standard::H264, WHOLE, 1) && broken.picture(Standard::H264, CUT, 0) && !broken.picture(Standard::H264, CUT, 0), "the next one lost its beginning");
+        // The bit that says so comes after H.265's longer header
+        const WHOLE_H265: &[u8] = &[0, 0, 0, 1, 2, 1, 0xd0];
+        const CUT_H265: &[u8] = &[0, 0, 0, 1, 2, 1, 0x50];
+        assert!(broken.picture(Standard::H265, WHOLE_H265, 1) && !broken.picture(Standard::H265, WHOLE_H265, 0));
+        assert!(broken.picture(Standard::H265, WHOLE_H265, 1) && broken.picture(Standard::H265, CUT_H265, 0));
     }
 
     #[test]

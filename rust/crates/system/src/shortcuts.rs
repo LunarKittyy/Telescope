@@ -986,9 +986,18 @@ impl ShortcutsPlugin {
     /// The saved shortcuts as a control's right-click lists them: "Ctrl+Alt+M: Mute".
     fn menu_entries(&self) -> Vec<ShortcutEntry> {
         self.bindings.iter().map(|b| ShortcutEntry {
-            id: b.id.clone(), action: b.action.clone(), text: format!("{}: {}", keys::native_keys(&b.keys), self.describe(b)),
-            value: self.choice_of(&b.action).and_then(|name| b.params.get(&name)).and_then(Value::as_str).unwrap_or_default().into(),
+            id: b.id.clone(), action: b.action.clone(), text: format!("{}: {}", keys::native_keys(&b.keys), self.describe(b)), value: self.picks(b),
         }).collect()
+    }
+
+    /// What a shortcut picks: the option it sets, else its first choice. "" for one that picks nothing certain.
+    fn picks(&self, b: &Binding) -> String {
+        let text = |name: &str| b.params.get(name).and_then(Value::as_str);
+        let picked = match text("op") {
+            Some(op) => text("option").filter(|_| op == "set"),
+            None => self.choice_of(&b.action).and_then(|name| b.params.get(&name)).and_then(Value::as_str),
+        };
+        picked.unwrap_or_default().into()
     }
 
     /// The name of an action's first choice.
@@ -1004,13 +1013,16 @@ impl ShortcutsPlugin {
         Some(saved.unwrap_or_else(|| Binding { id: new_binding_id(), keys: String::new(), action: action.into(), params: Map::from_iter([(name, json!(value))]), global: true }))
     }
 
-    /// A right-click menu's item: a new shortcut for an action ("add") or a saved one ("edit"), in Settings' editor.
+    /// A right-click menu's item: a new shortcut for an action, or for one option of it as "id=option" ("add"), or a saved one ("edit"), in
+    /// Settings' editor.
     fn on_menu(&mut self, host: &mut dyn Host, callback: &str, args: &[Value]) {
         self.sync_actions(host);
         let id = args.first().and_then(Value::as_str).unwrap_or_default();
+        let (action, option) = id.split_once('=').map_or((id, None), |(action, option)| (action, Some(option)));
         let binding = match callback {
-            "add" if self.action(id).is_some() => {
-                Some(Binding { id: new_binding_id(), keys: String::new(), action: id.into(), params: Map::new(), global: true })
+            "add" if self.action(action).is_some() => {
+                let params = option.map(|o| [("op".to_string(), json!("set")), ("option".to_string(), json!(o))]).into_iter().flatten().collect();
+                Some(Binding { id: new_binding_id(), keys: String::new(), action: action.into(), params, global: true })
             }
             "edit" => self.bindings.iter().find(|b| b.id == id).cloned(),
             "open-for" => self.for_choice(id, args.get(1).and_then(Value::as_str).unwrap_or_default()),
@@ -2334,6 +2346,10 @@ mod tests {
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "start"}}))["text"], json!("Already streaming"));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"}))["text"], json!("Streaming: stopped"));
         assert_eq!(host.calls.last().unwrap(), "stop_all_streams");
+        (host.streaming, host.starting) = (false, false);
+        host.calls.clear();
+        assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "stop"}}))["text"], json!("Not streaming"));
+        assert_eq!(host.calls, ["stop_all_streams"], "for what only waits to start");
         host.can_turn_off = Some((true, String::new()));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.camera", "params": {"mode": "off"}}))["text"], json!("Phone camera: off"));
         assert!(host.camera_off);

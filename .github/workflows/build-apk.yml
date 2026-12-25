@@ -35,7 +35,7 @@ jobs:
         run: |
           files=$(git diff --name-only HEAD^1 HEAD)
           echo "$files"
-          if echo "$files" | grep -qE '^(android/|docs/state\.json$|rust/crates/ui-kit/ui/theme\.slint$|\.github/workflows/build-apk\.yml$)'; then
+          if echo "$files" | grep -qE '^(android/|docs/(state|lenses|lens-reset)\.json$|rust/crates/ui-kit/ui/theme\.slint$|rust/crates/link/src/aoa/mod\.rs$|\.github/workflows/build-apk\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

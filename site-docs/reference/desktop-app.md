@@ -47,6 +47,11 @@ Preview
   Shows every frame. While the computer falls behind it shows every second one, and only if that isn't enough do the effects get lighter.
   {% </upcoming> %}
 
+{% <upcoming version="5.5.0"> %}
+Active cards
+: The status bar shows which effects are on. Click one to go to its card. The button in front of them, like **3 on**, opens a list with a switch for each. What you switch off there can be switched back on until you close the list. To keep the bar for your pinned stats, right-click the button or an effect and pick **Hide active cards**. **Edit buttons** shows them again.
+{% </upcoming> %}
+
 ## Resetting {#reset}
 
 Most cards and Settings sections have a Reset button{{ <button_icon name="reset" /> }} in their header. It lights up once something differs from the default. Things you made or paired, like notes and layouts, are left alone.
@@ -64,13 +69,21 @@ Corners, text size and density
 : **Sharp**, **Default** or **Round**; **Small**, **Default** or **Large**; **Compact**, **Default** or **Comfortable**.
 
 Higher contrast
-: Brighter text and lines in all four looks.
+: Brighter text and lines in all four looks. Follows the system, or **On** or **Off**.
 
 Motion
 : Follows the system, or **Full**, **Reduced** or **Off**.
 
 Tooltips
 : **Tooltip delay** from instant to 1.5 seconds. **Show the next tooltip sooner** cuts the wait for the one after.
+
+{% <upcoming version="5.5.0"> %}
+Plugins button
+: **Plugins** in the header bar opens the list of cards and features you can add or switch off.
+
+Edit buttons
+: Hides what you don't use in the header bar, preview bar and status bar. Right-click any button there or an empty spot and pick **Edit buttons**, or open **Layout** under **General**{{ <button_icon name="sliders" /> }}. Click a button to hide it and click its ghost to bring it back. **Done** or Escape ends it. You can do this while streaming and shortcuts for hidden buttons still work. The source picker, **Start** and **Settings** can't be hidden. The camera and preview buttons still show while the camera or the preview is off.
+{% </upcoming> %}
 
 {% <fold title="Folding and reordering cards"> %}
 Click a card's title to fold it and again to open it. Section titles inside a card work too. Folds are the same for every phone and shortcuts still work on folded controls. With the keyboard, Tab reaches the titles and Space or Enter folds them.
@@ -117,7 +130,7 @@ Every control in the window works from the keyboard. A screen reader reads its n
 
 To pair a phone without scanning the QR code, use **Telescope app over USB** or a phone found on your network.
 
-The **General**{{ <button_icon name="sliders" /> }} tab has **Higher contrast**, a larger **Text size** and **Motion** to turn animations off. In the phone app, TalkBack reads the preview's buttons and sliders with their values.
+The **General**{{ <button_icon name="sliders" /> }} tab has **Higher contrast**, which comes on with your system's own contrast setting, a larger **Text size** and **Motion** to turn animations off. In the phone app, TalkBack reads the preview's buttons and sliders with their values.
 {% </upcoming> %}
 
 ## Finding settings {#search}

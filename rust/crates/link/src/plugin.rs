@@ -315,6 +315,8 @@ pub struct ConnectionPlugin {
     step_choice: usize,
     statuses: HashMap<String, (String, String, String)>,
     same_phone: Option<SamePhone>,
+    /// Sources to remove once they have stopped streaming.
+    removing: Vec<String>,
     /// What the picker lists, in its order: the added sources, then the hardware, with each one's group.
     picker_ids: Vec<String>,
     picker_names: Vec<String>,
@@ -377,7 +379,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None, only_away: false,
-            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None,
+            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None, removing: Vec::new(),
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -2558,36 +2560,49 @@ impl ConnectionPlugin {
         self.refresh_picker(host);
     }
 
-    /// Remove on a row, once asked: a phone is unpaired, a browser that streamed is forgotten and the Browser camera is taken off the list.
+    /// Remove on a row, once asked. One that streams is stopped first, while its phone can still be told, and goes once it has.
     fn remove_row(&mut self, host: &mut dyn Host, id: &str) {
+        if !host.is_streaming_from(Some(id)) {
+            return self.remove_idle(host, id);
+        }
+        if !self.removing.iter().any(|r| r == id) {
+            self.removing.push(id.to_string());
+        }
+        host.stop_stream(Some(id));
+    }
+
+    /// The sources that were to go and have stopped.
+    fn remove_stopped(&mut self, host: &mut dyn Host) {
+        let (stopped, still): (Vec<String>, Vec<String>) = std::mem::take(&mut self.removing).into_iter().partition(|id| !host.is_streaming_from(Some(id)));
+        self.removing = still;
+        stopped.iter().for_each(|id| self.remove_idle(host, id));
+    }
+
+    /// A phone is unpaired, a browser that streamed is forgotten and the Browser camera is taken off the list.
+    fn remove_idle(&mut self, host: &mut dyn Host, id: &str) {
         if self.remembered.iter().any(|r| r.id == id) {
             self.conn().colour_source(id, "");
             host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else if self.conn().phone(Some(id)).is_some() {
             self.forget_phone(host, id);
-        } else if self.offered(id).is_some() {
-            // Listed for the moment, so removing it picks another source like any added one
-            self.conn().add_source(id);
-            self.remove_added_source(host, id);
-            host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         } else {
-            self.remove_added_source(host, id);
-            if id == BROWSER_SOURCE {
-                host.emit(Event::ForgetSourceRequested { source_id: id.to_string() }); // its link ends with it
+            if self.offered(id).is_some() {
+                self.conn().add_source(id); // Listed for the moment, so removing it picks another source like any added one
             }
+            self.remove_added_source(host, id);
+            // The Browser camera's link ends with it, and its place in the Cameras window empties
+            host.emit(Event::ForgetSourceRequested { source_id: id.to_string() });
         }
         self.refresh_sources(host);
     }
 
     /// A camera that streams on when id goes: picked next, as picking one that doesn't stream would stop the ones that do.
     fn live_next_to(host: &dyn Host, id: &str) -> Option<String> {
-        host.background_streams().into_iter().map(|s| s.source_id).find(|s| s != id)
+        let shown = host.focused_source_id().filter(|s| s != id && host.is_streaming_from(Some(s)));
+        shown.or_else(|| host.background_streams().into_iter().map(|s| s.source_id).find(|s| s != id))
     }
 
     fn remove_added_source(&mut self, host: &mut dyn Host, id: &str) {
-        if host.is_streaming_from(Some(id)) {
-            host.stop_stream(Some(id));
-        }
         let live = Self::live_next_to(host, id);
         let reselect = self.conn().remove_source(id);
         if let Some(next) = reselect.map(|first| live.or(first)) {
@@ -2617,18 +2632,6 @@ impl ConnectionPlugin {
     }
 
     pub fn forget_phone(&mut self, host: &mut dyn Host, pid: &str) {
-        let (selected, streaming) = {
-            let c = self.conn();
-            if c.phone(Some(pid)).is_none() {
-                return;
-            }
-            (c.selected_id.as_deref() == Some(pid), c.streaming)
-        };
-        if selected && streaming {
-            host.stop_stream(None); // while it's still paired, so the stop can reach the phone's camera
-        } else if host.is_streaming_from(Some(pid)) {
-            host.stop_stream(Some(pid));
-        }
         let live = Self::live_next_to(host, pid);
         let Some((phone, reselect)) = self.conn().forget_phone(pid) else { return };
         let reselect = reselect.map(|first| live.or(first));
@@ -2950,7 +2953,7 @@ pub fn card_props(c: &Connection, ctx: &CardCtx) -> Value {
     json!({
         "status-kind": kind, "status-text": text,
         "using-text": route_text(route.as_ref()), "using-shown": route.is_some(),
-        "route-shown": true, "route-row-shown": true, "route-current": route_index(preference),
+        "route-shown": true, "route-row-shown": true, "several-phones": c.phones.len() > 1, "route-current": route_index(preference),
         "note-text": note, "note-kind": note_kind,
         "help-text": if !c.streaming && res.is_some_and(|r| r.status == PhoneStatus::Unreachable && !r.no_network && !r.other_app && !r.other_telescope) { tr("What to try") } else { String::new() },
         "switch-usb-shown": c.switch_usb_visible && c.streaming,
@@ -3165,6 +3168,7 @@ impl Plugin for ConnectionPlugin {
             Event::AddIphoneRequested => self.open_add_system(host, "ios"),
             Event::StreamStartBegan => self.link.presence_hint(),
             Event::ForgetSourceRequested { source_id } => self.forget_picked_source(host, source_id),
+            Event::StreamsChanged { .. } => self.remove_stopped(host),
             // The setup guide's Browser camera link: one removed or hidden comes back the way Add a source adds it
             Event::SelectSource { source_id } if source_id == BROWSER_SOURCE && !self.browser_listed() && self.sources.iter().any(|s| s.id == BROWSER_SOURCE) => {
                 self.add_offered(host, BROWSER_SOURCE);
@@ -4595,15 +4599,24 @@ mod tests {
     }
 
     #[test]
-    fn forgetting_the_phone_being_streamed_stops_it_while_it_can_still_be_reached() {
+    fn removing_a_phone_that_streams_stops_it_first_and_starts_no_other() {
         let mut e = env();
         e.add("id-a", "Pixel");
+        e.add("id-b", "Galaxy");
+        e.plugin.on_event(&mut e.host, &Event::SelectSource { source_id: "id-a".into() });
         e.plugin.on_stream_start(&mut e.host, &StreamInfo { source_id: "id-a".into(), url: "https://10.0.0.5:8080/v1/video.h264".into(), session: 0 });
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let (noted, shared) = (seen.clone(), e.shared.clone());
-        e.host.on_stop = Some(Box::new(move || noted.lock().unwrap().push(shared.conn().session_target(None).0.is_some_and(|p| !p.token.is_empty()))));
-        e.plugin.forget_phone(&mut e.host, "id-a");
-        assert_eq!(seen.lock().unwrap().first(), Some(&true));
+        (e.host.streaming, e.host.focused) = (true, Some("id-a".into()));
+        e.host.calls.clear();
+        e.ui("sources", "remove", vec![json!("id-a")]);
+        assert_eq!((e.ids(), e.called(r#"stop_stream Some("id-a")"#)), (vec!["id-a".to_string(), "id-b".into()], true), "still paired, so the stop reaches it");
+        e.plugin.on_event(&mut e.host, &Event::StreamsChanged { count: 1 });
+        assert_eq!(e.ids().len(), 2, "another stream's news");
+
+        (e.host.streaming, e.host.focused) = (false, None);
+        e.plugin.on_stream_stop(&mut e.host);
+        e.plugin.on_event(&mut e.host, &Event::StreamsChanged { count: 0 });
+        assert_eq!((e.ids(), e.shared.picked_source().as_deref()), (vec!["id-b".to_string()], Some("id-b")));
+        assert!(e.called("forget_device_settings id-a") && !e.called("start_stream"));
     }
 
     #[test]
@@ -4649,6 +4662,17 @@ mod tests {
         assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "cam:1")));
         assert_eq!(e.plugin.conn().selected_id, None);
         assert!(e.plugin.get_config().get("added_sources").is_none());
+    }
+
+    #[test]
+    fn a_webcam_taken_off_the_list_leaves_its_place_in_the_cameras_window() {
+        let mut e = env();
+        e.add("id-a", "A");
+        let webcam = SourceName { id: "webcam:desk".into(), name: "Desk cam".into(), ..Default::default() };
+        e.plugin.on_event(&mut e.host, &Event::StreamSourcesChanged { sources: vec![webcam] });
+        e.plugin.conn().add_source("webcam:desk");
+        e.ui("sources", "remove", vec![json!("webcam:desk")]);
+        assert!(e.host.events.iter().any(|ev| matches!(ev, Event::ForgetSourceRequested { source_id } if source_id == "webcam:desk")));
     }
 
     #[test]

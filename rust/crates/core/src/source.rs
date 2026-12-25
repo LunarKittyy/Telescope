@@ -56,8 +56,9 @@ pub trait ControlClient: Send + Sync {
 pub const MISSING_CONTROLS: &str = "missing_controls";
 
 /// Every control such a state can list as missing. One that lists `lens` is no whole phone's: it has no `cameras` and the like.
-pub const CONTROLS: [&str; 12] = ["lens", "exposure", "brightness", "white_balance", "focus", "stabilization", "anti_flicker", "torch", "low_light",
-                                  "black_level_lock", "noise_reduction", "sharpening"];
+/// `lens_choice` is a camera with a single lens to show, and `iso`, `shutter` and `tint` are parts of the exposure and white balance.
+pub const CONTROLS: [&str; 16] = ["lens", "exposure", "brightness", "white_balance", "focus", "stabilization", "anti_flicker", "torch", "low_light",
+                                  "black_level_lock", "noise_reduction", "sharpening", "lens_choice", "iso", "shutter", "tint"];
 
 /// The key of its `ZoomSteps`, when the camera zooms by itself in steps.
 pub const OWN_ZOOM: &str = "own_zoom";

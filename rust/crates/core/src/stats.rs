@@ -6,6 +6,7 @@
 use crate::balance::{Balance, Place, Why};
 use crate::effort::{Effort, EffortSnapshot};
 use crate::event::Event;
+use crate::load::{AppWork, Load, Meter, PhoneSide, Work};
 use crate::monitor::{Monitor, SystemReading};
 use crate::perf::STAGES;
 use crate::time::monotonic_ns;
@@ -290,6 +291,10 @@ struct Meta {
     target_fps: u32,
     /// The transport the feed says it uses when that isn't what its URL says (UDP that fell back to TCP).
     transport: Option<Transport>,
+    /// What the phone last said about its connection and camera.
+    phone: Option<PhoneSide>,
+    /// It said so since the last reading.
+    phone_fresh: bool,
 }
 
 const STEPS_UNKNOWN: u8 = 0;
@@ -307,6 +312,18 @@ pub struct SourceStats {
     drops: [AtomicU64; 7],
     /// Time spent inside the decoder, with no wait for the feed in it.
     decoder_busy_ns: AtomicU64,
+    /// Time the steps thread spent on pictures from taking one to handing it over, and how many.
+    steps_busy: Timer,
+    /// When the newest picture came in from the feed (0: none yet), how far apart they should be, and the time lost to longer gaps so far.
+    arrived_at_ns: AtomicU64,
+    pace_ns: AtomicU64,
+    paused_ns: AtomicU64,
+    /// The biggest picture's bytes since the last reading.
+    biggest: AtomicU64,
+    /// Whether the decoder is the graphics card's.
+    decoder_on_card: AtomicBool,
+    /// Whether it's the processor's and reads H.265.
+    h265_on_processor: AtomicBool,
     stages: [StageAcc; STAGES.len()],
     /// Meta's target_fps, for the frame path to read without the lock.
     fps: AtomicU32,
@@ -329,12 +346,19 @@ impl SourceStats {
             repeated: AtomicU64::new(0),
             drops: [const { AtomicU64::new(0) }; 7],
             decoder_busy_ns: AtomicU64::new(0),
+            steps_busy: Timer::new(),
+            arrived_at_ns: AtomicU64::new(0),
+            pace_ns: AtomicU64::new(0),
+            paused_ns: AtomicU64::new(0),
+            biggest: AtomicU64::new(0),
+            decoder_on_card: AtomicBool::new(false),
+            h265_on_processor: AtomicBool::new(false),
             stages: std::array::from_fn(|_| StageAcc::default()),
             fps: AtomicU32::new(0),
             steps_on: AtomicU8::new(STEPS_UNKNOWN),
             steps: Timers::new(detailed),
             steps_epoch: AtomicU64::new(0),
-            meta: Mutex::new(Meta { source_id: source_id.into(), slot, url: String::new(), plugin_source: false, target_fps: 0, transport: None }),
+            meta: Mutex::new(Meta { source_id: source_id.into(), slot, url: String::new(), plugin_source: false, target_fps: 0, transport: None, phone: None, phone_fresh: false }),
         }
     }
 
@@ -348,6 +372,33 @@ impl SourceStats {
     pub fn received(&self, frames: u64, bytes: u64) {
         self.received.fetch_add(frames, Ordering::Relaxed);
         self.bytes.fetch_add(bytes, Ordering::Relaxed);
+    }
+
+    /// The steps thread had a picture for this long, everything it does with one included.
+    #[inline]
+    pub fn steps_busy(&self, ns: u64) {
+        self.steps_busy.add(ns);
+    }
+
+    /// A picture began to come in from the feed at now_ns, before anything on this computer had it. The one before it had this many bytes.
+    fn arrived(&self, now_ns: u64, bytes: u64) {
+        self.biggest.fetch_max(bytes, Ordering::Relaxed);
+        let last = self.arrived_at_ns.swap(now_ns, Ordering::Relaxed);
+        if last > 0 {
+            self.paused_ns.fetch_add(self.pause(now_ns.saturating_sub(last)), Ordering::Relaxed);
+        }
+    }
+
+    /// How much of a gap between two pictures is longer than the stream's pace: 0 up to twice the pace, since a picture is often a little early or late.
+    fn pause(&self, gap_ns: u64) -> u64 {
+        let pace = self.pace_ns.load(Ordering::Relaxed);
+        if pace == 0 || gap_ns <= 2 * pace { 0 } else { gap_ns - pace }
+    }
+
+    /// The time lost to pauses up to now_ns, the one going on included.
+    fn paused_until(&self, now_ns: u64) -> u64 {
+        let last = self.arrived_at_ns.load(Ordering::Relaxed);
+        self.paused_ns.load(Ordering::Relaxed) + if last > 0 { self.pause(now_ns.saturating_sub(last)) } else { 0 }
     }
 
     /// The decoder finished this many frames.
@@ -485,11 +536,24 @@ pub fn note_decoded(frames: u64) {
     with_current(|s| s.decoded(frames));
 }
 
+/// Whether this thread's stream is decoded on the graphics card now and whether it's in H.265.
+pub fn note_decoder_place(on_card: bool, h265: bool) {
+    with_current(|s| {
+        s.decoder_on_card.store(on_card, Ordering::Relaxed);
+        s.h265_on_processor.store(h265 && !on_card, Ordering::Relaxed);
+    });
+}
+
 /// The decoder worked this long on this thread's stream, the wait for more to decode left out.
 pub fn note_decoder_busy(ns: u64) {
     with_current(|s| {
         s.decoder_busy_ns.fetch_add(ns, Ordering::Relaxed);
     });
+}
+
+/// A picture began to come in from this thread's stream's feed, after one of this many bytes.
+pub fn note_arrival(bytes: u64) {
+    with_current(|s| s.arrived(monotonic_ns(), bytes));
 }
 
 /// How many new frames this thread's stream has sent to the virtual camera so far, or None on a thread no stream is bound to.
@@ -649,6 +713,9 @@ pub struct SourceSnapshot {
     /// Whether this stream's frame steps that can run either way run on the card, None before it said.
     #[serde(default)]
     pub steps_on_card: Option<bool>,
+    /// Whether the processor decodes it and it's in H.265.
+    #[serde(default)]
+    pub h265_on_processor: bool,
 }
 
 /// A move of the balancer: frame steps that can run either way went to the card or the CPU.
@@ -676,6 +743,9 @@ pub struct BalanceSnapshot {
 pub struct AppSeries {
     pub cpu_percent: Vec<f32>,
     pub memory_mb: Vec<f32>,
+    /// The load's percentage while there is one.
+    #[serde(default)]
+    pub load: Vec<f32>,
 }
 
 /// The app's own cost.
@@ -696,6 +766,9 @@ pub struct AppSnapshot {
     /// The whole computer's load, only while something asked (`Hub::want_system`). Live only: never logged, saved or sent, and left out of a snapshot's JSON, so a script plugin never hears it.
     #[serde(default, skip_serializing)]
     pub system: Option<SystemReading>,
+    /// How close all of it is to not keeping up, None before a stream has run for a few seconds.
+    #[serde(default)]
+    pub load: Option<Load>,
     pub series: AppSeries,
 }
 
@@ -717,8 +790,9 @@ pub struct Snapshot {
 struct Prev {
     ns: u64,
     totals: Counts,
-    dropped: u64,
+    drops: Drops,
     decoder_busy_ns: u64,
+    paused_ns: u64,
 }
 
 struct Entry {
@@ -730,6 +804,7 @@ struct Entry {
 #[derive(Default)]
 struct AppTrack {
     prev: Option<(u64, u64)>,
+    meter: Meter,
     series: AppSeries,
 }
 
@@ -809,6 +884,17 @@ impl Hub {
         stats
     }
 
+    /// The phone behind a stream answered with its state.
+    pub fn note_phone(&self, source_id: &str, state: &serde_json::Value) {
+        for e in self.sources.lock().unwrap_or_else(|p| p.into_inner()).iter() {
+            let mut meta = e.stats.meta.lock().unwrap_or_else(|p| p.into_inner());
+            if meta.source_id == source_id {
+                meta.phone = Some(PhoneSide::from_state(state));
+                meta.phone_fresh = true;
+            }
+        }
+    }
+
     pub fn unregister(&self, stats: &Arc<SourceStats>) {
         self.sources.lock().unwrap_or_else(|p| p.into_inner()).retain(|e| !Arc::ptr_eq(&e.stats, stats));
     }
@@ -879,9 +965,9 @@ impl Hub {
     /// A snapshot as of now_ns on the monotonic clock, with the process's CPU time so far in ns and its memory in bytes (None: not known).
     pub fn snapshot_at(&self, now_ns: u64, cpu_ns: Option<u64>, rss_bytes: Option<u64>) -> Snapshot {
         let detailed = self.detailed();
-        let sources = {
+        let (sources, works) = {
             let mut entries = self.sources.lock().unwrap_or_else(|p| p.into_inner());
-            entries.iter_mut().map(|e| sample(e, now_ns)).collect::<Vec<_>>()
+            entries.iter_mut().map(|e| sample(e, now_ns)).unzip::<_, _, Vec<_>, Vec<_>>()
         };
         if sources.iter().any(SourceSnapshot::decoder_is_full) {
             self.effort.note_full_decoder();
@@ -898,6 +984,13 @@ impl Hub {
         if let Some(m) = memory_mb {
             keep(&mut app.series.memory_mb, m);
         }
+        let processor = cpu_percent.map(|c| c / 100.0 / cores() as f32);
+        let memory_available_mb = memory_mb.filter(|_| !works.is_empty()).and_then(|_| crate::monitor::memory_available_mb()).map(|mb| mb as f32);
+        let load = app.meter.next(&works, AppWork { processor, memory_mb, memory_available_mb });
+        match &load {
+            Some(load) => keep(&mut app.series.load, load.percent as f32),
+            None => app.series.load.clear(),
+        }
         let series = app.series.clone();
         drop(app);
         let system = {
@@ -909,7 +1002,7 @@ impl Hub {
             at_ms: now_ns / 1_000_000,
             detailed,
             sources,
-            app: AppSnapshot { cpu_percent, memory_mb, balance: self.balance_snapshot(now_ns), effort: self.effort.snapshot(), hooks: self.hooks.take_all(), models: take_models(), system, series },
+            app: AppSnapshot { cpu_percent, memory_mb, balance: self.balance_snapshot(now_ns), effort: self.effort.snapshot(), hooks: self.hooks.take_all(), models: take_models(), system, load, series },
         }
     }
 
@@ -975,7 +1068,13 @@ fn take_models() -> Vec<NamedTiming> {
     MODEL_NAMES.iter().zip(models()).map(|(name, t)| NamedTiming { name: (*name).into(), timing: t.take() }).filter(|t| t.timing.count > 0).collect()
 }
 
-fn sample(e: &mut Entry, now_ns: u64) -> SourceSnapshot {
+/// How many cores this process may use, a limit on it included.
+fn cores() -> usize {
+    static CORES: LazyLock<usize> = LazyLock::new(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
+    *CORES
+}
+
+fn sample(e: &mut Entry, now_ns: u64) -> (SourceSnapshot, Work) {
     let totals = e.stats.totals();
     let drops = e.stats.drops();
     let dt = (now_ns.saturating_sub(e.prev.ns)).max(1) as f64 / SECOND as f64;
@@ -985,14 +1084,21 @@ fn sample(e: &mut Entry, now_ns: u64) -> SourceSnapshot {
         decoded_fps: per_second(totals.decoded, e.prev.totals.decoded),
         delivered_fps: per_second(totals.delivered, e.prev.totals.delivered),
         repeated_fps: per_second(totals.repeated, e.prev.totals.repeated),
-        dropped_fps: per_second(drops.total(), e.prev.dropped),
+        dropped_fps: per_second(drops.total(), e.prev.drops.total()),
         mbps: (totals.bytes.saturating_sub(e.prev.totals.bytes) as f64 * 8.0 / dt / 1e6) as f32,
     };
     let decoder_busy_ns = e.stats.decoder_busy_ns.load(Ordering::Relaxed);
     // Noted as each picture is done, so a slow one can put more than a second into one reading
     let decoder_busy = (per_second(decoder_busy_ns, e.prev.decoder_busy_ns) / SECOND as f32).min(1.0);
-    e.prev = Prev { ns: now_ns, totals, dropped: drops.total(), decoder_busy_ns };
+    let paused_ns = e.stats.paused_until(now_ns);
+    let paused = paused_ns.saturating_sub(e.prev.paused_ns) as f32 / 1e9 / dt as f32;
+    let missing = drops.since(&e.prev.drops);
+    e.prev = Prev { ns: now_ns, totals, drops, decoder_busy_ns, paused_ns };
     let stages: Vec<NamedTiming> = STAGES.iter().zip(&e.stats.stages).map(|(name, acc)| NamedTiming { name: (*name).into(), timing: acc.0.take() }).collect();
+    let spent = |name: &str| stages.iter().find(|s| s.name == name).map_or(0.0, |s| s.timing.mean_ms * s.timing.count as f32);
+    let steps = e.stats.steps_busy.take();
+    let steps_ms = steps.mean_ms * steps.count as f32;
+    let card_ms: f32 = ["upload", "submit", "gpu_wait", "readback"].iter().map(|name| spent(name)).sum();
     let slowest = |name: &str| stages.iter().find(|s| s.name == name).map_or(0.0, |s| s.timing.max_ms);
     let (decode, step, camera) = (slowest("decode"), slowest("pipeline"), slowest("camera"));
     let s = &mut e.series;
@@ -1011,12 +1117,36 @@ fn sample(e: &mut Entry, now_ns: u64) -> SourceSnapshot {
         s.drop_totals.remove(0);
     }
     s.drop_totals.push(drops);
-    let meta = e.stats.meta.lock().unwrap_or_else(|p| p.into_inner());
+    let mut meta = e.stats.meta.lock().unwrap_or_else(|p| p.into_inner());
     let link = LinkInfo::of_url(&meta.url, meta.plugin_source);
-    SourceSnapshot {
+    let link = LinkInfo { transport: meta.transport.unwrap_or(link.transport), ..link };
+    let target_fps = meta.target_fps as f32;
+    // What each thread would need to make every picture: its time for one, that often
+    let wanted = target_fps.max(rates.received_fps);
+    let need = |ms: f32, pictures: f32| if pictures > 0.0 { ms / 1000.0 / pictures * wanted } else { 0.0 };
+    let work = Work {
+        source_id: meta.source_id.clone(),
+        seconds: now_ns.saturating_sub(e.stats.started_ns) / SECOND,
+        target_fps,
+        arrived_fps: rates.received_fps,
+        mbps: rates.mbps,
+        biggest_mbit: e.stats.biggest.swap(0, Ordering::Relaxed) as f32 * 8.0 / 1e6,
+        decoder: need(decoder_busy * 1000.0, rates.decoded_fps),
+        decoder_on_card: e.stats.decoder_on_card.load(Ordering::Relaxed),
+        steps: need(steps_ms, steps.count as f32),
+        camera: spent("camera") / 1000.0 / dt as f32,
+        on_card: (card_ms / (steps_ms + spent("camera")).max(0.001)).min(1.0),
+        shed_fps: (missing.paced + missing.step_failed) as f32 / dt as f32,
+        lost_fps: (missing.lost_on_link + missing.waiting_for_keyframe) as f32 / dt as f32,
+        paused,
+        network: link.route == Route::Network,
+        phone: meta.phone.clone(),
+        phone_fresh: std::mem::take(&mut meta.phone_fresh),
+    };
+    let snapshot = SourceSnapshot {
         source_id: meta.source_id.clone(),
         slot: meta.slot,
-        link: LinkInfo { transport: meta.transport.unwrap_or(link.transport), ..link },
+        link,
         target_fps: meta.target_fps,
         seconds: now_ns.saturating_sub(e.stats.started_ns) / SECOND,
         totals,
@@ -1025,12 +1155,17 @@ fn sample(e: &mut Entry, now_ns: u64) -> SourceSnapshot {
         stages: stages.into_iter().filter(|s| s.timing.count > 0).collect(),
         plugins: e.stats.steps.take_all(),
         series: e.series.clone(),
+        h265_on_processor: e.stats.h265_on_processor.load(Ordering::Relaxed),
         steps_on_card: match e.stats.steps_on.load(Ordering::Relaxed) {
             STEPS_ON_CARD => Some(true),
             STEPS_ON_CPU => Some(false),
             _ => None,
         },
-    }
+    };
+    // Overdue is counted against how fast the pictures really come, so a camera that slowed down in the dark isn't late
+    let made = if target_fps > 0.0 { target_fps.min(rates.received_fps.max(1.0)) } else { 0.0 };
+    e.stats.pace_ns.store(if made > 0.0 { (1e9 / made) as u64 } else { 0 }, Ordering::Relaxed);
+    (snapshot, work)
 }
 
 // ── The app's own cost ───────────────────────────────────────────────────────

@@ -1,0 +1,260 @@
+// Edit buttons: what can be hidden from the window's bars. A button of a bar sits in a ButtonSlot (or, where it places itself, holds an EditSpot)
+// that says its id, its name and why it has to stay if it does. The eye, the ghost, the right-click entry, saving and the way back come with it.
+
+import { Theme } from "../theme.slint";
+import { Shortcuts } from "shortcut-menu.slint";
+import { TopBar } from "top-bar.slint";
+import { Unfold, Fade } from "motion.slint";
+import { Icons } from "../icons.slint";
+import { Icon, FocusRing, KeyFocus } from "basics.slint";
+import { Tip } from "tip.slint";
+
+export global ButtonEdit {
+    // Edit buttons is on: hidden parts are back as ghosts and say where they are, and the window's overlay lies over them
+    in property <bool> on;
+    // Goes up when something is hidden or shown, so is-hidden is asked again
+    in property <int> version;
+    pure callback is-hidden(string, int) -> bool;
+    callback open();
+    // A part is there: its id and its name, which the search in Settings finds
+    callback known(string, string);
+    // Where a part is while Edit buttons is on: its id, name, whether it can be hidden, what the tooltip says and its place in the window. No width:
+    // it has gone. Without a name it is a bar
+    callback placed(string, string, bool, string, string, length, length, length, length);
+}
+
+// Kind "helper". Covers its parent, which is a part of a bar: its right-click menu, and where it is while Edit buttons is on.
+export component EditSpot inherits ContextMenuArea {
+    out property <string> control-kind: "helper";
+    in property <string> part;
+    in property <string> name;
+    // Why it can't be hidden, blank for what can
+    in property <string> stays;
+    // It comes up by itself when it matters and goes again, so there is nothing to hide: only the right-click entry
+    in property <bool> comes-up;
+    // When it shows although it's hidden
+    in property <string> returns;
+    // Its name is written on it
+    in property <bool> worded;
+    // The action a key can stand in for, which the menu offers a shortcut for
+    in property <string> shortcut;
+    // What its menu had before, if anything: one entry of its own
+    in property <string> entry;
+    in property <bool> entry-usable: true;
+    callback entry-picked;
+    in property <bool> there: true;
+    out property <bool> hidden: stays == "" && !comes-up && ButtonEdit.is-hidden(part, ButtonEdit.version);
+    property <string> detail: stays != "" ? stays : returns;
+    property <string> tip: worded && detail == "" ? "" : name;
+    property <string> place: ButtonEdit.on && there && !comes-up && self.width > 0 ? "\{self.absolute-position.x / 1px} \{self.absolute-position.y / 1px} \{self.width / 1px} \{self.height / 1px} \{detail} \{tip} \{name}" : "";
+    // The window answers only once it's made, and then says a new version
+    property <int> version: ButtonEdit.version;
+    init => { if (!comes-up) { ButtonEdit.known(part, name); } }
+    changed version => { if (!comes-up) { ButtonEdit.known(part, name); } }
+    changed place => { ButtonEdit.placed(part, name, stays == "", tip, detail, self.absolute-position.x, self.absolute-position.y, place == "" ? 0px : self.width, self.height); }
+    x: 0;
+    y: 0;
+    width: 100%;
+    height: 100%;
+    Menu {
+        if root.entry != "": MenuItem {
+            title: root.entry;
+            enabled: root.entry-usable;
+            activated => { root.entry-picked(); }
+        }
+        if Shortcuts.available && root.shortcut != "": MenuItem {
+            title: @tr("Add keyboard shortcut…");
+            activated => { Shortcuts.add(root.shortcut); }
+        }
+        for entry in Shortcuts.bindings-for(root.shortcut, Shortcuts.version): MenuItem {
+            title: entry.text;
+            activated => { Shortcuts.edit(entry.id); }
+        }
+        if Shortcuts.available && root.shortcut != "": MenuSeparator { }
+        MenuItem {
+            title: @tr("Edit buttons");
+            activated => { ButtonEdit.open(); }
+        }
+    }
+}
+
+// Kind "helper". A bar's empty room: a right-click on it opens Edit buttons, which draws its frame round it. Goes before what is in the bar.
+export component EditRoom inherits ContextMenuArea {
+    out property <string> control-kind: "helper";
+    in property <string> bar;
+    property <string> place: ButtonEdit.on && self.height > 0 ? "\{self.absolute-position.x / 1px} \{self.absolute-position.y / 1px} \{self.width / 1px} \{self.height / 1px}" : "";
+    changed place => { ButtonEdit.placed(bar, "", false, "", "", self.absolute-position.x, self.absolute-position.y, place == "" ? 0px : self.width, self.height); }
+    x: 0;
+    y: 0;
+    width: 100%;
+    height: 100%;
+    Menu {
+        MenuItem {
+            title: @tr("Edit buttons");
+            activated => { ButtonEdit.open(); }
+        }
+    }
+}
+
+// Kind "helper". A part of a bar in the bar's layout. It brings the gap to its neighbour along (the layout has no spacing), so a hidden part
+// leaves nothing behind, and it closes up and opens in one move the eye can follow.
+export component ButtonSlot inherits Rectangle {
+    out property <string> control-kind: "helper";
+    in property <string> part;
+    in property <string> name;
+    in property <string> stays;
+    in property <bool> comes-up;
+    in property <bool> worded;
+    in property <string> shortcut;
+    // Its plugin stopped
+    in property <bool> gone;
+    // It has something people have to see now (an AI at work, the camera off), so it is there even when it is hidden, and `returns` says when
+    in property <bool> speaks;
+    in property <string> returns;
+    in property <length> before;
+    in property <length> after;
+    // How much narrower than it is now the part can still get, for `bar-hidden`
+    in property <length> folds;
+    // The gaps in a header bar that is short of room, and in one where every button is its icon
+    pure function short(gap: length) -> length { min(gap, Theme.u(4)) }
+    pure function tight(gap: length) -> length { min(gap, Theme.u(2)) }
+    pure function now(gap: length) -> length { TopBar.icons ? tight(gap) : TopBar.short ? short(gap) : gap }
+    property <length> gap-before: now(before);
+    property <length> gap-after: now(after);
+    property <bool> there: inner.preferred-width > 0px && !gone;
+    // It takes room: it isn't hidden, or it speaks, or Edit buttons shows its ghost
+    out property <bool> kept: there && (!spot.hidden || speaks || ButtonEdit.on);
+    // For the window's sums: how much of its room it takes, and what closing the gaps gains, in the two steps
+    out property <float> counts: there ? room.value : 0;
+    out property <length> bar-squeeze: counts * (before - short(before) + after - short(after));
+    out property <length> bar-tighten: counts * (short(before) - tight(before) + short(after) - tight(after));
+    // What it takes at the least while it is hidden, so that the window is never narrower than its bar with everything shown
+    out property <length> bar-hidden: there ? (1 - room.value) * (inner.min-width - folds + tight(before) + tight(after)) : 0px;
+    room := Unfold { open: root.kept; snap: !root.there; }
+    ghost := Fade { shown: !(ButtonEdit.on && spot.hidden && !root.speaks); }
+    min-width: room.value * (inner.min-width + gap-before + gap-after);
+    preferred-width: room.value * (inner.preferred-width + gap-before + gap-after);
+    max-width: room.value * (inner.max-width + gap-before + gap-after);
+    height: inner.preferred-height;
+    horizontal-stretch: 0;
+    accessible-role: none;
+    clip: room.value < 1;
+    visible: room.value > 0;
+    face := Rectangle {
+        x: root.gap-before;
+        width: max(0px, root.width - root.gap-before - root.gap-after);
+        opacity: room.value * (0.45 + 0.55 * ghost.value);
+        inner := HorizontalLayout { @children }
+    }
+    spot := EditSpot {
+        x: face.x;
+        width: face.width;
+        part: root.part;
+        name: root.name;
+        stays: root.stays;
+        comes-up: root.comes-up;
+        returns: root.returns;
+        worded: root.worded;
+        shortcut: root.shortcut;
+        there: root.kept;
+    }
+}
+
+// A part of a bar, as the overlay gets it from the window.
+export struct EditPart {
+    id: string,
+    // Blank for a bar, which is only framed
+    name: string,
+    can: bool,
+    // What the tooltip says, blank where the name is written on the button and there is nothing to add
+    tip: string,
+    detail: string,
+    hidden: bool,
+    x: length,
+    y: length,
+    w: length,
+    h: length,
+}
+
+// Kind "toggle". One part in the overlay of Edit buttons: a click anywhere on it hides or shows it, and the eye at its corner says which. One that has to stay has no eye and says why in its tooltip.
+export component PartCover inherits Rectangle {
+    out property <string> control-kind: "toggle";
+    in property <EditPart> part;
+    callback toggled;
+    // A pin is dragged to its place in the status bar: "started", "moved" with the middle of where it's held, and "ended"
+    callback dragged(string, length);
+    callback nudged(bool);
+    property <bool> drags: part.id.starts-with("pin.");
+    property <bool> can: part.can;
+    // The pointer is on it, or on the part of its eye that sticks out
+    property <bool> on-eye;
+    property <bool> over: touch.has-hover || on-eye;
+    border-radius: Theme.r-ctl;
+    background: root.over && can ? Theme.accent.with-alpha(0.22) : transparent;
+    accessible-role: AccessibleRole.switch;
+    accessible-label: part.name;
+    accessible-description: drags && can ? @tr("Left and right arrows move it.") : part.detail;
+    accessible-enabled: can;
+    accessible-checkable: true;
+    accessible-checked: !part.hidden;
+    accessible-action-default => { root.toggle(); }
+    forward-focus: focus;
+    function toggle() { if (can) { root.toggled(); } }
+    focus := FocusScope {
+        enabled: root.can || root.drags;
+        key-pressed(e) => {
+            if ((e.text == " " || e.text == "\n") && !e.repeat) { root.toggle(); return accept; }
+            if (drags && (e.text == Key.LeftArrow || e.text == Key.RightArrow)) { root.nudged(e.text == Key.RightArrow); return accept; }
+            reject
+        }
+    }
+    touch := TouchArea {
+        property <length> from;
+        property <bool> dragging;
+        // The click that ends a drag hides nothing
+        property <bool> dragged;
+        mouse-cursor: root.can || root.drags ? pointer : not-allowed;
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                from = self.absolute-position.x + self.mouse-x;
+                dragged = false;
+            } else if ((e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) && dragging) {
+                dragging = false;
+                root.dragged("ended", 0px);
+            }
+        }
+        moved => {
+            let at = self.absolute-position.x + self.mouse-x;
+            if (self.pressed && root.drags && !dragging && abs(at - from) > Theme.u(2)) {
+                dragging = true;
+                dragged = true;
+                root.dragged("started", at);
+            }
+            if (dragging) { root.dragged("moved", at); }
+        }
+        clicked => { if (!dragged) { root.toggle(); } }
+    }
+    // Over the corner of a button and over the end of a pin's value, above the text and icons in the middle
+    if can: Rectangle {
+        x: root.width - self.width + (drags ? -Theme.u(2) : Theme.u(2));
+        y: root.height / 2 - Theme.u(4.5) - self.height;
+        width: Theme.u(9);
+        height: Theme.u(8);
+        border-radius: Theme.r-handle;
+        background: part.hidden ? Theme.press : Theme.accent;
+        Icon { source: part.hidden ? Icons.eye-off : Icons.eye; tint: part.hidden ? Theme.ink : Theme.card; width: Theme.u(6.5); height: Theme.u(6.5); }
+        TouchArea {
+            mouse-cursor: pointer;
+            changed has-hover => { root.on-eye = self.has-hover; }
+            clicked => { root.toggle(); }
+        }
+    }
+    FocusRing { shown: focus.has-focus && KeyFocus.keyboard; radius: Theme.r-ctl; width: parent.width + 4 * Theme.stroke; height: parent.height + 4 * Theme.stroke; }
+    Tip { says: part.tip; detail: part.detail; hover: root.over; focused: focus.has-focus && KeyFocus.keyboard; }
+}
+
+// Kind "helper". The tint on a bar whose buttons can be hidden now.
+export component BarFrame inherits Rectangle {
+    out property <string> control-kind: "helper";
+    background: Theme.accent.with-alpha(0.14);
+}
