@@ -1102,6 +1102,14 @@ mod tests {
     }
 
     impl FakePhone {
+        /// The cable is out: the app's end is gone too, and the computer's reads end at once.
+        fn unplug(&self) {
+            self.kill_app();
+            for speaker in self.speakers.lock().unwrap().iter() {
+                let _ = speaker.send(Vec::new());
+            }
+        }
+
         /// The person taps "Use USB for files" on the phone.
         fn release(&self) {
             for speaker in self.speakers.lock().unwrap().iter() {
@@ -1213,11 +1221,11 @@ mod tests {
     }
 
     fn wait_for(what: &str, ok: impl Fn() -> bool) {
-        for _ in 0..200 {
+        for _ in 0..2000 {
             if ok() {
                 return;
             }
-            std::thread::sleep(Duration::from_millis(25));
+            std::thread::sleep(Duration::from_millis(3));
         }
         panic!("never happened: {what}");
     }
@@ -1264,9 +1272,6 @@ mod tests {
         *phone.place.lock().unwrap() = "gone";
         wait_for("gone", || !aoa.linked("s"));
         aoa.reachable(&[]);
-        // Long enough to be told from a phone changing its USB mode
-        std::thread::sleep(Duration::from_millis(2100));
-        aoa.reachable(&[]);
         *phone.place.lock().unwrap() = "normal";
         phone.seat.fetch_add(1, Ordering::SeqCst);
         phone.app_attached.store(true, Ordering::SeqCst);
@@ -1278,7 +1283,7 @@ mod tests {
         let (aoa, phone) = rig("normal", true);
         aoa.remember(["s".to_string()]);
         aoa.reachable(&[("s".into(), "device".into())]);
-        settle();
+        settle(&aoa);
         assert_eq!(phone.switches.load(Ordering::SeqCst), 0);
         aoa.reachable(&[("s".into(), "unauthorized".into())]);
         wait_for("linked", || aoa.linked("s"));
@@ -1308,7 +1313,7 @@ mod tests {
         aoa.reachable(&[]);
         // A try that got under way before adb listed it stops right before the switch
         aoa.offer("s");
-        settle();
+        settle(&aoa);
         let why = aoa.link_now("s", Purpose::Pair, wanted()).unwrap_err();
         assert_eq!(why.refused(|| CableAccess::Allowed), CableRefused::Debugging, "picked in Telescope app over USB");
         *phone.adb_state.lock().unwrap() = None;
@@ -1333,7 +1338,7 @@ mod tests {
         phone.tethers.store(true, Ordering::SeqCst);
         aoa.remember(["s".to_string()]);
         aoa.reachable(&[]);
-        settle();
+        settle(&aoa);
         assert_eq!(phone.switches.load(Ordering::SeqCst), 0);
         assert!(aoa.link_now("s", Purpose::Link, wanted()).is_ok(), "somebody picked it");
     }
@@ -1348,7 +1353,7 @@ mod tests {
         phone.kill_app();
         wait_for("noticed", || !aoa.linked("s"));
         aoa.reachable(&[]);
-        settle();
+        settle(&aoa);
         assert_eq!((phone.switches.load(Ordering::SeqCst), aoa.linked("s")), (1, false));
     }
 
@@ -1393,7 +1398,7 @@ mod tests {
         aoa.let_go("s");
         assert_eq!((aoa.linked("s"), phone.at()), (false, "normal"));
         aoa.reachable(&[]);
-        settle();
+        settle(&aoa);
         assert_eq!(phone.switches.load(Ordering::SeqCst), 1, "nobody paired it, so nothing asks it again");
         aoa.link_now("s", Purpose::Pair, wanted()).unwrap();
         aoa.remember(["s".to_string()]);
@@ -1444,10 +1449,11 @@ mod tests {
     #[test]
     fn a_prompt_nobody_answers_leaves_adb_in_charge_and_stops_after_a_few_tries() {
         let (aoa, phone) = rig("normal", false);
+        let aoa = aoa.waits(|w| (w.prompt, w.attached) = (Duration::from_millis(100), Duration::from_millis(100)));
         phone.attaches.store(false, Ordering::SeqCst);
         for _ in 0..8 {
             aoa.offer("s");
-            std::thread::sleep(Duration::from_millis(700));
+            settle(&aoa);
         }
         assert!(!aoa.linked("s"));
         assert_eq!(aoa.forward("s", 7480), None);
@@ -1460,14 +1466,14 @@ mod tests {
         let (aoa, phone) = rig("normal", true);
         phone.denied.store(true, Ordering::SeqCst);
         aoa.offer("s");
-        std::thread::sleep(Duration::from_millis(200));
+        settle(&aoa);
         aoa.offer("s");
-        std::thread::sleep(Duration::from_millis(200));
+        settle(&aoa);
         assert!(!aoa.linked("s"));
         assert_eq!(aoa.forward("s", 7480), None);
         phone.denied.store(false, Ordering::SeqCst);
         aoa.offer("s");
-        std::thread::sleep(Duration::from_millis(200));
+        settle(&aoa);
         assert!(!aoa.linked("s"), "not asked again while this phone stays plugged in");
         assert_eq!(phone.switches.load(Ordering::SeqCst), 0);
     }
@@ -1560,7 +1566,7 @@ mod tests {
             *phone.place.lock().unwrap() = "normal";
             assert!(!looks(), "the cable was given back for files");
         }
-        settle();
+        settle(&aoa);
         assert_eq!((phone.switches.load(Ordering::SeqCst), phone.at()), (1, "normal"));
         // Really unplugged it's offered the link again
         *phone.place.lock().unwrap() = "gone";
@@ -1576,7 +1582,7 @@ mod tests {
     fn a_phone_off_the_bus_is_forgotten_and_tried_afresh_when_it_comes_back() {
         let (aoa, phone) = rig("normal", false);
         aoa.offer("s");
-        std::thread::sleep(Duration::from_millis(700));
+        settle(&aoa);
         *phone.place.lock().unwrap() = "gone";
         aoa.offer("s");
         *phone.place.lock().unwrap() = "normal";
@@ -1620,8 +1626,14 @@ mod tests {
         (Arc::new(tunnels), calls)
     }
 
-    fn settle() {
-        std::thread::sleep(Duration::from_millis(600));
+    /// Until every try and reset that was begun is over.
+    fn settle(aoa: &Accessories) {
+        wait_for("nothing under way", || *aoa.shared.working.lock().unwrap() == 0);
+    }
+
+    /// As if the last try had failed that much earlier.
+    fn age(aoa: &Accessories, by: Duration) {
+        aoa.shared.phones.lock().unwrap().get_mut("s").unwrap().failed_at.iter_mut().for_each(|at| *at -= by);
     }
 
     #[test]
@@ -1629,7 +1641,7 @@ mod tests {
         let (aoa, phone) = rig("normal", true);
         phone.no_rule.store(true, Ordering::SeqCst);
         aoa.offer("s");
-        settle();
+        settle(&aoa);
         assert_eq!((phone.switches.load(Ordering::SeqCst), phone.at()), (0, "normal"));
         // The rule is set up: the next offer goes ahead
         phone.no_rule.store(false, Ordering::SeqCst);
@@ -1656,7 +1668,7 @@ mod tests {
         phone.seat.fetch_add(1, Ordering::SeqCst);
         aoa.offer("s");
         aoa.offer("other");
-        settle();
+        settle(&aoa);
         assert_eq!(phone.switches.load(Ordering::SeqCst), 1);
     }
 
@@ -1666,19 +1678,19 @@ mod tests {
         let (tunnels, _) = tunnels_for(&aoa);
         tunnels.acquire("s", 8080).unwrap();
         aoa.offer("s");
-        settle();
+        settle(&aoa);
         assert_eq!(phone.switches.load(Ordering::SeqCst), 0, "a stream is running over adb");
         tunnels.release("s", 8080);
         let starting = tunnels.hold_off_switching();
         aoa.offer("s");
-        settle();
+        settle(&aoa);
         assert_eq!(phone.switches.load(Ordering::SeqCst), 0, "a stream is starting");
         drop(starting);
         // Those didn't count as tries
         for _ in 0..QUIET_ATTEMPTS {
             let held = tunnels.acquire("s", 8080).unwrap();
             aoa.offer("s");
-            settle();
+            settle(&aoa);
             tunnels.release("s", 8080);
             assert_eq!(held, 39000);
         }
@@ -1745,10 +1757,11 @@ mod tests {
         wait_for("noticed", || !aoa.linked("s"));
         aoa.offer("s");
         wait_for("sent back", || phone.at() == "normal");
-        std::thread::sleep(Duration::from_millis(200));
+        settle(&aoa);
         let tried = phone.switches.load(Ordering::SeqCst);
+        age(&aoa, Duration::from_secs(50));
         aoa.offer("s");
-        settle();
+        settle(&aoa);
         assert_eq!(phone.switches.load(Ordering::SeqCst), tried, "cooling down");
         // Plugged in again: no waiting
         phone.attaches.store(true, Ordering::SeqCst);
@@ -1766,8 +1779,9 @@ mod tests {
         wait_for("linked", || aoa.linked("s"));
         phone.kill_app();
         wait_for("noticed", || !aoa.linked("s"));
+        age(&aoa, Duration::from_secs(50));
         aoa.offer("s");
-        settle();
+        settle(&aoa);
         assert_eq!(phone.resets.load(Ordering::SeqCst), 0);
     }
 
@@ -1784,13 +1798,12 @@ mod tests {
         wait_for("noticed", || !aoa.linked("s"));
         *phone.place.lock().unwrap() = "gone";
         assert!(aoa.reachable(&[]).is_empty());
-        std::thread::sleep(Duration::from_millis(2100));
         *phone.place.lock().unwrap() = "normal";
         phone.seat.fetch_add(1, Ordering::SeqCst);
         phone.app_attached.store(true, Ordering::SeqCst);
         // While adb lists it, its own check does the offering
         aoa.reachable(&listed);
-        settle();
+        settle(&aoa);
         assert!(!aoa.linked("s"));
         aoa.reachable(&[]);
         wait_for("linked again", || aoa.linked("s"));
@@ -1821,7 +1834,7 @@ mod tests {
             assert_eq!((phone.at(), phone.resets.load(Ordering::SeqCst)), ("normal", 1));
             assert!(!aoa.linked("s"));
             aoa.offer("s");
-            settle();
+            settle(&aoa);
             assert_eq!(phone.switches.load(Ordering::SeqCst), 1, "nothing is switched after quitting");
         }
     }
@@ -1940,7 +1953,7 @@ mod tests {
         wait_for("sent back", || phone.resets.load(Ordering::SeqCst) == 1 && phone.at() == "normal");
         phone.open_denied.store(false, Ordering::SeqCst);
         aoa.offer("s");
-        settle();
+        settle(&aoa);
         assert_eq!(phone.switches.load(Ordering::SeqCst), 1, "nothing changed");
         phone.access.fetch_add(1, Ordering::SeqCst);
         aoa.offer("s");
@@ -1965,7 +1978,7 @@ mod tests {
         *phone.place.lock().unwrap() = "normal";
         phone.seat.fetch_add(1, Ordering::SeqCst);
         aoa.offer("s");
-        settle();
+        settle(&aoa);
         assert!(!aoa.linked("s"));
         assert_eq!(phone.switches.load(Ordering::SeqCst), tried, "backing off");
     }
@@ -1973,7 +1986,7 @@ mod tests {
     /// One pull of the cable with the app fine, seen by an offer meanwhile or not, and the cable back in.
     fn pull_and_plug(aoa: &Accessories, phone: &FakePhone, seen: bool) {
         *phone.place.lock().unwrap() = "gone";
-        phone.kill_app();
+        phone.unplug();
         wait_for("noticed", || !aoa.linked("s"));
         if seen {
             aoa.offer("s");
@@ -1999,7 +2012,7 @@ mod tests {
             }
             let tried = phone.switches.load(Ordering::SeqCst);
             aoa.offer("s");
-            settle();
+            settle(&aoa);
             assert!(aoa.keeps_dropping("s"));
             assert_eq!(phone.switches.load(Ordering::SeqCst), tried, "one that never stops waits too");
         }
@@ -2093,18 +2106,20 @@ mod tests {
     #[test]
     fn the_limit_on_tries_lapses_for_a_phone_that_is_still_an_accessory() {
         let (aoa, phone) = rig("accessory", false);
-        let aoa = aoa.waits(|w| w.cooldown = Duration::from_millis(100));
+        let cooldown = Duration::from_secs(30);
+        let aoa = aoa.waits(|w| (w.cooldown, w.attached) = (cooldown, Duration::from_millis(100)));
         phone.reset_fails.store(true, Ordering::SeqCst);
         for _ in 0..QUIET_ATTEMPTS {
             aoa.offer("s");
-            std::thread::sleep(Duration::from_millis(600));
+            settle(&aoa);
+            age(&aoa, cooldown);
         }
         // The app is opened
         phone.app_attached.store(true, Ordering::SeqCst);
         aoa.offer("s");
-        settle();
+        settle(&aoa);
         assert!(!aoa.linked("s"), "not yet");
-        std::thread::sleep(Duration::from_millis(1100));
+        age(&aoa, cooldown * (LAPSE - 1));
         aoa.offer("s");
         wait_for("linked", || aoa.linked("s"));
     }

@@ -2,8 +2,8 @@ use super::*;
 use crate::cpu::Rgb;
 use crate::fun_effects::{Effect, Inputs, Look};
 
-const W: usize = 384;
-const H: usize = 216;
+const W: usize = 192;
+const H: usize = 108;
 
 /// A photo-like picture whose contents move with n, so older frames differ from newer ones.
 fn scene(w: usize, h: usize, n: usize) -> Rgb {

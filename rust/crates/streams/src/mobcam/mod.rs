@@ -236,6 +236,7 @@ struct MobcamSource {
     problem: Mutex<String>,
     /// The sender's rate as the last feed found it.
     rate: crate::feed::LastRate,
+    limits: crate::feed::Limits,
     media: Arc<dyn Media>,
     mic: Arc<mic::Mic>,
     poster: Option<Arc<dyn Poster>>,
@@ -243,7 +244,7 @@ struct MobcamSource {
 
 impl MobcamSource {
     fn new(usb: usbmux::Daemon, media: Arc<dyn Media>) -> Self {
-        Self { saved: None, usb, problem: Mutex::new(String::new()), rate: Default::default(), media, mic: Arc::new(mic::Mic::new(&SOUND)), poster: None }
+        Self { saved: None, usb, problem: Mutex::new(String::new()), rate: Default::default(), limits: Default::default(), media, mic: Arc::new(mic::Mic::new(&SOUND)), poster: None }
     }
 
     /// Where a new connection's sound goes.
@@ -300,7 +301,7 @@ impl StreamSource for MobcamSource {
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let mut problem = String::new();
-        let opened = self.connect(open, &mut problem).and_then(|socket| feed::MobcamFeed::open(socket, open, self.sound()));
+        let opened = self.connect(open, &mut problem).and_then(|socket| feed::MobcamFeed::open(socket, open, self.sound(), self.limits));
         if matches!(&opened, Err(error) if error.contains(feed::UNSUPPORTED)) {
             problem = tr("The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin.");
         }

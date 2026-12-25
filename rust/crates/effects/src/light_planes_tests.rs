@@ -2,8 +2,8 @@ use super::*;
 use crate::cpu::Rgb;
 use crate::fun_effects::{Effect, Inputs};
 
-const W: usize = 384;
-const H: usize = 288;
+const W: usize = 192;
+const H: usize = 144;
 
 /// A dim, photo-like room with grain, a lamp-lit patch of wall and a bright blob at x.
 fn scene(w: usize, h: usize, blob: usize) -> Rgb {
@@ -59,7 +59,7 @@ fn light_painting_on_the_planes_looks_like_light_painting_through_rgb() {
         let (mut planes, mut rgb) = (Effect::named("light").unwrap(), Effect::named("light").unwrap());
         let mut worst = 0u8;
         for step in 0..14 {
-            let picture = scene(W, H, 40 + step * 20);
+            let picture = scene(W, H, 20 + step * 10);
             let (mut a, mut b) = (frame_of(&picture, format), frame_of(&picture, format));
             assert!(planes.run_frame(&mut a, &look()).is_some());
             through_rgb(&mut rgb, &mut b, &look());
@@ -86,7 +86,7 @@ fn a_frame_with_nothing_lit_and_no_trail_is_left_exactly_as_it_was() {
 #[test]
 fn the_trail_leaves_the_frame_when_it_has_faded_and_the_work_goes_with_it() {
     let lit = scene(W, H, 100);
-    let dark = Rgb::filled(W, H, [10, 10, 10]);
+    let dark = frame_of(&Rgb::filled(W, H, [10, 10, 10]), PixelFormat::I420);
     let mut e = Effect::named("light").unwrap();
     let mut f = frame_of(&lit, PixelFormat::I420);
     e.run_frame(&mut f, &look());
@@ -96,11 +96,10 @@ fn the_trail_leaves_the_frame_when_it_has_faded_and_the_work_goes_with_it() {
     };
     assert!(spans(&e) > 0);
     for _ in 0..400 {
-        let mut f = frame_of(&dark, PixelFormat::I420);
-        e.run_frame(&mut f, &look());
+        e.run_frame(&mut dark.clone(), &look());
     }
     assert_eq!(spans(&e), 0);
-    let mut f = frame_of(&dark, PixelFormat::I420);
+    let mut f = dark;
     let held = f.data.clone();
     e.run_frame(&mut f, &look());
     assert!(std::sync::Arc::ptr_eq(&held, &f.data));

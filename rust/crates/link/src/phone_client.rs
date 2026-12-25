@@ -36,6 +36,10 @@ pub struct Retry {
     pub max_wait: Duration,
 }
 
+/// How long the phone gets to say its state, and to answer an action.
+const STATE_TIME: Duration = Duration::from_secs(4);
+const SEND_TIME: Duration = Duration::from_secs(3);
+
 impl Default for Retry {
     fn default() -> Self {
         Retry { for_: Duration::from_secs(15), first_wait: Duration::from_millis(250), max_wait: Duration::from_secs(2) }
@@ -388,7 +392,7 @@ impl ControlClient {
         let sender = sender.unwrap_or_else(|| {
             let (auth, refusal) = (auth.clone(), refusal.clone());
             Box::new(move |base: &str, params: &Value| {
-                let (got, refused) = send_reply(&auth, base, params);
+                let (got, refused) = send_reply(&auth, base, params, SEND_TIME);
                 *refusal.lock().unwrap() = refused;
                 got
             })
@@ -582,13 +586,17 @@ impl ControlClient {
     }
 
     fn read_state(&self, resync: bool) -> Option<Value> {
+        self.read_state_within(STATE_TIME, resync)
+    }
+
+    fn read_state_within(&self, limit: Duration, resync: bool) -> Option<Value> {
         let (ticket, asked) = {
             let mut st = self.inner.state.lock().unwrap();
             st.reads += 1;
             (st.reads, st.seq)
         };
         let url = format!("{}/state", self.base());
-        let mut state = self.inner.auth.open(Request::get(&url, Duration::from_secs(4))).ok()?.read_capped(MAX_REPLY_BYTES).ok()
+        let mut state = self.inner.auth.open(Request::get(&url, limit)).ok()?.read_capped(MAX_REPLY_BYTES).ok()
             .and_then(|raw| serde_json::from_slice::<Value>(&raw).ok())?;
         // Every caller reads it as an object
         if !state.is_object() {
@@ -819,14 +827,14 @@ impl ControlClient {
 
 /// One POST /control; false when it may not have got there, so it's worth sending again.
 pub fn send_now(auth: &PhoneAuth, base: &str, params: &Value) -> bool {
-    send_reply(auth, base, params).0
+    send_reply(auth, base, params, SEND_TIME).0
 }
 
 /// send_now, and why the phone said no when its reply is {"ok": false, "error": ...}.
-fn send_reply(auth: &PhoneAuth, base: &str, params: &Value) -> (bool, Option<String>) {
+fn send_reply(auth: &PhoneAuth, base: &str, params: &Value, limit: Duration) -> (bool, Option<String>) {
     let body = crate::util::python_json_utf8(params);
     let url = format!("{base}/control");
-    match auth.open(Request::post(&url, body.as_bytes(), Duration::from_secs(3))) {
+    match auth.open(Request::post(&url, body.as_bytes(), limit)) {
         // A reply cut off on the way may not have been acted on either
         Ok(mut r) => match r.read_capped(MAX_REPLY_BYTES) {
             Ok(raw) => {
@@ -1325,8 +1333,8 @@ mod tests {
         // Python's read_count: the decoded reply above is the body, read through to its end
         let silent = silent_phone();
         let started = Instant::now();
-        assert_eq!(ControlClient::unstarted(&format!("{}/video", silent.base(false)), PhoneAuth::new("tok", ""), quick(), None).get_state(), None);
-        took_about(started, 4.0);
+        assert_eq!(ControlClient::unstarted(&format!("{}/video", silent.base(false)), PhoneAuth::new("tok", ""), quick(), None).read_state_within(Duration::from_millis(300), false), None);
+        took_about(started, 0.3);
     }
 
     #[test]
@@ -1354,8 +1362,8 @@ mod tests {
         // Python's read_count: a_reply_cut_off_mid_body_is_worth_sending_again shows the reply is read to its end
         let silent = silent_phone();
         let started = Instant::now();
-        assert!(!send_now(&PhoneAuth::new("tok", ""), &silent.base(false), &json!({"action": "iso", "value": 100})));
-        took_about(started, 3.0);
+        assert!(!send_reply(&PhoneAuth::new("tok", ""), &silent.base(false), &json!({"action": "iso", "value": 100}), Duration::from_millis(300)).0);
+        took_about(started, 0.3);
     }
 
     #[test]

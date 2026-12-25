@@ -600,14 +600,15 @@ pub struct UdpFeed {
     tcp: Option<H264Feed>,
     pub fell_back: bool,
     stop: StopHandle,
-    /// How long frames that arrive may take to make a picture before UDP gives up (FIRST_DECODE_S).
+    /// How long the first datagram may take, and frames that arrive to make a picture, before UDP gives up.
+    first_frame_s: f64,
     first_decode_s: f64,
 }
 
 impl UdpFeed {
     pub fn open(url: &str, auth: &PhoneAuth, timeout: Duration, stop: StopHandle) -> Result<UdpFeed, String> {
         let mut feed = UdpFeed { url: url.to_string(), auth: auth.clone(), timeout, origin: Instant::now(), udp: None, tcp: None,
-                                 fell_back: false, stop, first_decode_s: FIRST_DECODE_S };
+                                 fell_back: false, stop, first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S };
         let host = Url::hostname(url).unwrap_or_default();
         if !udp_failed(&host) {
             match feed.open_udp() {
@@ -675,7 +676,7 @@ impl VideoFeed for UdpFeed {
             }
             let Some(udp) = self.udp.as_mut() else { return Err(FeedEnd::Closed) };
             let now = clock(origin);
-            let limit = if udp.received > 0 { self.first_decode_s } else { FIRST_FRAME_S };
+            let limit = if udp.received > 0 { self.first_decode_s } else { self.first_frame_s };
             if !udp.decoded_any.load(Ordering::SeqCst) && now - udp.opened_at > limit {
                 // Likely a firewall: don't wait for it again
                 VIDEO_FAILED.mark(&udp.phone.ip().to_string());
@@ -1075,7 +1076,7 @@ mod tests {
                 }
             }
             sent.insert(seq, pieces);
-            let end = Instant::now() + Duration::from_secs_f64(1.0 / 30.0);
+            let end = Instant::now() + Duration::from_secs_f64(1.0 / 60.0);
             let mut buf = [0u8; 2048];
             while Instant::now() < end {
                 let Ok((n, _)) = crate::net::recv_within(&sock, &mut buf, Duration::from_millis(2)) else { continue };
@@ -1156,7 +1157,8 @@ mod tests {
         let phone = fake_phone(sent.clone(), Behaviour { loss: 0.1, ..Default::default() });
         let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
         assert!(!feed.fell_back);
-        let got = read_all(&mut feed, 200);
+        feed.timeout = Duration::from_millis(400);
+        let got = read_all(&mut feed, sent.len());
         assert!(got.len() >= sent.len() - 5, "{} of {}", got.len(), sent.len());
         assert!(phone.nacks.load(Ordering::SeqCst) > 0);
         // In order, and every one exactly as sent
@@ -1277,6 +1279,7 @@ mod tests {
         let phone = fake_phone(frames(3), Behaviour { silent: true, ..Default::default() });
         let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
         assert!(!feed.fell_back);
+        feed.first_frame_s = 0.3;
         assert!(!read_all(&mut feed, 10).is_empty() && feed.fell_back);
         assert!(udp_failed("127.0.0.1"));
         let again = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
@@ -1302,10 +1305,11 @@ mod tests {
     fn datagrams_that_arrive_but_take_a_while_to_make_a_frame_stay_on_udp() {
         let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         forget_failures();
-        // Longer than FIRST_FRAME_S, short of FIRST_DECODE_S
-        let phone = fake_phone(frames(3), Behaviour { slow_start: FIRST_FRAME_S + 0.5, ..Default::default() });
+        let phone = fake_phone(frames(3), Behaviour { slow_start: 0.6, ..Default::default() });
         let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
-        assert!(!read_all(&mut feed, 10).is_empty() && !feed.fell_back);
+        // Longer than this, short of FIRST_DECODE_S
+        feed.first_frame_s = 0.3;
+        assert!(!read_all(&mut feed, 1).is_empty() && !feed.fell_back);
     }
 
     #[test]
@@ -1315,7 +1319,7 @@ mod tests {
         let sent = frames(3);
         let phone = fake_phone(sent.clone(), Behaviour::default());
         let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
-        feed.first_decode_s = 1.5;
+        feed.first_decode_s = 0.5;
         // Whole frames come off UDP, but the first key unit is broken, so nothing decodes
         let got = read_decoding(&mut feed, sent.len() * 2, false);
         assert!(feed.fell_back, "{} frames and still on UDP", got.len());
@@ -1373,8 +1377,9 @@ mod tests {
         let values: Vec<u8> = (40..200).step_by(4).map(|v| v as u8).collect();
         let Some(sent) = video(&values) else { return };
         let phone = fake_phone(sent, Behaviour { loss: 0.1, ..Default::default() });
-        let feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
+        let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
         assert!(!feed.fell_back);
+        feed.timeout = Duration::from_millis(400);
         let (means, _) = read_video(feed);
         // Nearly every frame, lost pieces and all
         assert!(means.len() >= values.len() - 5, "{} of {}", means.len(), values.len());
@@ -1400,8 +1405,9 @@ mod tests {
         forget_failures();
         let Some(sent) = video(&[60, 120, 180]) else { return };
         let phone = fake_phone(sent, Behaviour { silent: true, ..Default::default() });
-        let feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
+        let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
         assert!(!feed.fell_back);
+        feed.first_frame_s = 0.3;
         let (means, feed) = read_video(feed);
         assert!(!means.is_empty() && feed.lock().unwrap().fell_back);
         assert!(udp_failed("127.0.0.1"));
@@ -1416,9 +1422,10 @@ mod tests {
         let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         forget_failures();
         let Some(sent) = video(&[60, 120, 180]) else { return };
-        // Longer than FIRST_FRAME_S and the read timeout, short of FIRST_DECODE_S
-        let phone = fake_phone(sent, Behaviour { slow_start: FIRST_FRAME_S + 0.5, ..Default::default() });
-        let feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
+        let phone = fake_phone(sent, Behaviour { slow_start: 0.6, ..Default::default() });
+        let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(1), StopHandle::default()).unwrap();
+        // Longer than this and the read timeout, short of FIRST_DECODE_S
+        (feed.first_frame_s, feed.timeout) = (0.3, Duration::from_millis(400));
         let (means, feed) = read_video(feed);
         assert!(!means.is_empty() && !feed.lock().unwrap().fell_back);
     }
@@ -1440,7 +1447,7 @@ mod tests {
         });
         let mut feed = UdpFeed { url: format!("http://127.0.0.1:{port}/v1/video.udp"), auth: PhoneAuth::new("t", ""),
                                  timeout: Duration::from_secs(3), origin: Instant::now(), udp: None, tcp: None, fell_back: false,
-                                 stop: StopHandle::default(), first_decode_s: FIRST_DECODE_S };
+                                 stop: StopHandle::default(), first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S };
         assert!(feed.open_udp().is_err());
         std::thread::sleep(Duration::from_millis(200));
         assert!(*closed.lock().unwrap(), "the phone holds the session and a stream slot until it times out");
@@ -1510,7 +1517,7 @@ mod tests {
     fn the_tcp_url_is_the_same_path_as_h264() {
         let feed = UdpFeed { url: "https://h:8080/v1/video.udp".into(), auth: PhoneAuth::default(), timeout: Duration::from_secs(1),
                              origin: Instant::now(), udp: None, tcp: None, fell_back: false, stop: StopHandle::default(),
-                             first_decode_s: FIRST_DECODE_S };
+                             first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S };
         assert_eq!(feed.tcp_url(), "https://h:8080/v1/video.h264");
     }
 }

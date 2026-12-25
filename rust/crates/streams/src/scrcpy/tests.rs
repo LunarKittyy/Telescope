@@ -78,16 +78,22 @@ fn video_the_decoder_shouldnt_see_ends_the_open() {
     // A Baseline sequence parameter set for 4096x2320, in a stream that says it's 1280x720
     let big = [&[0, 0, 0, 1, 0x67, 0x42, 0, 0x1f, 0xf4, 0, 0x80, 0, 0x91, 0xc8], &CONFIG[13..]].concat();
     let start = || packet(1 << 62, CONFIG);
-    for (sent, why) in [
+    let cases = [
         (packet(1 << 62, &big), "4096x2320"),
         ([start(), packet(1 << 61, &[&big, KEY].concat())].concat(), "4096x2320"),
         (packet(1 << 62, &CONFIG[..8]), "sequence parameter set"),
         ([start(), packet(1 << 61, &[0, 0, 0, 8, 0x65])].concat(), "Annex B"),
         ([start(), packet(1 << 61, &[0, 0, 0, 1, 0xe5, 0x88])].concat(), "NAL header"),
-    ] {
-        let error = open_on(sent).unwrap_err();
-        assert!(error.contains(why), "{error}, not {why}");
-    }
+    ];
+    // Each waits a second for what the server has to say about it, so they go side by side
+    std::thread::scope(|scope| {
+        for (sent, why) in cases {
+            scope.spawn(move || {
+                let error = open_on(sent).unwrap_err();
+                assert!(error.contains(why), "{error}, not {why}");
+            });
+        }
+    });
 }
 
 #[test]

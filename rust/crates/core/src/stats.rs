@@ -1030,13 +1030,17 @@ impl Hub {
 
     /// Sends a snapshot to bus every EVERY_MS from now on while a stream runs, in place of whatever bus it sent to before (one thread serves the process).
     pub fn start(self: &Arc<Self>, bus: BusSender) {
+        self.start_every(bus, std::time::Duration::from_millis(EVERY_MS));
+    }
+
+    fn start_every(self: &Arc<Self>, bus: BusSender, every: std::time::Duration) {
         *self.bus.lock().unwrap_or_else(|p| p.into_inner()) = Some(bus);
         if self.ticking.swap(true, Ordering::SeqCst) {
             return;
         }
         let hub = Arc::downgrade(self);
         let spawned = std::thread::Builder::new().name("stats".into()).spawn(move || loop {
-            std::thread::sleep(std::time::Duration::from_millis(EVERY_MS));
+            std::thread::sleep(every);
             let Some(hub) = hub.upgrade() else { return };
             let bus = hub.bus.lock().unwrap_or_else(|p| p.into_inner()).clone();
             // The level changes with settings too, so it's told whether or not a stream runs
