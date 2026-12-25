@@ -207,6 +207,8 @@ jobs:
         # (saved.rs). The kept build brings the last merge's, and a window made from anything else is compiled again
         env:
           TELESCOPE_SAVED_WINDOWS: ${{ github.workspace }}/rust/target/saved-windows
+          # Every case of the tests that try fewer of them on your own computer
+          TELESCOPE_FULL_SWEEPS: "true"
         run: cargo nextest run --workspace --locked ${{ matrix.programs }} --profile ci ${{ matrix.slice }}
 
       # How long each test took, to find the slow ones
@@ -381,6 +383,8 @@ jobs:
         # (saved.rs). The kept build brings the last merge's, and a window made from anything else is compiled again
         env:
           TELESCOPE_SAVED_WINDOWS: ${{ github.workspace }}/rust/target/saved-windows
+          # Every case of the tests that try fewer of them on your own computer
+          TELESCOPE_FULL_SWEEPS: "true"
         run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows ${{ matrix.programs }} --profile ci ${{ matrix.slice }}
 
       - uses: actions/upload-artifact@v7
