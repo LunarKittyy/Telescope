@@ -3153,6 +3153,9 @@ msgstr "Mantenha o atalho funcionando quando outro app estiver em primeiro plano
 msgid "Keep this copy where it is"
 msgstr "Manter esta cópia onde está"
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr "Módulo do kernel"
 
@@ -3428,6 +3431,10 @@ msgstr "Pilha ao vivo"
 
 msgid "Load"
 msgstr "Carregar"
+
+msgctxt "how busy"
+msgid "Load"
+msgstr ""
 
 msgid "Load LUT"
 msgstr "Carregar LUT"
@@ -4851,6 +4858,9 @@ msgstr "Pré-visualização da imagem"
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "Imagens (*.png *.jpg *.jpeg *.webp *.bmp)"
+
+msgid "Pictures start to come late at 100%."
+msgstr ""
 
 msgid "Pill"
 msgstr "Pílula"
@@ -7672,6 +7682,9 @@ msgstr "A cor que destaca as partes nítidas da imagem"
 msgid "The computer is low on memory."
 msgstr "O computador está com pouca memória."
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr "O computador está funcionando com a bateria."
 
@@ -7680,6 +7693,9 @@ msgstr "O computador está economizando energia"
 
 msgid "The computer is too slow for the effects in use."
 msgstr "O computador está lento demais para os efeitos em uso."
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -7763,6 +7779,9 @@ msgstr "A placa de vídeo"
 
 msgid "The graphics card is busy"
 msgstr "A placa de vídeo está ocupada"
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The graphics card was too slow"
 msgstr "A placa de vídeo estava lenta demais"
@@ -8093,6 +8112,9 @@ msgstr "O processador"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "O processador está decodificando por um tempo porque a placa de vídeo estava lenta demais. Depois, a placa ganha outra chance."
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "A resolução e o FPS já estão no mínimo."
@@ -10770,6 +10792,10 @@ msgstr "{on} de {total} ativados"
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} está ajustando o zoom e a panorâmica"
+
+#, python-brace-format
+msgid "{part}, load"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."

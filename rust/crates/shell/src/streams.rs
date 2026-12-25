@@ -1852,6 +1852,7 @@ impl Window {
         let shown = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
         // From here on a control carries the revisions this state shows
         session.client.note_state(&mut state);
+        telescope_core::stats::Hub::global().note_phone(source.id_str(), &state);
         if shown {
             self.take_in_phone_controls(&state);
         } else {
@@ -1923,6 +1924,7 @@ impl Window {
         }
         let focused = crate::session::same(&self.streams.flow.borrow().sessions.focus, source);
         session.client.note_state(&mut state);
+        telescope_core::stats::Hub::global().note_phone(source.id_str(), &state);
         self.state.borrow().bus.emit(Event::StreamState { source_id: source.id_str().into(), state: state.clone() });
         // What each lens can take, from every stream's state and not only the shown one's
         if let Some(stills) = self.state.borrow().link.as_ref().and_then(|l| l.stills()) {
@@ -2280,6 +2282,12 @@ impl FlowHost for Host<'_> {
     }
     fn set_up_slots(&mut self, source_id: &str) {
         self.w.set_up_slots(Some(source_id));
+    }
+    fn setting_up_slots(&self) -> bool {
+        self.w.streams.slots.setting_up()
+    }
+    fn slot_came(&mut self, source_id: &str) {
+        self.w.state.borrow_mut().banners.source_is_back(source_id);
     }
     fn mic_enabled(&self) -> bool {
         let st = self.w.state.borrow();

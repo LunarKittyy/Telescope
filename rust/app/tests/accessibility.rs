@@ -324,3 +324,29 @@ fn the_zoom_slider_reads_its_value_with_units() {
     }
     w.shut_down();
 }
+
+/// A Settings row's name is drawn beside its controls: "Not installed" alone doesn't say what isn't.
+#[test]
+fn every_settings_row_is_read_with_its_name() {
+    let mut silent = Vec::new();
+    for linux in [true, false] {
+        LINUX.set(linux);
+        let w = build(&telescope_core::testing::scratch_dir("a11y-rows"));
+        telescope_shell::settings::open(&w, "general");
+        let settings = telescope_shell::settings::current().expect("the settings window");
+        settings.ui.window().set_size(slint::LogicalSize::new(940.0, 9000.0));
+        for tab in settings.tabs() {
+            assert!(settings.show_tab(&tab), "{tab}");
+            w.process();
+            let read: Vec<String> = spoken(&settings.ui).iter().map(|s| s.to_lowercase()).collect();
+            let rows: Vec<String> = settings.entries().into_iter().filter(|e| e.tab == tab).map(|e| e.name).collect();
+            silent.extend(rows.into_iter().filter(|name| !read.iter().any(|r| r.contains(&name.to_lowercase()))).map(|name| format!("{tab}: {name}")));
+        }
+        telescope_shell::settings::forget();
+        w.shut_down();
+    }
+    LINUX.set(cfg!(target_os = "linux"));
+    silent.sort();
+    silent.dedup();
+    assert!(silent.is_empty(), "rows whose name a screen reader never says:\n{}", silent.join("\n"));
+}

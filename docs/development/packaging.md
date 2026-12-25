@@ -53,7 +53,9 @@ The pack zips are LZMA, about a quarter smaller than deflate. The app reads both
 
 ### The person model in the app
 
-Background doesn't use the pack. The app carries the selfie segmenter's weights (`rust/crates/core/assets/person_net.f16`, 213 KB) and runs them itself, on the graphics card or the processor. After changing the segmenter in the pack, run `python3 rust/tools/person_net.py` on the new `.tflite` and commit the file. A model with other layers also needs its list in `person_net.rs` changed.
+Background doesn't use the pack. The app carries the selfie segmenter's weights (`rust/crates/core/assets/person_net.f16`, 213 KB) and runs them itself, on the graphics card or the processor. They started as MediaPipe's and were trained further to also use the last answer, the room remembered behind the person and what moved.
+
+`rust/tools/teach_person_net.py` repeats that in three steps: `photos` fetches the free photos listed in `teach_person_net.txt`, `cut` cuts the people out of them with the matting pack's model and `teach` trains on made up scenes for an hour on a graphics card and writes the file. It needs NumPy, OpenCV, ONNX Runtime and PyTorch, which the app doesn't. A new segmenter in the pack doesn't have to change this one. A model with other layers also needs its list in `person_net.rs` changed.
 
 ### The matting pack
 

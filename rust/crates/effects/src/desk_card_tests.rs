@@ -3,7 +3,7 @@ use crate::cpu::Rgb;
 use crate::sheet::{invert, perspective};
 use telescope_core::frame::PixelFormat;
 use telescope_core::balance::{Balance, Place};
-use telescope_core::media::{FramePipeline, Media, StagedStep};
+use telescope_core::media::{FramePipeline, StagedStep};
 use telescope_media::pipeline::Pipeline;
 
 struct Ctx;
@@ -233,7 +233,7 @@ fn bench_desk_on_the_card_and_the_cpu() {
         println!("desk on the CPU {w}x{h}: {:.2} ms", median(Box::new(move |mut f| { cpu.process(&mut f, &Ctx); f })));
         if has_card {
             let mut p = plugin(json!({"shape": "a4"}));
-            let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
+            let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
             pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Geometry, step: p.frame_step().unwrap() }]);
             println!("desk on the card {w}x{h}: {:.2} ms through the pipeline, up and down included", median(Box::new(move |f| pipeline.process(f, &Ctx))));
         }
@@ -273,7 +273,7 @@ fn bench_desk_between_other_steps() {
                     staged.push(S { owner: "fun_pack".into(), stage: FrameStage::Effects, step: fun.frame_step().unwrap() });
                     staged.push(S { owner: "tag".into(), stage: FrameStage::Overlay, step: FrameStep::Cpu(Box::new(Touches)) });
                 }
-                let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
+                let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
                 pipeline.set_steps(staged);
                 for _ in 0..5 {
                     pipeline.process(frame.clone(), &Ctx);
