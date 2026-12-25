@@ -25,7 +25,7 @@ case "$1" in
     [ ! -f "$note" ] || differs=$(tree | LC_ALL=C comm -3 - <(echo "$kept") | awk -F'\t' '{print $NF}' | sort -u)
     # Other features or dependencies build next to the kept build, which then holds outputs older than its note. Going back to them
     # would run old code, so with such a change nothing counts as unchanged
-    if [ -f "$note" ] && grep -qE '(^|/)Cargo\.(toml|lock)$|/\.cargo/' <<< "$differs"; then
+    if [ -f "$note" ] && grep -qE '(^|/)Cargo\.(toml|lock)$|/\.cargo/|^\.github/workflows/rust\.yml$' <<< "$differs"; then
       echo "Cargo's settings changed, so all of Telescope's crates are built again"
     else
       tree | LC_ALL=C comm -12 - <(echo "$kept") | cut -f2 | tr '\n' '\0' | xargs -0 touch -t 202001010000
@@ -45,15 +45,27 @@ case "$1" in
     # Use --lib --bins --tests (matching cargo nextest --no-run) so examples and doc-tests are not compiled here.
     python3 - "$@" <<'PY'
 import json, os, shutil, subprocess, sys
-extra = sys.argv[1:]
+raw = sys.argv[1:]
+run_clippy = True
+extra = []
+for arg in raw:
+    if arg == "--no-clippy":
+        run_clippy = False
+    else:
+        extra.append(arg)
 active_files = set()
 active_build_dirs = set()
-for cmd in [
+cmds = [
     ["cargo", "test", "--workspace", "--locked", "--lib", "--bins", "--tests", "--no-run", "--message-format=json", *extra],
-    ["cargo", "clippy", "--workspace", "--locked", "--all-targets", "--message-format=json", *extra],
-]:
-    proc = subprocess.run(cmd, cwd="rust", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+]
+if run_clippy:
+    cmds.append(["cargo", "clippy", "--workspace", "--locked", "--all-targets", "--message-format=json", *extra, "--", "-D", "warnings"])
+for cmd in cmds:
+    proc = subprocess.run(cmd, cwd="rust", stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if proc.returncode != 0:
+        tail = [line.strip() for line in proc.stderr.splitlines() if line.strip()][-10:]
+        detail = " | ".join(tail) if tail else f"exit code {proc.returncode}"
+        print(f"::warning::build_dates.sh prune skipped ({' '.join(cmd[:2])} exited {proc.returncode}): {detail}", flush=True)
         sys.exit(0)
     for line in proc.stdout.splitlines():
         if not line.startswith("{"):

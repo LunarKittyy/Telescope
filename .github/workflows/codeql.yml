@@ -81,10 +81,10 @@ jobs:
       security-events: write
       contents: read
       actions: read
+    # The checks after a merge go one at a time, to leave the machines to pull requests
     concurrency:
-      group: codeql-rust-${{ github.event.pull_request.draft && 'draft' || github.event.pull_request.number || github.ref }}
-      queue: ${{ github.event.pull_request.draft && 'max' || 'single' }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+      group: ${{ github.event_name != 'pull_request' && 'after-merge' || format('codeql-rust-{0}', github.event.pull_request.draft && 'draft' || github.run_id) }}
+      queue: max
     steps:
       - name: Skip when no Rust files changed
         if: needs.changes.outputs.rust == 'false'
@@ -145,10 +145,10 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJson(needs.changes.outputs.other) }}
+    # The checks after a merge go one at a time, to leave the machines to pull requests
     concurrency:
-      group: codeql-${{ matrix.language }}-${{ github.event.pull_request.draft && 'draft' || github.event.pull_request.number || github.ref }}
-      queue: ${{ github.event.pull_request.draft && 'max' || 'single' }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+      group: ${{ github.event_name != 'pull_request' && 'after-merge' || format('codeql-{0}-{1}', matrix.language, github.event.pull_request.draft && 'draft' || github.run_id) }}
+      queue: max
     steps:
       - uses: actions/checkout@v7
       - if: matrix.build-mode == 'manual'

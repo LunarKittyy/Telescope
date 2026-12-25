@@ -28,6 +28,9 @@ jobs:
     container: ubuntu:26.04
     continue-on-error: true
     timeout-minutes: 60
+    concurrency:
+      group: after-merge
+      queue: max
     defaults:
       run:
         working-directory: rust
@@ -67,6 +70,9 @@ jobs:
     runs-on: windows-11-arm
     continue-on-error: true
     timeout-minutes: 90
+    concurrency:
+      group: after-merge
+      queue: max
     defaults:
       run:
         working-directory: rust

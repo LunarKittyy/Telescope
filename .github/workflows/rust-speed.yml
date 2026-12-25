@@ -19,6 +19,9 @@ concurrency:
 jobs:
   speed:
     runs-on: ubuntu-latest
+    concurrency:
+      group: after-merge
+      queue: max
     defaults:
       run:
         working-directory: rust
