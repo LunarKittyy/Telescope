@@ -119,7 +119,7 @@ fn show(r: &Rig, n: usize) {
 
 /// A property of the Camera card's. A wait asks these first, since every look of `find` writes dozens of lines to the test's log.
 fn card(r: &Rig, name: &str) -> String {
-    format!("p{}-{name}", r.w.state.borrow().index("camera_control").unwrap())
+    r.w.card_property("camera_control", name).unwrap()
 }
 
 /// Whether the card has these controls of the camera's own, and the torch or not.
