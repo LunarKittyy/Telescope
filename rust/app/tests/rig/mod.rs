@@ -214,6 +214,10 @@ impl FakeLink {
         let phone = PairedPhone { id: id.into(), name: name.into(), token: String::new(), ips: vec!["10.0.0.2".into()], active_ip: None, cert_sha256: String::new() };
         self.phones.lock().unwrap().push(phone);
     }
+    pub fn unpair(&self, id: &str) {
+        self.phones.lock().unwrap().retain(|p| p.id != id);
+    }
+
     pub fn rename(&self, id: &str, name: &str) {
         self.phones.lock().unwrap().iter_mut().filter(|p| p.id == id).for_each(|p| p.name = name.into());
     }
