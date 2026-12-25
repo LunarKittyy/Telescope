@@ -7630,6 +7630,9 @@ msgstr "Kamera dijeda dan gambar dibekukan hingga ponsel mendingin."
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Kamera menghasilkan lebih sedikit frame dari yang diminta. Cahaya redup menurunkan frame rate."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Kamera hanya mengirimkan sebagian foto. Bagian yang telah tiba disimpan."
 

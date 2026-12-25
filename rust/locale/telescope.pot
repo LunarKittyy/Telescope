@@ -7625,6 +7625,9 @@ msgstr ""
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr ""
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr ""
 

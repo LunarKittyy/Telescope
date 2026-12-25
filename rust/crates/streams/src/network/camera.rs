@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::control_groups::GROUPS;
+use telescope_core::i18n::tr;
 use telescope_core::media::FeedStopper;
 use telescope_core::names::clean_name;
 use telescope_core::source::{ControlClient, CONTROLS, MISSING_CONTROLS};
@@ -17,6 +18,12 @@ use url::Url;
 const ANSWER_TIME: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 5 });
 /// How often the camera is asked again, for what was changed on it.
 const ASK_EVERY: Duration = Duration::from_secs(3);
+/// While the camera is still on its way to a value, like a zoom with a motor.
+const ASK_MOVING: Duration = Duration::from_millis(300);
+/// By then it's there, or going somewhere else.
+const MOVING_TIME: Duration = Duration::from_secs(10);
+/// So many requests in a row without an answer, and the card says so.
+const SILENT_AFTER: u32 = 2;
 /// Between two changes, so a dragged slider sends its newest value and not each one on the way.
 const PACE: Duration = Duration::from_millis(30);
 /// The Camera card has sent its saved settings by then, which come before the first state is told.
@@ -65,14 +72,16 @@ impl From<HttpError> for Trouble {
 
 /// One request: how the camera is, or `changes` to it. Both are answered with how it is then.
 fn ask(client: &Client, api: &Url, changes: Option<&[(String, Value)]>) -> Result<Camera, Trouble> {
+    let changed = changes.is_some();
     let changes = changes.map(|changes| Value::Object(changes.iter().cloned().collect::<Map<_, _>>()).to_string());
     let answer = client.ask_camera(api, changes, ANSWER_TIME, MAX_ANSWER)?;
     match answer.status {
         401 if !answer.wants_login => Err(Trouble::Key),
-        200..=299 => Camera::read(&answer.body).map_err(|bad| match bad {
-            BadAnswer::NotACamera => Trouble::NotACamera,
-            BadAnswer::TooNew => Trouble::TooNew,
-        }),
+        200..=299 => match Camera::read(&answer.body) {
+            // Many devices only say OK to a change
+            Err(BadAnswer::NotACamera) if changed => ask(client, api, None),
+            read => read.map_err(|bad| if bad == BadAnswer::TooNew { Trouble::TooNew } else { Trouble::NotACamera }),
+        },
         status => {
             let said = serde_json::from_slice::<Value>(&answer.body).ok().and_then(|v| Some(clean_name(v.get("error")?.as_str()?)));
             Err(said.filter(|s| !s.is_empty() && !answer.wants_login && status != 404).map_or(Trouble::NotACamera, Trouble::Said))
@@ -107,6 +116,10 @@ struct Inner {
     /// The camera may have missed something: what is wanted is compared with its next answer.
     check: bool,
     sent: BTreeMap<String, Instant>,
+    /// What was set from here and isn't there yet, with where it was last.
+    moving: BTreeMap<String, Value>,
+    /// Requests in a row that got no answer.
+    unanswered: u32,
     /// Groups frozen where automatic had them: the values that come back are the camera's.
     held: Vec<&'static str>,
     revs: BTreeMap<&'static str, u64>,
@@ -200,7 +213,7 @@ impl Inner {
     }
 
     fn lately(&self, name: &str) -> bool {
-        self.sent.get(name).is_some_and(|at| at.elapsed() < OWN_CHANGE)
+        self.moving.contains_key(name) || self.sent.get(name).is_some_and(|at| at.elapsed() < OWN_CHANGE)
     }
 
     /// The camera answered. `ours` are the changes it answers, none for a plain question.
@@ -227,18 +240,23 @@ impl Inner {
             let moved: Vec<String> = camera.moved(last).into_iter().filter(|name| !self.lately(name)).collect();
             self.wanted.retain(|name, _| !moved.contains(name));
         }
-        for (name, sent) in ours {
+        let before = std::mem::take(&mut self.moving);
+        for name in ours.iter().map(|(name, _)| name).chain(before.keys().filter(|name| ours.iter().all(|(o, _)| o != *name))) {
+            let (Some(wanted), Some(now)) = (self.wanted.get(name), camera.value(name)) else { continue };
+            let there = is_close(&now, wanted);
+            let new = ours.iter().any(|(o, _)| o == name);
+            let waits = self.sent.get(name).is_some_and(|at| at.elapsed() < MOVING_TIME);
+            if !there && waits && (new || before.get(name) != Some(&now)) {
+                self.moving.insert(name.clone(), now);
+                continue;
+            }
             // It ended up somewhere else, which the card has to show
-            if camera.value(name).is_some_and(|now| !is_close(&now, sent)) {
+            if !there {
                 self.moved_by_camera(name);
                 self.tell = true;
             }
             // As near as the camera got is what it is asked for from now on
-            if self.wanted.get(name) == Some(sent) {
-                if let Some(value) = camera.value(name) {
-                    self.wanted.insert(name.clone(), value);
-                }
-            }
+            self.wanted.insert(name.clone(), now);
         }
         if std::mem::take(&mut self.check) || first {
             let left: Vec<(String, Value)> = self.wanted.iter().filter(|(name, value)| !camera.is_at(name, value)).map(|(n, v)| (n.clone(), v.clone())).collect();
@@ -273,10 +291,12 @@ impl Inner {
         if let Some(refused) = self.wants_key {
             return Some(json!({MISSING_CONTROLS: CONTROLS, "needs_key": true, "key_refused": refused}));
         }
-        let mut state = self.now.as_ref()?.to_state();
+        // One on its way is shown where it goes
+        let mut state = self.now.as_ref()?.with(self.moving.keys().filter_map(|name| self.wanted.get_key_value(name))).to_state();
         state["revs"] = json!(self.revs);
         state["origin"] = self.by_camera.iter().map(|(g, camera)| (g.to_string(), Value::from(if *camera { "phone" } else { "computer" }))).collect::<Map<_, _>>().into();
-        state["refused_text"] = json!(self.refused);
+        let silent = self.unanswered >= SILENT_AFTER;
+        state["refused_text"] = if silent { tr("The camera isn't answering. Your changes don't reach it.").into() } else { json!(self.refused) };
         Some(state)
     }
 
@@ -329,6 +349,7 @@ impl Control {
         inner.wanted.clear();
         inner.held.clear();
         inner.sent.clear();
+        inner.moving.clear();
         inner.refused.clear();
         (inner.told, inner.watched_at, inner.last) = (false, None, None);
     }
@@ -346,6 +367,8 @@ impl Control {
         let number = inner.connection;
         (inner.connected, inner.key, inner.wants_key, inner.outcome, inner.now, inner.ask_at) = (true, key, None, None, None, None);
         inner.pending.clear();
+        inner.moving.clear();
+        inner.unanswered = 0;
         drop(inner);
         let connection = Connection { control: self.clone(), number, stop: client.stopper() };
         self.changed.notify_all();
@@ -413,8 +436,10 @@ impl Control {
         if !inner.connected || inner.connection != number {
             return;
         }
-        inner.ask_at = Some(Instant::now() + ASK_EVERY);
         let first = !matches!(inner.outcome, Some(Ok(())));
+        let was_silent = inner.unanswered >= SILENT_AFTER;
+        inner.unanswered = if matches!(answer, Err(Trouble::Http(_))) { inner.unanswered.saturating_add(1) } else { 0 };
+        inner.tell |= was_silent != (inner.unanswered >= SILENT_AFTER);
         match answer {
             Ok(camera) => {
                 if first {
@@ -432,6 +457,7 @@ impl Control {
             Err(Trouble::Said(text)) if !ours.is_empty() => inner.turned_down(ours, text),
             Err(_) => inner.check = true,
         }
+        inner.ask_at = Some(Instant::now() + if inner.moving.is_empty() { ASK_EVERY } else { ASK_MOVING });
         drop(inner);
         self.changed.notify_all();
     }

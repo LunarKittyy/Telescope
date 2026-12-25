@@ -7647,6 +7647,9 @@ msgstr "Die Kamera ist pausiert und das Bild bleibt eingefroren, bis das Smartph
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Die Kamera liefert weniger Frames als angefordert. Schwaches Licht verringert die Bildwiederholrate."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Die Kamera hat nur einen Teil des Fotos gesendet. Der Teil, der angekommen ist, wird gespeichert."
 

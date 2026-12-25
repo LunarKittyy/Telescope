@@ -7630,6 +7630,9 @@ msgstr "スマートフォンが冷えるまで、カメラは一時停止し映
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "カメラの生成フレーム数が要求より少なくなっています。薄暗い場所ではフレームレートが低下します。"
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "カメラから写真の一部のみが送信されました。届いた部分のみ保存されます。"
 

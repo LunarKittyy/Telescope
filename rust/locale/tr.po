@@ -7647,6 +7647,9 @@ msgstr "Kamera duraklatıldı ve telefon soğuyana kadar görüntü dondu."
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Kamera istenenden daha az kare üretiyor. Loş ışık kare hızını düşürür."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Kamera fotoğrafın sadece bir kısmını gönderdi. Ulaşan kısım kaydedildi."
 

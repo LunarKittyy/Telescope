@@ -351,12 +351,12 @@ fn a_change_the_camera_turns_down_goes_back_on_the_card_with_its_reason() {
 fn the_card_shows_where_the_camera_really_got_to() {
     let at = |zoom: f64| json!({"zoom": {"value": zoom, "min": 1, "max": 4}});
     let short = answer(json!({"telescope": 1, "video": "/stream", "controls": at(1.9)}));
-    let fake = Fake::new(at(1.0), Duration::ZERO, move |_, changes| changes.get("zoom").map(|_| short.clone()));
+    let fake = Fake::new(at(1.0), Duration::ZERO, move |_, _| Some(short.clone()));
     let source = typed(&fake.address(), "");
     let (card, told) = card_of(&source);
     let _feed = source.open_feed().unwrap();
     wait_for("the first state", || !told.lock().unwrap().is_empty());
-    // The second time nothing about the camera changes, only the card went to 4 again
+    // Nothing about the camera changes, only the card went to 4
     for _ in 0..2 {
         let (count, rev) = { let told = told.lock().unwrap(); (told.len(), told.last().unwrap()["revs"]["zoom"].as_u64()) };
         card.send(&json!({"action": "zoom", "ratio": 4.0})).unwrap();
@@ -394,7 +394,7 @@ fn controls_end_with_the_video_and_two_cameras_keep_to_themselves() {
 mod pretend {
     use super::*;
     use std::io::{BufRead, BufReader};
-    use std::process::{Child, Command, Stdio};
+    use std::process::{Child, ChildStdout, Command, Stdio};
     use std::sync::mpsc::{channel, Receiver};
     use telescope_core::media::{DecodeOptions, FrameReader};
     use telescope_core::testing::FakeHost;
@@ -407,14 +407,34 @@ mod pretend {
     }
 
     impl Pretend {
-        fn start(name: &str, port: u16) -> Pretend {
+        fn run(args: &[&str]) -> (Child, BufReader<ChildStdout>) {
             let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../docs/development/pretend_camera.py");
-            let mut child = Command::new("python3").args([script, "--name", name, "--key", KEY, "--port", &port.to_string()])
-                .stdin(Stdio::null()).stdout(Stdio::piped()).spawn().expect("python3 starts");
+            let mut child = Command::new("python3").args(["-B", script]).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).spawn().expect("python3 starts");
+            let said = BufReader::new(child.stdout.take().unwrap());
+            (child, said)
+        }
+
+        /// The kind and port of the next camera the script says it has started.
+        fn next(said: &mut impl BufRead) -> (String, u16) {
             let mut line = String::new();
-            BufReader::new(child.stdout.take().unwrap()).read_line(&mut line).unwrap();
+            said.read_line(&mut line).unwrap();
             let port = line.trim().rsplit(':').next().and_then(|port| port.parse().ok()).expect("it says where it is");
-            Pretend { child, port }
+            (line.split(' ').next().unwrap().to_lowercase(), port)
+        }
+
+        fn start(name: &str, port: u16) -> Pretend {
+            let (child, mut said) = Pretend::run(&["--name", name, "--key", KEY, "--port", &port.to_string()]);
+            Pretend { child, port: Pretend::next(&mut said).1 }
+        }
+
+        /// One of its other kinds, `pace` times as fast as for people.
+        fn kind(kind: &str, pace: &str) -> Pretend {
+            let (child, mut said) = Pretend::run(&["--kind", kind, "--pace", pace, "--port", "0"]);
+            Pretend { child, port: Pretend::next(&mut said).1 }
+        }
+
+        fn address(&self) -> String {
+            format!("127.0.0.1:{}", self.port)
         }
 
         /// A change made on the device, not from Telescope.
@@ -549,5 +569,137 @@ mod pretend {
         plugin.on_event(&mut host, &Event::SourceAddressChanged { source_id: id, address: format!("127.0.0.1:{}", port ^ 1) });
         assert!(!plugin.get_config().to_string().contains(KEY) && !plugin.added.saved[0].camera);
         drop(camera);
+    }
+
+    /// What the card was told last.
+    fn last(told: &Mutex<Vec<Value>>) -> Value {
+        told.lock().unwrap().last().cloned().unwrap_or_default()
+    }
+
+    /// Streams from a kind: the camera, its source, the card with what it's told, and the video.
+    fn stream(kind: &str, pace: &str) -> (Pretend, NetworkSource, Box<dyn ControlClient>, Arc<Mutex<Vec<Value>>>, Box<dyn VideoFeed>) {
+        let camera = Pretend::kind(kind, pace);
+        let source = typed(&camera.address(), "");
+        let (card, told) = card_of(&source);
+        let (_, feed) = source.open_feed().unwrap();
+        wait_for("the first state", || !told.lock().unwrap().is_empty());
+        (camera, source, card, told, feed)
+    }
+
+    #[test]
+    fn every_kind_gives_a_picture_and_its_controls_by_its_bare_address() {
+        let (child, mut said) = Pretend::run(&["--all", "--port", "0"]);
+        let _all = Pretend { child, port: 0 };
+        let mut kinds: BTreeMap<String, u16> = (0..10).map(|_| Pretend::next(&mut said)).collect();
+        assert_eq!(kinds.len(), 10, "{kinds:?}");
+        let opened: Vec<_> = std::mem::take(&mut kinds).into_iter().map(|(kind, port)| std::thread::spawn(move || {
+            let source = typed(&format!("127.0.0.1:{port}"), if kind == "locked" { "cat" } else { "" });
+            let (_card, told) = card_of(&source);
+            let (_, mut feed) = source.open_feed().unwrap_or_else(|e| panic!("{kind}: {e}"));
+            assert!(feed.read().unwrap().data.starts_with(b"\xff\xd8"), "{kind}");
+            wait_for(&kind, || !told.lock().unwrap().is_empty());
+            let state = last(&told);
+            (kind, state)
+        })).collect();
+        for (kind, state) in opened.into_iter().map(|thread| thread.join().unwrap()) {
+            let own: Vec<&str> = state["own_controls"].as_array().into_iter().flatten().map(|c| c["label"].as_str().unwrap()).collect();
+            let expected: &[&str] = match kind.as_str() {
+                "plain" => &["Night light"],
+                "everything" => &["Look", "Pan", "Night light", "Wiper", "Lens heater"],
+                "swap" => &[],
+                // The mode has no automatic Telescope knows, and numbers in quotes are left out
+                "sloppy" => &["Torch", "Exposure mode", "Exposure time", "Led_ring"],
+                _ => &[],
+            };
+            assert_eq!(own, expected, "{kind}");
+            if kind == "least" {
+                assert_eq!(state[MISSING_CONTROLS], json!(telescope_core::source::CONTROLS));
+            }
+            if kind == "everything" {
+                let known = ["exposure", "iso", "shutter", "brightness", "white_balance", "focus", "torch"];
+                assert!(known.iter().all(|c| has(&state, c)) && state["aperture"] == 2.8, "{state}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_ring_turned_on_the_camera_moves_the_card_and_is_left_where_it_is() {
+        let (_camera, _source, card, told, _feed) = stream("ring", "4");
+        let exposure = last(&told)["revs"]["exposure"].clone();
+        for turn in 1..=2 {
+            let zoom = last(&told)["zoom_ratio"].clone();
+            wait_for("a turn", || last(&told)["zoom_ratio"] != zoom);
+            assert_eq!(last(&told)["origin"]["zoom"], "phone", "turn {turn}");
+        }
+        assert_eq!(last(&told)["revs"]["exposure"], exposure, "what automatic does is no change");
+        // One made here loses to the next turn, without a fight
+        card.send(&json!({"action": "aperture", "value": 8.0})).unwrap();
+        wait_for("the aperture", || last(&told)["aperture"] == 8.0);
+        wait_for("the ring's click", || last(&told)["aperture"] != 8.0);
+    }
+
+    #[test]
+    fn a_zoom_that_takes_its_time_stays_where_it_was_put_on_the_card() {
+        let (_camera, _source, card, told, _feed) = stream("motor", "1");
+        let seen = told.lock().unwrap().len();
+        card.send(&json!({"action": "zoom", "ratio": 3.0})).unwrap();
+        std::thread::sleep(Duration::from_millis(3500));
+        let zooms: Vec<Value> = told.lock().unwrap()[seen..].iter().map(|s| s["zoom_ratio"].clone()).collect();
+        assert!(!zooms.is_empty() && zooms.iter().all(|z| *z == 3.0), "{zooms:?}");
+        assert!(told.lock().unwrap()[seen..].iter().all(|s| s["origin"]["zoom"] == "computer"), "it only went where it was sent");
+    }
+
+    #[test]
+    fn a_camera_that_forgets_and_hangs_up_gets_its_settings_back() {
+        let (_camera, source, card, told, mut feed) = stream("slow", "4");
+        card.send(&json!({"action": "zoom", "ratio": 2.0})).unwrap();
+        card.send(&json!({"action": "torch", "value": "1"})).unwrap();
+        wait_for("both changes", || last(&told)["zoom_ratio"] == 2.0 && last(&told)["torch"] == true);
+        while feed.read().is_ok() {}
+        drop(feed);
+        told.lock().unwrap().clear();
+        let end = Instant::now() + Duration::from_secs(10);
+        let _feed = loop {
+            match source.open_feed() {
+                Ok(feed) => break feed,
+                Err(e) => assert!(Instant::now() < end, "{e}"),
+            }
+        };
+        wait_for("both settings", || last(&told)["zoom_ratio"] == 2.0 && last(&told)["torch"] == true);
+    }
+
+    #[test]
+    fn controls_come_and_go_with_the_lens() {
+        let (_camera, _source, card, told, _feed) = stream("swap", "4");
+        let first = |s: &Value| s["aperture_stops"].is_array() && has(s, "torch") && s["cameras"][0]["zoomRatioMax"] == 2.0;
+        let second = |s: &Value| s["aperture_stops"].is_null() && !has(s, "torch") && s["cameras"][0]["zoomRatioMax"] == 10.0 && s["own_controls"][0]["label"] == "Macro";
+        wait_for("the first lens", || first(&last(&told)));
+        card.send(&json!({"action": "aperture", "value": 4})).unwrap();
+        wait_for("the second lens", || second(&last(&told)));
+        // Meant for the lens that's gone
+        card.send(&json!({"action": "aperture", "value": 1.8})).unwrap();
+        card.send(&json!({"action": "own_control", "name": "macro", "value": true})).unwrap();
+        wait_for("its switch", || last(&told)["own_controls"][0]["value"] == true);
+        wait_for("the first lens again", || first(&last(&told)));
+        assert_eq!(last(&told)["refused_text"], "");
+    }
+
+    #[test]
+    fn a_camera_that_only_says_ok_shows_its_changes_at_once() {
+        let (_camera, _source, card, told, _feed) = stream("sloppy", "1");
+        assert_eq!((last(&told)["zoom_ratio"].clone(), last(&told)["aperture_stops"].clone()), (json!(1.0), json!([1.8, 2.8, 4.0])));
+        let ring = |s: &Value| s["own_controls"].as_array().unwrap().iter().find(|c| c["name"] == "led_ring").unwrap()["value"].clone();
+        let sent = Instant::now();
+        card.send(&json!({"action": "own_control", "name": "led_ring", "value": 9})).unwrap();
+        wait_for("the ring", || ring(&last(&told)) == 9.0);
+        assert!(sent.elapsed() < Duration::from_secs(1), "{:?}", sent.elapsed());
+    }
+
+    #[test]
+    fn controls_that_stop_answering_say_so_while_the_picture_runs_on() {
+        let (_camera, _source, card, told, mut feed) = stream("busy", "1");
+        card.send(&json!({"action": "zoom", "ratio": 2.0})).unwrap();
+        wait_for("the note", || last(&told)["refused_text"] != "");
+        feed.read().unwrap();
     }
 }

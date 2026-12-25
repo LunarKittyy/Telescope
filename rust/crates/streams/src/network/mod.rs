@@ -687,7 +687,7 @@ impl NetworkSource {
             }
         });
         let client = client.for_camera(origin);
-        let (connection, camera) = self.control.connect(&client, origin, key, || open.report_waiting(&tr("Enter the camera's key on the Camera card")), met)?;
+        let (connection, camera) = self.control.connect(&client, origin, key, || open.report_needed(&tr("Enter the camera's key on the Camera card")), met)?;
         open.report_waiting(&self.waiting_for());
         let video = camera.video_at(origin).filter(|url| client.reaches(url)).ok_or(Trouble::NoVideo)?;
         Ok(self.read(&client.holding(connection), &video, open)?)

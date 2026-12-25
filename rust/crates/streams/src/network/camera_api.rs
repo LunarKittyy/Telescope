@@ -31,7 +31,7 @@ const MAX_EV: f64 = 20.0;
 #[derive(Clone, Debug, PartialEq)]
 enum Is {
     Switch(bool),
-    /// `now` is one of the options, or null when the camera says something else.
+    /// `now` is one of the options, the nearest for a number between them, or null when the camera says something else.
     Choice { now: Value, options: Vec<Value> },
     Range { now: f64, min: f64, max: f64, step: f64 },
 }
@@ -86,6 +86,15 @@ fn same(a: &Value, b: &Value) -> bool {
     a == b || a.as_f64().is_some_and(|a| b.as_f64() == Some(a))
 }
 
+/// The option that is `value`, or the number among them nearest to it.
+fn option_near(options: &[Value], value: &Value) -> Option<Value> {
+    options.iter().find(|o| same(o, value)).or_else(|| {
+        let value = number(Some(value))?;
+        let distance = |o: &Value| o.as_f64().map_or(f64::MAX, |o| (o - value).abs());
+        options.iter().filter(|o| o.is_number()).min_by(|a, b| distance(a).total_cmp(&distance(b)))
+    }).cloned()
+}
+
 impl Is {
     fn read(control: &Map<String, Value>) -> Option<Is> {
         let value = control.get("value")?;
@@ -95,7 +104,7 @@ impl Is {
         };
         let options: Vec<Value> = control.get("options").and_then(Value::as_array).into_iter().flatten().filter(usable).take(MAX_OPTIONS).cloned().collect();
         if !options.is_empty() {
-            let now = options.iter().find(|o| same(o, value)).cloned().unwrap_or(Value::Null);
+            let now = option_near(&options, value).unwrap_or(Value::Null);
             return Some(Is::Choice { now, options });
         }
         if let Some(on) = value.as_bool() {
@@ -149,11 +158,7 @@ impl Control {
         match &self.is {
             Is::Switch(_) => wanted.as_bool().map(Value::from),
             Is::Range { min, max, .. } => number(Some(wanted)).map(|v| tidy(v.clamp(*min, *max)).into()),
-            Is::Choice { options, .. } => options.iter().find(|o| same(o, wanted)).or_else(|| {
-                let wanted = number(Some(wanted))?;
-                let distance = |o: &Value| o.as_f64().map_or(f64::MAX, |o| (o - wanted).abs());
-                options.iter().filter(|o| o.is_number()).min_by(|a, b| distance(a).total_cmp(&distance(b)))
-            }).cloned(),
+            Is::Choice { options, .. } => option_near(options, wanted),
         }
     }
 
@@ -366,6 +371,21 @@ impl Camera {
             ("focus", moded(self, self.focus(), &["focusDistance"]) != moded(before, before.focus(), &["focusDistance"])),
             ("zoom", values(self, &["zoom"]) != values(before, &["zoom"])),
         ].into_iter().filter(|(_, changed)| *changed).map(|(group, _)| group).collect()
+    }
+
+    /// The camera as it is once these controls have these values, which came from `changes`.
+    pub fn with<'a>(&self, values: impl Iterator<Item = (&'a String, &'a Value)>) -> Camera {
+        let mut camera = self.clone();
+        for (name, value) in values {
+            let Some(control) = camera.controls.iter_mut().find(|c| c.name == *name) else { continue };
+            match (&mut control.is, value.as_bool(), value.as_f64()) {
+                (Is::Switch(now), Some(on), _) => *now = on,
+                (Is::Range { now, .. }, _, Some(value)) => *now = value,
+                (Is::Choice { now, .. }, ..) => *now = value.clone(),
+                _ => {}
+            }
+        }
+        camera
     }
 
     /// The names whose value differs from `before`'s.

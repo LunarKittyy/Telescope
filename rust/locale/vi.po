@@ -7630,6 +7630,9 @@ msgstr "Camera bị tạm dừng và hình ảnh bị đóng băng cho đến kh
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Camera đang tạo ra ít khung hình hơn yêu cầu. Ánh sáng yếu làm giảm tốc độ khung hình."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Camera chỉ gửi được một phần bức ảnh. Phần ảnh nhận được đã được lưu."
 

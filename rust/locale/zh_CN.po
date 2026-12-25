@@ -7630,6 +7630,9 @@ msgstr "相机已暂停，画面已静止，直到手机降温。"
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "相机生成的帧数少于请求值。光线昏暗会降低帧率。"
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "相机仅发送了照片的一部分。已送达的部分已保存。"
 

@@ -7646,6 +7646,9 @@ msgstr "Kameran är pausad och bilden är fryst tills telefonen svalnar."
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Kameran producerar färre bildrutor än begärt. Svagt ljus sänker bildfrekvensen."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Kameran skickade bara en del av fotot. Den del som kom fram sparas."
 

@@ -7647,6 +7647,9 @@ msgstr "La caméra est en pause et l'image est figée jusqu'à ce que le télép
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "La caméra génère moins d'images que demandé. Une faible luminosité réduit la fréquence d'images."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "La caméra n'a envoyé qu'une partie de la photo. La partie reçue est enregistrée."
 

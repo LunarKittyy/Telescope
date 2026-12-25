@@ -7664,6 +7664,9 @@ msgstr "Kamera jest wstrzymana, a obraz zamrożony, dopóki telefon nie ostygnie
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Kamera generuje mniej klatek niż żądano. Słabe oświetlenie obniża liczbę klatek na sekundę."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Aparat przesłał tylko część zdjęcia. Zapisano część, która nadeszła."
 

@@ -7664,6 +7664,9 @@ msgstr "Камеру призупинено, а картинку заморож�
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Камера видає менше кадрів, ніж запитано. Тьмяне світло знижує частоту кадрів."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Камера надіслала лише частину фото. Частину, яка надійшла, збережено."
 

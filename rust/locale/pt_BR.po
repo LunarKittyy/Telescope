@@ -7647,6 +7647,9 @@ msgstr "A câmera está pausada e a imagem fica congelada até que o celular esf
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "A câmera está gerando menos quadros do que o solicitado. Pouca luz reduz a taxa de quadros."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "A câmera enviou apenas parte da foto. A parte que chegou foi salva."
 
