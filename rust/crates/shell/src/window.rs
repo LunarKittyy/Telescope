@@ -1381,6 +1381,7 @@ impl Window {
         if self.sync_camera() {
             self.process(); // the Preview's redraw is an effect still to carry out
         }
+        self.keep_source_names();
         if self.tell_cameras() {
             return self.process(); // the picture's plugin hears of it
         }
@@ -2216,6 +2217,7 @@ impl Window {
             Effect::OpenWindow { plugin, id, window } => self.open_plugin_window(&plugin, &id, &window),
             Effect::CloseWindow { plugin, id } => self.close_plugin_window(&plugin, &id),
             Effect::PictureChanged => self.picture_changed(),
+            Effect::SendsChanged => self.sends_changed(),
             Effect::OpenPicture => self.open_picture_editor(),
             Effect::UseInPicture { source_id, on } => self.use_in_picture(source_id.as_deref(), on),
             Effect::Stopped(plugin) => self.plugin_stopped(&plugin),

@@ -231,6 +231,11 @@ pub trait Plugin: Send {
             self.on_control(host, &key);
         }
     }
+    /// How the Cameras window names this plugin where a camera with no virtual camera can go. Asked for once, after card(). A person's click there
+    /// is the UiEvent joined::SEND of the ui joined::SENDER, with the source's id, its name and whether to send it (Host::sends_streams answers).
+    fn stream_sender(&mut self) -> Option<crate::joined::StreamSender> {
+        None
+    }
     /// Asked for once when the settings window first opens.
     fn settings_sections(&mut self) -> Vec<SettingsSection> {
         self.card_controls().map(Controls::settings_sections).unwrap_or_default()

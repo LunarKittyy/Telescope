@@ -634,7 +634,7 @@ impl StatsPlugin {
                 props["empty-text"] = json!("");
                 props["source-name"] = json!(match source.slot {
                     _ if snap.sources.len() < 2 => String::new(),
-                    slot if telescope_core::output::goes_nowhere(slot) => tr("Stream in One picture"),
+                    slot if telescope_core::output::goes_nowhere(slot) => tr("Stream with no virtual camera"),
                     slot => tr("Stream on virtual camera {n}").field("n", slot + 1),
                 });
             }

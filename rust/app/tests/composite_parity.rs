@@ -65,6 +65,9 @@ fn settings_load_and_save_as_python_does() {
         let mut got = plugin.get_config();
         // new in Rust: Python's settings have no such keys
         got.as_object_mut().unwrap().retain(|key, _| !["transition", "pick_shows"].contains(&key.as_str()));
+        // and a layout holds nine cameras, where Python kept four
+        let tiles = got["layout"]["tiles"].as_array_mut().unwrap();
+        tiles.truncate(tiles.len().min(4));
         assert!(same(&got, &case["output"]), "given {}:\n  rust   {got}\n  python {}", case["input"], case["output"]);
     }
 }

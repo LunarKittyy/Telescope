@@ -28,6 +28,15 @@ impl StreamRef {
         unsafe { (self.lib.stream_update_params)(self.raw, pointers.as_mut_ptr(), pointers.len() as u32) };
     }
 
+    /// Changes these of the stream's properties, which everyone who follows its node hears.
+    pub fn update_properties(&self, pairs: &[(&str, &str)]) {
+        let pairs: Vec<(CString, CString)> = pairs.iter().filter_map(|(k, v)| Some((CString::new(*k).ok()?, CString::new(*v).ok()?))).collect();
+        let items: Vec<ffi::SpaDictItem> = pairs.iter().map(|(k, v)| ffi::SpaDictItem { key: k.as_ptr(), value: v.as_ptr() }).collect();
+        let dict = ffi::SpaDict { flags: 0, n_items: items.len() as u32, items: items.as_ptr() };
+        // SAFETY: raw is the live stream, and the dict and its strings outlive the call, which copies them
+        unsafe { (self.lib.stream_update_properties)(self.raw, &dict) };
+    }
+
     /// The next buffer a peer has filled, or null.
     pub fn dequeue(&self) -> *mut PwBuffer {
         // SAFETY: raw is the live stream

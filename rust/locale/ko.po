@@ -301,6 +301,10 @@ msgstr "모든 스트림"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "맨 오른쪽은 연결 상태에 맞춰 조절되는 동적 모드예요."
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "허용"
 
@@ -880,6 +884,10 @@ msgstr "카메라 {id} (후면)"
 #, python-brace-format
 msgid "Camera {id} (front)"
 msgstr "카메라 {id} (전면)"
+
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
 
 msgid "Cameras"
 msgstr ""
@@ -2283,6 +2291,9 @@ msgstr "방화벽"
 
 msgid "Fit its shape"
 msgstr "원래 모양에 맞추기"
+
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "코딩 없이 텍스트를 수정하거나 새 언어를 추가해 보세요."
@@ -3783,6 +3794,9 @@ msgstr "단색"
 msgid "More"
 msgstr "더보기"
 
+msgid "More cameras"
+msgstr ""
+
 #, python-brace-format
 msgid "More for {name}"
 msgstr ""
@@ -4227,6 +4241,9 @@ msgstr "연속 촬영할 사진 수예요."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "노출 브라케팅의 사진 수예요. 영상 노출을 기준으로 고르게 나눠요."
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4253,6 +4270,9 @@ msgstr "온에어 꺼짐"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "플러그인을 켠 후 플러그인 파일이 변경되어 꺼졌어요. 새 버전을 신뢰한다면 다시 켜세요."
 
@@ -4263,6 +4283,9 @@ msgstr "사진 용량 한도 {size} GB에 도달해 꺼졌어요"
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "드라이브 여유 공간이 {size} GB 미만이라 꺼졌어요"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "그래픽 카드 오류로 인해 Telescope를 다시 시작할 때까지 끔"
@@ -4489,6 +4512,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "옵션"
 
@@ -4502,6 +4528,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4814,6 +4843,9 @@ msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "뒤에 넣을 사진을 선택하세요."
+
+msgid "Pick where it goes"
+msgstr ""
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "스트리밍할 휴대폰 카메라를 고르세요."
@@ -6781,9 +6813,6 @@ msgstr "이 컴퓨터에 연결된 웹캠과 캡처 카드로 스트리밍해요
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "가상 카메라 {n}의 스트림"
@@ -6795,6 +6824,9 @@ msgid "Stream reconnected"
 msgstr "스트림이 다시 연결됨"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7320,7 +7352,7 @@ msgstr "Telescope는 여기서 8비트 H.264를 읽어요. 앱이 지금 보내�
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "이 사용자의 Telescope 명령에서 시작된 요청이 아니므로 Telescope가 요청을 거부했어요."
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -10332,6 +10364,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "테마 클래식 다크 어두운 파란색 외관 모양 옛날 올레드 블랙 검은색 라이트 밝은 흰색 theme classic dark blue appearance look old oled black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "{output}(으)로"
@@ -10664,6 +10697,10 @@ msgstr "{name}이(가) 스트리밍 중이 아님"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} joined"
 msgstr ""
 
 #, python-brace-format
