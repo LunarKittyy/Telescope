@@ -490,7 +490,6 @@ export component VideoSettings inherits Card {
     }
 }
 
-// Microphone, on Audio: the Gain slider's reach and the limiter
 // On the Streaming tab: which frame rates Stream output may offer
 export component FrameRateSettings inherits Card {
     in-out property <bool> overdrive;
@@ -510,6 +509,7 @@ export component FrameRateSettings inherits Card {
     }
 }
 
+// Microphone, on Audio: the Gain slider's reach and the limiter
 export component MicrophoneLimits inherits Card {
     in property <bool> reset-shown;
     callback reset-clicked;
