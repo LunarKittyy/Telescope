@@ -404,16 +404,14 @@ fn halves(names: &[String], sets: u32) -> Vec<BTreeSet<String>> {
 
 telescope_core::shares!(the_app_starts_streams_and_quits_without_any_one_optional_plugin: a, b, c, d, e, f, g, h, i);
 
-/// With everything on and with half of the plugins off, eight times over. After a merge TELESCOPE_FULL_SWEEPS=true also leaves out each one alone.
+/// With everything on and with each plugin that can be left out off, which is what GitHub runs (TELESCOPE_FULL_SWEEPS=true, on pull requests too).
+/// Without that, for a quick run on your own computer, half of them are off at a time, eight times over.
 fn the_app_starts_streams_and_quits_without_any_one_optional_plugin(share: telescope_core::testing::Share) {
     let _ = log::set_logger(&ERRORS);
     log::set_max_level(log::LevelFilter::Error);
-    let optional = optional();
+    let full = std::env::var("TELESCOPE_FULL_SWEEPS").is_ok_and(|v| v == "true");
     let mut all = vec![BTreeSet::new()];
-    all.extend(halves(&optional, 8));
-    if std::env::var("TELESCOPE_FULL_SWEEPS").is_ok_and(|v| v == "true") {
-        all.extend(optional.into_iter().map(|name| BTreeSet::from([name])));
-    }
+    all.extend(if full { optional().into_iter().map(|name| BTreeSet::from([name])).collect() } else { halves(&optional(), 8) });
     std::thread::Builder::new().stack_size(32 * 1024 * 1024).spawn(move || {
         for left_out in share.of(all) {
             // A panic says nothing of what was off
