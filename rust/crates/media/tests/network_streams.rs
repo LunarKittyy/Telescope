@@ -80,7 +80,7 @@ fn keep_sending(encoder: &'static str, seconds: u32, codec_args: &'static [&'sta
     })
 }
 
-fn open_in_thread(stream: NetworkStream, open: OpenStop) -> mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>> {
+fn open_in_thread(stream: NetworkStream, open: OpenStop) -> mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         let _ = tx.send(FfmpegMedia.open_network_stream(&stream, &open, &NetworkNotes::default()));
@@ -122,16 +122,19 @@ fn read_pictures_then_stop(feed: Box<dyn VideoFeed>) {
     assert!(dropped.elapsed() < Duration::from_secs(3), "closing took {:?}", dropped.elapsed());
 }
 
-fn opened(rx: &mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
+fn opened(rx: &mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
     let begin = Instant::now();
     let feed = opened_in_time(rx, seconds);
     eprintln!("opened {:?} after the wait began", begin.elapsed());
     feed
 }
 
-fn opened_in_time(rx: &mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
+fn opened_in_time(rx: &mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>>, seconds: u64) -> Box<dyn VideoFeed> {
     match rx.recv_timeout(Duration::from_secs(seconds)).expect("the stream opened in time") {
-        Ok(feed) => feed,
+        Ok((codec, feed)) => {
+            assert_eq!(codec, Codec::H264);
+            feed
+        }
         Err(error) => panic!("the stream didn't open: {error:?}"),
     }
 }
@@ -578,7 +581,7 @@ fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
 }
 
 #[test]
-fn video_that_is_not_h264_is_refused_by_name() {
+fn video_telescope_cant_read_is_refused_by_name() {
     let Some(encoder) = sender_ready("srt") else { return };
     let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
@@ -648,7 +651,7 @@ fn encoded_clip(encoder: &str, size: &str, seconds: u32, format: &str, extra: &[
     output.stdout
 }
 
-fn open_in_thread_with(stream: NetworkStream, open: OpenStop, notes: NetworkNotes) -> mpsc::Receiver<Result<Box<dyn VideoFeed>, NetworkError>> {
+fn open_in_thread_with(stream: NetworkStream, open: OpenStop, notes: NetworkNotes) -> mpsc::Receiver<Result<(Codec, Box<dyn VideoFeed>), NetworkError>> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         let _ = tx.send(FfmpegMedia.open_network_stream(&stream, &open, &notes));
@@ -720,6 +723,59 @@ fn a_picture_that_grows_past_the_limit_while_the_stream_runs_ends_it_and_says_wh
         other => panic!("expected an error about the size, got {other:?}"),
     }
     assert_eq!(notes.refused_size(), Some((4112, 64)));
+}
+
+/// Sends MPEG-TS as it is over SRT, once.
+fn send_transport_stream(data: Vec<u8>, port: u16) -> thread::JoinHandle<()> {
+    use std::io::Write;
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(400));
+        let mut child = ffmpeg().args(["-loglevel", "quiet", "-fflags", "nobuffer", "-f", "data", "-i", "-", "-map", "0", "-c", "copy", "-flush_packets", "1", "-f", "data", &format!("srt://127.0.0.1:{port}?mode=caller")])
+            .stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+        let mut pipe = child.stdin.take().unwrap();
+        // At the speed of a live stream, since SRT drops what comes late
+        for part in data.chunks(data.len() / 200 + 1) {
+            let _ = pipe.write_all(part);
+            thread::sleep(FRAME / 2);
+        }
+        drop(pipe);
+        child.wait().unwrap();
+    })
+}
+
+/// A sender that switches between H.264 and H.265 while it sends, in both directions: the feed ends within a moment and no picture is shown wrong.
+#[test]
+#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
+fn a_stream_that_changes_its_codec_ends_to_be_opened_again() {
+    let Some(encoder) = sender_ready("srt") else { return };
+    if !has_x265() {
+        return eprintln!("no H.265 encoder in this ffmpeg; skipped");
+    }
+    let h265 = || encoded_clip("libx265", "320x240", 3, "mpegts", &["-preset", "ultrafast", "-tune", "zerolatency", "-x265-params", "log-level=none"]);
+    let h264 = || encoded_clip(encoder, "320x240", 3, "mpegts", &[]);
+    for (codec, data, next) in [(Codec::H264, [h264(), h265()].concat(), "hevc"), (Codec::H265, [h265(), h264()].concat(), "h264")] {
+        let port = free_port();
+        let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
+        let sender = send_transport_stream(data, port);
+        let (opened_as, mut feed) = rx.recv_timeout(Duration::from_secs(20)).expect("the stream opened in time").unwrap_or_else(|why| panic!("{codec:?}: {why:?}"));
+        assert_eq!(opened_as, codec);
+        let mut decoder = FfmpegMedia.decoder(codec, &DecodeOptions { hardware: false }).unwrap();
+        let (mut shown, mut quiet) = (0, Instant::now());
+        let end = loop {
+            match feed.read() {
+                Ok(packet) => {
+                    shown += decoder.decode(&packet).count;
+                    quiet = Instant::now();
+                }
+                Err(end) => break end,
+            }
+        };
+        drop(feed);
+        sender.join().unwrap();
+        eprintln!("{codec:?}: {shown} pictures, ended {:?} after the last one: {end:?}", quiet.elapsed());
+        assert!(shown > 30, "{shown}");
+        assert!(matches!(&end, FeedEnd::Error(why) if why.contains(next)), "{end:?}");
+    }
 }
 
 /// Two FLV files as one: the second's video tags follow the first's, their times moved on, so its sequence header arrives again.
@@ -833,19 +889,7 @@ fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
 
     let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
-    let sender = thread::spawn(move || {
-        thread::sleep(Duration::from_millis(400));
-        let mut child = ffmpeg().args(["-loglevel", "quiet", "-fflags", "nobuffer", "-f", "data", "-i", "-", "-map", "0", "-c", "copy", "-flush_packets", "1", "-f", "data", &format!("srt://127.0.0.1:{port}?mode=caller")])
-            .stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
-        let mut pipe = child.stdin.take().unwrap();
-        // At the speed of a live stream, since SRT drops what comes late
-        for part in data.chunks(data.len() / 200 + 1) {
-            let _ = pipe.write_all(part);
-            thread::sleep(FRAME / 2);
-        }
-        drop(pipe);
-        child.wait().unwrap();
-    });
+    let sender = send_transport_stream(data, port);
     let mut feed = opened(&rx, 20);
     let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
     let mut shown = Vec::new();
@@ -1046,11 +1090,11 @@ impl FeedStopper for NoStop {
     fn stop(&self) {}
 }
 
-fn downloaded(container: Container, pieces: Vec<Vec<u8>>, pace: Option<Pace>) -> Result<Box<dyn VideoFeed>, NetworkError> {
+fn downloaded(container: Container, pieces: Vec<Vec<u8>>, pace: Option<Pace>) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
     downloaded_with(container, pieces, pace, &NetworkNotes::default())
 }
 
-fn downloaded_with(container: Container, pieces: Vec<Vec<u8>>, pace: Option<Pace>, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+fn downloaded_with(container: Container, pieces: Vec<Vec<u8>>, pace: Option<Pace>, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
     let video = Box::new(Downloaded { pieces: pieces.into(), container, now: Default::default() });
     FfmpegMedia.open_byte_stream(ByteStream { video, sound: None, pace, stop: Arc::new(NoStop) }, &OpenStop::default(), notes)
 }
@@ -1068,27 +1112,40 @@ const TITLED: [&str; 4] = ["-metadata", "title=Shed", "-metadata", "service_name
 const A_PICTURE_EACH: [&str; 4] = ["-movflags", "frag_every_frame+empty_moov+default_base_moof", "-f", "mp4"];
 const FRAGMENTED: [&str; 4] = ["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4"];
 
+const H265: [&str; 7] = ["libx265", "-g", "15", "-bf", "0", "-x265-params", "log-level=none"];
+
+fn has_x265() -> bool {
+    ffmpeg_output(&["-encoders"]).is_some_and(|encoders| encoders.contains("libx265"))
+}
+
 #[test]
 fn downloaded_video_is_read_whatever_it_is_wrapped_in() {
     let Some(encoder) = sender_ready("http") else { return };
     let h264 = [encoder, "-g", "15", "-bf", "0"];
     for (container, format) in [
         (Container::MpegTs, [&SOUND[..], &["-f", "mpegts"]].concat()), (Container::Flv, [&SOUND[..], &["-f", "flv"]].concat()), (Container::Mp4, [&SOUND[..], &FRAGMENTED].concat()), (Container::Mp4, [&SOUND[..], &A_PICTURE_EACH].concat()),
-        (Container::Matroska, [&SOUND[..], &["-f", "matroska"]].concat()), (Container::H264, vec!["-f", "h264"]),
+        (Container::Matroska, [&SOUND[..], &["-f", "matroska"]].concat()), (Container::H264, vec!["-f", "h264"]), (Container::H265, vec!["-f", "hevc"]),
     ] {
-        let notes = NetworkNotes::default();
-        let mut feed = downloaded_with(container, vec![wrapped(&h264, &[&TITLED, &format[..]].concat())], None, &notes).unwrap_or_else(|e| panic!("{container:?}: {e:?}"));
-        assert_eq!(notes.origin().title, if container == Container::H264 { "" } else { "Shed" }, "{container:?}");
-        let pictures = std::iter::from_fn(|| feed.read().ok()).count();
-        assert!((58..=60).contains(&pictures), "{container:?}: {pictures} pictures");
-        assert_eq!(feed.read().unwrap_err(), FeedEnd::Closed);
+        let bare = matches!(container, Container::H264 | Container::H265);
+        for (codec, video) in [(Codec::H264, &h264[..]), (Codec::H265, &H265[..])] {
+            if codec == Codec::H265 && !has_x265() || bare && (container == Container::H265) != (codec == Codec::H265) {
+                continue;
+            }
+            let notes = NetworkNotes::default();
+            let (got, mut feed) = downloaded_with(container, vec![wrapped(video, &[&TITLED, &format[..]].concat())], None, &notes).unwrap_or_else(|e| panic!("{container:?}: {e:?}"));
+            assert_eq!(got, codec, "{container:?}");
+            assert_eq!(notes.origin().title, if bare { "" } else { "Shed" }, "{container:?}");
+            let pictures = std::iter::from_fn(|| feed.read().ok()).count();
+            assert!((58..=60).contains(&pictures), "{container:?} {codec:?}: {pictures} pictures");
+            assert_eq!(feed.read().unwrap_err(), FeedEnd::Closed);
+        }
     }
 }
 
 #[test]
 fn a_format_that_cannot_be_read_is_named() {
     let encoders = ffmpeg_output(&["-encoders"]).unwrap_or_default();
-    for (encoder, args, codec) in [("libx265", vec!["-x265-params", "log-level=none"], "hevc"), ("libvpx-vp9", vec!["-cpu-used", "8", "-deadline", "realtime"], "vp9"), ("libsvtav1", vec!["-preset", "12"], "av1")] {
+    for (encoder, args, codec) in [("libx265", vec!["-x265-params", "log-level=none", "-pix_fmt", "yuv420p10le"], "H.265 with 10 bits"), ("libvpx-vp9", vec!["-cpu-used", "8", "-deadline", "realtime"], "vp9"), ("libsvtav1", vec!["-preset", "12"], "av1")] {
         if !encoders.contains(encoder) {
             continue;
         }
@@ -1104,7 +1161,7 @@ fn a_stream_in_parts_is_played_at_its_own_speed() {
     let part = wrapped(&[encoder, "-g", "15", "-bf", "0"], &["-f", "mpegts"]);
     let pace = Pace::default();
     pace.set(Duration::from_secs(4));
-    let mut feed = downloaded(Container::MpegTs, vec![part.clone(), part], Some(pace)).ok().unwrap();
+    let (_, mut feed) = downloaded(Container::MpegTs, vec![part.clone(), part], Some(pace)).ok().unwrap();
     let began = Instant::now();
     let pictures = std::iter::from_fn(|| feed.read().ok()).count();
     assert!((116..=120).contains(&pictures), "{pictures} pictures");
@@ -1113,13 +1170,35 @@ fn a_stream_in_parts_is_played_at_its_own_speed() {
     // A stop reaches a reader that waits for the next picture
     let pace = Pace::default();
     pace.set(Duration::from_secs(4));
-    let feed = downloaded(Container::MpegTs, vec![wrapped(&[encoder, "-g", "15", "-bf", "0"], &["-f", "mpegts"])], Some(pace)).ok().unwrap();
+    let (_, feed) = downloaded(Container::MpegTs, vec![wrapped(&[encoder, "-g", "15", "-bf", "0"], &["-f", "mpegts"])], Some(pace)).ok().unwrap();
     read_pictures_then_stop(feed);
 }
 
 #[test]
+fn a_stream_in_parts_that_changes_its_codec_plays_what_it_had_and_ends() {
+    let Some(encoder) = sender_ready("http") else { return };
+    if !has_x265() {
+        return;
+    }
+    let parts = vec![wrapped(&H265, &["-f", "mpegts"]), wrapped(&[encoder, "-g", "15", "-bf", "0"], &["-f", "mpegts"])];
+    let pace = Pace::default();
+    pace.set(Duration::from_secs(2));
+    let (codec, mut feed) = downloaded(Container::MpegTs, parts, Some(pace)).ok().unwrap();
+    assert_eq!(codec, Codec::H265);
+    let mut keys = Vec::new();
+    let end = loop {
+        match feed.read() {
+            Ok(packet) => keys.push(feed.is_keyframe(&packet.data)),
+            Err(end) => break end,
+        }
+    };
+    assert!((58..=60).contains(&keys.len()) && keys.iter().filter(|key| **key).count() == 4 && keys[0], "{keys:?}");
+    assert!(matches!(&end, FeedEnd::Error(why) if why.contains("the video changed to H.264")), "{end:?}");
+}
+
+#[test]
 fn downloaded_nonsense_is_refused_and_opens_nothing_else() {
-    for container in [Container::MpegTs, Container::Flv, Container::Mp4, Container::Matroska, Container::H264] {
+    for container in [Container::MpegTs, Container::Flv, Container::Mp4, Container::Matroska, Container::H264, Container::H265] {
         for data in [Vec::new(), b"file /etc/passwd\n".repeat(4000), vec![0xff; 100_000], vec![0; 100_000]] {
             assert!(downloaded(container, vec![data], None).is_err(), "{container:?}");
         }

@@ -2563,8 +2563,8 @@ msgstr "恢复以人脸为基准测光。"
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "在 Moblin 中点按“开始直播”，开始端口 7790 的 Mobcam 串流（mobcam://localhost:7790）"
 
-msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
-msgstr "在 Moblin 中点按“开始直播”，开始端口 7790 的 Mobcam 串流（mobcam://localhost:7790）。这个串流的视频编码格式必须是 H.264/AVC。"
+msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)."
+msgstr ""
 
 msgid "Go to its card"
 msgstr ""
@@ -4937,8 +4937,8 @@ msgstr "插入 iPhone。如果已插入，请确认已安装 iTunes 或 Apple De
 msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "插入 iPhone。如果已插入，请确认已安装 usbmuxd。"
 
-msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
-msgstr "用数据线连上 iPhone。在 Moblin 中新建一个 Mobcam 串流，URL 填 mobcam://localhost:7790，把视频编码格式设为 H.264/AVC，然后点按“开始直播”。"
+msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790 and press Go live."
+msgstr ""
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "开启 USB 调试后插上，或点击“返回”并选择通过 USB 的“Telescope 应用”。"
@@ -5773,11 +5773,11 @@ msgstr "选择 APK"
 msgid "Select device"
 msgstr "选择设备"
 
-msgid "Send H.264 as the caller, with no passphrase."
-msgstr "以 caller 模式发送 H.264，不设置密码。"
+msgid "Send H.264 or H.265 as the caller, with no passphrase."
+msgstr ""
 
-msgid "Send H.264 from the app to this computer."
-msgstr "从应用向这台电脑发送 H.264。"
+msgid "Send H.264 or H.265 from the app to this computer."
+msgstr ""
 
 msgid "Send a test"
 msgstr "发送测试"
@@ -6531,8 +6531,8 @@ msgstr "开始串流即可查看各项数值。"
 msgid "Start again to continue streaming."
 msgstr "重新开始以继续串流。"
 
-msgid "Start an H.264 stream and enter its address."
-msgstr "开始 H.264 串流，然后输入它的地址。"
+msgid "Start an H.264 or H.265 stream and enter its address."
+msgstr ""
 
 msgid "Start and stop automatically"
 msgstr "自动启动和停止"
@@ -7362,8 +7362,8 @@ msgstr ""
 "是否打开日志？"
 
 #, python-brace-format
-msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
-msgstr "Telescope 这里只能读取 8 位的 H.264。应用当前发送的是 {codec}，请在应用设置中切换为 H.264。"
+msgid "Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings."
+msgstr ""
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope 拒绝了请求，因为此请求并非来自当前用户的 Telescope 命令。"
@@ -7976,11 +7976,11 @@ msgstr "手机将按你手动选择的位置测光。"
 msgid "The phone needs Android 12 or newer"
 msgstr "手机需要 Android 12 或更新版本"
 
+msgid "The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin."
+msgstr ""
+
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "手机需要以标准色彩发送 H.264。请在 LensLink 中关闭 HEVC、HDR 和 Log。"
-
-msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
-msgstr "手机需要发送 H.264。请在 Moblin 中将视频编码设为 H.264/AVC。"
 
 #, python-brace-format
 msgid "The phone rejected the microphone request (HTTP {code})."
@@ -8248,6 +8248,9 @@ msgstr "此 .zip 中的版本会替换已安装的版本，其设置将保留。
 
 msgid "The version of Telescope you're running"
 msgstr "当前运行的 Telescope 版本"
+
+msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
+msgstr ""
 
 msgid "The video is paused while the phone takes a photo"
 msgstr "手机拍照期间视频已暂停"
@@ -11568,6 +11571,9 @@ msgstr "∞"
 #~ msgid "Go back to the older Python version of Telescope"
 #~ msgstr "换回旧版 Python Telescope"
 
+#~ msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790). Its video codec has to be H.264/AVC."
+#~ msgstr "在 Moblin 中点按“开始直播”，开始端口 7790 的 Mobcam 串流（mobcam://localhost:7790）。这个串流的视频编码格式必须是 H.264/AVC。"
+
 #~ msgid "Go live in Moblin with the Mobcam stream"
 #~ msgstr "在 Moblin 中点击 Go live，开始 Mobcam 串流"
 
@@ -12381,6 +12387,9 @@ msgstr "∞"
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "每帧的运动额外重复播放的次数"
 
+#~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790, set its video codec to H.264/AVC and press Go live."
+#~ msgstr "用数据线连上 iPhone。在 Moblin 中新建一个 Mobcam 串流，URL 填 mobcam://localhost:7790，把视频编码格式设为 H.264/AVC，然后点按“开始直播”。"
+
 #~ msgid "Plug in the iPhone. In Moblin, create a Mobcam stream, set its video codec to H.264/AVC and press Go live."
 #~ msgstr "插入 iPhone。在 Moblin 中新建 Mobcam 串流，将视频编码设为 H.264/AVC，然后点击 Go live。"
 
@@ -12589,6 +12598,12 @@ msgstr "∞"
 #~ msgid "Secure Boot only loads signed modules and this v4l2loopback isn't signed. Turn on module signing for DKMS."
 #~ msgstr "Secure Boot 只加载已签名的模块，而 v4l2loopback 没有签名。请为 DKMS 开启模块签名。"
 
+#~ msgid "Send H.264 as the caller, with no passphrase."
+#~ msgstr "以 caller 模式发送 H.264，不设置密码。"
+
+#~ msgid "Send H.264 from the app to this computer."
+#~ msgstr "从应用向这台电脑发送 H.264。"
+
 #~ msgid "Send notes"
 #~ msgstr "发送提词"
 
@@ -12707,6 +12722,9 @@ msgstr "∞"
 
 #~ msgid "Start again with the running streams laid out like this"
 #~ msgstr "按照此布局重新排列正在运行的视频流"
+
+#~ msgid "Start an H.264 stream and enter its address."
+#~ msgstr "开始 H.264 串流，然后输入它的地址。"
 
 #~ msgid "Start and stop by itself"
 #~ msgstr "自动启动和停止"
@@ -12971,6 +12989,10 @@ msgstr "∞"
 #~ msgstr "{phone} 上的 Telescope 没有响应。请在手机上关闭它，拔下手机后重新插上，然后再试一次。"
 
 #, python-brace-format
+#~ msgid "Telescope reads H.264 here, 8-bit. The app is sending {codec}. Switch it to H.264 in its settings."
+#~ msgstr "Telescope 这里只能读取 8 位的 H.264。应用当前发送的是 {codec}，请在应用设置中切换为 H.264。"
+
+#, python-brace-format
 #~ msgid "Telescope restarts as version {version}, the last Python version. Your settings and paired phones carry over, with a copy of your current settings saved first in {folder}."
 #~ msgstr "Telescope 将重启为版本 {version}（最后的 Python 版本）。你的设置和已配对手机将直接保留，当前设置的副本会先保存在 {folder} 中。"
 
@@ -13160,6 +13182,9 @@ msgstr "∞"
 
 #~ msgid "The phone maker's own Night, HDR and Bokeh modes pause the video while they shoot"
 #~ msgstr "手机厂商自带的夜景、HDR 和虚化模式在拍摄期间会暂停视频"
+
+#~ msgid "The phone needs to send H.264. Set the video codec to H.264/AVC in Moblin."
+#~ msgstr "手机需要发送 H.264。请在 Moblin 中将视频编码设为 H.264/AVC。"
 
 #, python-brace-format
 #~ msgid "The phone refused the microphone (HTTP {code})."
