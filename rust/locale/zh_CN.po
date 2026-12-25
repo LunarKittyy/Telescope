@@ -611,6 +611,9 @@ msgstr "自动串流"
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "自动：手机插着 USB 时用 USB，否则用 Wi-Fi。"
 
+msgid "Autumn"
+msgstr ""
+
 msgid "Average the parts that hold still with the frames before them to clean up a dim room, without ghosting on anything that moves."
 msgstr "将静止部分与前几帧平均，以改善暗光环境的画质，且不会让移动物体产生拖影。"
 
@@ -704,8 +707,14 @@ msgstr "Secure Boot 阻止了加载"
 msgid "Blocked by Windows or security software"
 msgstr "受 Windows 或安全软件拦截"
 
+msgid "Blossom"
+msgstr ""
+
 msgid "Blue"
 msgstr "蓝色"
+
+msgid "Blue hour"
+msgstr ""
 
 msgid "Blur"
 msgstr "虚化"
@@ -742,6 +751,9 @@ msgid "Bokeh"
 msgstr "虚化"
 
 msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
+msgid "Books"
 msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
@@ -922,6 +934,9 @@ msgstr ""
 
 msgid "Cameras and USB link"
 msgstr "相机和 USB 直连"
+
+msgid "Camp"
+msgstr ""
 
 msgid "Can't connect to the phone"
 msgstr "无法连接到手机"
@@ -1216,6 +1231,9 @@ msgstr "从手机清除"
 
 msgid "Clear script"
 msgstr "清除讲稿"
+
+msgid "Clear skies soon"
+msgstr ""
 
 msgid "Clear zones"
 msgstr "清除区域"
@@ -1753,6 +1771,9 @@ msgstr "危险！控制插件代码仓库的人在每次发布新版本时，都
 msgid "Dark"
 msgstr "深色"
 
+msgid "Dark studio"
+msgstr ""
+
 msgid "Dark, classic, OLED black or light for the whole app"
 msgstr "适用于整个应用的深色、经典、OLED 纯黑或浅色主题"
 
@@ -2027,6 +2048,9 @@ msgstr "因帧步调控制而丢弃"
 msgid "Dropped frames"
 msgstr "丢帧"
 
+msgid "Dusk"
+msgstr ""
+
 msgid "Dynamic"
 msgstr "动态"
 
@@ -2158,6 +2182,9 @@ msgstr "平衡轻声和响亮的说话音量。"
 
 msgid "Even out two different phones with the same shutter, similar brightness and a colour curve that makes the right picture look like the left."
 msgstr "通过相同的快门、相近的亮度和让右侧画面贴合左侧色彩的曲线，均衡两台不同手机的表现。"
+
+msgid "Evening window"
+msgstr ""
 
 msgid "Every"
 msgstr "每隔"
@@ -2549,6 +2576,9 @@ msgstr "伽玛"
 msgid "Gamma master"
 msgstr "伽玛主控"
 
+msgid "Garden lights"
+msgstr ""
+
 msgid "General"
 msgstr "常规"
 
@@ -2666,6 +2696,9 @@ msgstr "显卡"
 
 msgid "Green"
 msgstr "绿色"
+
+msgid "Greenhouse"
+msgstr ""
 
 msgid "Grid"
 msgstr "网格"
@@ -3255,6 +3288,9 @@ msgstr "LUT 强度"
 msgid "Lab"
 msgstr "实验室"
 
+msgid "Lamp"
+msgstr ""
+
 msgid "Language"
 msgstr "语言"
 
@@ -3444,6 +3480,9 @@ msgstr ""
 
 msgid "Like the camera"
 msgstr "与相机一致"
+
+msgid "Lilac paper"
+msgstr ""
 
 msgid "Limited"
 msgstr "受限"
@@ -3827,6 +3866,9 @@ msgstr "镜像"
 msgid "Mirror it for apps that flip the camera"
 msgstr "为翻转相机的应用镜像画面"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "没有找到你的语言，或发现文本表述有误？"
 
@@ -3858,6 +3900,9 @@ msgstr "监控"
 msgid "Monochrome"
 msgstr "单色"
 
+msgid "Moon lamp"
+msgstr ""
+
 msgid "More"
 msgstr "更多"
 
@@ -3869,6 +3914,12 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+msgid "Morning light"
+msgstr ""
+
+msgid "Moth to the light"
 msgstr ""
 
 msgid "Motion"
@@ -4137,6 +4188,9 @@ msgstr "无"
 msgid "Normal"
 msgstr "普通"
 
+msgid "Northern lights"
+msgstr ""
+
 msgid "Not allowed yet"
 msgstr "尚未允许"
 
@@ -4242,6 +4296,9 @@ msgstr "未使用 USB：{reason}。"
 msgid "Not working"
 msgstr "无法使用"
 
+msgid "Note on the lens"
+msgstr ""
+
 msgid "Notes"
 msgstr "提词"
 
@@ -4334,6 +4391,9 @@ msgstr "确定"
 
 msgid "OLED"
 msgstr "OLED"
+
+msgid "Observatory"
+msgstr ""
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Off"
@@ -4550,6 +4610,9 @@ msgstr "打开日志"
 msgid "Open or close the step-by-step guide for the virtual camera, the phone app and pairing."
 msgstr "打开或关闭关于虚拟相机、手机应用和配对的分步指南。"
 
+msgid "Open picture"
+msgstr ""
+
 msgid "Open plugins folder"
 msgstr "打开插件文件夹"
 
@@ -4631,6 +4694,9 @@ msgstr "通过 Wi-Fi 或 USB"
 
 msgid "Over Wi-Fi or USB debugging"
 msgstr "通过 Wi-Fi 或 USB 调试"
+
+msgid "Over the roofs"
+msgstr ""
 
 msgid "Over time"
 msgstr "跨帧"
@@ -4977,6 +5043,9 @@ msgstr "图片 (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pictures start to come late at 100%."
 msgstr ""
 
+msgid "Pictures you open stay in this list."
+msgstr ""
+
 msgid "Pill"
 msgstr "胶囊"
 
@@ -5269,6 +5338,9 @@ msgstr ""
 msgid "Radius"
 msgstr "半径"
 
+msgid "Rainy window"
+msgstr ""
+
 msgid "Raise by"
 msgstr "提高"
 
@@ -5339,6 +5411,9 @@ msgstr "正在记录拖尾"
 
 msgid "Red"
 msgstr "红色"
+
+msgid "Red light"
+msgstr ""
 
 msgid "Red/cyan"
 msgstr "红青"
@@ -5454,6 +5529,9 @@ msgstr "是否要移除 {plugin}？"
 #, python-brace-format
 msgid "Remove {shortcut}"
 msgstr "移除 {shortcut}"
+
+msgid "Remove {}"
+msgstr ""
 
 msgid "Removed"
 msgstr "已移除"
@@ -5936,6 +6014,10 @@ msgstr "将“对焦”设为“手动”后方可使用"
 msgid "Set ISO yourself and let the phone pick the shutter speed."
 msgstr ""
 
+#, python-brace-format
+msgid "Set Start animation to Wait screen and it turns into {animation} when you start."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "将“白平衡”设为“手动”后方可使用"
 
@@ -6369,6 +6451,9 @@ msgstr "在来源列表中显示 {name}"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "显示尺寸：{size}"
+
+msgid "Shown on the picture until you clear it."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "打乱"
@@ -7029,6 +7114,9 @@ msgstr "如果纸张看起来仍有压扁变形，可手动拉伸。"
 msgid "Style"
 msgstr "样式"
 
+msgid "Sunflowers"
+msgstr ""
+
 #, python-brace-format
 msgid "Supports: {features}"
 msgstr "支持：{features}"
@@ -7160,6 +7248,9 @@ msgstr "按下方设置在手机上拍照。"
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "使用手机或单反/微单拍摄全画质照片，若相机支持也可拍摄 RAW 格式。"
+
+msgid "Take it off this list. The file isn't deleted."
+msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "拍摄单张照片、连拍，或按不同曝光、对焦距离拍摄一组照片。"
@@ -7585,6 +7676,9 @@ msgstr ""
 msgid "Temperature is {temp} °C."
 msgstr "温度为 {temp}°C。"
 
+msgid "Test card"
+msgstr ""
+
 #, python-brace-format
 msgid "Test request failed: {error}"
 msgstr "测试请求失败：{error}"
@@ -7702,6 +7796,9 @@ msgstr "地址的格式类似 192.168.1.20:37099，端口号写在冒号后面�
 
 msgid "The address of this computer that the link uses."
 msgstr "链接所使用的这台电脑的地址。"
+
+msgid "The animation that belongs to the wait screen you use. Simple if it has none."
+msgstr ""
 
 msgid "The app"
 msgstr "此应用"
@@ -8843,6 +8940,9 @@ msgstr "发往虚拟相机"
 msgid "Tolerance"
 msgstr "容差"
 
+msgid "Tonight's moon"
+msgstr ""
+
 msgid "Too dark"
 msgstr "过暗"
 
@@ -9603,6 +9703,9 @@ msgstr "白平衡"
 msgid "White balance mode"
 msgstr "白平衡模式"
 
+msgid "White room"
+msgstr ""
+
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi 或网络"
 
@@ -9845,6 +9948,15 @@ msgstr[0] "你在“插件”中关闭了它。要恢复，请在“设置”中
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "桌面环境会要求你确认全局快捷键，你可以在桌面环境的设置中更改按键。桌面环境分配的按键显示在每个快捷键旁边。"
 
+msgid "Your line"
+msgstr ""
+
+msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your own pictures don't show a line. Pick one of the others to use it."
+msgstr ""
+
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "自定义色轮和曲线会导致画面削波。“自动”功能仅应用了部分调整。"
 
@@ -9871,6 +9983,9 @@ msgstr "需要输入你的密码。"
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "你的手机已通过数据线连接。Telescope 可以直接使用 USB，延迟更低。"
+
+msgid "Your picture"
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "无法读取你的设置"
@@ -11219,6 +11334,9 @@ msgstr "{value}（已不再可用）"
 #, python-brace-format
 msgid "{wheel} colour"
 msgstr "{wheel}颜色"
+
+msgid "{} pictures is the most. Remove one to add another."
+msgstr ""
 
 msgid "∞"
 msgstr "∞"

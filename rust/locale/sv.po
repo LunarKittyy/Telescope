@@ -611,6 +611,9 @@ msgstr "Automatisk strömning"
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "Automatiskt: USB när telefonen är inkopplad, annars Wi-Fi."
 
+msgid "Autumn"
+msgstr ""
+
 msgid "Average the parts that hold still with the frames before them to clean up a dim room, without ghosting on anything that moves."
 msgstr "Väg ihop stillastående delar med tidigare bildrutor för att rensa upp i ett dunkelt rum, utan eftersläpningar på sådant som rör sig."
 
@@ -704,8 +707,14 @@ msgstr "Blockerad av Secure Boot"
 msgid "Blocked by Windows or security software"
 msgstr "Blockerad av Windows eller säkerhetsprogram"
 
+msgid "Blossom"
+msgstr ""
+
 msgid "Blue"
 msgstr "Blå"
+
+msgid "Blue hour"
+msgstr ""
 
 msgid "Blur"
 msgstr "Oskärpa"
@@ -742,6 +751,9 @@ msgid "Bokeh"
 msgstr "Bokeh"
 
 msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
+msgid "Books"
 msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
@@ -922,6 +934,9 @@ msgstr ""
 
 msgid "Cameras and USB link"
 msgstr "Kameror och USB-länk"
+
+msgid "Camp"
+msgstr ""
 
 msgid "Can't connect to the phone"
 msgstr "Kan inte ansluta till telefonen"
@@ -1216,6 +1231,9 @@ msgstr "Rensa från telefon"
 
 msgid "Clear script"
 msgstr "Rensa manus"
+
+msgid "Clear skies soon"
+msgstr ""
 
 msgid "Clear zones"
 msgstr "Rensa zoner"
@@ -1755,6 +1773,9 @@ msgstr "Farligt! Den som kontrollerar ett tilläggs repo kan då köra ny kod p�
 msgid "Dark"
 msgstr "Mörkt"
 
+msgid "Dark studio"
+msgstr ""
+
 msgid "Dark, classic, OLED black or light for the whole app"
 msgstr "Mörkt, klassiskt, OLED-svart eller ljust för hela appen"
 
@@ -2029,6 +2050,9 @@ msgstr "Tappades för jämn takt"
 msgid "Dropped frames"
 msgstr "Tappade bildrutor"
 
+msgid "Dusk"
+msgstr ""
+
 msgid "Dynamic"
 msgstr "Dynamisk"
 
@@ -2160,6 +2184,9 @@ msgstr "Jämna ut tyst och högt tal."
 
 msgid "Even out two different phones with the same shutter, similar brightness and a colour curve that makes the right picture look like the left."
 msgstr "Jämna ut två olika telefoner med samma slutartid, liknande ljusstyrka och en färgkurva som får den högra bilden att se ut som den vänstra."
+
+msgid "Evening window"
+msgstr ""
 
 msgid "Every"
 msgstr "Var"
@@ -2551,6 +2578,9 @@ msgstr "Gamma"
 msgid "Gamma master"
 msgstr "Gamma master"
 
+msgid "Garden lights"
+msgstr ""
+
 msgid "General"
 msgstr "Allmänt"
 
@@ -2668,6 +2698,9 @@ msgstr "Grafikkort"
 
 msgid "Green"
 msgstr "Grön"
+
+msgid "Greenhouse"
+msgstr ""
 
 msgid "Grid"
 msgstr "Rutnät"
@@ -3260,6 +3293,9 @@ msgstr "LUT-styrka"
 msgid "Lab"
 msgstr "Labb"
 
+msgid "Lamp"
+msgstr ""
+
 msgid "Language"
 msgstr "Språk"
 
@@ -3449,6 +3485,9 @@ msgstr ""
 
 msgid "Like the camera"
 msgstr "Som kameran"
+
+msgid "Lilac paper"
+msgstr ""
 
 msgid "Limited"
 msgstr "Begränsad"
@@ -3833,6 +3872,9 @@ msgstr "Spegelvänd"
 msgid "Mirror it for apps that flip the camera"
 msgstr "Spegelvänd den för appar som vänder kameran"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Saknas ditt språk, eller har du hittat en text som blivit fel?"
 
@@ -3864,6 +3906,9 @@ msgstr "Övervakning"
 msgid "Monochrome"
 msgstr "Enfärgat"
 
+msgid "Moon lamp"
+msgstr ""
+
 msgid "More"
 msgstr "Mer"
 
@@ -3875,6 +3920,12 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+msgid "Morning light"
+msgstr ""
+
+msgid "Moth to the light"
 msgstr ""
 
 msgid "Motion"
@@ -4145,6 +4196,9 @@ msgstr "Ingen"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "Northern lights"
+msgstr ""
+
 msgid "Not allowed yet"
 msgstr "Inte tillåtet än"
 
@@ -4250,6 +4304,9 @@ msgstr "Använder inte USB: {reason}."
 msgid "Not working"
 msgstr "Fungerar inte"
 
+msgid "Note on the lens"
+msgstr ""
+
 msgid "Notes"
 msgstr "Anteckningar"
 
@@ -4342,6 +4399,9 @@ msgstr "OK"
 
 msgid "OLED"
 msgstr "OLED"
+
+msgid "Observatory"
+msgstr ""
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Off"
@@ -4558,6 +4618,9 @@ msgstr "Öppna loggen"
 msgid "Open or close the step-by-step guide for the virtual camera, the phone app and pairing."
 msgstr "Öppna eller stäng steg-för-steg-guiden för den virtuella kameran, telefonappen och parkoppling."
 
+msgid "Open picture"
+msgstr ""
+
 msgid "Open plugins folder"
 msgstr "Öppna tilläggsmappen"
 
@@ -4639,6 +4702,9 @@ msgstr "Via Wi-Fi eller USB"
 
 msgid "Over Wi-Fi or USB debugging"
 msgstr "Via Wi-Fi eller USB-felsökning"
+
+msgid "Over the roofs"
+msgstr ""
 
 msgid "Over time"
 msgstr "Över tid"
@@ -4985,6 +5051,9 @@ msgstr "Bilder (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pictures start to come late at 100%."
 msgstr ""
 
+msgid "Pictures you open stay in this list."
+msgstr ""
+
 msgid "Pill"
 msgstr "Piller"
 
@@ -5277,6 +5346,9 @@ msgstr ""
 msgid "Radius"
 msgstr "Radie"
 
+msgid "Rainy window"
+msgstr ""
+
 msgid "Raise by"
 msgstr "Höj med"
 
@@ -5347,6 +5419,9 @@ msgstr "Ljusspåren spelas in"
 
 msgid "Red"
 msgstr "Röd"
+
+msgid "Red light"
+msgstr ""
 
 msgid "Red/cyan"
 msgstr "Röd/cyan"
@@ -5462,6 +5537,9 @@ msgstr "Vill du ta bort {plugin}?"
 #, python-brace-format
 msgid "Remove {shortcut}"
 msgstr "Ta bort {shortcut}"
+
+msgid "Remove {}"
+msgstr ""
 
 msgid "Removed"
 msgstr "Borttagna"
@@ -5947,6 +6025,10 @@ msgstr "Ställ Fokus på Manuell för att använda det här"
 msgid "Set ISO yourself and let the phone pick the shutter speed."
 msgstr ""
 
+#, python-brace-format
+msgid "Set Start animation to Wait screen and it turns into {animation} when you start."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Ställ Vitbalans på Manuell för att använda det här"
 
@@ -6380,6 +6462,9 @@ msgstr "Visa {name} i listan"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "Visas i {size}"
+
+msgid "Shown on the picture until you clear it."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Blanda"
@@ -7043,6 +7128,9 @@ msgstr "Sträck ut arket om det fortfarande ser ihoptryckt ut."
 msgid "Style"
 msgstr "Stil"
 
+msgid "Sunflowers"
+msgstr ""
+
 #, python-brace-format
 msgid "Supports: {features}"
 msgstr "Stöder: {features}"
@@ -7175,6 +7263,9 @@ msgstr "Ta ett foto på telefonen med inställningarna nedan."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Ta foton i full kvalitet på telefonen eller en systemkamera, inklusive RAW om kameran har stöd för det."
+
+msgid "Take it off this list. The file isn't deleted."
+msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Ta ett foto, en bildserie eller en uppsättning med olika exponeringar eller fokusavstånd."
@@ -7601,6 +7692,9 @@ msgstr ""
 msgid "Temperature is {temp} °C."
 msgstr "Temperaturen är {temp} °C."
 
+msgid "Test card"
+msgstr ""
+
 #, python-brace-format
 msgid "Test request failed: {error}"
 msgstr "Testbegäran misslyckades: {error}"
@@ -7718,6 +7812,9 @@ msgstr "Adressen ser ut så här: 192.168.1.20:37099, med porten efter ett kolon
 
 msgid "The address of this computer that the link uses."
 msgstr "Adressen till den här datorn som länken använder."
+
+msgid "The animation that belongs to the wait screen you use. Simple if it has none."
+msgstr ""
 
 msgid "The app"
 msgstr "Programmet"
@@ -8860,6 +8957,9 @@ msgstr "Till den virtuella kameran"
 msgid "Tolerance"
 msgstr "Tolerans"
 
+msgid "Tonight's moon"
+msgstr ""
+
 msgid "Too dark"
 msgstr "För mörkt"
 
@@ -9620,6 +9720,9 @@ msgstr "Vitbalans"
 msgid "White balance mode"
 msgstr "Vitbalansläge"
 
+msgid "White room"
+msgstr ""
+
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi eller nätverk"
 
@@ -9863,6 +9966,15 @@ msgstr[1] "Du stängde av de här i Tillägg. Öppna Tillägg i Inställningar o
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Din skrivbordsmiljö ber dig bekräfta globala kortkommandon och du kan ändra deras tangenter i skrivbordsmiljöns inställningar. Tangenten som skrivbordsmiljön tilldelade visas bredvid varje kortkommando."
 
+msgid "Your line"
+msgstr ""
+
+msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your own pictures don't show a line. Pick one of the others to use it."
+msgstr ""
+
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Dina egna hjul och kurvor skulle ha klippt bilden. Auto tillämpade bara en del av ändringen."
 
@@ -9889,6 +10001,9 @@ msgstr "Ditt lösenord krävs."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "Telefonen är ansluten via kabel. Telescope kan använda USB direkt för mindre fördröjning."
+
+msgid "Your picture"
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "Dina inställningar kunde inte läsas"
@@ -11246,6 +11361,9 @@ msgstr "{value} (inte längre tillgängligt)"
 #, python-brace-format
 msgid "{wheel} colour"
 msgstr "{wheel}-färg"
+
+msgid "{} pictures is the most. Remove one to add another."
+msgstr ""
 
 msgid "∞"
 msgstr "∞"

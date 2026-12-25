@@ -1,6 +1,6 @@
 [package]
 name = "telescope-start"
-description = "The start animations: every look, its drawing over a frame and the frame's way there and back"
+description = "What Telescope draws itself: the start animations, the wait screens and the pictures for Background"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true

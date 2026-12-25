@@ -87,6 +87,6 @@ impl State {
             (Some(w), Some(h)) if w > 0 && h > 0 => (w, h),
             _ => (1280, 720),
         };
-        black.show(width, height, None, false);
+        black.show(width, height, &Default::default(), false);
     }
 }

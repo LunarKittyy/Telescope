@@ -33,6 +33,9 @@ Wait screen
 : What apps see while the phone isn't streaming. Use the default or your own image or GIF. **Mirror** is for apps that flip the camera.
 
 {% <upcoming version="5.5.0"> %}
+Wait screens to pick from
+: **Choose image** has eight drawn ones next to Telescope's logo, like **Camp**, **Tonight's moon** and **Test card**. They move a little while an app uses the camera. Type a line such as "Back in 5 minutes" under the pictures to show it on the one you use. Images and GIFs you open stay in the list, up to 15. Click the cross on one to take it off.
+
 Wait screen images that don't open
 : You're told what's wrong with the image and the wait screen you had is still used.
 {% </upcoming> %}
@@ -79,7 +82,7 @@ Tooltips
 
 {% <upcoming version="5.5.0"> %}
 Start animation
-: What plays in the preview from pressing **Start** to the first picture. Pick **Simple** (a line of text and a progress bar), **Warp**, **First light**, **Iris**, **Star trails**, **Constellation** or **Off**. Apps that use the camera show it over your wait screen. It doesn't play when a dropped stream reconnects and recordings don't include it.
+: What plays in the preview from pressing **Start** to the first picture. Pick **Simple** (a line of text and a progress bar), **Warp**, **First light**, **Iris**, **Star trails**, **Constellation**, **Wait screen** or **Off**. **Wait screen** turns **Camp**, **Note on the lens**, **Over the roofs** or **Moth to the light** into the animation when you use one of them. The others get **Simple**. Apps that use the camera show it over your wait screen. It doesn't play when a dropped stream reconnects and recordings don't include it.
 
 Plugins button
 : **Plugins** in the header bar opens the list of cards and features you can add or switch off.

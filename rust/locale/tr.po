@@ -612,6 +612,9 @@ msgstr "Otomatik yayın"
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "Otomatik: Telefon takılıyken USB, aksi halde Wi-Fi."
 
+msgid "Autumn"
+msgstr ""
+
 msgid "Average the parts that hold still with the frames before them to clean up a dim room, without ghosting on anything that moves."
 msgstr "Loş bir odayı temizlemek için sabit duran kısımların önceki karelerle ortalamasını al, hareket eden hiçbir şeyde gölgelenme olmasın."
 
@@ -705,8 +708,14 @@ msgstr "Secure Boot tarafından engellendi"
 msgid "Blocked by Windows or security software"
 msgstr "Windows veya güvenlik yazılımı tarafından engellendi"
 
+msgid "Blossom"
+msgstr ""
+
 msgid "Blue"
 msgstr "Mavi"
+
+msgid "Blue hour"
+msgstr ""
 
 msgid "Blur"
 msgstr "Bulanıklaştırma"
@@ -743,6 +752,9 @@ msgid "Bokeh"
 msgstr "Bokeh"
 
 msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
+msgid "Books"
 msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
@@ -923,6 +935,9 @@ msgstr ""
 
 msgid "Cameras and USB link"
 msgstr "Kameralar ve USB bağlantısı"
+
+msgid "Camp"
+msgstr ""
 
 msgid "Can't connect to the phone"
 msgstr "Telefona bağlanılamıyor"
@@ -1217,6 +1232,9 @@ msgstr "Telefondan temizle"
 
 msgid "Clear script"
 msgstr "Metni temizle"
+
+msgid "Clear skies soon"
+msgstr ""
 
 msgid "Clear zones"
 msgstr "Bölgeleri temizle"
@@ -1756,6 +1774,9 @@ msgstr "Tehlikeli! Bir eklentinin deposunu kontrol eden kişi, her sürüm yayı
 msgid "Dark"
 msgstr "Koyu"
 
+msgid "Dark studio"
+msgstr ""
+
 msgid "Dark, classic, OLED black or light for the whole app"
 msgstr "Tüm uygulama için koyu, klasik, OLED siyahı veya açık"
 
@@ -2030,6 +2051,9 @@ msgstr "Hız dengelemede atlandı"
 msgid "Dropped frames"
 msgstr "Atlanan kareler"
 
+msgid "Dusk"
+msgstr ""
+
 msgid "Dynamic"
 msgstr "Dinamik"
 
@@ -2161,6 +2185,9 @@ msgstr "Alçak ve yüksek sesli konuşmaları dengele."
 
 msgid "Even out two different phones with the same shutter, similar brightness and a colour curve that makes the right picture look like the left."
 msgstr "Aynı enstantane, benzer parlaklık ve sağdaki görüntünün soldaki gibi görünmesini sağlayan bir renk eğrisiyle iki farklı telefonu eşitle."
+
+msgid "Evening window"
+msgstr ""
 
 msgid "Every"
 msgstr "Her"
@@ -2552,6 +2579,9 @@ msgstr "Gama"
 msgid "Gamma master"
 msgstr "Ana gama"
 
+msgid "Garden lights"
+msgstr ""
+
 msgid "General"
 msgstr "Genel"
 
@@ -2669,6 +2699,9 @@ msgstr "Grafik kartı"
 
 msgid "Green"
 msgstr "Yeşil"
+
+msgid "Greenhouse"
+msgstr ""
 
 msgid "Grid"
 msgstr "Izgara"
@@ -3261,6 +3294,9 @@ msgstr "LUT yoğunluğu"
 msgid "Lab"
 msgstr "Laboratuvar"
 
+msgid "Lamp"
+msgstr ""
+
 msgid "Language"
 msgstr "Dil"
 
@@ -3450,6 +3486,9 @@ msgstr ""
 
 msgid "Like the camera"
 msgstr "Kamera gibi"
+
+msgid "Lilac paper"
+msgstr ""
 
 msgid "Limited"
 msgstr "Sınırlı"
@@ -3834,6 +3873,9 @@ msgstr "Aynala"
 msgid "Mirror it for apps that flip the camera"
 msgstr "Kamerayı ters çeviren uygulamalar için aynala"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Dilin eksik mi veya kulağa yanlış gelen bir metin mi gördün?"
 
@@ -3865,6 +3907,9 @@ msgstr "İzleme"
 msgid "Monochrome"
 msgstr "Tek renkli"
 
+msgid "Moon lamp"
+msgstr ""
+
 msgid "More"
 msgstr "Daha fazla"
 
@@ -3876,6 +3921,12 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+msgid "Morning light"
+msgstr ""
+
+msgid "Moth to the light"
 msgstr ""
 
 msgid "Motion"
@@ -4146,6 +4197,9 @@ msgstr "Yok"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "Northern lights"
+msgstr ""
+
 msgid "Not allowed yet"
 msgstr "Henüz izin verilmedi"
 
@@ -4251,6 +4305,9 @@ msgstr "USB kullanılmıyor: {reason}."
 msgid "Not working"
 msgstr "Çalışmıyor"
 
+msgid "Note on the lens"
+msgstr ""
+
 msgid "Notes"
 msgstr "Notlar"
 
@@ -4343,6 +4400,9 @@ msgstr "Tamam"
 
 msgid "OLED"
 msgstr "OLED"
+
+msgid "Observatory"
+msgstr ""
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Off"
@@ -4559,6 +4619,9 @@ msgstr "Günlüğü aç"
 msgid "Open or close the step-by-step guide for the virtual camera, the phone app and pairing."
 msgstr "Sanal kamera, telefon uygulaması ve eşleştirme için adım adım kılavuzu aç veya kapat."
 
+msgid "Open picture"
+msgstr ""
+
 msgid "Open plugins folder"
 msgstr "Eklentiler klasörünü aç"
 
@@ -4640,6 +4703,9 @@ msgstr "Wi-Fi veya USB üzerinden"
 
 msgid "Over Wi-Fi or USB debugging"
 msgstr "Wi-Fi veya USB hata ayıklama üzerinden"
+
+msgid "Over the roofs"
+msgstr ""
 
 msgid "Over time"
 msgstr "Zamanla"
@@ -4986,6 +5052,9 @@ msgstr "Görüntüler (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pictures start to come late at 100%."
 msgstr ""
 
+msgid "Pictures you open stay in this list."
+msgstr ""
+
 msgid "Pill"
 msgstr "Kapsül"
 
@@ -5278,6 +5347,9 @@ msgstr ""
 msgid "Radius"
 msgstr "Yarıçap"
 
+msgid "Rainy window"
+msgstr ""
+
 msgid "Raise by"
 msgstr "Yükselt"
 
@@ -5348,6 +5420,9 @@ msgstr "İzler kaydediliyor"
 
 msgid "Red"
 msgstr "Kırmızı"
+
+msgid "Red light"
+msgstr ""
 
 msgid "Red/cyan"
 msgstr "Kırmızı/camgöbeği"
@@ -5463,6 +5538,9 @@ msgstr "{plugin} kaldırılsın mı?"
 #, python-brace-format
 msgid "Remove {shortcut}"
 msgstr "{shortcut} kısayolunu kaldır"
+
+msgid "Remove {}"
+msgstr ""
 
 msgid "Removed"
 msgstr "Kaldırıldı"
@@ -5948,6 +6026,10 @@ msgstr "Bunu kullanmak için Odak'ı Manuel yap"
 msgid "Set ISO yourself and let the phone pick the shutter speed."
 msgstr ""
 
+#, python-brace-format
+msgid "Set Start animation to Wait screen and it turns into {animation} when you start."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Bunu kullanmak için Beyaz dengesi'ni Manuel yap"
 
@@ -6381,6 +6463,9 @@ msgstr "{name} kaynağını listede göster"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "Boyutu: {size}"
+
+msgid "Shown on the picture until you clear it."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Karıştır"
@@ -7044,6 +7129,9 @@ msgstr "Kağıt hala basık görünüyorsa esnet."
 msgid "Style"
 msgstr "Stil"
 
+msgid "Sunflowers"
+msgstr ""
+
 #, python-brace-format
 msgid "Supports: {features}"
 msgstr "Desteklenenler: {features}"
@@ -7176,6 +7264,9 @@ msgstr "Aşağıdaki ayarlarla telefonda bir fotoğraf çek."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Telefonda veya bir DSLR'de, kamera destekliyorsa RAW dahil tam kalitede fotoğraflar çek."
+
+msgid "Take it off this list. The file isn't deleted."
+msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Tek bir fotoğraf, seri çekim veya farklı pozlama ya da odak mesafelerinde bir dizi fotoğraf çek."
@@ -7602,6 +7693,9 @@ msgstr ""
 msgid "Temperature is {temp} °C."
 msgstr "Sıcaklık {temp} °C."
 
+msgid "Test card"
+msgstr ""
+
 #, python-brace-format
 msgid "Test request failed: {error}"
 msgstr "Test isteği başarısız oldu: {error}"
@@ -7719,6 +7813,9 @@ msgstr "Adres 192.168.1.20:37099 gibi görünür, bağlantı noktası iki noktad
 
 msgid "The address of this computer that the link uses."
 msgstr "Bağlantının kullandığı, bu bilgisayara ait adres."
+
+msgid "The animation that belongs to the wait screen you use. Simple if it has none."
+msgstr ""
 
 msgid "The app"
 msgstr "Uygulama"
@@ -8861,6 +8958,9 @@ msgstr "Sanal kameraya"
 msgid "Tolerance"
 msgstr "Tolerans"
 
+msgid "Tonight's moon"
+msgstr ""
+
 msgid "Too dark"
 msgstr "Çok karanlık"
 
@@ -9621,6 +9721,9 @@ msgstr "Beyaz dengesi"
 msgid "White balance mode"
 msgstr "Beyaz dengesi modu"
 
+msgid "White room"
+msgstr ""
+
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi veya ağ"
 
@@ -9864,6 +9967,15 @@ msgstr[1] "Bunları Eklentiler'de kapattın. Geri getirmek için Ayarlar'dan Ekl
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Masaüstü ortamın genel kısayolları onaylamanı ister ve tuşlarını masaüstü ortamının ayarlarından değiştirebilirsin. Masaüstü ortamının atadığı tuş her kısayolun yanında gösterilir."
 
+msgid "Your line"
+msgstr ""
+
+msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your own pictures don't show a line. Pick one of the others to use it."
+msgstr ""
+
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Kendi çarkların ve eğrilerin görüntüyü kırpacaktı. Otomatik, değişikliğin sadece bir kısmını uyguladı."
 
@@ -9890,6 +10002,9 @@ msgstr "Parolan gerekiyor."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "Telefon kabloda. Telescope daha az gecikme için USB'yi doğrudan kullanabilir."
+
+msgid "Your picture"
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "Ayarların okunamadı"
@@ -11247,6 +11362,9 @@ msgstr "{value} (artık kullanılamıyor)"
 #, python-brace-format
 msgid "{wheel} colour"
 msgstr "{wheel} rengi"
+
+msgid "{} pictures is the most. Remove one to add another."
+msgstr ""
 
 msgid "∞"
 msgstr "∞"

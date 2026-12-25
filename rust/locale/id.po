@@ -611,6 +611,9 @@ msgstr "Streaming otomatis"
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "Otomatis: USB saat ponsel tersambung dengan kabel, Wi-Fi jika tidak."
 
+msgid "Autumn"
+msgstr ""
+
 msgid "Average the parts that hold still with the frames before them to clean up a dim room, without ghosting on anything that moves."
 msgstr "Rata-ratakan bagian yang tidak bergerak dengan frame sebelumnya untuk mengurangi noise di ruangan redup, tanpa menimbulkan efek ghosting pada objek yang bergerak."
 
@@ -704,8 +707,14 @@ msgstr "Diblokir oleh Secure Boot"
 msgid "Blocked by Windows or security software"
 msgstr "Diblokir oleh Windows atau software keamanan"
 
+msgid "Blossom"
+msgstr ""
+
 msgid "Blue"
 msgstr "Biru"
+
+msgid "Blue hour"
+msgstr ""
 
 msgid "Blur"
 msgstr "Buram"
@@ -742,6 +751,9 @@ msgid "Bokeh"
 msgstr "Bokeh"
 
 msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
+msgid "Books"
 msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
@@ -922,6 +934,9 @@ msgstr ""
 
 msgid "Cameras and USB link"
 msgstr "Kamera dan koneksi USB"
+
+msgid "Camp"
+msgstr ""
 
 msgid "Can't connect to the phone"
 msgstr "Tidak dapat terhubung ke ponsel"
@@ -1216,6 +1231,9 @@ msgstr "Hapus dari ponsel"
 
 msgid "Clear script"
 msgstr "Bersihkan naskah"
+
+msgid "Clear skies soon"
+msgstr ""
 
 msgid "Clear zones"
 msgstr "Hapus zona"
@@ -1753,6 +1771,9 @@ msgstr "Berbahaya! Siapa pun yang mengontrol repo plugin dapat menjalankan kode 
 msgid "Dark"
 msgstr "Gelap"
 
+msgid "Dark studio"
+msgstr ""
+
 msgid "Dark, classic, OLED black or light for the whole app"
 msgstr "Gelap, klasik, hitam OLED, atau terang untuk seluruh aplikasi"
 
@@ -2027,6 +2048,9 @@ msgstr "Dibuang oleh pengatur ritme"
 msgid "Dropped frames"
 msgstr "Frame terbuang"
 
+msgid "Dusk"
+msgstr ""
+
 msgid "Dynamic"
 msgstr "Dinamis"
 
@@ -2158,6 +2182,9 @@ msgstr "Ratakan suara bicara yang pelan dan keras."
 
 msgid "Even out two different phones with the same shutter, similar brightness and a colour curve that makes the right picture look like the left."
 msgstr "Selaraskan dua ponsel berbeda dengan shutter yang sama, kecerahan serupa, dan kurva warna yang membuat gambar kanan terlihat seperti gambar kiri."
+
+msgid "Evening window"
+msgstr ""
 
 msgid "Every"
 msgstr "Setiap"
@@ -2549,6 +2576,9 @@ msgstr "Gamma"
 msgid "Gamma master"
 msgstr "Gamma master"
 
+msgid "Garden lights"
+msgstr ""
+
 msgid "General"
 msgstr "Umum"
 
@@ -2666,6 +2696,9 @@ msgstr "Kartu grafis"
 
 msgid "Green"
 msgstr "Hijau"
+
+msgid "Greenhouse"
+msgstr ""
 
 msgid "Grid"
 msgstr "Kisi"
@@ -3255,6 +3288,9 @@ msgstr "Intensitas LUT"
 msgid "Lab"
 msgstr "Lab"
 
+msgid "Lamp"
+msgstr ""
+
 msgid "Language"
 msgstr "Bahasa"
 
@@ -3444,6 +3480,9 @@ msgstr ""
 
 msgid "Like the camera"
 msgstr "Seperti kamera"
+
+msgid "Lilac paper"
+msgstr ""
 
 msgid "Limited"
 msgstr "Terbatas"
@@ -3827,6 +3866,9 @@ msgstr "Cermin"
 msgid "Mirror it for apps that flip the camera"
 msgstr "Cerminkan untuk aplikasi yang membalik kamera"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Bahasa Anda belum ada, atau ada teks yang terasa keliru?"
 
@@ -3858,6 +3900,9 @@ msgstr "Pemantauan"
 msgid "Monochrome"
 msgstr "Monokrom"
 
+msgid "Moon lamp"
+msgstr ""
+
 msgid "More"
 msgstr "Lainnya"
 
@@ -3869,6 +3914,12 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+msgid "Morning light"
+msgstr ""
+
+msgid "Moth to the light"
 msgstr ""
 
 msgid "Motion"
@@ -4137,6 +4188,9 @@ msgstr "Tidak ada"
 msgid "Normal"
 msgstr "Normal"
 
+msgid "Northern lights"
+msgstr ""
+
 msgid "Not allowed yet"
 msgstr "Belum diizinkan"
 
@@ -4242,6 +4296,9 @@ msgstr "Tidak menggunakan USB: {reason}."
 msgid "Not working"
 msgstr "Tidak berfungsi"
 
+msgid "Note on the lens"
+msgstr ""
+
 msgid "Notes"
 msgstr "Catatan"
 
@@ -4334,6 +4391,9 @@ msgstr "Oke"
 
 msgid "OLED"
 msgstr "OLED"
+
+msgid "Observatory"
+msgstr ""
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Off"
@@ -4550,6 +4610,9 @@ msgstr "Buka log"
 msgid "Open or close the step-by-step guide for the virtual camera, the phone app and pairing."
 msgstr "Buka atau tutup panduan langkah demi langkah untuk kamera virtual, aplikasi ponsel, dan penyambungan."
 
+msgid "Open picture"
+msgstr ""
+
 msgid "Open plugins folder"
 msgstr "Buka folder plugin"
 
@@ -4631,6 +4694,9 @@ msgstr "Lewat Wi-Fi atau USB"
 
 msgid "Over Wi-Fi or USB debugging"
 msgstr "Lewat Wi-Fi atau debugging USB"
+
+msgid "Over the roofs"
+msgstr ""
 
 msgid "Over time"
 msgstr "Seiring waktu"
@@ -4977,6 +5043,9 @@ msgstr "Gambar (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pictures start to come late at 100%."
 msgstr ""
 
+msgid "Pictures you open stay in this list."
+msgstr ""
+
 msgid "Pill"
 msgstr "Kapsul"
 
@@ -5269,6 +5338,9 @@ msgstr ""
 msgid "Radius"
 msgstr "Radius"
 
+msgid "Rainy window"
+msgstr ""
+
 msgid "Raise by"
 msgstr "Naikkan sebesar"
 
@@ -5339,6 +5411,9 @@ msgstr "Merekam jejak"
 
 msgid "Red"
 msgstr "Merah"
+
+msgid "Red light"
+msgstr ""
 
 msgid "Red/cyan"
 msgstr "Merah/sian"
@@ -5454,6 +5529,9 @@ msgstr "Ingin menghapus {plugin}?"
 #, python-brace-format
 msgid "Remove {shortcut}"
 msgstr "Hapus {shortcut}"
+
+msgid "Remove {}"
+msgstr ""
 
 msgid "Removed"
 msgstr "Dihapus"
@@ -5936,6 +6014,10 @@ msgstr "Atur Fokus ke Manual untuk menggunakan ini"
 msgid "Set ISO yourself and let the phone pick the shutter speed."
 msgstr ""
 
+#, python-brace-format
+msgid "Set Start animation to Wait screen and it turns into {animation} when you start."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Atur White balance ke Manual untuk menggunakan ini"
 
@@ -6369,6 +6451,9 @@ msgstr "Tampilkan {name} di daftar sumber"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "Ditampilkan pada {size}"
+
+msgid "Shown on the picture until you clear it."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Acak"
@@ -7029,6 +7114,9 @@ msgstr "Regangkan lembar jika masih tampak gepeng."
 msgid "Style"
 msgstr "Gaya"
 
+msgid "Sunflowers"
+msgstr ""
+
 #, python-brace-format
 msgid "Supports: {features}"
 msgstr "Mendukung: {features}"
@@ -7160,6 +7248,9 @@ msgstr "Ambil foto di ponsel dengan pengaturan di bawah ini."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Ambil foto berkualitas penuh di ponsel atau DSLR, termasuk RAW jika kamera mendukungnya."
+
+msgid "Take it off this list. The file isn't deleted."
+msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Ambil satu foto, bidikan beruntun, atau serangkaian foto pada eksposur atau jarak fokus berbeda."
@@ -7585,6 +7676,9 @@ msgstr ""
 msgid "Temperature is {temp} °C."
 msgstr "Suhu {temp} °C."
 
+msgid "Test card"
+msgstr ""
+
 #, python-brace-format
 msgid "Test request failed: {error}"
 msgstr "Permintaan pengujian gagal: {error}"
@@ -7702,6 +7796,9 @@ msgstr "Format alamatnya seperti 192.168.1.20:37099, dengan port di belakang tit
 
 msgid "The address of this computer that the link uses."
 msgstr "Alamat komputer ini yang digunakan oleh tautan."
+
+msgid "The animation that belongs to the wait screen you use. Simple if it has none."
+msgstr ""
 
 msgid "The app"
 msgstr "Aplikasi"
@@ -8843,6 +8940,9 @@ msgstr "Ke kamera virtual"
 msgid "Tolerance"
 msgstr "Toleransi"
 
+msgid "Tonight's moon"
+msgstr ""
+
 msgid "Too dark"
 msgstr "Terlalu gelap"
 
@@ -9603,6 +9703,9 @@ msgstr "White balance"
 msgid "White balance mode"
 msgstr "Mode white balance"
 
+msgid "White room"
+msgstr ""
+
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi atau jaringan"
 
@@ -9845,6 +9948,15 @@ msgstr[0] "Anda menonaktifkan ini di Plugin. Untuk mengembalikannya, buka Plugin
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Lingkungan desktop Anda meminta konfirmasi untuk pintasan global dan Anda dapat mengubah tombolnya di pengaturan lingkungan desktop. Tombol yang ditetapkan lingkungan desktop ditampilkan di sebelah setiap pintasan."
 
+msgid "Your line"
+msgstr ""
+
+msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your own pictures don't show a line. Pick one of the others to use it."
+msgstr ""
+
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Roda warna dan kurva Anda akan membuat gambar mengalami kliping. Otomatis hanya menerapkan sebagian perubahan."
 
@@ -9871,6 +9983,9 @@ msgstr "Kata sandi Anda diperlukan."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "Ponsel terhubung lewat kabel. Telescope bisa langsung memakai USB untuk mengurangi jeda."
+
+msgid "Your picture"
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "Pengaturan Anda tidak dapat dibaca"
@@ -11219,6 +11334,9 @@ msgstr "{value} (tidak tersedia lagi)"
 #, python-brace-format
 msgid "{wheel} colour"
 msgstr "Warna {wheel}"
+
+msgid "{} pictures is the most. Remove one to add another."
+msgstr ""
 
 msgid "∞"
 msgstr "∞"

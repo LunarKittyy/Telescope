@@ -612,6 +612,9 @@ msgstr "ऑटोमैटिक स्ट्रीमिंग"
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "ऑटोमैटिक: फ़ोन कनेक्ट होने पर USB, अन्यथा Wi-Fi."
 
+msgid "Autumn"
+msgstr ""
+
 msgid "Average the parts that hold still with the frames before them to clean up a dim room, without ghosting on anything that moves."
 msgstr "कम रोशनी वाले कमरे को साफ़ करने के लिए स्थिर रहने वाले हिस्सों को उनके पिछले फ़्रेमों के साथ औसत करें, बिना किसी हिलती हुई चीज़ पर घोस्टिंग किए."
 
@@ -705,8 +708,14 @@ msgstr "Secure Boot ने ब्लॉक किया है"
 msgid "Blocked by Windows or security software"
 msgstr "Windows या सिक्योरिटी सॉफ़्टवेयर ने ब्लॉक किया है"
 
+msgid "Blossom"
+msgstr ""
+
 msgid "Blue"
 msgstr "नीला"
+
+msgid "Blue hour"
+msgstr ""
 
 msgid "Blur"
 msgstr "ब्लर"
@@ -743,6 +752,9 @@ msgid "Bokeh"
 msgstr "बोकेह"
 
 msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
+msgid "Books"
 msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
@@ -923,6 +935,9 @@ msgstr ""
 
 msgid "Cameras and USB link"
 msgstr "कैमरे और USB लिंक"
+
+msgid "Camp"
+msgstr ""
 
 msgid "Can't connect to the phone"
 msgstr "फ़ोन से कनेक्ट नहीं हो पा रहा है"
@@ -1217,6 +1232,9 @@ msgstr "फ़ोन से हटाएं"
 
 msgid "Clear script"
 msgstr "स्क्रिप्ट साफ़ करें"
+
+msgid "Clear skies soon"
+msgstr ""
 
 msgid "Clear zones"
 msgstr "ज़ोन साफ़ करें"
@@ -1756,6 +1774,9 @@ msgstr "खतरनाक! जो कोई भी प्लगइन के �
 msgid "Dark"
 msgstr "डार्क"
 
+msgid "Dark studio"
+msgstr ""
+
 msgid "Dark, classic, OLED black or light for the whole app"
 msgstr "पूरे ऐप के लिए डार्क, क्लासिक, OLED ब्लैक या लाइट"
 
@@ -2030,6 +2051,9 @@ msgstr "पेसिंग की वजह से छोड़ा गया"
 msgid "Dropped frames"
 msgstr "छूटे हुए फ़्रेम"
 
+msgid "Dusk"
+msgstr ""
+
 msgid "Dynamic"
 msgstr "डाइनैमिक"
 
@@ -2161,6 +2185,9 @@ msgstr "धीमी और तेज़ आवाज़ को एक समा
 
 msgid "Even out two different phones with the same shutter, similar brightness and a colour curve that makes the right picture look like the left."
 msgstr "दो अलग-अलग फ़ोनों को समान शटर, मिलती-जुलती ब्राइटनेस और एक ऐसे कलर कर्व से संतुलित करें जो दाईं तस्वीर को बाईं तस्वीर जैसा दिखाए."
+
+msgid "Evening window"
+msgstr ""
 
 msgid "Every"
 msgstr "हर"
@@ -2552,6 +2579,9 @@ msgstr "गामा"
 msgid "Gamma master"
 msgstr "गामा मास्टर"
 
+msgid "Garden lights"
+msgstr ""
+
 msgid "General"
 msgstr "सामान्य"
 
@@ -2669,6 +2699,9 @@ msgstr "ग्राफ़िक्स कार्ड"
 
 msgid "Green"
 msgstr "हरा"
+
+msgid "Greenhouse"
+msgstr ""
 
 msgid "Grid"
 msgstr "ग्रिड"
@@ -3261,6 +3294,9 @@ msgstr "LUT तीव्रता"
 msgid "Lab"
 msgstr "लैब"
 
+msgid "Lamp"
+msgstr ""
+
 msgid "Language"
 msgstr "भाषा"
 
@@ -3450,6 +3486,9 @@ msgstr ""
 
 msgid "Like the camera"
 msgstr "कैमरा जैसा"
+
+msgid "Lilac paper"
+msgstr ""
 
 msgid "Limited"
 msgstr "लिमिटेड"
@@ -3834,6 +3873,9 @@ msgstr "मिरर"
 msgid "Mirror it for apps that flip the camera"
 msgstr "कैमरा पलटने वाले ऐप्स के लिए इसे मिरर करें"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "आपकी भाषा नहीं है, या कोई टेक्स्ट गलत लगा?"
 
@@ -3865,6 +3907,9 @@ msgstr "मॉनिटरिंग"
 msgid "Monochrome"
 msgstr "मोनोक्रोम"
 
+msgid "Moon lamp"
+msgstr ""
+
 msgid "More"
 msgstr "और"
 
@@ -3876,6 +3921,12 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+msgid "Morning light"
+msgstr ""
+
+msgid "Moth to the light"
 msgstr ""
 
 msgid "Motion"
@@ -4146,6 +4197,9 @@ msgstr "कोई नहीं"
 msgid "Normal"
 msgstr "सामान्य"
 
+msgid "Northern lights"
+msgstr ""
+
 msgid "Not allowed yet"
 msgstr "अभी अनुमति नहीं दी गई"
 
@@ -4251,6 +4305,9 @@ msgstr "USB का इस्तेमाल नहीं हो रहा है
 msgid "Not working"
 msgstr "काम नहीं कर रहा"
 
+msgid "Note on the lens"
+msgstr ""
+
 msgid "Notes"
 msgstr "नोट्स"
 
@@ -4343,6 +4400,9 @@ msgstr "ठीक है"
 
 msgid "OLED"
 msgstr "OLED"
+
+msgid "Observatory"
+msgstr ""
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Off"
@@ -4559,6 +4619,9 @@ msgstr "लॉग खोलें"
 msgid "Open or close the step-by-step guide for the virtual camera, the phone app and pairing."
 msgstr "वर्चुअल कैमरा, फ़ोन ऐप और पेयरिंग के लिए स्टेप-बाय-स्टेप गाइड खोलें या बंद करें."
 
+msgid "Open picture"
+msgstr ""
+
 msgid "Open plugins folder"
 msgstr "प्लगइन्स फ़ोल्डर खोलें"
 
@@ -4640,6 +4703,9 @@ msgstr "Wi-Fi या USB से"
 
 msgid "Over Wi-Fi or USB debugging"
 msgstr "Wi-Fi या USB डीबगिंग से"
+
+msgid "Over the roofs"
+msgstr ""
 
 msgid "Over time"
 msgstr "समय के साथ"
@@ -4986,6 +5052,9 @@ msgstr "तस्वीरें (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pictures start to come late at 100%."
 msgstr ""
 
+msgid "Pictures you open stay in this list."
+msgstr ""
+
 msgid "Pill"
 msgstr "पिल"
 
@@ -5278,6 +5347,9 @@ msgstr ""
 msgid "Radius"
 msgstr "रेडियस"
 
+msgid "Rainy window"
+msgstr ""
+
 msgid "Raise by"
 msgstr "इससे बढ़ाएं"
 
@@ -5348,6 +5420,9 @@ msgstr "ट्रेल्स रिकॉर्ड हो रहे हैं"
 
 msgid "Red"
 msgstr "लाल"
+
+msgid "Red light"
+msgstr ""
 
 msgid "Red/cyan"
 msgstr "लाल/सियान"
@@ -5463,6 +5538,9 @@ msgstr "क्या आप {plugin} को हटाना चाहते ह�
 #, python-brace-format
 msgid "Remove {shortcut}"
 msgstr "{shortcut} हटाएं"
+
+msgid "Remove {}"
+msgstr ""
 
 msgid "Removed"
 msgstr "हटा दिया गया"
@@ -5948,6 +6026,10 @@ msgstr "इसे इस्तेमाल करने के लिए फ़�
 msgid "Set ISO yourself and let the phone pick the shutter speed."
 msgstr ""
 
+#, python-brace-format
+msgid "Set Start animation to Wait screen and it turns into {animation} when you start."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "इसे इस्तेमाल करने के लिए व्हाइट बैलेंस को मैनुअल पर सेट करें"
 
@@ -6381,6 +6463,9 @@ msgstr "{name} को सूची में दिखाएं"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "{size} पर दिखाया गया"
+
+msgid "Shown on the picture until you clear it."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "शफ़ल"
@@ -7044,6 +7129,9 @@ msgstr "अगर पन्ना अभी भी दबा हुआ लगे
 msgid "Style"
 msgstr "स्टाइल"
 
+msgid "Sunflowers"
+msgstr ""
+
 #, python-brace-format
 msgid "Supports: {features}"
 msgstr "सपोर्ट करता है: {features}"
@@ -7176,6 +7264,9 @@ msgstr "नीचे दी गई सेटिंग्स के साथ फ
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "फ़ोन या DSLR पर पूरी क्वालिटी की फ़ोटो लें, और अगर कैमरा सपोर्ट करे तो RAW भी."
+
+msgid "Take it off this list. The file isn't deleted."
+msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "एक फ़ोटो, बर्स्ट या अलग-अलग एक्सपोज़र या फ़ोकस दूरी पर फ़ोटो का सेट लें."
@@ -7602,6 +7693,9 @@ msgstr ""
 msgid "Temperature is {temp} °C."
 msgstr "तापमान {temp}°C है."
 
+msgid "Test card"
+msgstr ""
+
 #, python-brace-format
 msgid "Test request failed: {error}"
 msgstr "टेस्ट रिक्वेस्ट विफल रही: {error}"
@@ -7719,6 +7813,9 @@ msgstr "पता 192.168.1.20:37099 जैसा दिखता है. इस
 
 msgid "The address of this computer that the link uses."
 msgstr "इस कंप्यूटर का पता जिसका लिंक इस्तेमाल करता है."
+
+msgid "The animation that belongs to the wait screen you use. Simple if it has none."
+msgstr ""
 
 msgid "The app"
 msgstr "ऐप"
@@ -8861,6 +8958,9 @@ msgstr "वर्चुअल कैमरे तक"
 msgid "Tolerance"
 msgstr "टॉलरेंस"
 
+msgid "Tonight's moon"
+msgstr ""
+
 msgid "Too dark"
 msgstr "बहुत गहरा"
 
@@ -9621,6 +9721,9 @@ msgstr "व्हाइट बैलेंस"
 msgid "White balance mode"
 msgstr "व्हाइट बैलेंस मोड"
 
+msgid "White room"
+msgstr ""
+
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi या नेटवर्क"
 
@@ -9864,6 +9967,15 @@ msgstr[1] "आपने इन्हें प्लगइन्स में �
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "आपका डेस्कटॉप आपसे ग्लोबल शॉर्टकट की पुष्टि करने के लिए कहता है और आप डेस्कटॉप की सेटिंग्स में उनकी कुंजियां बदल सकते हैं. डेस्कटॉप द्वारा असाइन की गई कुंजी प्रत्येक शॉर्टकट के बगल में दिखाई जाती है."
 
+msgid "Your line"
+msgstr ""
+
+msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your own pictures don't show a line. Pick one of the others to use it."
+msgstr ""
+
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "आपके अपने व्हील्स और कर्व्स तस्वीर को क्लिप कर देते. ऑटो ने बदलाव का सिर्फ़ कुछ हिस्सा लागू किया."
 
@@ -9890,6 +10002,9 @@ msgstr "आपके पासवर्ड की ज़रूरत है."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "फ़ोन केबल पर है. Telescope कम देरी के लिए USB सीधे इस्तेमाल कर सकता है."
+
+msgid "Your picture"
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "आपकी सेटिंग्स पढ़ी नहीं जा सकीं"
@@ -11247,6 +11362,9 @@ msgstr "{value} (अब उपलब्ध नहीं)"
 #, python-brace-format
 msgid "{wheel} colour"
 msgstr "{wheel} का रंग"
+
+msgid "{} pictures is the most. Remove one to add another."
+msgstr ""
 
 msgid "∞"
 msgstr "∞"

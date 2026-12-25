@@ -41,6 +41,7 @@ pub mod preview;
 mod preview_message;
 pub mod plugins_tab;
 mod reach;
+pub mod picture_art;
 pub mod start_art;
 pub mod scenes;
 mod screen;

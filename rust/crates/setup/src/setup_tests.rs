@@ -1025,6 +1025,32 @@ fn the_appearance_options_apply_save_and_come_back() {
     assert_eq!(fresh.plugin.appearance, Appearance { tip_delay_ms: 1500, ..Appearance::default() });
 }
 
+#[test]
+fn the_start_animation_can_follow_the_wait_screen() {
+    use telescope_core::start;
+    let mut r = Rig::linux();
+    let at = start::choices().position(|id| id == start::WITH_WAIT_SCREEN).unwrap();
+    let shares = |r: &mut Rig, look: Value| {
+        r.host.share("wait_screen", "start", Some(look)).unwrap();
+        r.plugin.on_event(&mut r.host, &Event::SharedChanged { key: "wait_screen.start".into() });
+    };
+    r.ui("look", "start-picked", vec![json!(at)]);
+    assert_eq!(r.host.appearance.unwrap().start, "simple", "a wait screen without one of its own, and none at all");
+    shares(&mut r, json!("star_trails"));
+    assert_eq!(r.host.appearance.unwrap().start, "star_trails");
+    let props = r.plugin.look_props();
+    assert_eq!((&props["start-current"], &props["start-ids"][at], &props["start-items"][at]), (&json!(at), &json!("star_trails"), &json!("Wait screen")));
+    assert_eq!(r.plugin.get_config()["appearance"]["start"], json!(start::WITH_WAIT_SCREEN));
+    r.host.share("wait_screen", "picture", Some(json!("wait:camp"))).unwrap();
+    r.plugin.on_event(&mut r.host, &Event::SharedChanged { key: "wait_screen.picture".into() });
+    assert_eq!((&r.plugin.look_props()["start-wait-picture"], &r.plugin.look_props()["start-waits"]), (&json!("wait:camp"), &json!(at)));
+    shares(&mut r, Value::Null);
+    assert_eq!(r.host.appearance.unwrap().start, "simple");
+    r.ui("look", "start-picked", vec![json!(2)]);
+    shares(&mut r, json!("iris"));
+    assert_eq!(r.host.appearance.unwrap().start, start::LOOKS[2].id, "one picked by hand stays");
+}
+
 /// A settings file from before the choice has true or nothing, and an older Telescope reads what this one writes.
 #[test]
 fn higher_contrast_follows_the_system_until_the_person_picks() {

@@ -611,6 +611,9 @@ msgstr "自動ストリーミング"
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "自動: スマートフォンが接続されている時はUSB、それ以外はWi-Fiを使用します。"
 
+msgid "Autumn"
+msgstr ""
+
 msgid "Average the parts that hold still with the frames before them to clean up a dim room, without ghosting on anything that moves."
 msgstr "静止している部分を前後のフレームと平均化して薄暗い部屋のノイズを低減し、動くものに残像が出ないようにします。"
 
@@ -704,8 +707,14 @@ msgstr "Secure Bootによりブロック"
 msgid "Blocked by Windows or security software"
 msgstr "Windowsまたはセキュリティ ソフトによりブロック中"
 
+msgid "Blossom"
+msgstr ""
+
 msgid "Blue"
 msgstr "ブルー"
+
+msgid "Blue hour"
+msgstr ""
 
 msgid "Blur"
 msgstr "ぼかし"
@@ -742,6 +751,9 @@ msgid "Bokeh"
 msgstr "ボケ"
 
 msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
+msgid "Books"
 msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
@@ -922,6 +934,9 @@ msgstr ""
 
 msgid "Cameras and USB link"
 msgstr "カメラとUSB接続"
+
+msgid "Camp"
+msgstr ""
 
 msgid "Can't connect to the phone"
 msgstr "スマートフォンに接続できません"
@@ -1216,6 +1231,9 @@ msgstr "スマートフォンから消去"
 
 msgid "Clear script"
 msgstr "原稿をクリア"
+
+msgid "Clear skies soon"
+msgstr ""
 
 msgid "Clear zones"
 msgstr "ゾーンを消去"
@@ -1753,6 +1771,9 @@ msgstr "危険！プラグインのリポジトリを管理している人物が
 msgid "Dark"
 msgstr "ダーク"
 
+msgid "Dark studio"
+msgstr ""
+
 msgid "Dark, classic, OLED black or light for the whole app"
 msgstr "アプリ全体をダーク、クラシック、OLEDブラック、またはライトに設定"
 
@@ -2027,6 +2048,9 @@ msgstr "ペーシングによりドロップ"
 msgid "Dropped frames"
 msgstr "ドロップしたフレーム"
 
+msgid "Dusk"
+msgstr ""
+
 msgid "Dynamic"
 msgstr "ダイナミック"
 
@@ -2158,6 +2182,9 @@ msgstr "小さな声と大きな声の音量を均一にします。"
 
 msgid "Even out two different phones with the same shutter, similar brightness and a colour curve that makes the right picture look like the left."
 msgstr "同じシャッター速度、同等の明るさ、そして右側の映像を左側に合わせるカラー カーブによって、2台の異なるスマートフォンの差異を整えます。"
+
+msgid "Evening window"
+msgstr ""
 
 msgid "Every"
 msgstr "間隔"
@@ -2549,6 +2576,9 @@ msgstr "ガンマ"
 msgid "Gamma master"
 msgstr "ガンマ マスター"
 
+msgid "Garden lights"
+msgstr ""
+
 msgid "General"
 msgstr "一般"
 
@@ -2666,6 +2696,9 @@ msgstr "グラフィックス カード"
 
 msgid "Green"
 msgstr "グリーン"
+
+msgid "Greenhouse"
+msgstr ""
 
 msgid "Grid"
 msgstr "グリッド"
@@ -3255,6 +3288,9 @@ msgstr "LUT強度"
 msgid "Lab"
 msgstr "ラボ"
 
+msgid "Lamp"
+msgstr ""
+
 msgid "Language"
 msgstr "言語"
 
@@ -3444,6 +3480,9 @@ msgstr ""
 
 msgid "Like the camera"
 msgstr "カメラと同じ"
+
+msgid "Lilac paper"
+msgstr ""
 
 msgid "Limited"
 msgstr "制限付き"
@@ -3827,6 +3866,9 @@ msgstr "左右反転"
 msgid "Mirror it for apps that flip the camera"
 msgstr "カメラを反転するアプリ向けに左右反転します"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "お使いの言語が見つからない場合や、不自然な表現にお気づきですか？"
 
@@ -3858,6 +3900,9 @@ msgstr "モニタリング"
 msgid "Monochrome"
 msgstr "モノクロ"
 
+msgid "Moon lamp"
+msgstr ""
+
 msgid "More"
 msgstr "その他"
 
@@ -3869,6 +3914,12 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+msgid "Morning light"
+msgstr ""
+
+msgid "Moth to the light"
 msgstr ""
 
 msgid "Motion"
@@ -4137,6 +4188,9 @@ msgstr "なし"
 msgid "Normal"
 msgstr "標準"
 
+msgid "Northern lights"
+msgstr ""
+
 msgid "Not allowed yet"
 msgstr "まだ許可されていません"
 
@@ -4242,6 +4296,9 @@ msgstr "USBを使用していません: {reason}。"
 msgid "Not working"
 msgstr "動作していません"
 
+msgid "Note on the lens"
+msgstr ""
+
 msgid "Notes"
 msgstr "ノート"
 
@@ -4334,6 +4391,9 @@ msgstr "OK"
 
 msgid "OLED"
 msgstr "OLED"
+
+msgid "Observatory"
+msgstr ""
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Off"
@@ -4550,6 +4610,9 @@ msgstr "ログを開く"
 msgid "Open or close the step-by-step guide for the virtual camera, the phone app and pairing."
 msgstr "仮想カメラ、スマートフォン版アプリ、ペアリングの手順ガイドを開閉します。"
 
+msgid "Open picture"
+msgstr ""
+
 msgid "Open plugins folder"
 msgstr "プラグイン フォルダーを開く"
 
@@ -4631,6 +4694,9 @@ msgstr "Wi-Fi または USB 経由"
 
 msgid "Over Wi-Fi or USB debugging"
 msgstr "Wi-Fi または USB デバッグ経由"
+
+msgid "Over the roofs"
+msgstr ""
 
 msgid "Over time"
 msgstr "時間軸"
@@ -4977,6 +5043,9 @@ msgstr "画像 (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pictures start to come late at 100%."
 msgstr ""
 
+msgid "Pictures you open stay in this list."
+msgstr ""
+
 msgid "Pill"
 msgstr "カプセル"
 
@@ -5269,6 +5338,9 @@ msgstr ""
 msgid "Radius"
 msgstr "半径"
 
+msgid "Rainy window"
+msgstr ""
+
 msgid "Raise by"
 msgstr "上げる量"
 
@@ -5339,6 +5411,9 @@ msgstr "光跡を記録中"
 
 msgid "Red"
 msgstr "赤"
+
+msgid "Red light"
+msgstr ""
 
 msgid "Red/cyan"
 msgstr "赤/シアン"
@@ -5454,6 +5529,9 @@ msgstr "{plugin}を削除しますか？"
 #, python-brace-format
 msgid "Remove {shortcut}"
 msgstr "{shortcut}を削除"
+
+msgid "Remove {}"
+msgstr ""
 
 msgid "Removed"
 msgstr "削除完了"
@@ -5936,6 +6014,10 @@ msgstr "使用するにはフォーカスを手動に設定してください"
 msgid "Set ISO yourself and let the phone pick the shutter speed."
 msgstr ""
 
+#, python-brace-format
+msgid "Set Start animation to Wait screen and it turns into {animation} when you start."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "使用するにはホワイト バランスを手動に設定してください"
 
@@ -6369,6 +6451,9 @@ msgstr "{name}をソース選択リストに表示"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "{size}で表示中"
+
+msgid "Shown on the picture until you clear it."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "シャッフル"
@@ -7029,6 +7114,9 @@ msgstr "用紙がまだ潰れて見える場合に引き伸ばします。"
 msgid "Style"
 msgstr "スタイル"
 
+msgid "Sunflowers"
+msgstr ""
+
 #, python-brace-format
 msgid "Supports: {features}"
 msgstr "対応: {features}"
@@ -7160,6 +7248,9 @@ msgstr "以下の設定でスマートフォンで写真を撮影します。"
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "スマートフォンや一眼レフで高画質な写真を撮影します（カメラが対応していればRAWも可能）。"
+
+msgid "Take it off this list. The file isn't deleted."
+msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "1枚の写真、連写、または異なる露出やフォーカス距離での複数枚撮影をします。"
@@ -7585,6 +7676,9 @@ msgstr ""
 msgid "Temperature is {temp} °C."
 msgstr "温度は{temp}°Cです。"
 
+msgid "Test card"
+msgstr ""
+
 #, python-brace-format
 msgid "Test request failed: {error}"
 msgstr "テスト リクエストが失敗しました: {error}"
@@ -7702,6 +7796,9 @@ msgstr "ペアリング アドレスは192.168.1.20:37099のように、コロ�
 
 msgid "The address of this computer that the link uses."
 msgstr "リンクが使用するこのコンピューターのアドレスです。"
+
+msgid "The animation that belongs to the wait screen you use. Simple if it has none."
+msgstr ""
 
 msgid "The app"
 msgstr "アプリ"
@@ -8843,6 +8940,9 @@ msgstr "仮想カメラへ出力"
 msgid "Tolerance"
 msgstr "許容度"
 
+msgid "Tonight's moon"
+msgstr ""
+
 msgid "Too dark"
 msgstr "暗すぎ"
 
@@ -9603,6 +9703,9 @@ msgstr "ホワイト バランス"
 msgid "White balance mode"
 msgstr "ホワイト バランス モード"
 
+msgid "White room"
+msgstr ""
+
 msgid "Wi-Fi or network"
 msgstr "Wi-Fiまたはネットワーク"
 
@@ -9845,6 +9948,15 @@ msgstr[0] "「プラグイン」でオフに設定されています。元に戻
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "デスクトップ環境によりグローバル ショートカットの確認が求められ、デスクトップ環境の設定でキーを変更できます。デスクトップ環境によって割り当てられたキーが各ショートカットの横に表示されます。"
 
+msgid "Your line"
+msgstr ""
+
+msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your own pictures don't show a line. Pick one of the others to use it."
+msgstr ""
+
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "設定したホイールとカーブでは映像がクリップしてしまうため、「自動」は変更の一部のみを適用しました。"
 
@@ -9871,6 +9983,9 @@ msgstr "パスワードが必要です。"
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "スマートフォンがケーブルで接続されています。Telescope は USB を直接使うことで遅延を減らせます。"
+
+msgid "Your picture"
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "設定を読み込めませんでした"
@@ -11219,6 +11334,9 @@ msgstr "{value}（利用不可）"
 #, python-brace-format
 msgid "{wheel} colour"
 msgstr "{wheel}の色"
+
+msgid "{} pictures is the most. Remove one to add another."
+msgstr ""
 
 msgid "∞"
 msgstr "∞"
