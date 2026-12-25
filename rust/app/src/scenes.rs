@@ -3314,7 +3314,8 @@ mod tests {
             .map(|_| {
                 ui.window().dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
                 ui.window().dispatch_event(WindowEvent::KeyReleased { text: text.clone() });
-                slint::platform::update_timers_and_animations();
+                // The page glides to what a key reached, and a fast computer presses the next one before it's there
+                telescope_shell::offscreen::skip(std::time::Duration::from_millis(400));
                 read()
             })
             .collect()
