@@ -19,8 +19,8 @@ pub const ROOMS: [Room; 8] = [
 ];
 
 /// Drafts to choose from.
-pub const MORE: [Room; 11] = [
-    colours::RED_LIGHT, colours::AUTUMN, colours::SUNFLOWERS, colours::GREENHOUSE, colours::NORTHERN_LIGHTS, colours::BLUE_HOUR, colours::DOME,
+pub const MORE: [Room; 12] = [
+    colours::RED_LIGHT, colours::AUTUMN, colours::SUNFLOWERS, colours::GREENHOUSE, colours::NORTHERN_LIGHTS, colours::BLUE_HOUR, colours::DOME, colours::DOME_TUBE,
     colours::BLOSSOM, colours::WHITE_ROOM, colours::RAIN, colours::STUDIO,
 ];
 
