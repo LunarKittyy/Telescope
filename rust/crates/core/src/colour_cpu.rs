@@ -225,76 +225,31 @@ fn cube_row_plain(cube: &Cube, r: &mut [u8], g: &mut [u8], b: &mut [u8], rise: &
     }
 }
 
-/// Packs all 4 red pairs of a pixel into a single 256-bit AVX2 lerp and both green pairs into a single 128-bit lerp,
-/// and computes the final 15-to-8-bit rounding multiply in SIMD (identical arithmetic to `cube_row_plain`).
+/// The same with a pixel's four neighbour pairs along red in one go, then both along green, then a rounding multiply for all three colours.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 fn cube_row_wide(cube: &Cube, r: &mut [u8], g: &mut [u8], b: &mut [u8], rise: &mut [i16]) {
     use std::arch::x86_64::*;
     let n = cube.size;
     let (dg, db) = (n, n * n);
-    let len = r.len().min(g.len()).min(b.len()).min(rise.len());
-    let pts = cube.points.as_ptr();
-    assert!(cube.points.len() >= n * n * n && cube.spots.iter().all(|s| (s.low as usize) + 2 <= n));
-    let scale255 = _mm_set1_epi16(255);
-    #[target_feature(enable = "avx2")]
-    #[inline]
-    unsafe fn one(pts: *const [i16; 4], dg: usize, db: usize, sr: Spot, sg: Spot, sb: Spot, scale255: __m128i) -> (u8, u8, u8, i16) {
+    debug_assert!(cube.points.len() == n * n * n && cube.spots.iter().all(|s| s.low as usize + 2 <= n));
+    let to_byte = _mm_set1_epi16(255);
+    for ((r, rise), (g, b)) in r.iter_mut().zip(rise).zip(g.iter_mut().zip(b.iter_mut())) {
+        let (sr, sg, sb) = (cube.spots[*r as usize], cube.spots[*g as usize], cube.spots[*b as usize]);
         let at = sb.low as usize * db + sg.low as usize * dg + sr.low as usize;
-        // SAFETY: all spot.low <= n - 2 and pts.len() >= n^3, so at + db + dg + 1 < pts.len()
-        let (p0, p1, p2, p3) = unsafe {
-            (
-                _mm_loadu_si128(pts.add(at).cast()),
-                _mm_loadu_si128(pts.add(at + dg).cast()),
-                _mm_loadu_si128(pts.add(at + db).cast()),
-                _mm_loadu_si128(pts.add(at + db + dg).cast()),
-            )
-        };
+        // SAFETY: Graded::new, which alone makes a cube, gives it size^3 points and keeps every low at size - 2 or less, so each load's two points are inside
+        let pair = |i: usize| unsafe { _mm_loadu_si128(cube.points.as_ptr().add(i).cast()) };
+        let (p0, p1, p2, p3) = (pair(at), pair(at + dg), pair(at + db), pair(at + db + dg));
         let from = _mm256_set_m128i(_mm_unpacklo_epi64(p2, p3), _mm_unpacklo_epi64(p0, p1));
         let to = _mm256_set_m128i(_mm_unpackhi_epi64(p2, p3), _mm_unpackhi_epi64(p0, p1));
         let red = _mm256_add_epi16(from, _mm256_mulhrs_epi16(_mm256_sub_epi16(to, from), _mm256_set1_epi16(sr.weight)));
-        let r_lo = _mm256_castsi256_si128(red);
-        let r_hi = _mm256_extracti128_si256::<1>(red);
-        let g_from = _mm_unpacklo_epi64(r_lo, r_hi);
-        let g_to = _mm_unpackhi_epi64(r_lo, r_hi);
-        let gb = _mm_add_epi16(g_from, _mm_mulhrs_epi16(_mm_sub_epi16(g_to, g_from), _mm_set1_epi16(sg.weight)));
-        let high = _mm_unpackhi_epi64(gb, gb);
-        let out = _mm_add_epi16(gb, _mm_mulhrs_epi16(_mm_sub_epi16(high, gb), _mm_set1_epi16(sb.weight)));
-        // _mm_mulhrs_epi16(v, 255) == ((v * 255 + 16384) >> 15) for all v in 0..=32767
-        let rgb = _mm_cvtsi128_si64(_mm_mulhrs_epi16(out, scale255)) as u64;
-        let rise = _mm_extract_epi16::<3>(out) as i16;
-        (rgb as u8, (rgb >> 16) as u8, (rgb >> 32) as u8, rise)
-    }
-    let spots = &cube.spots;
-    let mut i = 0;
-    while i + 2 <= len {
-        // SAFETY: i + 1 < len <= all four slices; one() is called inside target_feature(avx2)
-        unsafe {
-            let (sr0, sg0, sb0) = (*spots.get_unchecked(*r.get_unchecked(i) as usize), *spots.get_unchecked(*g.get_unchecked(i) as usize), *spots.get_unchecked(*b.get_unchecked(i) as usize));
-            let (sr1, sg1, sb1) = (*spots.get_unchecked(*r.get_unchecked(i + 1) as usize), *spots.get_unchecked(*g.get_unchecked(i + 1) as usize), *spots.get_unchecked(*b.get_unchecked(i + 1) as usize));
-            let (r0, g0, b0, ri0) = one(pts, dg, db, sr0, sg0, sb0, scale255);
-            let (r1, g1, b1, ri1) = one(pts, dg, db, sr1, sg1, sb1, scale255);
-            *r.get_unchecked_mut(i) = r0;
-            *g.get_unchecked_mut(i) = g0;
-            *b.get_unchecked_mut(i) = b0;
-            *rise.get_unchecked_mut(i) = ri0;
-            *r.get_unchecked_mut(i + 1) = r1;
-            *g.get_unchecked_mut(i + 1) = g1;
-            *b.get_unchecked_mut(i + 1) = b1;
-            *rise.get_unchecked_mut(i + 1) = ri1;
-        }
-        i += 2;
-    }
-    if i < len {
-        // SAFETY: i < len
-        unsafe {
-            let (sr0, sg0, sb0) = (*spots.get_unchecked(*r.get_unchecked(i) as usize), *spots.get_unchecked(*g.get_unchecked(i) as usize), *spots.get_unchecked(*b.get_unchecked(i) as usize));
-            let (r0, g0, b0, ri0) = one(pts, dg, db, sr0, sg0, sb0, scale255);
-            *r.get_unchecked_mut(i) = r0;
-            *g.get_unchecked_mut(i) = g0;
-            *b.get_unchecked_mut(i) = b0;
-            *rise.get_unchecked_mut(i) = ri0;
-        }
+        let lerp = |from: __m128i, to: __m128i, weight: i16| _mm_add_epi16(from, _mm_mulhrs_epi16(_mm_sub_epi16(to, from), _mm_set1_epi16(weight)));
+        let (near, high) = (_mm256_castsi256_si128(red), _mm256_extracti128_si256::<1>(red));
+        let green = lerp(_mm_unpacklo_epi64(near, high), _mm_unpackhi_epi64(near, high), sg.weight);
+        let out = lerp(green, _mm_unpackhi_epi64(green, green), sb.weight);
+        // The points are 0 to 32767 and so is all between two of them, where this multiply is `down`
+        let rgb = _mm_cvtsi128_si64(_mm_mulhrs_epi16(out, to_byte)) as u64;
+        (*r, *g, *b, *rise) = (rgb as u8, (rgb >> 16) as u8, (rgb >> 32) as u8, _mm_extract_epi16::<3>(out) as i16);
     }
 }
 
@@ -484,6 +439,35 @@ mod tests {
             cube_row_narrow(tables, &mut r2, &mut g2, &mut b2, &mut rise2);
         }
         assert!(r == r2 && g == g2 && b == b2 && rise == rise2);
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn a_cube_of_any_size_and_with_any_values_goes_the_same_ways() {
+        if !std::arch::is_x86_feature_detected!("avx2") {
+            return;
+        }
+        let wild = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -3.0, 0.0, 1.0, 40.0, f32::MIN_POSITIVE];
+        for size in [2usize, 3, 5, 16, 33, 65] {
+            let seeds = noise(size.pow(3) * 3);
+            for odd in [false, true] {
+                let rgb: Vec<f32> = seeds.iter().map(|v| if odd && *v < 32 { wild[*v as usize % wild.len()] } else { f32::from(*v) / 255.0 }).collect();
+                let graded = Graded::new(&Baked::Cube { size, rgb });
+                let Tables::Cube(cube) = &*graded.tables else { panic!("a cube of {size}") };
+                assert!(cube.spots.iter().all(|s| s.low as usize + 2 <= size) && cube.points.iter().all(|p| p[..3].iter().all(|v| *v >= 0)));
+                // All 256 levels of each colour, against each other
+                let mut wide: [Vec<u8>; 3] = [1usize, 7, 59].map(|by| (0..65_536usize).map(|i| (i * by + i / 256 * (by - 1)) as u8).collect());
+                let mut narrow = wide.clone();
+                let (mut rise, mut rise2) = (vec![0; 65_536], vec![0; 65_536]);
+                let ([r, g, b], [r2, g2, b2]) = (&mut wide, &mut narrow);
+                // SAFETY: AVX2 was asked above, which brings SSE4.1
+                unsafe {
+                    cube_row_wide(cube, r, g, b, &mut rise);
+                    cube_row_narrow(cube, r2, g2, b2, &mut rise2);
+                }
+                assert!(wide == narrow && rise == rise2, "size {size}");
+            }
+        }
     }
 
     #[test]

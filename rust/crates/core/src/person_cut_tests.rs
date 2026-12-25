@@ -493,6 +493,29 @@ fn nine_adds_up_nine_by_nine() {
 }
 
 #[test]
+fn a_finder_that_was_busy_with_another_picture_draws_the_same_edges_as_a_new_one() {
+    let bits = |f: &PersonFinder| (f.person.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), f.edges.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>(),
+        f.colours.iter().flatten().flatten().map(|v| v.to_bits()).collect::<Vec<_>>());
+    let fit = |finder: &mut PersonFinder, grid: (usize, usize), shift: f32, cut: &PersonCut, less: bool| {
+        // Noise all over the scratch shows up wherever something is left of the picture before
+        let now = small_yuv(&figure(grid.0 * 4, grid.1 * 4, shift), grid.0, grid.1).unwrap();
+        finder.person = now[0].iter().enumerate().map(|(i, y)| if i % 97 == 0 { 0.6 } else { f32::from(u8::from(*y < 110)) }).collect();
+        (finder.now, finder.view) = ((now, Vec::new()), Some(View { grid, at: Area::WHOLE }));
+        finder.fit(cut, less);
+    };
+    let soft = PersonCut { soft: 0.5, pull_in: 1.5, ..PersonCut::default() };
+    let mut used = PersonFinder::default();
+    // Landscape and portrait have as many pixels, so the scratch keeps its size and what is in it
+    for (grid, shift, cut, less) in [((256, 144), 0.1, soft, false), ((144, 256), -0.2, PersonCut::default(), false), ((144, 256), 0.0, soft, true), ((192, 192), 0.2, soft, false),
+        ((256, 144), 0.0, PersonCut::default(), true), ((256, 144), 0.3, PersonCut { pull_in: 0.0, ..soft }, false)] {
+        let mut fresh = PersonFinder::default();
+        fit(&mut used, grid, shift, &cut, less);
+        fit(&mut fresh, grid, shift, &cut, less);
+        assert!(bits(&used) == bits(&fresh), "{grid:?}, less {less}");
+    }
+}
+
+#[test]
 fn nine_avx2_matches_plain_bit_for_bit() {
     for &(w, h) in &[(256usize, 144usize), (192, 192), (144, 256), (37, 29)] {
         let n = w * h;

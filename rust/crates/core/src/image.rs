@@ -788,14 +788,72 @@ fn blend_across_rgb(row: &[u8], xs: &[Across], into: &mut [i16]) {
     blend_across(row, xs, 3, into);
 }
 
-/// A small plane shown at another size a piece at a time, scaled as resize_linear_into scales it, for a picture that isn't needed everywhere.
-pub struct Enlarged<'a> {
-    src: &'a [u8],
+/// Where each pixel of a one-channel row comes from, in lists of their own so eight go at once. Its places are inside a row `w` long by the way it's made.
+struct Columns {
     w: usize,
     first: Vec<u32>,
     second: Vec<u32>,
     p: Vec<i16>,
     q: Vec<i16>,
+}
+
+impl Columns {
+    fn new(taps: &[Tap], w: usize) -> Columns {
+        let at = |i: usize| i.min(w.saturating_sub(1)) as u32;
+        Columns {
+            w,
+            first: taps.iter().map(|t| at(t.0)).collect(),
+            second: taps.iter().map(|t| at(t.1)).collect(),
+            p: taps.iter().map(|t| t.2 as i16).collect(),
+            q: taps.iter().map(|t| t.3 as i16).collect(),
+        }
+    }
+
+    /// blend_across for one channel, with the same results.
+    fn blend(&self, row: &[u8], into: &mut [i16]) {
+        assert!(self.w > 0 && row.len() == self.w && into.len() == self.p.len());
+        let done = self.blend_eights(row, into);
+        for (k, o) in into.iter_mut().enumerate().skip(done) {
+            let (a, b) = (row[self.first[k] as usize] as i32, row[self.second[k] as usize] as i32);
+            *o = ((a * self.p[k] as i32 + b * self.q[k] as i32) >> 4) as i16;
+        }
+    }
+
+    /// The whole eights of `blend`, and how many pixels that was.
+    #[cfg(target_arch = "x86_64")]
+    fn blend_eights(&self, row: &[u8], into: &mut [i16]) -> usize {
+        use std::arch::x86_64::*;
+        let eights = into.as_chunks_mut::<8>().0.iter_mut().zip(self.first.as_chunks::<8>().0.iter().zip(self.second.as_chunks::<8>().0))
+            .zip(self.p.as_chunks::<8>().0.iter().zip(self.q.as_chunks::<8>().0));
+        let done = eights.len() * 8;
+        for ((out, (first, second)), (p, q)) in eights {
+            // SAFETY: `new` kept every place under w, which `blend` checked is the row's length
+            let picked = |at: &[u32; 8]| at.iter().enumerate().fold(0u64, |all, (k, i)| all | u64::from(unsafe { *row.get_unchecked(*i as usize) }) << (k * 8));
+            let (a, b) = (picked(first), picked(second));
+            // SAFETY: SSE2 is part of x86-64, and each load and store is of an array of eight
+            unsafe {
+                let zero = _mm_setzero_si128();
+                let (a, b) = (_mm_unpacklo_epi8(_mm_cvtsi64_si128(a as i64), zero), _mm_unpacklo_epi8(_mm_cvtsi64_si128(b as i64), zero));
+                let (p, q) = (_mm_loadu_si128(p.as_ptr().cast()), _mm_loadu_si128(q.as_ptr().cast()));
+                let low = _mm_srai_epi32::<4>(_mm_madd_epi16(_mm_unpacklo_epi16(a, b), _mm_unpacklo_epi16(p, q)));
+                let high = _mm_srai_epi32::<4>(_mm_madd_epi16(_mm_unpackhi_epi16(a, b), _mm_unpackhi_epi16(p, q)));
+                _mm_storeu_si128(out.as_mut_ptr().cast(), _mm_packs_epi32(low, high));
+            }
+        }
+        done
+    }
+
+    #[cfg(not(target_arch = "x86_64"))]
+    fn blend_eights(&self, _row: &[u8], _into: &mut [i16]) -> usize {
+        0
+    }
+}
+
+/// A small plane shown at another size a piece at a time, scaled as resize_linear_into scales it, for a picture that isn't needed everywhere.
+pub struct Enlarged<'a> {
+    src: &'a [u8],
+    w: usize,
+    xs: Columns,
     ys: Vec<Tap>,
 }
 
@@ -810,68 +868,12 @@ pub struct EnlargedRows<'a> {
 impl<'a> Enlarged<'a> {
     pub fn new(src: &'a [u8], (w, h): (usize, usize), (w2, h2): (usize, usize)) -> Enlarged<'a> {
         assert!(w > 0 && h > 0 && src.len() >= w * h);
-        let taps = linear_taps(w, w2, false);
-        let last = (w - 1) as u32;
-        let mut first = Vec::with_capacity(taps.len());
-        let mut second = Vec::with_capacity(taps.len());
-        let mut p = Vec::with_capacity(taps.len());
-        let mut q = Vec::with_capacity(taps.len());
-        for t in taps {
-            first.push((t.0 as u32).min(last));
-            second.push((t.1 as u32).min(last));
-            p.push(t.2 as i16);
-            q.push(t.3 as i16);
-        }
-        Enlarged { src, w, first, second, p, q, ys: linear_taps(h, h2, true) }
+        Enlarged { src, w, xs: Columns::new(&linear_taps(w, w2, false), w), ys: linear_taps(h, h2, true) }
     }
 
     pub fn rows(&'a self) -> EnlargedRows<'a> {
-        let none = || (usize::MAX, vec![0; self.first.len()]);
+        let none = || (usize::MAX, vec![0; self.xs.p.len()]);
         EnlargedRows { of: self, top: none(), bottom: none(), weights: (0, 0) }
-    }
-}
-
-/// Single-channel horizontal two-tap blend matching `blend_across(..., ch=1)` bit for bit.
-fn blend_across_1(row: &[u8], first: &[u32], second: &[u32], p: &[i16], q: &[i16], into: &mut [i16]) {
-    if row.is_empty() {
-        return;
-    }
-    let n = into.len().min(first.len()).min(second.len()).min(p.len()).min(q.len());
-    #[cfg(target_arch = "x86_64")]
-    {
-        use std::arch::x86_64::*;
-        let mut i = 0;
-        // SAFETY: SSE2 is baseline on x86_64; callers clamp first and second to row.len() - 1
-        unsafe {
-            let zero = _mm_setzero_si128();
-            let src = row.as_ptr();
-            let dst = into.as_mut_ptr();
-            while i + 8 <= n {
-                let mut a_bytes = 0u64;
-                let mut b_bytes = 0u64;
-                for k in 0..8 {
-                    let fa = *first.get_unchecked(i + k) as usize;
-                    let fb = *second.get_unchecked(i + k) as usize;
-                    a_bytes |= u64::from(*src.add(fa)) << (k * 8);
-                    b_bytes |= u64::from(*src.add(fb)) << (k * 8);
-                }
-                let a16 = _mm_unpacklo_epi8(_mm_cvtsi64_si128(a_bytes as i64), zero);
-                let b16 = _mm_unpacklo_epi8(_mm_cvtsi64_si128(b_bytes as i64), zero);
-                let pv = _mm_loadu_si128(p.as_ptr().add(i).cast());
-                let qv = _mm_loadu_si128(q.as_ptr().add(i).cast());
-                let lo = _mm_srai_epi32::<4>(_mm_madd_epi16(_mm_unpacklo_epi16(a16, b16), _mm_unpacklo_epi16(pv, qv)));
-                let hi = _mm_srai_epi32::<4>(_mm_madd_epi16(_mm_unpackhi_epi16(a16, b16), _mm_unpackhi_epi16(pv, qv)));
-                _mm_storeu_si128(dst.add(i).cast(), _mm_packs_epi32(lo, hi));
-                i += 8;
-            }
-        }
-        for k in i..n {
-            into[k] = ((row[first[k] as usize] as i32 * p[k] as i32 + row[second[k] as usize] as i32 * q[k] as i32) >> 4) as i16;
-        }
-    }
-    #[cfg(not(target_arch = "x86_64"))]
-    for k in 0..n {
-        into[k] = ((row[first[k] as usize] as i32 * p[k] as i32 + row[second[k] as usize] as i32 * q[k] as i32) >> 4) as i16;
     }
 }
 
@@ -885,7 +887,7 @@ impl EnlargedRows<'_> {
         }
         for (row, y) in [(&mut self.top, y0), (&mut self.bottom, y1)] {
             if row.0 != y {
-                blend_across_1(&self.of.src[y * self.of.w..][..self.of.w], &self.of.first, &self.of.second, &self.of.p, &self.of.q, &mut row.1);
+                self.of.xs.blend(&self.of.src[y * self.of.w..][..self.of.w], &mut row.1);
                 row.0 = y;
             }
         }
@@ -931,33 +933,17 @@ fn blended(src: &[u8], (w, h, ch, pitch): (usize, usize, usize, usize), xs: &[Ta
     }
     let rowlen = xs.len() * ch;
     let last = w - 1;
-    let xs_across: Vec<Across> = if ch != 1 || tail {
+    let alone = (ch == 1).then(|| Columns::new(xs, w));
+    let xs: Vec<Across> = if ch == 1 && !tail { Vec::new() } else {
         xs.iter().map(|t| Across { first: t.0.min(last) as u32, second: t.1.min(last) as u32, p: t.2 as i16, q: t.3 as i16 }).collect()
-    } else {
-        Vec::new()
     };
-    let xs_across = &xs_across[..];
-    let xs1: (Vec<u32>, Vec<u32>, Vec<i16>, Vec<i16>) = if ch == 1 {
-        let mut first = Vec::with_capacity(xs.len());
-        let mut second = Vec::with_capacity(xs.len());
-        let mut p = Vec::with_capacity(xs.len());
-        let mut q = Vec::with_capacity(xs.len());
-        for t in xs {
-            first.push(t.0.min(last) as u32);
-            second.push(t.1.min(last) as u32);
-            p.push(t.2 as i16);
-            q.push(t.3 as i16);
-        }
-        (first, second, p, q)
-    } else {
-        (Vec::new(), Vec::new(), Vec::new(), Vec::new())
-    };
+    let xs = &xs[..];
     let across = |y: usize, into: &mut [i16]| {
         let row = &src[y * pitch..][..w * ch];
-        match ch {
-            1 => blend_across_1(row, &xs1.0, &xs1.1, &xs1.2, &xs1.3, into),
-            3 => blend_across_rgb(row, xs_across, into),
-            _ => blend_across(row, xs_across, ch, into),
+        match &alone {
+            Some(xs) => xs.blend(row, into),
+            None if ch == 3 => blend_across_rgb(row, xs, into),
+            None => blend_across(row, xs, ch, into),
         }
     };
     over_bands_work(dst, stride, src.len().max(dst.len()), |first, part| {
@@ -979,7 +965,7 @@ fn blended(src: &[u8], (w, h, ch, pitch): (usize, usize, usize, usize), xs: &[Ta
             }
             blend_down(&top, &bottom, p as i16, q as i16, &mut line[left..]);
             if tail {
-                exact_tail(src, pitch, ch, xs_across, (y0, y1, p, q), &mut line[left..]);
+                exact_tail(src, pitch, ch, xs, (y0, y1, p, q), &mut line[left..]);
             }
         }
     });
@@ -1101,7 +1087,7 @@ pub fn resize_area(src: &[u8], w: usize, h: usize, ch: usize, w2: usize, h2: usi
                 return out;
             }
             if ch == 1 && kx == 4 && ky == 4 {
-                quarter_4x4_into(src, w, h, &mut out, w2);
+                quarter_4x4_into(src, w, &mut out);
                 return out;
             }
             // whole blocks: integer sums, and a table so the rounding isn't a call per byte
@@ -1372,78 +1358,24 @@ pub fn halve_2x2(src: &[u8], pitch: usize, ch: usize, (x0, y0, w, h): (usize, us
     out
 }
 
-/// One output row of 4x4 single-channel area shrink with exact ties-to-even rounding matching `block_table(4, 4)`.
-fn quarter_row_plain(r0: &[u8], r1: &[u8], r2: &[u8], r3: &[u8], out: &mut [u8]) {
-    for (x, o) in out.iter_mut().enumerate() {
-        let a = x * 4;
-        let sum = r0[a] as u32 + r0[a + 1] as u32 + r0[a + 2] as u32 + r0[a + 3] as u32
-            + r1[a] as u32 + r1[a + 1] as u32 + r1[a + 2] as u32 + r1[a + 3] as u32
-            + r2[a] as u32 + r2[a + 1] as u32 + r2[a + 2] as u32 + r2[a + 3] as u32
-            + r3[a] as u32 + r3[a + 1] as u32 + r3[a + 2] as u32 + r3[a + 3] as u32;
-        *o = ((sum + 7 + ((sum >> 4) & 1)) >> 4) as u8;
-    }
-}
-
-/// 16 output bytes at a time for single-channel 4x4 area shrink, bit-for-bit identical to `quarter_row_plain`.
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx2")]
-fn quarter_row_wide(r0: &[u8], r1: &[u8], r2: &[u8], r3: &[u8], out: &mut [u8]) {
-    use std::arch::x86_64::*;
-    let done = out.len() / 16 * 16;
-    let need = 4 * out.len();
-    let (r0, r1, r2, r3) = (&r0[..need], &r1[..need], &r2[..need], &r3[..need]);
-    // SAFETY: AVX2 is enabled here; for each i in 0..done (step 16), 4*i + 64 <= 4*out.len() = need and i + 16 <= out.len()
-    unsafe {
-        let ones8 = _mm256_set1_epi8(1);
-        let ones16 = _mm256_set1_epi16(1);
-        let sevens = _mm256_set1_epi32(7);
-        let ones32 = _mm256_set1_epi32(1);
-        for i in (0..done).step_by(16) {
-            let block = |off: usize| {
-                let s01 = _mm256_add_epi16(
-                    _mm256_maddubs_epi16(_mm256_loadu_si256(r0.as_ptr().add(off).cast()), ones8),
-                    _mm256_maddubs_epi16(_mm256_loadu_si256(r1.as_ptr().add(off).cast()), ones8),
-                );
-                let s23 = _mm256_add_epi16(
-                    _mm256_maddubs_epi16(_mm256_loadu_si256(r2.as_ptr().add(off).cast()), ones8),
-                    _mm256_maddubs_epi16(_mm256_loadu_si256(r3.as_ptr().add(off).cast()), ones8),
-                );
-                let sum = _mm256_madd_epi16(_mm256_add_epi16(s01, s23), ones16);
-                let lsb = _mm256_and_si256(_mm256_srli_epi32::<4>(sum), ones32);
-                _mm256_srli_epi32::<4>(_mm256_add_epi32(_mm256_add_epi32(sum, sevens), lsb))
-            };
-            let avg0 = block(4 * i);
-            let avg1 = block(4 * i + 32);
-            let p16 = _mm256_permute4x64_epi64::<0b11_01_10_00>(_mm256_packs_epi32(avg0, avg1));
-            let packed = _mm_packus_epi16(_mm256_castsi256_si128(p16), _mm256_extracti128_si256::<1>(p16));
-            _mm_storeu_si128(out.as_mut_ptr().add(i).cast(), packed);
+avx2_too! {
+    /// A row of 4 x 4 blocks' means, a tie going to the even one as in block_table(4, 4).
+    fn quarter_row(rows: [&[u8]; 4], out: &mut [u8]) {
+        let rows = rows.map(|r| &r.as_chunks::<4>().0[..out.len()]);
+        for (x, o) in out.iter_mut().enumerate() {
+            let sum: u32 = rows.iter().map(|r| r[x].iter().map(|v| u32::from(*v)).sum::<u32>()).sum();
+            *o = ((sum + 7 + ((sum >> 4) & 1)) >> 4) as u8;
         }
     }
-    quarter_row_plain(&r0[4 * done..], &r1[4 * done..], &r2[4 * done..], &r3[4 * done..], &mut out[done..]);
 }
 
-/// Single-channel 4x4 area shrink of `src` (`w x h`) into `out` (`w2 x (h / 4)`), matching `block_table(4, 4)` bit for bit.
-fn quarter_4x4_into(src: &[u8], w: usize, h: usize, out: &mut [u8], w2: usize) {
-    if w2 == 0 || h < 4 {
-        return;
-    }
-    #[cfg(target_arch = "x86_64")]
-    let wide = avx2_wanted();
-    let work = src.len().max(out.len());
+/// resize_area of one channel to exactly a quarter of either side.
+fn quarter_4x4_into(src: &[u8], w: usize, out: &mut [u8]) {
+    let w2 = w / 4;
+    let work = src.len();
     over_bands_work(out, w2, work, |first, part| {
-        for (i, line) in part.chunks_exact_mut(w2).enumerate().take((h / 4).saturating_sub(first)) {
-            let y0 = 4 * (first + i);
-            let r0 = &src[y0 * w..][..w2 * 4];
-            let r1 = &src[(y0 + 1) * w..][..w2 * 4];
-            let r2 = &src[(y0 + 2) * w..][..w2 * 4];
-            let r3 = &src[(y0 + 3) * w..][..w2 * 4];
-            #[cfg(target_arch = "x86_64")]
-            if wide {
-                // SAFETY: the processor was just asked whether it has AVX2
-                unsafe { quarter_row_wide(r0, r1, r2, r3, line) };
-                continue;
-            }
-            quarter_row_plain(r0, r1, r2, r3, line);
+        for (i, line) in part.chunks_exact_mut(w2).enumerate() {
+            quarter_row([0, 1, 2, 3].map(|k| &src[(4 * (first + i) + k) * w..][..w]), line);
         }
     });
 }
@@ -2102,6 +2034,36 @@ mod tests {
             data.resize(PixelFormat::I420.size(w, h), 128);
             let small = fit_frame(&Frame::new(w, h, PixelFormat::I420, data), 640, 360);
             assert!(small.data[..640 * 360].iter().all(|&y| y == 100), "bright column {at}: {:?}", &small.data[..4]);
+        }
+    }
+
+    #[test]
+    fn halving_one_channel_rounds_every_sum_as_the_table_does() {
+        let table = block_table(2, 2);
+        // Every sum of four bytes, one block each
+        let blocks: Vec<[u8; 4]> = (0..=255 * 4u32).map(|sum| std::array::from_fn(|k| ((sum + k as u32) / 4) as u8)).collect();
+        let (w2, h2) = (blocks.len(), 2);
+        let row = |pair: usize| blocks.iter().flat_map(move |b| [b[pair], b[pair + 1]]);
+        let src: Vec<u8> = row(0).chain(row(2)).chain(row(2)).chain(row(0)).collect();
+        for got in [resize_area(&src, w2 * 2, h2 * 2, 1, w2, h2), scalar_switch::plain(|| resize_area(&src, w2 * 2, h2 * 2, 1, w2, h2))] {
+            for (i, v) in got.iter().enumerate() {
+                assert_eq!(*v, table[i % w2], "sum {}", i % w2);
+            }
+        }
+    }
+
+    #[test]
+    fn one_channel_columns_blend_as_the_plain_loop_does() {
+        for (w, w2) in [(1usize, 9usize), (7, 40), (256, 1920), (144, 1081), (33, 8)] {
+            let row: Vec<u8> = (0..w).map(|i| (i * 7919 % 256) as u8).collect();
+            // The last places lie past the row, as a mirrored or cut picture's can
+            let mut taps = linear_taps(w, w2, false);
+            taps.extend([(w, w + 5, 2048, 0), (w + 1, 0, 1, 2047)]);
+            let xs: Vec<Across> = taps.iter().map(|t| Across { first: t.0.min(w - 1) as u32, second: t.1.min(w - 1) as u32, p: t.2 as i16, q: t.3 as i16 }).collect();
+            let (mut fast, mut plain) = (vec![0i16; taps.len()], vec![0i16; taps.len()]);
+            Columns::new(&taps, w).blend(&row, &mut fast);
+            blend_across(&row, &xs, 1, &mut plain);
+            assert_eq!(fast, plain, "{w} to {w2}");
         }
     }
 
