@@ -3299,9 +3299,6 @@ msgstr ""
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr ""
 
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr ""
-
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
 
@@ -3324,6 +3321,9 @@ msgid "Let the camera set the white balance or set it yourself."
 msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
+msgstr ""
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
 msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
@@ -3662,7 +3662,7 @@ msgstr ""
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
 
 msgid "Manual"

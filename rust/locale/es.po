@@ -3308,9 +3308,6 @@ msgstr ""
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Un rango menor ofrece pasos más precisos. Un rango mayor ayuda a un teléfono con poco volumen."
 
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Deja que Dinámico baje la tasa de bits y la velocidad de fotogramas cuando la conexión sea lenta. Esto solo se aplica mientras Tasa de bits esté en Dinámico."
-
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
 
@@ -3334,6 +3331,9 @@ msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Deja pasar el siguiente fotograma clave para restaurar la imagen."
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Permite que la cámara web baje su velocidad de fotogramas con poca luz para dar una imagen más clara."
@@ -3671,8 +3671,8 @@ msgstr "Destacar la escritura"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "Hace que el teléfono envíe a una tasa de bits constante hasta que cierres Telescope, en lugar de Dinámico."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "Manual"
@@ -12009,6 +12009,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "La cámara LensLink ya no aparece en el selector de dispositivos."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Deja que Dinámico baje la tasa de bits y la velocidad de fotogramas cuando la conexión sea lenta. Esto solo se aplica mientras Tasa de bits esté en Dinámico."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Deja que Telescope pida al teléfono una imagen más pequeña cuando los fotogramas lleguen tarde y la cámara virtual no pueda usar todo el tamaño elegido."
 
@@ -12098,6 +12101,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Aumenta o disminuye el volumen del micrófono del teléfono para otras apps. El rango está en Avanzado."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "Hace que el teléfono envíe a una tasa de bits constante hasta que cierres Telescope, en lugar de Dinámico."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "Marca las esquinas de la hoja para enderezarla."

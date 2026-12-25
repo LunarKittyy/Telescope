@@ -3314,9 +3314,6 @@ msgstr ""
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Вужчий діапазон забезпечує точніше налаштування. Ширший діапазон допомагає для тихого телефону."
 
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Дозвольте «Динамічному» режиму знижувати бітрейт і частоту кадрів, коли з'єднання повільне. Це діє, лише якщо бітрейт налаштовано на «Динамічний»."
-
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
 
@@ -3340,6 +3337,9 @@ msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Пропустити наступний ключовий кадр, щоб відновити картинку."
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Дозволити веб-камері знижувати частоту кадрів за слабкого освітлення для яскравішої картинки."
@@ -3677,8 +3677,8 @@ msgstr "Зробити текст виразнішим"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "Телефон надсилатиме відео зі сталим бітрейтом, доки ви не закриєте Telescope, замість «Динамічного»."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "Вручну"
@@ -12037,6 +12037,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera прибрано зі списку пристроїв."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Дозвольте «Динамічному» режиму знижувати бітрейт і частоту кадрів, коли з'єднання повільне. Це діє, лише якщо бітрейт налаштовано на «Динамічний»."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Дозволити Telescope просити в телефона зображення меншого розміру, поки кадри відстають, якщо віртуальна камера не може використати весь обраний розмір."
 
@@ -12126,6 +12129,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Робить мікрофон телефону гучнішим або тихішим для інших програм. Діапазон налаштовується в розділі «Розширені налаштування»."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "Телефон надсилатиме відео зі сталим бітрейтом, доки ви не закриєте Telescope, замість «Динамічного»."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "Позначте кути аркуша, щоб вирівняти його."

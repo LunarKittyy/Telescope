@@ -161,6 +161,7 @@
     ],
     "codec": "h264",
     "bitrate": 8087040,
+    "auto_bitrate": 8000000,
     "dynamic_fps": 24,
     "heat_fps": 15,
     "heat_width": 1280,

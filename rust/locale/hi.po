@@ -3308,9 +3308,6 @@ msgstr ""
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "कम रेंज बारीक़ स्टेप्स देती है. ज़्यादा रेंज धीमे फ़ोन में मदद करती है."
 
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "कनेक्शन धीमा हो तो डाइनैमिक को बिटरेट और फ़्रेम रेट कम करने दें. यह सिर्फ़ तब लागू होता है जब बिटरेट डाइनैमिक पर सेट हो."
-
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
 
@@ -3334,6 +3331,9 @@ msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
 msgstr "तस्वीर को ठीक करने के लिए अगले कीफ़्रेम को आने दें."
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "कम रोशनी में साफ़ तस्वीर के लिए वेबकैम को फ़्रेम रेट कम करने दें."
@@ -3671,8 +3671,8 @@ msgstr "लिखावट को साफ़ दिखाएं"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "डाइनैमिक की जगह, Telescope बंद होने तक फ़ोन को एक तय बिटरेट पर भेजने देता है."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "मैनुअल"
@@ -12009,6 +12009,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink कैमरा डिवाइस चुनने की सूची से हटा दिया जाता है."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "कनेक्शन धीमा हो तो डाइनैमिक को बिटरेट और फ़्रेम रेट कम करने दें. यह सिर्फ़ तब लागू होता है जब बिटरेट डाइनैमिक पर सेट हो."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "फ़्रेम देर से आ रहे हों और वर्चुअल कैमरा चुना गया पूरा साइज़ न ले सके, तो Telescope फ़ोन से छोटी तस्वीर माँगे."
 
@@ -12098,6 +12101,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "अन्य ऐप्स के लिए फ़ोन के माइक की आवाज़ को तेज़ या धीमा करता है. इसकी रेंज उन्नत में है."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "डाइनैमिक की जगह, Telescope बंद होने तक फ़ोन को एक तय बिटरेट पर भेजने देता है."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "कागज़ को सीधा करने के लिए उसके कोनों को मार्क करें."

@@ -3302,9 +3302,6 @@ msgstr ""
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Rentang yang lebih kecil memberikan tahapan yang lebih halus. Rentang yang lebih besar membantu ponsel yang suaranya kecil."
 
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Biarkan Dinamis menurunkan bitrate dan frame rate saat koneksi lambat. Ini hanya berlaku saat Bitrate diatur ke Dinamis."
-
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
 
@@ -3328,6 +3325,9 @@ msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Biarkan keyframe berikutnya masuk untuk memulihkan gambar."
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Izinkan webcam menurunkan frame rate di cahaya redup agar gambar lebih terang."
@@ -3665,8 +3665,8 @@ msgstr "Perjelas tulisan"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "Menggantikan Dinamis, membuat ponsel mengirim dengan bitrate tetap sampai Telescope ditutup."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "Manual"
@@ -11981,6 +11981,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "Kamera LensLink dihapus dari pemilih perangkat."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Biarkan Dinamis menurunkan bitrate dan frame rate saat koneksi lambat. Ini hanya berlaku saat Bitrate diatur ke Dinamis."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Biarkan Telescope meminta gambar yang lebih kecil dari ponsel saat frame terlambat, jika kamera virtual tidak bisa memakai seluruh ukuran yang dipilih."
 
@@ -12070,6 +12073,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Membuat mikrofon ponsel lebih keras atau lebih pelan untuk aplikasi lain. Rentang pengaturannya ada di Pengaturan lanjutan."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "Menggantikan Dinamis, membuat ponsel mengirim dengan bitrate tetap sampai Telescope ditutup."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "Tandai sudut-sudut kertas untuk meluruskannya."

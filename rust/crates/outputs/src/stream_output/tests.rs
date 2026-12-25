@@ -1091,7 +1091,9 @@ fn a_fixed_bitrate_request_leaves_a_phone_on_its_own_bitrate_alone() {
         host.calls.clear();
         p.on_event(&mut host, &Event::FixedBitrateRequested { on });
         let calls: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("phone_control")).collect();
-        assert!(calls.iter().all(|c| !c.contains("phone-b") && !c.contains("phone-c")), "{calls:?}");
+        assert!(calls.iter().all(|c| !c.contains("phone-b")), "{calls:?}");
+        let auto = if on { STEADY } else { 0 };
+        assert!(calls.iter().any(|c| c.contains("phone-c") && c.contains(&format!("\"value\":{auto}}}"))), "one on Auto stops following its Wi-Fi: {calls:?}");
     }
 }
 
@@ -1121,6 +1123,27 @@ fn a_pick_held_for_one_camera_is_about_that_one_shown_or_not() {
     assert_eq!(p.bitrate_bps(), STEADY);
     sent(&mut p, hold("phone-a", false));
     assert_eq!(p.bitrate_bps(), DYNAMIC);
+}
+
+#[test]
+fn a_held_bitrate_stops_auto_from_following_the_connection_too_and_leaves_a_picked_one_alone() {
+    for (picked, fixed, free) in [(0, "-2", "0"), (8, "", "")] {
+        let (mut p, mut host) = phone_a();
+        host.background = vec![telescope_core::host::BackgroundStream { source_id: "phone-b".into(), name: "B".into(), session: 1 }];
+        host.device_configs.insert(("phone-b".into(), NAME.into()), json!({"bitrate_mbps": picked}));
+        for (on, value) in [(true, fixed), (false, free)] {
+            host.calls.clear();
+            p.on_event(&mut host, &Event::CameraPickHeld { source_id: "phone-b".into(), pick: PICK_BITRATE.into(), on });
+            let told: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("phone_control")).collect();
+            assert!(if value.is_empty() { told.is_empty() } else { told.len() == 1 && told[0].contains(&format!("\"value\":{value}}}")) }, "{picked}, held {on}: {told:?}");
+        }
+    }
+    let (mut p, _) = phone_a();
+    p.fixed_bitrate = true;
+    p.bitrate = 0;
+    assert_eq!(p.bitrate_bps(), STEADY);
+    p.bitrate = 8;
+    assert_eq!(p.bitrate_bps(), 8_000_000);
 }
 
 #[test]
