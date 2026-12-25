@@ -150,6 +150,10 @@ A phone that can't do Light switches to Heavy.
 Bitrate{{ <button_icon name="gauge" /> }}
 : For Light. **Auto**, a fixed 1 to 100 Mbps, or **Dynamic**, which sends as much as the connection can carry and backs off before the video starts to lag. If that isn't enough it lowers the frame rate too, down to 15.
 
+{% <upcoming version="5.5.0"> %}
+Over Wi-Fi **Auto** backs off in the same way and rises again once the connection allows it. It never goes higher than it did before.
+{% </upcoming> %}
+
 JPEG quality{{ <button_icon name="gem" /> }}
 : For Heavy. Lower it if the picture lags.
 
@@ -172,7 +176,11 @@ Graphics card
 {% </pictures> %}
 
 UDP on Wi-Fi
-: In Settings on the Streaming tab. Less delay for Light on busy Wi-Fi. On by default with the bitrate on Auto or Dynamic. It's encrypted, falls back to the usual connection if a firewall blocks it and isn't used over USB or for Heavy.
+: Experimental, in Settings on the Streaming tab. Worth a try if Light keeps freezing on Wi-Fi. It's encrypted, falls back to the usual connection if a firewall blocks it and isn't used over USB or for Heavy.
+
+{% <upcoming version="5.5.0"> %}
+**UDP on Wi-Fi** is on by default with the bitrate on Auto or Dynamic. It's no longer experimental.
+{% </upcoming> %}
 
 {% <pictures> %}
 {{ <picture src="steps/udp-switch.webp" alt="The Streaming settings with the UDP on Wi-Fi switch outlined" /> }}
