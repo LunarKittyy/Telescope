@@ -110,7 +110,7 @@ fn each_control_sends_its_command() {
     // Each waits a moment for a command too many, so they go side by side
     thread::scope(|scope| {
         for (body, command) in &each {
-            scope.spawn(move || assert_eq!(sent(full(), vec![body.clone()], 1), [command.clone()], "{body}"));
+            scope.spawn(move || assert_eq!(sent(full(), vec![body.clone()], 1), std::slice::from_ref(command), "{body}"));
         }
     });
     // The distance goes with the mode, however the card orders them

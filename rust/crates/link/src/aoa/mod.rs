@@ -1566,7 +1566,7 @@ mod tests {
             *phone.place.lock().unwrap() = "normal";
             assert!(!looks(), "the cable was given back for files");
         }
-        settle();
+        settle(&aoa);
         assert_eq!((phone.switches.load(Ordering::SeqCst), phone.at()), (1, "normal"));
         // Really unplugged it's offered the link again
         *phone.place.lock().unwrap() = "gone";

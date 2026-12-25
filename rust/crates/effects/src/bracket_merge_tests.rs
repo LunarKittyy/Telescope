@@ -146,9 +146,9 @@ fn photos_are_read_merged_and_saved_next_to_the_first_with_what_the_camera_wrote
     let photos = [0, 1, 2].map(|i| halved(&photo(i, 0.0, (0.0, 0.0))));
     let grey = Image { width: W / 2, height: H / 2, rgb: vec![128; W * H / 4 * 3] };
     let mut files = Vec::new();
-    for i in 0..3 {
+    for (i, photo) in photos.iter().enumerate() {
         let path = folder.join(format!("IMG_{i}.jpg"));
-        std::fs::write(&path, encode_jpeg(&photos[i], 92, Some(&exif)).unwrap()).unwrap();
+        std::fs::write(&path, encode_jpeg(photo, 92, Some(&exif)).unwrap()).unwrap();
         files.push(path.display().to_string());
     }
     // both: the photos stay
@@ -169,9 +169,9 @@ fn photos_are_read_merged_and_saved_next_to_the_first_with_what_the_camera_wrote
     assert!(files.iter().all(|f| !Path::new(f).exists()) && again["removed"] == json!(3));
     // a photo that can't be lined up is not in the merged picture, and goes with the others when only the merged picture was asked for
     let mut more = Vec::new();
-    for i in 0..3 {
+    for (i, photo) in [&grey, &photos[1], &photos[2]].into_iter().enumerate() {
         let path = folder.join(format!("PIC_{i}.jpg"));
-        std::fs::write(&path, encode_jpeg(if i == 0 { &grey } else { &photos[i] }, 92, None).unwrap()).unwrap();
+        std::fs::write(&path, encode_jpeg(photo, 92, None).unwrap()).unwrap();
         more.push(path.display().to_string());
     }
     let partial = merge_files(&more, 90, false, Kind::Focus, 3);
