@@ -516,7 +516,7 @@ impl Gpu {
         }).inspect_err(|_| *kept = Composed::default())?;
         let (enc, planes, used, decoders) = planes.inspect_err(|_| *kept = Composed::default())?;
         Ok(Held { enc, a: None, b: None, used, width: size.0, height: size.1, format: PixelFormat::I420, number: stamps.number, time_ns: stamps.time_ns, capture_ns: stamps.capture_ns,
-                  waited_ns: own.as_mut().map_or(0, |(_, own)| own.take_waited()), planes: Some(planes), block_chroma: own.is_some_and(|(_, own)| own.block_chroma), imported: true, broken: false, sent: None, decoders, reads: pictures.to_vec() })
+                  waited_ns: own.as_mut().map_or(0, |(_, own)| own.take_waited()), planes: Some(planes), block_chroma: own.is_some_and(|(_, own)| own.block_chroma), imported: true, broken: false, sent: None, decoders, reads: pictures.to_vec(), small: None })
     }
 
     /// Every row of numbers as one texture, the last picture's while they are the same.
