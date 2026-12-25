@@ -68,6 +68,8 @@ pub struct CameraInfo {
     pub look: SourceLook,
     /// The virtual camera it has for itself, as apps list it. "" for one that has none.
     pub place: String,
+    /// It has a place in the Cameras window, with or without a virtual camera, and isn't there only for the picture.
+    pub placed: bool,
     /// It's one of the cameras in the Cameras window or streams already.
     pub used: bool,
     pub running: bool,

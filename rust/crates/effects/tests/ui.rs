@@ -174,7 +174,7 @@ fn the_cards_have_what_their_plugins_use() {
     ui_has(&all.card().unwrap().ui, &["control", "reset-clicked"]);
     ui_has(&all.in_settings("video", 1, "vision", "words".into()).settings_sections()[0].ui, &["control", "reset-clicked"]);
     a_control_can_have_any_key();
-    // On Air has no card: a button in the header and its tab in Settings
+    // On Air has no card: a button in the header bar and its tab in Settings
     let mut on_air = OnAirPlugin::new(std::sync::Arc::new(telescope_core::testing::FakeWeb::default()));
     ui_has(&on_air.header_widget().expect("a header button"), &["clicked"]);
     let section = on_air.settings_sections().remove(0);

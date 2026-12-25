@@ -512,12 +512,12 @@ impl StreamFlow {
     /// the usual one alone, and next to others the one it had before or the first free one, sparing those the grid needs.
     pub fn slot_for(&self, source: &SourceRef) -> u32 {
         let used: Vec<u32> = self.sessions.streams.iter().filter(|s| !Rc::ptr_eq(s, source)).map(|s| s.slot()).collect();
-        if let Some(keep) = source.state.borrow().keep_slot {
-            if !used.contains(&keep) {
-                return keep;
-            }
-        }
         let grid = self.grid.borrow();
+        // Left over from a start that was called off, it can differ from the place the camera has among several now
+        let moved = |keep: u32| grid.len() > 1 && grid.output_of(source.id_str()).is_some_and(|place| place != keep);
+        if let Some(keep) = source.state.borrow().keep_slot.filter(|keep| !used.contains(keep) && !moved(*keep)) {
+            return keep;
+        }
         let past_cameras = grid.past_cameras(source.id_str());
         if past_cameras || grid.only_in_picture(source.id_str()) {
             // The picture is drawn in the stream on the first virtual camera, which is one of these when no other camera is
@@ -2459,6 +2459,25 @@ mod tests {
     }
 
     #[test]
+    fn one_whose_turn_never_came_goes_where_it_is_moved_after_that() {
+        let (mut flow, mut host) = setup();
+        fill(&flow, &[("a", 0), ("phone", 1)]);
+        flow.start(&mut host, true, None);
+        go_on(&mut flow, &mut host);
+        flow.start_next_to(&mut host, "phone");
+        let a = host.sources["a"].clone();
+        flow.grid.borrow_mut().put("b", 0);
+        flow.replace(&mut host, &a, "b", 0);
+        flow.stop_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        assert!(flow.sessions.streams.is_empty());
+        flow.swap_slots(&mut host, 0, 2);
+        let b = host.sources["b"].clone();
+        flow.start(&mut host, true, Some(b));
+        assert_eq!(slots(&flow), [("b", 2)]);
+    }
+
+    #[test]
     fn swapping_moves_the_running_ones_without_a_new_start() {
         let (mut flow, mut host) = setup();
         fill(&flow, &[("a", 0), ("b", 1)]);
@@ -2750,6 +2769,19 @@ mod tests {
         flow.grid.borrow_mut().set_joined(false, true);
         flow.follow_uses(&mut host);
         assert_eq!(slots(&flow), [("a", 4), ("b", 5)]);
+    }
+
+    #[test]
+    fn one_past_the_virtual_ones_that_carries_the_picture_still_does_after_a_restart() {
+        let (mut flow, mut host) = setup();
+        fill(&flow, &[("a", 4), ("b", 5)]);
+        flow.grid.borrow_mut().set_joined(true, true);
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("b", 5)]);
+        flow.reconnect_stream(&mut host, Some("a"));
+        go_on(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("b", 5), ("a", 0)]);
     }
 
     #[test]

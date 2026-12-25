@@ -1,4 +1,4 @@
-//! Network streams (RTSP, SRT, RTMP and what the streams crate downloads over HTTP) read through libavformat as H.264 access units in Annex B, with the first sound track that
+//! Network streams (RTSP, SRT, RTMP and what the streams crate downloads over HTTP) read through libavformat as H.264 or H.265 access units in Annex B, with the first sound track that
 //! can be played going to a `SoundSink`. The other tracks are left out. What arrives is untrusted: sizes, probing and waiting all have limits and
 //! `FeedStopper::stop` ends a blocked read from another thread.
 
@@ -16,8 +16,8 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use telescope_core::audio::{SoundSink, WaitingSound, ONE_CLOCK_NS, SOUND_LEAD_NS};
 use telescope_core::frame_rate::{FrameRate, SharedRate};
-use telescope_core::h264::{self, Config, Converter, Refusal};
-use telescope_core::media::{ByteStream, Container, FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, StreamBytes, VideoFeed};
+use telescope_core::h264::{self, Config, Converter, Refusal, Standard};
+use telescope_core::media::{ByteStream, Codec, Container, FeedEnd, FeedStopper, NetworkError, NetworkNotes, NetworkStream, OpenStop, Packet, StreamBytes, VideoFeed};
 use telescope_core::time::monotonic_ns;
 
 mod paced;
@@ -162,10 +162,10 @@ impl Broken {
     }
 
     /// Whether the picture that came, with `losses` on the way to it, is one to leave out.
-    fn picture(&mut self, data: &[u8], losses: u32) -> bool {
+    fn picture(&mut self, standard: Standard, data: &[u8], losses: u32) -> bool {
         let (here, next) = (std::mem::take(&mut self.here) || losses > 0, std::mem::take(&mut self.next));
         self.next = here;
-        here || next && !h264::has_first_slice(data)
+        here || next && !standard.has_first_slice(data)
     }
 }
 
@@ -442,6 +442,8 @@ fn target(stream: &NetworkStream, transport: Transport, sound: bool) -> Target {
 struct Read {
     ours: bool,
     corrupt: bool,
+    /// What its track is in by now.
+    codec: ff::AVCodecID,
     size: usize,
     data: Option<Vec<u8>>,
     /// A new configuration that came with it, when it is a size worth reading.
@@ -675,15 +677,15 @@ pub fn open(stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Re
 }
 
 /// Opens video the streams crate downloads.
-pub fn open_bytes(stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+pub fn open_bytes(stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
     let control = Arc::new(Control::default());
     let _ = control.download.set(stream.stop);
     let abort = control.clone();
     open.watch(move || abort.stop());
     let download = |bytes| Box::new(Download { bytes, control: control.beside(), error: None, boxes: None });
     let result = match stream.pace {
-        None => open_piece(Box::new(Download { bytes: stream.video, control: control.clone(), error: None, boxes: None }), notes, STALL_TIME).map(|(feed, _)| Box::new(feed) as Box<dyn VideoFeed>),
-        Some(pace) => paced::Paced::open(download(stream.video), stream.sound.map(download), pace, &control, notes).map(|feed| Box::new(feed) as Box<dyn VideoFeed>),
+        None => open_piece(Box::new(Download { bytes: stream.video, control: control.clone(), error: None, boxes: None }), notes, STALL_TIME).map(|(feed, _)| (feed.codec(), Box::new(feed) as Box<dyn VideoFeed>)),
+        Some(pace) => paced::Paced::open(download(stream.video), stream.sound.map(download), pace, &control, notes).map(|(codec, feed)| (codec, Box::new(feed) as Box<dyn VideoFeed>)),
     };
     result.map_err(|error| if control.stopped() { NetworkError::Stopped } else { error })
 }
@@ -696,6 +698,7 @@ fn demuxer(container: Container) -> &'static str {
         Container::Mp4 => "mov",
         Container::Matroska => "matroska",
         Container::H264 => "h264",
+        Container::H265 => "hevc",
     }
 }
 
@@ -964,7 +967,21 @@ unsafe fn stated_rate(st: *mut ff::AVStream) -> Option<f64> {
     per_second((*(*st).codecpar).framerate).or_else(|| per_second((*st).avg_frame_rate))
 }
 
-/// The first video track, checked: H.264 in 8 bits, a size that is allowed and a configuration that makes sense.
+// Takes the format as C's int, since a newer FFmpeg may have one the bindings' enum lacks
+unsafe extern "C" {
+    #[link_name = "av_pix_fmt_desc_get"]
+    fn pixel_layout(format: c_int) -> *const ff::AVPixFmtDescriptor;
+}
+
+fn standard(id: ff::AVCodecID) -> Option<Standard> {
+    match id {
+        ff::AVCodecID::AV_CODEC_ID_H264 => Some(Standard::H264),
+        ff::AVCodecID::AV_CODEC_ID_HEVC => Some(Standard::H265),
+        _ => None,
+    }
+}
+
+/// The first video track, checked: H.264 or H.265 in 8 bits, a size that is allowed and a configuration that makes sense.
 unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Result<(c_int, Converter), NetworkError> {
     let mut found = None;
     for index in 0..(*ctx).nb_streams as usize {
@@ -977,11 +994,11 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Res
     let Some((index, par)) = found else {
         return Err(NetworkError::NoVideo);
     };
-    if (*par).codec_id != ff::AVCodecID::AV_CODEC_ID_H264 {
-        return Err(NetworkError::Unsupported(codec_name((*par).codec_id)));
-    }
-    if (*par).bits_per_raw_sample > 8 {
-        return Err(NetworkError::Unsupported(format!("H.264 with {} bits", (*par).bits_per_raw_sample)));
+    let standard = standard((*par).codec_id).ok_or_else(|| NetworkError::Unsupported(codec_name((*par).codec_id)))?;
+    // What probing saw, for streams whose parameter sets only come with the pictures (SRT)
+    let layout = pixel_layout((*par).format);
+    if let Some(layout) = layout.as_ref() {
+        standard.check_colour(layout.comp[0].depth.max(0) as u32, layout.log2_chroma_w == 1 && layout.log2_chroma_h == 1).map_err(|why| refused(notes, &why))?;
     }
     let (width, height) = (u64::try_from((*par).width).unwrap_or(0), u64::try_from((*par).height).unwrap_or(0));
     h264::check_size(width, height).map_err(|why| refused(notes, &why))?;
@@ -990,19 +1007,25 @@ unsafe fn pick_video(ctx: *mut ff::AVFormatContext, notes: &NetworkNotes) -> Res
     } else {
         std::slice::from_raw_parts((*par).extradata, (*par).extradata_size as usize)
     };
-    let config = Config::from_extradata(extra).map_err(|why| refused(notes, &why))?;
+    let config = Config::from_extradata(standard, extra).map_err(|why| refused(notes, &why))?;
     Ok((index, Converter::new(config)))
 }
 
 /// What a refused picture is reported as; one that is too large is also left on the notes for the card.
 fn refused(notes: &NetworkNotes, why: &Refusal) -> NetworkError {
-    if let Refusal::TooLarge { width, height } = why {
-        notes.too_large(*width, *height);
+    match why {
+        Refusal::TooLarge { width, height } => notes.too_large(*width, *height),
+        Refusal::Unsupported(what) => return NetworkError::Unsupported(what.clone()),
+        Refusal::Bad(_) => {}
     }
     NetworkError::Failed(why.to_string())
 }
 
 impl NetFeed {
+    pub fn codec(&self) -> Codec {
+        self.converter.config().standard().codec()
+    }
+
     /// The picture is broken or the configuration changed: nothing is shown until a keyframe comes, and for a limited time.
     fn lose_sync(&mut self) {
         self.converter.lose_sync();
@@ -1032,15 +1055,16 @@ impl NetFeed {
                     let pkt = &*self.packet;
                     let ours = pkt.stream_index == self.video;
                     let size = pkt.size.max(0) as usize;
+                    let codec = (*(**(*self.input.ctx).streams.add(pkt.stream_index as usize)).codecpar).codec_id;
                     let broken = match &mut self.broken {
-                        Some(broken) if ours => !pkt.data.is_null() && broken.picture(std::slice::from_raw_parts(pkt.data, size), losses()),
+                        Some(broken) if ours => !pkt.data.is_null() && broken.picture(self.converter.config().standard(), std::slice::from_raw_parts(pkt.data, size), losses()),
                         Some(broken) => {
                             broken.sound(pkt.pts, losses());
                             false
                         }
                         None => false,
                     };
-                    let mut read = Read { ours, corrupt: ours && (broken || pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0), size, data: None, extradata: None, extradata_size: 0 };
+                    let mut read = Read { ours, codec, corrupt: ours && (broken || pkt.flags & ff::AV_PKT_FLAG_CORRUPT as c_int != 0), size, data: None, extradata: None, extradata_size: 0 };
                     if ours {
                         let mut side_size = 0usize;
                         let side = ff::av_packet_get_side_data(self.packet, ff::AVPacketSideDataType::AV_PKT_DATA_NEW_EXTRADATA, &mut side_size);
@@ -1077,16 +1101,20 @@ impl NetFeed {
             if !read.ours {
                 continue;
             }
+            // Opened again, it gets a decoder for what it sends now
+            if standard(read.codec) != Some(self.converter.config().standard()) {
+                return Err(FeedEnd::Error(format!("network stream: the video changed to {}", codec_name(read.codec))));
+            }
             if read.size > MAX_PACKET {
                 self.lose_sync();
                 return Err(FeedEnd::Error(format!("network stream: a packet of {} bytes is too big", read.size)));
             }
             if read.extradata_size > MAX_EXTRADATA {
-                return Err(FeedEnd::Error("network stream: the new H.264 configuration is too big".into()));
+                return Err(FeedEnd::Error("network stream: the new configuration is too big".into()));
             }
             // The sender changed its parameter sets (RTMP's sequence header sent again): what follows is read by the new ones
             if let Some(extra) = read.extradata {
-                let config = Config::from_extradata(&extra).map_err(|why| self.refuse(&why))?;
+                let config = Config::from_extradata(self.converter.config().standard(), &extra).map_err(|why| self.refuse(&why))?;
                 self.converter.set_config(config);
                 self.lose_sync();
             }
@@ -1151,7 +1179,7 @@ impl VideoFeed for NetFeed {
     }
 
     fn is_keyframe(&self, data: &[u8]) -> bool {
-        h264::has_idr(data)
+        self.converter.can_start_at(data)
     }
 
     fn show_at_ns(&mut self) -> Option<u64> {
@@ -1276,11 +1304,16 @@ mod tests {
             broken.sound(n * 1024, 0);
         }
         broken.sound(6 * 1024, 1);
-        assert!(!broken.picture(WHOLE, 0), "the sound's own loss");
+        assert!(!broken.picture(Standard::H264, WHOLE, 0), "the sound's own loss");
         broken.sound(7 * 1024, 1);
-        assert!(broken.picture(WHOLE, 0), "sound came between the loss and its picture");
-        assert!(!broken.picture(WHOLE, 0), "the next one is whole");
-        assert!(broken.picture(WHOLE, 1) && broken.picture(CUT, 0) && !broken.picture(CUT, 0), "the next one lost its beginning");
+        assert!(broken.picture(Standard::H264, WHOLE, 0), "sound came between the loss and its picture");
+        assert!(!broken.picture(Standard::H264, WHOLE, 0), "the next one is whole");
+        assert!(broken.picture(Standard::H264, WHOLE, 1) && broken.picture(Standard::H264, CUT, 0) && !broken.picture(Standard::H264, CUT, 0), "the next one lost its beginning");
+        // The bit that says so comes after H.265's longer header
+        const WHOLE_H265: &[u8] = &[0, 0, 0, 1, 2, 1, 0xd0];
+        const CUT_H265: &[u8] = &[0, 0, 0, 1, 2, 1, 0x50];
+        assert!(broken.picture(Standard::H265, WHOLE_H265, 1) && !broken.picture(Standard::H265, WHOLE_H265, 0));
+        assert!(broken.picture(Standard::H265, WHOLE_H265, 1) && broken.picture(Standard::H265, CUT_H265, 0));
     }
 
     #[test]

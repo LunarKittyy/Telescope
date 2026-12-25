@@ -615,18 +615,19 @@ fn one_camera(name: &str) -> Rig {
 }
 
 fn answer(r: &Rig, yes: bool) {
-    r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(yes)]).unwrap();
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(yes)]).unwrap();
 }
 
 #[test]
 fn an_extra_camera_that_isnt_set_up_asks_first() {
     let r = one_camera("extra-asks");
-    assert!(r.w.slots_question().is_some());
+    assert!(r.w.asks_for_slots());
     assert_eq!(r.workers_made(), 1);
     assert_eq!(r.shown().as_deref(), Some("pixel"));
     answer(&r, false);
     r.pump();
-    assert!(r.w.slots_question().is_none());
+    assert!(!r.w.asks_for_slots());
     assert_eq!(r.workers_made(), 1, "the answer was no");
 }
 
@@ -726,9 +727,9 @@ fn a_camera_started_while_the_extra_ones_are_removed_waits_for_that() {
     r.until("they are being removed", |r| !r.cameras.asked.lock().unwrap().is_empty());
     r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
     r.pump();
-    assert_eq!((r.workers_made(), r.w.slots_question().is_some()), (made, false), "nothing opens a camera that is going");
+    assert_eq!((r.workers_made(), r.w.asks_for_slots()), (made, false), "nothing opens a camera that is going");
     r.cameras.held.store(false, Ordering::SeqCst);
-    r.until("the cameras are gone and it asks for new ones", |r| r.w.slots_question().is_some());
+    r.until("the cameras are gone and it asks for new ones", |r| r.w.asks_for_slots());
     assert_eq!(r.workers_made(), made);
     answer(&r, true);
     r.until("both stream", |r| r.streaming().len() == 2);
