@@ -16,7 +16,7 @@ export component WaitScreenSettings inherits Card {
     in property <bool> default-enabled;
     in-out property <bool> mirror-checked;
     // The window with the pictures to choose from
-    in-out property <bool> choosing;
+    property <bool> choosing;
     in property <[PictureTile]> pictures;
     in property <string> pictures-picked;
     in property <int> pictures-own;
@@ -24,6 +24,7 @@ export component WaitScreenSettings inherits Card {
     callback picture-sought(string);
     callback picture-removed(string);
     in-out property <string> words;
+    in property <bool> takes-words: true;
     callback words-typed(string);
     callback choose-clicked;
     callback default-clicked;
@@ -94,6 +95,9 @@ export component WaitScreenSettings inherits Card {
         own: root.pictures-own;
         shape: preview-width / preview-height;
         has-words: true;
+        takes-words: root.takes-words;
+        problem: root.picture-kind == "status_err" ? root.picture-note : "";
+        problem-detail: root.picture-detail;
         words <=> root.words;
         worded(text) => { root.words-typed(text); }
         add => { root.choose-clicked(); }

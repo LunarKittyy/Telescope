@@ -556,7 +556,7 @@ impl Held for Screen {
 }
 
 impl WaitScreen for Screen {
-    fn show(&self, _width: u32, _height: u32, _path: Option<&str>, _mirror: bool) {
+    fn show(&self, _width: u32, _height: u32, _what: &telescope_core::output::Shown, _mirror: bool) {
         self.shown.lock().unwrap().push(self.slot);
     }
     fn set_watched(&self, _watched: bool) {}

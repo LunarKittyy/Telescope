@@ -4,6 +4,7 @@
 
 pub mod bt709;
 pub mod convert;
+pub mod drawn;
 pub mod held;
 pub mod linux_setup;
 pub mod mf;
@@ -592,7 +593,7 @@ mod tests {
             None
         }));
         let screen = wait_screen::WaitScreen::new(deps, &Arc::new(Gate::default()));
-        screen.show(64, 36, None, false);
+        screen.show(64, 36, &Default::default(), false);
         wait_until(|| sent.load(Ordering::SeqCst));
         screen.stop();
         assert_eq!((opened.lock().unwrap()[0], asked.lock().unwrap()[0]), (2, 2));
@@ -826,7 +827,7 @@ mod tests {
         let mut deps = screen_deps_on(0, open, Arc::new(|_| None));
         deps.pace = wait_screen::Pace { idle: Duration::from_millis(20), ..wait_screen::Pace::default() };
         let screen = wait_screen::WaitScreen::new(deps, &Arc::new(Gate::default()));
-        screen.show(8, 8, None, false);
+        screen.show(8, 8, &Default::default(), false);
         wait_until(|| *attempts.lock().unwrap() > 0);
         std::thread::sleep(Duration::from_millis(100));
         assert_eq!(*attempts.lock().unwrap(), 1, "the same kind: kept");

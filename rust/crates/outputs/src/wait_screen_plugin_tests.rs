@@ -5,12 +5,13 @@ use telescope_core::output::VideoOutput;
 use telescope_core::testing::{scratch_dir, FakeHost};
 
 /// A screen shown: (slot, size, picture, mirrored).
-type Shown = (u32, (u32, u32), Option<String>, bool);
+type Seen = (u32, (u32, u32), Option<String>, bool);
 
 /// What the fake screens were told, as (slot, what).
 #[derive(Default)]
 struct Log {
-    shown: Vec<Shown>,
+    shown: Vec<Seen>,
+    what: Vec<Shown>,
     stops: Vec<u32>,
     /// Which of the stops were for a stream.
     ways: Vec<u32>,
@@ -35,9 +36,11 @@ impl Held for FakeScreen {
 }
 
 impl WaitScreen for FakeScreen {
-    fn show(&self, width: u32, height: u32, path: Option<&str>, mirror: bool) {
+    fn show(&self, width: u32, height: u32, what: &Shown, mirror: bool) {
         self.up.store(true, Ordering::SeqCst);
-        self.log.lock().unwrap().shown.push((self.slot, (width, height), path.map(String::from), mirror));
+        let mut log = self.log.lock().unwrap();
+        log.shown.push((self.slot, (width, height), what.image.clone(), mirror));
+        log.what.push(what.clone());
     }
     fn set_watched(&self, watched: bool) {
         self.log.lock().unwrap().watched.push((self.slot, watched));
@@ -105,7 +108,7 @@ struct Rig {
 impl Rig {
     /// Set up and shown, as at startup once every plugin's config is in.
     fn new() -> Rig {
-        Rig::with_loader(Arc::new(|path, w, h| Ok(wait_screen::load_frames(path, w, h))))
+        Rig::with_loader(Arc::new(|what, w, h| Ok(wait_screen::load_frames(what, w, h))))
     }
 
     fn with_loader(loader: Loader) -> Rig {
@@ -640,8 +643,75 @@ fn a_picture_chosen_in_the_dialog_is_kept_and_shown() {
 impl Rig {
     /// The files of the window's own tiles.
     fn tiles(&self) -> Vec<String> {
-        self.card("pictures").as_array().unwrap().iter().map(|t| path_of(t["id"].as_str().unwrap()).unwrap().to_string()).collect()
+        self.card("pictures").as_array().unwrap().iter().filter_map(|t| path_of(t["id"].as_str().unwrap()).map(String::from)).collect()
     }
+
+    /// What the main camera was told to show last.
+    fn what(&self) -> Shown {
+        self.outputs.log.lock().unwrap().what.last().unwrap().clone()
+    }
+
+    /// The time the card waits for the next letter goes by.
+    fn stops_typing(&mut self) {
+        self.event(Event::TimerFired { owner: NAME.into(), token: TYPED.into() });
+    }
+}
+
+#[test]
+fn one_of_ours_is_on_the_camera_at_once_and_comes_back_next_time() {
+    let mut r = Rig::new();
+    r.ui("shown", vec![]);
+    let logo = r.host.images[&("wait-screen".to_string(), "preview".to_string())].clone();
+    r.ui("picture-chosen", vec![json!("wait:camp")]);
+    assert_eq!(r.what(), Shown { screen: Some("camp".into()), ..Shown::default() });
+    assert_eq!((r.card("pictures-picked"), r.card("default-enabled"), r.host.shared("wait_screen.start")), (json!("wait:camp"), json!(true), Some(json!("star_trails"))));
+    assert_ne!(r.host.images[&("wait-screen".to_string(), "preview".to_string())].data, logo.data);
+    let mut again = Rig::new();
+    again.plugin.set_config(&r.plugin.get_config()).unwrap();
+    assert_eq!((again.plugin.shown(), again.plugin.get_config()), (r.plugin.shown(), r.plugin.get_config()));
+    r.ui("picture-chosen", vec![json!("wait:gone")]);
+    assert_eq!(r.what().screen.as_deref(), Some("camp"), "one that doesn't exist");
+    let p = pictures(1);
+    r.pick(&p[0]);
+    assert!(r.what().image.is_some() && r.what().screen.is_none());
+    assert_eq!((r.card("takes-words"), r.host.shared("wait_screen.start")), (json!(false), None));
+    r.ui("default-clicked", vec![]);
+    assert_eq!(r.what(), Shown::default());
+}
+
+#[test]
+fn the_line_reaches_the_camera_once_nobody_types() {
+    let mut r = Rig::new();
+    r.ui("picture-chosen", vec![json!("wait:moon")]);
+    let shows = r.shown(0).len();
+    r.ui("words-typed", vec![json!("Ba")]);
+    r.ui("words-typed", vec![json!("Back at three")]);
+    assert_eq!(r.shown(0).len(), shows);
+    r.stops_typing();
+    assert_eq!(r.what().words, "Back at three");
+    assert_eq!(r.plugin.get_config()["words"], json!("Back at three"));
+    // On the next one too, until it is taken away
+    r.ui("picture-chosen", vec![json!("wait:lamp")]);
+    assert_eq!((r.what().screen.as_deref(), r.what().words.as_str()), (Some("lamp"), "Back at three"));
+    r.ui("words-typed", vec![json!("x".repeat(300))]);
+    r.stops_typing();
+    assert_eq!(r.what().words.len(), LONGEST_LINE);
+    r.ui("words-typed", vec![json!("")]);
+    r.stops_typing();
+    assert_eq!((r.what().words.as_str(), r.plugin.get_config().get("words")), ("", None));
+}
+
+#[test]
+fn the_stand_in_for_a_stream_is_the_same_screen_and_moves() {
+    let mut r = Rig::new();
+    r.ui("picture-chosen", vec![json!("wait:lamp")]);
+    r.event(Event::CoverRequested { owner: "Blur".into(), on: true, note: None });
+    let frame = blank(320, 180, PixelFormat::I420);
+    covered(&mut r.plugin, &frame);
+    let key = r.plugin.asked().key((320, 180), PixelFormat::I420);
+    let cover = r.plugin.covers.find(&key).unwrap();
+    assert!((0..20).any(|i| cover.at(i as f64 / 2.0).data != cover.at(0.0).data));
+    assert!(r.plugin.covers.find(&CoverKey { what: Shown::default(), ..key }).is_none());
 }
 
 /// `n` pictures in a folder of their own.
@@ -1013,7 +1083,7 @@ fn the_card_compiles_and_has_what_the_plugin_uses() {
         assert!(instance.get_property(&name).is_ok(), "the card has no property {name}");
     }
     assert!(instance.get_property("preview").is_ok(), "the picture goes in its property");
-    for callback in ["choose-clicked", "default-clicked", "mirror-toggled", "picture-chosen", "picture-sought", "picture-removed"] {
+    for callback in ["choose-clicked", "default-clicked", "mirror-toggled", "picture-chosen", "picture-sought", "picture-removed", "words-typed"] {
         assert!(instance.set_callback(callback, |_| slint_interpreter::Value::Void).is_ok(), "the card has no callback {callback}");
     }
 }

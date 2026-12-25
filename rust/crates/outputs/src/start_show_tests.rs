@@ -2,7 +2,7 @@ use super::*;
 use crate::held::Gate;
 use crate::wait_screen::{black_loader, Deps, Pace, WaitScreen};
 use std::time::Duration;
-use telescope_core::output::{Held as _, VideoOutput, WaitScreen as _};
+use telescope_core::output::{Held as _, Shown, VideoOutput, WaitScreen as _};
 
 type Sent = Arc<Mutex<Vec<Frame>>>;
 
@@ -68,7 +68,7 @@ fn screen(watched: bool) -> Rig {
     };
     let screen = WaitScreen::new(deps, &gate);
     screen.set_watched(watched);
-    screen.show(64, 36, None, false);
+    screen.show(64, 36, &Shown::default(), false);
     until(|| !sent.lock().unwrap().is_empty());
     Rig { screen, start, sent, gate }
 }
@@ -107,6 +107,26 @@ fn a_start_is_drawn_until_the_stream_opens_the_camera_and_opens_onto_its_picture
     std::thread::sleep(Duration::from_secs_f32(start::look("simple").unwrap().opens));
     assert!(opened.over(&live()).is_none(), "it still covers the picture");
     assert!(start.opens().is_none(), "the next stream would open again");
+}
+
+#[test]
+fn a_start_that_goes_with_the_wait_screen_keeps_what_stands_in_it() {
+    let rig = screen(true);
+    let camp = Shown { screen: Some("camp".into()), ..Shown::default() };
+    let begins = |look: &str| {
+        rig.start.step(start::look(look), 1);
+        until(|| rig.start.going().is_some());
+        rig.sent.lock().unwrap().clear();
+        until(|| rig.sent.lock().unwrap().len() > 1);
+        let look = rig.start.going().unwrap().look;
+        rig.start.step(None, 0);
+        until(|| rig.start.going().is_none());
+        look
+    };
+    rig.screen.show(64, 36, &camp, false);
+    let own = camp.drawn().unwrap().start.unwrap();
+    assert!(std::ptr::eq(begins("star_trails"), own));
+    assert!(std::ptr::eq(begins("warp"), start::look("warp").unwrap()), "another one is as it always is");
 }
 
 #[test]
@@ -184,7 +204,7 @@ fn a_released_camera_is_let_go_in_the_middle_of_a_start() {
 #[test]
 fn a_new_size_in_the_middle_of_a_start_goes_on_with_it_at_that_size() {
     let rig = Rig::starting();
-    soon("the new size", || rig.screen.show(128, 72, None, false));
+    soon("the new size", || rig.screen.show(128, 72, &Shown::default(), false));
     until(|| rig.sent.lock().unwrap().last().is_some_and(|f| (f.width, f.height) == (128, 72)));
     assert!(rig.draws());
     // The stream may still open at the size before
@@ -205,7 +225,7 @@ fn a_start_that_ends_before_the_stream_takes_the_camera_lets_it_go() {
     until(|| !rig.held());
     assert!(!rig.screen.running());
     // Nothing streams any more: the wait screen is asked for again
-    rig.screen.show(64, 36, None, false);
+    rig.screen.show(64, 36, &Shown::default(), false);
     until(|| rig.held());
 }
 
@@ -215,7 +235,7 @@ fn a_wait_screen_asked_for_during_the_end_of_a_start_keeps_the_camera() {
     let rig = Rig::starting();
     rig.screen.make_way();
     rig.start.step(None, 0);
-    rig.screen.show(64, 36, None, false);
+    rig.screen.show(64, 36, &Shown::default(), false);
     until(|| rig.start.going().is_none());
     std::thread::sleep(Duration::from_millis(100));
     assert!(rig.held() && rig.screen.running(), "nothing holds the camera");

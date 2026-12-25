@@ -89,6 +89,11 @@ impl StartOn {
         show.clone()
     }
 
+    /// The wait screen has a drawing of its own for the look that is under way: its figures stay in the picture.
+    pub fn carried_by(&self, own: &'static Look) {
+        self.show().iter_mut().filter(|show| show.look.id == own.id).for_each(|show| show.look = own);
+    }
+
     /// Before the stream opens the camera: the wait screen lets it go.
     pub fn make_room(&self) {
         let screen = self.screen().upgrade();
