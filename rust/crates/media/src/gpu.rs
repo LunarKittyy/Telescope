@@ -2199,6 +2199,10 @@ impl ShaderSlot {
         }
     }
 
+    pub fn step(&self) -> &ShaderStep {
+        &self.step
+    }
+
     /// Whether the step says it leaves every pixel where it was (ShaderStep::keeps_geometry).
     pub fn keeps_geometry(&self) -> bool {
         self.step.keeps_geometry
@@ -2228,6 +2232,11 @@ impl ShaderSlot {
         let p = kept.as_mut().unwrap();
         enc.copy_texture_to_texture(drawn.as_image_copy(), p.texture.as_image_copy(), wgpu::Extent3d { width, height, depth_or_array_layers: 1 });
         p.time_ns = time_ns;
+    }
+
+    /// The uniforms it draws with next, also when they still wait to go into its buffer.
+    pub fn uniforms(&self) -> &serde_json::Value {
+        self.pending_uniforms.as_ref().unwrap_or(&self.step.uniforms)
     }
 
     /// Changes the shader's uniforms; once built, the new values go into its buffer. A shader with no Params ignores them.

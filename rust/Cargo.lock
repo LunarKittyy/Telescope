@@ -5982,12 +5982,15 @@ name = "telescope-media"
 version = "0.1.0"
 dependencies = [
  "ash",
+ "base64",
  "bytemuck",
  "ffmpeg-sys-next",
+ "flate2",
  "image",
  "libc",
  "libloading 0.9.1",
  "log",
+ "naga",
  "pollster",
  "serde_json",
  "socket2",
