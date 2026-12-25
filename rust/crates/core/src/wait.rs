@@ -14,7 +14,7 @@ mod moon;
 mod moth;
 pub mod raster;
 mod roofs;
-mod scope;
+pub(crate) mod scope;
 mod taped;
 mod test_card;
 

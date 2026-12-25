@@ -42,6 +42,14 @@ impl Canvas {
         }
     }
 
+    /// Light that a rule gives for every place, added to what is there.
+    pub fn add(&mut self, light: impl Fn(f32, f32) -> [f32; 3]) {
+        self.each(|x, y, px| {
+            let more = light(x, y);
+            (0..3).for_each(|c| px[c] += more[c]);
+        });
+    }
+
     /// Colours from the top down: (height, colour), the highest first.
     pub fn sky(&mut self, stops: &[(f32, u32)]) {
         let stops: Vec<(f32, [f32; 3])> = stops.iter().map(|(y, c)| (*y, colour(*c))).collect();

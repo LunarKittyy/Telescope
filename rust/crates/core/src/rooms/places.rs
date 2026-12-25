@@ -6,7 +6,7 @@ use crate::i18n::n_;
 use crate::start::{Colour, Path, Shape};
 use crate::wait::draw::{chance, fill, mix, pen, Pose};
 
-const fn rgb(hex: u32) -> Colour {
+pub const fn rgb(hex: u32) -> Colour {
     Colour([(hex >> 16) as u8, (hex >> 8) as u8, hex as u8], 1.0)
 }
 
@@ -19,12 +19,12 @@ pub const OBSERVATORY: Room = Room { id: "observatory", name: n_("Observatory"),
 pub const MOON_LAMP: Room = Room { id: "moon_lamp", name: n_("Moon lamp"), draw: moon_lamp };
 pub const LILAC: Room = Room { id: "lilac", name: n_("Lilac paper"), draw: lilac };
 
-fn slab(at: Pose, x: f32, y: f32, w: f32, h: f32, hex: u32) -> Shape {
+pub fn slab(at: Pose, x: f32, y: f32, w: f32, h: f32, hex: u32) -> Shape {
     fill(at.slab((x, y), (w, h), 0.04), rgb(hex))
 }
 
 /// One long leaf from its stem.
-fn leaf(at: Pose, x: f32, y: f32, long: f32, turn: f32) -> Path {
+pub fn leaf(at: Pose, x: f32, y: f32, long: f32, turn: f32) -> Path {
     at.part(x, y, long, turn).round(&[(0.0, 0.0), (0.3, -0.13), (0.65, -0.12), (1.0, 0.02), (0.62, 0.1), (0.28, 0.09)])
 }
 

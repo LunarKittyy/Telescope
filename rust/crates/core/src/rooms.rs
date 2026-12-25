@@ -2,6 +2,7 @@
 //!
 //! Each is a drawing 16 wide and 9 high that covers any shape of picture, made once at the size it is asked for.
 
+mod colours;
 mod paint;
 mod places;
 
@@ -15,6 +16,12 @@ pub struct Room {
 
 pub const ROOMS: [Room; 8] = [
     places::DAYLIGHT, places::BOOKS, places::WINDOW, places::GARDEN, places::HILLS, places::OBSERVATORY, places::MOON_LAMP, places::LILAC,
+];
+
+/// Drafts to choose from.
+pub const MORE: [Room; 11] = [
+    colours::RED_LIGHT, colours::AUTUMN, colours::SUNFLOWERS, colours::GREENHOUSE, colours::NORTHERN_LIGHTS, colours::BLUE_HOUR, colours::DOME,
+    colours::BLOSSOM, colours::WHITE_ROOM, colours::RAIN, colours::STUDIO,
 ];
 
 pub fn room(id: &str) -> Option<&'static Room> {
