@@ -58,7 +58,11 @@ const READBACK_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 /// The same for a card that is the processor drawing in software (Windows' WARP, llvmpipe): a heavy shader on a big picture really takes that long there, and the wait only ends so a stream isn't stuck for good.
 const SOFTWARE_READBACK_WAIT: std::time::Duration = std::time::Duration::from_secs(300);
 /// How long after the window last asked for a small picture the next ones still come with one.
+#[cfg(not(test))]
 const SMALL_LASTS_NS: u64 = 500_000_000;
+/// Longer than a software card under load takes between two pictures of a test.
+#[cfg(test)]
+const SMALL_LASTS_NS: u64 = 300_000_000_000;
 /// How long one wait on the card lasts before a stop is looked for.
 const WAIT_SLICE: std::time::Duration = std::time::Duration::from_millis(50);
 /// How many rounds a trial with the person in it takes and the pause between them, near a stream's pace so the card runs as fast as it would for one.
