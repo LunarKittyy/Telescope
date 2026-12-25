@@ -342,7 +342,7 @@ fn a_phone_that_never_sends_a_keyframe_ends_the_open() {
     let began = Instant::now();
     let Err(error) = source.open_feed() else { panic!("opened without a picture") };
     assert_eq!(error, "Mobcam: no keyframe from the phone");
-    assert!(began.elapsed() < Duration::from_secs(3), "gave up after {:?}", began.elapsed());
+    assert!(began.elapsed() < Duration::from_secs(2), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }
 
@@ -357,6 +357,6 @@ fn no_keyframe_after_a_new_config_ends_the_feed() {
     let (_, mut feed) = source.open_feed().unwrap();
     feed.read().unwrap();
     assert_eq!(feed.read().unwrap_err(), FeedEnd::Error("Mobcam: no keyframe from the phone".into()));
-    assert!(began.elapsed() < Duration::from_secs(3), "gave up after {:?}", began.elapsed());
+    assert!(began.elapsed() < Duration::from_secs(2), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }

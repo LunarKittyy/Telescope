@@ -279,7 +279,7 @@ fn a_phone_that_vanishes_in_standby_is_given_up_on() {
     source.times.silence = Duration::from_millis(300);
     let began = Instant::now();
     assert_eq!(source.open_feed().err().unwrap(), "LensLink: the phone stopped answering");
-    assert!(began.elapsed() < Duration::from_secs(3), "gave up after {:?}", began.elapsed());
+    assert!(began.elapsed() < Duration::from_secs(2), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }
 
@@ -346,7 +346,7 @@ fn a_partial_packet_has_its_own_deadline() {
         Err(error) => assert_eq!(error, "LensLink: message completion deadline exceeded"),
         Ok(_) => panic!("opened an incomplete packet"),
     }
-    assert!(began.elapsed() < Duration::from_secs(3), "gave up after {:?}", began.elapsed());
+    assert!(began.elapsed() < Duration::from_secs(2), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }
 
@@ -532,7 +532,7 @@ fn a_phone_that_ignores_the_request_ends_the_open_with_the_explanation() {
         Err(error) => assert!(error.ends_with("expected an H.264 SDR camera VIDEO_CONFIG"), "{error}"),
         Ok(_) => panic!("opened a feed that can't be shown"),
     }
-    assert!(began.elapsed() < Duration::from_secs(3), "gave up after {:?}", began.elapsed());
+    assert!(began.elapsed() < Duration::from_secs(2), "gave up after {:?}", began.elapsed());
     peer.join().unwrap();
 }
 
