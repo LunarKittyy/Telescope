@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
-      # The tests already passed on exactly these files, so only the build that pull requests start from is made
-      kept_only:
-        type: boolean
+      # The pull request run whose tests already passed on exactly these files. Then only the build that pull requests start from is made
+      tested_run:
+        type: string
 
 permissions:
   contents: read
@@ -72,7 +72,7 @@ jobs:
     name: linux (${{ matrix.part }}/3)
     needs: changes
     # Runs unless changes said there's nothing to check, so a changes job that failed doesn't pass this silently
-    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' && !inputs.kept_only }}
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' && !inputs.tested_run }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -187,6 +187,19 @@ jobs:
         with:
           tool: cargo-nextest@0.9.150
 
+      # What every part of the last merge's tests compiled. It comes from a job on Linux, also for Windows
+      - uses: actions/cache/restore@v6
+        with:
+          path: compiled-windows
+          key: compiled-windows-${{ github.run_id }}
+          restore-keys: compiled-windows-
+          enableCrossOsArchive: true
+
+      - name: Unpack the compiled windows
+        working-directory: .
+        shell: bash
+        run: rust/.config/compiled_windows.sh unpack linux
+
       # The stand-in phone that Photos and presence are tried against has its own tests, plain Python
       - name: Fake phone
         if: matrix.part == 1
@@ -204,12 +217,28 @@ jobs:
       # Tests run side by side and only failures print. rust/.config/nextest.toml has what can't share a machine
       - name: Test
         # Many tests open the same window. The first one leaves the compiled window here for the others, as a start does for the next
-        # (saved.rs). The kept build brings the last merge's, and a window made from anything else is compiled again
+        # (saved.rs). Those of the last merge are there already, and a window made from anything else is compiled again
         env:
           TELESCOPE_SAVED_WINDOWS: ${{ github.workspace }}/rust/target/saved-windows
           # Every case of the tests that try fewer of them on your own computer
           TELESCOPE_FULL_SWEEPS: "true"
         run: cargo nextest run --workspace --locked ${{ matrix.programs }} --profile ci ${{ matrix.slice }}
+
+      # Pull requests hand theirs over too: after a merge that they tested, these are the windows to keep
+      - name: Pack the compiled windows
+        if: ${{ !cancelled() }}
+        working-directory: .
+        shell: bash
+        run: rust/.config/compiled_windows.sh pack linux-${{ matrix.part }} "$RUNNER_TEMP/compiled/linux-${{ matrix.part }}.tar.zst"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: compiled-windows-linux-${{ matrix.part }}
+          path: ${{ runner.temp }}/compiled/*.tar.zst
+          if-no-files-found: ignore
+          compression-level: 0
+          retention-days: 1
 
       # How long each test took, to find the slow ones
       - uses: actions/upload-artifact@v7
@@ -260,7 +289,7 @@ jobs:
   windows-tests:
     name: windows (${{ matrix.part }}/4)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' && !inputs.kept_only }}
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' && !inputs.tested_run }}
     runs-on: windows-latest
     # Rust's own copy of LLD links the test programs in about half the time of Microsoft's linker
     env:
@@ -371,6 +400,19 @@ jobs:
         with:
           tool: cargo-nextest@0.9.150
 
+      # What every part of the last merge's tests compiled. It comes from a job on Linux, also for Windows
+      - uses: actions/cache/restore@v6
+        with:
+          path: compiled-windows
+          key: compiled-windows-${{ github.run_id }}
+          restore-keys: compiled-windows-
+          enableCrossOsArchive: true
+
+      - name: Unpack the compiled windows
+        working-directory: .
+        shell: bash
+        run: rust/.config/compiled_windows.sh unpack windows
+
       - name: Clippy
         if: matrix.clippy
         run: cargo clippy --workspace --locked --all-targets --features telescope-app/ffmpeg-windows -- -D warnings
@@ -380,12 +422,28 @@ jobs:
 
       - name: Test
         # Many tests open the same window. The first one leaves the compiled window here for the others, as a start does for the next
-        # (saved.rs). The kept build brings the last merge's, and a window made from anything else is compiled again
+        # (saved.rs). Those of the last merge are there already, and a window made from anything else is compiled again
         env:
           TELESCOPE_SAVED_WINDOWS: ${{ github.workspace }}/rust/target/saved-windows
           # Every case of the tests that try fewer of them on your own computer
           TELESCOPE_FULL_SWEEPS: "true"
         run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows ${{ matrix.programs }} --profile ci ${{ matrix.slice }}
+
+      # Pull requests hand theirs over too: after a merge that they tested, these are the windows to keep
+      - name: Pack the compiled windows
+        if: ${{ !cancelled() }}
+        working-directory: .
+        shell: bash
+        run: rust/.config/compiled_windows.sh pack windows-${{ matrix.part }} "$RUNNER_TEMP/compiled/windows-${{ matrix.part }}.tar.zst"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: compiled-windows-windows-${{ matrix.part }}
+          path: ${{ runner.temp }}/compiled/*.tar.zst
+          if-no-files-found: ignore
+          compression-level: 0
+          retention-days: 1
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -443,10 +501,38 @@ jobs:
           retention-days: 1
           overwrite: true
 
+  # What the next runs start with, from every part: this run's own, or those of the pull request that tested the same files
+  compiled-windows:
+    name: keep the compiled windows
+    needs: [linux-tests, windows-tests]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    # Without them the next runs only take longer, which is no reason to hold back a release
+    continue-on-error: true
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: compiled-windows-*
+          path: compiled-windows
+          merge-multiple: true
+          run-id: ${{ inputs.tested_run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - run: ls -l compiled-windows
+
+      - uses: actions/cache/save@v6
+        with:
+          path: compiled-windows
+          # The same windows as before aren't saved again
+          key: compiled-windows-${{ hashFiles('compiled-windows/*') }}
+          enableCrossOsArchive: true
+
   # The part with Clippy again, for a merge whose tests are skipped: it saves the build that pull requests start from
   linux-kept:
     name: kept build (linux)
-    if: ${{ inputs.kept_only }}
+    if: ${{ inputs.tested_run }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -462,7 +548,7 @@ jobs:
 
   windows-kept:
     name: kept build (windows)
-    if: ${{ inputs.kept_only }}
+    if: ${{ inputs.tested_run }}
     runs-on: windows-latest
     env:
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
