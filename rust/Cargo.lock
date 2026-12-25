@@ -5912,6 +5912,7 @@ dependencies = [
  "serde_json",
  "skrifa",
  "socket2",
+ "telescope-person-net",
  "tiny-skia 0.12.0",
  "unicode-bidi",
  "unicode-joining-type",
@@ -6015,6 +6016,10 @@ dependencies = [
  "ureq",
  "windows",
 ]
+
+[[package]]
+name = "telescope-person-net"
+version = "0.1.0"
 
 [[package]]
 name = "telescope-plugin-host"

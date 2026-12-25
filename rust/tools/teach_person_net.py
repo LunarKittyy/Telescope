@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Teaches the person model behind Background to use what the app knows from the pictures before: its own last answer, the remembered room and what moved.
 It starts from MediaPipe's selfie segmenter (Apache 2.0), whose layers stay as they are, and learns from short made up scenes: free photos of people as they
-were taken, and the people cut out of them in front of photos of rooms, moving, with shadows, noise and compression. Writes crates/core/assets/person_net.f16, which core::person_net runs.
+were taken, and the people cut out of them in front of photos of rooms, moving, with shadows, noise and compression. Writes crates/person-net/assets/person_net.f16, which core::person_net runs.
 
   teach_person_net.py photos WORK                fetches the photos in teach_person_net.txt from Wikimedia Commons into WORK (slowly, as they ask)
   teach_person_net.py cut WORK MATTING.onnx      cuts the people out with Robust Video Matting (needs onnxruntime and OpenCV)
@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 TOOLS = Path(__file__).resolve().parent
-OUT = TOOLS.parent / "crates/core/assets/person_net.f16"
+OUT = TOOLS.parent / "crates/person-net/assets/person_net.f16"
 CANVAS = 720  # a cut-out's largest side
 ROOM = (1280, 853)
 SHAPES = [(256, 144), (224, 160), (192, 192), (160, 224), (144, 256)]  # person_net::SHAPES
