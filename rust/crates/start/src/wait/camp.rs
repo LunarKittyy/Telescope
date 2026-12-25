@@ -3,10 +3,10 @@
 use super::draw::*;
 use super::moth::Watcher;
 use super::{rgb, scope, Drawing, Screen, Spot, View};
-use crate::i18n::n_;
-use crate::start::{Path, Shape};
+use crate::n_;
+use crate::{star_trails, Look, Path, Shape};
 
-pub const SCREEN: Screen = Screen { id: "camp", name: n_("Camp"), start: Some("star_trails"), pace: 4.0, draw };
+pub const SCREEN: Screen = Screen { id: "camp", name: n_("Camp"), start: Some(&Look { draw: |m| super::carried(draw, m), ..star_trails::LOOK }), pace: 4.0, draw };
 
 fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     let v = *v;
@@ -15,7 +15,7 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     let started = v.started();
     // The two on the hill are drawn here, in the light of the tent
     d.group(started.map_or(0, |_| (v.now * 1000.0) as i64), move || {
-        let mut sky = v.under("star_trails");
+        let mut sky = v.under(&star_trails::LOOK);
         sky.truncate(sky.len() - 2);
         sky
     });
@@ -36,11 +36,11 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     });
     d.moving(if still { glow } else { 0.0 }, 0.2, move |_| {
         let mut out = vec![pines(size, u, sunk)];
-        out.extend(v.under("star_trails").pop());
+        out.extend(v.under(&star_trails::LOOK).pop());
         out
     });
     d.moving(glow, 0.2, move |g| tent(at(0.27, -0.062, 1.0), if still { 0.0 } else { g }));
-    d.spot = Some(Spot { middle: (size.0 / 2.0, size.1 * 0.5 - 0.37 * u), size: u * 0.075, wide: size.0 * 0.84, tall: u * 0.17, colour: rgb(0xf0e4d0), turn: 0.0, clear: Some(crate::start::Colours::default().ground) });
+    d.spot = Some(Spot { middle: (size.0 / 2.0, size.1 * 0.5 - 0.37 * u), size: u * 0.075, wide: size.0 * 0.84, tall: u * 0.17, colour: rgb(0xf0e4d0), turn: 0.0, clear: Some(crate::Colours::default().ground) });
     d
 }
 

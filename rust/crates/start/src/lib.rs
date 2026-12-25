@@ -3,6 +3,8 @@
 //! A look is one file that turns a [`Moment`] into a [`Scene`] of flat shapes and one line in [`LOOKS`]. [`raster`] draws that over a picture,
 //! for the window as for the virtual camera, and when things happen comes from the marks, so both run alike.
 //!
+//! Its [`wait`] has the wait screens, of which some carry on as one of the looks, and [`rooms`] Background's pictures.
+//!
 //! A crate apart from the others so that a development build can optimise it. It needs none of them: the threads its loops are spread over
 //! and the way to write a line come from outside ([`spread_with`], [`Write`]).
 
@@ -13,9 +15,11 @@ pub mod i420;
 mod iris;
 mod path;
 pub mod raster;
+pub mod rooms;
 mod simple;
 mod soft;
 mod star_trails;
+pub mod wait;
 mod warp;
 
 use bands::over_bands;
@@ -52,17 +56,20 @@ pub const LOOKS: [Look; 6] = [simple::LOOK, warp::LOOK, first_light::LOOK, iris:
 /// Seconds a look takes to come up over the wait screen in the virtual camera, and to go again when a start comes to nothing.
 pub const COMES: f64 = 0.45;
 
+/// What is saved for the look that carries on from the wait screen, whichever that is.
+pub const WITH_WAIT_SCREEN: &str = "wait_screen";
+
 /// What is saved for no start animation at all.
 pub const OFF: &str = "off";
 
-/// The look saved as id, None for Off.
+/// The look saved as id, None for Off and for the one that goes with the wait screen.
 pub fn look(id: &str) -> Option<&'static Look> {
     LOOKS.iter().find(|l| l.id == id)
 }
 
 /// Every choice as it is saved, Off the last.
 pub fn choices() -> impl Iterator<Item = &'static str> {
-    LOOKS.iter().map(|l| l.id).chain([OFF])
+    LOOKS.iter().map(|l| l.id).chain([WITH_WAIT_SCREEN, OFF])
 }
 
 /// What was saved, or the first look for what isn't known.

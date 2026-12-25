@@ -3,7 +3,7 @@
 use super::draw::*;
 use super::moth::{Eyes, Moth};
 use super::{rgb, Drawing, Screen, Spot, View};
-use crate::i18n::n_;
+use crate::n_;
 
 pub const SCREEN: Screen = Screen { id: "lamp", name: n_("Lamp"), start: None, pace: 5.0, draw };
 
@@ -48,6 +48,6 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
         };
         moth.all()
     });
-    d.spot = Some(Spot { middle: (cx, h / 2.0 + u * 0.415), size: u * 0.075, wide: w * 0.84, tall: u * 0.17, colour: rgb(0xf6d9a6), turn: 0.0, clear: None });
+    d.spot = Some(Spot { middle: (cx, h / 2.0 + u * 0.415), size: u * 0.075, wide: w * 0.84, tall: u * 0.13, colour: rgb(0xf6d9a6), turn: 0.0, clear: None });
     d
 }

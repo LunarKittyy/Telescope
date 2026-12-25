@@ -3,8 +3,8 @@
 use super::draw::*;
 use super::moth::Watcher;
 use super::{rgb, scope, Drawing, Screen, Spot, View};
-use crate::i18n::n_;
-use crate::start::{Path, Shape};
+use crate::n_;
+use crate::{Path, Shape};
 
 pub const SCREEN: Screen = Screen { id: "clear_skies", name: n_("Clear skies soon"), start: None, pace: 4.0, draw };
 
@@ -93,6 +93,6 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
         out.push(pen(grass, rgb(0x55406b), u * 0.003));
         out
     });
-    d.spot = Some(Spot { middle: (w / 2.0, h * 0.5 + u * 0.42), size: u * 0.072, wide: w * 0.84, tall: u * 0.17, colour: rgb(0xfbdcb8), turn: 0.0, clear: None });
+    d.spot = Some(Spot { middle: (w / 2.0, h * 0.5 + u * 0.42), size: u * 0.072, wide: w * 0.84, tall: u * 0.13, colour: rgb(0xfbdcb8), turn: 0.0, clear: None });
     d
 }

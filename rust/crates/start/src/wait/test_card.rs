@@ -3,8 +3,8 @@
 use super::draw::*;
 use super::moth::{Eyes, Moth};
 use super::{rgb, Drawing, Screen, Spot, View};
-use crate::i18n::n_;
-use crate::start::{Path, Shape};
+use crate::n_;
+use crate::{Path, Shape};
 
 pub const SCREEN: Screen = Screen { id: "test_card", name: n_("Test card"), start: None, pace: 5.0, draw };
 
@@ -96,6 +96,6 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     let half = if v.words { (w * 0.42).min(cell * 6.0) } else { cell * 3.0 };
     d.still(move || vec![fill(plate.slab((-half, -cell * 0.62), (2.0 * half, cell * 1.24), 0.0), rgb(0x0f1216))]);
     d.name = "TELESCOPE";
-    d.spot = Some(Spot { middle: (plate.x, plate.y), size: cell * 0.86, wide: 2.0 * half * 0.92, tall: cell * 1.24, colour: rgb(0xeef0f4), turn: 0.0, clear: None });
+    d.spot = Some(Spot { middle: (plate.x, plate.y), size: cell * 0.86, wide: 2.0 * half * 0.92, tall: cell * 1.1, colour: rgb(0xeef0f4), turn: 0.0, clear: None });
     d
 }

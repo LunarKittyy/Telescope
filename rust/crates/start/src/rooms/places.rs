@@ -2,8 +2,8 @@
 
 use super::paint::Canvas;
 use super::Room;
-use crate::i18n::n_;
-use crate::start::{Colour, Path, Shape};
+use crate::n_;
+use crate::{Colour, Path, Shape};
 use crate::wait::draw::{chance, fill, mix, pen, Pose};
 
 pub const fn rgb(hex: u32) -> Colour {

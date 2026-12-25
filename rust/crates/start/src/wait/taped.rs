@@ -2,17 +2,17 @@
 
 use super::draw::*;
 use super::{rgb, Drawing, Screen, Spot, View};
-use crate::i18n::n_;
-use crate::start::{Path, Shape};
+use crate::n_;
+use crate::{iris, Look, Path, Shape};
 
-pub const SCREEN: Screen = Screen { id: "taped", name: n_("Note on the lens"), start: Some("iris"), pace: 0.0, draw };
+pub const SCREEN: Screen = Screen { id: "taped", name: n_("Note on the lens"), start: Some(&Look { draw: |m| super::carried(draw, m), ..iris::LOOK }), pace: 0.0, draw };
 
 fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     let v = *v;
     let ((w, h), u) = (v.size, v.unit());
     let mut d = Drawing::default();
     let started = v.started();
-    d.group(started.map_or(0, |_| (v.now * 1000.0) as i64), move || v.under("iris"));
+    d.group(started.map_or(0, |_| (v.now * 1000.0) as i64), move || v.under(&iris::LOOK));
     let falls = started.map_or(0.0, |t| (t - 0.08).max(0.0));
     if falls > 1.2 {
         return d;

@@ -31,3 +31,26 @@ impl Room {
         canvas.finish()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_picture_covers_wide_and_tall_frames_and_none_is_like_another() {
+        let mut seen = Vec::new();
+        for room in &ROOMS {
+            for (w, h) in [(64, 36), (36, 64)] {
+                let picture = room.picture(w, h);
+                assert_eq!(picture.data.len(), (w * h * 3) as usize);
+                let (dark, light) = picture.data.iter().fold((255, 0), |(a, b), v| (a.min(*v), b.max(*v)));
+                assert!(light - dark > 20, "{} is one colour at {w} x {h}", room.id);
+                seen.push(picture.data);
+            }
+            assert!(super::room(room.id).is_some_and(|r| r.name == room.name));
+        }
+        seen.sort();
+        seen.dedup();
+        assert_eq!(seen.len(), 2 * ROOMS.len());
+    }
+}

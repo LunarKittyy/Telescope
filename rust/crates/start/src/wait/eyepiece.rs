@@ -3,9 +3,9 @@
 use super::draw::*;
 use super::moth::Watcher;
 use super::{rgb, Drawing, Screen, Spot, View};
-use crate::i18n::n_;
+use crate::{first_light, n_, Look};
 
-pub const SCREEN: Screen = Screen { id: "eyepiece", name: n_("Moth to the light"), start: Some("first_light"), pace: 4.0, draw };
+pub const SCREEN: Screen = Screen { id: "eyepiece", name: n_("Moth to the light"), start: Some(&Look { draw: |m| super::carried(draw, m), ..first_light::LOOK }), pace: 4.0, draw };
 
 fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     let v = *v;
@@ -13,7 +13,7 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     let mut d = Drawing::default();
     let started = v.started();
     d.group(started.map_or(0, |_| (v.now * 1000.0) as i64), move || {
-    let under = v.under("first_light");
+    let under = v.under(&first_light::LOOK);
     // The lights shine softly until the focus starts to turn
     let shown = 1.0 - ease(started.unwrap_or(0.0) / 0.4);
     let mut sky = under.clone();
@@ -31,6 +31,6 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
         let at = Pose::new(w / 2.0 - 0.02 * u, h / 2.0 + 0.392 * u + sunk, 0.062 * u);
         Watcher { lean: -7.0 + 3.0 * t, feelers: (-6.0 * t, 8.0 * t), ..Watcher::new(at, Light([0.84, 0.78, 0.98])) }.all()
     });
-    d.spot = Some(Spot { middle: (w / 2.0, h * 0.5 + 0.447 * u), size: u * 0.06, wide: w * 0.84, tall: u * 0.17, colour: rgb(0xe7eaef), turn: 0.0, clear: None });
+    d.spot = Some(Spot { middle: (w / 2.0, h * 0.5 + 0.44 * u), size: u * 0.06, wide: w * 0.84, tall: u * 0.09, colour: rgb(0xe7eaef), turn: 0.0, clear: None });
     d
 }

@@ -2,7 +2,7 @@
 
 use super::draw::{fill, pen, Light, Pose};
 use super::rgb;
-use crate::start::Shape;
+use crate::Shape;
 
 const TUBE: u32 = 0x9d8fe8;
 const TUBE_LOW: u32 = 0x7365bd;

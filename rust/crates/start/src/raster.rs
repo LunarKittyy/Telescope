@@ -43,17 +43,20 @@ fn lay(scene: &Scene, write: Option<Write>, picture: &mut Picture) {
     over_bands(&mut picture.data, across, |first, rows| {
         let high = (rows.len() / across) as u32;
         let Some(mut band) = tiny_skia::PixmapMut::from_bytes(rows, w, high) else { return };
-        for (shape, path) in &ready {
-            path.iter().for_each(|path| draw(&mut band, first as f32, shape, path));
-            let fill = shape.fill.filter(|c| c.1 > 0.0);
-            fill.iter().for_each(|colour| shape.path.streaks().for_each(|s| streak(&mut band, first as f32, *colour, s)));
-            let line = shape.line.filter(|l| l.0.1 > 0.0);
-            line.iter().for_each(|(colour, width, _)| shape.path.rings().for_each(|g| ring(&mut band, first as f32, *colour, *width, g)));
-        }
+        ready.iter().for_each(|(shape, path)| all_of(&mut band, first as f32, shape, path.as_ref()));
     });
     if let (Some(write), Some(line)) = (write, scene.text.filter(|t| t.2.1 > 0.0)) {
         write(picture, line);
     }
+}
+
+/// One shape on a band of the picture that starts `down` rows below its top.
+pub(crate) fn all_of(band: &mut tiny_skia::PixmapMut, down: f32, shape: &Shape, path: Option<&tiny_skia::Path>) {
+    path.iter().for_each(|path| draw(band, (0.0, down), shape, path));
+    let fill = shape.fill.filter(|c| c.1 > 0.0);
+    fill.iter().for_each(|colour| shape.path.streaks().for_each(|s| streak(band, down, *colour, s)));
+    let line = shape.line.filter(|l| l.0.1 > 0.0);
+    line.iter().for_each(|(colour, width, _)| shape.path.rings().for_each(|g| ring(band, down, *colour, *width, g)));
 }
 
 fn paint(colour: Colour) -> tiny_skia::Paint<'static> {
@@ -62,13 +65,13 @@ fn paint(colour: Colour) -> tiny_skia::Paint<'static> {
     paint
 }
 
-/// One path of a shape, on a band of the picture that starts `down` rows below its top.
-fn draw(over: &mut tiny_skia::PixmapMut, down: f32, shape: &Shape, path: &tiny_skia::Path) {
+/// One path of a shape, on the part of the picture that starts this far from its corner.
+pub(crate) fn draw(over: &mut tiny_skia::PixmapMut, (left, down): (f32, f32), shape: &Shape, path: &tiny_skia::Path) {
     let edge = shape.line.map_or(0.0, |l| l.1) + 1.0;
     if path.bounds().bottom() + edge < down || path.bounds().top() - edge > down + over.height() as f32 {
         return;
     }
-    let as_is = tiny_skia::Transform::from_translate(0.0, -down);
+    let as_is = tiny_skia::Transform::from_translate(-left, -down);
     if let Some(fill) = shape.fill.filter(|c| c.1 > 0.0) {
         over.fill_path(path, &paint(fill), tiny_skia::FillRule::Winding, as_is, None);
     }

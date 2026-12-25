@@ -1,6 +1,6 @@
 //! Placing curves: a figure is drawn in its own small numbers and a [`Pose`] puts it on the picture.
 
-use crate::start::{Colour, Path, Shape};
+use crate::{Colour, Path, Shape};
 
 /// The same number for the same place in the list every time, 0 to 1.
 pub fn chance(i: u32, salt: u32) -> f32 {

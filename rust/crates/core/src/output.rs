@@ -70,11 +70,28 @@ pub trait Held: Send + Sync {
     }
 }
 
+/// Which wait screen a camera shows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Shown {
+    /// The person's own picture or animation, which goes before one of ours.
+    pub image: Option<String>,
+    /// One of ours by its id (start::wait::SCREENS), None for the logo and name.
+    pub screen: Option<String>,
+    /// Someone's line on one of ours, "" for none.
+    pub words: String,
+}
+
+impl Shown {
+    /// The one of ours that is drawn, None for a picture and for the logo and name.
+    pub fn drawn(&self) -> Option<&'static crate::start::wait::Screen> {
+        self.screen.as_deref().filter(|_| self.image.is_none()).and_then(crate::start::wait::screen)
+    }
+}
+
 /// What the virtual camera shows while nothing streams to it (vcam.WaitScreen).
 pub trait WaitScreen: Held {
-    /// Hold the camera at width x height showing the image or animation at path (None: the default screen), flipped
-    /// left to right if mirror; restarts only if one of them changed.
-    fn show(&self, width: u32, height: u32, path: Option<&str>, mirror: bool);
+    /// Hold the camera at width x height showing this, flipped left to right if mirror. Asked for the same again it does nothing.
+    fn show(&self, width: u32, height: u32, what: &Shown, mirror: bool);
     /// An app reads the camera: send often enough to look alive.
     fn set_watched(&self, watched: bool);
     /// A stream is about to open the camera. One that draws that stream's start holds it until then or until the start comes to nothing; stop() lets it go in any case.

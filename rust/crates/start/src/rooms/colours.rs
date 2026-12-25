@@ -3,8 +3,8 @@
 use super::paint::{colour, Canvas};
 use super::places::{leaf, rgb, slab};
 use super::Room;
-use crate::i18n::n_;
-use crate::start::Shape;
+use crate::n_;
+use crate::Shape;
 use crate::wait::draw::{chance, ease, fill, mix, pen, Light, Pose};
 use crate::wait::scope;
 

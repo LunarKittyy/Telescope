@@ -3,10 +3,10 @@
 use super::draw::*;
 use super::moth::Watcher;
 use super::{rgb, Drawing, Screen, Spot, View};
-use crate::i18n::n_;
-use crate::start::{Path, Shape};
+use crate::n_;
+use crate::{constellation, Look, Path, Shape};
 
-pub const SCREEN: Screen = Screen { id: "roofs", name: n_("Over the roofs"), start: Some("constellation"), pace: 3.0, draw };
+pub const SCREEN: Screen = Screen { id: "roofs", name: n_("Over the roofs"), start: Some(&Look { draw: |m| super::carried(draw, m), ..constellation::LOOK }), pace: 3.0, draw };
 
 fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     let v = *v;
@@ -14,7 +14,7 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     let mut d = Drawing::default();
     let started = v.started();
     d.group(started.map_or(0, |_| (v.now * 1000.0) as i64), move || {
-    let mut sky = v.under("constellation");
+    let mut sky = v.under(&constellation::LOOK);
     // It is all there until the start draws it anew, line by line
     let shown = 1.0 - ease(started.unwrap_or(0.0) / 0.5);
     let (figure, accent, ink) = (sky.clone(), rgb(0xaa9cf5), rgb(0xe7eaef));
@@ -31,7 +31,7 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     }
         sky
     });
-    let sunk = ease(v.moment().open(0.65) / 0.6) * u * 0.4;
+    let sunk = ease(v.moment().open(0.65) / 0.6) * u * 0.5;
     let still = started.is_some();
     let twitch = if still { v.now as f32 * 50.0 } else { v.moment_of(12.0, 1.4, 5.0) };
     // Someone up late: one window goes dark and another comes on, every now and then
@@ -41,7 +41,7 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
         let at = Pose::new(size.0 / 2.0, size.1 + sunk, u);
         Watcher { lean: 9.0, feelers: (0.0, if still { 0.0 } else { 9.0 * t }), ..Watcher::new(at.part(-0.31, -0.193, 0.043, 0.0), Light([0.74, 0.7, 0.86])) }.all()
     });
-    d.spot = Some(Spot { middle: (size.0 / 2.0, size.1 * 0.5 - 0.425 * u), size: u * 0.068, wide: size.0 * 0.84, tall: u * 0.17, colour: rgb(0xe7eaef), turn: 0.0, clear: Some(crate::start::Colours::default().ground) });
+    d.spot = Some(Spot { middle: (size.0 / 2.0, size.1 * 0.5 - 0.418 * u), size: u * 0.068, wide: size.0 * 0.84, tall: u * 0.105, colour: rgb(0xe7eaef), turn: 0.0, clear: Some(crate::Colours::default().ground) });
     d
 }
 

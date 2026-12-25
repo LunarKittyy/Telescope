@@ -2,7 +2,7 @@
 
 use super::draw::{fill, mix, pen, Light, Pose};
 use super::rgb;
-use crate::start::{Colour, Shape};
+use crate::{Colour, Shape};
 
 const FUR: Colour = rgb(0xead3b6);
 const FUR_LOW: Colour = rgb(0xd2b08d);

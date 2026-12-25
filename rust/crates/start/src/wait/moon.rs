@@ -3,8 +3,8 @@
 use super::draw::*;
 use super::moth::Watcher;
 use super::{rgb, Drawing, Screen, Spot, View};
-use crate::i18n::n_;
-use crate::start::{Path, Shape};
+use crate::n_;
+use crate::{Path, Shape};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 pub const SCREEN: Screen = Screen { id: "moon", name: n_("Tonight's moon"), start: None, pace: 4.0, draw };
@@ -74,7 +74,7 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
 
     let twitch = v.moment_of(13.0, 1.4, 6.0);
     d.moving(twitch, 0.1, move |t| branch(w, moon, u, t));
-    d.spot = Some(Spot { middle: (w / 2.0, h / 2.0 + u * 0.405), size: u * 0.075, wide: w * 0.84, tall: u * 0.17, colour: rgb(0xf2e6c9), turn: 0.0, clear: Some(sky) });
+    d.spot = Some(Spot { middle: (w / 2.0, h / 2.0 + u * 0.39), size: u * 0.075, wide: w * 0.84, tall: u * 0.14, colour: rgb(0xf2e6c9), turn: 0.0, clear: Some(sky) });
     d
 }
 

@@ -1,6 +1,6 @@
 //! Layers out of focus: shapes drawn flat, blurred as a lens would and laid over each other in linear light.
 
-use crate::start::Shape;
+use crate::{over_bands, Shape};
 use crate::wait::draw::{chance, Pose};
 use crate::wait::raster;
 
@@ -35,15 +35,17 @@ impl Canvas {
     }
 
     /// Every pixel from its place in the drawing.
-    fn each(&mut self, change: impl Fn(f32, f32, &mut [f32; 3])) {
+    fn each(&mut self, change: impl Fn(f32, f32, &mut [f32; 3]) + Sync) {
         let (at, w) = (self.at, self.w);
-        for (i, px) in self.light.iter_mut().enumerate() {
-            change(((i % w) as f32 + 0.5 - at.x) / at.k, ((i / w) as f32 + 0.5 - at.y) / at.k, px);
-        }
+        over_bands(&mut self.light, w, |first, rows| {
+            for (i, px) in rows.iter_mut().enumerate() {
+                change(((i % w) as f32 + 0.5 - at.x) / at.k, ((first + i / w) as f32 + 0.5 - at.y) / at.k, px);
+            }
+        });
     }
 
     /// Light that a rule gives for every place, added to what is there.
-    pub fn add(&mut self, light: impl Fn(f32, f32) -> [f32; 3]) {
+    pub fn add(&mut self, light: impl Fn(f32, f32) -> [f32; 3] + Sync) {
         self.each(|x, y, px| {
             let more = light(x, y);
             (0..3).for_each(|c| px[c] += more[c]);
@@ -113,32 +115,36 @@ impl Canvas {
         for _ in 0..3 {
             smear(&mut layer, sw, sh, radius / small as f32);
         }
-        for (i, px) in self.light.iter_mut().enumerate() {
-            let (x, y) = (((i % self.w) as f32 + 0.5) / small as f32 - 0.5, ((i / self.w) as f32 + 0.5) / small as f32 - 0.5);
-            let (x0, y0) = (x.max(0.0) as usize, y.max(0.0) as usize);
-            let (x1, y1) = ((x0 + 1).min(sw - 1), (y0 + 1).min(sh - 1));
-            let (fx, fy) = ((x - x0 as f32).clamp(0.0, 1.0), (y - y0 as f32).clamp(0.0, 1.0));
-            let v: [f32; 4] = std::array::from_fn(|c| {
-                let top = layer[y0 * sw + x0][c] * (1.0 - fx) + layer[y0 * sw + x1][c] * fx;
-                let low = layer[y1 * sw + x0][c] * (1.0 - fx) + layer[y1 * sw + x1][c] * fx;
-                top * (1.0 - fy) + low * fy
-            });
-            (0..3).for_each(|c| px[c] = px[c] * (1.0 - v[3].min(1.0)) + v[c]);
-        }
+        let w = self.w;
+        over_bands(&mut self.light, w, |first, rows| {
+            for (i, px) in rows.iter_mut().enumerate() {
+                let (x, y) = (((i % w) as f32 + 0.5) / small as f32 - 0.5, ((first + i / w) as f32 + 0.5) / small as f32 - 0.5);
+                let (x0, y0) = (x.max(0.0) as usize, y.max(0.0) as usize);
+                let (x1, y1) = ((x0 + 1).min(sw - 1), (y0 + 1).min(sh - 1));
+                let (fx, fy) = ((x - x0 as f32).clamp(0.0, 1.0), (y - y0 as f32).clamp(0.0, 1.0));
+                let v: [f32; 4] = std::array::from_fn(|c| {
+                    let top = layer[y0 * sw + x0][c] * (1.0 - fx) + layer[y0 * sw + x1][c] * fx;
+                    let low = layer[y1 * sw + x0][c] * (1.0 - fx) + layer[y1 * sw + x1][c] * fx;
+                    top * (1.0 - fy) + low * fy
+                });
+                (0..3).for_each(|c| px[c] = px[c] * (1.0 - v[3].min(1.0)) + v[c]);
+            }
+        });
     }
 
     /// With a trace of grain, or the soft parts would show steps.
     pub fn finish(self) -> Rgb8 {
-        let mut data = Vec::with_capacity(self.w * self.h * 3);
-        for (i, px) in self.light.iter().enumerate() {
-            let grain = (chance(i as u32, 77) + chance(i as u32, 78) - 1.0) * 1.6;
-            for v in px {
+        let mut data = vec![0; self.w * self.h * 3];
+        over_bands(&mut data, self.w * 3, |first, rows| {
+            for (n, to) in rows.iter_mut().enumerate() {
+                let i = first * self.w + n / 3;
+                let (grain, v) = ((chance(i as u32, 77) + chance(i as u32, 78) - 1.0) * 1.6, &self.light[i][n % 3]);
                 // A soft shoulder in place of a hard white
                 let v = if *v > 0.7 { 0.7 + 0.3 * (1.0 - (-(v - 0.7) / 0.3).exp()) } else { v.max(0.0) };
                 let s = if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
-                data.push((s * 255.0 + grain).round().clamp(0.0, 255.0) as u8);
+                *to = (s * 255.0 + grain).round().clamp(0.0, 255.0) as u8;
             }
-        }
+        });
         Rgb8 { width: self.w as u32, height: self.h as u32, data }
     }
 }
