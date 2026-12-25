@@ -90,12 +90,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-          key: ${{ inputs.channel == 'stable' && 'stable' || 'nightly' }}
+          key: ${{ inputs.channel == 'stable' && 'stable' || 'nightly-2' }}
+          # What the linker keeps of a nightly (package_linux.sh, build_windows.ps1)
+          cache-directories: rust/target-lto
           # Nothing else can read what a pull request saves, and two of them push master's out of GitHub's 10 GB
           save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Build the package
-        run: rust/tools/package_linux.sh --ffmpeg ffmpeg --out bundle --channel "${{ inputs.channel || 'dev' }}" --build "${{ inputs.build || '0' }}" --commit "$GITHUB_SHA"
+        run: TELESCOPE_LTO_CACHE=$PWD/rust/target-lto rust/tools/package_linux.sh --ffmpeg ffmpeg --out bundle --channel "${{ inputs.channel || 'dev' }}" --build "${{ inputs.build || '0' }}" --commit "$GITHUB_SHA"
 
       - name: Check the package
         run: |
@@ -122,6 +124,7 @@ jobs:
     runs-on: windows-latest
     env:
       RUST_MIN_STACK: 8388608
+      TELESCOPE_LTO_CACHE: ${{ github.workspace }}\rust\target-lto
     steps:
       - uses: actions/checkout@v7
 
@@ -139,7 +142,9 @@ jobs:
         id: kept
         with:
           workspaces: rust
-          key: ${{ inputs.channel == 'stable' && 'stable' || 'nightly' }}
+          key: ${{ inputs.channel == 'stable' && 'stable' || 'nightly-2' }}
+          # What the linker keeps of a nightly (package_linux.sh, build_windows.ps1)
+          cache-directories: rust/target-lto
           # Nothing else can read what a pull request saves, and two of them push master's out of GitHub's 10 GB
           save-if: ${{ github.ref == 'refs/heads/master' }}
 

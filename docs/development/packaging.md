@@ -37,7 +37,7 @@ On Windows `rust/tools/build_windows.ps1 -Channel nightly -Build 123 -Commit <sh
 
 A stamped build (channel `stable` or `nightly`) uses the real settings folder, where a `dev` build uses a profile of its own.
 
-Both scripts build a `stable` channel with Cargo's `release` profile (fat LTO and one codegen unit: the fastest program and the slowest build). `nightly` and `dev` use the `nightly` profile from `rust/Cargo.toml`, which keeps the rest of `release` with thin LTO and 16 codegen units.
+Both scripts build a `stable` channel with Cargo's `release` profile (fat LTO and one codegen unit: the fastest program and the slowest build). `nightly` and `dev` use the `nightly` profile from `rust/Cargo.toml`, which keeps the rest of `release` with thin LTO and 16 codegen units. There Rust's own linker does the LTO, keeps the parts that didn't change in `target/lto-cache` (or `TELESCOPE_LTO_CACHE`) and folds identical code. That takes about a third off a build after a merge and 7% off the program, at the same speed. On Linux it needs the Rust from rustup, and with a distribution's the compiler does the LTO.
 
 `python rust/tools/check_package.py --version 4.2.0 --build 123 --channel nightly <folder, archive or AppImage>` is the package's smoke check. It also starts the package once with an empty profile, which on Linux needs a screen or `xvfb`.
 
