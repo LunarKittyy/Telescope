@@ -71,7 +71,7 @@ fn tab_icon(tab: &str) -> &'static str {
         "audio" => "mic",
         "devices" => "phone",
         "on_air" => "bell",
-        "mcp" => "plug",
+        "mcp" => "robot",
         "shortcuts" => "keyboard",
         "plugins" => "plug",
         "about" => "download",
@@ -357,7 +357,7 @@ pub(crate) fn page(state: &mut State) -> Page {
             None => log::error!("Plugin {name} couldn't list its settings"),
         }
     }
-    // The window's own row, which no plugin lists
+    // The window's own section, which no plugin lists
     sections.push((crate::card_order::SHELL.to_string(), crate::card_order::settings_section()));
     let categories: std::collections::HashMap<String, String> = state.slots.iter().map(|s| (s.info.name.clone(), s.info.card_group().to_string())).collect();
     let tabs = ordered_tabs(&sections, &Panel::tab_title(state.off.len()));
@@ -556,7 +556,10 @@ impl Settings {
                 let Some((plugin, section_id, _)) = self.pieces.iter().find(|p| p.2 == piece.id).cloned() else { continue };
                 if let Some((_, section)) = sections.iter().find(|(p, s)| *p == plugin && (s.id == section_id || format!("{}-footer", s.id) == section_id)) {
                     let props = if section_id.ends_with("-footer") { section.footer.as_ref().map(|f| f.props.clone()) } else { Some(section.ui.props.clone()) };
-                    if let Some(props) = props {
+                    if let Some(mut props) = props {
+                        if let Some(w) = self.window.upgrade().filter(|_| plugin == crate::card_order::SHELL) {
+                            props["parts"] = w.known_parts().into_iter().map(|(_, name)| name).collect::<Vec<_>>().join(" ").into();
+                        }
                         self.set_props(&plugin, &section_id, &props);
                     }
                 }
@@ -565,14 +568,15 @@ impl Settings {
                     let _ = ui.set_callback(&format!("{}-{cb}", piece.id), move |args| {
                         if let Some((s, w)) = weak.upgrade().and_then(|s| s.window.upgrade().map(|w| (s, w))) {
                             if plugin == crate::card_order::SHELL {
-                                // The dialog is the main window's, so this window gives way to it
+                                // Both are in the main window, so this one gives way
                                 s.tell_hidden();
                                 let _ = s.ui.hide();
-                                w.open_card_order();
+                                if callback == "edit" { w.edit_buttons() } else { w.open_card_order() }
                                 return SValue::Void;
                             }
                             let event = UiEvent { ui: section_id.clone(), callback: callback.clone(), args: args.iter().map(to_json).collect() };
                             crate::input::tips(&s.ui, "changed", &[]);
+                            crate::same::asked(&plugin, args);
                             w.state.borrow_mut().ui_event(&plugin, event);
                             w.process();
                         }

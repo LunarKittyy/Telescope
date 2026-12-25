@@ -1,6 +1,8 @@
 use super::*;
 use crate::frame::PixelFormat;
 
+const PIXELS: usize = WIDTH * HEIGHT;
+
 /// A dark figure on a bright wall with waves of colour in it, as I420.
 fn figure(w: usize, h: usize, shift: f32) -> Frame {
     let inside = |x: f32, y: f32| {
@@ -15,10 +17,14 @@ fn figure(w: usize, h: usize, shift: f32) -> Frame {
     Frame::new(w as u32, h as u32, PixelFormat::I420, data)
 }
 
-/// A finder whose lines come from this mask instead of the model's.
+/// A finder whose edges come from this mask instead of the model's.
 fn fitted(frame: &Frame, mask: Vec<f32>, cut: &PersonCut) -> PersonFinder {
-    let mut finder = PersonFinder { grid: (WIDTH, HEIGHT), now: (small_yuv(frame, WIDTH, HEIGHT).unwrap(), Vec::new()), person: pulled_in(&mask, WIDTH, cut.pull_in), ..PersonFinder::default() };
-    finder.fit(cut);
+    drawn_from(frame, mask, cut, false)
+}
+
+fn drawn_from(frame: &Frame, mask: Vec<f32>, cut: &PersonCut, less: bool) -> PersonFinder {
+    let mut finder = PersonFinder { now: (small_yuv(frame, WIDTH, HEIGHT).unwrap(), Vec::new()), person: mask, ..PersonFinder::default() };
+    finder.fit(cut, less);
     finder.sort_runs();
     finder
 }
@@ -46,6 +52,14 @@ fn the_edge_is_the_pictures_own_and_not_the_masks() {
 }
 
 #[test]
+fn with_less_work_the_edge_is_still_the_pictures_own() {
+    let frame = figure(1280, 720, 0.0);
+    let finder = drawn_from(&frame, rough_mask(&frame, 1), &PersonCut::default(), true);
+    let wrong = share(&finder, &frame).iter().zip(frame.data.iter()).filter(|(s, y)| (**s > 127) != (**y < 110)).count();
+    assert!(wrong < 2 * 720 * 5 / 4, "{wrong} pixels on the wrong side");
+}
+
+#[test]
 fn a_mask_of_nobody_shows_nothing_and_one_of_everything_all() {
     let frame = figure(640, 360, 0.0);
     for (of, shown) in [(0.0, 0), (1.0, 255)] {
@@ -62,7 +76,7 @@ fn a_run_that_is_skipped_gives_what_working_it_out_gives() {
     let mut finder = fitted(&frame, rough_mask(&frame, 1), &PersonCut { soft: 0.3, pull_in: 1.5, ..PersonCut::default() });
     let quick = share(&finder, &frame);
     for runs in &mut finder.runs {
-        *runs = vec![Run { from: 0, to: WIDTH + 1, all: None }];
+        *runs = vec![Run { from: 0, to: WIDTH + 1, holds: Holds::Edge }];
     }
     assert_eq!(quick, share(&finder, &frame));
 }
@@ -81,8 +95,11 @@ fn what_is_behind_goes_everywhere_but_over_the_person() {
             let mut out = frame.clone();
             finder.lay_behind(&mut out, room);
             for (i, (o, (own, s))) in out.data.iter().zip(frame.data.iter().zip(&share)).enumerate().take(w * h) {
-                let want = (f32::from(*own) * f32::from(*s) + 200.0 * f32::from(255 - s)) / 255.0;
-                assert!((f32::from(*o) - want).abs() <= 1.0, "luma {i}: {o} instead of {want}");
+                let (o, own, part) = (f32::from(*o), f32::from(*own), f32::from(*s) / 255.0);
+                let want = own * part + 200.0 * (1.0 - part);
+                // Half and half, the wall that was behind the figure goes, and at most to the figure's own 60
+                let least = if *s == 0 || *s == 255 { want } else { want - (own - 60.0).max(0.0) - 2.0 };
+                assert!(o <= want + 3.0 && o >= least - 1.0, "luma {i}: {o} instead of {least} to {want}");
             }
             // Chroma where all four of its luma pixels are one or the other
             for i in 0..cw * ch {
@@ -110,6 +127,18 @@ fn any_size_of_picture_gets_a_share() {
 }
 
 #[test]
+fn a_still_picture_is_cut_out_anew_when_the_view_changes() {
+    let (mut finder, frame) = (PersonFinder::default(), figure(1920, 1080, 0.0));
+    (0..3).for_each(|_| assert!(finder.find(&frame, &PersonCut::default(), 0)));
+    let other = View { grid: (192, 192), at: area(0.25, 0.0, 0.5, 192.0 / 216.0) };
+    assert_ne!(finder.view, Some(other));
+    finder.closer.view = Some(other);
+    assert!(finder.find(&frame, &PersonCut::default(), 0));
+    assert_eq!((finder.view, finder.edges.len()), (Some(other), 192 * 192));
+    assert_eq!(share(&finder, &frame).len(), 1920 * 1080);
+}
+
+#[test]
 fn the_border_moves_in_by_as_much_as_asked() {
     let mask: Vec<f32> = (0..PIXELS).map(|i| f32::from(u8::from(i % WIDTH >= 100))).collect();
     let row = |by: f32| pulled_in(&mask, WIDTH, by)[50 * WIDTH + 98..][..8].to_vec();
@@ -119,18 +148,23 @@ fn the_border_moves_in_by_as_much_as_asked() {
 }
 
 #[test]
-fn a_still_picture_keeps_its_mask_and_a_moving_one_does_not() {
+fn the_model_is_told_its_last_answer_what_moved_and_where_the_room_is_not_itself() {
     let (still, moved) = (figure(640, 360, 0.0), figure(640, 360, 0.1));
-    let after = |frame: &Frame| {
-        let small = |frame, mask| (small_yuv(frame, WIDTH, HEIGHT).unwrap(), vec![mask; PIXELS]);
-        let mut finder = PersonFinder { grid: (WIDTH, HEIGHT), now: small(frame, 0.0), last: small(&still, 1.0), ..PersonFinder::default() };
-        let moved = finder.moved();
-        finder.carry_over(&moved);
-        // Where the figure's side was
-        finder.now.1[100 * WIDTH + WIDTH / 2 - 30]
-    };
-    assert!((after(&still) - 0.6).abs() < 1e-6);
-    assert_eq!(after(&moved), 0.0);
+    let small = |frame, mask| (small_yuv(frame, WIDTH, HEIGHT).unwrap(), vec![mask; PIXELS]);
+    let view = View::whole((640, 360));
+    let mut finder = PersonFinder { now: small(&moved, 0.0), last: small(&still, 1.0), view: Some(view), ..PersonFinder::default() };
+    // Where the figure's side was, and a corner
+    let (side, corner) = (100 * WIDTH + WIDTH / 2 - 30, 0);
+    assert_eq!(finder.aware(None)[side], [0.0; 4], "nothing is known of a first picture");
+    let changed = finder.changed();
+    let aware = finder.aware(Some(&changed));
+    assert_eq!((aware[side][..3].to_vec(), aware[corner]), (vec![1.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]));
+    assert!(aware[side][3] > 0.5, "{:?}", aware[side]);
+    let room = small_yuv(&still, 160, 90).unwrap();
+    (0..8).for_each(|_| finder.room.learn(&room, (160, 90), view, &[0.0; PIXELS], &[0.0; PIXELS]));
+    let aware = finder.aware(Some(&changed));
+    assert!(aware[side][1] > 0.5 && aware[side][2] == 1.0, "{:?}", aware[side]);
+    assert!(aware[corner][1] < 0.1 && aware[corner][2] == 1.0, "{:?}", aware[corner]);
 }
 
 #[test]
@@ -153,10 +187,10 @@ fn the_model_looks_less_often_at_a_still_picture_and_with_effort_raised() {
 fn turning_a_picture_and_turning_it_back_gives_the_same_one() {
     let (w, h) = (4, 3);
     let picture: Vec<u8> = (0..36).collect();
-    assert_eq!(turned::<1>(picture[..12].to_vec(), (w, h), 1), [3, 7, 11, 2, 6, 10, 1, 5, 9, 0, 4, 8], "the right side is on top");
+    assert_eq!(turned::<1, u8>(picture[..12].to_vec(), (w, h), 1), [3, 7, 11, 2, 6, 10, 1, 5, 9, 0, 4, 8], "the right side is on top");
     for way in 0..4 {
         let there = if way % 2 == 1 { (h, w) } else { (w, h) };
-        assert_eq!(turned::<3>(turned::<3>(picture.clone(), (w, h), way), there, (4 - way) % 4), picture, "{way}");
+        assert_eq!(turned::<3, u8>(turned::<3, u8>(picture.clone(), (w, h), way), there, (4 - way) % 4), picture, "{way}");
     }
 }
 
@@ -192,7 +226,7 @@ fn someone_lying_down_is_stood_up_within_a_few_pictures_and_stays_so() {
 #[test]
 fn ways_up_that_are_no_better_are_only_tried_once_a_second() {
     let mut up = WayUp::default();
-    let taken = ways_taken(&mut up, [0.8, 0.85, 0.85, 0.85], 0, 100);
+    let taken = ways_taken(&mut up, [0.7, 0.75, 0.75, 0.75], 0, 100);
     assert_eq!(up.way(), 0, "a little better isn't enough");
     let looks = taken.iter().filter(|way| **way != 0).count();
     assert!((12..=24).contains(&looks), "{looks} looks in ten seconds");
@@ -208,10 +242,28 @@ fn with_nobody_there_the_pictures_own_way_up_is_back() {
 #[test]
 fn certainty_is_the_share_that_is_plainly_a_person() {
     let mask = |plain: usize, half: usize| (0..PIXELS).map(|i| if i < plain { 255 } else if i < plain + half { 100 } else { 0 }).collect::<Vec<u8>>();
-    assert!(certainty(&mask(9000, 0)) > 0.98);
-    assert!(certainty(&mask(9000, 9000)) < 0.75);
-    assert_eq!(certainty(&mask(0, 9000)), 0.0);
-    assert!(certainty(&mask(20, 0)) < 0.3, "a handful of pixels is nobody");
+    let certainty = |mask: &[u8]| certainty(mask, WIDTH);
+    let below = |mut mask: Vec<u8>| {
+        mask.reverse();
+        mask
+    };
+    assert!(certainty(&below(mask(9000, 0))) > 0.98);
+    assert!(certainty(&below(mask(9000, 9000))) < 0.75);
+    assert_eq!(certainty(&below(mask(0, 9000))), 0.0);
+    assert!(certainty(&below(mask(20, 0))) < 0.3, "a handful of pixels is nobody");
+}
+
+#[test]
+fn someone_who_comes_in_from_a_side_may_be_lying() {
+    let person = |across: Range<usize>, down: Range<usize>| (0..PIXELS).map(|i| if across.contains(&(i % WIDTH)) && down.contains(&(i / WIDTH)) { 255 } else { 0 }).collect::<Vec<u8>>();
+    // Head and shoulders from below, the same from the left and from above, and someone close whose arm leaves the picture
+    assert!(certainty(&person(80..180, 40..HEIGHT), WIDTH) > FINE + 0.1);
+    assert!(certainty(&person(0..180, 40..120), WIDTH) < FINE);
+    assert!(certainty(&person(80..180, 0..100), WIDTH) < FINE);
+    assert!(certainty(&person(0..180, 90..HEIGHT), WIDTH) > FINE + 0.1);
+    // Half a guess at the side is no worse than nobody, or looking another way up at nothing would win
+    let guess: Vec<u8> = person(0..20, 40..80).iter().map(|v| v / 255 * 150).collect();
+    assert_eq!(certainty(&guess, WIDTH), 0.0);
 }
 
 #[test]
@@ -230,6 +282,197 @@ fn nothing_away_from_the_masks_edge_is_shown_for_its_colour() {
     assert_eq!(shown, 0);
 }
 
+const HD: (u32, u32) = (1920, 1080);
+
+fn area(x: f32, y: f32, w: f32, h: f32) -> Area {
+    Area { x, y, w, h }
+}
+
+#[test]
+fn a_view_has_the_whole_person_in_it_and_every_pixel_is_as_wide_as_high() {
+    for size in [HD, (1280, 720), (1080, 1920), (1920, 1088), (1440, 1080)] {
+        for i in 0..200 {
+            let r = |k: usize| ((i * 7919 + k * 104_729) % 1000) as f32 / 1000.0;
+            let (w, h) = (0.05 + 0.9 * r(1), 0.1 + 0.85 * r(2));
+            let person = area(r(3) * (1.0 - w), r(4) * (1.0 - h), w, h);
+            let view = View::around(person, size);
+            assert!(view.at.x >= 0.0 && view.at.y >= 0.0 && view.at.x + view.at.w <= 1.0001 && view.at.y + view.at.h <= 1.0001, "{view:?}");
+            let (both, at) = (view.at.with(person), view.at);
+            assert!(both.w - at.w < 1e-4 && both.h - at.h < 1e-4, "{person:?} isn't all in {view:?}");
+            if view.at != Area::WHOLE {
+                let (across, down) = (view.at.w * size.0 as f32 / view.grid.0 as f32, view.at.h * size.1 as f32 / view.grid.1 as f32);
+                assert!((across / down - 1.0).abs() < 0.06, "{across} by {down} in {view:?}");
+                assert!(across <= size.0 as f32 / grid(size.0 as usize, size.1 as usize).0 as f32 * 0.78);
+            }
+        }
+    }
+}
+
+/// A 1280 x 720 picture with each pixel's luma by its place, no colour in it.
+fn drawn(luma: impl Fn(usize, usize) -> u8) -> Frame {
+    let mut data = vec![128; PixelFormat::I420.size(1280, 720)];
+    data[..1280 * 720].iter_mut().enumerate().for_each(|(i, v)| *v = luma(i % 1280, i / 1280));
+    Frame::new(1280, 720, PixelFormat::I420, data)
+}
+
+/// A mask that is person from this column of the small picture on.
+fn from_column(column: usize) -> Vec<f32> {
+    (0..PIXELS).map(|i| f32::from(u8::from(i % WIDTH >= column))).collect()
+}
+
+#[test]
+fn a_person_in_the_walls_own_colour_keeps_a_crisp_outline() {
+    let frame = drawn(|_, _| 120);
+    let share = share(&fitted(&frame, from_column(128), &PersonCut::default()), &frame);
+    let row = &share[360 * 1280..][..1280];
+    assert!(row[..636].iter().all(|v| *v == 0) && row[644..].iter().all(|v| *v == 255), "{:?}", &row[630..650]);
+}
+
+#[test]
+fn the_edge_is_where_a_half_covered_pixel_of_the_mask_puts_it() {
+    for covered in [0.3, 0.5, 0.7] {
+        // Five pixels of the picture to one of the mask, and the figure begins this far into column 128
+        let begins = 645 - (covered * 5.0) as usize;
+        let frame = drawn(|x, _| if x >= begins { 60 } else { 190 });
+        let mut mask = from_column(129);
+        mask.iter_mut().skip(128).step_by(WIDTH).for_each(|m| *m = covered);
+        let share = share(&fitted(&frame, mask, &PersonCut::default()), &frame);
+        let row = &share[360 * 1280..][..1280];
+        assert!(row[begins - 1] < 30 && row[begins] > 225, "{covered}: {:?}", &row[begins - 5..begins + 5]);
+    }
+}
+
+#[test]
+fn someone_who_fills_the_picture_is_seen_whole_and_one_in_a_column_larger() {
+    assert_eq!(View::around(area(0.05, 0.05, 0.9, 0.95), HD).at, Area::WHOLE);
+    let view = View::around(area(0.4, 0.1, 0.25, 0.9), HD);
+    assert!(view.grid.1 >= view.grid.0 && view.at.w < 0.65, "{view:?}");
+}
+
+#[test]
+fn the_view_stays_while_the_person_is_well_inside_and_follows_when_not() {
+    let mut closer = Closer::default();
+    let person = |x: f32| Some(area(x, 0.2, 0.25, 0.8));
+    closer.seen(person(0.4), None, HD, 0);
+    let first = closer.view(HD);
+    assert_ne!(first.at, Area::WHOLE);
+    for i in 0..20 {
+        closer.seen(person(0.4 + 0.02 * (i as f32).sin()), None, HD, i);
+        assert_eq!(closer.view(HD), first);
+    }
+    closer.seen(person(0.55), None, HD, 30);
+    assert_ne!(closer.view(HD), first);
+    closer.seen(None, None, HD, 31);
+    assert_eq!(closer.view(HD).at, Area::WHOLE, "nobody there: look everywhere");
+}
+
+#[test]
+fn someone_who_comes_in_is_found_within_half_a_second() {
+    let mut closer = Closer::default();
+    closer.seen(Some(area(0.1, 0.3, 0.2, 0.7)), None, HD, 0);
+    let asked: Vec<u64> = (1..=60).map(|i| i * 33_000_000).filter(|at| closer.whole_too(*at)).collect();
+    assert_eq!(asked.len(), 3, "twice a second and not more: {asked:?}");
+    closer.seen(Some(area(0.1, 0.3, 0.2, 0.7)), Some(area(0.1, 0.3, 0.8, 0.7)), HD, asked[0]);
+    assert!(closer.view(HD).at.with(area(0.1, 0.3, 0.8, 0.7)) == closer.view(HD).at);
+}
+
+#[test]
+fn a_mask_moved_to_another_view_stays_where_it_was_in_the_picture() {
+    let whole = View::whole(HD);
+    let close = View::around(area(0.4, 0.3, 0.2, 0.7), HD);
+    // A ramp across and down is the same ramp seen from closer
+    let ramp = |view: View| -> Plane { (0..view.grid.0 * view.grid.1).map(|i| {
+        let (x, y) = ((i % view.grid.0) as f32 + 0.5, (i / view.grid.0) as f32 + 0.5);
+        0.7 * (view.at.x + x / view.grid.0 as f32 * view.at.w) + 0.3 * (view.at.y + y / view.grid.1 as f32 * view.at.h)
+    }).collect() };
+    let off = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+    assert!(off(&moved_to(&ramp(whole), whole, close), &ramp(close)) < 0.003);
+    let back = moved_to(&ramp(close), close, whole);
+    assert_eq!(back[0], 0.0, "nobody where it didn't look");
+}
+
+#[test]
+fn a_person_seen_closer_is_where_they_were() {
+    let frame = figure(1920, 1080, 0.0);
+    let (mut close, mut whole) = (PersonFinder::default(), PersonFinder::default());
+    for (finder, view) in [(&mut close, View::around(area(0.35, 0.2, 0.3, 0.8), HD)), (&mut whole, View::whole(HD))] {
+        let small = seen_in(&(small_yuv(&frame, 480, 270).unwrap(), (480, 270)), view);
+        finder.person = small[0].iter().map(|v| f32::from(u8::from(*v < 110))).collect();
+        (finder.now, finder.view) = ((small, Vec::new()), Some(view));
+        finder.fit(&PersonCut::default(), false);
+        finder.sort_runs();
+    }
+    let (a, b) = (share(&close, &frame), share(&whole, &frame));
+    let off = a.iter().zip(&b).filter(|(a, b)| a.abs_diff(**b) > 60).count();
+    assert!(off < 1920 * 1080 / 500, "{off} pixels differ");
+}
+
+#[test]
+fn a_bright_strand_well_inside_never_lets_the_room_through() {
+    // The strand has the wall's colour, eight pixels of the mask from the edge
+    let frame = drawn(|x, _| if x < 640 || (680..684).contains(&x) { 190 } else { 60 });
+    let share = share(&fitted(&frame, from_column(128), &PersonCut::default()), &frame);
+    assert!(share.iter().enumerate().all(|(i, v)| i % 1280 < 650 || *v == 255));
+}
+
+#[test]
+fn the_wall_does_not_come_along_in_a_half_covered_pixel() {
+    let frame = drawn(|x, _| match x { 0..640 => 210, 640 => 130, _ => 50 });
+    let finder = fitted(&frame, from_column(128), &PersonCut::default());
+    let part = f32::from(share(&finder, &frame)[360 * 1280 + 640]) / 255.0;
+    assert!((0.2..0.8).contains(&part), "{part}");
+    for room in [20u8, 120, 230] {
+        let (mut out, whole) = (frame.clone(), vec![room; 1280 * 720]);
+        finder.lay_behind(&mut out, &[(); 3].map(|()| Behind::Whole(&whole)));
+        let (got, laid_over) = (f32::from(out.data[360 * 1280 + 640]), 130.0 * part + f32::from(room) * (1.0 - part));
+        assert!(got < laid_over - 10.0, "{got} is as bright as with the wall in it ({laid_over}), over {room}");
+        assert!(got >= 50.0 * part + f32::from(room) * (1.0 - part) - 4.0, "{got} is darker than the figure over {room}");
+        assert_eq!((out.data[360 * 1280 + 600], out.data[360 * 1280 + 700]), (room, 50));
+    }
+}
+
+#[test]
+fn only_a_small_hole_with_person_all_around_it_is_filled_again() {
+    const W: usize = 32;
+    let first: Vec<f32> = (0..W * 24).map(|i| if i % W < 28 { 0.9 } else { 0.1 }).collect();
+    // A highlight's hole, one that is too big for a highlight, and a bay that is open to the room
+    let taken = [(4..8, 4..7), (4..18, 11..22), (22..28, 4..7)];
+    let mut mask = first.clone();
+    for (across, down) in taken.clone() {
+        down.for_each(|y| mask[y * W..][across.clone()].fill(0.0));
+    }
+    let left = mask.clone();
+    mended(&mut mask, &first, W);
+    assert!((4..7).all(|y| mask[y * W + 4..y * W + 8].iter().all(|v| *v == 0.9)));
+    assert!(mask[16 * W + 11] == 0.0 && (4..7).all(|y| mask[y * W + 22..y * W + 28].iter().all(|v| *v < 0.2)));
+    assert!((0..W * 24).all(|i| mask[i] >= left[i] && (first[i] > 0.5 || mask[i] == first[i])), "nothing is taken and no room comes in");
+}
+
+#[test]
+fn five_and_the_blocks_are_plain_means() {
+    let of: Vec<f32> = (0..PIXELS).map(|i| ((i * 7919) % 13) as f32).collect();
+    let at = |x: i32, y: i32| of[y.clamp(0, HEIGHT as i32 - 1) as usize * WIDTH + x.clamp(0, WIDTH as i32 - 1) as usize];
+    let (around, blocks) = (five(&of, WIDTH), fourth(&of, WIDTH));
+    for (x, y) in [(0, 0), (2, 70), (255, 143), (254, 1)] {
+        let slow: f32 = (-2..=2).flat_map(|dy| (-2..=2).map(move |dx| (dx, dy))).map(|(dx, dy)| at(x + dx, y + dy)).sum::<f32>() / 25.0;
+        assert!((around[y as usize * WIDTH + x as usize] - slow).abs() < 1e-3, "{x}, {y}");
+    }
+    let slow: f32 = (0..16).map(|k| at(8 + k % 4, 12 + k / 4)).sum::<f32>() / 16.0;
+    assert!((blocks[3 * WIDTH / 4 + 2] - slow).abs() < 1e-3);
+    // And scaled up again straight between the middles of the blocks, the outer ones reaching to the edge
+    let up = scaled_up(&blocks, WIDTH, HEIGHT);
+    for (x, y) in [(0, 0), (9, 13), (255, 143), (130, 1)] {
+        let [(left, along), (top, down)] = [(x, WIDTH / 4), (y, HEIGHT / 4)].map(|(i, n)| {
+            let at = ((i as f32 + 0.5) / 4.0 - 0.5).clamp(0.0, n as f32 - 1.0);
+            (at as usize, at.fract())
+        });
+        let block = |x: usize, y: usize| blocks[y.min(HEIGHT / 4 - 1) * WIDTH / 4 + x.min(WIDTH / 4 - 1)];
+        let across = |y: usize| block(left, y) * (1.0 - along) + block(left + 1, y) * along;
+        let slow = across(top) * (1.0 - down) + across(top + 1) * down;
+        assert!((up[y * WIDTH + x] - slow).abs() < 1e-3, "{x}, {y}");
+    }
+}
+
 #[test]
 fn nine_adds_up_nine_by_nine() {
     let of: Vec<f32> = (0..PIXELS).map(|i| ((i * 7919) % 13) as f32).collect();
@@ -237,8 +480,11 @@ fn nine_adds_up_nine_by_nine() {
         let (cx, cy) = (x.clamp(0, WIDTH as i32 - 1), y.clamp(0, HEIGHT as i32 - 1));
         if !repeat && (cx, cy) != (x, y) { 0.0 } else { of[cy as usize * WIDTH + cx as usize] }
     };
+    let squares = nine(&of, Some(&of), WIDTH, 0.5, true);
+    let slow: f32 = (-4..=4).flat_map(|dy| (-4..=4).map(move |dx| (dx, dy))).map(|(dx, dy)| at(255 + dx, 70 + dy, true).powi(2)).sum::<f32>() / 2.0;
+    assert_eq!(squares[70 * WIDTH + 255], slow, "times itself, and halved");
     for repeat in [true, false] {
-        let sums = nine(&of, WIDTH, repeat);
+        let sums = nine(&of, None, WIDTH, 1.0, repeat);
         for (x, y) in [(0, 0), (2, 70), (128, 72), (255, 143), (254, 1)] {
             let slow: f32 = (-4..=4).flat_map(|dy| (-4..=4).map(move |dx| (dx, dy))).map(|(dx, dy)| at(x + dx, y + dy, repeat)).sum();
             assert_eq!(sums[y as usize * WIDTH + x as usize], slow, "{x}, {y}, {repeat}");
@@ -247,10 +493,11 @@ fn nine_adds_up_nine_by_nine() {
 }
 
 #[test]
-#[ignore = "a lab run: TELESCOPE_PERSON_CLIP is a file of I420 frames, 1920x1080 or what TELESCOPE_PERSON_SIZE says, TELESCOPE_PERSON_OUT takes their cutouts"]
+#[ignore = "a lab run: TELESCOPE_PERSON_CLIP is a file of I420 frames, 1920x1080 or what TELESCOPE_PERSON_SIZE says, TELESCOPE_PERSON_OUT takes their cutouts, or the frames laid over the one in TELESCOPE_PERSON_ROOM"]
 fn a_clip_cut_out() {
     let clip = std::fs::read(std::env::var("TELESCOPE_PERSON_CLIP").unwrap()).unwrap();
     let (w, h) = std::env::var("TELESCOPE_PERSON_SIZE").map_or((1920, 1080), |s| s.split_once('x').map(|(w, h)| (w.parse().unwrap(), h.parse().unwrap())).unwrap());
+    let room = std::env::var("TELESCOPE_PERSON_ROOM").ok().map(|p| std::fs::read(p).unwrap());
     let (mut finder, mut out, mut took) = (PersonFinder::default(), Vec::new(), Vec::new());
     for (i, data) in clip.chunks_exact(PixelFormat::I420.size(w, h)).enumerate() {
         let mut frame = Frame::new(w, h, PixelFormat::I420, data.to_vec());
@@ -258,7 +505,15 @@ fn a_clip_cut_out() {
         let start = std::time::Instant::now();
         assert!(finder.find(&frame, &PersonCut::default(), 0));
         let found = start.elapsed();
-        out.extend(share(&finder, &frame));
+        match &room {
+            None => out.extend(share(&finder, &frame)),
+            Some(room) => {
+                let (luma, chroma) = room.split_at(w as usize * h as usize);
+                let (blue, red) = chroma.split_at(chroma.len() / 2);
+                finder.lay_behind(&mut frame, &[luma, blue, red].map(Behind::Whole));
+                out.extend(&frame.data[..]);
+            }
+        }
         took.push((found, start.elapsed() - found));
     }
     std::fs::write(std::env::var("TELESCOPE_PERSON_OUT").unwrap(), out).unwrap();

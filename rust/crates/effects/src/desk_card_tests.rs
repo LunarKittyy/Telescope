@@ -3,7 +3,7 @@ use crate::cpu::Rgb;
 use crate::sheet::{invert, perspective};
 use telescope_core::frame::PixelFormat;
 use telescope_core::balance::{Balance, Place};
-use telescope_core::media::{FramePipeline, Media, StagedStep};
+use telescope_core::media::{FramePipeline, StagedStep};
 use telescope_media::pipeline::Pipeline;
 
 struct Ctx;
@@ -233,7 +233,7 @@ fn bench_desk_on_the_card_and_the_cpu() {
         println!("desk on the CPU {w}x{h}: {:.2} ms", median(Box::new(move |mut f| { cpu.process(&mut f, &Ctx); f })));
         if has_card {
             let mut p = plugin(json!({"shape": "a4"}));
-            let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
+            let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
             pipeline.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Geometry, step: p.frame_step().unwrap() }]);
             println!("desk on the card {w}x{h}: {:.2} ms through the pipeline, up and down included", median(Box::new(move |f| pipeline.process(f, &Ctx))));
         }
@@ -273,7 +273,7 @@ fn bench_desk_between_other_steps() {
                     staged.push(S { owner: "fun_pack".into(), stage: FrameStage::Effects, step: fun.frame_step().unwrap() });
                     staged.push(S { owner: "tag".into(), stage: FrameStage::Overlay, step: FrameStep::Cpu(Box::new(Touches)) });
                 }
-                let mut pipeline = telescope_media::FfmpegMedia.pipeline().expect("a frame pipeline");
+                let mut pipeline = telescope_media::pipeline::Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
                 pipeline.set_steps(staged);
                 for _ in 0..5 {
                     pipeline.process(frame.clone(), &Ctx);
@@ -379,13 +379,17 @@ fn contrast_on_the_card_looks_like_the_cpu_one() {
             if format == PixelFormat::Nv12 && w == 3840 {
                 continue;
             }
+            let picture = document(w, h);
             for (name, config) in [("auto", json!({"cleanup": "contrast"})), ("fill", json!({"cleanup": "contrast", "shape": "fill"})), ("a4", json!({"cleanup": "contrast", "shape": "a4"}))] {
-                let picture = document(w, h);
                 let (card, cpu) = cleaned_both(config.clone(), frame_of(&picture, format));
-                let (plain_card, plain_cpu) = cleaned_both(json!({"shape": config["shape"].as_str().unwrap_or("auto")}), frame_of(&picture, format));
                 let (max, mean, psnr, over) = difference(&card, &cpu);
-                let (pmax, pmean, ..) = difference(&plain_card, &plain_cpu);
-                println!("contrast {format:?} {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.4}% off by more than 3 (plain straightening: max {pmax}, mean {pmean:.3})", over * 100.0);
+                println!("contrast {format:?} {w}x{h} {name}: max {max}, mean {mean:.3}, psnr {psnr:.1} dB, {:.4}% off by more than 3", over * 100.0);
+                if mean >= 1.3 || over >= 0.025 || psnr <= 40.0 {
+                    // Tells whether the straightening before it is what differs
+                    let (plain_card, plain_cpu) = cleaned_both(json!({"shape": config["shape"].as_str().unwrap_or("auto")}), frame_of(&picture, format));
+                    let (pmax, pmean, ..) = difference(&plain_card, &plain_cpu);
+                    println!("plain straightening: max {pmax}, mean {pmean:.3}");
+                }
                 if w == 1920 && name == "auto" {
                     save_png(&card, &format!("contrast-{format:?}-card"));
                     save_png(&cpu, &format!("contrast-{format:?}-cpu"));
@@ -406,8 +410,8 @@ fn black_and_white_on_the_card_looks_like_the_cpu_one() {
             if format == PixelFormat::Nv12 && w == 3840 {
                 continue;
             }
+            let picture = document(w, h);
             for (name, config) in [("auto", json!({"cleanup": "bw"})), ("fill", json!({"cleanup": "bw", "shape": "fill"}))] {
-                let picture = document(w, h);
                 let (card, cpu) = cleaned_both(config, frame_of(&picture, format));
                 let (max, mean, psnr, _) = difference(&card, &cpu);
                 // Each pixel is ink or paper: what differs is pixels that sat on the threshold and went the other way
@@ -437,6 +441,8 @@ fn the_cleanup_never_flashes_dark_through_settings_and_the_balance_moving_it() {
     let (w, h) = (640, 360);
     let frame = frame_of(&document(w, h), PixelFormat::I420);
     let balance = Arc::new(Balance::free());
+    // On a slow card the balance would move the step before its turn here
+    balance.keep_on_card(true);
     let mut pipeline = Pipeline::with_balance(balance.clone());
     let set = |pipeline: &mut Pipeline, config: Value| {
         let step = plugin(config).frame_step();
@@ -455,6 +461,7 @@ fn the_cleanup_never_flashes_dark_through_settings_and_the_balance_moving_it() {
     run(&mut pipeline, 3);
     // four settings of three frames each ran on the card
     let on_card = 12;
+    balance.keep_on_card(false);
     (0..8).for_each(|_| pipeline.lane().note_wait(50_000_000));
     assert_eq!(pipeline.lane().place(), Place::Cpu);
     run(&mut pipeline, 3);

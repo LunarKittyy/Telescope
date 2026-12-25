@@ -1,4 +1,4 @@
-// The bottom bar's pins in the real window: the defaults, which stream they follow, what persists, what the camera pin does with two
+// The status bar's pins in the real window: the defaults, which stream they follow, what persists, what the camera pin does with two
 // streams, and a bar whose Stats plugin is switched off.
 use crate::rig;
 
@@ -6,6 +6,7 @@ use rig::{Listener, Rig};
 use serde_json::json;
 use slint::ComponentHandle;
 use std::collections::BTreeMap;
+use telescope_core::load::{Load, Part, PartLoad};
 use telescope_core::event::Event;
 use telescope_core::host::HostShell;
 use telescope_core::plugin::Plugin;
@@ -44,7 +45,7 @@ fn settle(r: &Rig) {
     }
 }
 
-/// A stream's footer reports: its camera sentence, frame rate and throughput.
+/// A stream's status bar reports: its camera sentence, frame rate and throughput.
 fn reports(r: &Rig, worker: usize, camera: &str, fps: u32, mbps: &str) {
     let w = r.worker(worker);
     w.running(camera, (1920, 1080), 30);
@@ -106,6 +107,40 @@ fn the_camera_the_frame_rate_and_the_throughput_are_pinned_to_begin_with() {
     settle(&r);
     assert!(r.flag("bar-status-shown") && r.text("status") == "Not streaming");
     assert!(pins(&r).iter().all(|p| p["state"] == "2"));
+}
+
+#[test]
+fn the_load_shows_once_there_is_one_and_stays_off_when_unpinned() {
+    let r = without_stats("bar-load");
+    r.start();
+    reports(&r, 0, "Telescope", 30, "12.4 Mbps");
+    let say = |percent: Option<u32>| {
+        let mut snapshot = telescope_core::stats::Snapshot::default();
+        snapshot.app.load = percent.map(|percent| Load { percent, limit: Part::Card, parts: vec![PartLoad { part: Part::Card, percent }, PartLoad { part: Part::Memory, percent: 2 }] });
+        r.emit(Event::StatsUpdated { snapshot });
+        r.w.process();
+        settle(&r);
+    };
+    assert_eq!(shown_ids(&r), ["camera", "fps", "throughput"]);
+    say(Some(45));
+    assert_eq!(shown_ids(&r), ["camera", "load", "fps", "throughput"], "without the Stats plugin");
+    assert_eq!((pin(&r, "load")["value"].as_str(), pin(&r, "load")["tone"].as_str()), ("45%", ""));
+    // The window's own pins; the Stats card's and the plugins' have tests beside them
+    let unknown: Vec<Row> = pins(&r).into_iter().filter(|p| !p["icon"].is_empty() && !telescope_ui_kit::is_named(&p["icon"])).collect();
+    assert!(unknown.is_empty(), "these would show the sliders: {unknown:?}");
+    assert!(pin(&r, "load")["tip"].ends_with("Graphics card: 45%\nMemory: 2%"), "{:?}", pin(&r, "load")["tip"]);
+    say(Some(118));
+    assert_eq!((pin(&r, "load")["value"].as_str(), pin(&r, "load")["tone"].as_str()), ("118%", "warn"));
+    assert!(pin(&r, "load")["tip"].starts_with("The graphics card is too slow"));
+    say(None);
+    assert_eq!(shown_ids(&r), ["camera", "fps", "throughput"], "no stream has settled");
+    say(Some(45));
+    r.w.unpin_from_bar("load");
+    assert_eq!(saved(&r), json!({"left": ["camera"], "right": ["fps", "throughput"], "known": ["load"]}));
+    r.w.state.borrow_mut().apply_saved_config();
+    r.w.process();
+    settle(&r);
+    assert_eq!(shown_ids(&r), ["camera", "fps", "throughput"]);
 }
 
 #[test]
@@ -172,7 +207,7 @@ fn a_pin_its_side_and_its_order_are_kept_and_the_defaults_are_not_written() {
         r.emit(Event::StatsUpdated { snapshot: hub.snapshot_at(telescope_core::time::monotonic_ns() + 10_000_000_000, Some(1_000_000_000), Some(200 << 20)) });
     }
     tap_star(&r, "stats.frames_in", true);
-        assert_eq!(saved(&r), json!({"left": ["camera"], "right": ["stats.frames_in", "fps", "throughput"]}));
+    assert_eq!(saved(&r), json!({"left": ["camera"], "right": ["stats.frames_in", "load", "fps", "throughput"], "known": ["load"]}));
     assert!(shown_ids(&r).contains(&"stats.frames_in".to_string()));
     // Drag the frame rate to the left side, in front of the camera
     {
@@ -182,21 +217,21 @@ fn a_pin_its_side_and_its_order_are_kept_and_the_defaults_are_not_written() {
         assert!(st.bar.drag_end("fps"));
     }
     r.w.process();
-    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["stats.frames_in", "throughput"]}));
+    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["stats.frames_in", "load", "throughput"], "known": ["load"]}));
     // A restart: the bar starts from the file
     r.w.state.borrow_mut().bar.load(None);
     assert_eq!(r.w.state.borrow().bar.persisted().0, ["camera"]);
     r.w.state.borrow_mut().apply_saved_config();
     r.w.process();
-    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["fps".to_string(), "camera".to_string()], vec!["stats.frames_in".to_string(), "throughput".to_string()]));
+    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["fps".to_string(), "camera".to_string()], vec!["stats.frames_in".to_string(), "load".to_string(), "throughput".to_string()]));
     // Unpin from the bar's own menu
     r.w.unpin_from_bar("stats.frames_in");
-    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["throughput"]}));
+    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["load", "throughput"], "known": ["load"]}));
     // Back to the defaults: the file drops the entry again
     {
         let mut st = r.w.state.borrow_mut();
         st.bar.pin("stats.frames_in", false);
-        st.bar.load(Some((vec!["camera".into()], vec!["fps".into(), "throughput".into()])));
+        st.bar.load(Some((vec!["camera".into()], vec!["load".into(), "fps".into(), "throughput".into()])));
     }
     assert!(saved(&r).is_null());
 }
@@ -204,7 +239,7 @@ fn a_pin_its_side_and_its_order_are_kept_and_the_defaults_are_not_written() {
 #[test]
 fn a_damaged_pins_entry_starts_from_the_defaults() {
     let r = without_stats("bar-damaged");
-    let defaults = (vec!["camera".to_string()], vec!["fps".to_string(), "throughput".to_string()]);
+    let defaults = (vec!["camera".to_string()], vec!["load".to_string(), "fps".to_string(), "throughput".to_string()]);
     for bad in [json!("left"), json!({"left": "camera"}), json!({"left": ["camera"], "right": 5}), json!({"left": [1, null], "right": {"a": 1}}), json!(7)] {
         let mut cfg = r.w.state.borrow().file.load();
         cfg["bar_pins"] = bad.clone();
@@ -217,7 +252,7 @@ fn a_damaged_pins_entry_starts_from_the_defaults() {
     cfg["bar_pins"] = json!({"left": ["camera", 3, "camera"]});
     r.w.state.borrow().file.save(&mut cfg);
     r.w.state.borrow_mut().apply_saved_config();
-    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["camera".to_string()], vec![]));
+    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["camera".to_string()], vec!["load".to_string()]), "and the load, which these pins have never had");
 }
 
 #[test]
@@ -319,7 +354,7 @@ fn a_wide_bar_shows_every_pin_and_a_narrow_one_folds_in_the_middle() {
     let r = full_bar("bar-fold");
     resize(&r, 1400.0);
     let (drawn, folded) = check_bar(&r, 1400.0);
-    assert_eq!((drawn.len(), folded.len()), (7, 0), "{drawn:?}");
+    assert_eq!((drawn.len(), folded.len()), (8, 0), "{drawn:?}");
     let mut seen = vec![];
     for width in [900.0, 640.0, 480.0, 360.0, 260.0, 160.0] {
         resize(&r, width);
@@ -394,8 +429,8 @@ fn a_pin_dragged_across_the_bar_lands_on_the_other_side_and_the_others_make_room
     offscreen::redraw(r.w.ui.window());
     pointer(&r, WindowEvent::PointerReleased { position: slint::LogicalPosition::new(x, y), button: PointerEventButton::Left });
     settle(&r);
-    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["fps".to_string(), "camera".to_string()], vec!["throughput".to_string()]));
-    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["throughput"]}));
+    assert_eq!(r.w.state.borrow().bar.persisted(), (vec!["fps".to_string(), "camera".to_string()], vec!["load".to_string(), "throughput".to_string()]));
+    assert_eq!(saved(&r), json!({"left": ["fps", "camera"], "right": ["load", "throughput"], "known": ["load"]}));
     assert!(r.w.state.borrow().bar.dragging().is_none());
     assert_eq!(pin(&r, "fps")["side"], "0");
 }
@@ -458,6 +493,37 @@ fn an_unpinned_pin_fades_where_it_was_and_the_one_beside_it_glides_over() {
     let steps: Vec<f32> = slide.windows(2).map(|w| w[1].0 - w[0].0).collect();
     assert!(steps.iter().all(|s| *s >= -0.01), "never backwards: {steps:?}");
     assert!(steps[0] < travel * 0.6, "and does not jump in its first frame: {steps:?}");
+}
+
+#[test]
+fn the_pins_of_a_stream_that_goes_live_fade_in_where_they_stay() {
+    let r = with_stats("bar-motion-live");
+    let _still = offscreen::freeze_clock(); // a busy computer would let them in between two of the reports
+    for round in 0..2 {
+        r.start();
+        let w = r.last_worker();
+        w.running("Telescope", (1920, 1080), 30);
+        w.rate(30.0, (1920, 1080));
+        w.says("net", "7.8 Mbps");
+        r.pump();
+        let seen: Vec<Vec<(f32, f32)>> = (0..45).map(|_| {
+            offscreen::skip(std::time::Duration::from_millis(16));
+            r.w.process();
+            offscreen::redraw(r.w.ui.window());
+            ["Frame rate", "Throughput"].iter().map(|name| on_screen(&r, name)).collect()
+        }).collect();
+        let last = seen.last().unwrap();
+        assert!(last.iter().all(|(_, solid)| *solid == 1.0), "round {round}: {last:?}");
+        assert!(seen.iter().flatten().any(|(_, solid)| *solid > 0.0 && *solid < 0.9), "round {round}: they fade in");
+        for (n, frame) in seen.iter().enumerate() {
+            for ((x, solid), (end, _)) in frame.iter().zip(last) {
+                assert!(*solid == 0.0 || (x - end).abs() < 0.5, "round {round}, frame {n}: a pin at {x} with {solid} of it there, on its way to {end}");
+            }
+        }
+        r.stop(None);
+        settle(&r);
+        assert!(shown_ids(&r).is_empty());
+    }
 }
 
 #[test]
@@ -564,7 +630,7 @@ fn why_a_key_did_nothing_shows_in_the_status_s_place_for_a_few_seconds() {
     assert_eq!(r.text("said"), said);
     assert_eq!(r.text("status"), "Not streaming", "it only covers the status");
     let heard = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, said).count();
-    assert_eq!(heard, 2, "the footer and what a screen reader reads out");
+    assert_eq!(heard, 2, "the status bar and what a screen reader reads out");
     r.start();
     reports(&r, 0, "Telescope", 30, "12.4 Mbps");
     ask(&r);

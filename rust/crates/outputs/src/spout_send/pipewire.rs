@@ -31,15 +31,27 @@ impl Backend for PipeWireBackend {
         true
     }
 
+    fn renames_senders(&self) -> bool {
+        true
+    }
+
     fn open(&self, name: &str, width: u32, height: u32) -> Result<Box<dyn Sender>, String> {
+        self.open_as(name, name, width, height)
+    }
+
+    fn open_as(&self, key: &str, name: &str, width: u32, height: u32) -> Result<Box<dyn Sender>, String> {
         let connection = self.connection()?;
-        Ok(Box::new(VideoSender::open(&connection, name, width, height)?))
+        Ok(Box::new(VideoSender::open_as(&connection, key, name, width, height)?))
     }
 }
 
 impl Sender for VideoSender {
     fn wants_frame(&self) -> bool {
         VideoSender::wants_frame(self)
+    }
+
+    fn rename(&mut self, name: &str) {
+        VideoSender::rename(self, name);
     }
 
     fn resize(&mut self, width: u32, height: u32) -> Result<Resized, String> {
@@ -206,6 +218,131 @@ mod tests {
         let name = format!("Telescope send size test {}", std::process::id());
         let mut sender = backend().unwrap().open(&name, 8, 8).expect("the source should open");
         assert!(sender.send(&[0; 10]).is_err());
+    }
+
+    /// A PipeWire of the test's own, in a folder of its own.
+    struct Daemon(std::process::Child, std::path::PathBuf);
+
+    impl Drop for Daemon {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    impl Daemon {
+        fn start() -> Option<Daemon> {
+            let dir = telescope_core::testing::scratch_dir("private-pipewire");
+            let config = dir.join("private.conf");
+            let modules = ["protocol-native", "client-node", "access", "metadata"].map(|m| format!("{{ name = libpipewire-module-{m} }}")).join("\n");
+            std::fs::write(&config, format!("context.properties = {{ core.daemon = true core.name = private-0 }}\ncontext.spa-libs = {{ support.* = support/libspa-support }}\ncontext.modules = [\n{modules}\n]\n")).unwrap();
+            let child = std::process::Command::new("pipewire").arg("-c").arg(&config).env("XDG_RUNTIME_DIR", &dir).env("PIPEWIRE_RUNTIME_DIR", &dir)
+                .env_remove("DBUS_SESSION_BUS_ADDRESS").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().ok()?;
+            let daemon = Daemon(child, dir.join("private-0"));
+            let until = Instant::now() + Duration::from_secs(5);
+            while !daemon.1.exists() {
+                if Instant::now() > until {
+                    return None;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Some(daemon)
+        }
+
+        /// What a program that comes now finds: each source's node name and what lists show for it, by the latter.
+        fn listed(&self) -> Vec<(String, String)> {
+            let reader = Connection::connect_at(&self.1).unwrap();
+            let text = |n: &crate::pipewire::Node, key: &str| n.prop(key).unwrap_or_default().to_string();
+            let mut nodes: Vec<(String, String)> = reader.nodes().iter().filter(|n| n.media_class() == "Video/Source").map(|n| (text(n, "node.description"), text(n, "node.name"))).collect();
+            nodes.sort();
+            nodes
+        }
+
+        fn wait_for(&self, shown: &[&str]) -> Vec<(String, String)> {
+            let mut shown: Vec<String> = shown.iter().map(|s| format!("Telescope - {s}")).collect();
+            shown.sort();
+            let until = Instant::now() + Duration::from_secs(10);
+            loop {
+                let listed = self.listed();
+                if listed.iter().map(|(name, _)| name).eq(&shown) {
+                    return listed;
+                }
+                assert!(Instant::now() < until, "{listed:#?} instead of {shown:#?}");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
+
+    struct Ctx(String);
+
+    impl telescope_core::frame::FrameContext for Ctx {
+        fn source_id(&self) -> &str {
+            &self.0
+        }
+        fn person_mask(&self, _frame: &telescope_core::frame::Frame) -> Option<Arc<Vec<u8>>> {
+            None
+        }
+        fn colour_preview(&self, frame: &telescope_core::frame::Frame) -> telescope_core::frame::Frame {
+            frame.clone()
+        }
+    }
+
+    #[test]
+    fn nine_cameras_are_listed_under_their_own_names() {
+        use super::super::{SpoutSendPlugin, NAME, T_STATUS};
+        use serde_json::json;
+        use telescope_core::event::Event;
+        use telescope_core::frame::{Frame, FrameStep, PixelFormat};
+        use telescope_core::joined::{SEND, SENDER};
+        use telescope_core::plugin::Plugin;
+        use telescope_core::testing::FakeHost;
+        use telescope_core::ui::UiEvent;
+
+        let Some(daemon) = Daemon::start() else { return eprintln!("skipped: no PipeWire to start") };
+        let Ok(connection) = Connection::connect_at(&daemon.1) else { return eprintln!("skipped: no PipeWire library") };
+        let start = |config: Option<serde_json::Value>| {
+            let mut plugin = SpoutSendPlugin::new(Some(Arc::new(PipeWireBackend { connection: Mutex::new(Some(connection.clone())) })));
+            config.iter().for_each(|c| plugin.set_config(c).unwrap());
+            plugin
+        };
+        let mut host = FakeHost::new();
+        let mut cameras = ["Pixel 8", "Desk phone", "Kancelář Žofie", "玄関カメラ", "Door", "Кухня", "Stage left", "Stage right", "Door"];
+        // Shows the names at work: a picture from every camera and the plugin's look at what they're called
+        let run = |plugin: &mut SpoutSendPlugin, host: &mut FakeHost, cameras: &[&str]| {
+            host.names = cameras.iter().enumerate().map(|(n, name)| (format!("cam-{n}"), name.to_string())).collect();
+            plugin.on_event(host, &Event::TimerFired { owner: NAME.into(), token: T_STATUS.into() });
+            let Some(FrameStep::Cpu(mut tap)) = plugin.frame_step() else { panic!("a step") };
+            (0..cameras.len()).for_each(|n| tap.finished(&Frame::new(64, 36, PixelFormat::Bgra, picture(64, 36)).into(), &Ctx(format!("cam-{n}"))));
+        };
+        let mut plugin = start(None);
+        plugin.setup(&mut host);
+        for (n, name) in cameras.iter().enumerate() {
+            plugin.on_ui(&mut host, &UiEvent { ui: SENDER.into(), callback: SEND.into(), args: vec![json!(format!("cam-{n}")), json!(name), json!(true)] });
+        }
+        run(&mut plugin, &mut host, &cameras);
+        let first = daemon.wait_for(&["Pixel 8", "Desk phone", "Kancelář Žofie", "玄関カメラ", "Door", "Кухня", "Stage left", "Stage right", "Door (2)"]);
+        eprintln!("nine cameras: {first:#?}");
+        let node = |listed: &[(String, String)], name: &str| listed.iter().find(|(shown, _)| *shown == format!("Telescope - {name}")).map(|(_, node)| node.clone()).unwrap();
+        // Renamed while it streams, the picture of several cameras on the first one
+        cameras[6] = "Balcony";
+        host.carrier = Some("cam-0".into());
+        run(&mut plugin, &mut host, &cameras);
+        let shown = ["One picture", "Desk phone", "Kancelář Žofie", "玄関カメラ", "Door", "Кухня", "Balcony", "Stage right", "Door (2)"];
+        let renamed = daemon.wait_for(&shown);
+        eprintln!("one renamed, One picture on: {renamed:#?}");
+        assert_eq!(node(&renamed, "Balcony"), node(&first, "Stage left"), "programs find the same source");
+        assert_eq!(node(&renamed, "One picture"), node(&first, "Pixel 8"));
+        // What a program that only reads the listing sees
+        if let Ok(out) = std::process::Command::new("pw-cli").args(["-r", &daemon.1.to_string_lossy(), "ls", "Node"]).output() {
+            let text = String::from_utf8_lossy(&out.stdout).to_string();
+            assert!(!out.status.success() || (text.contains("Telescope - Balcony") && text.contains("Telescope - 玄関カメラ")), "{text}");
+        }
+        let saved = plugin.get_config();
+        plugin.shutdown(&mut host);
+        daemon.wait_for(&[]);
+        let mut plugin = start(Some(saved));
+        run(&mut plugin, &mut host, &cameras);
+        assert_eq!(daemon.wait_for(&shown), renamed, "all the same after a restart");
     }
 
     #[test]

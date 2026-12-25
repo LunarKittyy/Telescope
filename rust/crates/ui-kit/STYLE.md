@@ -1,6 +1,6 @@
 # UI kit design guide
 
-Every card is built from the widgets in `ui/widgets`. This is what they share. A later restyle changes a kind in one place. Tokens live in `ui/theme.slint`.
+Every card is built from the widgets in `ui/widgets`. This is what they share. A later restyle changes a kind in one place. Tokens live in `ui/theme.slint`. What each part of the window is called is in [Window parts](../../../docs/development/window-parts.md).
 
 ## The only knobs
 
@@ -32,7 +32,7 @@ Dark (the new one), Classic (the deep blue of 5.0), OLED and Light share the sam
 
 | Token | For |
 |---|---|
-| `stage`, `chrome`, `ground` | Behind the preview, the title and status bars, the window |
+| `stage`, `chrome`, `ground` | Behind the preview, the header and status bars, the window |
 | `card` | A card's surface, one tone above the window |
 | `raise` | A control's resting surface: picker, button, segment, switch track, slider track |
 | `hover`, `sel` | A control under the pointer, an open control, a tooltip |
@@ -111,7 +111,7 @@ A menu, a dropdown list and a dialog are a layer above the window, with no line 
 
 The shadows are pictures in `ui/shadows`, blurred beforehand and stretched to size. Slint's `drop-shadow` is drawn by the graphics card only, and a PC without one had none. A little noise in them keeps bands out of a dark window. `rust/tools/soft_shadows.py` draws them and has their numbers.
 
-`DialogFrame` dims the window behind it by `scrim-a` and brightens it again as it fades. Nothing that opens a dialog draws a dimming of its own (`design.rs` checks).
+`DialogFrame` dims the window behind it by `scrim-a` and brightens it again as it fades. Nothing that opens a dialog draws a dimming of its own (`design.rs` checks). A question over another dialog sets `dims` to false and lays a `DialogShade` on that dialog. That way the window is only dimmed once (`shell/ui/ask.slint`). **Edit buttons** has its own dimming, which leaves the bars and the preview clear.
 
 ## States
 
@@ -149,7 +149,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `icon-button` | IconButton | icon (a raised square at rest; `bare` only for an icon inside a field) |
 | `link` | LinkText | text, address |
 | `switch` | Switch | hue, danger |
-| `toggle` | SwitchTile, ToggleTile, PinStar | icon, name, hue; the star that pins a stat's number into the bottom bar |
+| `toggle` | SwitchTile, ToggleTile, PinStar, PartCover | icon, name, hue; the star that pins a stat's number into the status bar; the eye over a part of a bar in Edit buttons |
 | `slider` | Slider | range, fill, readout, marks, the live value of a threshold bar |
 | `segmented` | Segmented, PictureSegmented, LensRow, AnchorFrame | options, icons or drawings, places in a frame, lenses that come and go, hue |
 | `picker` | ChoiceField, PictureField | options, icon, caption; a file as a thumbnail and its name |
@@ -176,8 +176,8 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `scrollbar` | ScrollBar, ColumnScrollbar, FlickBar | extent |
 | `progress` | ProgressBar | value (0 to 1), track and fill colours |
 | `image` | QrCode | picture; `flush` lines its squares up with the text in Light, where the white round them can't be seen, and `gap` is the room the layout leaves above and below it |
-| `readout` | PinReadout, PinChip | a pin of the bottom bar (its icon, value and place) and the "+N" that holds the pins that did not fit |
-| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `SoftShadow`, `Voice`, `CommandWords`, `RowHover`, `FlickWheel`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
+| `readout` | PinReadout, PinChip, WhatsOn | a pin of the status bar (its icon, value and place), the "+N" that holds the pins that did not fit, and the active cards (a button with the count, a chip each, the list it opens) |
+| `helper` | no drawing of its own (search words, `Tip`, `TipLayer`, `Peek`, `PeekLayer`, shortcut menu, `Unfolding`, `UnfoldGroup`, `Announce`, `SoftShadow`, `Voice`, `CommandWords`, `RowHover`, `ButtonSlot`, `EditSpot`, `EditRoom`, `BarFrame`, `FlickWheel`, `FitScroll`, `MenuAround`, `MenuRows`, `DialogButtons`, `LensArt`, `FineAxis`, the motions) | nothing |
 
 A menu button must be a `picker`, showing the value and a chevron and no "..." in a label. Glyphs inside controls (the chevron, a clear cross, a tick, a plus, the stepper's arrows) are heavier than the card icons, with a 2px stroke against the icons' 1.4px. The picker's chevron is 16px.
 
@@ -243,11 +243,22 @@ Two or more switches that belong together are `ToggleTile`s, each its own tile w
 
 ### Bars: raised squares and one rule for labels
 
-The top bar's controls are one height (`Theme.u(18)`, a little taller than a card's row) and all raised squares or raised buttons. They are the source picker, the Sources button, Presets, Settings, Cameras and the MCP button (two raised segments side by side, outlined in the accent while an AI is changing things). A layout of their own centres each on the bar's height (a `y` inside a layout is ignored). The preview's chin follows the card rule. Every control is an icon with its word in the tooltip, the actions (Hide, Pop out) are raised icon buttons and the ones that remain on (Camera, Skeleton, Lens outlines, Smooth) are icon `ToggleTile`s lit with the outline in the preview's colour. Smooth also shows its word (`natural`, `text`). People look for it by name and the tile shows its full word at any width of the row. The window's footer is the top bar's colour, with the streaming camera in ink and its size dim on the left (or the status in a word) and while streaming the frame rate and throughput on the right as readouts in a card's value type, each behind a small icon with its full name as the tooltip, in a box wide enough for its widest value. It has no dot or pill.
+The header bar's controls are one height (`Theme.u(18)`, a little taller than a card's row) and all raised squares or raised buttons. They are the source picker, the Sources button, Presets, Settings, Plugins, Cameras and the MCP button (two raised segments side by side, outlined in the accent while an AI is changing things). A layout of their own centres each on the bar's height (a `y` inside a layout is ignored). The preview's chin follows the card rule. Sources, Settings, Plugins and Cameras show their word beside the icon like Presets, since the bar has the room and people misread those icons. In a narrower window these four words go first, together (`TopBar.bare`). Every other control is an icon with its word in the tooltip, the actions (Hide, Pop out) are raised icon buttons and the ones that remain on (Camera, Skeleton, Lens outlines) are icon `ToggleTile`s lit with the outline in the preview's colour. The window's footer is the header bar's colour, with the streaming camera in ink and its size dim on the left (or the status in a word) and while streaming the frame rate and throughput on the right as readouts in a card's value type, each behind a small icon with its full name as the tooltip, in a box wide enough for its widest value. It has no dot or pill.
 
-When a shortcut or a Stream Deck key is refused, the footer shows the reason for six seconds in `warn`, in the place of the status word (`Host::tell`). With another window in front it's a notification too, never over something full screen.
+When a shortcut or a Stream Deck key is refused, the status bar shows the reason for six seconds in `warn`, in the place of the status (`Host::tell`). With another window in front it's a notification too, never over something full screen.
 
-On Windows 11 and on KDE Plasma the OS title bar's caption takes the top bar's colour (`Theme.chrome`) and its text the bar's ink, set again when the look changes (`frame::dress` and `kde.rs` for Plasma). GNOME and the other desktops draw their own from the system.
+On Windows 11 and on KDE Plasma the OS title bar's caption takes the header bar's colour (`Theme.chrome`) and its text the bar's ink, set again when the look changes (`frame::dress` and `kde.rs` for Plasma). GNOME and the other desktops draw their own from the system.
+
+### A button in one of the window's bars
+
+A button in the header bar, preview bar or status bar goes in a `ButtonSlot` with a `part` (its id in the settings file, which can't change later) and a `name`. **Edit buttons** can hide it then and the right-click entry comes with it. The slot brings the gap to its neighbour in `before` or `after` and the bar's layout has no spacing. That way a hidden button leaves no double gap.
+
+- `stays: "why"` is for the few that can't be hidden. The reason is its tooltip while editing.
+- `speaks: <condition>` with `returns: "when"` brings a hidden button back while it has something people have to see (the camera is off, an AI app is at work).
+- `comes-up: true` is for what only shows when it matters (Update, On air, Adjusting). It gets no eye.
+- `EditSpot` instead of the slot is for a part that places itself, like a pin. `EditRoom` is the bar's empty room and goes in first.
+
+While editing, a hidden button is a ghost at 0.45 with a grey eye and the others have a violet one. A button here can't have an eye as its own icon, since these are the only eyes in the bars. Hide preview is a monitor and is crossed out while the preview is hidden, like the camera beside it.
 
 ### Icons
 
@@ -289,7 +300,7 @@ The cost rule is that a live picture in a bubble is a small, low-frame-rate copy
 ## Status, lists, dialogs and rows that come and go
 
 - `Status` (kind `status`) shows what a card is doing as one coloured word or short phrase (`kind` quiet, ok, warn, err), on one line with an ellipsis and no surface; the sentence goes in `detail`, its tooltip. `Tag` is a small raised label (`r-ctl` corners, no pills) with the same `detail`.
-- Every button has a surface at rest: `Button` (every role) and `IconButton` are raised squares; only an icon inside a field is `bare`. An `IconButton` in a `ListRow` sets `on-strip`, since the strip is the same raise and a raised square on it would not show. `Button.reserve` lists every text a label can be, to stop the button changing width; `Button.dialog` gives an even floor for a dialog's button row (`DialogButtons`).
+- Every button has a surface at rest: `Button` (every role) and `IconButton` are raised squares; only an icon inside a field is `bare`. An `IconButton` or icon-only `ToggleTile` in a `ListRow` sets `on-strip`, since the strip is the same raise and a raised square on it would not show. `Button.reserve` lists every text a label can be, to stop the button changing width; `Button.dialog` gives an even floor for a dialog's button row (`DialogButtons`).
 - `Card` has the header's one reset button (`has-reset`, `reset-lit`, `reset-label`, icon only, as tall as the header switch and a little narrower so the two sit as a pair, lit only while something is off its default), `idle` (fades to the disabled look and back), a card with no content under its header is no fold (no hover and no cursor), `action-reserve` for a header action whose text changes.
 - `ListRow` (kind `list-row`) is a raised strip in a list, with name and a dim line on the left and its buttons on the right. A dialog is a title, section headings with ListRows or controls and a `DialogButtons` row, with no Card inside a Card.
 - `SwitchRow.problem` is the round red "!" (`ProblemMark`) before the switch (a pixel above the middle), with tooltip name and body from `problem-title` and `problem`. `SwitchRow.word` is a short dim word next to the switch, where a second line of text under the row would have said it, limited to one word or two rather than a sentence.
@@ -331,7 +342,7 @@ How a control has one:
 - A control that can cut its own words short (a label, a value, a readout) passes them as `cut` while they are cut and "" otherwise. The tip then opens with the whole text and `says` moves into the lines under it. Every text that ends in "…" can be read whole this way.
 - A text or a box with no touch area of its own contains `Tip { says: ...; inert: true; }`, which watches the pointer over it. Put it first among its siblings so it doesn't cover a clickable element. An elided text only has its tip while it is cut.
 - A `Tip` goes in a control (not in a layout) and covers it. That is what the tooltip points at. It isn't under an `if` (apart from the tip of an elided text), since no signal tells a tooltip its control was removed, though the window takes a tooltip down within a second of its control going.
-- Every window has a `TipLayer` as its last child, which draws the tooltip over the rest of the window. The kit's pop-ups (`DialogFrame`, `Bubble`) hold one each since a pop-up covers the window's. Without a layer a tooltip doesn't show.
+- Every window has a `TipLayer` as its last child, which draws the tooltip over the rest of the window. The kit's pop-ups with tooltips (`DialogFrame`, `Bubble`, `WhatsOn`) hold one each since a pop-up covers the window's. Without a layer a tooltip doesn't show.
 
 `tests/tooltips.rs` has the timing, the placement and the parts; the specimen's second sheet (`tips-new.png`, `tips-classic.png`, `tips-oled.png`, `tips-light.png`) draws a name, a detail, keys, a long detail, a tint and a tooltip flipped above and held in from the edge.
 

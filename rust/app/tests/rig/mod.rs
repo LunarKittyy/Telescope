@@ -203,8 +203,9 @@ pub struct FakeLink {
     pub held_moves: Mutex<std::collections::VecDeque<std::sync::mpsc::Receiver<bool>>>,
     /// The real Connection's pick, in a test that has one.
     pub picks: Mutex<Option<Box<dyn Fn() -> Option<String> + Send>>>,
-    /// Names given in the Sources tab, and the sources its eye hides.
+    /// Names and colours given in the Sources tab, and the sources its eye hides.
     pub given_names: Mutex<BTreeMap<String, String>>,
+    pub given_colours: Mutex<BTreeMap<String, String>>,
     pub hidden: Mutex<Vec<String>>,
 }
 
@@ -212,6 +213,13 @@ impl FakeLink {
     pub fn pair(&self, id: &str, name: &str) {
         let phone = PairedPhone { id: id.into(), name: name.into(), token: String::new(), ips: vec!["10.0.0.2".into()], active_ip: None, cert_sha256: String::new() };
         self.phones.lock().unwrap().push(phone);
+    }
+    pub fn unpair(&self, id: &str) {
+        self.phones.lock().unwrap().retain(|p| p.id != id);
+    }
+
+    pub fn rename(&self, id: &str, name: &str) {
+        self.phones.lock().unwrap().iter_mut().filter(|p| p.id == id).for_each(|p| p.name = name.into());
     }
 
     pub fn hold_wakes(&self, held: bool) {
@@ -288,6 +296,9 @@ impl Link for FakeLink {
     }
     fn source_name(&self, source_id: &str) -> Option<String> {
         self.given_names.lock().unwrap().get(source_id).cloned()
+    }
+    fn source_colour(&self, source_id: &str) -> Option<String> {
+        self.given_colours.lock().unwrap().get(source_id).cloned()
     }
     fn source_hidden(&self, source_id: &str) -> bool {
         self.hidden.lock().unwrap().iter().any(|h| h == source_id)
@@ -737,8 +748,16 @@ impl Drop for Rig {
         // Threads asking these phones about their state stop now, not on the next test's window
         // A test that panicked may have poisoned the lock, and a second panic here would abort the whole run
         self.link.controls.lock().unwrap_or_else(|e| e.into_inner()).values().for_each(|c| c.close());
+        // Streams with real workers and the tiles' pictures end as they do when Telescope closes. A process that ends under a thread that draws can
+        // crash in the graphics driver
+        if !std::thread::panicking() {
+            self.w.shut_down();
+        }
         window::forget();
         offscreen::drop_jobs();
+        if !std::thread::panicking() {
+            telescope_core::busy::CARD.wait(Duration::from_secs(30));
+        }
     }
 }
 
@@ -864,6 +883,23 @@ impl Rig {
     pub fn skip(&self, ms: u64) {
         offscreen::skip(Duration::from_millis(ms));
         self.pump();
+    }
+
+    /// Rests the pointer on what a screen reader calls `label`, and gives whether a tooltip came up.
+    pub fn tip_over(&self, label: &str) -> bool {
+        use i_slint_backend_testing::ElementHandle;
+        use slint::ComponentHandle as _;
+        let over = ElementHandle::find_by_accessible_label(&self.w.ui, label).next().unwrap_or_else(|| panic!("no {label}"));
+        let (at, size) = (over.absolute_position(), over.size());
+        let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+        self.w.ui.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+        for _ in 0..30 {
+            self.skip(100);
+            if ElementHandle::find_by_element_id(&self.w.ui, "TipBody::words").count() > 0 {
+                return true;
+            }
+        }
+        false
     }
 
     /// A plugin offers this source.

@@ -6,6 +6,10 @@ use crate::stats::Snapshot;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// The picks camera_pick_held can keep for a camera.
+pub const PICK_SIZE: &str = "size";
+pub const PICK_BITRATE: &str = "bitrate";
+
 /// A longer lens's view in the frame as shown: (label, x0, y0, x1, y1), 0..1.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LensBox {
@@ -263,6 +267,9 @@ events! {
     "camera_watched" => CameraWatched { watched: bool },
     /// Something asks for the wait screen in place of the shown stream's picture, or lets go. `note` is the line to show under the name instead of the usual one (the default screen only).
     "cover_requested" => CoverRequested { owner: String, on: bool, note: Option<String> },
+    /// Every stream one owner wants the wait screen on, shown or not, in place of those it named before; none lets go. Whoever asks hides them by itself
+    /// too: there may be no Wait screen, and a stream's changes over once its wait screen has been made. `note` as in cover_requested.
+    "streams_cover_requested" => StreamsCoverRequested { owner: String, streams: Vec<String>, note: Option<String> },
     /// Wait screen shows in place of the shown stream's picture for a cover_requested, or stopped.
     "stream_covered" => StreamCovered { covered: bool },
     /// The main window came on screen, or went to the tray or was minimized.
@@ -384,9 +391,14 @@ events! {
     /// Adjustments asks Stream output to keep the size that was picked (on) in place of trimming it while frames run late, or to go back to trimming.
     /// Not saved by the one that hears it.
     "stream_size_held" => StreamSizeHeld { on: bool },
+    /// The same as stream_size_trimmed with the camera it is about, for a list of several.
+    "camera_size_trimmed" => CameraSizeTrimmed { source_id: String, trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32, fps: u32, picked_fps: u32, slow: bool },
+    /// Adjustments asks Stream output to keep to what was picked for one camera (on), or to go back to adjusting it: pick is "size" (no smaller picture
+    /// or lower rate) or "bitrate" (Auto in place of Dynamic). It stays through a stop, a switch to another camera and back. Not saved by the one that hears it.
+    "camera_pick_held" => CameraPickHeld { source_id: String, pick: String, on: bool },
     /// Stargazer collects pictures from the video that all have to be one size (on), or is done with them: Stream output leaves the size and rate alone.
     "one_size_wanted" => OneSizeWanted { on: bool },
-    /// The readouts pinned to the bottom bar changed (a pin, an unpin, or the bar's own readouts came or went): every id
+    /// The readouts pinned to the status bar changed (a pin, an unpin, or the bar's own readouts came or went): every id
     /// pinned now, left side first. A card with a star for each readout redraws it from this.
     "bar_pins_changed" => BarPinsChanged { pinned: Vec<String> },
     /// Something outside the window (the MCP server) wants the picture of a stream measured, about a second of steady

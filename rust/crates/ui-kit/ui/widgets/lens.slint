@@ -3,7 +3,7 @@
 
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { FocusRing, TouchRing, KeyFocus } from "basics.slint";
+import { FocusRing, TouchRing, KeyFocus, Answers } from "basics.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
 import { Tip } from "tip.slint";
 import { Motion, WormEdge, WormFill, Unfold, Fade } from "motion.slint";
@@ -86,6 +86,8 @@ export component LensRow inherits Rectangle {
     property <bool> touched;
     out property <int> shown: touched ? local : current;
     changed current => { touched = false; }
+    property <int> answers: Answers.count;
+    changed answers => { touched = false; }
     // How many tiles the row has room for: the lenses, or three dim ones until the phone has said
     out property <int> count: lenses.length > 0 ? min(5, lenses.length) : 3;
     height: tile-height;

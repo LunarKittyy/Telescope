@@ -21,7 +21,7 @@ Pick **Stable** or **Nightly** under **Updates & About**{{ <button_icon name="do
 
 ## On the computer {#desktop}
 
-An **Update** button appears at the top and installs in one click. Stop streaming before you click it.
+An **Update** button appears in the header bar and installs in one click. Stop streaming before you click it.
 
 If an update is cut short or the new version won't start, the next launch finishes it or restores the old one.
 
