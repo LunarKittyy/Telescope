@@ -149,7 +149,7 @@ pub struct Window {
 }
 
 /// _PopoutWindow: the picture alone on black, in a window of its own.
-const POPOUT: &str = r#"
+pub(crate) const POPOUT: &str = r#"
 import { PreviewMarks, PreviewPick, PreviewMessage, LensOutline, SkeletonLine } from "shell/preview.slint";
 import { FineAxis } from "@ui-kit/ui-kit.slint";
 export { Theme, Motion, Tips } from "@ui-kit/ui-kit.slint";
@@ -336,8 +336,10 @@ pub(crate) fn app_icon() -> Option<slint::Image> {
     ICON.with(|icon| icon.clone())
 }
 
+const APP_ICON: &[u8] = include_bytes!("../ui/telescope.png");
+
 fn decode_app_icon() -> Option<slint::Image> {
-    let mut reader = png::Decoder::new(std::io::Cursor::new(include_bytes!("../ui/telescope.png").as_slice())).read_info().ok()?;
+    let mut reader = png::Decoder::new(std::io::Cursor::new(APP_ICON)).read_info().ok()?;
     let (width, height) = (reader.info().width, reader.info().height);
     let mut rgba = vec![0; reader.output_buffer_size()?];
     reader.next_frame(&mut rgba).ok()?;
@@ -350,6 +352,23 @@ pub(crate) fn set_app_icon(window: &ComponentInstance) {
     if let Some(icon) = app_icon() {
         let _ = window.set_property("app-icon", SValue::Image(icon));
     }
+    #[cfg(target_os = "macos")]
+    set_dock_icon();
+}
+
+/// A Mac shows one icon per program, in the Dock, and a program without a bundle has none of its own.
+#[cfg(target_os = "macos")]
+fn set_dock_icon() {
+    use objc2::{AnyThread, MainThreadMarker};
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    let Some(main) = MainThreadMarker::new() else { return };
+    // Once the event loop runs: the Dock forgets an icon that is set before the program has finished launching
+    ONCE.call_once(|| slint::Timer::single_shot(Duration::ZERO, move || {
+        let png = objc2_foundation::NSData::with_bytes(APP_ICON);
+        let icon = objc2_app_kit::NSImage::initWithData(objc2_app_kit::NSImage::alloc(), &png);
+        // SAFETY: on the main thread, with an image that was just made
+        unsafe { objc2_app_kit::NSApplication::sharedApplication(main).setApplicationIconImage(icon.as_deref()) };
+    }));
 }
 
 /// raise_ and activateWindow on an open window that has no parent: not minimized, in front and with the keyboard. show() does
