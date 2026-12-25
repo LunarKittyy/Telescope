@@ -57,11 +57,12 @@ fn downloaded_dir_in(local_app_data: Option<std::ffi::OsString>, home: Option<Pa
 
 /// The phone app next to the app, or in a dev profile the dev build from the source tree.
 pub fn bundled_apk_path() -> Option<PathBuf> {
-    let path = if telescope_core::config::dev_profile().is_some() {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../android/app/build/outputs/apk/dev/app-dev.apk")
-    } else {
-        app_dir().join("Telescope.apk")
-    };
+    if telescope_core::config::dev_profile().is_some() {
+        // Found at run time: a path built in here would stop checkouts from sharing built crates
+        let starts = [std::env::current_exe().ok(), std::env::current_dir().ok()];
+        return starts.iter().flatten().flat_map(|start| start.ancestors()).map(|f| f.join("android/app/build/outputs/apk/dev/app-dev.apk")).find(|p| p.exists());
+    }
+    let path = app_dir().join("Telescope.apk");
     path.exists().then_some(path)
 }
 

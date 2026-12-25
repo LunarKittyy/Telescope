@@ -275,7 +275,7 @@ impl Worker {
 impl Drop for Worker {
     fn drop(&mut self) {
         self.stopped.store(true, Ordering::SeqCst);
-        self.worker.request_stop();
+        self.worker.stop();
     }
 }
 

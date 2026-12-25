@@ -498,6 +498,7 @@ fn an_unpinned_pin_fades_where_it_was_and_the_one_beside_it_glides_over() {
 #[test]
 fn the_pins_of_a_stream_that_goes_live_fade_in_where_they_stay() {
     let r = with_stats("bar-motion-live");
+    let _still = offscreen::freeze_clock(); // a busy computer would let them in between two of the reports
     for round in 0..2 {
         r.start();
         let w = r.last_worker();

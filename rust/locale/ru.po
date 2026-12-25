@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Запись действий приложения для поиска и устранения неполадок"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "Схематичный человечек встает на твое место."
 
@@ -2113,8 +2116,14 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Введи адрес камеры, например rtsp://192.168.1.20:8554/stream."
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Введи IP-адрес iPhone, например 192.168.1.20."
+
+msgid "Enter the key from the camera's own settings."
+msgstr ""
 
 msgid "Enter the stream's new address."
 msgstr ""
@@ -2201,8 +2210,8 @@ msgstr "Режим экспозиции"
 msgid "Exposure time"
 msgstr "Время экспозиции"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "Экспозиция, баланс белого, фокус, объективы и другие настройки камеры телефона."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "Внешний"
@@ -2787,8 +2796,8 @@ msgstr "Насколько ярким должен быть свет, чтобы
 msgid "How bright something has to be to get stripes."
 msgstr "При какой яркости на участке появляются полоски."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "Насколько далеко фокусируется камера, в единицах телефона: ∞ означает далеко, чем больше число, тем ближе."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "Как далеко фокусируется камера."
@@ -3176,8 +3185,8 @@ msgstr "Оставить фон, размыть его или заменить �
 msgid "Keep the black level from changing as the light changes."
 msgstr "Не давать уровню черного меняться при изменении освещения."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "Держать вспышку телефона включенной для подсветки."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Не поворачивать картинку при повороте телефона."
@@ -3299,11 +3308,11 @@ msgstr "LensLink Camera"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "«LensLink Camera» больше нет в «Добавить источник», а телефоны с LensLink Camera не попадают в список источников."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Меньший диапазон дает более точный шаг. Больший диапазон помогает, если звук с телефона тихий."
-
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Пусть «Динамический» снижает битрейт и частоту кадров, когда соединение медленное. Это действует, только если битрейт задан как «Динамический»."
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
@@ -3320,17 +3329,17 @@ msgstr "Разрешить эффектам, которые могут рабо�
 msgid "Let the camera decide."
 msgstr "На усмотрение камеры."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Пропустить следующий ключевой кадр, чтобы восстановить картинку."
 
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "Доверить фокус телефону, нажать на предпросмотр для фокуса на точке или задать дистанцию вручную."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "Доверить экспозицию телефону или настроить ISO и выдержку вручную."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "Доверить баланс белого телефону или настроить его вручную."
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Позволить веб-камере снижать частоту кадров при слабом свете ради более яркой картинки."
@@ -3644,8 +3653,8 @@ msgstr "Сделать микрофон браузера громче или т�
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "Сделать микрофон телефона громче или тише для других приложений. Диапазон настраивается в разделе «Расширенные»."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "Сделать картинку ярче или темнее относительно автоэкспозиции телефона."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "Сделать картинку светлее или темнее относительно автоэкспозиции веб-камеры."
@@ -3668,8 +3677,8 @@ msgstr "Сделать текст более четким"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "Телефон отправляет видео с постоянным битрейтом, пока ты не закроешь Telescope, вместо «Динамического»."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "Вручную"
@@ -3831,6 +3840,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
+msgstr ""
+
+msgid "More on this camera"
 msgstr ""
 
 msgid "Motion"
@@ -5052,6 +5064,9 @@ msgstr "Пресет: {name}"
 
 msgid "Presets"
 msgstr "Пресеты"
+
+msgid "Presets don't save or change this setting."
+msgstr ""
 
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Нажми «Скачать» под пунктом «Улучшенное вырезание» в плагине «Размытие фона», чтобы попробовать снова."
@@ -7248,6 +7263,9 @@ msgstr ""
 msgid "Telescope can't read that file as an image"
 msgstr ""
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope не удается прочитать картинку этого отправителя. Попробуй другого отправителя или проверь его настройки вывода."
 
@@ -7428,6 +7446,9 @@ msgid "Telescope rejected the request because it didn't come from this user's Te
 msgstr "Telescope отклонил запрос, так как он поступил не от команды Telescope текущего пользователя."
 
 msgid "Telescope runs nine cameras at once. Take one out first."
+msgstr ""
+
+msgid "Telescope saves the key and only sends it to this camera."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7698,11 +7719,17 @@ msgstr ""
 msgid "The camera couldn't take the photo."
 msgstr "Камере не удалось сделать снимок."
 
+msgid "The camera didn't take this key."
+msgstr ""
+
 msgid "The camera didn't turn back on"
 msgstr "Камера не включилась снова"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Камера не включилась снова. Возможно, ее использует другое приложение."
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7722,6 +7749,9 @@ msgstr "Камера приостановлена, а картинка заст�
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Камера выдает меньше кадров, чем запрошено. Слабое освещение снижает частоту кадров."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Камера передала только часть фото. Полученная часть сохранена."
 
@@ -7732,6 +7762,13 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr "Камера не приняла имя пользователя или пароль. Проверь их в адресе сетевого потока."
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
+
+msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -8486,6 +8523,9 @@ msgstr "Эта камера не может делать такие фотогр
 msgid "This camera doesn't have this control"
 msgstr ""
 
+msgid "This camera needs a newer version of Telescope."
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Микрофон этой камеры не проходит через Telescope. Выбери его как микрофон в приложении, которое использует камеру."
 
@@ -8921,9 +8961,6 @@ msgstr "Введи или вставь свой текст."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "При UDP видео может дергаться сильнее, чем при TCP. Попробуй оба варианта и сравни."
-
 msgid "UDP on Wi-Fi"
 msgstr "UDP по Wi-Fi"
 
@@ -9092,6 +9129,9 @@ msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "Использовать фиксированный битрейт"
+
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
 
 msgid "Use default"
 msgstr "По умолчанию"
@@ -9801,7 +9841,7 @@ msgstr "Увеличь масштаб на телефоне с более шир
 msgid "Zoom in to use this"
 msgstr ""
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -11596,6 +11636,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "Экспортировать коррекцию…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "Экспозиция, баланс белого, фокус, объективы и другие настройки камеры телефона."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "файлы разработки FFmpeg"
 
@@ -11744,6 +11787,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "Насколько сочные цвета на картинке"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "Насколько далеко фокусируется камера, в единицах телефона: ∞ означает далеко, чем больше число, тем ближе."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "Предел ползунка «Усиление». Меньший диапазон дает более точную настройку, а больший помогает при тихом микрофоне телефона."
@@ -11964,6 +12010,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "Не закрывай страницу и держи экран включенным: телефоны приостанавливают камеру при выходе из браузера."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "Держать вспышку телефона включенной для подсветки."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Сохранить эту картинку под именем"
 
@@ -11988,11 +12037,23 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera убрана из списка устройств."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Пусть «Динамический» снижает битрейт и частоту кадров, когда соединение медленное. Это действует, только если битрейт задан как «Динамический»."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Разрешить Telescope просить у телефона картинку меньшего размера, пока кадры отстают, если виртуальная камера не может использовать выбранный размер полностью."
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Пропустить следующий ключевой кадр, чтобы картинка восстановилась"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "Доверить фокус телефону, нажать на предпросмотр для фокуса на точке или задать дистанцию вручную."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "Доверить экспозицию телефону или настроить ISO и выдержку вручную."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "Доверить баланс белого телефону или настроить его вручную."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "Позволяет ИИ-приложению (например, Claude Desktop) просматривать и менять настройки Telescope через команду без открытия сетевого порта."
@@ -12057,6 +12118,9 @@ msgstr "∞"
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "Вернуть блоку форму самого видеопотока без обрезки и растяжения"
 
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "Сделать картинку ярче или темнее относительно автоэкспозиции телефона."
+
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "Сделать текст на листе более четким"
 
@@ -12065,6 +12129,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Делает микрофон телефона громче или тише для других приложений. Диапазон настраивается в «Расширенных настройках»."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "Телефон отправляет видео с постоянным битрейтом, пока ты не закроешь Telescope, вместо «Динамического»."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "Отметь углы листа, чтобы выровнять его."
@@ -13457,6 +13524,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Напечатай или вставь заметки. Кнопки «Вперед» и «Назад» перемещают по одной строке."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "При UDP видео может дергаться сильнее, чем при TCP. Попробуй оба варианта и сравни."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "USB недоступен, пока не установлен adb (можно скачать через «Добавить устройство»)"

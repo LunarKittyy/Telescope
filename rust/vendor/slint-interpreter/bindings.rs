@@ -190,6 +190,10 @@ fn install_change_callbacks(
                 crate::eval::load_property(&ctx, &target)
             },
             move |(), _| {
+                // Telescope patch
+                if crate::hibernate::is_mute() {
+                    return;
+                }
                 let Some(owner) = weak_set.upgrade() else { return };
                 let mut ctx = EvalContext::new(Pin::new(owner));
                 eval_expression(&mut ctx, &expr_for_set.get());

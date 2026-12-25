@@ -7,11 +7,12 @@ How the desktop app in `rust/` is split up and the rules behind that split, for 
 
 | Crate | What it holds | Uses |
 |---|---|---|
-| `core` | The plugin API, the event bus, frames, sources, the checks on H.264 and H.265 from outside, running adb, connections that can't wait forever, the traits between crates and the settings file | nothing of ours |
+| `core` | The plugin API, the event bus, frames, sources, the checks on H.264 and H.265 from outside, running adb, connections that can't wait forever, the traits between crates and the settings file | `person-net` |
+| `person-net` | The person model Background finds you with, and its weights. Only `core` uses it, as `core::person_net`. It is apart so that development and test builds can optimise it | nothing of ours |
 | `ui-kit` | The Slint theme, icons and the shared widgets every card is built from | nothing of ours |
 | `link` | Discovery, pairing, routes over USB and Wi-Fi, sessions, the video feed, the Browser camera's page and server | `core` |
 | `media` | Decoding with FFmpeg (VA-API on Linux, D3D11VA on Windows, VideoToolbox on macOS), reading RTSP, SRT and RTMP streams with it, the frame steps on the graphics card and the preview | `core` |
-| `streams` | Stream sources for other camera apps, like LensLink Camera and the Network stream (RTSP, SRT, RTMP), each with its own connection and framing. `feed.rs` holds what the ones with a protocol of their own share. `mic.rs` takes the sound that arrives with a source's video to the Microphone card. Every source puts its video through `core::h264`. FFmpeg's part reaches it through `core::media::Media::open_network_stream` | `core` |
+| `streams` | Stream sources for other camera apps, like LensLink Camera and the Network stream (RTSP, SRT, RTMP), each with its own connection and framing. `feed.rs` holds what the ones with a protocol of their own share. `streams/src/network/camera.rs` controls cameras with [the camera API](../docs/development/camera-api.md). `mic.rs` takes the sound that arrives with a source's video to the Microphone card. Every source puts its video through `core::h264`. FFmpeg's part reaches it through `core::media::Media::open_network_stream` | `core` |
 | `outputs` | Virtual cameras (v4l2loopback, the Windows 11 camera, UnityCapture), the wait screen, Stream output and Webcam | `core` |
 | `audio` | The microphone of a phone, browser or stream into a virtual one, RNNoise and the Microphone card | `core` |
 | `system` | Tray, notifications, autostart, single instance, global shortcuts, the updater and its journal | `core` |

@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Bir sorunu bulmaya yardımcı olmak için uygulamanın yaptıklarının kaydı"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "Senin yerini bir çöp adam alır."
 
@@ -2110,8 +2113,14 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Kameranın adresini gir, örneğin rtsp://192.168.1.20:8554/stream."
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "iPhone'un IP adresini gir, örneğin 192.168.1.20."
+
+msgid "Enter the key from the camera's own settings."
+msgstr ""
 
 msgid "Enter the stream's new address."
 msgstr ""
@@ -2198,8 +2207,8 @@ msgstr "Pozlama modu"
 msgid "Exposure time"
 msgstr "Pozlama süresi"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "Pozlama, beyaz dengesi, odak, lensler ve telefon kamerasının diğer ayarları."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "Harici"
@@ -2784,8 +2793,8 @@ msgstr "Boyama yapması için bir ışığın ne kadar parlak olması gerektiği
 msgid "How bright something has to be to get stripes."
 msgstr "Çizgilerin görünmesi için bir yerin ne kadar parlak olması gerektiği."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "Kameranın ne kadar uzağa odaklandığı, telefonun gösterdiği sayılarla: ∞ uzak anlamına gelir, büyük sayılar daha yakındır."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "Kameranın ne kadar uzağa odaklandığı."
@@ -3170,8 +3179,8 @@ msgstr "Arka planı koru, bulanıklaştır veya bir görüntüyle değiştir."
 msgid "Keep the black level from changing as the light changes."
 msgstr "Işık değiştikçe siyah seviyesinin değişmesini önle."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "Telefonun flaşını ışık olarak açık tut."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Telefon döndürüldüğünde görüntüyü olduğu gibi tut."
@@ -3293,11 +3302,11 @@ msgstr "LensLink Camera"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "LensLink Camera, Kaynak ekle penceresinden kaldırılır ve telefonları kaynak listesinden çıkarılır."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Daha az aralık daha hassas adımlar sağlar. Daha fazla aralık sessiz bir telefona yardımcı olur."
-
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Bağlantı yavaş olduğunda Dinamik'in bit hızını ve kare hızını düşürmesine izin ver. Bu, sadece Bit hızı Dinamik olarak ayarlıyken geçerli."
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
@@ -3314,17 +3323,17 @@ msgstr "Grafik kartı veya işlemcide çalışabilen efektlerin, kart meşgulken
 msgid "Let the camera decide."
 msgstr "Kameranın karar vermesine izin ver."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Görüntüyü eski haline getirmek için sonraki anahtar karenin geçmesine izin ver."
 
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "Telefonun otomatik odaklamasına izin ver, bir noktaya odaklamak için önizlemeye tıkla veya mesafeyi kendin ayarla."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "Pozlamayı telefonun seçmesine izin ver veya ISO ve enstantane hızını kendin ayarla."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "Beyaz dengesini telefonun ayarlamasına izin ver veya kendin ayarla."
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Web kamerasının daha parlak bir görüntü için loş ışıkta kare hızını düşürmesine izin ver."
@@ -3638,8 +3647,8 @@ msgstr "Diğer uygulamalar için tarayıcı mikrofonunun sesini yükselt veya k�
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "Diğer uygulamalar için telefon mikrofonunun sesini yükselt veya kıs. Aralık, Gelişmiş bölümündedir."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "Görüntüyü telefonun otomatik pozlamasından daha parlak veya daha karanlık yap."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "Görüntüyü web kamerasının otomatik pozlamasından daha parlak veya daha karanlık yap."
@@ -3662,8 +3671,8 @@ msgstr "Yazıları belirginleştir"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "Telescope'u kapatana kadar telefonun Dinamik yerine sabit bir bit hızıyla göndermesini sağlar."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "Manuel"
@@ -3824,6 +3833,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
+msgstr ""
+
+msgid "More on this camera"
 msgstr ""
 
 msgid "Motion"
@@ -5043,6 +5055,9 @@ msgstr "Ön ayar: {name}"
 
 msgid "Presets"
 msgstr "Ön ayarlar"
+
+msgid "Presets don't save or change this setting."
+msgstr ""
 
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Tekrar denemek için Arka plan içindeki Yüksek kaliteli kırpma altındaki İndir'e bas."
@@ -7232,6 +7247,9 @@ msgstr ""
 msgid "Telescope can't read that file as an image"
 msgstr ""
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope bu göndericinin görüntüsünü okuyamıyor. Başka bir gönderici dene veya göndericinin çıkış ayarlarını kontrol et."
 
@@ -7412,6 +7430,9 @@ msgid "Telescope rejected the request because it didn't come from this user's Te
 msgstr "Telescope bu kullanıcının Telescope komutundan gelmediği için isteği reddetti."
 
 msgid "Telescope runs nine cameras at once. Take one out first."
+msgstr ""
+
+msgid "Telescope saves the key and only sends it to this camera."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7681,11 +7702,17 @@ msgstr ""
 msgid "The camera couldn't take the photo."
 msgstr "Kamera fotoğrafı çekemedi."
 
+msgid "The camera didn't take this key."
+msgstr ""
+
 msgid "The camera didn't turn back on"
 msgstr "Kamera yeniden açılmadı"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Kamera yeniden açılmadı. Başka bir uygulama kullanıyor olabilir."
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7705,6 +7732,9 @@ msgstr "Kamera duraklatıldı ve telefon soğuyana kadar görüntü dondu."
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Kamera istenenden daha az kare üretiyor. Loş ışık kare hızını düşürür."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Kamera fotoğrafın sadece bir kısmını gönderdi. Ulaşan kısım kaydedildi."
 
@@ -7715,6 +7745,13 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr "Kamera kullanıcı adını ya da şifreyi reddetti. Yayın adresindeki bilgileri denetle."
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
+
+msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -8468,6 +8505,9 @@ msgstr "Bu kamera böyle bir fotoğraf çekemez."
 msgid "This camera doesn't have this control"
 msgstr ""
 
+msgid "This camera needs a newer version of Telescope."
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Bu kameranın mikrofonu Telescope üzerinden geçmez. Bunun yerine kamerayı kullanan uygulamada mikrofon olarak onu seç."
 
@@ -8903,9 +8943,6 @@ msgstr "Metnini yaz veya yapıştır."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP, TCP'ye göre daha fazla takılabilir. İkisini de dene ve karşılaştır."
-
 msgid "UDP on Wi-Fi"
 msgstr "Wi-Fi üzerinde UDP"
 
@@ -9074,6 +9111,9 @@ msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "Sabit bit hızı kullan"
+
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
 
 msgid "Use default"
 msgstr "Varsayılanı kullan"
@@ -9782,7 +9822,7 @@ msgstr "Her ikisinin de aynı şeyi göstermesini sağlamak için daha geniş a�
 msgid "Zoom in to use this"
 msgstr ""
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -11568,6 +11608,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "Derecelendirmeyi dışa aktar…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "Pozlama, beyaz dengesi, odak, lensler ve telefon kamerasının diğer ayarları."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "FFmpeg geliştirme dosyaları"
 
@@ -11716,6 +11759,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "Görüntünün ne kadar renkli olduğu"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "Kameranın ne kadar uzağa odaklandığı, telefonun gösterdiği sayılarla: ∞ uzak anlamına gelir, büyük sayılar daha yakındır."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "Kazanç kaydırıcısının ne kadar ileri gideceği. Daha dar aralık daha hassas adımlar sunar, daha geniş aralık ise sesi kısık bir telefona yardımcı olur."
@@ -11936,6 +11982,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "Ekran açıkken sayfayı açık tut: telefonlar tarayıcıdan ayrıldığında kamerayı duraklatır."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "Telefonun flaşını ışık olarak açık tut."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Bu görüntüyü bir ad altında sakla"
 
@@ -11960,11 +12009,23 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera, cihaz seçiciden kaldırıldı."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Bağlantı yavaş olduğunda Dinamik'in bit hızını ve kare hızını düşürmesine izin ver. Bu, sadece Bit hızı Dinamik olarak ayarlıyken geçerli."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Sanal kamera seçilen boyutun tamamını kullanamadığında, kareler gecikirken Telescope'un telefondan daha küçük bir görüntü istemesine izin ver."
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Görüntünün geri gelmesi için sonraki ana karenin geçmesine izin ver"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "Telefonun otomatik odaklamasına izin ver, bir noktaya odaklamak için önizlemeye tıkla veya mesafeyi kendin ayarla."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "Pozlamayı telefonun seçmesine izin ver veya ISO ve enstantane hızını kendin ayarla."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "Beyaz dengesini telefonun ayarlamasına izin ver veya kendin ayarla."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "Claude Desktop gibi bir yapay zeka uygulamasının ağ bağlantı noktası açmayan bir komut aracılığıyla Telescope'a bakmasına ve ayarlarını değiştirmesine olanak tanır."
@@ -12029,6 +12090,9 @@ msgstr "∞"
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "Kutuyu kırpılmamış veya esnetilmemiş şekilde tekrar yayının kendi boyutuna getir"
 
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "Görüntüyü telefonun otomatik pozlamasından daha parlak veya daha karanlık yap."
+
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "Kağıttaki yazıların belirginleşmesini sağla"
 
@@ -12037,6 +12101,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Telefon mikrofonunu diğer uygulamalar için daha yüksek veya daha kısık yapar. Aralık Gelişmiş bölümündedir."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "Telescope'u kapatana kadar telefonun Dinamik yerine sabit bir bit hızıyla göndermesini sağlar."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "Düzleştirmek için kağıdın köşelerini işaretle."
@@ -13428,6 +13495,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Notlarını yaz veya yapıştır. Sonraki ve Önceki her seferinde bir satır ilerletir."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP, TCP'ye göre daha fazla takılabilir. İkisini de dene ve karşılaştır."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "adb yüklenene kadar USB kullanılamaz (Aygıt ekle bunu edinebilir)"

@@ -574,11 +574,12 @@ impl Window {
         self.update_thumbnails();
     }
 
-    /// The joined picture went out or not any more, or its editor came or went: the cameras that are only in it start or stop.
+    /// The joined picture went out or not any more, or its editor came or went, also along with a window in the tray: the cameras that
+    /// are only in it start or stop.
     pub(crate) fn picture_changed(self: &Rc<Self>) {
         let on = self.state.borrow().picture.on;
         let grid = self.state.borrow().grid.clone();
-        let wanted = on || self.cameras.editing.get();
+        let wanted = on || (self.cameras.editing.get() && !crate::asleep::is_away());
         if grid.borrow_mut().set_joined(on, wanted) {
             self.with_flow(|flow, host| flow.follow_uses(host));
         }
@@ -985,8 +986,10 @@ fn doing(source: &SourceRef, waits: bool) -> (String, &'static str, String) {
         (tr("Waiting"), "status_dim")
     } else if !source.has_session() {
         (tr("Starting"), "status_dim")
-    } else if st.recovering || trouble {
+    } else if st.recovering {
         (tr("Reconnecting"), "status_warn")
+    } else if trouble {
+        (tr("Waiting"), "status_warn")
     } else if let Some(fps) = st.fps_text.parse::<f32>().ok().filter(|_| st.connected) {
         (tr("{fps} fps").field("fps", fps.round()), "status_ok")
     } else if st.connected || st.camera_off {

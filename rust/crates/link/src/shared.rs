@@ -278,7 +278,7 @@ impl Shared {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::connection::VIDEO_H264;
+    use crate::connection::{VIDEO_H264, VIDEO_UDP};
     use std::collections::HashMap;
     use telescope_core::testing::FakeHost;
     use telescope_core::Host;
@@ -426,7 +426,7 @@ mod tests {
         RouteSpec::Network { address: "10.0.0.5".into() }
     }
 
-    const H264: StreamFormat = StreamFormat { h264: true };
+    const H264: StreamFormat = StreamFormat { h264: true, fixed: false };
 
     fn problems(host: &FakeHost) -> Vec<StartProblem> {
         host.take_posted().into_iter().filter(|(t, _)| t == POST_START_PROBLEM)
@@ -489,7 +489,7 @@ mod tests {
         assert_eq!(shared.session_target(None).unwrap().1, usb());
         shared.conn().route_pref = RoutePreference::Wifi;
         assert_eq!(shared.recovery_check(None, &|_, pref| if pref == RoutePreference::Wifi { ready(wifi()) } else { panic!() }), ready(wifi()));
-        assert_eq!(shared.adopt_route(None, &wifi()).unwrap(), format!("https://10.0.0.5:8080{VIDEO_H264}"));
+        assert_eq!(shared.adopt_route(None, &wifi()).unwrap(), format!("https://10.0.0.5:8080{VIDEO_UDP}"));
         assert!(tunnels.held.lock().unwrap().is_empty());
         assert!(host.take_posted().iter().any(|(t, _)| t == POST_CHANGED));
     }

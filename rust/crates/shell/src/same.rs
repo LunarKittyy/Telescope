@@ -4,6 +4,12 @@
 
 use slint::{Model, VecModel};
 use slint_interpreter::{ComponentInstance, Value};
+use std::cell::RefCell;
+
+thread_local! {
+    /// The plugin whose control was used last and the value it was given, until that plugin states another one.
+    static ASKED: RefCell<Option<(String, Value)>> = const { RefCell::new(None) };
+}
 
 /// Whether two values hold the same thing, looking inside lists and structs.
 pub fn equal(a: &Value, b: &Value) -> bool {
@@ -77,8 +83,25 @@ pub fn rows_in_place(ui: &ComponentInstance, name: &str, value: &Value) -> bool 
     true
 }
 
+/// A control of `plugin` was used: it shows what was picked until the plugin says what it holds.
+pub fn asked(plugin: &str, args: &[Value]) {
+    let picked = args.first().filter(|v| matches!(v, Value::Bool(_) | Value::Number(_)));
+    ASKED.with(|a| *a.borrow_mut() = picked.map(|v| (plugin.to_string(), v.clone())));
+}
+
+/// A plugin that keeps what it had says the same value again, which changes nothing in Slint: the controls are told to look.
+fn answered(ui: &ComponentInstance, plugin: &str, value: &Value) {
+    let other = |asked: &Value| asked != value && std::mem::discriminant(asked) == std::mem::discriminant(value);
+    if ASKED.with(|a| a.borrow_mut().take_if(|(p, asked)| p == plugin && other(asked))).is_some() {
+        if let Ok(Value::Number(count)) = ui.get_global_property("Answers", "count") {
+            let _ = ui.set_global_property("Answers", "count", Value::Number(count + 1.0));
+        }
+    }
+}
+
 /// A property a plugin set on something of its own. A name that isn't there is a mistake in the plugin: tests and builds from source stop at it.
 pub fn set_for(ui: &ComponentInstance, name: &str, value: Value, plugin: &str, id: &str) {
+    answered(ui, plugin, &value);
     if keyed_rows(ui, name, &value) {
         return;
     }

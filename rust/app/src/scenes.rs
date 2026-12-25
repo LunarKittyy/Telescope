@@ -1964,6 +1964,45 @@ pub fn all() -> Vec<Scene> {
             }
         }));
     }
+    // The Camera card for a camera with Telescope's camera API: one with the usual controls, one with some of its own, and one that wants its key
+    let usual = json!({
+        "zoom": {"value": 1.4, "min": 1, "max": 4}, "torch": {"value": false}, "exposureMode": {"value": "manual", "options": ["continuous", "manual"]},
+        "exposureTime": {"value": 0.01, "min": 0.0001, "max": 0.033}, "iso": {"value": 400, "min": 100, "max": 6400},
+        "aperture": {"value": 2.8, "options": [1.8, 2.8, 4, 5.6, 8]}, "exposureCompensation": {"value": 0, "min": -2, "max": 2, "step": 0.5},
+        "whiteBalanceMode": {"value": "manual", "options": ["continuous", "manual"]}, "colorTemperature": {"value": 4800, "min": 2500, "max": 9000},
+        "focusMode": {"value": "continuous", "options": ["continuous", "manual"]}, "focusDistance": {"value": 1.2, "min": 0.1, "max": 10},
+    });
+    let own = json!({
+        "torch": {"value": true}, "aperture": {"value": 4, "min": 1.8, "max": 22},
+        "nightLight": {"value": 40, "min": 0, "max": 100, "unit": "%", "label": "Night light"}, "pan": {"value": -15, "min": -90, "max": 90, "unit": "°"},
+        "resolution": {"value": "1080p", "options": ["1080p", "720p"], "label": "Resolution"}, "wiper": {"value": false, "label": "Wiper"},
+        "heater": {"value": false, "label": "Heater", "disabled": true},
+    });
+    let answered = |controls: serde_json::Value| telescope_streams::network::camera_state(&json!({"telescope": 1, "controls": controls})).expect("a camera");
+    let wants_key = json!({"missing_controls": telescope_core::source::CONTROLS, "needs_key": true, "key_refused": true});
+    let states = [("camera-api", answered(usual)), ("camera-api-own", answered(own)), ("camera-api-key", wants_key)];
+    for (id, state, look) in states.into_iter().flat_map(|(id, state)| [(id.to_string(), state.clone(), "dark"), (format!("{id}-light"), state, "light")]) {
+        scenes.push(Scene::new(id, move || {
+            let mut config = main_window_config(true);
+            config["plugins"] = json!({"on": ["scrcpy"]});
+            let state = state.clone();
+            let setup = Setup {
+                page: Page::Card { plugin: "camera_control".into() },
+                then: Some(Box::new(move |w| {
+                    let whole = state.get("cameras").is_some().then(|| state.clone());
+                    {
+                        let window = w.state.borrow_mut();
+                        window.bus.emit(telescope_core::Event::StreamState { source_id: "scrcpy".into(), state });
+                        window.bus.emit(telescope_core::Event::SourceSelected { source_id: "scrcpy".into() });
+                    }
+                    w.process();
+                    start_stream(w, "scrcpy", whole.as_ref());
+                })),
+                ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 700.0)
+            };
+            with_look(setup, look)
+        }));
+    }
     // The Photos card for a DSLR in M mode and for a phone, and with a narrow card (where the tiles wrap)
     for (id, dslr, width, open) in [("photos-dslr", true, CARD_WIDTH, false), ("photos-dslr-narrow", true, 350.0, false), ("photos-phone", false, CARD_WIDTH, false), ("photos-phone-narrow", false, 350.0, false),
                                     ("photos-phone-shot-open", false, CARD_WIDTH, true), ("photos-phone-shot-open-narrow", false, 350.0, true)] {
@@ -2614,7 +2653,7 @@ fn link_scenes(scenes: &mut Vec<Scene>) {
 
 /// The command: OUT, then scene ids (all of them when none), then --scale with one or more factors (1 and 1.5), --controls to write where
 /// each picture's controls are next to it, and --width N to draw the scenes that are a whole window at another width; or
-/// --list for what list() says; or --card (see run_card); or --play (run_play); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
+/// --hidden to put each window away and back and compare it (check_hidden); or --list for what list() says; or --card (see run_card); or --play (run_play); or --setup-clip (setup_clip_scenes); or --site-window (site_window_scenes).
 pub fn run(words: &[String]) -> Result<(), String> {
     if words.first().map(String::as_str) == Some("--list") {
         println!("{}", list());
@@ -2643,13 +2682,15 @@ pub fn run(words: &[String]) -> Result<(), String> {
         println!("{n} pictures in {out}/{scale}x");
         return if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) };
     }
-    let (mut ids, mut scales, mut in_scales, mut controls, mut check, mut width) = (Vec::new(), Vec::new(), false, false, false, None);
+    let (mut ids, mut scales, mut in_scales, mut controls, mut check, mut hidden, mut width) = (Vec::new(), Vec::new(), false, false, false, false, None);
     let mut rest = words[1..].iter();
     while let Some(w) = rest.next() {
         if w == "--controls" {
             controls = true;
         } else if w == "--check" {
             check = true;
+        } else if w == "--hidden" {
+            hidden = true;
         } else if w == "--width" {
             width = Some(rest.next().and_then(|n| n.parse::<f32>().ok()).ok_or("--width needs a number")?);
         } else if w == "--scale" {
@@ -2677,12 +2718,40 @@ pub fn run(words: &[String]) -> Result<(), String> {
     if check {
         return check_scenes(&scenes, std::path::Path::new(out));
     }
+    if hidden {
+        return check_hidden(&scenes, std::path::Path::new(out));
+    }
     let (n, failed) = telescope_shell::scenes::render_with(&scenes, &scales, std::path::Path::new(out), controls)?;
     for line in &failed {
         eprintln!("couldn't render {line}");
     }
     println!("{n} pictures in {out}");
     if failed.is_empty() { Ok(()) } else { Err(format!("{} failed", failed.len())) }
+}
+
+/// `scenes OUT --hidden`: what isn't as it was once a scene's window was put away and built again, with both pictures in OUT.
+fn check_hidden(scenes: &[Scene], out: &std::path::Path) -> Result<(), String> {
+    use telescope_shell::scenes::Hidden;
+    let (mut same, mut stays, mut wrong) = (0, 0, 0);
+    for (id, found) in telescope_shell::scenes::check_hidden(scenes, out)? {
+        match found {
+            Ok(Hidden::Same) => same += 1,
+            Ok(Hidden::Stays(why)) => {
+                println!("{id} isn't put away: {why}");
+                stays += 1;
+            }
+            Ok(Hidden::Changed(what)) => {
+                println!("{id} CHANGED: {}", what.join("; "));
+                wrong += 1;
+            }
+            Err(why) => {
+                println!("{id} FAILED: {why}");
+                wrong += 1;
+            }
+        }
+    }
+    println!("{same} came back the same, {stays} aren't put away in that state, {wrong} changed or failed");
+    if wrong == 0 { Ok(()) } else { Err(format!("{wrong} scenes don't come back as they were")) }
 }
 
 /// `scenes OUT --check`: what is wrong in each scene for someone who can't see it or can't use a mouse, and OUT/<id>.txt with what Tab stops at.

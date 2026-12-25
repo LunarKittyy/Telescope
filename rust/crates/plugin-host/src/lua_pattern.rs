@@ -556,7 +556,7 @@ fn capture_value(lua: &Lua, src: &[u8], c: Capture) -> mlua::Result<Value> {
     })
 }
 
-fn find_aux(lua: &Lua, args: MultiValue, find: bool) -> Run<MultiValue> {
+fn find_aux(lua: &Lua, args: MultiValue, find: bool, steps: u64) -> Run<MultiValue> {
     let function = if find { "find" } else { "match" };
     let (s, p) = (check_str(lua, &args, 0, function)?, check_str(lua, &args, 1, function)?);
     let (src, pat) = (s.as_bytes(), p.as_bytes());
@@ -566,7 +566,7 @@ fn find_aux(lua: &Lua, args: MultiValue, find: bool) -> Run<MultiValue> {
     if init > src.len() {
         return Ok(fail);
     }
-    let mut left = STEP_BUDGET;
+    let mut left = steps;
     let plain = args.get(3).is_some_and(|v| !matches!(v, Value::Nil | Value::Boolean(false)));
     if find && (plain || !pat.iter().any(|c| SPECIALS.contains(c))) {
         return match plain_find(&src[init..], pat, &mut left).map_err(|f| failed(lua, function, f))? {
@@ -598,10 +598,10 @@ fn find_aux(lua: &Lua, args: MultiValue, find: bool) -> Run<MultiValue> {
 }
 
 /// One call of a gmatch loop's iterator: the next match at or after `at` that isn't the empty match right after the last one.
-fn gmatch_step(lua: &Lua, s: &mlua::LuaString, p: &mlua::LuaString, at: &mut usize, last_match: &mut Option<usize>) -> Run<MultiValue> {
+fn gmatch_step(lua: &Lua, (s, p): (&mlua::LuaString, &mlua::LuaString), at: &mut usize, last_match: &mut Option<usize>, steps: u64) -> Run<MultiValue> {
     let (src, pat) = (s.as_bytes(), p.as_bytes());
     let (src, pat): (&[u8], &[u8]) = (&src, &pat);
-    let mut m = Matcher::new(src, pat, STEP_BUDGET);
+    let mut m = Matcher::new(src, pat, steps);
     for start in *at..=src.len() {
         m.reset();
         if let Some(end) = m.do_match(start, 0).map_err(|f| failed(lua, "gmatch", f))? {
@@ -616,12 +616,12 @@ fn gmatch_step(lua: &Lua, s: &mlua::LuaString, p: &mlua::LuaString, at: &mut usi
     Ok(MultiValue::new())
 }
 
-fn gmatch(lua: &Lua, args: MultiValue) -> Run<MultiValue> {
+fn gmatch(lua: &Lua, args: MultiValue, steps: u64) -> Run<MultiValue> {
     let (s, p) = (check_str(lua, &args, 0, "gmatch")?, check_str(lua, &args, 1, "gmatch")?);
     let len = s.as_bytes().len();
     let mut at = (start_position(opt_integer(lua, &args, 2, "gmatch", 1)?, len) - 1).min(len + 1);
     let mut last_match = None;
-    let step = lua.create_function_mut(move |lua, _: MultiValue| reply(lua, gmatch_step(lua, &s, &p, &mut at, &mut last_match)))?;
+    let step = lua.create_function_mut(move |lua, _: MultiValue| reply(lua, gmatch_step(lua, (&s, &p), &mut at, &mut last_match, steps)))?;
     Ok(MultiValue::from_vec(vec![Value::Function(guarded(lua, step)?)]))
 }
 
@@ -729,6 +729,7 @@ struct Calls {
     pcall: Function,
     index: Function,
     held: Arc<AtomicUsize>,
+    steps: u64,
 }
 
 fn gsub(lua: &Lua, args: MultiValue, calls: &Calls) -> Run<MultiValue> {
@@ -744,7 +745,7 @@ fn gsub(lua: &Lua, args: MultiValue, calls: &Calls) -> Run<MultiValue> {
     };
     let repl_bytes = repl.as_ref().map(|r| r.as_bytes());
     let anchor = pat.first() == Some(&b'^');
-    let mut m = Matcher::new(src, &pat[usize::from(anchor)..], STEP_BUDGET);
+    let mut m = Matcher::new(src, &pat[usize::from(anchor)..], calls.steps);
     let mut out = Out { buf: Vec::new(), total: calls.held.clone() };
     let (mut at, mut last_match, mut n, mut changed) = (0usize, None, 0i64, false);
     while n < max {
@@ -804,12 +805,17 @@ fn gsub(lua: &Lua, args: MultiValue, calls: &Calls) -> Run<MultiValue> {
 
 /// Puts the budgeted find, match, gmatch and gsub into a Lua state's string table.
 pub fn install(lua: &Lua, string: &Table) -> mlua::Result<()> {
-    let calls = Calls { pcall: lua.globals().get("pcall")?, index: lua.load("local t, k = ... return t[k]").set_name("=string").into_function()?, held: Arc::new(AtomicUsize::new(0)) };
+    install_with(lua, string, STEP_BUDGET)
+}
+
+/// The same with another budget for each call.
+pub fn install_with(lua: &Lua, string: &Table, steps: u64) -> mlua::Result<()> {
+    let calls = Calls { pcall: lua.globals().get("pcall")?, index: lua.load("local t, k = ... return t[k]").set_name("=string").into_function()?, held: Arc::new(AtomicUsize::new(0)), steps };
     let put = |name: &str, f: Function| -> mlua::Result<()> { string.set(name, guarded(lua, f)?) };
-    put("find", lua.create_function(|lua, args: MultiValue| reply(lua, find_aux(lua, args, true)))?)?;
-    put("match", lua.create_function(|lua, args: MultiValue| reply(lua, find_aux(lua, args, false)))?)?;
+    put("find", lua.create_function(move |lua, args: MultiValue| reply(lua, find_aux(lua, args, true, steps)))?)?;
+    put("match", lua.create_function(move |lua, args: MultiValue| reply(lua, find_aux(lua, args, false, steps)))?)?;
     put("rep", lua.create_function(|lua, args: MultiValue| reply(lua, rep(lua, args)))?)?;
-    put("gmatch", lua.create_function(|lua, args: MultiValue| reply(lua, gmatch(lua, args)))?)?;
+    put("gmatch", lua.create_function(move |lua, args: MultiValue| reply(lua, gmatch(lua, args, steps)))?)?;
     put("gsub", lua.create_function(move |lua, args: MultiValue| reply(lua, gsub(lua, args, &calls)))?)?;
     Ok(())
 }

@@ -11,7 +11,6 @@ const HEADER_LEN: usize = 5;
 // Moblin's own receiver takes up to 100 MiB; a picture is far smaller, and these bound what we allocate.
 const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
 const MAX_SETUP: usize = 64 * 1024;
-const MESSAGE_TIME: Duration = Duration::from_secs(3);
 
 const HELLO: u8 = 1;
 const DEVICE_HELLO: u8 = 2;
@@ -47,8 +46,8 @@ pub(super) enum SoundFormat {
     Opus,
 }
 
-pub(super) fn receive(socket: &mut DeadlineSocket, progress: Option<(Instant, &str)>) -> Result<Message, String> {
-    let (header, mut body) = socket.message::<HEADER_LEN>(progress, MESSAGE_TIME)?;
+pub(super) fn receive(socket: &mut DeadlineSocket, limit: Duration, progress: Option<(Instant, &str)>) -> Result<Message, String> {
+    let (header, mut body) = socket.message::<HEADER_LEN>(progress, limit)?;
     let kind = header[0];
     let length = u32::from_be_bytes([header[1], header[2], header[3], header[4]]) as usize;
     // Moblin's encoder makes at most 2 KiB of sound at a time

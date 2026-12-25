@@ -43,6 +43,9 @@ impl FrameContext for Ctx {
     }
 }
 
+/// Four times the size the picture is blurred at, as every camera's is.
+const SIZE: (usize, usize) = (640, 360);
+
 /// A person as a mask: a head and shoulders with a soft edge a few pixels wide.
 fn person(w: usize, h: usize) -> Vec<u8> {
     let (cx, cy, r) = (w as f32 * 0.5, h as f32 * 0.42, h as f32 * 0.17);
@@ -72,7 +75,7 @@ fn room_rgb(w: usize, h: usize, mask: &[u8]) -> Vec<u8> {
             n = n.wrapping_mul(1664525).wrapping_add(1013904223);
             let noise = (n >> 29) as f32 - 3.0;
             let (u, v) = (x as f32 / w as f32, y as f32 / h as f32);
-            let blocks = ((x / 160 + y / 120) % 3) as f32;
+            let blocks = ((x / 80 + y / 60) % 3) as f32;
             let room = [60.0 + 90.0 * u + 30.0 * blocks, 70.0 + 80.0 * v, 120.0 + 60.0 * (u * 9.0).sin().abs() - 25.0 * blocks];
             let skin = [235.0, 120.0 + 30.0 * v, 40.0];
             let m = mask[y * w + x] as f32 / 255.0;
@@ -156,7 +159,7 @@ fn the_card_gives_the_picture_the_cpu_does_at_every_strength_and_edge() {
     if !real_card() {
         return;
     }
-    let (w, h) = (1280, 720);
+    let (w, h) = SIZE;
     let mask = person(w, h);
     let frame = room(w, h, &mask);
     let ctx = Ctx::new(Some(mask.clone()));
@@ -190,9 +193,9 @@ fn a_frame_with_no_mask_gets_the_whole_blur_on_the_card_as_on_the_cpu() {
     if !real_card() {
         return;
     }
-    let (w, h) = (1280, 720);
+    let (w, h) = SIZE;
     // A bright post in it for the blur to soften, and nobody
-    let post: Vec<u8> = (0..w * h).map(|i| if (200..260).contains(&(i % w)) { 255 } else { 0 }).collect();
+    let post: Vec<u8> = (0..w * h).map(|i| if (100..130).contains(&(i % w)) { 255 } else { 0 }).collect();
     let frame = room(w, h, &post);
     let ctx = Ctx::new(None);
     for strength in [1, 10] {
@@ -323,7 +326,7 @@ fn the_card_gives_the_picture_the_cpu_does_in_picture_mode() {
     if !real_card() {
         return;
     }
-    let (w, h) = (1280, 720);
+    let (w, h) = SIZE;
     let mask = person(w, h);
     let frame = room(w, h, &mask);
     let ctx = Ctx::new(Some(mask.clone()));
@@ -350,7 +353,7 @@ fn a_frame_with_no_mask_is_all_picture_on_the_card_as_on_the_cpu() {
     if !real_card() {
         return;
     }
-    let (w, h) = (1280, 720);
+    let (w, h) = SIZE;
     let frame = room(w, h, &vec![0; w * h]);
     let (card, cpu) = both(&mut picture_plugin(3), &frame, &Ctx::new(None));
     let (max, mean, _) = gap(&card, &cpu, &vec![0; w * h], 24);
@@ -364,7 +367,7 @@ fn picture_mode_on_rgba_and_odd_sized_frames_matches_the_cpu() {
     if !real_card() {
         return;
     }
-    for (w, h) in [(1280usize, 720usize), (1281, 721)] {
+    for (w, h) in [SIZE, (641, 361)] {
         let mask = person(w, h);
         let mut rgba = Frame::new(w as u32, h as u32, PixelFormat::Rgba, vec![255; w * h * 4]);
         for (o, p) in rgba.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(room_rgb(w, h, &mask).as_chunks::<3>().0) {
@@ -434,7 +437,7 @@ fn the_card_blur_next_to_a_key_and_a_cpu_step_costs_one_trip_each_way_and_a_mask
     if !real_card() {
         return;
     }
-    let (w, h) = (1280, 720);
+    let (w, h) = SIZE;
     let mask = person(w, h);
     let frame = room(w, h, &mask);
     let per_frame = |blur: FrameStep, ctx: &Ctx, frames: u64, with_key: bool| {

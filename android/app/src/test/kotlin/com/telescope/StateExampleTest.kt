@@ -50,7 +50,7 @@ class StateExampleTest {
         frame_iso = 400, frame_shutter_ns = 16_666_666L, af_state = "focused", ae_state = "converged", nr_mode = 2, edge_mode = 2, ae_comp = -3,
         black_level_lock = true, torch = true, jpeg_quality = 90, phone_fps = 30, camera_fps = 29.8,
         codecs = listOf("mjpeg", "h264"), codec = "h264", bitrate = 8_087_040,
-        dynamic_fps = 24, heat_fps = 15, heat_width = 1280, heat_height = 720, heat_paused = true, low_light = true, clean_video = true,
+        auto_bitrate = 8_000_000, dynamic_fps = 24, heat_fps = 15, heat_width = 1280, heat_height = 720, heat_paused = true, low_light = true, clean_video = true,
         h264_profile = "high", intra_refresh = true, wifi_band = "5", wifi_rssi = -58, wifi_mbps = 866, codec_error_code = "h264_unavailable",
         codec_error_width = 1920, codec_error_height = 1080, codec_unsupported = true,
         active_lens = "2", camera_off = true, camera_error_code = "camera_in_use",

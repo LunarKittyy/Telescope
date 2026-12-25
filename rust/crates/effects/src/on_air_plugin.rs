@@ -96,6 +96,7 @@ pub struct OnAirPlugin {
     /// set_config has no host: the section hears the settings, and a token made fresh is saved, with the next hook that has one.
     pending: bool,
     save_token: bool,
+    quit_wait: Duration,
 }
 
 /// What the sign card's Reset leaves alone: everything but what puts the sign on air.
@@ -136,6 +137,7 @@ impl OnAirPlugin {
             qr_url: String::new(),
             pending: false,
             save_token: false,
+            quit_wait: QUIT_WAIT,
         }
     }
 
@@ -616,16 +618,16 @@ impl Plugin for OnAirPlugin {
         host.cancel_schedule(T_RETRY);
         host.cancel_schedule(T_URL);
         if self.leave_old_light() && !self.webhook_ready() {
-            self.sender.as_ref().inspect(|sender| { sender.wait_idle(QUIT_WAIT); });
+            self.sender.as_ref().inspect(|sender| { sender.wait_idle(self.quit_wait); });
         }
         let unfinished = self.sender.as_ref().is_some_and(|sender| sender.slot_busy("state"));
         if let Some(sender) = self.sender.as_ref().filter(|_| self.webhook_ready()) {
-            let deadline = Instant::now() + QUIT_WAIT;
+            let deadline = Instant::now() + self.quit_wait;
             if self.on() || retrying || self.last_sent == Some(true) {
                 // Behind anything still going out, so a late "on" can't land after it; quitting waits only so long
                 sender.send(self.request(false), "quit", Some("state"));
-                sender.wait_idle(QUIT_WAIT);
-            } else if unfinished && sender.wait_idle(QUIT_WAIT) && sender.last_error("state").is_some_and(|e| !e.is_empty()) {
+                sender.wait_idle(self.quit_wait);
+            } else if unfinished && sender.wait_idle(self.quit_wait) && sender.last_error("state").is_some_and(|e| !e.is_empty()) {
                 // An "off" that was already going out is waited for, and sent again only if it failed
                 sender.send(self.request(false), "quit", Some("state"));
                 sender.wait_idle(deadline.saturating_duration_since(Instant::now()));

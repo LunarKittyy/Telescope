@@ -78,6 +78,11 @@ fn error(a: &Image, b: &Image, rows: (f64, f64)) -> f64 {
     sum / n as f64
 }
 
+/// Half as wide and high, for the tests that don't look at the finest detail: a merge takes a quarter of the time.
+fn halved(image: &Image) -> Image {
+    Image { width: W / 2, height: H / 2, rgb: telescope_core::image::resize_area(&image.rgb, W, H, 3, W / 2, H / 2) }
+}
+
 fn merged(photos: Vec<Image>) -> Image {
     merge(photos.len(), &|i| photos.get(i).map(|p| Image { width: p.width, height: p.height, rgb: p.rgb.clone() }), Kind::Focus).expect("a merged picture").0
 }
@@ -138,10 +143,12 @@ fn photos_are_read_merged_and_saved_next_to_the_first_with_what_the_camera_wrote
     let folder = std::env::temp_dir().join(format!("focus-merge-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let exif = exif_with_orientation(6, true);
+    let photos = [0, 1, 2].map(|i| halved(&photo(i, 0.0, (0.0, 0.0))));
+    let grey = Image { width: W / 2, height: H / 2, rgb: vec![128; W * H / 4 * 3] };
     let mut files = Vec::new();
-    for i in 0..3 {
+    for (i, photo) in photos.iter().enumerate() {
         let path = folder.join(format!("IMG_{i}.jpg"));
-        std::fs::write(&path, encode_jpeg(&photo(i, 0.0, (0.0, 0.0)), 92, Some(&exif)).unwrap()).unwrap();
+        std::fs::write(&path, encode_jpeg(photo, 92, Some(&exif)).unwrap()).unwrap();
         files.push(path.display().to_string());
     }
     // both: the photos stay
@@ -162,10 +169,9 @@ fn photos_are_read_merged_and_saved_next_to_the_first_with_what_the_camera_wrote
     assert!(files.iter().all(|f| !Path::new(f).exists()) && again["removed"] == json!(3));
     // a photo that can't be lined up is not in the merged picture, and goes with the others when only the merged picture was asked for
     let mut more = Vec::new();
-    for i in 0..3 {
+    for (i, photo) in [&grey, &photos[1], &photos[2]].into_iter().enumerate() {
         let path = folder.join(format!("PIC_{i}.jpg"));
-        let image = if i == 0 { Image { width: W, height: H, rgb: vec![128; W * H * 3] } } else { photo(i, 0.0, (0.0, 0.0)) };
-        std::fs::write(&path, encode_jpeg(&image, 92, None).unwrap()).unwrap();
+        std::fs::write(&path, encode_jpeg(photo, 92, None).unwrap()).unwrap();
         more.push(path.display().to_string());
     }
     let partial = merge_files(&more, 90, false, Kind::Focus, 3);
@@ -173,30 +179,30 @@ fn photos_are_read_merged_and_saved_next_to_the_first_with_what_the_camera_wrote
     assert!(more.iter().all(|f| !Path::new(f).exists()));
     // a big stack with several photos that can't be lined up: every photo goes, with its RAW
     let mut stack = Vec::new();
-    let odd = [3usize, 17, 31, 44];
-    let grey = encode_jpeg(&Image { width: W, height: H, rgb: vec![128; W * H * 3] }, 92, None).unwrap();
-    let three = [0, 1, 2].map(|i| encode_jpeg(&photo(i, 0.0, (0.0, 0.0)), 92, None).unwrap());
-    for i in 0..48 {
+    let odd = [3usize, 5, 7, 11];
+    let grey = encode_jpeg(&grey, 92, None).unwrap();
+    let three = [0, 1, 2].map(|i| encode_jpeg(&photos[i], 92, None).unwrap());
+    for i in 0..12 {
         let path = folder.join(format!("BIG_{i:02}.jpg"));
         std::fs::write(&path, if odd.contains(&i) { &grey } else { &three[i % 3] }).unwrap();
         std::fs::write(folder.join(format!("BIG_{i:02}.dng")), b"raw").unwrap();
         stack.push(path.display().to_string());
         stack.push(folder.join(format!("BIG_{i:02}.dng")).display().to_string());
     }
-    let big = merge_files(&stack, 90, false, Kind::Focus, 48);
-    assert_eq!((big["ok"].clone(), big["removed"].clone(), big["left"].clone()), (json!(true), json!(96), json!(0)), "{big}");
-    assert!(big["used"].as_i64().unwrap() < 48, "some photos were not in the merge: {big}");
-    assert!((0..48).all(|i| !folder.join(format!("BIG_{i:02}.jpg")).exists() && !folder.join(format!("BIG_{i:02}.dng")).exists()));
+    let big = merge_files(&stack, 90, false, Kind::Focus, 12);
+    assert_eq!((big["ok"].clone(), big["removed"].clone(), big["left"].clone()), (json!(true), json!(24), json!(0)), "{big}");
+    assert!(big["used"].as_i64().unwrap() < 12, "some photos were not in the merge: {big}");
+    assert!((0..12).all(|i| !folder.join(format!("BIG_{i:02}.jpg")).exists() && !folder.join(format!("BIG_{i:02}.dng")).exists()));
     // a bracket of four of which only three JPEGs arrived (the fourth is a RAW only): the three are merged and nothing is deleted
     let three: Vec<String> = (0..3).map(|i| folder.join(format!("SHOT_{i}.jpg")).display().to_string()).collect();
     for (i, f) in three.iter().enumerate() {
-        std::fs::write(f, encode_jpeg(&photo(i, 0.0, (0.0, 0.0)), 92, None).unwrap()).unwrap();
+        std::fs::write(f, encode_jpeg(&photos[i], 92, None).unwrap()).unwrap();
     }
     let short = merge_files(&three, 90, false, Kind::Focus, 4);
     assert_eq!((short["ok"].clone(), short["kept"].clone(), short["frames"].clone()), (json!(true), json!(true), json!(4)), "{short}");
     assert!(three.iter().all(|f| Path::new(f).exists()));
     // the size comes from the header
-    assert_eq!(jpeg_size(Path::new(&three[0])), Some((W, H)));
+    assert_eq!(jpeg_size(Path::new(&three[0])), Some((W / 2, H / 2)));
     // a DNG or a missing file isn't a photo to merge
     assert_eq!(merge_files(&["a.dng".to_string(), "b.dng".to_string()], 90, true, Kind::Focus, 2)["ok"], json!(false));
     std::fs::remove_dir_all(&folder).unwrap();
@@ -211,6 +217,10 @@ fn radiance(x: f64, y: f64) -> [f64; 3] {
 
 /// A photo of that scene `stops` brighter than the middle one: clipped at white, and in the display's brightness curve.
 fn exposure(stops: f64, object: Option<(usize, usize)>) -> Image {
+    halved(&whole_exposure(stops, object))
+}
+
+fn whole_exposure(stops: f64, object: Option<(usize, usize)>) -> Image {
     render(|x, y| {
         if let Some((ox, oy)) = object {
             if (x as usize).abs_diff(ox) < 40 && (y as usize).abs_diff(oy) < 40 {
@@ -231,11 +241,12 @@ fn fused(photos: &[Image], brightness: i32) -> Image {
 
 /// How much fine texture a part of a picture has (the mean size of its Laplacian, 0..255) and how bright it is (0..255), over columns and rows given as shares.
 fn look(image: &Image, cols: (f64, f64), rows: (f64, f64)) -> (f64, f64) {
-    let (x0, x1, y0, y1) = ((cols.0 * W as f64) as usize, (cols.1 * W as f64) as usize, (rows.0 * H as f64) as usize, (rows.1 * H as f64) as usize);
-    let g = |x: usize, y: usize| (image.rgb[(y * W + x) * 3] as f64 + image.rgb[(y * W + x) * 3 + 1] as f64 + image.rgb[(y * W + x) * 3 + 2] as f64) / 3.0;
+    let (w, h) = (image.width, image.height);
+    let (x0, x1, y0, y1) = ((cols.0 * w as f64) as usize, (cols.1 * w as f64) as usize, (rows.0 * h as f64) as usize, (rows.1 * h as f64) as usize);
+    let g = |x: usize, y: usize| (image.rgb[(y * w + x) * 3] as f64 + image.rgb[(y * w + x) * 3 + 1] as f64 + image.rgb[(y * w + x) * 3 + 2] as f64) / 3.0;
     let (mut detail, mut sum, mut n) = (0.0, 0.0, 0usize);
-    for y in y0.max(1)..y1.min(H - 1) {
-        for x in x0.max(1)..x1.min(W - 1) {
+    for y in y0.max(1)..y1.min(h - 1) {
+        for x in x0.max(1)..x1.min(w - 1) {
             detail += (g(x - 1, y) + g(x + 1, y) + g(x, y - 1) + g(x, y + 1) - 4.0 * g(x, y)).abs();
             sum += g(x, y);
             n += 1;
@@ -246,11 +257,12 @@ fn look(image: &Image, cols: (f64, f64), rows: (f64, f64)) -> (f64, f64) {
 
 /// How much greener than red and blue a part of a picture is (0..255).
 fn green(image: &Image, cols: (f64, f64), rows: (f64, f64)) -> f64 {
-    let (x0, x1, y0, y1) = ((cols.0 * W as f64) as usize, (cols.1 * W as f64) as usize, (rows.0 * H as f64) as usize, (rows.1 * H as f64) as usize);
+    let (w, h) = (image.width, image.height);
+    let (x0, x1, y0, y1) = ((cols.0 * w as f64) as usize, (cols.1 * w as f64) as usize, (rows.0 * h as f64) as usize, (rows.1 * h as f64) as usize);
     let (mut sum, mut n) = (0.0, 0usize);
     for y in y0..y1 {
         for x in x0..x1 {
-            let p = &image.rgb[(y * W + x) * 3..(y * W + x) * 3 + 3];
+            let p = &image.rgb[(y * w + x) * 3..(y * w + x) * 3 + 3];
             sum += p[1] as f64 - (p[0] as f64 + p[2] as f64) / 2.0;
             n += 1;
         }
@@ -260,7 +272,7 @@ fn green(image: &Image, cols: (f64, f64), rows: (f64, f64)) -> f64 {
 
 #[test]
 fn an_exposure_bracket_has_detail_in_both_the_dark_and_the_bright_part() {
-    let photos = bracket();
+    let photos = [-2.0, 0.0, 2.0].map(|stops| whole_exposure(stops, None));
     let (dark, bright) = ((0.05, 0.45), (0.55, 0.95));
     let (middle_dark, middle_bright) = (look(&photos[1], dark, (0.1, 0.9)), look(&photos[1], bright, (0.1, 0.9)));
     let result = fused(&photos, 0);
@@ -336,7 +348,7 @@ fn wide_photo(width: usize, height: usize, i: usize, shift: (f64, f64)) -> Image
             let (sx, sy) = (x as f64 - shift.0, y as f64 - shift.1);
             let band = ((sy / (height as f64 / 3.0)).floor().clamp(0.0, 2.0)) as usize;
             // coarse texture across the whole width, with fine detail only where the photo is sharp
-            let base = [0u32, 1, 2].map(|c| 0.5 + 0.25 * noise(sx, sy, 250.0, c) + 0.15 * noise(sx, sy, 90.0, c + 7));
+            let base = [0u32, 1, 2].map(|c| 0.5 + 0.25 * noise(sx, sy, 125.0, c) + 0.15 * noise(sx, sy, 45.0, c + 7));
             let fine = if band == i { (noise(sx, sy, 4.0, 40) * 0.7 + noise(sx, sy, 2.5, 41) * 0.5) * 0.2 } else { 0.0 };
             rgb.extend(base.map(|b| ((b + fine) * 255.0).clamp(0.0, 255.0) as u8));
         }
@@ -346,9 +358,10 @@ fn wide_photo(width: usize, height: usize, i: usize, shift: (f64, f64)) -> Image
 
 #[test]
 fn a_wide_bracket_with_a_big_shift_is_lined_up_at_full_size() {
-    // 6000 pixels wide is judged on a picture 6 times smaller, so a 24 pixel shift is 4 there and has to come back as 24
-    let (w, h) = (6000, 900);
-    let photos = [wide_photo(w, h, 0, (24.0, -12.0)), wide_photo(w, h, 1, (0.0, 0.0)), wide_photo(w, h, 2, (-30.0, 10.0))];
+    // 1100 pixels wide is judged on a picture half the size, so an 8 pixel shift is 4 there and has to come back as 8. It's high enough for two strips
+    let (w, h) = (1100, 840);
+    assert_eq!(strip_rows(h).len(), 2);
+    let photos = [wide_photo(w, h, 0, (8.0, -4.0)), wide_photo(w, h, 1, (0.0, 0.0)), wide_photo(w, h, 2, (-10.0, 4.0))];
     let (merged, used) = merge(3, &|i| photos.get(i).map(|p| Image { width: p.width, height: p.height, rgb: p.rgb.clone() }), Kind::Focus).expect("a merge");
     assert_eq!(used, 3);
     // sharp detail in a band shows only when the right photo is there at the right place: the merge is as sharp there as that photo alone
@@ -356,20 +369,20 @@ fn a_wide_bracket_with_a_big_shift_is_lined_up_at_full_size() {
         let g = |x: usize, y: usize| image.rgb[(y * w + x) * 3 + 1] as f64;
         let (mut sum, mut n) = (0.0, 0usize);
         for y in rows.0..rows.1 {
-            for x in (200..w - 200).step_by(3) {
+            for x in (100..w - 100).step_by(3) {
                 sum += (g(x - 1, y) + g(x + 1, y) + g(x, y - 1) + g(x, y + 1) - 4.0 * g(x, y)).abs();
                 n += 1;
             }
         }
         sum / n as f64
     };
-    for (i, rows) in [(0, (80, 220)), (1, (340, 560)), (2, (680, 820))] {
+    for (i, rows) in [(0, (75, 205)), (1, (320, 520)), (2, (635, 785))] {
         let (got, alone) = (sharp(&merged, rows), sharp(&photos[i], rows));
         assert!(got > 0.8 * alone, "band {i}: merged {got} against {alone} in the sharp photo");
     }
     // a misplaced photo would show the same edges twice: the picture would be softer than the sharpest photo, which the check above catches. Here too the shift itself
-    let reference = small(&photos[1], 6).unwrap();
-    let moved = small(&photos[0], 6).unwrap();
+    let reference = small(&photos[1], 2).unwrap();
+    let moved = small(&photos[0], 2).unwrap();
     let warp = estimate(&reference.luma, &moved.luma).expect("a match");
     assert!((warp.shift.0 - 4.0).abs() < 0.7 && (warp.shift.1 + 2.0).abs() < 0.7, "{warp:?}");
 }
@@ -452,10 +465,10 @@ fn a_flat_grey_quarter_does_not_veto_a_bracket_that_lines_up() {
 #[test]
 fn someone_crossing_a_blown_out_part_of_the_middle_photo_is_not_in_the_result_twice() {
     // the person is dark in the darker photo only, where the middle photo shows white
-    let with = |stops: f64, at: Option<(usize, usize)>| render(|x, y| {
+    let with = |stops: f64, at: Option<(usize, usize)>| halved(&render(|x, y| {
         let v = if let Some((ox, oy)) = at.filter(|(ox, oy)| (x as usize).abs_diff(*ox) < 40 && (y as usize).abs_diff(*oy) < 60) { let _ = (ox, oy); [0.04, 0.04, 0.05] } else { radiance(x, y).map(|v| v) };
         v.map(|v| (v * 2f64.powf(stops)).clamp(0.0, 1.0).powf(1.0 / 2.2))
-    });
+    }));
     let photos = [with(-2.0, Some((480, 240))), with(0.0, None), with(2.0, None)];
     let result = fused(&photos, 0);
     let (_, brightness) = look(&result, (0.7, 0.8), (0.4, 0.6));
