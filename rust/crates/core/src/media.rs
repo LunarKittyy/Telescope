@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 pub enum Codec {
     /// Annex-B H.264, in chunks that needn't line up with access units.
     H264,
+    /// Annex-B H.265, framed as H.264 is (network streams and Mobcam).
+    H265,
     /// One JPEG per packet (Heavy streams).
     Mjpeg,
     /// One VP8 frame per packet (the Browser camera, from a browser that has no H.264).
@@ -159,6 +161,10 @@ pub trait Decoder: Send {
     fn decode(&mut self, packet: &Packet) -> Decoded;
     /// Whether it really ended up on the graphics card.
     fn hardware(&self) -> bool;
+    /// Whether it reads H.265, which costs the processor more than H.264.
+    fn h265(&self) -> bool {
+        false
+    }
     /// For a decoder that may change horses mid-stream: ask gets the stream a keyframe, so a new decoder has something to start from.
     fn on_keyframe_needed(&mut self, ask: Box<dyn Fn() + Send>) {
         let _ = ask;
@@ -248,6 +254,8 @@ pub enum Container {
     Matroska,
     /// Bare H.264 in Annex B.
     H264,
+    /// Bare H.265 in Annex B.
+    H265,
 }
 
 /// A stretch of downloaded video that reads as one file.
@@ -295,7 +303,7 @@ pub struct ByteStream {
 pub enum NetworkError {
     /// The open was stopped from this side.
     Stopped,
-    /// The stream carries video that isn't H.264; the codec's name.
+    /// The stream carries video Telescope doesn't take; the codec's name.
     Unsupported(String),
     /// The stream carries sound or data and no video.
     NoVideo,
@@ -422,13 +430,13 @@ pub trait Media: Send + Sync {
         let _ = bytes;
         Err("pictures can't be read in this build".into())
     }
-    /// The H.264 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
-    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    /// The H.264 or H.265 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
+    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         let _ = (stream, open, notes);
         Err(NetworkError::Failed("network streams aren't in this build".into()))
     }
     /// The same for video the source downloads itself.
-    fn open_byte_stream(&self, stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    fn open_byte_stream(&self, stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         let _ = (stream, open, notes);
         Err(NetworkError::Failed("network streams aren't in this build".into()))
     }
@@ -867,6 +875,9 @@ pub struct DecodingStatus {
     /// The graphics card was too slow lately, so the processor decodes for a while and the card gets another go after.
     #[serde(default)]
     pub hardware_slow: bool,
+    /// The processor decodes H.265, which takes it more work than H.264.
+    #[serde(default)]
+    pub h265_on_processor: bool,
     /// Where a card decoder's pictures go, like "stay on the card" or "are copied through memory (why)", or None with no card decoding.
     #[serde(default)]
     pub decoded_pictures: Option<String>,

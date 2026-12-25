@@ -2112,14 +2112,16 @@ impl Shared {
                     since = Instant::now();
                     held = Some((since, darkened));
                 }
-                // Nobody sees it go dark while no app reads the camera, and one that opens it now mustn't be shown the last picture. A layout that doesn't come again stays dark too
+                // Nobody sees it go dark while no app reads the camera, and one that opens it now mustn't be shown the last picture. Whoever watches gets that one blurred
+                // past recognition, also for as long as the layout doesn't come again
                 if !darkened && (reader.nobody() || !self.owes_hiding() && since.elapsed() >= LAYOUT_WAIT) {
                     held = Some((since, true));
                     let want = cam.fit_size().unwrap_or((cam_w, cam_h));
-                    let dark = Frame::dark(want.0, want.1, shown.as_ref().map_or(PixelFormat::I420, |f| f.format));
-                    let ready = if nv12 { to_nv12(&dark) } else { dark.clone() };
+                    let blurred = shown.as_ref().filter(|_| !reader.nobody()).and_then(|f| telescope_core::image::soft_patches(&f.flattened(CAMERA_BACKGROUND), want.0, want.1));
+                    let stand_in = blurred.unwrap_or_else(|| Frame::dark(want.0, want.1, shown.as_ref().map_or(PixelFormat::I420, |f| f.format)));
+                    let ready = if nv12 { to_nv12(&stand_in) } else { stand_in.clone() };
                     if cam.send_now(&ready).is_ok() {
-                        (fitted, fitted_to, shown) = (Some(ready), want, Some(dark));
+                        (fitted, fitted_to, shown) = (Some(ready), want, Some(stand_in));
                         sent_at = Instant::now();
                     }
                 }
@@ -2413,7 +2415,7 @@ enum Pick {
 /// The steps that hide something in a picture, by plugin and stage.
 type Hiding = Vec<(String, telescope_core::frame::FrameStage)>;
 
-/// How long a camera waits for a new layout once something began hiding in the last one, before it goes dark: longer than a stalled stream's layout takes to be drawn again on a busy computer.
+/// How long a camera waits for a new layout once something began hiding in the last one, before it shows that one blurred: longer than a stalled stream's layout takes to be drawn again on a busy computer.
 const LAYOUT_WAIT: Duration = Duration::from_millis(500);
 /// How often a camera nobody reads gets a picture.
 const UNREAD_EVERY: Duration = Duration::from_secs(1);
@@ -4267,11 +4269,15 @@ mod tests {
 
     /// A stream whose one frame (200) is on its camera, that hides (7) while `cue` is on.
     fn on_camera_with_a_cue(cue: &Arc<AtomicBool>, cams: &Arc<Cams>) -> StreamWorker {
+        on_camera_with_a_cue_at(cue, cams, (4, 2))
+    }
+
+    fn on_camera_with_a_cue_at(cue: &Arc<AtomicBool>, cams: &Arc<Cams>, size: (u32, u32)) -> StreamWorker {
         let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
         let cue = cue.clone();
         let media = WithPipeline(Box::new(move || Box::new(HidesOnCue(cue.clone()))));
         let slot = Marked { inner: telescope_media_free_slot(Duration::ZERO), epoch: AtomicU64::new(1), entered: AtomicU64::new(1), from: AtomicU64::new(0), told: AtomicU64::new(0) };
-        let w = StreamWorker::start(setup(opener), Arc::new(media), Arc::new(FakeOutputs(cams.clone())), Arc::new(slot), Arc::new(|_| {})).unwrap();
+        let w = StreamWorker::start(WorkerSetup { width: Some(size.0), height: Some(size.1), ..setup(opener) }, Arc::new(media), Arc::new(FakeOutputs(cams.clone())), Arc::new(slot), Arc::new(|_| {})).unwrap();
         wait_for(|| cams.sent.lock().unwrap().len() > 2);
         w
     }
@@ -4293,6 +4299,27 @@ mod tests {
         wait_for(|| cams.sent.lock().unwrap().len() > asked);
         w.stop();
         assert!(cams.sent.lock().unwrap()[asked..].iter().all(|v| *v == 7));
+    }
+
+    #[test]
+    fn a_layout_that_comes_late_after_a_hiding_leaves_the_camera_blurred_not_dark() {
+        let (cams, cue) = (Arc::new(Cams::default()), Arc::new(AtomicBool::new(false)));
+        let w = on_camera_with_a_cue_at(&cue, &cams, (320, 180));
+        // Bright on the left and dim on the right, laid out before something hides in another stream
+        let mut layout = grey(320, 180, 220);
+        layout.data_mut()[..320 * 180].iter_mut().enumerate().filter(|(i, _)| i % 320 >= 160).for_each(|(_, y)| *y = 60);
+        layout.set_layout_at(Some(0));
+        w.shared.slot.publish(layout);
+        wait_for(|| cams.sent.lock().unwrap().last() == Some(&220));
+        w.shared.slot.began_hiding();
+        std::thread::sleep(Duration::from_millis(50));
+        let asked = cams.sent.lock().unwrap().len();
+        wait_for(|| cams.sent.lock().unwrap().len() > asked);
+        w.stop();
+        let sent = cams.frames.lock().unwrap()[asked].materialise();
+        let row = &sent.data[..sent.width as usize];
+        assert!(row.iter().all(|y| *y > 50), "it went dark");
+        assert!(row.windows(2).all(|y| y[0].abs_diff(y[1]) < 12), "the edge in it can still be seen: {row:?}");
     }
 
     /// HidesWhenAsked, that also keeps the word each frame got on whether it may still leave later (FrameContext::leave).

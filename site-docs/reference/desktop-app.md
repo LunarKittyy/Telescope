@@ -69,7 +69,7 @@ Corners, text size and density
 : **Sharp**, **Default** or **Round**; **Small**, **Default** or **Large**; **Compact**, **Default** or **Comfortable**.
 
 Higher contrast
-: Brighter text and lines in all four looks.
+: Brighter text and lines in all four looks. Follows the system, or **On** or **Off**.
 
 Motion
 : Follows the system, or **Full**, **Reduced** or **Off**.
@@ -127,7 +127,7 @@ Every control in the window works from the keyboard. A screen reader reads its n
 
 To pair a phone without scanning the QR code, use **Telescope app over USB** or a phone found on your network.
 
-The **General**{{ <button_icon name="sliders" /> }} tab has **Higher contrast**, a larger **Text size** and **Motion** to turn animations off. In the phone app, TalkBack reads the preview's buttons and sliders with their values.
+The **General**{{ <button_icon name="sliders" /> }} tab has **Higher contrast**, which comes on with your system's own contrast setting, a larger **Text size** and **Motion** to turn animations off. In the phone app, TalkBack reads the preview's buttons and sliders with their values.
 {% </upcoming> %}
 
 ## Finding settings {#search}

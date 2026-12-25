@@ -48,10 +48,10 @@ impl Media for Scripted {
     fn scaler(&self) -> Box<dyn Scaler> {
         Box::new(NoScaler)
     }
-    fn open_network_stream(&self, stream: &NetworkStream, _open: &OpenStop, _notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    fn open_network_stream(&self, stream: &NetworkStream, _open: &OpenStop, _notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         self.opens.fetch_add(1, Ordering::SeqCst);
         *self.last.lock().unwrap() = Some(stream.clone());
-        self.answers.lock().unwrap().remove(0).map(|()| Box::new(EmptyFeed) as Box<dyn VideoFeed>)
+        self.answers.lock().unwrap().remove(0).map(|()| (Codec::H265, Box::new(EmptyFeed) as Box<dyn VideoFeed>))
     }
 }
 
@@ -79,20 +79,20 @@ fn a_listening_source_says_what_port_it_waits_on() {
         let log = said.clone();
         let open = OpenStop::with_waiting(move |text| log.lock().unwrap().push(text.to_string()));
         let (codec, _) = source(&media, stream.clone()).open_feed_stoppable(&open).ok().unwrap();
-        assert_eq!(codec, Codec::H264);
+        assert_eq!(codec, Codec::H265);
         assert_eq!(*said.lock().unwrap(), [text]);
         assert_eq!(media.last.lock().unwrap().as_ref(), Some(&stream));
     }
 }
 
 #[test]
-fn a_stream_that_is_not_h264_is_said_so_on_the_card_until_one_opens() {
-    let media = Scripted::new(vec![Err(NetworkError::Unsupported("hevc".into())), Ok(())]);
+fn a_codec_telescope_cant_read_is_said_so_on_the_card_until_one_opens() {
+    let media = Scripted::new(vec![Err(NetworkError::Unsupported("av1".into())), Ok(())]);
     let source = source(&media, NetworkStream::RtmpListen { port: 1935 });
     assert_eq!(source.waiting_text(), "");
-    assert!(source.open_feed().err().unwrap().contains("hevc"));
-    assert!(source.waiting_text().contains("H.265") && source.waiting_text().contains("H.264"), "{}", source.waiting_text());
-    assert!(source.open_feed().is_ok());
+    assert!(source.open_feed().err().unwrap().contains("av1"));
+    assert!(source.waiting_text().contains("AV1") && source.waiting_text().contains("H.264"), "{}", source.waiting_text());
+    assert!(matches!(source.open_feed(), Ok((Codec::H265, _))));
     assert_eq!(source.waiting_text(), "");
 }
 

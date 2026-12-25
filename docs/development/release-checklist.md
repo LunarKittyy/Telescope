@@ -254,7 +254,7 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 <!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/core/src/h264.rs rust/crates/streams/src/network/** rust/crates/streams/src/mic.rs rust/crates/media/src/sound.rs -->
 
-- [ ] **Add a source**, **Network stream**, **RTSP** with a camera's address adds it, Start shows the picture and Stop works while it is still connecting. A camera that sends HEVC shows the H.264 note.
+- [ ] **Add a source**, **Network stream**, **RTSP** with a camera's address adds it, Start shows the picture and Stop works while it is still connecting. So does a camera that sends H.265. One that sends 10-bit H.265 gets a note about 8-bit instead.
 - [ ] **SRT** and **RTMP** with a port: the address under the port is this computer's and follows the port typed. Start waits for the app, the picture arrives once it sends to the copied address and returns after the app stops and starts again.
 - [ ] With sound in the stream the **Microphone** card can be switched on once it runs and an app hears it in time with the picture, also after 10 minutes. A stream without sound leaves the card as it is for a webcam.
 - [ ] Added streams are still there after a restart, can be renamed, hidden and removed. `dev --keep --srt-listen 9000` still lists a Network stream source.
@@ -263,10 +263,10 @@ The QR code advertises desktop addresses and the phone sends LAN attempts on Wi-
 
 <!-- due: rust/crates/streams/src/lib.rs rust/crates/streams/src/added.rs rust/crates/streams/src/cable.rs rust/crates/core/src/socket.rs rust/crates/streams/src/feed.rs rust/crates/core/src/h264.rs rust/crates/streams/src/mobcam/** rust/crates/streams/src/usbmux/** -->
 
-- [ ] Go live in Moblin with a Mobcam stream set to H.264/AVC and plug the iPhone in. **Add a source**, **iPhone and iPad**, **Moblin** lists it under Plugged in with its name. **Add** picks it and Start shows the picture the right way up.
-- [ ] Change the resolution in Moblin and the picture carries on at the new size. Close Moblin and open it again and the picture returns. Stop works at any point and the source is still there after Telescope restarts.
+- [ ] Go live in Moblin with a new Mobcam stream (it starts on H.265) and plug the iPhone in. **Add a source**, **iPhone and iPad**, **Moblin** lists it under Plugged in with its name. **Add** picks it and Start shows the picture the right way up.
+- [ ] Change the resolution in Moblin and the picture carries on at the new size. Change the codec to H.264/AVC and it returns. Close Moblin and open it again and the picture returns. Stop works at any point and the source is still there after Telescope restarts.
 - [ ] Pull the cable and the card reads Not plugged in. Plug it in again and the stream resumes.
-- [ ] Before tapping Trust, and with the stream on H.265, the waiting screen shows the next step. On Windows without Apple Devices or iTunes the step names what to install.
+- [ ] Before tapping Trust the waiting screen shows the next step. On Windows without Apple Devices or iTunes the step names what to install.
 - [ ] With both **Moblin** and **LensLink Camera** on, each one's step lists the same plugged-in iPhone. Switch one off and restart. The other still lists it and streams.
 - [ ] The **Microphone** card can be switched on once the stream runs and an app hears the iPhone in time with the picture. Try AAC and Opus in Moblin, after 10 minutes and after pulling the cable.
 - [ ] `dev --keep --mobcam` still streams from the iPhone on a cable.

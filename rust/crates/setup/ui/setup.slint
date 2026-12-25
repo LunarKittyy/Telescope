@@ -606,7 +606,7 @@ export component LookSettings inherits Card {
     in-out property <int> corners-current;
     in-out property <int> text-current;
     in-out property <int> density-current;
-    in-out property <bool> contrast-checked;
+    in-out property <int> contrast-current;
     in-out property <int> motion-current;
     in property <[string]> start-ids;
     in property <[string]> start-items;
@@ -623,7 +623,7 @@ export component LookSettings inherits Card {
     callback corners-picked(int);
     callback text-picked(int);
     callback density-picked(int);
-    callback contrast-toggled(bool);
+    callback contrast-picked(int);
     callback motion-picked(int);
     callback start-picked(int);
     callback tip-delay-moved(float);
@@ -679,15 +679,24 @@ export component LookSettings inherits Card {
             picked(i) => { root.hues-current = i; root.hues-picked(i); }
         }
     }
-    SwitchRow {
+    RailRow {
         icon: Icons.contrast;
         label: @tr("Higher contrast");
         tip: @tr("Higher contrast");
-        tip-detail: @tr("Use full colours with brighter text and lines.");
+        tip-detail: @tr("Use full colours with brighter text and lines. System follows your desktop's contrast setting.");
+        named: true;
         keywords: @tr("search" => "contrast accessibility vision bright text lines outline colours");
         hue: root.hue;
-        checked <=> root.contrast-checked;
-        toggled(on) => { root.contrast-checked = on; root.contrast-toggled(on); }
+        ChoiceField {
+            preferred-width: Theme.control-w;
+            min-width: Theme.control-min;
+            max-width: Theme.control-w;
+            compact: true;
+            name: @tr("Higher contrast");
+            items: [@tr("System"), @tr("On"), @tr("Off")];
+            current <=> root.contrast-current;
+            picked(i) => { root.contrast-current = i; root.contrast-picked(i); }
+        }
     }
     RailRow {
         icon: Icons.radius;

@@ -14,7 +14,7 @@ use std::path::Path;
 use std::sync::Arc;
 use telescope_core::canvas;
 use telescope_core::event::Event;
-use telescope_core::host::{Appearance, Corners, Density, FileDialog, FileDialogKind, Host, Look, MotionChoice, Poster, RequestId, TextSize, TIP_DELAY_MAX_MS};
+use telescope_core::host::{Appearance, ContrastChoice, Corners, Density, FileDialog, FileDialogKind, Host, Look, MotionChoice, Poster, RequestId, TextSize, TIP_DELAY_MAX_MS};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::link::{CableAccess, Link};
 use telescope_core::media::Media;
@@ -569,7 +569,7 @@ impl SetupPlugin {
             "corners-current": self.appearance.corners as usize,
             "text-current": self.appearance.text as usize,
             "density-current": self.appearance.density as usize,
-            "contrast-checked": self.appearance.contrast,
+            "contrast-current": self.appearance.contrast as usize,
             "motion-current": self.appearance.motion as usize,
             "start-ids": start::choices().collect::<Vec<_>>(),
             "start-items": start::choices().map(|id| start::look(id).map_or_else(|| tr("Off"), |l| tr(l.name))).collect::<Vec<_>>(),
@@ -1304,7 +1304,7 @@ impl SetupPlugin {
             };
         }
         let mut text = status.backends.iter()
-            .map(|b| if b == "processor" { "processor".to_string() } else { format!("graphics card ({b})") })
+            .map(|b| if b == "processor" { if status.h265_on_processor { "processor (H.265)" } else { "processor" }.to_string() } else { format!("graphics card ({b})") })
             .collect::<Vec<_>>().join(", ");
         if hw_decode != status.backends.iter().any(|b| b != "processor") {
             text += &if hw_decode && status.hardware_failed {
@@ -1657,7 +1657,7 @@ impl Plugin for SetupPlugin {
             ("look", "corners-picked") => self.on_appearance(host, |a| a.corners = [Corners::Sharp, Corners::Normal, Corners::Round][index.clamp(0, 2) as usize]),
             ("look", "text-picked") => self.on_appearance(host, |a| a.text = [TextSize::Small, TextSize::Normal, TextSize::Large][index.clamp(0, 2) as usize]),
             ("look", "density-picked") => self.on_appearance(host, |a| a.density = [Density::Compact, Density::Normal, Density::Comfortable][index.clamp(0, 2) as usize]),
-            ("look", "contrast-toggled") => self.on_appearance(host, |a| a.contrast = on),
+            ("look", "contrast-picked") => self.on_appearance(host, |a| a.contrast = [ContrastChoice::System, ContrastChoice::On, ContrastChoice::Off][index.clamp(0, 2) as usize]),
             ("look", "motion-picked") => self.on_appearance(host, |a| a.motion = [MotionChoice::System, MotionChoice::Full, MotionChoice::Reduced, MotionChoice::Off][index.clamp(0, 3) as usize]),
             ("look", "start-picked") => self.on_appearance(host, |a| a.start = start::choices().nth(index.max(0) as usize).unwrap_or(start::OFF)),
             ("look", "tip-delay-moved") => {

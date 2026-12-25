@@ -135,7 +135,7 @@ fn read_piece(feed: &mut NetFeed, round: u32, line: &Arc<Line>) -> FeedEnd {
             Ok(packet) => {
                 // One without a time is due with the one before it
                 let time = feed.picture_time.unwrap_or_else(|| line.queues().pictures.back().map_or(0, |p| p.time));
-                line.picture(Picture { round, time, key: h264::has_idr(&packet.data), arrived: packet.time_ns, data: packet.data });
+                line.picture(Picture { round, time, key: feed.converter.can_start_at(&packet.data), arrived: packet.time_ns, data: packet.data });
             }
             Err(end) => return end,
         }
@@ -148,10 +148,13 @@ fn read_pictures(mut feed: NetFeed, mut round: u32, line: &Arc<Line>) -> FeedEnd
             FeedEnd::Closed => {}
             end => return end,
         }
+        let codec = feed.codec();
         feed.input.close();
         let (Some(download), notes, patience) = (feed.input.download.take(), feed.notes.clone(), feed.patience) else { return FeedEnd::Closed };
         drop(feed);
         (feed, round) = match open_piece(download, &notes, patience) {
+            // Opened again, it gets a decoder for what it sends now
+            Ok((next, _)) if next.codec() != codec => return FeedEnd::Error(format!("network stream: the video changed to {}", next.converter.config().standard().name())),
             Ok(next) => next,
             Err(NetworkError::Unsupported(codec)) => return FeedEnd::Error(format!("network stream: unsupported video ({codec})")),
             Err(NetworkError::Failed(why)) => return FeedEnd::Error(format!("network stream: {why}")),
@@ -296,12 +299,15 @@ pub(super) struct Paced {
     shown: u64,
     rate: FrameRate,
     skipped: Arc<std::sync::atomic::AtomicU32>,
+    /// Whether decoding can start at the last picture handed on.
+    key: bool,
 }
 
 impl Paced {
-    pub(super) fn open(video: Box<Download>, sound: Option<Box<Download>>, pace: Pace, control: &Arc<Control>, notes: &NetworkNotes) -> Result<Paced, NetworkError> {
+    pub(super) fn open(video: Box<Download>, sound: Option<Box<Download>>, pace: Pace, control: &Arc<Control>, notes: &NetworkNotes) -> Result<(Codec, Paced), NetworkError> {
         // The download watches over how long a part may take
         let (feed, round) = open_piece(video, notes, Duration::from_secs(3600))?;
+        let codec = feed.codec();
         let mut rate = FrameRate::default();
         if let Some(said) = feed.stated {
             rate.stated(said);
@@ -320,7 +326,7 @@ impl Paced {
             // The pictures' thread would wait for a reader that never comes
             spawn("stream-sound", Box::new(move |line| read_sound(sound, line))).inspect_err(|_| Stop(control.clone(), line.clone()).stop())?;
         }
-        Ok(Paced { line, control: control.clone(), player: Player::new(pace), shown: monotonic_ns(), rate, skipped: Arc::default() })
+        Ok((codec, Paced { line, control: control.clone(), player: Player::new(pace), shown: monotonic_ns(), rate, skipped: Arc::default(), key: false }))
     }
 
     fn next(&mut self) -> Result<Packet, FeedEnd> {
@@ -348,6 +354,7 @@ impl Paced {
                         queues.held -= picture.data.len();
                         self.line.changed.notify_all();
                         self.shown = now;
+                        self.key = picture.key;
                         self.rate.frame(due);
                         return Ok(Packet { data: picture.data, time_ns: now });
                     }
@@ -402,8 +409,8 @@ impl VideoFeed for Paced {
         Some(self.rate.shared())
     }
 
-    fn is_keyframe(&self, data: &[u8]) -> bool {
-        h264::has_idr(data)
+    fn is_keyframe(&self, _data: &[u8]) -> bool {
+        self.key
     }
 
     fn send_sound_to(&mut self, sink: Box<dyn SoundSink>) {

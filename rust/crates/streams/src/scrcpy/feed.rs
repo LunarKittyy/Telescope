@@ -9,7 +9,7 @@ use std::io::ErrorKind;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::{Duration, Instant};
 use telescope_core::audio::{AudioFeed, AudioPacket};
-use telescope_core::h264::{Config, Converter};
+use telescope_core::h264::{Config, Converter, Standard};
 use telescope_core::media::{FeedEnd, FeedStopper, OpenStop, Packet};
 
 /// The server takes a moment to listen.
@@ -52,7 +52,7 @@ impl ScrcpyFeed {
             match protocol::read_message(&mut self.socket.until(deadline))? {
                 // The new size arrives in the parameter sets that follow
                 Message::Session { .. } => {}
-                Message::Media { config: true, data } => self.video.set_config(Config::from_extradata(&data)?),
+                Message::Media { config: true, data } => self.video.set_config(Config::from_extradata(Standard::H264, &data)?),
                 Message::Media { config: false, data } => {
                     if let Some(unit) = self.video.unit(&data)? {
                         return Ok(Packet { data: unit.data, time_ns: telescope_core::time::monotonic_ns() });
