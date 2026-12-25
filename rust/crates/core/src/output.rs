@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 /// How many virtual cameras streams can go to at once.
 pub const MAX_SLOTS: u32 = 4;
 
-/// Whether a stream's slot is no virtual camera: its pictures are only for the joined one. Each such stream has a number of its own.
+/// How many cameras can stream at once. Those past the virtual cameras go out in the joined picture or through a plugin that sends streams on.
+pub const MAX_STREAMS: u32 = 9;
+
+/// Whether a stream's slot is no virtual camera. Each such stream has a number of its own.
 pub fn goes_nowhere(slot: u32) -> bool {
     slot >= MAX_SLOTS
 }

@@ -301,6 +301,10 @@ msgstr "Усі трансляції"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Крайній правий - «Динамічний», що сам підлаштовується під з'єднання."
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "Дозволити"
 
@@ -882,6 +886,10 @@ msgstr "Камера {id} (задня)"
 #, python-brace-format
 msgid "Camera {id} (front)"
 msgstr "Камера {id} (фронтальна)"
+
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
 
 msgid "Cameras"
 msgstr ""
@@ -2289,6 +2297,9 @@ msgstr "Брандмауер"
 
 msgid "Fit its shape"
 msgstr "Підігнати форму"
+
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Виправляйте текст або додавайте мову без програмування."
@@ -3797,6 +3808,9 @@ msgstr "Монохромний"
 msgid "More"
 msgstr "Ще"
 
+msgid "More cameras"
+msgstr ""
+
 #, python-brace-format
 msgid "More for {name}"
 msgstr ""
@@ -4245,6 +4259,9 @@ msgstr "Кількість фото в серії."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Кількість знімків у серії експозиції, рівномірно розподілених навколо експозиції відео."
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4271,6 +4288,9 @@ msgstr "Не в ефірі"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "Вимкнено, оскільки файли плагіна змінилися після його ввімкнення. Увімкніть його знову, якщо ви довіряєте новій версії."
 
@@ -4281,6 +4301,9 @@ msgstr "Вимкнено, бо досягнуто ліміту знімків {s
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "Вимкнено, бо на диску лишилося менше {size} ГБ"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Вимкнено до перезапуску Telescope через збій відеокарти"
@@ -4507,6 +4530,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "Варіант"
 
@@ -4520,6 +4546,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4832,6 +4861,9 @@ msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Виберіть картинку, яка буде позаду вас."
+
+msgid "Pick where it goes"
+msgstr ""
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Виберіть, з якої камери телефону транслювати."
@@ -6811,9 +6843,6 @@ msgstr "Транслювати з веб-камер і карт захоплен
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "Трансляція на віртуальній камері {n}"
@@ -6825,6 +6854,9 @@ msgid "Stream reconnected"
 msgstr "Трансляцію відновлено"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7352,7 +7384,7 @@ msgstr "Telescope тут читає лише 8-бітний H.264. Програ�
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope відхилив запит, оскільки він надійшов не від команди Telescope цього користувача."
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -10370,6 +10402,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "тема класична темна синя вигляд оформлення стара олед чорна світла біла theme classic dark blue appearance look old oled black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "на {output}"
@@ -10706,6 +10739,10 @@ msgstr "{name} не транслює"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} joined"
 msgstr ""
 
 #, python-brace-format

@@ -8,6 +8,18 @@ use std::sync::Arc;
 /// Event::Custom name for a change in what Host::cameras lists.
 pub const CAMERAS_CHANGED: &str = "cameras.changed";
 
+/// UiEvent.ui and callback for sending a source's stream on, or no longer (Plugin::stream_sender).
+pub const SENDER: &str = "sender";
+pub const SEND: &str = "send";
+
+/// A plugin that sends single streams on to other programs, the other way out for a camera with no virtual camera (Plugin::stream_sender).
+#[derive(Clone, Debug, PartialEq)]
+pub struct StreamSender {
+    /// "PipeWire output", already in the person's language.
+    pub name: String,
+    pub icon: String,
+}
+
 /// The stream the picture goes out on, as that camera's picture was before the others were drawn in.
 pub type OwnPicture = Arc<dyn Fn() -> Option<PipelineFrame> + Send + Sync>;
 
