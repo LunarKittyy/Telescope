@@ -535,6 +535,8 @@ pub struct CardPreview {
     plain: Option<wgpu::Texture>,
     /// The pictures' own small ones shown last: the window may still draw them.
     showing: [Option<Arc<Small>>; 2],
+    /// Tells its wish from another preview's.
+    number: u64,
     next: usize,
     /// The widest a scope's picture is.
     scope_width: u32,
@@ -548,7 +550,8 @@ pub struct CardPreview {
 
 impl CardPreview {
     pub fn new(gpu: Arc<Gpu>, scope_width: u32) -> CardPreview {
-        CardPreview { gpu, pictures: [None, None], plain: None, showing: [None, None], next: 0, scope_width, scope: false, samples: ScopeSamples::default(), refused: Strikes::default(), since_check: 0 }
+        static NUMBERS: AtomicU64 = AtomicU64::new(0);
+        CardPreview { number: NUMBERS.fetch_add(1, Ordering::Relaxed), gpu, pictures: [None, None], plain: None, showing: [None, None], next: 0, scope_width, scope: false, samples: ScopeSamples::default(), refused: Strikes::default(), since_check: 0 }
     }
 
     /// The frame as a texture of this size, with the tools of `tint` on it when there is one.
@@ -561,17 +564,18 @@ impl CardPreview {
         let card = super::later::on_card(frame).filter(|c| c.paintable(&self.gpu));
         #[cfg(all(target_os = "linux", ffmpeg))]
         if let Some(packed) = frame.picture().and_then(|p| p.as_any().downcast_ref::<Packed>()).filter(|p| p.paintable(&self.gpu)) {
-            self.gpu.want_small((width, height));
-            return self.paint_with(width, height, tint, packed.small(), |gpu, target| packed.paint(gpu, target));
+            let small = packed.small();
+            small.wish.ask(self.number, (width, height));
+            return self.paint_with(width, height, tint, small.picture.as_ref(), |gpu, target| packed.paint(gpu, target));
         }
         let landed = match card {
             Some(_) => None,
             None => Some(frame.landed()?),
         };
-        if card.is_some() {
-            self.gpu.want_small((width, height));
+        if let Some(card) = card {
+            card.small().wish.ask(self.number, (width, height));
         }
-        self.paint_with(width, height, tint, card.and_then(|c| c.small()), |gpu, target| match (card, &landed) {
+        self.paint_with(width, height, tint, card.and_then(|c| c.small().picture.as_ref()), |gpu, target| match (card, &landed) {
             (Some(card), _) => card.paint(gpu, target).unwrap_or_else(|| Err("the picture is no longer on this card".into())),
             (None, Some(landed)) => gpu.paint(landed, target),
             (None, None) => Err("no picture to paint".into()),

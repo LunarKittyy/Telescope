@@ -85,7 +85,7 @@ pub(crate) struct Packed {
     /// The planes for the preview, made along with it while the preview is on screen.
     planes: OnceLock<[wgpu::Texture; 3]>,
     /// The window's small picture of it.
-    small: Option<Arc<Small>>,
+    small: Shrunk,
     /// How long the card took over it.
     pub(crate) waited_ns: u64,
 }
@@ -150,8 +150,8 @@ impl Packed {
         Ok(self.planes.get_or_init(|| planes).clone())
     }
 
-    pub(super) fn small(&self) -> Option<&Arc<Small>> {
-        self.small.as_ref()
+    pub(super) fn small(&self) -> &Shrunk {
+        &self.small
     }
 
     /// Draws the picture into target, from the card's copy.
@@ -225,10 +225,10 @@ impl Gpu {
     }
 
     /// The decoder's picture as I420 in memory the camera can write from, made and brought down in one submission.
-    pub(crate) fn pack(self: &Arc<Self>, frame: &Frame, cancel: &dyn Fn() -> bool) -> Result<Packed, String> {
+    pub(crate) fn pack(self: &Arc<Self>, frame: &Frame, wish: &Arc<Wish>, cancel: &dyn Fn() -> bool) -> Result<Packed, String> {
         let direct = self.lays_out((frame.width, frame.height));
         let taken_in = std::cell::Cell::new(false);
-        let packed = self.guarded("packing a picture", || self.pack_unguarded(frame, cancel, &taken_in));
+        let packed = self.guarded("packing a picture", || self.pack_unguarded(frame, wish, cancel, &taken_in));
         // A picture the card couldn't take in at all says nothing about the pass
         if let (true, true, false, Err(why)) = (direct, taken_in.get(), cancel(), &packed) {
             if !self.pack_refused.swap(true, Ordering::Relaxed) {
@@ -238,7 +238,7 @@ impl Gpu {
         packed
     }
 
-    fn pack_unguarded(self: &Arc<Self>, frame: &Frame, cancel: &dyn Fn() -> bool, taken_in: &std::cell::Cell<bool>) -> Result<Packed, String> {
+    fn pack_unguarded(self: &Arc<Self>, frame: &Frame, wish: &Arc<Wish>, cancel: &dyn Fn() -> bool, taken_in: &std::cell::Cell<bool>) -> Result<Packed, String> {
         let (source, way) = unturned(frame.surface().ok_or("not a decoder's picture")?);
         let source = source.clone();
         let surface = source.as_any().downcast_ref::<crate::vaapi_import::Surface>().ok_or("not a VA-API picture")?;
@@ -270,7 +270,7 @@ impl Gpu {
                 self.convert_pass_encoded(&mut enc, &views, Mode::ToY, &texture, across, (w, h), false, PACK | read);
                 Some(texture)
             };
-            let small = self.small();
+            let small = self.small(wish);
             // Only samples the planes would hold unchanged are read straight from the decoder's picture
             let straight = read == FROM_NV12;
             let i420 = (previewed || small.is_some() && !straight).then(|| [(w, h), (chroma(w), chroma(h)), (chroma(w), chroma(h))].map(|(w, h)| self.texture(w, h, wgpu::TextureFormat::R8Unorm)));
@@ -294,11 +294,11 @@ impl Gpu {
             Ok((texture, i420, small, buffer, index))
         })??;
         span("submit", began);
-        self.map_packed(buffer, index, (w, h), texture, (i420, small), cancel)
+        self.map_packed(buffer, index, (w, h), texture, (i420, Shrunk { wish: wish.clone(), picture: small }), cancel)
     }
 
     /// Sends a picture off with a copy the camera can write from, None for one that isn't I420.
-    pub(crate) fn pack_held(self: &Arc<Self>, held: &mut Held, cancel: &dyn Fn() -> bool) -> Result<Option<Arc<dyn telescope_core::media::CardPicture>>, String> {
+    pub(crate) fn pack_held(self: &Arc<Self>, held: &mut Held, wish: &Arc<Wish>, cancel: &dyn Fn() -> bool) -> Result<Option<Arc<dyn telescope_core::media::CardPicture>>, String> {
         if held.format != PixelFormat::I420 {
             return Ok(None);
         }
@@ -307,7 +307,7 @@ impl Gpu {
             let size = held.size();
             let began = monotonic_ns();
             let (planes, texture, buffer) = self.scoped(|| {
-                self.draw_small(held);
+                self.draw_small(held, wish);
                 let planes = held.planes.clone().unwrap_or_else(|| {
                     let rgba = self.ensure_rgba(held);
                     self.planes_of(&mut held.enc, &rgba)
@@ -320,7 +320,7 @@ impl Gpu {
             })?;
             let index = self.send(held)?;
             span("submit", began);
-            let packed = self.map_packed(buffer, index, size, Some(texture), (Some(planes), held.small.take()), cancel)?;
+            let packed = self.map_packed(buffer, index, size, Some(texture), (Some(planes), std::mem::take(&mut held.small)), cancel)?;
             // The planes are the packed picture's from here on
             held.planes = None;
             held.waited_ns += packed.waited_ns;
@@ -347,7 +347,7 @@ impl Gpu {
     }
 
     /// Waits for a packed picture and lays its bytes open.
-    fn map_packed(self: &Arc<Self>, buffer: wgpu::Buffer, index: wgpu::SubmissionIndex, size: (u32, u32), texture: Option<wgpu::Texture>, (planes, small): (Option<[wgpu::Texture; 3]>, Option<Arc<Small>>), cancel: &dyn Fn() -> bool) -> Result<Packed, String> {
+    fn map_packed(self: &Arc<Self>, buffer: wgpu::Buffer, index: wgpu::SubmissionIndex, size: (u32, u32), texture: Option<wgpu::Texture>, (planes, small): (Option<[wgpu::Texture; 3]>, Shrunk), cancel: &dyn Fn() -> bool) -> Result<Packed, String> {
         let began = monotonic_ns();
         let (tx, rx) = std::sync::mpsc::channel();
         buffer.slice(..).map_async(wgpu::MapMode::Read, move |r| {

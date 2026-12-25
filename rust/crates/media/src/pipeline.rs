@@ -384,6 +384,8 @@ pub struct Pipeline {
     camera_fit: Arc<AtomicU64>,
     /// This stream's last submission to the card, so streams sharing the card don't wait for each other's pictures.
     pacing: gpu::Pacing,
+    /// How big the window shows this stream.
+    small_wish: Arc<gpu::Wish>,
     /// Whether the last frame ran its either-way steps off the card, so leaving the card releases cached textures once.
     was_off_card: bool,
     /// The newest trial of the card still out, and the flag that calls it off.
@@ -426,7 +428,7 @@ impl Pipeline {
 
     /// One that listens to this balance instead of the app's, so tests of the card don't move each other's steps.
     pub fn with_balance(balance: Arc<Balance>) -> Pipeline {
-        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), source: None, card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), spares_unused: 0, off_memory: u32::MAX, freed: false, on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), cover: None, view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), was_off_card: false, trial: None, card_decoder: false, composed: gpu::Composed::default() };
+        let pipeline = Pipeline { steps: Vec::new(), gpu: None, started_ns: None, mask: None, tally: Tally::default(), last_transfers: (0, 0), balance: balance.lane(), size: (0, 0), source: None, card_lost: false, deferred_failed: Arc::default(), stats: None, pool: SparePool::default(), spares_unused: 0, off_memory: u32::MAX, freed: false, on_card: false, last_readback_ns: 0, hiding: Arc::default(), applied: Arc::default(), cover: None, view_key: None, forget_due: false, surface_wish: Arc::default(), plain_steps: Arc::default(), camera_fit: Arc::default(), pacing: gpu::Pacing::default(), small_wish: Arc::default(), was_off_card: false, trial: None, card_decoder: false, composed: gpu::Composed::default() };
         // Asked before the first picture, which sizes the decoder's pool: a stream with no steps yet takes them in on the card
         pipeline.note_surface_wish();
         pipeline
@@ -622,10 +624,10 @@ impl Pipeline {
             // One at the camera's size goes there from where the card puts it, made in the same go
             let to_camera = frame.alpha().is_none() && self.camera_size() == Some((frame.width, frame.height));
             let held = chain.held.as_mut().unwrap();
-            let sent = if to_camera { gpu.pack_held(held, &|| ctx.stopped()) } else { Ok(None) };
+            let sent = if to_camera { gpu.pack_held(held, &self.small_wish, &|| ctx.stopped()) } else { Ok(None) };
             let packed = sent.and_then(|packed| match packed {
                 Some(packed) => Ok(Some(packed)),
-                None => gpu.submit_held(held, &mut self.pacing, &|| ctx.stopped()).map(|()| None),
+                None => gpu.submit_held(held, &mut self.pacing, &self.small_wish, &|| ctx.stopped()).map(|()| None),
             });
             match packed {
                 Ok(packed) => {
@@ -1035,7 +1037,7 @@ impl Pipeline {
     #[cfg(all(target_os = "linux", ffmpeg))]
     fn pack_plain(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<Arc<dyn telescope_core::media::CardPicture>> {
         let gpu = self.gpu().filter(|gpu| !gpu.is_lost() && !gpu.is_software())?;
-        match gpu.pack(frame, &|| ctx.stopped()) {
+        match gpu.pack(frame, &self.small_wish, &|| ctx.stopped()) {
             Ok(packed) => {
                 self.balance.note_wait(packed.waited_ns);
                 Some(Arc::new(packed))

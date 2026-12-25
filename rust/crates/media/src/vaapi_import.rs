@@ -883,7 +883,7 @@ mod tests {
         // Wide enough that neither way has gaps between its rows, so both take the same room
         let Some(packets) = testenc::hd(Standard::H264, 3, 512, 288, "smpte170m") else { return eprintln!("no H.264 encoder; skipped") };
         let frame = decode_surface(&mut codec, &packets).expect("a decoded frame");
-        drop(gpu.pack(&frame, &|| false).unwrap());
+        drop(gpu.pack(&frame, &Arc::default(), &|| false).unwrap());
         let mut held = gpu.lift(&frame).unwrap();
         assert!(gpu.land(&mut held).unwrap().data == frame.materialise().data);
     }
@@ -915,7 +915,7 @@ mod tests {
                 let in_place = lay(later.clone());
                 assert!(later.landed().is_none(), "{name}: read where it was");
                 assert!(in_place.data == lay(cpu.into()).data, "{name}");
-                let packed = gpu.pack(&frame, &|| false).unwrap();
+                let packed = gpu.pack(&frame, &Arc::default(), &|| false).unwrap();
                 assert!(in_place.data == lay(PipelineFrame::new(frame.clone(), Some(Arc::new(packed)))).data, "{name}: one on its way to its own camera");
             }
         }

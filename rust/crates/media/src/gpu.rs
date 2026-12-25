@@ -195,9 +195,8 @@ pub struct Gpu {
     pub adapter_name: String,
     /// Set when the device is lost or wgpu panicked: nothing more goes to this card.
     lost: Arc<AtomicBool>,
-    /// How big the window wants its pictures, and when it said so last.
-    small_wanted: Mutex<Option<((u32, u32), u64)>>,
     /// Whether a decoder's picture was taken in on this card before.
+    #[cfg(all(target_os = "linux", ffmpeg))]
     took_in: AtomicBool,
     /// How long a readback waits for the card (READBACK_WAIT, or SOFTWARE_READBACK_WAIT for a software one).
     wait_limit: std::time::Duration,
@@ -581,8 +580,8 @@ impl Gpu {
             pack_refused: AtomicBool::new(false),
             adapter_name,
             lost,
+            #[cfg(all(target_os = "linux", ffmpeg))]
             took_in: AtomicBool::new(false),
-            small_wanted: Mutex::default(),
             wait_limit,
             #[cfg(test)]
             fault: Mutex::new(None),
@@ -866,7 +865,7 @@ impl Gpu {
     }
 
     /// A texture's bytes, for tests.
-    #[cfg(all(test, target_os = "linux", ffmpeg))]
+    #[cfg(test)]
     pub(crate) fn pixels(&self, texture: &wgpu::Texture) -> Vec<u8> {
         self.download_timed(self.device.create_command_encoder(&Default::default()), &[texture], &[4]).unwrap().0
     }
@@ -1056,6 +1055,8 @@ impl Gpu {
     }
 
     fn lift_unguarded(&self, frame: &Frame, block_chroma: bool, along: bool) -> Result<Held, String> {
+        #[cfg(not(all(target_os = "linux", ffmpeg)))]
+        let _ = along;
         #[cfg(test)]
         if self.take_fault(|f| matches!(f, Fault::LiftPanic)) {
             panic!("an injected panic while lifting");
@@ -1071,7 +1072,7 @@ impl Gpu {
                     Err(why) => surface.disable(&why),
                 }
             }
-            return self.lift_unguarded(&frame.materialise(), block_chroma, along);
+            return self.lift_unguarded(&frame.materialise(), block_chroma, false);
         }
         #[cfg(all(windows, ffmpeg))]
         if let Some(source) = frame.surface() {
@@ -1083,7 +1084,7 @@ impl Gpu {
                     Err(why) => surface.disable(&why),
                 }
             }
-            return self.lift_unguarded(&frame.materialise(), block_chroma, along);
+            return self.lift_unguarded(&frame.materialise(), block_chroma, false);
         }
         if !matches!(frame.format, PixelFormat::I420 | PixelFormat::Nv12 | PixelFormat::Rgba | PixelFormat::Bgra) {
             return Err(format!("{:?} frames can't go on the card", frame.format));
@@ -1108,7 +1109,7 @@ impl Gpu {
             }
         })?;
         span("upload", began);
-        Ok(Held { enc, a, b: None, used, width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: false, broken: false, sent: None, decoders: Vec::new(), reads: Vec::new(), small: None })
+        Ok(Held { enc, a, b: None, used, width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: false, broken: false, sent: None, decoders: Vec::new(), reads: Vec::new(), small: Shrunk::default() })
     }
 
     /// A decoder's NV12 picture as I420 planes of the camera's encoding and this size, recorded on enc. `read` says how it's encoded and turned.
@@ -1138,7 +1139,7 @@ impl Gpu {
                 (enc, Some(a), None)
             }
         })?;
-        let mut held = Held { enc, a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: None, decoders: vec![(source, planes)], reads: Vec::new(), small: None };
+        let mut held = Held { enc, a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: None, decoders: vec![(source, planes)], reads: Vec::new(), small: Shrunk::default() };
         // The first one goes by itself, so a card that can't take the decoder's pictures in shows it here and not as a step that failed
         if !along || !self.took_in.swap(true, Ordering::Relaxed) {
             if let Err(why) = self.send_decoders(&mut held) {
@@ -1204,7 +1205,7 @@ impl Gpu {
             self.queue.on_submitted_work_done(move || drop((source, imported)));
             Ok(out)
         })??;
-        Ok(Some(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: None, decoders: Vec::new(), reads: Vec::new(), small: None }))
+        Ok(Some(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: None, decoders: Vec::new(), reads: Vec::new(), small: Shrunk::default() }))
     }
 
     /// An RGBA picture's I420 planes.
@@ -1375,7 +1376,7 @@ impl Gpu {
         self.guarded("reading a small picture back", || {
             self.card_ok()?;
             held.usable()?;
-                let (w, h) = (held.width, held.height);
+            let (w, h) = (held.width, held.height);
             let (sw, sh) = size;
             // One output pixel averages a grid of this many samples a side, enough to cover the source pixels it stands for
             let taps = |from: u32, to: u32| from.div_ceil(to.max(1)).clamp(1, 16);
@@ -1430,7 +1431,7 @@ impl Gpu {
     }
 
     /// Submit the recorded steps without copying any pixels to RAM, after the pipeline's own last submission has finished.
-    pub(crate) fn submit_held(self: &Arc<Self>, held: &mut Held, pacing: &mut Pacing, cancel: &dyn Fn() -> bool) -> Result<(), String> {
+    pub(crate) fn submit_held(self: &Arc<Self>, held: &mut Held, pacing: &mut Pacing, wish: &Arc<Wish>, cancel: &dyn Fn() -> bool) -> Result<(), String> {
         self.guarded("submitting a card picture", || {
             held.usable()?;
             // Wait for this pipeline's previous picture before queuing more work; other streams on the card have their own
@@ -1443,7 +1444,7 @@ impl Gpu {
                 pacing.0 = Some((self.serial, index));
                 return Ok(());
             }
-            self.scoped(|| self.draw_small(held))?;
+            self.scoped(|| self.draw_small(held, wish))?;
             let index = self.send(held)?;
             pacing.0 = Some((self.serial, index));
             Ok(())
@@ -1471,27 +1472,22 @@ impl Gpu {
         }
     }
 
-    /// The window wants its pictures this big: the next ones come with one, drawn in the submission that makes them.
-    fn want_small(&self, size: (u32, u32)) {
-        *self.small_wanted.lock().unwrap_or_else(|e| e.into_inner()) = Some((size, monotonic_ns()));
+    /// Room for the window's small picture of a stream's next one, while a preview has asked for it lately.
+    fn small(self: &Arc<Self>, wish: &Wish) -> Option<Arc<Small>> {
+        wish.size().map(|(w, h)| Arc::new(Small { gpu: self.clone(), texture: self.texture(w, h, WORK) }))
     }
 
-    /// Room for the window's small picture, while the window has asked for one lately.
-    fn small(self: &Arc<Self>) -> Option<Arc<Small>> {
-        let ((w, h), asked) = (*self.small_wanted.lock().unwrap_or_else(|e| e.into_inner()))?;
-        (monotonic_ns().saturating_sub(asked) < SMALL_LASTS_NS).then(|| Arc::new(Small { gpu: self.clone(), texture: self.texture(w, h, WORK) }))
-    }
-
-    /// Records the window's small picture of a held one, if it wants any.
-    fn draw_small(self: &Arc<Self>, held: &mut Held) {
+    /// Records the window's small picture of a held one, if a preview of its stream wants any.
+    fn draw_small(self: &Arc<Self>, held: &mut Held, wish: &Arc<Wish>) {
+        held.small = Shrunk { wish: wish.clone(), picture: None };
         let picture = match (&held.planes, &held.a) {
             (Some(planes), _) => Shown::Planes(planes.clone(), held.block_chroma),
             (None, Some(a)) => Shown::Rgba(a.clone()),
             (None, None) => return,
         };
-        let Some(small) = self.small() else { return };
+        let Some(small) = self.small(wish) else { return };
         self.paint_into(&mut held.enc, &picture, (held.width, held.height), &small.texture);
-        held.small = Some(small);
+        held.small.picture = Some(small);
     }
 
     /// Done with a held picture: its textures go back for the next frame.
@@ -1766,7 +1762,7 @@ pub struct Held {
     /// The other streams' pictures it was laid out from, kept until the card has been told to read them.
     reads: Vec<(String, telescope_core::media::PipelineFrame)>,
     /// The window's small picture of it, once it's recorded.
-    small: Option<Arc<Small>>,
+    small: Shrunk,
 }
 
 impl Held {
@@ -1808,6 +1804,45 @@ impl Drop for Small {
     }
 }
 
+/// How big a preview wants one stream's pictures: the stream's next ones come with one, drawn in the submission that makes them.
+#[derive(Default)]
+pub(crate) struct Wish(Mutex<Option<Asked>>);
+
+#[derive(Clone, Copy)]
+struct Asked {
+    /// Which preview (CardPreview's number).
+    by: u64,
+    size: (u32, u32),
+    at_ns: u64,
+}
+
+impl Wish {
+    /// The first preview to ask is served until it stops asking. Another one of the same stream draws its own.
+    fn ask(&self, by: u64, size: (u32, u32)) {
+        let mut asked = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if asked.is_none_or(|a| a.by == by || !a.lasts()) {
+            *asked = Some(Asked { by, size, at_ns: monotonic_ns() });
+        }
+    }
+
+    fn size(&self) -> Option<(u32, u32)> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).filter(Asked::lasts).map(|a| a.size)
+    }
+}
+
+impl Asked {
+    fn lasts(&self) -> bool {
+        monotonic_ns().saturating_sub(self.at_ns) < SMALL_LASTS_NS
+    }
+}
+
+/// A picture's small one, if it came with any, and where a preview asks for its stream's next ones.
+#[derive(Clone, Default)]
+struct Shrunk {
+    wish: Arc<Wish>,
+    picture: Option<Arc<Small>>,
+}
+
 /// What a submitted card picture paints from: either its RGBA texture or its I420 planes directly.
 enum Shown {
     Rgba(wgpu::Texture),
@@ -1827,7 +1862,7 @@ pub(crate) struct CardFrame {
     /// Only a landing takes this lock; painting uses `shown`, so the window never waits behind a readback.
     held: Mutex<Option<Held>>,
     shown: (Shown, (u32, u32)),
-    small: Option<Arc<Small>>,
+    small: Shrunk,
     landed: OnceLock<Frame>,
     /// What the card steps began from, only until the picture lands (its last good frame if the landing fails, and the cut-out it carries): a decoder surface in it isn't held longer.
     before: Mutex<Option<Frame>>,
@@ -1861,7 +1896,7 @@ impl CardFrame {
         };
         gpu.give_back(release);
         let size = held.size();
-        let small = held.small.take();
+        let small = std::mem::take(&mut held.small);
         Self { gpu, shown: (shown, size), small, held: Mutex::new(Some(held)), landed: OnceLock::new(), before: Mutex::new(Some(before)), cut_out, stood_in: OnceLock::new(), i420: OnceLock::new(), shape, fallback, failed, balance }
     }
 
@@ -1896,8 +1931,8 @@ impl CardFrame {
         }).clone()
     }
 
-    fn small(&self) -> Option<&Arc<Small>> {
-        self.small.as_ref()
+    fn small(&self) -> &Shrunk {
+        &self.small
     }
 
     fn paint(&self, gpu: &Gpu, target: &wgpu::Texture) -> Option<Result<(), String>> {
@@ -3314,35 +3349,36 @@ mod tests {
         let frame = yuv_frame(640, 360, |x, y| (16 + (x * 7 + y * 3) % 220) as u8, 90, 160);
         let steps: [&[&str]; 2] = [&[], &[IDENTITY]];
         for shaders in steps {
-            let made = || {
+            let made = |wish: &Arc<Wish>| {
                 let mut held = gpu.lift(&frame).unwrap();
                 for wgsl in shaders {
                     let mut slot = ShaderSlot::new(step(wgsl, json!({})));
                     slot.prepare(&gpu).unwrap();
                     gpu.shade(&mut held, &slot, 0.0, None).unwrap();
                 }
-                gpu.submit_held(&mut held, &mut Pacing::default(), &|| false).unwrap();
-                CardFrame::new(gpu.clone(), held, frame.clone(), LandingFailure::Dark, Arc::default(), None)
+                gpu.submit_held(&mut held, &mut Pacing::default(), wish, &|| false).unwrap();
+                let card = CardFrame::new(gpu.clone(), held, frame.clone(), LandingFailure::Dark, Arc::default(), None);
+                telescope_core::media::PipelineFrame::new(frame.clone(), Some(Arc::new(card)))
             };
-            *gpu.small_wanted.lock().unwrap() = None;
-            assert!(made().small().is_none(), "nobody asked for one");
-            gpu.want_small((160, 90));
-            let picture = made();
-            let small = picture.small().expect("one of the size asked for");
-            let painted = gpu.picture(160, 90);
-            picture.paint(&gpu, &painted).unwrap().unwrap();
-            assert_eq!(gpu.pixels(&small.texture), gpu.pixels(&painted), "{shaders:?}");
-            // The preview shows it as it is, and paints one of another size itself
+            let small = |picture: &telescope_core::media::PipelineFrame| later::on_card(picture).unwrap().small().picture.as_ref().map(|s| s.texture.clone());
+            let (shown, hidden) = (Arc::<Wish>::default(), Arc::<Wish>::default());
             let mut preview = CardPreview::new(gpu.clone(), 64);
-            let picture = telescope_core::media::PipelineFrame::new(frame.clone(), Some(Arc::new(picture)));
-            let shown = preview.paint_picture(&picture, 160, 90, None).unwrap();
-            assert_eq!(shown, on_card_small(&picture));
-            assert_ne!(preview.paint_picture(&picture, 80, 45, None).unwrap(), shown);
+            let first = made(&shown);
+            assert!(small(&first).is_none(), "nobody asked for one");
+            let painted = preview.paint_picture(&first, 160, 90, None).unwrap();
+            let second = made(&shown);
+            let along = small(&second).expect("one of the size asked for");
+            assert_eq!(gpu.pixels(&along), gpu.pixels(&painted), "{shaders:?}");
+            assert_eq!(preview.paint_picture(&second, 160, 90, None).unwrap(), along, "it's shown as it is");
+            assert!(small(&made(&hidden)).is_none(), "a stream nobody looks at draws none");
+            // Another preview of the same stream paints its own, and the first one is still served
+            let mut other = CardPreview::new(gpu.clone(), 64);
+            assert_eq!(other.paint_picture(&second, 80, 45, None).unwrap().width(), 80);
+            assert_eq!(small(&made(&shown)).unwrap().width(), 160);
+            // One that changed its size gets the next picture in it
+            preview.paint_picture(&second, 200, 112, None).unwrap();
+            assert_eq!(small(&made(&shown)).unwrap().width(), 200);
         }
-    }
-
-    fn on_card_small(picture: &telescope_core::media::PipelineFrame) -> wgpu::Texture {
-        later::on_card(picture).unwrap().small().unwrap().texture.clone()
     }
 
     #[test]
