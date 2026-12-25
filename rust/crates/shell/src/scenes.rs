@@ -229,6 +229,15 @@ pub fn check(scenes: &[Scene]) -> Result<Vec<(String, crate::walk::Walk)>, Strin
     Ok(found)
 }
 
+/// Opens what a card's property opens: that is a changed handler, which runs as the window draws.
+pub fn open_popups(w: &std::rc::Rc<crate::window::Window>, width: f32, height: f32) {
+    for _ in 0..2 {
+        crate::offscreen::draw(w.ui.window(), width, height, 1.0);
+        settle(w);
+        crate::offscreen::skip(Duration::from_millis(400));
+    }
+}
+
 /// The controls of a scene's window, which is walked through too when that was asked for.
 fn looked_at(ui: &slint_interpreter::ComponentInstance) -> Vec<Control> {
     let controls = crate::controls::of(ui.window());

@@ -29,6 +29,7 @@ mod cli;
 mod confirm;
 mod dev;
 mod effect_frames;
+mod pictures;
 mod scenes;
 
 /// The translations built into the program (build.rs).

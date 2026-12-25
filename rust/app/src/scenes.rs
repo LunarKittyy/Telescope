@@ -1676,6 +1676,64 @@ fn with_look(mut setup: Setup, look: &str) -> Setup {
     setup
 }
 
+/// Pictures of someone's own for the picture window, the newest first; the second one's file is gone. The other window's pictures fill it up.
+fn own_tiles(count: usize, wait_screen: bool) -> Vec<Value> {
+    let media = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/media");
+    let files = ["pictures/lens-23.webp", "holiday.jpg", "lost/still.webp", "pictures/lens-85.webp", "desk-poster.webp", "pictures/lens-15.webp", "chroma-poster.webp"];
+    let tile = |id: String, name: String, missing: bool| json!({"id": id, "name": name, "detail": "", "own": true, "missing": missing});
+    let own = files.iter().map(|f| media.join(f)).map(|p| tile(format!("file:{}", p.display()), p.file_name().unwrap_or_default().to_string_lossy().into(), !p.exists()));
+    let more: Vec<String> = if wait_screen { telescope_core::rooms::ROOMS.iter().map(|r| format!("room:{}", r.id)).collect() } else {
+        telescope_core::wait::SCREENS.iter().take(8).map(|s| format!("wait:{}", s.id)).collect()
+    };
+    own.chain(more.into_iter().enumerate().map(|(i, id)| tile(id, format!("picture-{}.png", i + 1), false))).take(count).collect()
+}
+
+/// The window that picks the wait screen and Background's picture, with 2 and 15 own pictures, wide and small, dark and light.
+fn picture_scenes(scenes: &mut Vec<Scene>) {
+    let mut add = |kind: &str, own: usize, size: (f32, f32), words: &'static str, hover: &'static str| for look in ["dark", "light"] {
+        let wait_screen = kind.starts_with("wait");
+        scenes.push(Scene::new(format!("pictures-{kind}-{look}"), move || pictures_window(wait_screen, own, size, look, words, hover)));
+    };
+    let small = (560.0, 640.0);
+    for (kind, own, size) in [("wait-2", 2, SETTINGS_SIZE), ("wait-15", 15, SETTINGS_SIZE), ("wait-2-small", 2, small), ("wait-15-small", 15, small),
+        ("background-2", 2, SETTINGS_SIZE), ("background-15", 15, SETTINGS_SIZE), ("background-2-small", 2, small), ("background-15-small", 15, small)] {
+        add(kind, own, size, "", "");
+    }
+    add("wait-words", 2, SETTINGS_SIZE, "Back in 5 minutes", "");
+    add("wait-tile", 2, SETTINGS_SIZE, "", "Night flight");
+    add("wait-full", 15, SETTINGS_SIZE, "", "Open picture");
+}
+
+fn pictures_window(wait_screen: bool, own: usize, (width, height): (f32, f32), look: &str, words: &'static str, hover: &str) -> Setup {
+    telescope_shell::picture_art::drawn_by(crate::pictures::draw);
+    let mut tiles = own_tiles(own, wait_screen);
+    let kept = tiles[own.min(4) - 1]["id"].clone();
+    tiles.extend(if wait_screen { crate::pictures::wait_tiles() } else { crate::pictures::room_tiles() });
+    let picked = if own > 3 { kept } else { json!(if wait_screen { "wait:camp" } else { "room:garden" }) };
+    let props = json!({"pictures": tiles, "pictures-picked": picked, "pictures-own": own, "choosing": true});
+    let services = services_with(quiet(), Changes { streaming: wait_screen, every_card: !wait_screen, ..Changes::default() });
+    let mut setup = with_look(Setup::window(Some(services), main_window_config(true), width, height), look);
+    if wait_screen {
+        setup.page = Page::SettingsPress { tab: "streaming".into(), press: vec![], hover: hover.to_string() };
+        setup.then = Some(Box::new(move |w| {
+            telescope_shell::settings::open(w, "streaming");
+            let Some(settings) = telescope_shell::settings::current() else { return };
+            let mut props = props.clone();
+            props["words"] = json!(words);
+            settings.set_props("wait_screen", "wait-screen", &props);
+        }));
+    } else {
+        setup.page = Page::WindowTop;
+        setup.then = Some(Box::new(move |w| {
+            for (k, v) in props.as_object().into_iter().flatten() {
+                w.set_card_property("background", "card", k, v);
+            }
+            telescope_shell::scenes::open_popups(w, width, height);
+        }));
+    }
+    setup
+}
+
 /// Every scene this app can draw so far.
 pub fn all() -> Vec<Scene> {
     let mut scenes = vec![
@@ -2851,6 +2909,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
         }
     }));
     source_kind_scenes(scenes);
+    picture_scenes(scenes);
     source_menu_scenes(scenes);
     program_scenes(scenes);
     lenslink_scenes(scenes);

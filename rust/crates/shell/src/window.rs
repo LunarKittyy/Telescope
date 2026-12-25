@@ -704,6 +704,7 @@ impl Window {
     /// the plugin that set it (Host::set_shortcut_menu).
     fn wire_shortcut_menu(self: &Rc<Self>) {
         crate::start_art::install(&self.ui);
+        crate::picture_art::install(&self.ui);
         let state = self.state.clone();
         let _ = self.ui.set_global_callback("Shortcuts", "bindings-for", move |args| {
             let action = match args.first() { Some(SValue::String(s)) => s.to_string(), _ => String::new() };

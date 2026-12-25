@@ -543,6 +543,7 @@ impl Settings {
             ]))
         }).collect();
         let _ = ui.set_property("tabs", model(rows));
+        crate::picture_art::install(ui);
         if let Some(w) = self.window.upgrade() {
             let state = w.state.clone();
             let _ = ui.set_global_callback("Folds", "is-folded", move |args| {

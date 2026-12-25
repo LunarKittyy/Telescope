@@ -5,7 +5,7 @@ use super::{rgb, Drawing, Screen, Spot, View};
 use crate::i18n::n_;
 use crate::start::{Path, Shape};
 
-pub const SCREEN: Screen = Screen { id: "taped", name: n_("Note on the lens"), start: Some("iris"), pace: 5.0, draw };
+pub const SCREEN: Screen = Screen { id: "taped", name: n_("Note on the lens"), start: Some("iris"), pace: 0.0, draw };
 
 fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     let v = *v;
@@ -19,7 +19,7 @@ fn draw<'a>(v: &View<'a>) -> Drawing<'a> {
     }
     let down = 2.6 * falls * falls * u;
     let half = if v.words { (w / u * 0.42).min(0.44) } else { 0.31 };
-    let sway = if falls > 0.0 { v.now as f32 * 50.0 } else { v.swing(9.0, 0.0) };
+    let sway = if falls > 0.0 { v.now as f32 * 50.0 } else { 0.0 };
     let turn = -3.0;
     d.moving(sway, 0.1, move |_| {
         let note = Pose::new(w / 2.0, h / 2.0 + 0.1 * u + down, u).turned(turn + falls * 26.0);
