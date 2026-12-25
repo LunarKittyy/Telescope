@@ -341,6 +341,8 @@ mod tests {
     fn card(mine: &Path, body: &str) -> Result<(), String> {
         let file = mine.join("card.slint");
         std::fs::write(&file, body).unwrap();
+        // Its folder has another name each time, so nobody could use what it saves
+        saved::use_folder(None);
         let doc = format!("export {{ Probe }} from {:?};\n", file.to_string_lossy());
         compile("probe.slint", &doc, Vec::new(), "Probe").map(drop)
     }
