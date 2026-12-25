@@ -441,7 +441,7 @@ fn shots_of_the_editor() {
             feed();
             editor(&r, "layout-clicked", vec![json!(n)]);
             for _ in 0..8 {
-                r.skip(100);
+                r.tick(100);
             }
             small_pictures_drawn(&r);
             let shot = telescope_shell::offscreen::draw(r.w.ui.window(), 1380.0, 950.0, 1.0).expect("a picture");

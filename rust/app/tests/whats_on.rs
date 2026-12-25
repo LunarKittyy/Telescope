@@ -84,7 +84,7 @@ fn window(name: &str, phones: &[&str]) -> Rig {
 
 fn settle(r: &Rig) {
     for _ in 0..12 {
-        r.skip(50);
+        r.tick(50);
         offscreen::redraw(r.w.ui.window());
         r.w.process();
     }

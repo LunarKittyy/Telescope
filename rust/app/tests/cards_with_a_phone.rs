@@ -46,7 +46,7 @@ fn click(r: &Rig, e: &ElementHandle) {
     window.dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
     window.dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
     r.w.process();
-    r.skip(1000); // what glides after a click is where it stays
+    r.tick(1000); // what glides after a click is where it stays
 }
 
 /// What a plugin knows: its settings and what it writes in diagnostics.
