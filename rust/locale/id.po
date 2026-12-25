@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Catatan tentang hal yang dilakukan aplikasi untuk membantu melacak masalah"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "Orang lidi menggantikan posisi Anda."
 
@@ -2107,8 +2110,14 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Masukkan alamat kamera, misalnya rtsp://192.168.1.20:8554/stream."
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Masukkan alamat IP iPhone, misalnya 192.168.1.20."
+
+msgid "Enter the key from the camera's own settings."
+msgstr ""
 
 msgid "Enter the stream's new address."
 msgstr ""
@@ -2195,8 +2204,8 @@ msgstr "Mode eksposur"
 msgid "Exposure time"
 msgstr "Waktu eksposur"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "Eksposur, white balance, fokus, lensa, dan pengaturan kamera ponsel lainnya."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "Eksternal"
@@ -2781,8 +2790,8 @@ msgstr "Seberapa terang cahaya yang diperlukan untuk melukis."
 msgid "How bright something has to be to get stripes."
 msgstr "Seberapa terang suatu area sebelum diberi garis-garis."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "Seberapa jauh kamera memfokus, seperti yang ditampilkan ponsel: ∞ berarti jauh dan angka yang lebih besar berarti lebih dekat."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "Seberapa jauh kamera memfokuskan."
@@ -3164,8 +3173,8 @@ msgstr "Pertahankan latar belakang, buramkan, atau ganti dengan gambar."
 msgid "Keep the black level from changing as the light changes."
 msgstr "Jaga tingkat warna hitam agar tidak berubah saat cahaya berubah."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "Nyalakan terus lampu kilat ponsel sebagai penerangan."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Biarkan gambar apa adanya saat ponsel diputar."
@@ -3308,17 +3317,14 @@ msgstr "Biarkan efek yang bisa berjalan di kartu grafis atau prosesor memakai pr
 msgid "Let the camera decide."
 msgstr "Biarkan kamera yang menentukan."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Biarkan keyframe berikutnya masuk untuk memulihkan gambar."
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "Biarkan ponsel fokus secara otomatis, klik pratinjau untuk fokus pada satu titik, atau atur jaraknya sendiri."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "Biarkan ponsel memilih eksposur atau atur sendiri ISO dan kecepatan shutter."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "Biarkan ponsel mengatur white balance atau atur sendiri."
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Izinkan webcam menurunkan frame rate di cahaya redup agar gambar lebih terang."
@@ -3632,8 +3638,8 @@ msgstr "Besarkan atau kecilkan suara mikrofon browser untuk aplikasi lain. Renta
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "Besarkan atau kecilkan suara mikrofon ponsel untuk aplikasi lain. Rentangnya ada di Lanjutan."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "Buat gambar lebih terang atau lebih gelap dari eksposur otomatis ponsel."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "Buat gambar lebih terang atau lebih gelap daripada eksposur otomatis webcam."
@@ -3817,6 +3823,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
+msgstr ""
+
+msgid "More on this camera"
 msgstr ""
 
 msgid "Motion"
@@ -5034,6 +5043,9 @@ msgstr "Preset: {name}"
 
 msgid "Presets"
 msgstr "Preset"
+
+msgid "Presets don't save or change this setting."
+msgstr ""
 
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Tekan Unduh di bawah Potongan kualitas tinggi pada Latar Belakang untuk mencoba lagi."
@@ -7216,6 +7228,9 @@ msgstr ""
 msgid "Telescope can't read that file as an image"
 msgstr ""
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope tidak dapat membaca gambar pengirim ini. Coba pengirim lain, atau periksa pengaturan output pengirim."
 
@@ -7396,6 +7411,9 @@ msgid "Telescope rejected the request because it didn't come from this user's Te
 msgstr "Telescope menolak permintaan karena bukan berasal dari perintah Telescope milik pengguna ini."
 
 msgid "Telescope runs nine cameras at once. Take one out first."
+msgstr ""
+
+msgid "Telescope saves the key and only sends it to this camera."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7664,11 +7682,17 @@ msgstr ""
 msgid "The camera couldn't take the photo."
 msgstr "Kamera tidak dapat mengambil foto."
 
+msgid "The camera didn't take this key."
+msgstr ""
+
 msgid "The camera didn't turn back on"
 msgstr "Kamera tidak menyala kembali"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Kamera tidak menyala kembali. Aplikasi lain mungkin sedang menggunakannya."
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7688,6 +7712,9 @@ msgstr "Kamera dijeda dan gambar dibekukan hingga ponsel mendingin."
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Kamera menghasilkan lebih sedikit frame dari yang diminta. Cahaya redup menurunkan frame rate."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Kamera hanya mengirimkan sebagian foto. Bagian yang telah tiba disimpan."
 
@@ -7698,6 +7725,13 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr "Kamera menolak nama pengguna atau kata sandi. Periksa keduanya di alamat stream."
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
+
+msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -8450,6 +8484,9 @@ msgstr "Kamera ini tidak dapat mengambil jenis foto tersebut."
 msgid "This camera doesn't have this control"
 msgstr ""
 
+msgid "This camera needs a newer version of Telescope."
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Mikrofon kamera ini tidak melewati Telescope. Pilih langsung sebagai mikrofon di aplikasi yang menggunakan kamera."
 
@@ -9056,6 +9093,9 @@ msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "Pakai bitrate tetap"
+
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
 
 msgid "Use default"
 msgstr "Gunakan default"
@@ -9763,7 +9803,7 @@ msgstr "Perbesar ponsel yang menangkap bidang pandang lebih lebar (kanan di atas
 msgid "Zoom in to use this"
 msgstr ""
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -11540,6 +11580,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "Ekspor grade…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "Eksposur, white balance, fokus, lensa, dan pengaturan kamera ponsel lainnya."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "file pengembangan FFmpeg"
 
@@ -11688,6 +11731,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "Tingkat kepekatan warna pada gambar"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "Seberapa jauh kamera memfokus, seperti yang ditampilkan ponsel: ∞ berarti jauh dan angka yang lebih besar berarti lebih dekat."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "Seberapa jauh penggeser Gain dapat digeser. Rentang yang lebih kecil memberi langkah lebih halus dan rentang yang lebih besar membantu ponsel yang suaranya pelan."
@@ -11908,6 +11954,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "Biarkan halaman tetap terbuka dengan layar menyala: ponsel menjeda kamera saat Anda keluar dari browser."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "Nyalakan terus lampu kilat ponsel sebagai penerangan."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Simpan gambar ini dengan sebuah nama"
 
@@ -11937,6 +11986,15 @@ msgstr "∞"
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Lewatkan keyframe berikutnya agar gambar kembali normal"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "Biarkan ponsel fokus secara otomatis, klik pratinjau untuk fokus pada satu titik, atau atur jaraknya sendiri."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "Biarkan ponsel memilih eksposur atau atur sendiri ISO dan kecepatan shutter."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "Biarkan ponsel mengatur white balance atau atur sendiri."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "Mengizinkan aplikasi AI seperti Claude Desktop melihat Telescope dan mengubah pengaturannya melalui perintah tanpa membuka port jaringan."
@@ -12000,6 +12058,9 @@ msgstr "∞"
 
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "Kembalikan kotak ke bentuk asli stream, tanpa ada yang dipangkas atau diregangkan"
+
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "Buat gambar lebih terang atau lebih gelap dari eksposur otomatis ponsel."
 
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "Perjelas tulisan pada kertas"

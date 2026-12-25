@@ -240,6 +240,8 @@ Sound in a network stream works with the **Microphone** card, in time with the p
 
 {% <upcoming version="5.5.0"> %}
 The video can be H.264 or H.265, both 8-bit, in every kind of stream. HLS with several qualities plays the H.264 ones if there are any. For 10-bit or HDR video, switch the app or camera to 8-bit. A graphics card without H.265 leaves it to the processor, at up to two and a half times the work of H.264. Pick H.264 on an older computer that falls behind.
+
+If you build or program a camera yourself, like an ESP32 board, give it [Telescope's camera API](https://github.com/LunarKittyy/Telescope/blob/master/docs/development/camera-api.md) and the **Camera** card controls its zoom, aperture and whatever else it has. Add it as **HTTP** by its address alone, like `192.168.1.50`. A camera with a key asks for it on the Camera card.
 {% </upcoming> %}
 
 ## Android through scrcpy {#android-through-scrcpy}
