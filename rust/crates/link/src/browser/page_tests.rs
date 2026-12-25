@@ -47,8 +47,8 @@ fn every_scenario_is_run() {
 
 #[test]
 fn page_scenario() {
-    for scenario in SCENARIOS {
-        let Some(out) = run(&[scenario]) else { return };
-        assert!(out.status.success(), "{scenario}: {}", String::from_utf8_lossy(&out.stderr));
-    }
+    let Some(out) = run(&SCENARIOS) else { return };
+    let said = String::from_utf8_lossy(&out.stdout);
+    let ended: Vec<&str> = said.lines().filter_map(|line| line.strip_prefix("ended ")).collect();
+    assert!(out.status.success() && ended == SCENARIOS, "{} ended with {}: {}", ended.len(), out.status, String::from_utf8_lossy(&out.stderr));
 }
