@@ -1148,7 +1148,7 @@ msgstr "Выбери картинку, которую приложения ви�
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
-msgid "Choose what plays while a camera starts. People on a call with you see it too."
+msgid "Choose what plays in the preview and in apps that show your camera while it starts."
 msgstr ""
 
 msgid "Choose what turns the sign on."
