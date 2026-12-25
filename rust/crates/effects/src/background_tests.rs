@@ -494,7 +494,7 @@ impl FrameContext for Held {
 
 fn step_in(mode: &str, blur: i64, edges: i64) -> Step {
     let mode = MODES.iter().position(|(k, _)| *k == mode).unwrap();
-    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, high_quality: true }, finder: None, finders: Finders::default(), wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None }
+    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, high_quality: true }, finder: None, finders: Finders::default(), wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None, on_card: 0 }
 }
 
 fn varied_mask(w: usize, h: usize, seed: usize) -> Gray {
@@ -1651,4 +1651,20 @@ fn disabling_either_cut_out_consumer_keeps_background_until_both_release() {
         assert_eq!(rig.plugin.mode_name(), "off");
         assert!(!rig.plugin.wanted.any());
     }
+}
+
+#[test]
+fn what_only_the_processor_s_way_uses_is_let_go_after_a_while_on_the_card() {
+    let (scene, _) = crate::peek::sample_scene(320, 180);
+    let mut data = vec![0; PixelFormat::I420.size(320, 180)];
+    telescope_core::image::rgb_to_420(&scene.data, 320, 180, &mut data, false);
+    let picture = Frame::new(320, 180, PixelFormat::I420, data);
+    let nobody_asked = Held(Arc::new(half_mask(320, 180).data.clone()).into());
+    let mut step = step_in("blur", 4, 3);
+    step.settings.high_quality = false;
+    step.process(&mut picture.clone(), &nobody_asked);
+    (1..CARD_FOR_A_WHILE).for_each(|_| assert!(step.card_person(&picture, &nobody_asked).is_some()));
+    assert!(step.finder.is_some(), "kept for a card that is only free for a moment");
+    step.card_person(&picture, &nobody_asked);
+    assert!(step.finder.is_none() && step.quarter.is_none() && step.spares.is_empty());
 }
