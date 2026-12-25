@@ -74,8 +74,6 @@ struct Looked {
     streams: Mutex<HashSet<String>>,
     /// The streams with more than one person in them, each by its own count.
     crowded: Mutex<HashSet<String>>,
-    /// The shown stream while the wait screen is over it.
-    covered: Mutex<Option<String>>,
 }
 
 impl Looked {
@@ -99,8 +97,6 @@ impl Looked {
 
 /// The step every stream gets. What hides a stream is read live, since one behind the panels keeps the step it was handed.
 struct Step {
-    /// The wait screen is in the steps this one was handed out with.
-    covered: bool,
     shown_blurs: Arc<AtomicBool>,
     looked: Arc<Looked>,
     spares: Vec<Vec<u8>>,
@@ -128,9 +124,8 @@ impl CpuStep for Step {
     }
 
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
-        // The wait screen goes over the picture further on, but not for certain on a stream the panels have left
-        let covered = self.covered && self.looked.covered.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(ctx.source_id());
-        if covered || !self.wanted(ctx.source_id()) {
+        // Under the wait screen too: One picture takes a copy of this before that goes over it
+        if !self.wanted(ctx.source_id()) {
             return;
         }
         let mut spares = std::mem::take(&mut self.spares);
@@ -236,7 +231,7 @@ impl PrivacyBlurPlugin {
             host.want_frames(TITLE, auto);
         }
         self.shown = host.focused_source_id().unwrap_or_default();
-        let before = (self.active, self.covered && self.wants_cover());
+        let before = self.active;
         self.work_out();
         // Without the model nobody will ever be found, and the card says so
         let waits = auto && !matches!(host.vision_state().as_str(), vision::MISSING | vision::FAILED);
@@ -246,9 +241,8 @@ impl PrivacyBlurPlugin {
         }
         self.looked.waits.store(waits, Ordering::Relaxed);
         self.shown_blurs.store(self.active, Ordering::Relaxed);
-        *self.looked.covered.lock().unwrap_or_else(|e| e.into_inner()) = (self.covered && self.wants_cover()).then(|| self.shown.clone());
         self.tell_hiding(host);
-        if before != (self.active, self.covered && self.wants_cover()) {
+        if before != self.active {
             host.refresh_frame_step();
         }
         // Before letting go of the shown one: a crowded camera the panels leave stays covered in between
@@ -500,7 +494,7 @@ impl Plugin for PrivacyBlurPlugin {
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
-        Some(FrameStep::Cpu(Box::new(Step { spares: Vec::new(), covered: self.covered && self.wants_cover(), shown_blurs: self.shown_blurs.clone(), looked: self.looked.clone() })))
+        Some(FrameStep::Cpu(Box::new(Step { spares: Vec::new(), shown_blurs: self.shown_blurs.clone(), looked: self.looked.clone() })))
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {

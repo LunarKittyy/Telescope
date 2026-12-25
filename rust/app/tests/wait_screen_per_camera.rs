@@ -357,3 +357,23 @@ fn the_colours_stay_on_a_blurred_camera_until_its_wait_screen_is_made() {
     let before = coloured.load(Ordering::SeqCst);
     assert_eq!((rig.sends("laptop"), coloured.load(Ordering::SeqCst)), (WaitScreen, before), "no work for a picture nobody sees");
 }
+
+#[test]
+fn what_is_taken_of_a_covered_camera_before_its_wait_screen_is_blurred() {
+    /// Keeps the picture as One picture has it for the camera's tile and its editor.
+    struct Copies(Arc<Mutex<Option<Frame>>>);
+    impl CpuStep for Copies {
+        fn process(&mut self, frame: &mut Frame, _ctx: &dyn FrameContext) {
+            *self.0.lock().unwrap() = Some(frame.clone());
+        }
+    }
+    let mut rig = Rig::new();
+    rig.see("phone", 2, 0.5);
+    rig.all_once_made([WaitScreen, Blurred, Blurred]);
+    let copy = Arc::<Mutex<Option<Frame>>>::default();
+    let steps = rig.steps().into_iter().chain([own(FrameStage::Combine, Copies(copy.clone()))]).collect();
+    rig.streams.get_mut("phone").unwrap().set_steps(steps);
+    assert_eq!(rig.sends("phone"), WaitScreen);
+    let copy = copy.lock().unwrap().take().expect("a copy");
+    assert!(copy.data[0].abs_diff(copy.data[1]) < 100, "the room is in it");
+}
