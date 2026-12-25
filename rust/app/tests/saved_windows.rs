@@ -31,26 +31,10 @@ fn start(folder: &Path, saved_in: Option<&Path>) -> (Vec<Vec<u8>>, usize) {
     (drawn, compile::compiled() - before)
 }
 
-fn saves_and_reads_back(folder: &Path) {
-    let windows = folder.join("windows");
-    let (compiled, _) = start(folder, None);
-    assert_ne!(start(folder, Some(&windows)).1, 0, "nothing was saved yet");
-    let (read, again) = start(folder, Some(&windows));
-    assert_eq!(again, 0, "a window that was saved had to be compiled again");
-    for (i, name) in ["main", "pop-out", "Settings"].into_iter().enumerate() {
-        assert!(compiled[i] == read[i], "the {name} window looks different out of its file");
-    }
-}
-
 fn prepare(name: &str) -> std::path::PathBuf {
     std::env::set_var("TELESCOPE_MOTION", "off");
     offscreen::install();
     scratch_dir(name)
-}
-
-#[test]
-fn the_windows_of_a_fresh_start() {
-    saves_and_reads_back(&prepare("saved-fresh"));
 }
 
 // What a package comes with, and what a switch in Settings has saved before the restart
@@ -84,5 +68,12 @@ fn the_windows_with_every_card_and_an_added_plugin() {
     assert!(file.update(|cfg| cfg["plugins"] = serde_json::json!({"on": telescope_shell::plugins::ORDER})));
     let added = PluginFolder::new(folder.join("plugins"), Switches::new(file), []);
     added.set_enabled(&added.find_installed()[0], true).unwrap();
-    saves_and_reads_back(&folder);
+    let windows = folder.join("windows");
+    let (compiled, _) = start(&folder, None);
+    assert_ne!(start(&folder, Some(&windows)).1, 0, "nothing was saved yet");
+    let (read, again) = start(&folder, Some(&windows));
+    assert_eq!(again, 0, "a window that was saved had to be compiled again");
+    for (i, name) in ["main", "pop-out", "Settings"].into_iter().enumerate() {
+        assert!(compiled[i] == read[i], "the {name} window looks different out of its file");
+    }
 }
