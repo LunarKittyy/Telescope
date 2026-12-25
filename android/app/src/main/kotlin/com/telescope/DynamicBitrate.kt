@@ -134,7 +134,8 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         val stall = prev != null && s.queueMs > CLEAR_MS && s.sentBytes * 8_000.0 / (s.nowMs - prev.nowMs) < target * 0.05
         window.addLast(s)
         stalled.addLast(stall)
-        while (window.size > 1 && s.nowMs - window.first().nowMs > WINDOW_MS) { window.removeFirst(); stalled.removeFirst() }
+        // Reports can be late, so the last two samples stay even when they're further apart than that
+        while (window.size > 2 && s.nowMs - window.first().nowMs > WINDOW_MS) { window.removeFirst(); stalled.removeFirst() }
         if (prev == null) return null
         // What the encoder actually spends of its budget (a VBR encoder rarely spends all of it).
         val usage = (rate { it.encodedBytes } / target).coerceIn(0.3, 1.2)

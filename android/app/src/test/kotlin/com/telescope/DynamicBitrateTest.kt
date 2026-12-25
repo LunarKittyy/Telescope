@@ -53,6 +53,17 @@ class DynamicBitrateTest {
     }
 
     @Test
+    fun `samples over a second apart on a full link are measured like any others`() {
+        val d = DynamicBitrate(auto, top)
+        repeat(4) { d.feed(0, 7.5, 7.5) }
+        d.feed(150, 4.0, 7.5)
+        now += 1_250  // reports that got lost
+        d.feed(150, 4.0, 7.5)
+        val cut = d.feed(150, 4.0, 7.5)!!
+        assertTrue(cut < auto, "$cut")
+    }
+
+    @Test
     fun `over udp loss counts like a queue of its own`() {
         fun pressure(loss: Double, queueMs: Long = 0) = DynamicBitrate.pressureMs(DynamicBitrate.Sample(0, queueMs, 0, 0, loss))
         assertEquals(0L, pressure(0.01))  // resends cover it
