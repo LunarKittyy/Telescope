@@ -23,6 +23,9 @@ const NOTES_KEPT: usize = 200;
 /// A half-written file this old was left behind. A younger one may be another Telescope's, still being written.
 const LEFTOVER_AFTER: Duration = Duration::from_secs(600);
 
+/// How long another one's compiling is waited for. A slow computer needs about 20 s for the largest window.
+const TURN_AT_MOST: Duration = Duration::from_secs(60);
+
 thread_local! {
     /// What use_folder said, if it was called.
     static FOLDER: RefCell<Option<Option<PathBuf>>> = const { RefCell::new(None) };
@@ -129,7 +132,37 @@ pub(crate) fn place(name: &str, doc: &str, files: &[(String, String)], component
     Some(Place { own: if folder == shipped { fixed.clone() } else { folder.join(&id) }, shipped: fixed, id })
 }
 
+/// Held while a window is compiled, so nobody else compiles the same one meanwhile.
+pub(crate) struct Turn {
+    _lock: std::fs::File,
+    file: PathBuf,
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.file);
+        // Goes with the last one, so a package doesn't come with an empty folder
+        let _ = self.file.parent().map(std::fs::remove_dir);
+    }
+}
+
 impl Place {
+    /// Waits until no other thread or program compiles this window. None where that can't be told, or when the other one takes too long.
+    pub(crate) fn turn(&self) -> Option<Turn> {
+        let file = self.own.parent()?.join("turns").join(&self.id);
+        std::fs::create_dir_all(file.parent()?).ok()?;
+        let lock = std::fs::File::create(&file).ok()?;
+        let started = std::time::Instant::now();
+        while let Err(e) = lock.try_lock() {
+            // One that ends without a word lets go of its lock, so this is for one that hangs
+            if matches!(e, std::fs::TryLockError::Error(_)) || started.elapsed() > TURN_AT_MOST {
+                return None;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Some(Turn { _lock: lock, file })
+    }
+
     /// What `file` holds, if it's whole and this window.
     fn document(&self, file: &Path) -> Option<Vec<u8>> {
         let mut data = std::fs::read(file).ok()?;

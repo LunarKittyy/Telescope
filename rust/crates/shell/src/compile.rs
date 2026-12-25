@@ -43,8 +43,17 @@ pub fn compiled() -> usize {
 pub fn compile(name: &str, doc: &str, files: Vec<(String, String)>, component: &str) -> Result<ComponentDefinition, String> {
     let started = Instant::now();
     let place = saved::place(name, doc, &files, component);
-    if let Some(def) = place.as_ref().and_then(|place| place.read(component)) {
+    let read = || {
+        let def = place.as_ref()?.read(component)?;
         log::info!("{name} was read from its file in {} ms", started.elapsed().as_millis());
+        Some(def)
+    };
+    if let Some(def) = read() {
+        return Ok(def);
+    }
+    // Settings may be compiling ahead on its thread as it is opened, and then the rest of that is less work than doing it over
+    let _turn = place.as_ref().and_then(saved::Place::turn);
+    if let Some(def) = read() {
         return Ok(def);
     }
     compile_into(place.as_ref(), name, doc, &files, component)
@@ -68,6 +77,7 @@ pub(crate) fn save(name: &str, doc: &str, files: &[(String, String)], component:
 }
 
 fn save_in(place: &saved::Place, name: &str, doc: &str, files: &[(String, String)], component: &str) -> Result<(), String> {
+    let _turn = place.turn();
     if !place.is_saved() {
         compile_into(Some(place), name, doc, files, component)?;
     }
@@ -239,6 +249,27 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         assert!(released() == 1 && saved::place("probe.slint", doc, &[], "Probe").unwrap().is_saved());
+        saved::use_folder(None);
+    }
+
+    #[test]
+    fn a_window_that_is_being_compiled_already_is_waited_for() {
+        let folder = scratch_dir("compile-turns");
+        let doc = "export component Probe inherits Window { }";
+        crate::offscreen::install();
+        saved::use_folder(Some(folder.clone()));
+        let place = saved::place("probe.slint", doc, &[], "Probe").unwrap();
+        let turn = place.turn().expect("nobody else is at it");
+        let other = std::thread::spawn(move || {
+            saved::use_folder(Some(folder));
+            let made = compile("probe.slint", doc, Vec::new(), "Probe").is_ok();
+            (made, compiled())
+        });
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!other.is_finished(), "it didn't wait");
+        compile_into(Some(&place), "probe.slint", doc, &[], "Probe").unwrap();
+        drop(turn);
+        assert_eq!(other.join().unwrap(), (true, 0), "it was compiled twice");
         saved::use_folder(None);
     }
 
