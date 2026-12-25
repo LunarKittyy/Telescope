@@ -1275,7 +1275,7 @@ impl Pipeline {
         let block_chroma = self.block_chroma();
         let entry = &mut self.steps[i];
         if chain.held.is_none() {
-            match gpu.lift_with(frame, block_chroma) {
+            match gpu.lift_along(frame, block_chroma) {
                 Ok(held) => {
                     if !held.was_imported() { chain.ups += 1; }
                     chain.held = Some(held);

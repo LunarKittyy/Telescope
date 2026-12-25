@@ -412,7 +412,7 @@ impl Gpu {
     }
 
     #[cfg(all(target_os = "linux", ffmpeg))]
-    fn send_with(&self, enc: wgpu::CommandEncoder, decoders: Vec<InPlace>) -> Result<wgpu::SubmissionIndex, String> {
+    pub(super) fn send_with(&self, enc: wgpu::CommandEncoder, decoders: Vec<InPlace>) -> Result<wgpu::SubmissionIndex, String> {
         if decoders.is_empty() {
             return Ok(self.queue.submit([enc.finish()]));
         }
@@ -434,7 +434,7 @@ impl Gpu {
     }
 
     #[cfg(not(all(target_os = "linux", ffmpeg)))]
-    fn send_with(&self, enc: wgpu::CommandEncoder, _decoders: Vec<InPlace>) -> Result<wgpu::SubmissionIndex, String> {
+    pub(super) fn send_with(&self, enc: wgpu::CommandEncoder, _decoders: Vec<InPlace>) -> Result<wgpu::SubmissionIndex, String> {
         Ok(self.queue.submit([enc.finish()]))
     }
 

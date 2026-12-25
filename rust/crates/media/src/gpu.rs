@@ -191,6 +191,8 @@ pub struct Gpu {
     pub adapter_name: String,
     /// Set when the device is lost or wgpu panicked: nothing more goes to this card.
     lost: Arc<AtomicBool>,
+    /// Whether a decoder's picture was taken in on this card before.
+    took_in: AtomicBool,
     /// How long a readback waits for the card (READBACK_WAIT, or SOFTWARE_READBACK_WAIT for a software one).
     wait_limit: std::time::Duration,
     #[cfg(test)]
@@ -568,6 +570,7 @@ impl Gpu {
             pack_refused: AtomicBool::new(false),
             adapter_name,
             lost,
+            took_in: AtomicBool::new(false),
             wait_limit,
             #[cfg(test)]
             fault: Mutex::new(None),
@@ -894,15 +897,15 @@ impl Gpu {
 
     /// As download_timed, without reusing or keeping the staging buffer afterwards (for one-off latency trials).
     fn download_unkept(&self, enc: wgpu::CommandEncoder, textures: &[&wgpu::Texture], bpp: &[u32], cancel: &dyn Fn() -> bool) -> Result<(Vec<u8>, u64), String> {
-        self.guarded("reading a picture back", || self.read_back(enc, textures, bpp, cancel, false))
+        self.guarded("reading a picture back", || self.read_back(enc.into(), textures, bpp, cancel, false))
     }
 
     /// As download_timed, giving up with an error as soon as cancel says so (a stop doesn't wait out a card that has stalled).
-    fn download_until(&self, enc: wgpu::CommandEncoder, textures: &[&wgpu::Texture], bpp: &[u32], cancel: &dyn Fn() -> bool) -> Result<(Vec<u8>, u64), String> {
-        self.guarded("reading a picture back", || self.read_back(enc, textures, bpp, cancel, true))
+    fn download_until(&self, enc: impl Into<Work>, textures: &[&wgpu::Texture], bpp: &[u32], cancel: &dyn Fn() -> bool) -> Result<(Vec<u8>, u64), String> {
+        self.guarded("reading a picture back", || self.read_back(enc.into(), textures, bpp, cancel, true))
     }
 
-    fn read_back(&self, mut enc: wgpu::CommandEncoder, textures: &[&wgpu::Texture], bpp: &[u32], cancel: &dyn Fn() -> bool, keep_buf: bool) -> Result<(Vec<u8>, u64), String> {
+    fn read_back(&self, Work { mut enc, decoders }: Work, textures: &[&wgpu::Texture], bpp: &[u32], cancel: &dyn Fn() -> bool, keep_buf: bool) -> Result<(Vec<u8>, u64), String> {
         let mut offsets = Vec::new();
         let mut size = 0u64;
         for (t, b) in textures.iter().zip(bpp) {
@@ -935,7 +938,7 @@ impl Gpu {
             enc.copy_buffer_to_buffer(&buf, 0, &buf, 0, Some(size));
         }
         let began = monotonic_ns();
-        let index = self.queue.submit([enc.finish()]);
+        let index = self.send_with(enc, decoders)?;
         span("submit", began);
         let began = monotonic_ns();
         let slice = buf.slice(..);
@@ -1021,12 +1024,21 @@ impl Gpu {
 
     /// As lift, with block_chroma reading YUV chroma a sample to its 2 x 2 block as the CPU does, where lift blends it linearly.
     pub fn lift_with(&self, frame: &Frame, block_chroma: bool) -> Result<Held, String> {
-        #[cfg(test)]
-        let _timing = transfers::measurement::time(transfers::measurement::Stage::Lift);
-        self.guarded("putting a picture on the card", || self.lift_unguarded(frame, block_chroma))
+        self.lifted(frame, block_chroma, false)
     }
 
-    fn lift_unguarded(&self, frame: &Frame, block_chroma: bool) -> Result<Held, String> {
+    /// As lift_with, for a picture that goes through steps on the card next: a decoder's is taken in by the submission they go with, and is on the card once that's sent.
+    pub(crate) fn lift_along(&self, frame: &Frame, block_chroma: bool) -> Result<Held, String> {
+        self.lifted(frame, block_chroma, true)
+    }
+
+    fn lifted(&self, frame: &Frame, block_chroma: bool, along: bool) -> Result<Held, String> {
+        #[cfg(test)]
+        let _timing = transfers::measurement::time(transfers::measurement::Stage::Lift);
+        self.guarded("putting a picture on the card", || self.lift_unguarded(frame, block_chroma, along))
+    }
+
+    fn lift_unguarded(&self, frame: &Frame, block_chroma: bool, along: bool) -> Result<Held, String> {
         #[cfg(test)]
         if self.take_fault(|f| matches!(f, Fault::LiftPanic)) {
             panic!("an injected panic while lifting");
@@ -1037,12 +1049,12 @@ impl Gpu {
         if let Some(source) = frame.surface() {
             let (source, way) = unturned(source);
             if let Some(surface) = source.as_any().downcast_ref::<crate::vaapi_import::Surface>() {
-                match self.lift_surface(frame, source.clone(), surface, way, block_chroma) {
+                match self.lift_surface(frame, source.clone(), surface, way, (block_chroma, along)) {
                     Ok(held) => return Ok(held),
                     Err(why) => surface.disable(&why),
                 }
             }
-            return self.lift_unguarded(&frame.materialise(), block_chroma);
+            return self.lift_unguarded(&frame.materialise(), block_chroma, along);
         }
         #[cfg(all(windows, ffmpeg))]
         if let Some(source) = frame.surface() {
@@ -1054,7 +1066,7 @@ impl Gpu {
                     Err(why) => surface.disable(&why),
                 }
             }
-            return self.lift_unguarded(&frame.materialise(), block_chroma);
+            return self.lift_unguarded(&frame.materialise(), block_chroma, along);
         }
         if !matches!(frame.format, PixelFormat::I420 | PixelFormat::Nv12 | PixelFormat::Rgba | PixelFormat::Bgra) {
             return Err(format!("{:?} frames can't go on the card", frame.format));
@@ -1094,30 +1106,30 @@ impl Gpu {
     }
 
     #[cfg(all(target_os = "linux", ffmpeg))]
-    fn lift_surface(&self, frame: &Frame, source: Arc<dyn telescope_core::frame::DecodedSurface>, surface: &crate::vaapi_import::Surface, way: telescope_core::orientation::Orientation, block_chroma: bool) -> Result<Held, String> {
+    fn lift_surface(&self, frame: &Frame, source: Arc<dyn telescope_core::frame::DecodedSurface>, surface: &crate::vaapi_import::Surface, way: telescope_core::orientation::Orientation, (block_chroma, along): (bool, bool)) -> Result<Held, String> {
         let planes = surface.import(&self.device, &self.import_capabilities)?;
         let (w, h) = (frame.width, frame.height);
-        let (a, kept_planes, index) = self.scoped(|| -> Result<_, String> {
-            // wgpu refuses one encoder that mixes its own commands with raw ones, so the two barriers get encoders of their own
-            let mut acquire = self.device.create_command_encoder(&Default::default());
-            crate::vaapi_import::Surface::ownership(&self.device, &mut acquire, &planes, true)?;
+        let (enc, a, kept_planes) = self.scoped(|| {
             let mut enc = self.device.create_command_encoder(&Default::default());
             let views = [planes[0].create_view(&Default::default()), planes[1].create_view(&Default::default()), self.blank.clone()];
-            let out = if frame.format == PixelFormat::I420 {
-                (None, Some(self.surface_planes(&mut enc, &planes, (w, h), FROM_NV12 | surface.colour() | way.bits() << TURNED_SHIFT)))
+            if frame.format == PixelFormat::I420 {
+                let i420 = self.surface_planes(&mut enc, &planes, (w, h), FROM_NV12 | surface.colour() | way.bits() << TURNED_SHIFT);
+                (enc, None, Some(i420))
             } else {
                 let a = self.texture(w, h, WORK);
                 self.convert_pass_encoded(&mut enc, &views, Mode::Nv12, &a, 1, (w, h), block_chroma, surface.colour());
-                (Some(a), None)
-            };
-            let mut release = self.device.create_command_encoder(&Default::default());
-            crate::vaapi_import::Surface::ownership(&self.device, &mut release, &planes, false)?;
-            let index = self.queue.submit([acquire.finish(), enc.finish(), release.finish()]);
-            // Keep both the decoder's AVFrame and its imported images until the conversion submission has finished.
-            self.queue.on_submitted_work_done(move || drop((source, planes)));
-            Ok((out.0, out.1, index))
-        })??;
-        Ok(Held { enc: self.device.create_command_encoder(&Default::default()), a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: Some(index), decoders: Vec::new(), reads: Vec::new() })
+                (enc, Some(a), None)
+            }
+        })?;
+        let mut held = Held { enc, a, b: None, used: Vec::new(), width: w, height: h, format: frame.format, number: frame.number, time_ns: frame.time_ns, capture_ns: frame.capture_ns, waited_ns: 0, planes: kept_planes, block_chroma, imported: true, broken: false, sent: None, decoders: vec![(source, planes)], reads: Vec::new() };
+        // The first one goes by itself, so a card that can't take the decoder's pictures in shows it here and not as a step that failed
+        if !along || !self.took_in.swap(true, Ordering::Relaxed) {
+            if let Err(why) = self.send_decoders(&mut held) {
+                self.took_in.store(false, Ordering::Relaxed);
+                return Err(why);
+            }
+        }
+        Ok(held)
     }
 
     /// Ensures held.a holds the current picture as RGBA, converting from held.planes on demand.
@@ -1282,7 +1294,6 @@ impl Gpu {
         let _timing = transfers::measurement::time(transfers::measurement::Stage::Land);
         self.card_ok()?;
         held.usable()?;
-        self.send_decoders(held)?;
         let (w, h) = (held.width, held.height);
         let rgba = if held.format == PixelFormat::I420 && held.planes.is_some() {
             None
@@ -1290,6 +1301,7 @@ impl Gpu {
             Some(self.ensure_rgba(held))
         };
         let mut enc = std::mem::replace(&mut held.enc, self.device.create_command_encoder(&Default::default()));
+        let decoders = std::mem::take(&mut held.decoders);
         let mut targets = Vec::new();
         let mut target = |width: u32, height: u32, format: wgpu::TextureFormat| {
             let t = self.texture(width, height, format);
@@ -1299,7 +1311,7 @@ impl Gpu {
         let (out, waited) = match held.format {
             PixelFormat::I420 if held.planes.is_some() => {
                 let [y, u, v] = held.planes.clone().unwrap();
-                self.download_until(enc, &[&y, &u, &v], &[1, 1, 1], cancel)?
+                self.download_until(Work { enc, decoders }, &[&y, &u, &v], &[1, 1, 1], cancel)?
             }
             PixelFormat::I420 => {
                 let work = [rgba.as_ref().unwrap().create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
@@ -1308,22 +1320,22 @@ impl Gpu {
                 self.convert_pass(&mut enc, &work, Mode::ToY, &y, 1, (w, h));
                 self.convert_pass(&mut enc, &work, Mode::ToU, &u, 1, (w, h));
                 self.convert_pass(&mut enc, &work, Mode::ToV, &v, 1, (w, h));
-                self.download_until(enc, &[&y, &u, &v], &[1, 1, 1], cancel)?
+                self.download_until(Work { enc, decoders }, &[&y, &u, &v], &[1, 1, 1], cancel)?
             }
             PixelFormat::Nv12 => {
                 let work = [rgba.as_ref().unwrap().create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
                 let (y, uv) = (target(w, h, wgpu::TextureFormat::R8Unorm), target(chroma(w), chroma(h), wgpu::TextureFormat::Rg8Unorm));
                 self.convert_pass(&mut enc, &work, Mode::ToY, &y, 1, (w, h));
                 self.convert_pass(&mut enc, &work, Mode::ToUv, &uv, 1, (w, h));
-                self.download_until(enc, &[&y, &uv], &[1, 2], cancel)?
+                self.download_until(Work { enc, decoders }, &[&y, &uv], &[1, 2], cancel)?
             }
             PixelFormat::Bgra => {
                 let work = [rgba.as_ref().unwrap().create_view(&Default::default()), self.blank.clone(), self.blank.clone()];
                 let t = target(w, h, wgpu::TextureFormat::Bgra8Unorm);
                 self.convert_pass(&mut enc, &work, Mode::Rgba, &t, 1, (w, h));
-                self.download_until(enc, &[&t], &[4], cancel)?
+                self.download_until(Work { enc, decoders }, &[&t], &[4], cancel)?
             }
-            _ => self.download_until(enc, &[rgba.as_ref().unwrap()], &[4], cancel)?,
+            _ => self.download_until(Work { enc, decoders }, &[rgba.as_ref().unwrap()], &[4], cancel)?,
         };
         held.waited_ns += waited;
         self.give_back(targets);
@@ -1339,8 +1351,7 @@ impl Gpu {
         self.guarded("reading a small picture back", || {
             self.card_ok()?;
             held.usable()?;
-            self.send_decoders(held)?;
-            let (w, h) = (held.width, held.height);
+                let (w, h) = (held.width, held.height);
             let (sw, sh) = size;
             // One output pixel averages a grid of this many samples a side, enough to cover the source pixels it stands for
             let taps = |from: u32, to: u32| from.div_ceil(to.max(1)).clamp(1, 16);
@@ -1381,7 +1392,8 @@ impl Gpu {
                     return Ok(None);
                 }
             }
-            let read = self.download_until(enc, &[&planes[0], &planes[1], &planes[2]], &[1, 1, 1], cancel);
+            let decoders = std::mem::take(&mut held.decoders);
+            let read = self.download_until(Work { enc, decoders }, &[&planes[0], &planes[1], &planes[2]], &[1, 1, 1], cancel);
             targets.extend(planes);
             self.give_back(targets);
             let (out, waited) = read?;
@@ -1629,6 +1641,18 @@ fn draw(enc: &mut wgpu::CommandEncoder, pipeline: &wgpu::RenderPipeline, binds: 
         pass.set_bind_group(i as u32, *b, &[]);
     }
     pass.draw(0..3, 0..1);
+}
+
+/// What is recorded for one submission, with the decoders' pictures it reads where they are.
+struct Work {
+    enc: wgpu::CommandEncoder,
+    decoders: Vec<compose::InPlace>,
+}
+
+impl From<wgpu::CommandEncoder> for Work {
+    fn from(enc: wgpu::CommandEncoder) -> Work {
+        Work { enc, decoders: Vec::new() }
+    }
 }
 
 /// A shader step and what it became on the card, built the first time it runs.
