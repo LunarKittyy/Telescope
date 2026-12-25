@@ -35,6 +35,7 @@ pub mod i18n;
 pub mod image;
 pub mod joined;
 pub mod json;
+pub mod load;
 pub mod lan;
 pub mod launch;
 pub mod lens;

@@ -3153,6 +3153,9 @@ msgstr "Önde başka bir uygulama varken kısayolun çalışmaya devam etmesini 
 msgid "Keep this copy where it is"
 msgstr "Bu kopyayı olduğu yerde tut"
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr "Çekirdek modülü"
 
@@ -3428,6 +3431,10 @@ msgstr "Canlı yığınlama"
 
 msgid "Load"
 msgstr "Yükle"
+
+msgctxt "how busy"
+msgid "Load"
+msgstr ""
 
 msgid "Load LUT"
 msgstr "LUT yükle"
@@ -4851,6 +4858,9 @@ msgstr "Görüntü önizlemesi"
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "Görüntüler (*.png *.jpg *.jpeg *.webp *.bmp)"
+
+msgid "Pictures start to come late at 100%."
+msgstr ""
 
 msgid "Pill"
 msgstr "Kapsül"
@@ -7672,6 +7682,9 @@ msgstr "Görüntünün keskin kısımlarını işaretleyen renk"
 msgid "The computer is low on memory."
 msgstr "Bilgisayarın belleği azalıyor."
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr "Bilgisayar pil ile çalışıyor."
 
@@ -7680,6 +7693,9 @@ msgstr "Bilgisayar güç tasarrufu yapıyor"
 
 msgid "The computer is too slow for the effects in use."
 msgstr "Bilgisayar, kullanılan efektler için çok yavaş."
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -7763,6 +7779,9 @@ msgstr "Ekran kartı"
 
 msgid "The graphics card is busy"
 msgstr "Grafik kartı meşgul"
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The graphics card was too slow"
 msgstr "Grafik kartı çok yavaştı"
@@ -8093,6 +8112,9 @@ msgstr "İşlemci"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Grafik kartı çok yavaş olduğu için işlemci bir süre kod çözüyor. Kart sonrasında tekrar sıra alır."
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "Çözünürlük ve FPS zaten en düşük seviyede."
@@ -10770,6 +10792,10 @@ msgstr "{total} eklentiden {on} açık"
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} yakınlaştırma ve kaydırmayı değiştiriyor"
+
+#, python-brace-format
+msgid "{part}, load"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."

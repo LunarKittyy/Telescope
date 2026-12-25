@@ -215,6 +215,8 @@ impl Reader {
             let _priority = telescope_core::system::prioritise_thread("frame receive");
             let (mut last_ask, mut can_ask, mut ask_every) = (None::<Instant>, false, KEY_ASK_EVERY);
             let mut cutter = Cutter::default();
+            // Of the picture coming in now
+            let mut picture_bytes = 0;
             loop {
                 for _ in 0..d.swap(0, Ordering::Relaxed) {
                     feed.decoded();
@@ -252,6 +254,12 @@ impl Reader {
                         if pieces.iter().any(|(part, _)| *part == Part::Key) {
                             // The one it asked for (or the phone's own) is here: no more room to wait for it, and asks start over
                             (can_ask, ask_every) = (false, KEY_ASK_EVERY);
+                        }
+                        for (part, data) in &pieces {
+                            if matches!(part, Part::Picture | Part::Key) {
+                                telescope_core::stats::note_arrival(std::mem::take(&mut picture_bytes));
+                            }
+                            picture_bytes += data.len() as u64;
                         }
                         let mut q = sh.lock();
                         let at = (sh.clock)();
@@ -343,6 +351,7 @@ impl Reader {
                 (false, false) => self.decoder.decode(&packet),
             };
             telescope_core::stats::note_decoder_busy(telescope_core::time::monotonic_ns().saturating_sub(began));
+            telescope_core::stats::note_decoder_place(self.decoder.hardware());
             self.pending_frames += decoded.count;
             let finished = decoded.count.max(decoded.newest.is_some() as u32);
             telescope_core::stats::note_decoded(finished as u64);
