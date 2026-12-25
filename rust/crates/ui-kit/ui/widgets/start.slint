@@ -1,0 +1,102 @@
+// What a stage shows before a stream's picture and while it opens onto it. The looks are drawn in Rust (telescope_core::start), which the
+// virtual camera draws from too: this only keeps the clock and puts the shapes up. At rest nothing here moves.
+
+import { Theme } from "../theme.slint";
+import { Motion, Fade } from "motion.slint";
+
+export struct StartShape { commands: string, fill: color, stroke: color, pen: length, round: bool }
+export struct StartScene {
+    shapes: [StartShape],
+    // The opening is worked into the picture itself, which is then seen in place of shapes over it
+    carried: bool,
+    seen: image,
+    open: float,
+    text-x: length,
+    text-y: length,
+    text-size: length,
+    text-color: color,
+}
+
+export global StartArt {
+    // How many shapes a look's scenes have
+    pure callback layers(look: string) -> int;
+    pure callback scene(stage: int, look: string, mark: int, ms: float, moving: bool, w: float, h: float, colours: [color], light: bool, still: bool) -> StartScene;
+}
+
+export component StartStage inherits Rectangle {
+    out property <string> control-kind: "helper";
+    // Which stage this is, for the state the drawing keeps: 0 the card's, 1 the pop-out's
+    in property <int> stage;
+    in property <string> look;
+    in property <color> ground;
+    // How far a start has come: 0 none, 1 to 3, -1 failed
+    in property <int> step;
+    in property <bool> live;
+    // What it waits for when that takes a while, or why it ended, in a few words
+    in property <string> text;
+    // What a screen reader hears of the stage
+    in property <string> says;
+    // The picture that was up, which the drawing closes over when a stream ends
+    in property <image> last;
+    property <int> mark: live ? 4 : max(step, 0);
+    property <bool> moving;
+    property <bool> gone: live && !moving;
+    // Counted from the last change, as a day in milliseconds is too much for a smooth clock
+    property <StartScene> scene: StartArt.scene(stage, look, mark, moving ? animation-tick() / 1ms : 0, moving, self.width / 1px, self.height / 1px,
+        [ground, Theme.ink, Theme.accent, Theme.warn, Theme.card, Theme.card-outline], Theme.light, !Motion.moves);
+    clip: true;
+    changed mark => {
+        moving = true;
+        calm.restart();
+    }
+    calm := Timer {
+        interval: 2600ms;
+        running: moving && (mark == 0 || mark == 4 || !Motion.moves);
+        triggered => { moving = false; }
+    }
+    if !gone && scene.open > 0 && !live: Image { width: 100%; height: 100%; source: last; image-fit: contain; }
+    if !gone && scene.carried: Image { width: 100%; height: 100%; source: scene.seen; image-fit: fill; }
+    if !gone: Rectangle {
+        opacity: Motion.moves ? 1 : Motion.fades ? 1 - scene.open : live ? 0 : 1;
+        for i in StartArt.layers(look): Rectangle {
+            property <StartShape> shape: scene.shapes[i];
+            if shape.commands != "": Path {
+                // fitted: the viewbox is the size it is drawn at
+                x: -shape.pen / 2;
+                y: -shape.pen / 2;
+                width: root.width + shape.pen;
+                height: root.height + shape.pen;
+                viewbox-width: root.width / 1px;
+                viewbox-height: root.height / 1px;
+                commands: shape.commands;
+                fill: shape.fill;
+                stroke: shape.stroke;
+                stroke-width: shape.pen;
+                stroke-line-cap: shape.round ? round : butt;
+            }
+        }
+        if scene.text-size > 0: Text {
+            x: scene.text-x - self.width / 2;
+            y: scene.text-y - self.height / 2;
+            text: @tr("Setting camera up");
+            font-family: Theme.font;
+            font-size: scene.text-size;
+            font-weight: 600;
+            color: scene.text-color;
+        }
+    }
+    if !live: Text {
+        y: root.height - self.height - Theme.u(9);
+        width: 100%;
+        horizontal-alignment: center;
+        overflow: elide;
+        text: root.text;
+        accessible-label: root.text != "" ? root.text : root.says;
+        font-family: Theme.font;
+        font-size: Theme.small;
+        font-weight: 500;
+        color: step < 0 ? Theme.err : Theme.ink2;
+        opacity: said.value;
+        said := Fade { shown: root.text != ""; }
+    }
+}

@@ -151,7 +151,8 @@ pub struct Window {
 const POPOUT: &str = r#"
 import { PreviewMarks, PreviewPick, PreviewMessage, LensOutline, SkeletonLine } from "shell/preview.slint";
 import { FineAxis } from "@ui-kit/ui-kit.slint";
-export { Theme, Motion, Tips } from "@ui-kit/ui-kit.slint";
+export { Theme, Motion, Tips, StartArt } from "@ui-kit/ui-kit.slint";
+import { StartStage } from "@ui-kit/ui-kit.slint";
 
 export struct LayerPath { commands: string, stroke: color, width: length, fill: color, evenodd: bool }
 export struct LayerText { x: length, y: length, text: string, color: color, size: length }
@@ -255,6 +256,10 @@ export component PreviewPopout inherits Window {
         held-out: held-out;
         font: layer-font;
     }
+    in property <string> start-look;
+    in property <int> start-step;
+    in property <string> start-text;
+    if start-look != "": StartStage { stage: 1; width: parent.width; height: parent.height; ground: #000; look: start-look; step: start-step; text: start-text; live: has-frame; last: frame; }
     // The card's stage, as it's the same FrameLabel in Qt
     // Shift while dragging goes finer: the picture follows a tenth of the pointer's travel
     fine-u := FineAxis { }
@@ -393,7 +398,7 @@ thread_local! {
 }
 
 /// The window on this thread, for callbacks that come back from other threads.
-pub(crate) fn with_window(f: impl FnOnce(&Rc<Window>)) {
+pub fn with_window(f: impl FnOnce(&Rc<Window>)) {
     if let Some(w) = WINDOW.with(|w| w.borrow().clone()) {
         f(&w);
     }
@@ -698,6 +703,7 @@ impl Window {
     /// The Shortcuts global behind ui-kit's ShortcutMenu: what a control's right-click lists, and its items back to
     /// the plugin that set it (Host::set_shortcut_menu).
     fn wire_shortcut_menu(self: &Rc<Self>) {
+        crate::start_art::install(&self.ui);
         let state = self.state.clone();
         let _ = self.ui.set_global_callback("Shortcuts", "bindings-for", move |args| {
             let action = match args.first() { Some(SValue::String(s)) => s.to_string(), _ => String::new() };
@@ -1512,7 +1518,7 @@ impl Window {
             return;
         }
         if let Some(p) = &popout {
-            for name in ["stage-cursor", "marker-shown", "marker-u", "marker-v", "lens-boxes", "boxes-opacity", "skeleton-lines"] {
+            for name in ["stage-cursor", "marker-shown", "marker-u", "marker-v", "lens-boxes", "boxes-opacity", "skeleton-lines", "start-look", "start-step", "start-text"] {
                 if let Some(value) = prop(name) {
                     if p.get_property(name).ok().as_ref() != Some(&value) {
                         let _ = p.set_property(name, value);
@@ -1544,6 +1550,9 @@ impl Window {
             frame
         };
         self.state.borrow_mut().overlays.shown_frame(&frame);
+        if !self.show_opening(&picture, popout.is_some()) {
+            return;
+        }
         if let Some(p) = &popout {
             fit_popout(p, frame.width, frame.height, self.popout_place.borrow().as_deref());
         }
@@ -1931,6 +1940,7 @@ impl Window {
                     if let Ok(colour) = self.ui.invoke_global("Theme", "plugin-hue", &[SValue::String("vision".into())]) {
                         let _ = p.set_property("bone", colour);
                     }
+                    crate::start_art::install(&p);
                     let _ = p.show();
                     crate::frame::dress(&p);
                     let place = crate::screen::Placement::new(crate::screen::Limits::shaped((160.0, 90.0)));
@@ -2025,6 +2035,51 @@ impl Window {
         let done = self.ui.set_property(&name, to_property(&self.ui, &name, value)).is_ok();
         self.process();
         done
+    }
+
+    /// Hands the start animation the picture it opens onto, for as long as it does. False while its first one isn't in memory yet.
+    fn show_opening(&self, picture: &telescope_core::media::PipelineFrame, popout: bool) -> bool {
+        let Some(stage) = crate::start_art::wants_picture(i32::from(popout)) else { return true };
+        let Some(services) = &self.services else { return true };
+        let Some(frame) = self.preview_in_memory(picture, false) else { return self.painted.get() != 0 };
+        let (w, h) = crate::preview::fit_within((frame.width, frame.height), stage);
+        let rgba = services.media.scaler().rgba(&frame, w, h);
+        crate::start_art::give_picture(i32::from(popout), &rgba, (w, h), if popout { [0; 3] } else { self.stage_ground() });
+        true
+    }
+
+    /// What lies round the picture on the card's stage.
+    fn stage_ground(&self) -> [u8; 3] {
+        match self.ui.get_global_property("Theme", "stage") {
+            Ok(SValue::Brush(b)) => [b.color().red(), b.color().green(), b.color().blue()],
+            _ => [0; 3],
+        }
+    }
+
+    /// Puts a picture (RGB) on the preview card as a stream's newest one, for a scene.
+    pub fn show_first_picture(self: &Rc<Self>, rgb: &[u8], width: u32, height: u32) {
+        let Some(r) = self.pieces.iter().find(|r| r.plugin == "preview" && r.ui == "card") else { return };
+        if rgb.len() != (width * height * 3) as usize {
+            return;
+        }
+        let set = |name: &str, value: SValue| { let _ = self.ui.set_property(&format!("{}-{name}", r.id), value); };
+        self.process();
+        if let Some((w, h)) = crate::start_art::wants_picture(0) {
+            let (w, h) = crate::preview::fit_within((width, height), (w, h));
+            let small: Vec<u8> = (0..w * h).flat_map(|i| {
+                // Four by four, as a real scaler would
+                let mut sum = [0u32; 3];
+                for n in 0..16 {
+                    let (x, y) = (((i % w) * 4 + n % 4) * width / (w * 4), ((i / w) * 4 + n / 4) * height / (h * 4));
+                    let at = ((y * width + x) * 3) as usize;
+                    (0..3).for_each(|c| sum[c] += rgb[at + c] as u32);
+                }
+                [(sum[0] / 16) as u8, (sum[1] / 16) as u8, (sum[2] / 16) as u8, 255]
+            }).collect();
+            crate::start_art::give_picture(0, &small, (w, h), self.stage_ground());
+        }
+        set("frame", SValue::Image(slint::Image::from_rgb8(slint::SharedPixelBuffer::clone_from_slice(rgb, width, height))));
+        set("has-frame", SValue::Bool(true));
     }
 
     /// Draws the preview through this from now on, in place of the graphics card's painter or the CPU's.
@@ -2469,7 +2524,7 @@ impl Window {
         }
     }
 
-    pub(crate) fn set(&self, name: &str, text: impl Into<SharedString>) {
+    pub fn set(&self, name: &str, text: impl Into<SharedString>) {
         let text = text.into();
         if name == "status" {
             self.set_status_parts(None);
@@ -2494,7 +2549,7 @@ impl Window {
     }
 
     /// _set_start_button(streaming=False).
-    pub(crate) fn show_idle_button(&self) {
+    pub fn show_idle_button(&self) {
         let camera_off = self.state.borrow().streams.camera_off;
         self.set("start-text", if camera_off { tr("Start mic only") } else { tr("Start streaming") });
         self.set("start-short", if camera_off { tr("Start mic only") } else { tr("Start") });
@@ -2504,7 +2559,7 @@ impl Window {
     }
 
     /// The start button while streaming: with more than one stream live it says it stops them all.
-    pub(crate) fn show_streaming(&self, live: usize) {
+    pub fn show_streaming(&self, live: usize) {
         let many = live > 1;
         self.set("start-text", if many { tr("Stop all streams") } else { tr("Stop streaming") });
         self.set("start-short", if many { tr("Stop all") } else { tr("Stop") });

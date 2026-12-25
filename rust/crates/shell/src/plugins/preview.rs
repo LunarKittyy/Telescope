@@ -100,6 +100,8 @@ pub struct Preview {
     pickable: bool,
     pannable: bool,
     press: Option<Press>,
+    /// How far a start has come: 0 none, 1 the phone is asked, 2 its camera opens, 3 the first picture is on its way, -1 it failed.
+    start_step: i32,
 }
 
 /// How long the preview shows about ten pictures a second after the stream was last too much, so it can't switch back and forth.
@@ -163,6 +165,8 @@ impl Preview {
             "popout": self.popout,
             "popout-asks": self.popout_asks,
             "stream-gen": self.stream_gen,
+            "start-look": std::env::var("TELESCOPE_START_LOOK").unwrap_or_else(|_| "warp".into()),
+            "start-step": self.start_step,
         });
         if clear || self.hidden {
             props["has-frame"] = json!(false);
@@ -453,6 +457,8 @@ impl Plugin for Preview {
                 return self.pace(host, slow, snapshot.app.effort.preview_halved, source.map_or(0, |s| s.target_fps), telescope_core::time::monotonic_ns());
             }
             Event::CameraOnChanged { .. } | Event::MicChanged { .. } => {}
+            Event::StreamStartBegan => self.start_step = 1,
+            Event::StreamStartFailed => self.start_step = if host.is_streaming() { 0 } else { -1 },
             Event::FocusPointAvailable { available } => {
                 self.pickable = *available;
                 return self.show_cursor(host);
@@ -501,11 +507,13 @@ impl Plugin for Preview {
 
     fn on_stream_start(&mut self, host: &mut dyn Host, _stream: &telescope_core::plugin::StreamInfo) {
         self.stream_gen += 1;
+        self.start_step = 3;
         self.render(host, true);
     }
 
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         self.press = None;
+        self.start_step = 0;
         self.people.clear();
         self.slow_at = None;
         self.show_every(host, 0);
