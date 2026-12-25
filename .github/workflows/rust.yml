@@ -141,13 +141,36 @@ jobs:
         id: kept
         run: echo "tools=$( (rustc -vV; dpkg-query -W 'libav*-dev' 'libsw*-dev' libfontconfig1-dev) | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
-      # The whole build folder of the last merge, Telescope's own crates included. Swatinem/rust-cache would leave out the vendored crates
+      # Shared across OSes and keyed only on Cargo.lock so crates aren't duplicated in every build cache
       - uses: actions/cache/restore@v6
+        id: registry
         with:
-          path: &kept |
+          path: &registry |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
-            rust/target
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: cargo-registry-
+
+      # The whole build folder of the last merge, packed with long-range zstd so shared code across test binaries deduplicates
+      - uses: actions/cache/restore@v6
+        id: kept-zst
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-
+
+      - name: Unpack the kept build
+        if: steps.kept-zst.outputs.cache-matched-key != ''
+        working-directory: .
+        run: rust/.config/build_dates.sh unpack "$RUNNER_TEMP/kept/target.tar.zst"
+
+      # Fallback for the first run upgrading from an older unpacked cache
+      - uses: actions/cache/restore@v6
+        if: steps.kept-zst.outputs.cache-matched-key == ''
+        with:
+          path: rust/target
           key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
@@ -197,22 +220,26 @@ jobs:
         if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
         run: cargo nextest run --workspace --locked --no-run
 
-      - name: Note what this build was made from
+      - name: Note and pack what this build was made from
         if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
         working-directory: .
         shell: bash
         run: |
-          rm -rf rust/target/nextest
-          if [ -d rust/target/saved-windows ]; then
-            (cd rust/target/saved-windows && ls -1t | tail -n +251 | xargs -r rm -f)
-          fi
+          rust/.config/build_dates.sh prune
           rust/.config/build_dates.sh note
+          rust/.config/build_dates.sh pack "$RUNNER_TEMP/kept/target.tar.zst"
+
+      - uses: actions/cache/save@v6
+        if: matrix.clippy && github.ref == 'refs/heads/master' && steps.registry.outputs.cache-hit != 'true'
+        with:
+          path: *registry
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
 
       - uses: actions/cache/save@v6
         if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
         with:
-          path: *kept
-          key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
 
   # The required check: green when every part passed, or when changes skipped them all
   linux:
@@ -301,11 +328,33 @@ jobs:
         run: echo "tools=$( (rustc -vV; echo "$FFMPEG_DIR") | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache/restore@v6
+        id: registry
         with:
-          path: &kept-windows |
+          path: |
             ${{ runner.temp }}/cargo/registry/index
             ${{ runner.temp }}/cargo/registry/cache
-            rust/target
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: cargo-registry-
+
+      - uses: actions/cache/restore@v6
+        id: kept-zst
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-zst-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-zst-windows-${{ steps.kept.outputs.tools }}-
+
+      - name: Unpack the kept build
+        if: steps.kept-zst.outputs.cache-matched-key != ''
+        working-directory: .
+        shell: bash
+        run: rust/.config/build_dates.sh unpack "$RUNNER_TEMP/kept/target.tar.zst"
+
+      - uses: actions/cache/restore@v6
+        if: steps.kept-zst.outputs.cache-matched-key == ''
+        with:
+          path: rust/target
           key: rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
@@ -347,24 +396,20 @@ jobs:
         if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
         run: cargo nextest run --workspace --locked --features telescope-app/ffmpeg-windows --no-run
 
-      - name: Note what this build was made from
+      - name: Note and pack what this build was made from
         if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
         working-directory: .
         shell: bash
         run: |
-          rm -rf rust/target/nextest
-          find rust/target/debug -name '*.pdb' -delete || true
-          if [ -d rust/target/saved-windows ]; then
-            (cd rust/target/saved-windows && ls -1t | tail -n +251 | xargs -r rm -f)
-          fi
-          du -sh rust/target/debug/* 2>/dev/null || true
+          rust/.config/build_dates.sh prune --features telescope-app/ffmpeg-windows
           rust/.config/build_dates.sh note
+          rust/.config/build_dates.sh pack "$RUNNER_TEMP/kept/target.tar.zst"
 
       - uses: actions/cache/save@v6
         if: matrix.clippy && github.event_name != 'pull_request' && steps.dates.outputs.stale
         with:
-          path: *kept-windows
-          key: rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
 
   windows:
     name: windows

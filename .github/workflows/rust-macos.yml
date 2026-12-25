@@ -66,7 +66,7 @@ jobs:
       # ffmpeg@8, the major version the bindings are for
       - name: Install system libraries
         run: |
-          brew install --quiet ffmpeg@8 pkgconf
+          brew install --quiet ffmpeg@8 pkgconf zstd
           echo "PKG_CONFIG_PATH=$(brew --prefix ffmpeg@8)/lib/pkgconfig" >> "$GITHUB_ENV"
           echo "FFMPEG_VERSION=$(brew list --versions ffmpeg@8 | cut -d' ' -f2)" >> "$GITHUB_ENV"
           # The fonts the Linux job installs, since the text tests carry Inter's and Noto's measurements
@@ -76,17 +76,28 @@ jobs:
         id: kept
         run: echo "tools=$( (rustc -vV; echo "$FFMPEG_VERSION") | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
-      # Keep the workspace target folder across master runs so pull requests and merges only recompile changed crates
       - uses: actions/cache/restore@v6
         with:
-          path: &kept-macos |
+          path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
-            rust/target
-          key: rust-macos-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: cargo-registry-
+
+      # Keep the workspace target folder packed with long-range zstd so shared code across test binaries deduplicates
+      - uses: actions/cache/restore@v6
+        id: kept-zst
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-macos-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
-            rust-macos-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
-            rust-macos-${{ steps.kept.outputs.tools }}-
+            rust-zst-macos-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-zst-macos-${{ steps.kept.outputs.tools }}-
+
+      - name: Unpack the kept build
+        if: steps.kept-zst.outputs.cache-matched-key != ''
+        working-directory: .
+        run: rust/.config/build_dates.sh unpack "$RUNNER_TEMP/kept/target.tar.zst"
 
       - name: Tell Cargo what is unchanged since the kept build
         id: dates
@@ -171,18 +182,16 @@ jobs:
         if: ${{ !cancelled() && matrix.cache_writer && github.event_name != 'pull_request' && steps.dates.outputs.stale && steps.build.outcome == 'success' }}
         run: cargo nextest run --workspace --locked --no-run
 
-      - name: Note what this build was made from
+      - name: Note and pack what this build was made from
         if: ${{ !cancelled() && matrix.cache_writer && github.event_name != 'pull_request' && steps.dates.outputs.stale && steps.build.outcome == 'success' }}
         working-directory: .
         run: |
-          rm -rf rust/target/nextest
-          if [ -d rust/target/saved-windows ]; then
-            (cd rust/target/saved-windows && ls -1t | tail -n +251 | xargs rm -f 2>/dev/null || true)
-          fi
+          rust/.config/build_dates.sh prune
           rust/.config/build_dates.sh note
+          rust/.config/build_dates.sh pack "$RUNNER_TEMP/kept/target.tar.zst"
 
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && matrix.cache_writer && github.event_name != 'pull_request' && steps.dates.outputs.stale && steps.build.outcome == 'success' }}
         with:
-          path: *kept-macos
-          key: rust-macos-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-macos-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}

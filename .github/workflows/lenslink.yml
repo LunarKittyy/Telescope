@@ -61,7 +61,27 @@ jobs:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
-            rust/target
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: cargo-registry-
+
+      - uses: actions/cache/restore@v6
+        id: kept-zst
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-
+
+      - name: Unpack the kept build
+        if: steps.kept-zst.outputs.cache-matched-key != ''
+        working-directory: .
+        run: rust/.config/build_dates.sh unpack "$RUNNER_TEMP/kept/target.tar.zst"
+
+      - uses: actions/cache/restore@v6
+        if: steps.kept-zst.outputs.cache-matched-key == ''
+        with:
+          path: rust/target
           key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
@@ -134,7 +154,27 @@ jobs:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
-            rust/target
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: cargo-registry-
+
+      - uses: actions/cache/restore@v6
+        id: kept-zst
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-
+
+      - name: Unpack the kept build
+        if: steps.kept-zst.outputs.cache-matched-key != ''
+        working-directory: .
+        run: rust/.config/build_dates.sh unpack "$RUNNER_TEMP/kept/target.tar.zst"
+
+      - uses: actions/cache/restore@v6
+        if: steps.kept-zst.outputs.cache-matched-key == ''
+        with:
+          path: rust/target
           key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
