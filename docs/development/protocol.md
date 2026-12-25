@@ -335,7 +335,7 @@ Slow computers can leave their effects to the phone, which draws them between th
 - A dragged slider sends at most about 200 KB a second. The changes in between are left out and the last one always goes out.
 - Each frame is marked with the list drawn into it. The desktop leaves out those steps for that frame and runs them for an unmarked one, which keeps an effect from missing or being drawn twice around a switch.
 - Drawing ends at thermal status 2 (moderate), below 20% battery without a charger, when a frame takes over 40% of the time between frames, or after a graphics error. A new list is first timed on empty pictures, out of sight. The desktop sends the list again after 3 seconds and then waits four times longer each time, up to 5 minutes. An end is sent every 3 seconds until the frames come unmarked.
-- The first list after a start reopens the phone's camera once.
+- The first list after a start reopens the phone's camera once. The first change to H.265 leaves the effects to the computer for a moment, until the phone has set them up again.
 
 ## H.265 on Light
 
