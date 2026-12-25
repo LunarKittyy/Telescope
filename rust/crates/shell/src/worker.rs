@@ -704,8 +704,10 @@ impl StreamWorker {
             handover_thread: Mutex::new(None),
         });
         shared.vcam_free.set();
-        let s = shared.clone();
+        // Its frame steps may be on the graphics card, also in a worker that is left to finish by itself
+        let (card, s) = (telescope_core::busy::CARD.hold(), shared.clone());
         let thread = std::thread::Builder::new().name("stream".into()).spawn(move || {
+            let (_card, s) = (card, s);
             let _counting = telescope_core::stats::bind(&s.stats);
             let _priority = telescope_core::system::prioritise_thread("virtual camera output");
             let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.run()));
@@ -3212,6 +3214,18 @@ mod tests {
         w.stop();
         let last = cams.frames.lock().unwrap().last().unwrap().clone();
         assert_eq!((last.width, last.height, last.data.len()), (4, 2, 12), "the 4x2 frame fills what the app reads, with no bars");
+    }
+
+    #[test]
+    fn the_end_of_the_process_waits_for_a_stream_until_its_thread_is_done() {
+        use telescope_core::busy::CARD;
+        let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
+        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(10)])]);
+        let w = started(setup(opener), &cams, &log);
+        wait_for(|| !cams.frames.lock().unwrap().is_empty());
+        assert!(!CARD.wait(Duration::from_millis(20)));
+        w.stop();
+        assert!(CARD.wait(Duration::from_secs(5)));
     }
 
     #[test]
