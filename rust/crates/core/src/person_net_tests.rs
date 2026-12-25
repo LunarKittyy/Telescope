@@ -24,16 +24,17 @@ fn the_layers_use_every_weight_and_only_read_what_was_written_before() {
 #[test]
 fn every_way_of_running_it_gives_the_same_mask() {
     let picture = picture();
+    let aware: Vec<Aware> = (0..WIDTH * HEIGHT).map(|i| [((i % 97) as f32 / 48.0) - 1.0, (i % 5) as f32 / 4.0, 1.0, (i % 7) as f32 / 6.0]).collect();
     let mut runner = Runner::default();
-    let fast = runner.run(&picture, (WIDTH, HEIGHT));
-    let plain = crate::image::scalar_switch::plain(|| runner.run(&picture, (WIDTH, HEIGHT)));
+    let fast = runner.run(&picture, &aware, (WIDTH, HEIGHT));
+    let plain = crate::image::scalar_switch::plain(|| runner.run(&picture, &aware, (WIDTH, HEIGHT)));
     assert!(fast.iter().zip(&plain).all(|(a, b)| a.abs_diff(*b) <= 1));
-    assert_eq!(fast, runner.run(&picture, (WIDTH, HEIGHT)), "nothing of the last run is left");
+    assert_eq!(fast, runner.run(&picture, &aware, (WIDTH, HEIGHT)), "nothing of the last run is left");
 }
 
 #[test]
 fn nobody_is_in_a_plain_picture() {
-    let mask = Runner::default().run(&[90; WIDTH * HEIGHT * 3], (WIDTH, HEIGHT));
+    let mask = Runner::default().run(&[90; WIDTH * HEIGHT * 3], &[], (WIDTH, HEIGHT));
     let seen = mask.iter().filter(|&&v| v > 127).count();
     assert!(seen < WIDTH * HEIGHT / 50, "{seen} pixels");
 }
