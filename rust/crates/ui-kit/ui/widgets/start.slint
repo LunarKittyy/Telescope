@@ -1,16 +1,14 @@
 // What a stage shows before a stream's picture and while it opens onto it. The looks are drawn in Rust (telescope_core::start), which the
-// virtual camera draws from too: this only keeps the clock and puts the shapes up. At rest nothing here moves.
+// virtual camera shows too: this only keeps the clock and puts the picture up. At rest nothing here moves.
 
 import { Theme } from "../theme.slint";
 import { Motion, Fade } from "motion.slint";
 
-export struct StartShape { commands: string, fill: color, stroke: color, pen: length, round: bool }
 export struct StartScene {
-    shapes: [StartShape],
-    // The opening is worked into the picture itself, which is then seen in place of shapes over it
-    carried: bool,
+    shown: bool,
     seen: image,
-    open: float,
+    // How much of it there is over what lies under it, 0 to 1
+    there: float,
     text-x: length,
     text-y: length,
     text-size: length,
@@ -20,9 +18,11 @@ export struct StartScene {
 export global StartArt {
     // The one that is picked, "" for none
     in property <string> look;
-    // How many shapes a look's scenes have
-    pure callback layers(look: string) -> int;
+    // The processor draws this window: a look is a still for each step
+    in property <bool> still;
     pure callback scene(stage: int, look: string, mark: int, ms: float, moving: bool, w: float, h: float, colours: [color], light: bool, still: bool) -> StartScene;
+    // animation-tick() that doesn't ask for another frame, in milliseconds
+    pure callback clock() -> float;
     // A look as it waits, or `ms` into getting there when that isn't below 0
     pure callback sample(look: string, w: length, h: length, ms: float, colours: [color], light: bool) -> image;
 }
@@ -69,41 +69,46 @@ export component StartStage inherits Rectangle {
     in property <image> last;
     property <int> mark: live ? 4 : max(step, 0);
     property <bool> moving;
-    property <bool> gone: live && !moving;
+    // A wait that drags on gets half the frames: each one draws the whole window
+    property <bool> long;
+    property <float> beat;
+    property <bool> still: !Motion.moves || StartArt.still;
     // Counted from the last change, as a day in milliseconds is too much for a smooth clock
-    property <StartScene> scene: StartArt.scene(stage, look, mark, moving ? animation-tick() / 1ms : 0, moving, self.width / 1px, self.height / 1px,
-        [ground, Theme.ink, Theme.accent, Theme.warn, Theme.card, Theme.card-outline], Theme.light, !Motion.moves);
+    property <StartScene> scene: StartArt.scene(stage, look, mark, !moving ? 0 : long ? beat : animation-tick() / 1ms, moving, self.width / 1px, self.height / 1px,
+        [ground, Theme.ink, Theme.accent, Theme.warn, Theme.card, Theme.card-outline], Theme.light, still);
     clip: true;
     changed mark => {
         moving = true;
+        long = false;
         calm.restart();
+        drags.restart();
+    }
+    drags := Timer {
+        interval: 3s;
+        running: moving && !long && mark > 0 && !live && !still;
+        triggered => {
+            beat = StartArt.clock();
+            long = true;
+        }
+    }
+    Timer {
+        interval: 33ms;
+        running: moving && long;
+        triggered => { beat = StartArt.clock(); }
     }
     calm := Timer {
-        interval: 2600ms;
-        running: moving && (mark == 0 || mark == 4 || !Motion.moves);
+        // An opening is over sooner than a start's last spring
+        interval: live ? 1s : 2600ms;
+        running: moving && (mark == 0 || mark == 4 || still);
         triggered => { moving = false; }
     }
-    if !gone && scene.open > 0 && !live: Image { width: 100%; height: 100%; source: last; image-fit: contain; }
-    if !gone && scene.carried: Image { width: 100%; height: 100%; source: scene.seen; image-fit: fill; }
-    if !gone: Rectangle {
-        opacity: Motion.moves ? 1 : Motion.fades ? 1 - scene.open : live ? 0 : 1;
-        for i in StartArt.layers(look): Rectangle {
-            property <StartShape> shape: scene.shapes[i];
-            if shape.commands != "": Path {
-                // fitted: the viewbox is the size it is drawn at
-                x: -shape.pen / 2;
-                y: -shape.pen / 2;
-                width: root.width + shape.pen;
-                height: root.height + shape.pen;
-                viewbox-width: root.width / 1px;
-                viewbox-height: root.height / 1px;
-                commands: shape.commands;
-                fill: shape.fill;
-                stroke: shape.stroke;
-                stroke-width: shape.pen;
-                stroke-line-cap: shape.round ? round : butt;
-            }
-        }
+    if scene.shown && scene.there < 1 && !live: Image { width: 100%; height: 100%; source: last; image-fit: contain; }
+    if scene.shown: Image {
+        width: 100%;
+        height: 100%;
+        source: scene.seen;
+        image-fit: fill;
+        opacity: Motion.fades ? scene.there : live ? 0 : 1;
         if scene.text-size > 0: Text {
             x: scene.text-x - self.width / 2;
             y: scene.text-y - self.height / 2;

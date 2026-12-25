@@ -1,7 +1,6 @@
-//! Lines and curves both renderers can take.
+//! Lines and curves.
 
 use std::f32::consts::FRAC_PI_2;
-use std::fmt::Write;
 
 #[derive(Clone, Copy, Debug)]
 enum Piece {
@@ -39,19 +38,6 @@ impl Ring {
 impl Streak {
     pub fn long(&self) -> f32 {
         (self.head.0 - self.tail.0).hypot(self.head.1 - self.tail.1)
-    }
-
-    fn svg(&self, out: &mut String) -> std::fmt::Result {
-        let (long, half) = (self.long(), self.half);
-        if long < 1.5 * half {
-            out.push_str(&Path::default().circle(self.head, half).svg());
-            return Ok(());
-        }
-        let (cos, sin) = ((self.head.0 - self.tail.0) / long, (self.head.1 - self.tail.1) / long);
-        let at = |back: f32, side: f32| (self.head.0 - back * cos - side * sin, self.head.1 - back * sin + side * cos);
-        write!(out, "M{:.1} {:.1}", self.tail.0, self.tail.1)?;
-        [at(half, -half), at(0.0, -half / 2.0), at(0.0, half / 2.0), at(half, half)].iter().try_for_each(|(x, y)| write!(out, "L{x:.1} {y:.1}"))?;
-        write!(out, "Z")
     }
 }
 
@@ -153,22 +139,6 @@ impl Path {
             open = !part.is_empty();
         }
         path
-    }
-
-    /// As SVG path commands, which Slint takes.
-    pub fn svg(&self) -> String {
-        let mut out = String::with_capacity(self.0.len() * 16);
-        for piece in &self.0 {
-            let _ = match piece {
-                Piece::Move(x, y) => write!(out, "M{x:.1} {y:.1}"),
-                Piece::Line(x, y) => write!(out, "L{x:.1} {y:.1}"),
-                Piece::Curve([a, b, c, d, e, f]) => write!(out, "C{a:.1} {b:.1} {c:.1} {d:.1} {e:.1} {f:.1}"),
-                Piece::Streak(s) => s.svg(&mut out),
-                Piece::Ring(g) => write!(out, "{}", Path::default().arc(g.middle, g.r, g.from, g.to, false).svg()),
-                Piece::Close => write!(out, "Z"),
-            };
-        }
-        out
     }
 
     /// For tiny-skia, without the streaks and rings.

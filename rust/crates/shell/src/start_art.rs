@@ -1,10 +1,10 @@
 //! What a window's stage draws before a stream's picture and while it opens onto it (telescope_core::start, ui-kit's widgets/start.slint).
 
-use slint::{ComponentHandle, VecModel};
+use slint::ComponentHandle;
 use slint_interpreter::{ComponentInstance, Struct, Value};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
-use telescope_core::start::{self, raster::Canvas, Colour, Colours, Look, Moment, Picture, Shape, LIVE};
+use telescope_core::start::{self, raster::Canvas, Colour, Colours, Moment, Picture, LIVE};
 
 /// One stage (the card's, the pop-out's): what happened on it when, and what an opening works with.
 #[derive(Default)]
@@ -12,11 +12,15 @@ struct Stage {
     marks: Vec<(f64, usize)>,
     now: f64,
     canvas: Canvas,
-    /// The newest picture as it lies on the stage, only while an opening works on it.
+    drawn: Picture,
+    /// The newest picture as it lies on the stage, only while a start opens onto it.
     picture: Option<Picture>,
     size: (u32, u32),
-    opens: Option<&'static Look>,
+    opens: bool,
 }
+
+/// The longest side it is drawn at: more than that doesn't show in something that moves.
+const LARGEST: f32 = 1920.0;
 
 thread_local! {
     static STAGES: RefCell<BTreeMap<i32, Stage>> = const { RefCell::new(BTreeMap::new()) };
@@ -30,7 +34,7 @@ pub fn drawn_in_software() {
 
 /// The size of the stage whose opening wants the stream's pictures in memory, None when it doesn't.
 pub fn wants_picture(stage: i32) -> Option<(u32, u32)> {
-    STAGES.with_borrow(|s| s.get(&stage).filter(|s| s.opens.is_some() && s.size.0 > 0).map(|s| s.size))
+    STAGES.with_borrow(|s| s.get(&stage).filter(|s| s.opens && s.size.0 > 0).map(|s| s.size))
 }
 
 /// The stream's newest picture for the opening: RGBA of this size, put in the middle of the stage.
@@ -54,11 +58,8 @@ pub fn give_picture(stage: i32, rgba: &[u8], (w, h): (u32, u32), ground: [u8; 3]
 
 /// Answers the kit's StartArt global in this window.
 pub fn install(ui: &ComponentInstance) {
-    let _ = ui.set_global_callback("StartArt", "layers", |args| {
-        let look = if let Some(Value::String(id)) = args.first() { start::look(id) } else { None };
-        let m = Moment { size: (160.0, 90.0), now: 0.0, marks: &[], still: true, colours: Colours::default(), through: false };
-        Value::Number(look.map_or(0, |l| (l.draw)(&m).shapes.len()) as f64)
-    });
+    let _ = ui.set_global_property("StartArt", "still", Value::Bool(SOFTWARE.get()));
+    let _ = ui.set_global_callback("StartArt", "clock", |_| Value::Number(i_slint_core::animations::current_tick().0 as f64));
     let weak = ui.as_weak();
     let _ = ui.set_global_callback("StartArt", "sample", move |args| {
         let scale = weak.upgrade().map_or(1.0, |ui| ui.window().scale_factor());
@@ -81,16 +82,16 @@ fn colour_of(v: Value) -> Colour {
     Colour([c.red(), c.green(), c.blue()], c.alpha() as f32 / 255.0)
 }
 
-fn brush(c: Option<Colour>) -> Value {
-    let c = c.unwrap_or(Colour([0; 3], 0.0));
-    Value::Brush(slint::Color::from_argb_u8((c.1 * 255.0).round() as u8, c.0[0], c.0[1], c.0[2]).into())
-}
-
 fn colours(given: Option<&Value>, light: Option<&Value>) -> Option<Colours> {
     let Some(Value::Model(given)) = given else { return None };
     let given: Vec<Colour> = slint::Model::iter(given).map(colour_of).collect();
     let &[ground, ink, accent, warm, card, edge] = given.as_slice() else { return None };
     Some(Colours { ground, ink, accent, warm, card, edge, light: light == Some(&Value::Bool(true)) })
+}
+
+/// Opaque, so already multiplied.
+fn image(picture: &Picture) -> slint::Image {
+    slint::Image::from_rgba8_premultiplied(slint::SharedPixelBuffer::clone_from_slice(&picture.data, picture.width, picture.height))
 }
 
 /// StartArt.sample(look, w, h, ms, colours, light): a small picture of a look, for where one is picked. Off is the picture's place left empty.
@@ -101,12 +102,11 @@ fn sample(args: &[Value], scale: f32) -> Option<slint::Image> {
     if w == 0 || h == 0 || w.max(h) > 2000 {
         return None;
     }
-    let ground = colours.ground.0;
-    let mut picture = Picture { width: w, height: h, data: [ground[0], ground[1], ground[2], 255].repeat((w * h) as usize) };
+    let mut picture = Picture::plain((w, h), colours.ground);
     if let Some(look) = start::look(id) {
         start::sample(look, (played >= 0.0).then_some(played), colours, &mut picture);
     }
-    Some(slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(&picture.data, w, h)))
+    Some(image(&picture))
 }
 
 /// StartArt.scene(stage, look, mark, ms, moving, w, h, colours, light, still): what lies on the stage now.
@@ -115,8 +115,7 @@ fn scene(args: &[Value], scale: f32) -> Option<Value> {
     let look = start::look(id)?;
     let (mark, moving) = (number(args.get(2)) as usize, args.get(4) == Some(&Value::Bool(true)));
     let size = (number(args.get(5)) as f32, number(args.get(6)) as f32);
-    let colours = colours(args.get(7), args.get(8))?;
-    let still = args.get(9) == Some(&Value::Bool(true)) || SOFTWARE.get();
+    let (colours, still) = (colours(args.get(7), args.get(8))?, args.get(9) == Some(&Value::Bool(true)));
     STAGES.with_borrow_mut(|stages| {
         let stage = stages.entry(number(args.first()) as i32).or_default();
         if moving {
@@ -127,44 +126,39 @@ fn scene(args: &[Value], scale: f32) -> Option<Value> {
         if stage.marks.last().map_or(0, |m| m.1) != mark {
             stage.marks.push((if new && mark == LIVE { f64::MIN / 4.0 } else { stage.now }, mark));
         }
-        let mut m = Moment { size, now: stage.now, marks: &stage.marks, still, colours, through: false };
-        let open = m.passed(look.opens);
-        let busy = moving && (mark > 0 && mark < LIVE || open > 0.0 && open < 1.0);
+        let scale = scale.min(LARGEST / size.0.max(size.1).max(1.0));
         stage.size = ((size.0 * scale).round() as u32, (size.1 * scale).round() as u32);
-        stage.opens = (look.carry.is_some() && !still && busy).then_some(look);
-        if stage.opens.is_none() {
+        let live = mark == LIVE;
+        let m = Moment { size: (stage.size.0 as f32, stage.size.1 as f32), now: stage.now, marks: &stage.marks, still, colours, through: live };
+        let open = m.passed(look.opens);
+        stage.opens = moving && !still && (1..=LIVE).contains(&mark) && open < 1.0;
+        if !stage.opens {
             (stage.picture, stage.canvas) = (None, Canvas::default());
         }
-        let seen = stage.picture.as_ref().filter(|p| open > 0.0 && (p.width, p.height) == stage.size).map(|picture| {
-            m.size = (stage.size.0 as f32, stage.size.1 as f32);
-            m.through = true;
-            let mut picture = picture.clone();
-            stage.canvas.paint(look, &m, "", &mut picture);
-            slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(&picture.data, picture.width, picture.height))
-        });
-        let drawn = if seen.is_some() { Default::default() } else { (look.draw)(&m) };
-        let ((x, y), text, tint) = drawn.text.unwrap_or(((0.0, 0.0), 0.0, Colour([0; 3], 0.0)));
-        let shapes: Vec<Value> = drawn.shapes.iter().map(shape).collect();
+        if live && (!moving || open >= 1.0) || stage.size.0 == 0 || stage.size.1 == 0 {
+            stage.drawn = Picture::default();
+            return None;
+        }
+        // Without the stream's picture the look fades over whatever is there
+        let over = stage.picture.as_ref().filter(|p| live && (p.width, p.height) == stage.size);
+        match over {
+            Some(picture) => stage.drawn.clone_from(picture),
+            None => stage.drawn.fill(stage.size, colours.ground),
+        }
+        let text = stage.canvas.paint(look, &m, "", &mut stage.drawn);
+        let ((x, y), high, tint) = text.unwrap_or(((0.0, 0.0), 0.0, Colour([0; 3], 0.0)));
+        let (seen, tint) = (image(&stage.drawn), slint::Color::from_argb_u8((tint.1 * 255.0).round() as u8, tint.0[0], tint.0[1], tint.0[2]));
+        if !moving {
+            stage.drawn = Picture::default();
+        }
         Some(Value::Struct(Struct::from_iter([
-            ("shapes".to_string(), Value::Model(slint::ModelRc::new(VecModel::from(shapes)))),
-            ("carried".to_string(), Value::Bool(seen.is_some())),
-            ("seen".to_string(), Value::Image(seen.unwrap_or_default())),
-            ("open".to_string(), Value::Number(open as f64)),
-            ("text-x".to_string(), Value::Number(x as f64)),
-            ("text-y".to_string(), Value::Number(y as f64)),
-            ("text-size".to_string(), Value::Number(text as f64)),
-            ("text-color".to_string(), brush(Some(tint))),
+            ("shown".to_string(), Value::Bool(true)),
+            ("seen".to_string(), Value::Image(seen)),
+            ("there".to_string(), Value::Number(if over.is_some() { 1.0 } else { 1.0 - open as f64 })),
+            ("text-x".to_string(), Value::Number((x / scale) as f64)),
+            ("text-y".to_string(), Value::Number((y / scale) as f64)),
+            ("text-size".to_string(), Value::Number((high / scale) as f64)),
+            ("text-color".to_string(), Value::Brush(tint.into())),
         ])))
     })
-}
-
-fn shape(s: &Shape) -> Value {
-    let (stroke, pen, round) = s.line.map_or((None, 0.0, false), |(c, w, r)| (Some(c), w, r));
-    Value::Struct(Struct::from_iter([
-        ("commands".to_string(), Value::String(s.path.svg().into())),
-        ("fill".to_string(), brush(s.fill)),
-        ("stroke".to_string(), brush(stroke)),
-        ("pen".to_string(), Value::Number(pen as f64)),
-        ("round".to_string(), Value::Bool(round)),
-    ]))
 }

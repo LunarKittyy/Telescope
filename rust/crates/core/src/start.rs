@@ -228,13 +228,14 @@ impl Shape {
     }
 }
 
+/// A line of text: its middle, its size and its colour.
+pub type Line = ((f32, f32), f32, Colour);
+
 /// What lies over the picture at one moment. What no shape covers is the picture.
 #[derive(Clone, Debug, Default)]
 pub struct Scene {
-    /// As many at every moment, so the window can keep its elements.
     pub shapes: Vec<Shape>,
-    /// A line of text: its middle, its size and its colour.
-    pub text: Option<((f32, f32), f32, Colour)>,
+    pub text: Option<Line>,
 }
 
 /// An RGBA picture, rows packed.
@@ -246,6 +247,19 @@ pub struct Picture {
 }
 
 impl Picture {
+    pub fn plain(size: (u32, u32), colour: Colour) -> Picture {
+        let mut picture = Picture::default();
+        picture.fill(size, colour);
+        picture
+    }
+
+    /// This size and all one colour, in the memory it has.
+    pub fn fill(&mut self, (w, h): (u32, u32), Colour([r, g, b], _): Colour) {
+        (self.width, self.height) = (w, h);
+        self.data.resize((w * h * 4) as usize, 255);
+        self.data.as_chunks_mut().0.fill([r, g, b, 255]);
+    }
+
     /// Makes this one as large as other, keeping its memory.
     fn clone_size(&mut self, other: &Picture) {
         (self.width, self.height) = (other.width, other.height);
@@ -301,14 +315,6 @@ mod tests {
             (0..36).map(|n| (0..30 * 53).map(|i| p.data[(((n / 6 * 30 + i / 53) * 320 + n % 6 * 53 + i % 53) * 4) as usize + 1] as f32).sum::<f32>() / 1590.0).collect()
         };
         blocks(a).iter().zip(blocks(b)).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
-    }
-
-    #[test]
-    fn a_look_has_as_many_shapes_at_every_moment() {
-        for look in &LOOKS {
-            let counts: Vec<usize> = (0..70).map(|i| (look.draw)(&moment(&START, i as f64 * 0.05, false)).shapes.len()).collect();
-            assert!(counts.iter().all(|n| *n == counts[0]), "{}: {counts:?}", look.id);
-        }
     }
 
     #[test]

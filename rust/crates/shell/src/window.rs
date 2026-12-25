@@ -152,7 +152,7 @@ const POPOUT: &str = r#"
 import { PreviewMarks, PreviewPick, PreviewMessage, LensOutline, SkeletonLine } from "shell/preview.slint";
 import { FineAxis } from "@ui-kit/ui-kit.slint";
 export { Theme, Motion, Tips, StartArt } from "@ui-kit/ui-kit.slint";
-import { StartStage } from "@ui-kit/ui-kit.slint";
+import { StartArt, StartStage } from "@ui-kit/ui-kit.slint";
 
 export struct LayerPath { commands: string, stroke: color, width: length, fill: color, evenodd: bool }
 export struct LayerText { x: length, y: length, text: string, color: color, size: length }

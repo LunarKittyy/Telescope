@@ -781,13 +781,13 @@ export component LookSettings inherits Card {
         hue: root.hue;
         keywords: @tr("search" => "start animation loading intro warp stars space iris constellation opening transition call");
         starts := PictureSegmented {
-            preferred-width: 1.5 * Theme.control-w;
+            preferred-width: Theme.control-w;
             min-width: Theme.control-min;
-            max-width: 1.5 * Theme.control-w;
+            max-width: Theme.control-w;
             hue: root.hue;
             label: @tr("Start animation");
             items: root.start-items;
-            columns: 4;
+            columns: 3;
             show-names: true;
             art-size: (self.cell-width - 2 * Theme.u(2)) * 9 / 16;
             tile-height: self.art-size + Theme.u(12);

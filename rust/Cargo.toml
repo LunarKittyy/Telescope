@@ -207,6 +207,15 @@ opt-level = 2
 [profile.dev.package.telescope-audio]
 opt-level = 1
 
+# The start animations draw whole frames, and unoptimised they are so slow that they fall back to a plain fade
+[profile.dev.package.telescope-core]
+opt-level = 2
+overflow-checks = false
+
+[profile.dev.package.telescope-outputs]
+opt-level = 2
+overflow-checks = false
+
 # The BT.709 conversion runs on every frame of an HD stream, and unoptimised (with overflow checks) it takes tens of milliseconds
 [profile.dev.package.telescope-media]
 opt-level = 2

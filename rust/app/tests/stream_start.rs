@@ -472,7 +472,7 @@ fn drain_phone_stops_is_bounded() {
 #[test]
 fn wake_progress_updates_status_while_waking() {
     let r = waking("wake-progress");
-    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("Phone's camera is opening... (3s)".into()));
+    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("Phone's camera is opening... (3s)".into(), false));
     r.pump();
     assert_eq!(r.text("status"), "Phone's camera is opening... (3s)");
     r.link.hold_wakes(false);
@@ -483,13 +483,13 @@ fn wake_progress_ignores_a_stale_or_cancelled_wake() {
     let r = waking("wake-progress-stale");
     let id = wake_id(&r);
     let before = r.text("status");
-    r.answers("pixel", Run::Wake(id - 1), Answer::WakeProgress("stale tick".into()));
+    r.answers("pixel", Run::Wake(id - 1), Answer::WakeProgress("stale tick".into(), false));
     r.pump();
     assert_eq!(r.text("status"), before);
     r.w.toggle_stream();
     r.pump();
     let before = r.text("status");
-    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("too late".into()));
+    r.answers("pixel", Run::Wake(wake_id(&r)), Answer::WakeProgress("too late".into(), false));
     r.pump();
     assert_eq!(r.text("status"), before);
     r.link.hold_wakes(false);

@@ -2361,7 +2361,7 @@ mod tests {
     fn ensure_streaming_asks_the_phone_to_open_at_the_size_picked() {
         let s = Script::new(vec![ping(false, false), ping(true, false)]);
         let opening = opening_of(1280, 720, 60);
-        assert_eq!(ensure_streaming(Some(&s), Some(&opening), false, &|_| {}, &FakePace::new(0.0)), Ok(()));
+        assert_eq!(ensure_streaming(Some(&s), Some(&opening), false, &|_, _| {}, &FakePace::new(0.0)), Ok(()));
         assert_eq!(s.opening.borrow().as_ref(), Some(&opening));
     }
 
@@ -2375,7 +2375,7 @@ mod tests {
     fn ensure_streaming_gives_the_person_time_to_allow_the_camera() {
         let s = Script::refusing(vec![ping(false, false)], "no_camera_permission", None);
         let said = RefCell::new(Vec::new());
-        assert!(ensure_streaming(Some(&s), None, false, &|t| said.borrow_mut().push(t.to_string()), &FakePace::new(1.0)).is_err());
+        assert!(ensure_streaming(Some(&s), None, false, &|t, _| said.borrow_mut().push(t.to_string()), &FakePace::new(1.0)).is_err());
         assert!(s.calls.borrow().iter().filter(|c| **c == "start").count() > 5);
         assert!(said.borrow().iter().any(|t| t == "Allow the camera on the phone"));
     }
@@ -2437,7 +2437,7 @@ mod tests {
     fn ensure_streaming_explains_unreachable_and_unpaired() {
         assert!(ensure(&Script::new(vec![Ping::status(PingStatus::Unreachable)]), false, &FakePace::new(0.0)).unwrap_err().contains("Couldn't reach"));
         assert!(ensure(&Script::new(vec![Ping::status(PingStatus::NotPaired)]), false, &FakePace::new(0.0)).unwrap_err().contains("Add a source"));
-        assert!(ensure_streaming(None, None, false, &|_| {}, &FakePace::new(0.0)).unwrap_err().contains("Lost the connection"));
+        assert!(ensure_streaming(None, None, false, &|_, _| {}, &FakePace::new(0.0)).unwrap_err().contains("Lost the connection"));
     }
 
     #[test]

@@ -119,7 +119,7 @@ A step that only passes the finished picture on, like Spout send, takes it in `C
 
 ## The start animation
 
-`core::start` draws what the preview and the virtual camera show from a start to its first picture. A look is one file with a function from a `Moment` (size, clock and the time each step came) to flat shapes. The window puts them up as Slint paths and `start::raster` draws them over a frame. To add a look, write its file and add it to `LOOKS`.
+`core::start` draws what the preview and the virtual camera show from a start to its first picture. A look is one file with a function from a `Moment` (size, clock and the time each step came) to flat shapes. `start::raster` draws those over a picture, for the window (`shell::start_art`) as for the camera. To add a look, write its file and add it to `LOOKS`.
 
 The stream flow passes each step of a start someone asked for to `Outputs::start_step`. A stream restarting on the camera it already had, for example after a reconnect, sends none. The wait screen's thread draws the look over its picture and keeps the camera until the stream opens it (`outputs::start_show`). From then on the stream's camera loop passes the frames it is about to send through `Outputs::opening`. That comes after every step that hides something and before the last check for a new hiding, and the first hidden frame ends it. Recordings and other readers of the stream get the frames without it.
 

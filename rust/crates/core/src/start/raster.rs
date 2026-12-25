@@ -1,7 +1,7 @@
 //! Scenes as pixels, for the virtual camera's frames.
 
 use super::path::{Ring, Streak};
-use super::{over_bands, Carry, Colour, Look, Moment, Picture, Scene, Shape};
+use super::{over_bands, Carry, Colour, Line, Look, Moment, Picture, Scene, Shape};
 use crate::text::{app_font, Face, Weight};
 use std::time::{Duration, Instant};
 
@@ -19,17 +19,21 @@ pub struct Canvas {
 const LONGEST: Duration = Duration::from_millis(12);
 
 impl Canvas {
-    /// The look at this moment over picture. `words` is its line of text.
-    pub fn paint(&mut self, look: &Look, m: &Moment, words: &str, picture: &mut Picture) {
+    /// The look at this moment over picture, and where its line of text goes. `words` is that line, empty where someone else writes it.
+    pub fn paint(&mut self, look: &Look, m: &Moment, words: &str, picture: &mut Picture) -> Option<Line> {
         let plain = Moment { through: m.through && !self.slow, ..m.clone() };
         let scene = (look.draw)(&plain);
-        let Some(make) = look.carry.filter(|_| plain.through && m.open(look.opens) > 0.0) else { return lay(&scene, words, picture) };
+        let Some(make) = look.carry.filter(|_| plain.through && m.open(look.opens) > 0.0) else {
+            lay(&scene, words, picture);
+            return scene.text;
+        };
         let started = Instant::now();
         self.carry.get_or_insert_with(make).open(m, &mut |onto| lay(&scene, words, onto), picture);
         self.opened += 1;
         // The first also makes what the others use, and after the third a change to the plain fade would show
         self.long += u32::from((2..=3).contains(&self.opened) && started.elapsed() > LONGEST);
         self.slow = self.opened == 3 && self.long == 2;
+        scene.text
     }
 }
 

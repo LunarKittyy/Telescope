@@ -520,7 +520,7 @@ export component RailRow inherits HorizontalLayout {
     in property <bool> read-name;
     // False for a row that is found by a marker of its own around it (a plugin's row), so the search never lists it twice
     in property <bool> searchable: true;
-    // A row of several lines: its icon sits on the first one instead of in the row's middle
+    // A row of several lines: its icon and name sit on the first one instead of in the row's middle
     in property <bool> icon-on-first-line;
     // Small labels right after the name ("Lab", "Limited"), each with its tooltip sentence and colour
     in property <[TagData]> tags;
@@ -567,7 +567,7 @@ export component RailRow inherits HorizontalLayout {
         name-text := Text {
             y: -lift;
             width: parent.width;
-            height: parent.height;
+            height: icon-on-first-line ? Theme.row : parent.height;
             text: label;
             font-family: Theme.font;
             font-size: Theme.body;
