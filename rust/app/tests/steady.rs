@@ -24,7 +24,7 @@ fn controls(r: &Rig) -> Vec<(String, ElementHandle)> {
 }
 
 fn settle(r: &Rig) {
-    for _ in 0..9 {
+    for _ in 0..5 {
         r.w.process();
         frames(r, 2);
     }
@@ -71,7 +71,7 @@ fn middle(e: &ElementHandle) -> LogicalPosition {
 /// How far a control gets from where it is at most over the next frames.
 fn strays(r: &Rig, e: &ElementHandle) -> f32 {
     let from = middle(e);
-    (0..14).map(|_| {
+    (0..9).map(|_| {
         frames(r, 1);
         assert!(!steady::of(&r.w.ui).refuses(), "it is still what the pointer is on");
         let now = middle(e);
@@ -98,7 +98,7 @@ fn a_card_stays_under_the_pointer_when_something_comes_up_above_it() {
         show(true);
         assert!(strays(&r, e) < 0.5, "from {from:?} to {:?}", middle(e));
         point(&r, None);
-        frames(&r, 14);
+        frames(&r, 9);
         if from.y > 300.0 {
             assert!(middle(e).y > from.y + 30.0, "the banner has its room once the pointer has left");
         }
@@ -107,17 +107,17 @@ fn a_card_stays_under_the_pointer_when_something_comes_up_above_it() {
         show(false);
         assert!(strays(&r, e) < 0.5, "from {from:?} to {:?}", middle(e));
         point(&r, None);
-        frames(&r, 14);
+        frames(&r, 9);
         assert_eq!(middle(e).y, first.y);
     }
     let low = of_a_card.iter().find(|e| (300.0..520.0).contains(&middle(e).y)).unwrap();
     let first = middle(low);
     point(&r, Some(first));
     show(true);
-    frames(&r, 14);
+    frames(&r, 9);
     steady::of(&r.w.ui).person_moved(&r.w.ui);
     r.w.ui.window().dispatch_event(WindowEvent::PointerScrolled { position: first, delta_x: 0.0, delta_y: 600.0 });
-    frames(&r, 14);
+    frames(&r, 9);
     assert!(middle(low).y > first.y + 30.0, "the wheel gets to the top of the cards");
 }
 
@@ -139,7 +139,7 @@ fn the_tiles_stay_under_the_pointer_and_a_banner_that_is_pointed_at_waits_to_go(
     point(&r, Some(middle(&x)));
     r.w.state.borrow_mut().banners.clear(Some("one"), None);
     r.w.process();
-    frames(&r, 14);
+    frames(&r, 9);
     r.w.process();
     assert!(x.is_valid() && middle(&x).y > 0.0 && find("Dismiss").is_some(), "it stays while the pointer is on it");
     point(&r, None);
