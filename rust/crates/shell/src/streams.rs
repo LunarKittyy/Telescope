@@ -160,7 +160,8 @@ struct ThumbShared {
 #[derive(Default)]
 struct ThumbWaiting {
     frames: std::collections::HashMap<String, ThumbJob>,
-    closed: bool,
+    /// Set once no more pictures are wanted: the thread keeps the end of the process waiting with it until its scaler is gone too.
+    closed: Option<telescope_core::busy::Held>,
 }
 
 struct ThumbJob {
@@ -178,18 +179,26 @@ impl ThumbWorker {
         let shared = Arc::new(ThumbShared::default());
         let work = shared.clone();
         let spawned = std::thread::Builder::new().name("thumbnails".into()).spawn(move || loop {
-            let batch = {
+            let (batch, _card) = {
                 let mut waiting = work.waiting.lock().unwrap_or_else(|e| e.into_inner());
-                while waiting.frames.is_empty() && !waiting.closed {
+                while waiting.frames.is_empty() && waiting.closed.is_none() {
                     waiting = work.asked.wait(waiting).unwrap_or_else(|e| e.into_inner());
                 }
-                if waiting.closed {
+                if let Some(card) = waiting.closed.take() {
+                    let left = std::mem::take(&mut waiting.frames);
+                    drop(waiting);
+                    drop((left, scaler));
+                    drop(card);
                     return;
                 }
-                std::mem::take(&mut waiting.frames)
+                // Held before the lock goes, so the end of the process can't come in between
+                (std::mem::take(&mut waiting.frames), telescope_core::busy::CARD.hold())
             };
-            let (mut made, _card) = (false, telescope_core::busy::CARD.hold());
+            let mut made = false;
             for (id, job) in batch {
+                if work.waiting.lock().unwrap_or_else(|e| e.into_inner()).closed.is_some() {
+                    break;
+                }
                 let (w, h) = job.size;
                 let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(w, h);
                 // A scaler that panics costs that one picture, not every tile's updates from then on
@@ -228,7 +237,7 @@ impl ThumbWorker {
 
 impl Drop for ThumbWorker {
     fn drop(&mut self) {
-        self.shared.waiting.lock().unwrap_or_else(|e| e.into_inner()).closed = true;
+        self.shared.waiting.lock().unwrap_or_else(|e| e.into_inner()).closed = Some(telescope_core::busy::CARD.hold());
         self.shared.asked.notify_one();
     }
 }
@@ -1192,7 +1201,7 @@ impl Window {
             let flow = self.streams.flow.borrow();
             (crate::session::same(&flow.sessions.focus, source), flow.sessions.streams.len() > 1)
         };
-        if several && matches!(kind, "ok" | "waiting" | "reconnecting") {
+        if several && matches!(kind, "ok" | "waiting" | "reconnecting" | "warn") {
             self.refresh_tiles(); // its tile says how it's doing
         }
         if !active {
@@ -1403,6 +1412,8 @@ impl Window {
                 (tr("Reconnecting"), "status_warn")
             } else if st.connected || !has_worker {
                 (tr("Live"), "status_ok")
+            } else if st.status.1 == "warn" {
+                (tr("Waiting"), "status_warn")
             } else {
                 (tr("Connecting"), "status_dim")
             };
@@ -1926,6 +1937,10 @@ impl Window {
 
     /// _apply_state: the phone's state, to the plugins that hear about its stream.
     fn apply_state(self: &Rc<Self>, source: &SourceRef, session_id: u64, mut state: Value) {
+        // A camera with nothing to control, or that waits for its key, has no lens to tell about
+        if state.get(telescope_core::source::MISSING_CONTROLS).is_some() && state.get("cameras").is_none() {
+            return self.state_polled(source, session_id, state);
+        }
         let Some(session) = source.session_for_state(session_id, &state) else { return };
         if let Err(e) = telescope_core::models::PhoneState::from_value(&state) {
             log::error!("Phone sent a malformed /v1/state response - not applying it: {e}");
@@ -1952,12 +1967,18 @@ impl Window {
             stills.note_state(Some(source.id_str()), &state);
         }
         self.fetch_left_photos(source, session_id);
+        // Someone zoomed on the camera while the panels showed another one
+        let mut zoomed_there = None;
         if !focused {
             self.state.borrow_mut().streams.behind_states.insert(source.id_str().into(), state.clone());
         } else {
             self.follow_sensors(Some(&state));
             let mut st = self.state.borrow_mut();
-            st.streams.phone_state = Some(state.clone());
+            let before = st.streams.phone_state.replace(state.clone());
+            zoomed_there = before.filter(|before| {
+                let moved = telescope_core::control_groups::phone_moved(&telescope_core::control_groups::revs_of(before), &state);
+                moved.contains(&"zoom") && !moved.contains(&"lens")
+            }).and_then(|_| telescope_core::control_groups::phone_zoom_of(&state));
             st.bus.emit(Event::PhoneStateUpdated { state: state.clone() });
             drop(st);
             self.process();
@@ -1975,7 +1996,11 @@ impl Window {
             }
             if hearing.iter().any(|n| n == "view") {
                 let st = &mut *st;
-                let said = st.vc.phone_state(&st.view, &state, crate::shell::now_s());
+                let mut said = st.vc.phone_state(&st.view, &state, crate::shell::now_s());
+                if let Some((zoom, preview)) = zoomed_there {
+                    said.retain(|said| !matches!(said, crate::view_control::Said::Zoom(..)));
+                    said.extend(st.vc.phone_zoomed(&mut st.view, zoom, preview, false, crate::shell::now_s()));
+                }
                 st.apply_said(said);
             }
         }
@@ -2061,6 +2086,8 @@ impl Window {
 
     pub fn stop_streams_for_quit_by(self: &Rc<Self>, deadline: std::time::Instant) {
         self.stop_all_because("quitting");
+        // Its thread may be on the graphics card, and nobody sees another picture
+        drop(self.streams.thumb_worker.take());
         for source in self.streams.sources.borrow().values() {
             if let Some(p) = source.kind.as_phone() {
                 p.drain_stops(deadline);
@@ -2858,6 +2885,35 @@ mod thumb_tests {
         assert!(!CARD.wait(Duration::from_millis(20)));
         release.send(()).unwrap();
         assert!(CARD.wait(Duration::from_secs(5)));
+    }
+
+    #[test]
+    fn a_closed_thumbnail_thread_leaves_the_rest_and_lets_go_of_the_card_last() {
+        use telescope_core::busy::CARD;
+        /// Says whether the end of the process still waited when it went.
+        struct Last(mpsc::Sender<bool>, Grey);
+        impl Scaler for Last {
+            fn rgb(&mut self, frame: &telescope_core::Frame, width: u32, height: u32) -> Vec<u8> {
+                self.1.rgb(frame, width, height)
+            }
+        }
+        impl Drop for Last {
+            fn drop(&mut self) {
+                let _ = self.0.send(CARD.is_busy());
+            }
+        }
+        let (seen, scaled) = mpsc::channel();
+        let (release, hold) = mpsc::channel();
+        let (went, gone) = mpsc::channel();
+        let worker = ThumbWorker::start(Box::new(Last(went, Grey { seen, hold_first: Some(hold) })), || {}).expect("a thread");
+        worker.ask("a".into(), job(1, 10));
+        assert_eq!(scaled.recv_timeout(Duration::from_secs(5)), Ok(1));
+        worker.ask("b".into(), job(2, 11));
+        drop(worker);
+        release.send(()).unwrap();
+        assert!(CARD.wait(Duration::from_secs(5)));
+        assert_eq!(gone.try_recv(), Ok(true), "the scaler is gone once nothing is waited for, and went while it was");
+        assert!(scaled.try_recv().is_err(), "the picture that waited is not made any more");
     }
 
     #[test]

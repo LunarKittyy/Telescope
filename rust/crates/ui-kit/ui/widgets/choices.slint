@@ -3,7 +3,7 @@
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { Icon, FocusRing, TouchRing, KeyFocus } from "basics.slint";
+import { Icon, FocusRing, TouchRing, KeyFocus, Answers } from "basics.slint";
 import { WindowBox } from "dialog.slint";
 import { FlickBar } from "scroll.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
@@ -34,6 +34,8 @@ export component Segmented inherits Rectangle {
     property <bool> touched;
     out property <int> shown: touched ? local : current;
     changed current => { touched = false; }
+    property <int> answers: Answers.count;
+    changed answers => { touched = false; }
     function pick(i: int) {
         if (disabled[i]) { return; }
         worm.sync();
@@ -299,6 +301,8 @@ export component PictureSegmented inherits Rectangle {
     property <bool> touched;
     out property <int> shown: touched ? local : current;
     changed current => { touched = false; }
+    property <int> answers: Answers.count;
+    changed answers => { touched = false; }
     function pick(i: int) {
         if (disabled[i]) { return; }
         worm.sync();
@@ -584,6 +588,8 @@ export component ChoiceField inherits Rectangle {
     in property <bool> follows;
     out property <int> shown: touched && !follows ? local : current;
     changed current => { touched = false; }
+    property <int> answers: Answers.count;
+    changed answers => { touched = false; }
     function pick(i: int) {
         if (!enabled) { return; }
         local = i;

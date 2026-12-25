@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Un journal de l'activité de l'application pour aider à identifier un problème"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "Un bonhomme allumette prend votre place."
 
@@ -2119,8 +2122,14 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Saisissez l'adresse de la caméra, par exemple rtsp://192.168.1.20:8554/stream."
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Saisissez l'adresse IP de l'iPhone, par exemple 192.168.1.20."
+
+msgid "Enter the key from the camera's own settings."
+msgstr ""
 
 msgid "Enter the stream's new address."
 msgstr ""
@@ -2207,8 +2216,8 @@ msgstr "Mode d'exposition"
 msgid "Exposure time"
 msgstr "Temps d'exposition"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "Exposition, balance des blancs, mise au point, objectifs et autres réglages de la caméra du téléphone."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "Externe"
@@ -2796,8 +2805,8 @@ msgstr "Luminosité minimale d'une source pour peindre."
 msgid "How bright something has to be to get stripes."
 msgstr "Luminosité minimale pour afficher les rayures."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "Distance de mise au point de la caméra, telle que le téléphone l'exprime : ∞ signifie loin, et plus le nombre est grand, plus le sujet est proche."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "Distance à laquelle la caméra fait la mise au point."
@@ -3182,8 +3191,8 @@ msgstr "Conserver l'arrière-plan, le flouter ou le remplacer par une image."
 msgid "Keep the black level from changing as the light changes."
 msgstr "Empêchez le niveau de noir de varier lorsque la lumière change."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "Gardez le flash du téléphone allumé pour éclairer."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Garder l'image telle quelle lorsque le téléphone est tourné."
@@ -3326,17 +3335,14 @@ msgstr "Autorisez les effets pouvant tourner sur la carte graphique ou sur le pr
 msgid "Let the camera decide."
 msgstr "Laisser la caméra décider."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Laisser passer la prochaine image clé pour rétablir l'image."
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "Laissez le téléphone faire la mise au point automatiquement, cliquez sur l'aperçu pour cibler un point ou réglez la distance vous-même."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "Laissez le téléphone choisir l'exposition ou réglez vous-même les ISO et la vitesse d'obturation."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "Laissez le téléphone régler la balance des blancs ou réglez-la vous-même."
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Laissez la webcam baisser sa fréquence d'images en basse lumière pour une image plus lumineuse."
@@ -3650,8 +3656,8 @@ msgstr "Rendre le micro du navigateur plus fort ou plus faible pour les autres a
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "Rendre le micro du téléphone plus fort ou plus faible pour les autres applications. La plage se règle dans Avancé."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "Rendez l'image plus lumineuse ou plus sombre que l'exposition automatique du téléphone."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "Rendre l'image plus claire ou plus sombre que l'exposition automatique de la webcam."
@@ -3836,6 +3842,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
+msgstr ""
+
+msgid "More on this camera"
 msgstr ""
 
 msgid "Motion"
@@ -5055,6 +5064,9 @@ msgstr "Préréglage : {name}"
 
 msgid "Presets"
 msgstr "Préréglages"
+
+msgid "Presets don't save or change this setting."
+msgstr ""
 
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Appuyez sur Télécharger sous Détourage haute qualité dans Arrière-plan pour réessayer."
@@ -7253,6 +7265,9 @@ msgstr ""
 msgid "Telescope can't read that file as an image"
 msgstr ""
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope ne peut pas lire l'image de cet émetteur. Essayez un autre émetteur ou vérifiez ses paramètres de sortie."
 
@@ -7433,6 +7448,9 @@ msgid "Telescope rejected the request because it didn't come from this user's Te
 msgstr "Telescope a rejeté la demande car elle ne provient pas de la commande Telescope de cet utilisateur."
 
 msgid "Telescope runs nine cameras at once. Take one out first."
+msgstr ""
+
+msgid "Telescope saves the key and only sends it to this camera."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7702,11 +7720,17 @@ msgstr ""
 msgid "The camera couldn't take the photo."
 msgstr "La caméra n'a pas pu prendre la photo."
 
+msgid "The camera didn't take this key."
+msgstr ""
+
 msgid "The camera didn't turn back on"
 msgstr "La caméra ne s'est pas rallumée"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "La caméra ne s'est pas rallumée. Une autre application l'utilise peut-être."
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7726,6 +7750,9 @@ msgstr "La caméra est en pause et l'image est figée jusqu'à ce que le télép
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "La caméra génère moins d'images que demandé. Une faible luminosité réduit la fréquence d'images."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "La caméra n'a envoyé qu'une partie de la photo. La partie reçue est enregistrée."
 
@@ -7736,6 +7763,13 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr "La caméra a refusé le nom d'utilisateur ou le mot de passe. Vérifiez-les dans l'adresse du flux."
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
+
+msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -8489,6 +8523,9 @@ msgstr "Cette caméra ne peut pas prendre ce type de photo."
 msgid "This camera doesn't have this control"
 msgstr ""
 
+msgid "This camera needs a newer version of Telescope."
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Le microphone de cette caméra ne passe pas par Telescope. Choisissez-le plutôt comme microphone dans l'application qui utilise la caméra."
 
@@ -9095,6 +9132,9 @@ msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "Utiliser un débit binaire fixe"
+
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
 
 msgid "Use default"
 msgstr "Image par défaut"
@@ -9809,7 +9849,7 @@ msgstr "Zoomez sur le téléphone dont le champ est plus large (celui de droite 
 msgid "Zoom in to use this"
 msgstr ""
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -11599,6 +11639,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "Exporter l'étalonnage…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "Exposition, balance des blancs, mise au point, objectifs et autres réglages de la caméra du téléphone."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "les fichiers de développement de FFmpeg"
 
@@ -11747,6 +11790,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "Intensité des couleurs de l'image"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "Distance de mise au point de la caméra, telle que le téléphone l'exprime : ∞ signifie loin, et plus le nombre est grand, plus le sujet est proche."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "Jusqu'où va le curseur de Gain. Une plage réduite offre des pas plus fins et une plage étendue aide un téléphone peu sonore."
@@ -11967,6 +12013,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "Gardez la page ouverte et l'écran allumé : les téléphones mettent la caméra en pause lorsque vous quittez le navigateur."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "Gardez le flash du téléphone allumé pour éclairer."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Enregistrer cette image sous un nom"
 
@@ -11996,6 +12045,15 @@ msgstr "∞"
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Laisser passer l'image clé suivante pour rétablir l'image"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "Laissez le téléphone faire la mise au point automatiquement, cliquez sur l'aperçu pour cibler un point ou réglez la distance vous-même."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "Laissez le téléphone choisir l'exposition ou réglez vous-même les ISO et la vitesse d'obturation."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "Laissez le téléphone régler la balance des blancs ou réglez-la vous-même."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "Permet à une application IA telle que Claude Desktop d'inspecter Telescope et de modifier ses paramètres, via une commande qui n'ouvre aucun port réseau."
@@ -12059,6 +12117,9 @@ msgstr "∞"
 
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "Rétablir le cadre aux proportions d'origine du flux, sans rognage ni étirement"
+
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "Rendez l'image plus lumineuse ou plus sombre que l'exposition automatique du téléphone."
 
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "Faire ressortir l'écriture sur la feuille"

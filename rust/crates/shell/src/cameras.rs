@@ -985,8 +985,10 @@ fn doing(source: &SourceRef, waits: bool) -> (String, &'static str, String) {
         (tr("Waiting"), "status_dim")
     } else if !source.has_session() {
         (tr("Starting"), "status_dim")
-    } else if st.recovering || trouble {
+    } else if st.recovering {
         (tr("Reconnecting"), "status_warn")
+    } else if trouble {
+        (tr("Waiting"), "status_warn")
     } else if let Some(fps) = st.fps_text.parse::<f32>().ok().filter(|_| st.connected) {
         (tr("{fps} fps").field("fps", fps.round()), "status_ok")
     } else if st.connected || st.camera_off {

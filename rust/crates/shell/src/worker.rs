@@ -704,8 +704,10 @@ impl StreamWorker {
             handover_thread: Mutex::new(None),
         });
         shared.vcam_free.set();
-        let s = shared.clone();
+        // Its frame steps may be on the graphics card, also in a worker that is left to finish by itself
+        let (card, s) = (telescope_core::busy::CARD.hold(), shared.clone());
         let thread = std::thread::Builder::new().name("stream".into()).spawn(move || {
+            let (_card, s) = (card, s);
             let _counting = telescope_core::stats::bind(&s.stats);
             let _priority = telescope_core::system::prioritise_thread("virtual camera output");
             let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.run()));
@@ -1000,10 +1002,11 @@ impl Shared {
     /// The reader the opener makes and the clock its capture times are read against (the slot takes it once the reader is the stream's).
     fn open_cap_with(&self, opener: &Opener) -> Result<(Cap, Extras), String> {
         // Listed before the stop flag is looked at, so a stop either sees this open in the list or is seen here
-        let events = self.events.clone();
-        let open = telescope_core::media::OpenStop::with_waiting(move |text| {
-            events(WorkerEvent::Status("info".into(), text.into()));
-        });
+        let says = |kind: &'static str| {
+            let events = self.events.clone();
+            move |text: &str| events(WorkerEvent::Status(kind.into(), text.into()))
+        };
+        let open = telescope_core::media::OpenStop::with_waiting(says("info")).with_needed(says("warn"));
         self.opening.lock().unwrap().push(open.clone());
         if self.stopped() {
             // Not even begun: a hand-over's opener opens the phone's session on its route first, and nothing would release that one
@@ -3228,6 +3231,18 @@ mod tests {
         w.stop();
         let last = cams.frames.lock().unwrap().last().unwrap().clone();
         assert_eq!((last.width, last.height, last.data.len()), (4, 2, 12), "the 4x2 frame fills what the app reads, with no bars");
+    }
+
+    #[test]
+    fn the_end_of_the_process_waits_for_a_stream_until_its_thread_is_done() {
+        use telescope_core::busy::CARD;
+        let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
+        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(10)])]);
+        let w = started(setup(opener), &cams, &log);
+        wait_for(|| !cams.frames.lock().unwrap().is_empty());
+        assert!(!CARD.wait(Duration::from_millis(20)));
+        w.stop();
+        assert!(CARD.wait(Duration::from_secs(5)));
     }
 
     #[test]

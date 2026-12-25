@@ -236,3 +236,23 @@ fn a_card_whose_camera_is_still_starting_cant_take_the_mic() {
     m.settle();
     assert!(!m.flag("on") && !m.flag("toggle-enabled"));
 }
+
+#[test]
+fn the_mic_can_move_to_a_camera_once_it_streams_not_while_it_starts() {
+    let m = two_cams("mic-to-waking");
+    m.focus("pixel");
+    m.toggle(true);
+    m.r.link.pair("third", "Third");
+    m.r.link.hold_wakes(true);
+    m.r.w.with_flow(|flow, host| flow.add_stream(host, "third"));
+    m.settle();
+    assert!(!m.flag("toggle-enabled"), "it isn't up yet");
+    m.toggle(true);
+    assert_eq!((m.main().as_deref(), m.enabled(), m.running().len()), (Some("pixel"), true, 1), "the mic stays where it was");
+    m.r.link.hold_wakes(false);
+    m.r.until("the third stream", |r| r.workers_made() == 3);
+    m.settle();
+    assert!(m.flag("toggle-enabled"));
+    m.toggle(true);
+    assert_eq!((m.main().as_deref(), m.enabled()), (Some("third"), true));
+}

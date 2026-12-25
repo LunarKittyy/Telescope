@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "Bản ghi những việc ứng dụng đã làm để giúp tìm ra sự cố"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "Một người que sẽ thế chỗ bạn."
 
@@ -2116,8 +2119,14 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Nhập địa chỉ camera, ví dụ rtsp://192.168.1.20:8554/stream."
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Nhập địa chỉ IP của iPhone, ví dụ 192.168.1.20."
+
+msgid "Enter the key from the camera's own settings."
+msgstr ""
 
 msgid "Enter the stream's new address."
 msgstr ""
@@ -2204,8 +2213,8 @@ msgstr "Chế độ phơi sáng"
 msgid "Exposure time"
 msgstr "Thời gian phơi sáng"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "Độ phơi sáng, cân bằng trắng, lấy nét, ống kính và các cài đặt khác của camera điện thoại."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "Bên ngoài"
@@ -2793,8 +2802,8 @@ msgstr "Độ sáng cần thiết để nguồn sáng vẽ thành vệt."
 msgid "How bright something has to be to get stripes."
 msgstr "Độ sáng cần thiết để hiện sọc vằn."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "Khoảng cách lấy nét của camera, theo số điện thoại hiển thị: ∞ là xa, và số càng lớn thì càng gần."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "Khoảng cách lấy nét của camera."
@@ -3176,8 +3185,8 @@ msgstr "Giữ nguyên nền, làm mờ hoặc thay bằng một ảnh."
 msgid "Keep the black level from changing as the light changes."
 msgstr "Giữ mức màu đen không đổi khi ánh sáng thay đổi."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "Giữ đèn flash của điện thoại luôn sáng để chiếu sáng."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Giữ nguyên hình ảnh khi điện thoại được xoay."
@@ -3320,17 +3329,14 @@ msgstr "Cho phép các hiệu ứng có thể chạy trên card đồ họa ho�
 msgid "Let the camera decide."
 msgstr "Để camera tự quyết định."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Cho khung hình chính tiếp theo đi qua để khôi phục ảnh."
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "Để điện thoại tự động lấy nét, nhấp vào khung xem trước để lấy nét vào một điểm hoặc tự đặt khoảng cách."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "Để điện thoại tự chọn độ phơi sáng hoặc tự bạn đặt ISO và tốc độ màn trập."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "Để điện thoại tự đặt cân bằng trắng hoặc tự bạn đặt."
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Cho phép webcam giảm tốc độ khung hình trong ánh sáng yếu để ảnh sáng hơn."
@@ -3644,8 +3650,8 @@ msgstr "Làm mic trình duyệt to hoặc nhỏ hơn cho các ứng dụng khác
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "Làm mic điện thoại to hoặc nhỏ hơn cho các ứng dụng khác. Phạm vi chỉnh ở mục Nâng cao."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "Làm ảnh sáng hơn hoặc tối hơn mức độ phơi sáng tự động của điện thoại."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "Làm ảnh sáng hơn hoặc tối hơn mức độ phơi sáng tự động của webcam."
@@ -3829,6 +3835,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
+msgstr ""
+
+msgid "More on this camera"
 msgstr ""
 
 msgid "Motion"
@@ -5046,6 +5055,9 @@ msgstr "Cài đặt sẵn: {name}"
 
 msgid "Presets"
 msgstr "Cài đặt sẵn"
+
+msgid "Presets don't save or change this setting."
+msgstr ""
 
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Nhấn Tải về dưới mục Tách nền chất lượng cao trong thẻ Nền để thử lại."
@@ -7237,6 +7249,9 @@ msgstr ""
 msgid "Telescope can't read that file as an image"
 msgstr ""
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope không thể đọc hình ảnh từ nguồn gửi này. Hãy thử một nguồn gửi khác hoặc kiểm tra cài đặt đầu ra của nguồn gửi."
 
@@ -7417,6 +7432,9 @@ msgid "Telescope rejected the request because it didn't come from this user's Te
 msgstr "Telescope đã từ chối yêu cầu vì yêu cầu không đến từ lệnh Telescope của người dùng này."
 
 msgid "Telescope runs nine cameras at once. Take one out first."
+msgstr ""
+
+msgid "Telescope saves the key and only sends it to this camera."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7685,11 +7703,17 @@ msgstr ""
 msgid "The camera couldn't take the photo."
 msgstr "Camera không thể chụp ảnh."
 
+msgid "The camera didn't take this key."
+msgstr ""
+
 msgid "The camera didn't turn back on"
 msgstr "Camera không bật lại"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Camera không bật lại. Một ứng dụng khác có thể đang sử dụng camera."
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7709,6 +7733,9 @@ msgstr "Camera bị tạm dừng và hình ảnh bị đóng băng cho đến kh
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Camera đang tạo ra ít khung hình hơn yêu cầu. Ánh sáng yếu làm giảm tốc độ khung hình."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Camera chỉ gửi được một phần bức ảnh. Phần ảnh nhận được đã được lưu."
 
@@ -7719,6 +7746,13 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr "Camera từ chối tên người dùng hoặc mật khẩu. Kiểm tra lại trong địa chỉ luồng phát."
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
+
+msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -8471,6 +8505,9 @@ msgstr "Camera này không thể chụp loại ảnh đó."
 msgid "This camera doesn't have this control"
 msgstr ""
 
+msgid "This camera needs a newer version of Telescope."
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Micrô của camera này không đi qua Telescope. Thay vào đó, hãy chọn micrô này trong ứng dụng đang dùng camera."
 
@@ -9077,6 +9114,9 @@ msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "Dùng tốc độ bit cố định"
+
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
 
 msgid "Use default"
 msgstr "Dùng mặc định"
@@ -9790,7 +9830,7 @@ msgstr "Phóng to trên điện thoại có góc nhìn rộng hơn (bên phải 
 msgid "Zoom in to use this"
 msgstr ""
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -11571,6 +11611,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "Xuất chỉnh màu…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "Độ phơi sáng, cân bằng trắng, lấy nét, ống kính và các cài đặt khác của camera điện thoại."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "các tệp phát triển của FFmpeg"
 
@@ -11719,6 +11762,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "Độ rực rỡ màu sắc của hình ảnh"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "Khoảng cách lấy nét của camera, theo số điện thoại hiển thị: ∞ là xa, và số càng lớn thì càng gần."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "Giới hạn tối đa của thanh trượt Độ khuếch đại. Phạm vi nhỏ giúp chỉnh chi tiết hơn, còn phạm vi lớn giúp ích khi điện thoại thu âm nhỏ."
@@ -11939,6 +11985,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "Giữ trang luôn mở và màn hình luôn bật: điện thoại sẽ tạm dừng camera khi bạn rời khỏi trình duyệt."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "Giữ đèn flash của điện thoại luôn sáng để chiếu sáng."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Lưu bố cục ảnh này dưới một tên gọi"
 
@@ -11968,6 +12017,15 @@ msgstr "∞"
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Cho khung hình chính tiếp theo đi qua để hình ảnh trở lại bình thường"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "Để điện thoại tự động lấy nét, nhấp vào khung xem trước để lấy nét vào một điểm hoặc tự đặt khoảng cách."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "Để điện thoại tự chọn độ phơi sáng hoặc tự bạn đặt ISO và tốc độ màn trập."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "Để điện thoại tự đặt cân bằng trắng hoặc tự bạn đặt."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "Cho phép một ứng dụng AI như Claude Desktop xem Telescope và thay đổi cài đặt thông qua một lệnh không mở cổng mạng."
@@ -12031,6 +12089,9 @@ msgstr "∞"
 
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "Đặt khung trở lại đúng hình dạng gốc của luồng phát, không bị cắt xén hay kéo giãn"
+
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "Làm ảnh sáng hơn hoặc tối hơn mức độ phơi sáng tự động của điện thoại."
 
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "Làm nổi bật chữ viết trên tờ giấy"
