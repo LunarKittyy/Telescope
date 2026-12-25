@@ -3375,7 +3375,7 @@ msgstr ""
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "更小的范围可提供更精细的调节步进。更大的范围有助于音量较小的手机。"
 
-msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late, or while the network can't carry every camera. Your pick is used again once there is room."
 msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
@@ -6955,7 +6955,7 @@ msgstr "为节省资源，停止自动构图跟随你的脸，直到你在“设
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "停止动态降低码率或帧率，直到你在“设置”的“视频”中重新开启。"
 
-msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgid "Stops Telescope asking phones for a smaller picture or a lower frame rate, until you switch it back on under Video in Settings."
 msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
@@ -9631,6 +9631,9 @@ msgstr "当没有应用使用相机时（即使由我手动启动串流）"
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "当没有应用使用相机时（仅限 Telescope 启动串流的情况）"
 
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgstr ""
+
 msgid "When the device is ready"
 msgstr "当设备就绪时"
 
@@ -11306,6 +11309,10 @@ msgstr "{problem}。仍将使用当前的等待画面。"
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds} 秒"
+
+#, python-brace-format
+msgid "{sent}, for the main camera"
+msgstr ""
 
 #, python-brace-format
 msgid "{sent}, too slow for more"

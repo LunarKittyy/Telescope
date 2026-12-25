@@ -85,6 +85,8 @@ Adjustments
   When the computer can't keep up with the size and frame rate you picked, the phone sends a lighter stream. Your pick stays saved and the stream returns to it step by step when there is room.
 
   With several cameras the list shows what changed on each one under its name. The buttons next to a camera's rows only affect that camera, except **Turn this off**, which is for every camera. **Use a fixed bitrate** and **Use what I picked** apply until you close Telescope, including after you switch cameras or restart the stream.
+
+  When the computer or the network can't carry all your cameras, the least important ones get a lighter stream first. Those are the cameras that no app reads and after them the small ones in a layout. The main camera comes last and only when the computer is still too slow. You see a short pause in a camera each time its size changes.
   {% </upcoming> %}
 
   {% <fold title="What it may change"> %}

@@ -3381,7 +3381,7 @@ msgstr ""
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Menos alcance oferece intervalos mais precisos. Mais alcance ajuda um celular com som baixo."
 
-msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late, or while the network can't carry every camera. Your pick is used again once there is room."
 msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
@@ -6970,7 +6970,7 @@ msgstr "Impede o enquadramento automático de seguir seu rosto para poupar proce
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "Impede o modo Dinâmico de reduzir a taxa de bits ou de quadros, até você ligá-lo de novo em Vídeo, nas Configurações."
 
-msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgid "Stops Telescope asking phones for a smaller picture or a lower frame rate, until you switch it back on under Video in Settings."
 msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
@@ -9649,6 +9649,9 @@ msgstr "Quando nenhum app usar a câmera (mesmo que eu tenha iniciado a transmis
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Quando nenhum app usar a câmera (apenas se o Telescope iniciou a transmissão)"
 
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgstr ""
+
 msgid "When the device is ready"
 msgstr "Quando o dispositivo estiver pronto"
 
@@ -11334,6 +11337,10 @@ msgstr "{problem}. A tela de espera atual continua sendo usada."
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds} s"
+
+#, python-brace-format
+msgid "{sent}, for the main camera"
+msgstr ""
 
 #, python-brace-format
 msgid "{sent}, too slow for more"

@@ -55,7 +55,7 @@ fn held(source_id: &str, pick: &str, on: bool) -> Event {
 }
 
 fn trimmed(source_id: &str, to: (u32, u32, u32), picked: (u32, u32, u32), slow: bool) -> Event {
-    Event::CameraSizeTrimmed { source_id: source_id.into(), trimmed: to != picked, width: to.0, height: to.1, fps: to.2, picked_width: picked.0, picked_height: picked.1, picked_fps: picked.2, slow }
+    Event::CameraSizeTrimmed { source_id: source_id.into(), trimmed: to != picked, width: to.0, height: to.1, fps: to.2, picked_width: picked.0, picked_height: picked.1, picked_fps: picked.2, slow, for_main: false }
 }
 
 fn quiet() -> Seen {
@@ -258,7 +258,7 @@ fn decoding_on_the_processor_offers_the_video_settings() {
 
 #[test]
 fn a_trimmed_stream_size_offers_the_pick_back_or_switching_it_off() {
-    let seen = Seen { trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false }), ..quiet() };
+    let seen = Seen { trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false, for_main: false }), ..quiet() };
     let all = items(&seen);
     assert_eq!(kinds(&seen), [Kind::StreamSize]);
     assert_eq!(all[0].overrides, [Override::KeepPickedSize, Override::TurnOff]);
@@ -276,7 +276,7 @@ fn every_item_has_a_name_a_reason_and_a_tooltip_for_each_button() {
         dynamic_in_use: true,
         phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, dynamic_fps: Some(20), heat_fps: None, h265_helps: false, auto_follows: false },
         decoding_slow: true,
-        trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false }),
+        trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false, for_main: false }),
         ..Default::default()
     };
     for item in items(&seen) {
@@ -987,6 +987,21 @@ fn cameras_made_lighter_share_one_banner_and_its_button_is_about_all_of_them() {
     p.on_issue_action(&mut host, LIGHTER, A_PICKED);
     assert_eq!(host.events, [held("c", PICK_SIZE, true)]);
     assert!(host.issues.is_empty());
+}
+
+#[test]
+fn a_camera_that_is_lighter_for_the_main_one_has_its_own_row_and_no_banner() {
+    let (mut p, mut host) = three();
+    p.on_stats_at(&mut host, &calm(), 0);
+    let mut sent = trimmed("c", (640, 360, 15), (1920, 1080, 30), true);
+    if let Event::CameraSizeTrimmed { for_main, .. } = &mut sent { *for_main = true }
+    p.on_event(&mut host, &sent);
+    p.on_stats_at(&mut host, &calm(), SECOND);
+    assert_eq!(listed(&p), ["# Door", "Lighter stream"]);
+    assert_eq!(p.lines[1].0["why"], "640 × 360 at 15 fps, for the main camera");
+    assert!(host.issues.is_empty(), "the main camera is as it was");
+    click(&mut p, &mut host, 0, 0);
+    assert_eq!(host.events, [held("c", PICK_SIZE, true)]);
 }
 
 #[test]

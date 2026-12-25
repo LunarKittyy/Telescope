@@ -1330,10 +1330,19 @@ fn a_turned_picture_is_trimmed_by_the_sizes_the_camera_sees() {
     assert_eq!(resolutions(&host), [json!({"action": "resolution", "width": 1920, "height": 1080})], "1280 x 720 turned would be upscaled");
 }
 
+/// A quiet second of the only stream, `source`, at `fps`.
+fn quiet_second(p: &mut StreamOutputPlugin, host: &mut FakeHost, source: &str, fps: u32) {
+    let source = telescope_core::stats::SourceSnapshot { source_id: source.into(), target_fps: fps, ..Default::default() };
+    p.on_event(host, &Event::StatsUpdated { snapshot: telescope_core::stats::Snapshot { sources: vec![source], ..Default::default() } });
+}
+
 #[test]
 fn moving_to_another_phone_gives_the_trimmed_one_its_pick_back() {
     let (mut p, mut host) = trimmed_and_settled();
+    host.phone_state = Some(on_lens(&FOUR_SIZES, 1920, 1080));
+    let left = p.stream.clone().unwrap();
     p.on_focus_lost(&mut host);
+    quiet_second(&mut p, &mut host, &left, 30);
     assert_eq!(resolutions(&host).last(), Some(&four_k()));
     assert_eq!(p.trim, None);
     assert!(host.events.contains(&Event::StreamSizeTrimmed { trimmed: false, width: 3840, height: 2160, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false }));
@@ -1412,15 +1421,17 @@ fn a_computer_that_cant_hold_the_pick_gets_what_it_can_and_the_pick_stays_saved(
 fn a_camera_the_panels_leave_gets_its_own_rate_back_and_not_the_next_one() {
     let (mut p, mut host) = too_much();
     let own = p.stream.clone().unwrap();
+    host.phone_state = Some(on_lens(&FOUR_SIZES, 1920, 1080));
     host.calls.clear();
     p.on_focus_lost(&mut host);
+    quiet_second(&mut p, &mut host, &own, 30);
     let rates: Vec<_> = host.calls.iter().filter(|c| c.starts_with("update_stream_output")).collect();
     assert!(!rates.is_empty() && rates.iter().all(|c| c.contains("Some(60)") && c.ends_with(&format!("for {own}"))), "{rates:?}");
 }
 
 #[test]
 fn a_pick_a_hold_or_a_preset_ends_what_the_computer_was_sent() {
-    let over = |p: &StreamOutputPlugin, host: &FakeHost| (p.trim.is_none() && p.pace.level().is_none(), asked(host));
+    let over = |p: &StreamOutputPlugin, host: &FakeHost| (p.trim.is_none() && p.paced.is_none(), asked(host));
     let (mut p, mut host) = too_much();
     p.on_event(&mut host, &Event::StreamSizeHeld { on: true });
     assert_eq!(over(&p, &host), (true, (Some(json!([1920, 1080])), Some(json!(60)))));
