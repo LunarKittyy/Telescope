@@ -193,7 +193,7 @@ fn own(value: &mut Value) {
 /// A picture on the graphics card keeps the card open.
 fn forget_texture(value: &mut Value) {
     match value {
-        Value::Image(image) if matches!(<&i_slint_core::graphics::ImageInner>::from(&*image), i_slint_core::graphics::ImageInner::WGPUTexture(_)) => *image = Default::default(),
+        Value::Image(image) if <&i_slint_core::graphics::ImageInner>::from(&*image).telescope_is_on_card() => *image = Default::default(),
         Value::Struct(s) => s.0.iter_mut().for_each(|(_, v)| forget_texture(v)),
         _ => {}
     }
