@@ -226,6 +226,24 @@ fn where_there_are_no_virtual_cameras_several_stream_and_nothing_is_set_up() {
 }
 
 #[test]
+fn escape_closes_the_window_after_a_pick() {
+    let r = opened("cams-escape", json!({}));
+    r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 900.0));
+    r.w.ui.show().unwrap();
+    r.skip(500);
+    call(&r, "camera-pick", &[SValue::Number(1.0)]);
+    r.skip(500);
+    // Looking for the list also builds it, and it takes the keys
+    assert!(i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, "Close the list").next().is_some());
+    call(&r, "camera-picked", &[SValue::Number(1.0), SValue::String("oneplus".into())]);
+    r.skip(500);
+    r.w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
+    r.skip(500);
+    r.skip(500);
+    assert!(!r.w.cameras_open());
+}
+
+#[test]
 fn a_webcam_that_is_unplugged_keeps_its_place_and_its_name() {
     let r = opened("cams-unplugged", json!({"cameras": [{"source": "pixel", "output": 0}, {"source": "webcam:desk", "output": 1, "name": "Desk cam"}]}));
     let gone = place(&r, 1);
