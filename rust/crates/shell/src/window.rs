@@ -2538,7 +2538,7 @@ impl Window {
                 std::thread::spawn(move || {
                     let (ok, message, data) = crate::file_dialog::ask(&dialog);
                     let _ = slint::invoke_from_event_loop(move || with_window(|w| {
-                        w.state.borrow_mut().deliver_to(&plugin, &Event::RequestDone { request, ok, message, data });
+                        w.state.borrow_mut().file_picked(&plugin, request, dialog.kind == telescope_core::host::FileDialogKind::Save, (ok, message, data));
                         w.process();
                     }));
                 });

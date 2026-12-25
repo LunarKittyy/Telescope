@@ -355,6 +355,21 @@ fn export_writes_the_grade_at_the_size_picked() {
 }
 
 #[test]
+fn export_writes_the_grade_of_the_camera_it_was_asked_for() {
+    let mut r = Rig::new();
+    let other = r.plugin.get_config();
+    r.slider("saturation", 1.4);
+    let mut want = lattice(33);
+    r.plugin.grade().apply(&mut want);
+    let dir = scratch_dir("export-other");
+    r.ui("export-clicked", vec![]);
+    r.plugin.set_config(&other).unwrap(); // the panels go to another camera
+    r.answer(true, json!({"path": dir.join("My look.cube").display().to_string(), "filter": "33-point LUT (*.cube)"}));
+    let back = read_cube(&dir.join("My look.cube")).unwrap().cube.unwrap();
+    assert!(back.iter().zip(&want).all(|(a, b)| (a - b).abs() < 1e-5));
+}
+
+#[test]
 fn export_says_when_it_cant_write() {
     let mut r = Rig::new();
     let dir = scratch_dir("export-fail");

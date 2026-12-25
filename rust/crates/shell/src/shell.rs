@@ -664,6 +664,10 @@ pub struct State {
     pub hidden_flags: BTreeMap<String, Arc<std::sync::atomic::AtomicBool>>,
     /// The streams that take photos with a camera of their own (a DSLR), by their id: the photo service of each, as of the last snapshot.
     pub source_stills: Vec<(String, Arc<dyn telescope_core::source::SourceStills>)>,
+    /// File dialogs that are open, with the camera shown when each was asked for.
+    pub asked_for_files: Vec<(RequestId, Option<String>)>,
+    /// Picked files that wait for the panels to show their camera: its id, the plugin and what it is told.
+    held_files: Vec<(String, String, Event)>,
     /// Photos' "still running" flags, by request and stream: cleared on cancellation or when that stream ends.
     pub still_alive: Vec<(RequestId, String, Arc<std::sync::atomic::AtomicBool>)>,
     /// Photos their plugin cancelled: nothing of them is kept, where one whose stream ended is still wanted.
@@ -775,7 +779,7 @@ impl State {
             preview_own_told: true,
             idle: Arc::default(),
             tray_close_notified: false,
-            shortcut_menu: None, stills: Vec::new(), hiding_steps: BTreeMap::new(), hiding: BTreeMap::new(), hidden_flags: BTreeMap::new(), source_owners: Vec::new(), main_camera: Default::default(), source_stills: Vec::new(), still_alive: Vec::new(), unwanted_stills: Arc::default(), clipboard: None, next_request: 1, calls: 0, save_after_call: false, held_switches: Vec::new(), setting_clock: 0, saved_in_call: Vec::new(),
+            shortcut_menu: None, stills: Vec::new(), hiding_steps: BTreeMap::new(), hiding: BTreeMap::new(), hidden_flags: BTreeMap::new(), source_owners: Vec::new(), main_camera: Default::default(), source_stills: Vec::new(), still_alive: Vec::new(), asked_for_files: Vec::new(), held_files: Vec::new(), unwanted_stills: Arc::default(), clipboard: None, next_request: 1, calls: 0, save_after_call: false, held_switches: Vec::new(), setting_clock: 0, saved_in_call: Vec::new(),
         }
     }
 
@@ -829,6 +833,28 @@ impl State {
     pub fn request_id(&mut self) -> RequestId {
         self.next_request += 1;
         RequestId(self.next_request)
+    }
+
+    /// The person's answer to a file dialog. A plugin with settings of each camera's own gets a file for the camera that was shown when it asked: at once, or when the
+    /// panels show that one again. Saving and changing one's mind are about nobody's settings.
+    pub fn file_picked(&mut self, owner: &str, request: RequestId, saves: bool, answer: (bool, String, Value)) {
+        let device = self.asked_for_files.iter().position(|(r, _)| *r == request).map(|i| self.asked_for_files.remove(i).1);
+        let (ok, message, data) = answer;
+        let event = Event::RequestDone { request, ok, message, data };
+        let local = self.slots.iter().any(|s| s.info.device_local && s.info.name == owner);
+        match device.flatten().filter(|id| ok && !saves && local && self.selected.as_ref() != Some(id)) {
+            Some(id) if id.is_empty() => self.deliver_to(owner, &Event::RequestDone { request, ok: false, message: String::new(), data: json!({}) }), // forgotten meanwhile
+            Some(id) => self.held_files.push((id, owner.to_string(), event)),
+            None => self.deliver_to(owner, &event),
+        }
+    }
+
+    /// The files picked for this camera while the panels showed another.
+    fn give_held_files(&mut self, shown: &str) {
+        let (now, later) = std::mem::take(&mut self.held_files).into_iter().partition(|(id, ..)| id == shown);
+        self.held_files = later;
+        let now: Vec<(String, String, Event)> = now;
+        now.iter().for_each(|(_, owner, event)| self.deliver_to(owner, event));
     }
 
     /// Runs f with plugin i taken out and a host for it; a plugin that panics is logged and the others carry on, as
@@ -2016,6 +2042,8 @@ impl State {
     }
 
     pub fn forget_device_settings(&mut self, id: &str) {
+        self.held_files.retain(|(camera, ..)| camera != id);
+        self.asked_for_files.iter_mut().filter(|(_, camera)| camera.as_deref() == Some(id)).for_each(|(_, camera)| *camera = Some(String::new()));
         self.slot_memory.borrow_mut().remove(id);
         self.grid.borrow_mut().remove(id);
         self.mic_only.borrow_mut().remove(id);
@@ -2033,6 +2061,9 @@ impl State {
     pub fn move_device_settings(&mut self, old: &str, new: &str) {
         let shown = self.selected.as_deref() == Some(new);
         self.forget_after_save.push(old.to_string());
+        for camera in self.held_files.iter_mut().map(|(id, ..)| id).chain(self.asked_for_files.iter_mut().filter_map(|(_, id)| id.as_mut())).filter(|id| *id == old) {
+            *camera = new.to_string();
+        }
         if self.selected.as_deref() == Some(old) {
             self.selected = Some(new.to_string()); // else the next save files the pick under the id that is going
         }
@@ -2176,6 +2207,9 @@ impl State {
                     }
                 }
                 self.each(|p, host| p.on_event(host, &event));
+                if let Event::DeviceChanged { source_id } = &event {
+                    self.give_held_files(source_id);
+                }
                 if let Event::ForgetSourceRequested { source_id } = &event {
                     if self.grid.borrow_mut().remove(source_id) {
                         self.effects.push(Effect::SaveSoon);
@@ -2989,6 +3023,25 @@ mod tests {
         s.register(stub("transforms", json!({"zoom": 2}), true).0).unwrap();
         s.save_now();
         assert_eq!(s.file.load()["devices"], json!({}));
+    }
+
+    #[test]
+    fn a_picked_file_follows_its_camera_to_a_new_id_and_goes_with_a_forgotten_one() {
+        let picked = |change: fn(&mut State)| {
+            let mut s = state();
+            s.register(stub("transforms", json!({"zoom": 1}), true).0).unwrap();
+            let request = s.request_id();
+            s.asked_for_files.push((request, Some("old".into())));
+            s.selected = Some("other".into());
+            change(&mut s);
+            s.file_picked("transforms", request, false, (true, String::new(), json!({"path": "/p"})));
+            let held: Vec<String> = s.held_files.iter().map(|(id, ..)| id.clone()).collect();
+            s.give_held_files("new");
+            (held, s.held_files.len(), s.asked_for_files.len())
+        };
+        assert_eq!(picked(|_| ()), (vec!["old".to_string()], 1, 0));
+        assert_eq!(picked(|s| s.move_device_settings("old", "new")), (vec!["new".to_string()], 0, 0));
+        assert_eq!(picked(|s| s.forget_device_settings("old")), (vec![], 0, 0));
     }
 
     #[test]
