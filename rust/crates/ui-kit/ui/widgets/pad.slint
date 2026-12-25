@@ -3,7 +3,7 @@
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { FocusRing, TouchRing, KeyFocus } from "basics.slint";
+import { FocusRing, TouchRing, Answers, KeyFocus } from "basics.slint";
 import { Tip } from "tip.slint";
 import { ShortcutMenu, ShortcutEntry } from "shortcut-menu.slint";
 import { Motion, Settle, Tone, Fade, ClickWait } from "motion.slint";
@@ -51,6 +51,8 @@ export component Pad inherits Rectangle {
     // A click that is still waiting out the double-click interval is dropped when anything else sets the numbers or the pad goes disabled
     changed value-x => { touched = false; pend.cancel(); }
     changed value-y => { touched = false; pend.cancel(); }
+    property <int> quiet: Answers.quiet;
+    changed quiet => { touched = false; }
     changed enabled => { if (!enabled) { pend.cancel(); } }
     in property <float> step-x: 1;
     in property <float> step-y: 1;
