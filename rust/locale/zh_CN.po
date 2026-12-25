@@ -301,6 +301,10 @@ msgstr "全部串流"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "滑到最右侧为“动态”，会根据连接状况自动调节。"
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "允许"
 
@@ -880,6 +884,10 @@ msgstr "相机 {id}（后置）"
 #, python-brace-format
 msgid "Camera {id} (front)"
 msgstr "相机 {id}（前置）"
+
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
 
 msgid "Cameras"
 msgstr ""
@@ -2283,6 +2291,9 @@ msgstr "防火墙"
 
 msgid "Fit its shape"
 msgstr "适应原始比例"
+
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "无需编写代码即可修改文本或添加语言。"
@@ -3783,6 +3794,9 @@ msgstr "单色"
 msgid "More"
 msgstr "更多"
 
+msgid "More cameras"
+msgstr ""
+
 #, python-brace-format
 msgid "More for {name}"
 msgstr ""
@@ -4227,6 +4241,9 @@ msgstr "连拍的照片张数。"
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "包围曝光中的照片数量，均匀分布在视频曝光值周围。"
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4253,6 +4270,9 @@ msgstr "未连线"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "因插件开启后文件发生更改而关闭。如果你信任新版本，请重新开启。"
 
@@ -4263,6 +4283,9 @@ msgstr "已达到 {size} GB 照片上限，已关闭"
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "驱动器剩余空间不足 {size} GB，已关闭"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "因显卡故障已关闭，直到你重启 Telescope"
@@ -4489,6 +4512,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "选项"
 
@@ -4502,6 +4528,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4814,6 +4843,9 @@ msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "选择放在你身后的背景图片。"
+
+msgid "Pick where it goes"
+msgstr ""
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "选择要串流的手机相机。"
@@ -6781,9 +6813,6 @@ msgstr "从连接到这台电脑的网络摄像头和采集卡串流。"
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "虚拟相机 {n} 上的串流"
@@ -6795,6 +6824,9 @@ msgid "Stream reconnected"
 msgstr "串流已重新连接"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7320,7 +7352,7 @@ msgstr "Telescope 这里只能读取 8 位的 H.264。应用当前发送的是 {
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope 拒绝了请求，因为此请求并非来自当前用户的 Telescope 命令。"
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -10335,6 +10367,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "主题 经典 深色 暗色 蓝色 外观 界面 旧版 纯黑 黑色 浅色 亮色 白色 theme classic dark blue appearance look old oled black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "至 {output}"
@@ -10667,6 +10700,10 @@ msgstr "{name} 未在串流"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} joined"
 msgstr ""
 
 #, python-brace-format

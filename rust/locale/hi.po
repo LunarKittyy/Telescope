@@ -301,6 +301,10 @@ msgstr "सभी स्ट्रीम"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "सबसे दाईं ओर डाइनैमिक है, जो आपके कनेक्शन के हिसाब से एडजस्ट होता है."
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "अनुमति दें"
 
@@ -881,6 +885,10 @@ msgstr "कैमरा {id} (पीछे)"
 #, python-brace-format
 msgid "Camera {id} (front)"
 msgstr "कैमरा {id} (फ़्रंट)"
+
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
 
 msgid "Cameras"
 msgstr ""
@@ -2286,6 +2294,9 @@ msgstr "फ़ायरवॉल"
 
 msgid "Fit its shape"
 msgstr "आकार में फ़िट करें"
+
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "बिना किसी कोडिंग के कोई टेक्स्ट ठीक करें या कोई भाषा जोड़ें."
@@ -3790,6 +3801,9 @@ msgstr "मोनोक्रोम"
 msgid "More"
 msgstr "और"
 
+msgid "More cameras"
+msgstr ""
+
 #, python-brace-format
 msgid "More for {name}"
 msgstr ""
@@ -4236,6 +4250,9 @@ msgstr "बर्स्ट में फ़ोटो की संख्या."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "एक्सपोज़र ब्रैकेट में कितनी फ़ोटो हों, जो वीडियो के एक्सपोज़र के आसपास बराबर बाँटी जाएँ."
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4262,6 +4279,9 @@ msgstr "ऑफ एयर"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "बंद है क्योंकि आपके द्वारा चालू करने के बाद प्लगइन की फ़ाइलें बदल गईं. यदि आप नए वर्ज़न पर भरोसा करते हैं तो इसे फिर से चालू करें."
 
@@ -4272,6 +4292,9 @@ msgstr "{size} GB की फ़ोटो सीमा पूरी होने 
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "ड्राइव पर {size} GB से कम जगह बची है, इसलिए बंद है"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Telescope रीस्टार्ट करने तक बंद क्योंकि ग्राफ़िक्स कार्ड फ़ेल हो गया"
@@ -4498,6 +4521,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "विकल्प"
 
@@ -4511,6 +4537,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4823,6 +4852,9 @@ msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "अपने पीछे लगाने के लिए तस्वीर चुनें."
+
+msgid "Pick where it goes"
+msgstr ""
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "फ़ोन का कौन-सा कैमरा स्ट्रीम करना है, चुनें."
@@ -6796,9 +6828,6 @@ msgstr "इस कंप्यूटर से जुड़े वेबकै�
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "वर्चुअल कैमरा {n} पर स्ट्रीम"
@@ -6810,6 +6839,9 @@ msgid "Stream reconnected"
 msgstr "स्ट्रीम फिर से कनेक्ट हो गई"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7336,7 +7368,7 @@ msgstr "यह Telescope यहाँ 8-bit H.264 पढ़ता है. ऐप
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope ने अनुरोध को अस्वीकार कर दिया क्योंकि यह इस यूज़र के Telescope कमांड से नहीं आया था."
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -10354,6 +10386,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "थीम क्लासिक डार्क नीला रूप रंग पुराना ओलेड काला लाइट सफ़ेद theme classic dark blue appearance look old oled black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "{output} को"
@@ -10688,6 +10721,10 @@ msgstr "{name} स्ट्रीम नहीं कर रहा है"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} joined"
 msgstr ""
 
 #, python-brace-format

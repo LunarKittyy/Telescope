@@ -1485,3 +1485,56 @@ fn what_is_picked_for_it_is_sent_saved_and_sent_again_only_where_it_differs() {
     p.on_event(&mut host, &Event::DeviceChanged { source_id: "phone-a".into() });
     assert_eq!(p.props()["own-format"], false);
 }
+
+/// phone_a's stream, the fifth or later one, which its sizes are known of already.
+fn fifth(saved: Value) -> (StreamOutputPlugin, FakeHost) {
+    let (mut p, mut host) = phone_a();
+    host.small.insert("phone1".into());
+    p.set_config(&saved).unwrap();
+    started(&mut p, &mut host);
+    (p, host)
+}
+
+const TWO: [(u32, u32); 2] = [(1920, 1080), (1280, 720)];
+
+#[test]
+fn a_camera_from_the_fifth_on_streams_720p_and_its_own_size_stays_saved() {
+    for saved in [json!({}), json!({"resolution": "1920 x 1080"})] {
+        let (mut p, mut host) = fifth(saved.clone());
+        assert_eq!((p.opening()["width"].clone(), p.opening()["height"].clone()), (json!(1280), json!(720)), "it opens at that, so the camera isn't opened twice");
+        p.on_phone_state(&mut host, &state(&TWO, Some((1280, 720))));
+        assert!(!sent(&host).iter().any(|b| b["action"] == "resolution"), "{:?}", sent(&host));
+        assert_eq!(p.sizes.current_text(), "1280 × 720", "the card shows it");
+        assert_eq!(p.get_config().get("resolution"), saved.get("resolution"));
+        p.on_stream_stop(&mut host);
+        assert_eq!(p.get_config().get("resolution"), saved.get("resolution"), "or it would stream small as the only camera too");
+        host.small.clear();
+        started(&mut p, &mut host);
+        assert_ne!(p.opening().get("width"), Some(&json!(1280)));
+    }
+}
+
+#[test]
+fn a_size_picked_by_hand_wins_for_a_camera_from_the_fifth_on_and_is_remembered() {
+    let (mut p, mut host) = fifth(json!({"resolution": "1920 x 1080"}));
+    p.on_phone_state(&mut host, &state(&TWO, Some((1280, 720))));
+    pick_size(&mut p, &mut host, (1920, 1080));
+    assert!(sent(&host).contains(&json!({"action": "resolution", "width": 1920, "height": 1080})));
+    let kept = p.get_config();
+    assert_eq!((&kept["resolution"], &kept["size_by_hand"]), (&json!("1920 x 1080"), &json!(true)));
+    let (p, _) = fifth(kept);
+    assert_eq!(p.opening()["width"], 1920);
+    let (p, _) = fifth(json!({"resolution": "3840 x 2160"}));
+    assert_eq!(p.opening()["width"], 3840, "a size from before that can only be a pick");
+    let (mut p, mut host) = fifth(json!({}));
+    p.apply_preset(&mut host, &json!({"resolution": "1920 x 1080"})).unwrap();
+    assert_eq!(p.get_config()["size_by_hand"], true, "a preset's size is a pick");
+}
+
+#[test]
+fn a_size_nobody_picked_is_saved_as_it_always_was() {
+    let (mut p, mut host) = phone_a();
+    started(&mut p, &mut host);
+    p.on_phone_state(&mut host, &state(&TWO, Some((1920, 1080))));
+    assert_eq!((p.get_config()["resolution"].clone(), p.get_config().get("size_by_hand")), (json!("1920 x 1080"), None));
+}

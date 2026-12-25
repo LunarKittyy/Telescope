@@ -301,6 +301,10 @@ msgstr "Semua stream"
 msgid "All the way right is Dynamic, which adjusts to your connection."
 msgstr "Mentok ke kanan adalah Dinamis, yang menyesuaikan dengan koneksi Anda."
 
+#, python-brace-format
+msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
+msgstr ""
+
 msgid "Allow"
 msgstr "Izinkan"
 
@@ -880,6 +884,10 @@ msgstr "Kamera {id} (belakang)"
 #, python-brace-format
 msgid "Camera {id} (front)"
 msgstr "Kamera {id} (depan)"
+
+#, python-brace-format
+msgid "Camera {n}"
+msgstr ""
 
 msgid "Cameras"
 msgstr ""
@@ -2283,6 +2291,9 @@ msgstr "Firewall"
 
 msgid "Fit its shape"
 msgstr "Sesuaikan bentuknya"
+
+msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Perbaiki teks atau tambahkan bahasa tanpa coding."
@@ -3783,6 +3794,9 @@ msgstr "Monokrom"
 msgid "More"
 msgstr "Lainnya"
 
+msgid "More cameras"
+msgstr ""
+
 #, python-brace-format
 msgid "More for {name}"
 msgstr ""
@@ -4227,6 +4241,9 @@ msgstr "Jumlah foto dalam bidikan beruntun."
 msgid "Number of photos in the exposure bracket, spread evenly around the video's exposure."
 msgstr "Jumlah foto dalam bracket eksposur, dibagi merata di sekitar eksposur video."
 
+msgid "OBS and other programs on this computer get it as a source of its own."
+msgstr ""
+
 msgid "OBS isn't sending a picture"
 msgstr ""
 
@@ -4253,6 +4270,9 @@ msgstr "Off air"
 msgid "Off in Plugins"
 msgstr ""
 
+msgid "Off in Plugins. This opens the switch for it."
+msgstr ""
+
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "Nonaktif karena file plugin berubah setelah Anda mengaktifkannya. Aktifkan kembali jika Anda memercayai versi baru ini."
 
@@ -4263,6 +4283,9 @@ msgstr "Nonaktif karena batas foto {size} GB sudah tercapai"
 #, python-brace-format
 msgid "Off since there's less than {size} GB free on the drive"
 msgstr "Nonaktif karena ruang kosong di drive kurang dari {size} GB"
+
+msgid "Off until you pick where it goes."
+msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Nonaktif hingga Anda memulai ulang Telescope karena kartu grafis mengalami kegagalan"
@@ -4489,6 +4512,9 @@ msgstr ""
 msgid "Opens it in Settings."
 msgstr ""
 
+msgid "Opens its editor with this camera in it."
+msgstr ""
+
 msgid "Option"
 msgstr "Opsi"
 
@@ -4502,6 +4528,9 @@ msgid "Other apps see Telescope as a webcam through this driver. It installs whe
 msgstr ""
 
 msgid "Other links"
+msgstr ""
+
+msgid "Other programs get this camera. Click to stop that."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4814,6 +4843,9 @@ msgstr ""
 
 msgid "Pick the picture that goes behind you."
 msgstr "Pilih gambar untuk latar belakang Anda."
+
+msgid "Pick where it goes"
+msgstr ""
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Pilih kamera ponsel mana yang akan di-streaming."
@@ -6781,9 +6813,6 @@ msgstr "Streaming dari webcam dan capture card yang tercolok ke komputer ini."
 msgid "Stream from {address}"
 msgstr ""
 
-msgid "Stream in One picture"
-msgstr ""
-
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
 msgstr "Stream di kamera virtual {n}"
@@ -6795,6 +6824,9 @@ msgid "Stream reconnected"
 msgstr "Stream terhubung kembali"
 
 msgid "Stream sound"
+msgstr ""
+
+msgid "Stream with no virtual camera"
 msgstr ""
 
 msgid "Streaming"
@@ -7320,7 +7352,7 @@ msgstr "Telescope membaca H.264 di sini, 8-bit. Aplikasi mengirim {codec}. Ubah 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope menolak permintaan karena bukan berasal dari perintah Telescope milik pengguna ini."
 
-msgid "Telescope runs four cameras at once. Take one out first."
+msgid "Telescope runs nine cameras at once. Take one out first."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -10335,6 +10367,7 @@ msgid "theme classic dark blue appearance look old oled black light white"
 msgstr "tema klasik gelap biru tampilan lama oled hitam terang putih theme classic dark blue appearance look old oled black light white"
 
 #. under a stream's tile, the virtual camera it goes to
+#. under a stream's tile, what it goes out through: "to PipeWire output"
 #, python-brace-format
 msgid "to {output}"
 msgstr "ke {output}"
@@ -10667,6 +10700,10 @@ msgstr "{name} tidak streaming"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} joined"
 msgstr ""
 
 #, python-brace-format

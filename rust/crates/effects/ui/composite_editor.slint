@@ -1091,7 +1091,7 @@ export component CompositeEditor inherits Rectangle {
                         follows: true;
                         enabled: add-enabled;
                         tip: @tr("Add a camera");
-                        tip-detail: add-enabled ? @tr("It needs no virtual camera of its own. While others stream it starts right away.") : @tr("Telescope runs four cameras at once. Take one out first.");
+                        tip-detail: add-enabled ? @tr("It needs no virtual camera of its own. While others stream it starts right away.") : @tr("Telescope runs nine cameras at once. Take one out first.");
                         picked(i) => { root.add-camera(i); }
                     }
                 }
