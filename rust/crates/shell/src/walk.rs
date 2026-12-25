@@ -219,7 +219,9 @@ pub fn wheel_to(ui: &ComponentInstance, text: &str) -> bool {
     let Some(item) = named(ui, text) else { return false };
     let list = parents(&item).filter(|p| p.downcast::<i_slint_core::items::Flickable>().is_some()).find_map(|p| seen(ui, &p));
     let size = ui.window().size().to_logical(ui.window().scale_factor());
-    let (x, y) = list.unwrap_or((size.width / 2.0, size.height / 2.0));
+    // Over what is looked for: the columns of a page scroll on their own
+    let (left, _, width, _) = on_screen(&item);
+    let (x, y) = ((left + width / 2.0).clamp(0.0, size.width), list.map_or(size.height / 2.0, |(_, y)| y));
     let in_sight = || named(ui, text).is_some_and(|i| seen(ui, &i).is_some());
     (0..MOST_STOPS).any(|_| in_sight() || {
         wheel(ui, (x, y), -120.0);

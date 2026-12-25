@@ -445,8 +445,11 @@ fn render_one(scene: &Scene, scale: f32) -> Result<(Cut, Vec<Control>), String> 
                 }
             }
             if !hover.is_empty() {
-                let (at, size) = control(hover).map(|c| (c.absolute_position(), c.size()))?;
-                let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+                // In the popup that lies on top, if one is open
+                let hover = said(hover);
+                let at = crate::controls::of(settings.ui.window()).into_iter().rev().filter(|c| c.role != "text" && c.text == hover).max_by_key(|c| c.layer)
+                    .ok_or_else(|| format!("no control called {hover}"))?;
+                let position = slint::LogicalPosition::new(at.x + at.width / 2.0, at.y + at.height / 2.0);
                 settings.ui.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
                 crate::offscreen::skip(Duration::from_millis(700));
                 settle(&w);
@@ -577,6 +580,11 @@ fn time_to_open(scene: &Scene) -> Result<Duration, String> {
     w.shut_down();
     window::forget();
     Ok(took)
+}
+
+/// Takes the pointer out of the window.
+pub fn point_away(ui: &slint_interpreter::ComponentInstance) {
+    ui.window().dispatch_event(slint::platform::WindowEvent::PointerExited);
 }
 
 /// Presses the control with this name in the window or the popup open over it, as a click does, or right-clicks it.

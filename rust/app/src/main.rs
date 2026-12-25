@@ -745,6 +745,7 @@ fn main() {
         Box::new(GpuPreview(telescope_media::gpu::CardPreview::new(gpu, telescope_effects::scopes::SCOPE_WIDTH as u32)))
     }));
     telescope_shell::asleep::when_card_goes(telescope_media::gpu::Gpu::unshare);
+    pictures::install(true);
     let command = words.first().map(String::as_str);
     if command == Some("scenes") {
         // In English unless TELESCOPE_LANG asks for another, whatever this computer speaks

@@ -1722,8 +1722,8 @@ fn own_tiles(count: usize, wait_screen: bool) -> Vec<Value> {
     let files = ["pictures/lens-23.webp", "holiday.jpg", "lost/still.webp", "pictures/lens-85.webp", "desk-poster.webp", "pictures/lens-15.webp", "chroma-poster.webp"];
     let tile = |id: String, name: String, missing: bool| json!({"id": id, "name": name, "detail": "", "own": true, "missing": missing});
     let own = files.iter().map(|f| media.join(f)).map(|p| tile(format!("file:{}", p.display()), p.file_name().unwrap_or_default().to_string_lossy().into(), !p.exists()));
-    let more: Vec<String> = if wait_screen { telescope_core::rooms::ROOMS.iter().map(|r| format!("room:{}", r.id)).collect() } else {
-        telescope_core::wait::SCREENS.iter().take(8).map(|s| format!("wait:{}", s.id)).collect()
+    let more: Vec<String> = if wait_screen { telescope_core::start::rooms::ROOMS.iter().map(|r| format!("room:{}", r.id)).collect() } else {
+        telescope_core::start::wait::SCREENS.iter().take(8).map(|s| format!("wait:{}", s.id)).collect()
     };
     own.chain(more.into_iter().enumerate().map(|(i, id)| tile(id, format!("picture-{}.png", i + 1), false))).take(count).collect()
 }
@@ -1745,16 +1745,16 @@ fn picture_scenes(scenes: &mut Vec<Scene>) {
 }
 
 fn pictures_window(wait_screen: bool, own: usize, (width, height): (f32, f32), look: &str, words: &'static str, hover: &str) -> Setup {
-    telescope_shell::picture_art::drawn_by(crate::pictures::draw);
     let mut tiles = own_tiles(own, wait_screen);
     let kept = tiles[own.min(4) - 1]["id"].clone();
-    tiles.extend(if wait_screen { crate::pictures::wait_tiles() } else { crate::pictures::room_tiles() });
+    tiles.extend(if wait_screen { telescope_outputs::wait_screen_plugin::our_tiles() } else { telescope_effects::background::our_tiles() });
     let picked = if own > 3 { kept } else { json!(if wait_screen { "wait:camp" } else { "room:garden" }) };
-    let props = json!({"pictures": tiles, "pictures-picked": picked, "pictures-own": own, "choosing": true});
+    let props = json!({"pictures": tiles, "pictures-picked": picked, "pictures-own": own});
     let services = services_with(quiet(), Changes { streaming: wait_screen, every_card: !wait_screen, ..Changes::default() });
-    let mut setup = with_look(Setup::window(Some(services), main_window_config(true), width, height), look);
+    let config = if wait_screen { main_window_config(true) } else { with_plugins_on(main_window_config(true), &["background"]) };
+    let mut setup = with_look(Setup { every_optional: wait_screen, ..Setup::window(Some(services), config, width, height) }, look);
     if wait_screen {
-        setup.page = Page::SettingsPress { tab: "streaming".into(), press: vec![], hover: hover.to_string() };
+        setup.page = Page::SettingsPress { tab: "streaming".into(), press: vec!["Choose image".into()], hover: hover.to_string() };
         setup.then = Some(Box::new(move |w| {
             telescope_shell::settings::open(w, "streaming");
             let Some(settings) = telescope_shell::settings::current() else { return };
@@ -1768,6 +1768,10 @@ fn pictures_window(wait_screen: bool, own: usize, (width, height): (f32, f32), l
             for (k, v) in props.as_object().into_iter().flatten() {
                 w.set_card_property("background", "card", k, v);
             }
+            w.set_card_property("background", "card", "mode", &json!(2));
+            telescope_shell::scenes::open_popups(w, width, height);
+            if let Err(e) = telescope_shell::scenes::press_named(&w.ui, "Choose picture", false) { eprintln!("{e}"); }
+            telescope_shell::scenes::point_away(&w.ui);
             telescope_shell::scenes::open_popups(w, width, height);
         }));
     }
@@ -1776,6 +1780,7 @@ fn pictures_window(wait_screen: bool, own: usize, (width, height): (f32, f32), l
 
 /// Every scene this app can draw so far.
 pub fn all() -> Vec<Scene> {
+    crate::pictures::install(false);
     let mut scenes = vec![
         Scene::new("main-empty", || Setup::window(Some(services(quiet())), main_window_config(false), WIDTH_THREE_COL, 900.0)),
         // The Get set up card's Linux states: no module with its install command, one Secure Boot refuses, and only picking an app left

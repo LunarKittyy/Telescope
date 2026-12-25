@@ -165,6 +165,7 @@ Each exported widget declares its kind in code: `out property <string> control-k
 | `strip` | SettingRow | title, controls: a row of a Settings card, on the card itself (no box of its own) |
 | `badge` | Tag, ProblemMark, KeyCaps | text, tint, detail (tooltip); the round red "!" and its reason; the keys of a shortcut |
 | `status` | Status | one coloured word or short phrase, kind (quiet, ok, warn, err), detail (tooltip) |
+| `tiles` | PictureTiles | the pictures, each with a name and a tooltip, their shape, which of them are someone's own: the first tile adds one, someone's own have a cross, and Tab stops once |
 | `well` | Well, CommandWell | what is in it: a recessed box for an empty slot or a meter's track (outlined in OLED); a command to copy, which wraps at its spaces and never inside an option or a path |
 | `ghost` | Ghost | a row on no fill that answers the pointer (a tab, a search result) |
 | `list-row` | ListRow, DragRow, DragTile, PickList | name, a dim line, icon, the row's buttons: a raised strip in a list (dialogs, devices); a DragRow is one that is dragged to another place, a DragTile a picture in a grid with such a strip under it; a PickList is rows that are picked and dragged, with small icons under the name and keys and a word at the end |

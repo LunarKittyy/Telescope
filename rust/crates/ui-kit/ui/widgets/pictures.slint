@@ -8,7 +8,8 @@ import { DialogFrame, DialogButtons, WindowBox } from "dialog.slint";
 import { TextField } from "field.slint";
 import { FitScroll } from "scroll.slint";
 import { Tip } from "tip.slint";
-import { ProblemMark } from "setting.slint";
+import { ProblemMark, Status } from "setting.slint";
+import { Unfolding } from "unfolding.slint";
 import { Reveal } from "folds.slint";
 import { Motion } from "motion.slint";
 
@@ -24,8 +25,10 @@ export struct PictureTile {
 }
 
 export global PictureArt {
-    // The picture `id` this large with round corners, `step` steps into its movement, with someone's line on it
-    pure callback tile(id: string, w: float, h: float, round: float, step: int, words: string) -> image;
+    // The picture `id` this large with round corners, `step` steps into its movement, with someone's line on it. It asks again as `arrived`
+    // counts up: a picture is drawn on the side and the one before stays until then.
+    pure callback tile(id: string, w: float, h: float, round: float, step: int, words: string, arrived: int) -> image;
+    in property <int> arrived;
 }
 
 // The cross in a tile's corner
@@ -39,6 +42,7 @@ component TileCross inherits Rectangle {
     background: touch.pressed ? #000000 : touch.has-hover || focus.has-focus ? #000000d8 : #00000099;
     animate background { duration: Motion.tone-for(touch.pressed); easing: Motion.tone; }
     accessible-role: button;
+    accessible-id: reachable ? "" : "by-arrows";
     accessible-label: @tr("Remove {}", name);
     accessible-action-default => { root.clicked(); }
     focus := FocusScope {
@@ -111,122 +115,130 @@ export component PictureTiles inherits Rectangle {
             if (e.text == " " || e.text == "\n") { root.use(root.at); return accept; }
             reject
         }
-    }
-    adds := Rectangle {
-        x: 0px;
-        y: 0px;
-        width: root.tile-w;
-        height: root.tile-h;
-        border-radius: Theme.r-ctl;
-        background: root.full ? Theme.trough : add-touch.pressed ? Theme.press : add-touch.has-hover ? Theme.hover : Theme.raise;
-        border-width: root.full ? Theme.outline-w : Theme.ctl-outline-w(add-touch.has-hover, add-touch.pressed);
-        border-color: root.full ? Theme.dis-outline : Theme.ctl-outline(add-touch.has-hover, add-touch.pressed);
-        animate background { duration: Motion.tone-for(add-touch.pressed); easing: Motion.tone; }
-        accessible-role: button;
-        accessible-label: @tr("Open picture");
-        accessible-enabled: !root.full;
-        accessible-description: adds-tip.detail;
-        accessible-action-default => { root.use(0); }
-        adds-tip := Tip {
-            says: @tr("Open picture");
-            detail: root.full ? @tr("{} pictures is the most. Remove one to add another.", root.most) : @tr("Still pictures and GIFs. It stays in this list for next time.");
-            hover: add-touch.has-hover;
-            inert: root.full;
-            focused: keys.has-focus && KeyFocus.keyboard && root.at == 0;
-        }
-        add-touch := TouchArea {
-            enabled: !root.full;
-            mouse-cursor: pointer;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { adds-tip.press(); } }
-            clicked => { root.use(0); }
-        }
-        VerticalLayout {
-            alignment: center;
-            spacing: Theme.u(2);
-            HorizontalLayout {
-                alignment: center;
-                Icon { source: Icons.plus; tint: root.full ? Theme.dis : Theme.ink; width: Theme.u(10); height: Theme.u(10); }
-            }
-            Text {
-                text: @tr("Open picture");
-                accessible-role: none;
-                horizontal-alignment: center;
-                overflow: elide;
-                font-family: Theme.font;
-                font-size: Theme.body;
-                font-weight: Theme.w-value;
-                color: root.full ? Theme.dis : Theme.ink;
-            }
-        }
-    }
-    for tile[i] in root.tiles: Rectangle {
-        property <bool> in-use: tile.id == root.picked;
-        property <bool> over: touch.has-hover || (keys.has-focus && KeyFocus.keyboard && root.at == i + 1);
-        property <duration> since;
-        // Five pictures a second, like in a call
-        property <int> step: over && Motion.moves && !tile.missing ? floor((animation-tick() - since) / 200ms) : 0;
-        changed over => { if (over) { since = animation-tick(); } }
-        x: mod(i + 1, root.columns) * (root.tile-w + root.gap);
-        y: floor((i + 1) / root.columns) * (root.tile-h + root.gap);
-        width: root.tile-w;
-        height: root.tile-h;
-        init => { if (in-use) { root.at = i + 1; } }
-        accessible-role: list-item;
-        accessible-label: tile.name;
-        accessible-item-selected: in-use;
-        accessible-description: tile.detail;
-        accessible-action-default => { root.use(i + 1); }
-        Rectangle {
+        adds := Rectangle {
+            x: 0px;
+            y: 0px;
+            width: root.tile-w;
+            height: root.tile-h;
             border-radius: Theme.r-ctl;
-            background: tile.missing ? Theme.trough : transparent;
-            if !tile.missing: Image {
-                width: parent.width;
-                height: parent.height;
-                source: PictureArt.tile(tile.id, parent.width / 1px, parent.height / 1px, Theme.r-ctl / 1px, step, root.words);
-                image-fit: cover;
+            background: root.full ? Theme.trough : add-touch.pressed ? Theme.press : add-touch.has-hover ? Theme.hover : Theme.raise;
+            border-width: root.full ? Theme.outline-w : Theme.ctl-outline-w(add-touch.has-hover, add-touch.pressed);
+            border-color: root.full ? Theme.dis-outline : Theme.ctl-outline(add-touch.has-hover, add-touch.pressed);
+            animate background { duration: Motion.tone-for(add-touch.pressed); easing: Motion.tone; }
+            accessible-role: list-item;
+            accessible-label: @tr("Open picture");
+            accessible-item-selectable: !root.full;
+            accessible-item-selected: root.at == 0;
+            accessible-item-index: 0;
+            accessible-item-count: root.count;
+            accessible-enabled: !root.full;
+            accessible-description: adds-tip.detail;
+            accessible-action-default => { root.use(0); }
+            adds-tip := Tip {
+                says: @tr("Open picture");
+                detail: root.full ? @tr("{} pictures is the most. Remove one to add another.", root.most) : @tr("Still pictures and GIFs. It stays in this list for next time.");
+                hover: add-touch.has-hover;
+                inert: root.full;
+                focused: keys.has-focus && KeyFocus.keyboard && root.at == 0;
             }
-            if tile.missing: VerticalLayout {
+            add-touch := TouchArea {
+                enabled: !root.full;
+                mouse-cursor: pointer;
+                pointer-event(e) => { if (e.kind == PointerEventKind.down) { adds-tip.press(); } }
+                clicked => { root.use(0); }
+            }
+            VerticalLayout {
                 alignment: center;
-                padding: Theme.u(4);
                 spacing: Theme.u(2);
                 HorizontalLayout {
                     alignment: center;
-                    spacing: Theme.u(3);
-                    ProblemMark { says: @tr("Missing"); }
-                    Text { text: @tr("Missing"); accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: Theme.ink; }
+                    Icon { source: Icons.plus; tint: root.full ? Theme.dis : Theme.ink; width: Theme.u(10); height: Theme.u(10); }
                 }
-                Text { text: tile.name; accessible-role: none; horizontal-alignment: center; overflow: elide; font-family: Theme.font; font-size: Theme.small; font-weight: Theme.w-label; color: Theme.ink2; }
+                Text {
+                    text: @tr("Open picture");
+                    accessible-role: none;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                    font-family: Theme.font;
+                    font-size: Theme.body;
+                    font-weight: Theme.w-value;
+                    color: root.full ? Theme.dis : Theme.ink;
+                }
             }
         }
-        // Over the picture, so a dark one shows it as well as a light one
-        Rectangle {
-            border-radius: Theme.r-ctl;
-            border-width: in-use ? 2 * Theme.stroke : over ? Theme.stroke : 0px;
-            border-color: in-use ? root.hue : Theme.ink;
+        for tile[i] in root.tiles: Rectangle {
+            property <bool> in-use: tile.id == root.picked;
+            property <bool> over: touch.has-hover || (keys.has-focus && KeyFocus.keyboard && root.at == i + 1);
+            property <duration> since;
+            // Five pictures a second, like in a call
+            property <int> step: over && Motion.moves && !tile.missing ? floor((animation-tick() - since) / 200ms) : 0;
+            changed over => { if (over) { since = animation-tick(); } }
+            x: mod(i + 1, root.columns) * (root.tile-w + root.gap);
+            y: floor((i + 1) / root.columns) * (root.tile-h + root.gap);
+            width: root.tile-w;
+            height: root.tile-h;
+            init => { if (in-use) { root.at = i + 1; } }
+            accessible-role: list-item;
+            accessible-label: tile.name;
+            accessible-item-selectable: true;
+            accessible-item-selected: root.at == i + 1;
+            accessible-item-index: i + 1;
+            accessible-item-count: root.count;
+            accessible-description: in-use ? @tr("In use") : tile.detail;
+            accessible-action-default => { root.use(i + 1); }
             Rectangle {
-                x: 2 * Theme.stroke;
-                y: 2 * Theme.stroke;
-                width: parent.width - 2 * self.x;
-                height: parent.height - 2 * self.y;
-                visible: in-use;
-                border-radius: max(0px, Theme.r-ctl - self.x);
-                border-width: Theme.hair;
-                border-color: #00000080;
+                border-radius: Theme.r-ctl;
+                background: tile.missing ? Theme.trough : transparent;
+                if !tile.missing: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: PictureArt.tile(tile.id, parent.width / 1px, parent.height / 1px, Theme.r-ctl / 1px, step, root.words, PictureArt.arrived);
+                    image-fit: cover;
+                    accessible-role: none;
+                }
+                if tile.missing: VerticalLayout {
+                    alignment: center;
+                    padding: Theme.u(4);
+                    spacing: Theme.u(2);
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: Theme.u(3);
+                        ProblemMark { says: @tr("Missing"); }
+                        Text { text: @tr("Missing"); accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: Theme.ink; }
+                    }
+                    Text { text: tile.name; accessible-role: none; horizontal-alignment: center; overflow: elide; font-family: Theme.font; font-size: Theme.small; font-weight: Theme.w-label; color: Theme.ink2; }
+                }
             }
-        }
-        FocusRing { shown: keys.has-focus && KeyFocus.keyboard && root.at == i + 1; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
-        usage := Tip { says: tile.name; detail: tile.detail; hover: touch.has-hover; focused: keys.has-focus && KeyFocus.keyboard && root.at == i + 1; }
-        touch := TouchArea {
-            mouse-cursor: pointer;
-            pointer-event(e) => { if (e.kind == PointerEventKind.down) { usage.press(); } }
-            clicked => { root.at = i + 1; root.use(i + 1); }
-        }
-        if tile.own: TileCross {
-            x: parent.width - self.width - Theme.u(2.5);
-            y: Theme.u(2.5);
-            name: tile.name;
-            reachable: root.at == i + 1;
-            clicked => { root.remove(tile.id); }
+            // Over the picture, so a dark one shows it as well as a light one
+            Rectangle {
+                border-radius: Theme.r-ctl;
+                border-width: in-use ? 2 * Theme.stroke : over ? Theme.stroke : 0px;
+                border-color: in-use ? root.hue : Theme.ink;
+                Rectangle {
+                    x: 2 * Theme.stroke;
+                    y: 2 * Theme.stroke;
+                    width: parent.width - 2 * self.x;
+                    height: parent.height - 2 * self.y;
+                    visible: in-use;
+                    border-radius: max(0px, Theme.r-ctl - self.x);
+                    border-width: Theme.hair;
+                    border-color: #00000080;
+                }
+            }
+            FocusRing { shown: keys.has-focus && KeyFocus.keyboard && root.at == i + 1; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
+            usage := Tip { says: tile.name; detail: tile.detail; hover: touch.has-hover; focused: keys.has-focus && KeyFocus.keyboard && root.at == i + 1; }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                pointer-event(e) => { if (e.kind == PointerEventKind.down) { usage.press(); } }
+                clicked => { root.at = i + 1; root.use(i + 1); }
+            }
+            if tile.own: TileCross {
+                x: parent.width - self.width - Theme.u(2.5);
+                y: Theme.u(2.5);
+                name: tile.name;
+                reachable: root.at == i + 1;
+                clicked => { root.remove(tile.id); }
+            }
         }
     }
 }
@@ -243,6 +255,11 @@ export component PictureWindow inherits Rectangle {
     in property <color> hue: Theme.accent;
     // The wait screen's line of text
     in property <bool> has-words;
+    // False while someone's own picture is in use, which has no place for it
+    in property <bool> takes-words: true;
+    // Why the last picture couldn't be used: a few words, and the sentence
+    in property <string> problem;
+    in property <string> problem-detail;
     in-out property <string> words;
     callback add;
     callback pick(string);
@@ -268,7 +285,7 @@ export component PictureWindow inherits Rectangle {
             dismissable: true;
             left => { popup.close(); root.closed(); }
             FitScroll {
-                cap: max(Theme.u(60), min(Theme.u(300), frame.room - Theme.row - Theme.u(9) - (root.has-words ? Theme.row + Theme.u(7) : 0px)));
+                cap: max(Theme.u(60), min(Theme.u(300), frame.room - 2 * Theme.row - Theme.u(16)));
                 PictureTiles {
                     width: frame.width - 2 * Theme.u(10);
                     label: root.title;
@@ -284,16 +301,21 @@ export component PictureWindow inherits Rectangle {
                     remove(id) => { root.remove(id); }
                 }
             }
+            Unfolding {
+                open: root.problem != "";
+                Status { text: root.problem; detail: root.problem-detail; kind: "err"; }
+            }
             HorizontalLayout {
                 spacing: Theme.gap;
                 if root.has-words: TextField {
+                    enabled: root.takes-words;
                     horizontal-stretch: 1;
                     text <=> root.words;
                     clearable: true;
                     label: @tr("Your line");
                     placeholder: @tr("Your line, like: Back in 5 minutes");
                     tip: @tr("Your line");
-                    tip-detail: @tr("People in the call see it on the picture until you clear it.");
+                    tip-detail: root.takes-words ? @tr("People in the call see it on the picture until you clear it.") : @tr("Your own pictures are shown as they are. Pick one of the others to write on it.");
                     edited(text) => { root.worded(text); }
                 }
                 if !root.has-words: Rectangle { horizontal-stretch: 1; }

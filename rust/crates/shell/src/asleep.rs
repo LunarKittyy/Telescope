@@ -196,6 +196,7 @@ fn sleep(window: &Window) -> Result<usize, String> {
         raise();
     })?;
     crate::start_art::forget();
+    crate::picture_art::forget();
     Ok(kept)
 }
 
