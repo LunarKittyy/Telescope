@@ -985,7 +985,7 @@ fn test_the_tidy_deadline_still_closes_unused_models() {
     assert_eq!(TIDY_EVERY_S, 2.0);
     let (thread, finished) = start_tidier(&v, Duration::from_millis(200));
     assert_eq!(freed.recv_timeout(Duration::from_millis(20)), Err(mpsc::RecvTimeoutError::Timeout));
-    freed.recv_timeout(Duration::from_secs(5)).expect("unused models close at the tidy deadline");
+    freed.recv_timeout(Duration::from_millis(1200)).expect("unused models close at the tidy deadline");
     assert_eq!(backend.closed(), ["segmenter"]);
     v.shutdown();
     finished.recv_timeout(Duration::from_secs(1)).unwrap();
