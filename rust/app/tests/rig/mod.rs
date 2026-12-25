@@ -210,6 +210,11 @@ pub struct FakeLink {
 }
 
 impl FakeLink {
+    /// Gives a paired phone another name.
+    pub fn rename(&self, id: &str, name: &str) {
+        self.phones.lock().unwrap().iter_mut().filter(|p| p.id == id).for_each(|p| p.name = name.into());
+    }
+
     pub fn pair(&self, id: &str, name: &str) {
         let phone = PairedPhone { id: id.into(), name: name.into(), token: String::new(), ips: vec!["10.0.0.2".into()], active_ip: None, cert_sha256: String::new() };
         self.phones.lock().unwrap().push(phone);

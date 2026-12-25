@@ -1027,6 +1027,9 @@ impl Window {
             return;
         }
         let camera = st.selected.clone();
+        // Its name can change with nothing in the list
+        let named = camera.as_deref().filter(|_| several).and_then(|id| self.stream_name(id)).unwrap_or_default();
+        let _ = crate::same::set(&self.ui, "on-camera", SValue::String(named.into()));
         if several != st.whats_on.several() || camera.as_deref() != st.whats_on.camera() {
             st.on_stale = true;
         }
@@ -1054,7 +1057,6 @@ impl Window {
         let rows: Vec<SValue> = st.whats_on.rows().iter().map(|e| entry(e, "")).collect();
         let names: Vec<String> = st.whats_on.on().map(|e| title(e).to_string()).collect();
         let chips: Vec<SValue> = st.whats_on.on().enumerate().map(|(i, e)| entry(e, &names[i..].join(", "))).collect();
-        let camera = st.whats_on.camera().filter(|_| several).and_then(|id| self.stream_name(id)).unwrap_or_default();
         let split = st.whats_on.split();
         drop(st);
         let set = |name: &str, value: SValue| { let _ = crate::same::set(&self.ui, name, value); };
@@ -1062,7 +1064,6 @@ impl Window {
         if !chips.is_empty() {
             set("on-count", SValue::String(tr("{n} on").field("n", chips.len()).into()));
         }
-        set("on-camera", SValue::String(camera.into()));
         set("on-split", SValue::Number(split as f64));
         put_rows(&self.on_rows, rows);
         put_rows(&self.on_chips, chips);
