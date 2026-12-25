@@ -431,6 +431,8 @@ pub struct CompositePlugin {
     pub(crate) note: String,
     /// The short word the card shows for `note`, which is its tooltip.
     note_short: String,
+    /// The cameras a preset, a shortcut or a picked layout brought into the picture, which an undo takes out again.
+    brought: Vec<String>,
     /// The kind of `note_short` ("status_ok", "status_warn" or "status_dim").
     note_kind: &'static str,
     /// set_config has no host: the card hears the settings with the next hook that has one.
@@ -487,7 +489,7 @@ impl CompositePlugin {
         let shared = Arc::new(Shared { hub: Mutex::new(hub), gate: RwLock::new((false, None)), fed_at: AtomicU64::new(0), wake: Condvar::new(), store: Mutex::new(Arc::new(NoFrames)) });
         let mut plugin = CompositePlugin {
             on: false, layout: Layout::default(), layouts: Vec::new(), target: None, camera_size: None, canvas: (None, None), shared,
-            clock: None, camera_label, note: String::new(), note_short: String::new(), note_kind: "status_dim", pending: false, held: None, reader, editor: None,
+            clock: None, camera_label, note: String::new(), note_short: String::new(), brought: Vec::new(), note_kind: "status_dim", pending: false, held: None, reader, editor: None,
             max_zoom: crate::composite::DEFAULT_MAX_ZOOM, cut_outs_told: BTreeSet::new(), cut_out_note: None, transition: Spec::default(), director_on: false,
             director: director::Director::new(), left: None, draft: None, pick_shows: false, thumbs: Default::default(), lost: Vec::new(), cameras: Vec::new(),
         };
@@ -637,6 +639,7 @@ impl CompositePlugin {
         self.left = None;
         // a layout picked by hand is home for the director
         self.director.picked(monotonic_ns() as f64 / 1e9, name);
+        self.bring_cameras(host);
         true
     }
 
@@ -786,6 +789,7 @@ impl CompositePlugin {
                 layout.tiles.iter_mut().filter(|t| t.source_id == old).for_each(|t| t.source_id = new.to_string());
             }
         }
+        self.brought.iter_mut().filter(|id| *id == old).for_each(|id| *id = new.to_string());
         self.prepare();
         self.show(host);
         host.schedule_save();
@@ -943,9 +947,46 @@ impl CompositePlugin {
         if !self.on {
             self.set_on(host, true);
         }
-        let unused: Vec<String> = self.layout.tiles.iter().filter(|t| self.cameras.iter().any(|c| c.id == t.source_id && !c.used)).map(|t| t.source_id.clone()).collect();
-        for id in unused {
+        self.use_cameras(host);
+    }
+
+    /// Puts the cameras of the layout that aren't used yet in the picture, and says which. The window starts them next to a stream, as far as there's room.
+    fn use_cameras(&self, host: &mut dyn Host) -> Vec<String> {
+        let unused = self.layout_cameras(host, |c| !c.used);
+        for id in &unused {
+            host.use_in_picture(Some(id), true);
+        }
+        unused
+    }
+
+    fn layout_cameras(&self, host: &dyn Host, which: impl Fn(&CameraInfo) -> bool) -> Vec<String> {
+        let cameras: Vec<String> = host.cameras().into_iter().filter(which).map(|c| c.id).collect();
+        self.layout.tiles.iter().map(|t| t.source_id.clone()).filter(|id| cameras.contains(id)).collect()
+    }
+
+    /// The picture came on or got another layout with no window open for it: its cameras come along.
+    fn bring_cameras(&mut self, host: &mut dyn Host) {
+        if !self.on {
+            return;
+        }
+        // One that's only here and didn't start before, like a phone that was off, is asked for again
+        for id in self.layout_cameras(host, |c| c.used && c.there && !c.running && c.place.is_empty()) {
             host.use_in_picture(Some(&id), true);
+        }
+        for id in self.use_cameras(host) {
+            if !self.brought.contains(&id) {
+                self.brought.push(id);
+            }
+        }
+    }
+
+    /// Something that brought cameras was undone: those the picture doesn't show any more leave it.
+    fn give_back_cameras(&mut self, host: &mut dyn Host) {
+        let (keep, leave) = std::mem::take(&mut self.brought).into_iter().partition(|id| self.on && has_tile(&self.layout, id));
+        self.brought = keep;
+        let leave: Vec<String> = leave;
+        for id in leave {
+            host.use_in_picture(Some(&id), false);
         }
     }
 
@@ -1165,6 +1206,31 @@ impl CompositePlugin {
         self.wake_clock();
     }
 
+    /// apply_preset() without its cameras.
+    fn take_preset(&mut self, host: &mut dyn Host, cfg: &Value) {
+        self.catch_up(host);
+        self.canvas = host.canvas_size();
+        if let Some(shows) = cfg.get("pick_shows").and_then(Value::as_bool) {
+            self.pick_shows = shows;
+        }
+        // Home stays the same too, or the director would never leave a layout it had cut to
+        let current = cfg.get("layout").is_none().then(|| (self.layout.clone(), std::mem::take(&mut self.director), self.left.take()));
+        self.take(cfg, true);
+        if let Some(current) = current {
+            (self.layout, self.director, self.left) = current;
+            self.prepare();
+        } else {
+            // a preset that brings another layout goes there the way a switch does
+            if self.draft.is_none() {
+                self.let_go_of_tile();
+            }
+            let (reduced, off) = host.reduced_motion();
+            self.prepare_with(Some(self.transition.for_motion(reduced, off)));
+        }
+        self.wake_clock();
+        self.show(host);
+    }
+
     /// The settings of cfg, without drawing anything yet. A preset saved before transitions had none and leaves the card's alone.
     fn take(&mut self, cfg: &Value, keep_transition: bool) {
         self.layout = cfg.get("layout").and_then(clean_layout).unwrap_or_default();
@@ -1321,6 +1387,7 @@ impl Plugin for CompositePlugin {
                 let want = actions::toggle_wanted(params, self.on, &mut self.held);
                 if want != self.on {
                     self.set_on(host, want);
+                    self.bring_cameras(host);
                 }
                 Some(actions::toggle_text(&tr("One picture"), want))
             }
@@ -1352,6 +1419,7 @@ impl Plugin for CompositePlugin {
         if let Some(before) = actions::hold_released(params, &mut self.held) {
             if before != self.on {
                 self.set_on(host, before);
+                self.give_back_cameras(host);
             }
         }
     }
@@ -1426,32 +1494,24 @@ impl Plugin for CompositePlugin {
         }
     }
 
-    /// A preset brings back whether the picture is on and how it looks, and leaves the saved layouts alone. One saved without a layout leaves the current one.
+    /// A preset brings back whether the picture is on and how it looks, with the cameras in it, and leaves the saved layouts alone. One saved without a layout
+    /// leaves the current one and brings no camera.
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
-        self.catch_up(host);
-        self.canvas = host.canvas_size();
-        if let Some(shows) = cfg.get("pick_shows").and_then(Value::as_bool) {
-            self.pick_shows = shows;
+        let before = (self.on, self.layout.clone());
+        self.take_preset(host, cfg);
+        // One setting changed by a tool comes with all the others, the saved layouts too, and brings nothing unless the picture is another one now
+        let brings = cfg.get("layouts").is_none() || before != (self.on, self.layout.clone());
+        if brings && cfg.get("layout").is_some() {
+            self.bring_cameras(host);
         }
-        // Home stays the same too, or the director would never leave a layout it had cut to
-        let current = cfg.get("layout").is_none().then(|| (self.layout.clone(), std::mem::take(&mut self.director), self.left.take()));
-        self.take(cfg, true);
-        if let Some(current) = current {
-            (self.layout, self.director, self.left) = current;
-            self.prepare();
-        } else {
-            // a preset that brings another layout goes there the way a switch does
-            if self.draft.is_none() {
-                self.let_go_of_tile();
-            }
-            let (reduced, off) = host.reduced_motion();
-            self.prepare_with(Some(self.transition.for_motion(reduced, off)));
-        }
-        self.wake_clock();
-        self.show(host);
         Ok(())
     }
 
+    fn put_back(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
+        self.take_preset(host, cfg);
+        self.give_back_cameras(host);
+        Ok(())
+    }
     fn diagnostics(&self) -> Vec<(String, String)> {
         if !self.on {
             return vec![("One picture".into(), "off".into())];

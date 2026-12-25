@@ -538,11 +538,17 @@ impl Window {
         let grid = self.state.borrow().grid.clone();
         let (mut gone, mut start) = (Vec::new(), Vec::new());
         if on {
-            if self.place_of_source(id).is_some() || !(grid.borrow().keeps(id) || grid.borrow().has_room()) {
+            let here = grid.borrow().only_in_picture(id);
+            if !here && (self.place_of_source(id).is_some() || !(grid.borrow().keeps(id) || grid.borrow().has_room())) {
                 return;
             }
-            grid.borrow_mut().keep_in_picture(id);
-            start.push(id.to_string());
+            if !here {
+                grid.borrow_mut().keep_in_picture(id);
+            }
+            // Switched off again by now, the picture starts it once it's back
+            if self.state.borrow().picture.on || self.cameras.editing.get() {
+                start.push(id.to_string());
+            }
         } else {
             // The one it's drawn on has a place of its own once the picture isn't there
             let carries = self.state.borrow().picture.on && grid.borrow().output_of(id) == Some(0);
