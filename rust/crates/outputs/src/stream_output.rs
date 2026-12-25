@@ -1899,6 +1899,9 @@ impl StreamOutputPlugin {
                 if on != self.overdrive {
                     // At the start of the app the saved pick waits for this; later the switch alone changes nothing on the camera
                     self.change_rate(host, |p| (p.overdrive, p.fast_pick) = (on, on && p.fast_pick && p.stream.is_none()));
+                    if !on {
+                        self.end_overdrive(host);
+                    }
                     self.render(host);
                 }
             }
