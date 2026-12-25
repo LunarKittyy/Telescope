@@ -39,6 +39,7 @@ class H265Choice {
     private var scarceSinceMs = -1L
     private var triedMs = -SCARCE_MS
     private var framesUnanswered = 0  // camera frames since the last packet
+    private var lastCapFps: Int? = null
     private var usualMs: Double? = null  // H.264's delay from the camera to the packet, from just before H.265 took over
 
     /** The computer takes H.265 or doesn't. Told yes again after a failure, it's tried once more. */
@@ -52,9 +53,14 @@ class H265Choice {
     @Synchronized
     fun began(h265: Boolean) {
         running = h265
+        restart()
+        if (!h265) usualMs = null
+    }
+
+    // What the encoder did so far no longer counts
+    private fun restart() {
         taken.clear(); out.clear()
         sinceMs = -1; framesUnanswered = 0
-        if (!h265) usualMs = null
     }
 
     @Synchronized
@@ -76,7 +82,10 @@ class H265Choice {
     @Synchronized
     fun cameraFrame(nowMs: Long, width: Int, height: Int, fps: Int, bitrate: Int, capFps: Int?, alone: Boolean): Step {
         // A pause (a photo, the camera off) says nothing about the encoder
-        if (taken.isNotEmpty() && nowMs - taken.last() > PAUSE_MS) { taken.clear(); out.clear(); sinceMs = -1; framesUnanswered = 0 }
+        if (taken.isNotEmpty() && nowMs - taken.last() > PAUSE_MS) restart()
+        // Neither do frames that were dropped for a cap that no longer counts
+        if (capFps != lastCapFps) restart()
+        lastCapFps = capFps
         taken.addLast(nowMs)
         framesUnanswered++
         while (nowMs - taken.first() > WINDOW_MS) taken.removeFirst()

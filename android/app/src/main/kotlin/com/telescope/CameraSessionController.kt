@@ -340,7 +340,7 @@ class CameraSessionController(
             frameShutterNs  = frame?.shutterNs,
             afState         = afState,
             aeState         = aeState,
-            autoBitrate     = if (autoFollows && codec == H264Stream.CODEC_H264) H264Stream.defaultBitrate(streamWidth, streamHeight, minOf(currentPhoneFps, heatCap() ?: currentPhoneFps)) else 0,
+            autoBitrate     = if (autoFollows && codec == H264Stream.CODEC_H264) H264Stream.defaultBitrate(streamWidth, streamHeight, coolFps()) else 0,  // in both of Light's formats
             dynamicFps      = frameRate?.cap ?: 0,
             lowLight        = currentLowLight,
             h264Profile     = encoder?.profile?.wire,
@@ -389,6 +389,9 @@ class CameraSessionController(
         val rate = frameRate?.cap ?: currentPhoneFps
         return heatCap()?.let { minOf(it, rate) } ?: rate
     }
+
+    // The rate asked for, or what the heat leaves of it: what the bitrate is sized for, whatever a slow link does to the rate
+    private fun coolFps(): Int = minOf(currentPhoneFps, heatCap() ?: currentPhoneFps)
 
     // The rate the camera runs at: the stream's, unless the encoder is the one dropping frames for Dynamic's step
     private fun cameraFps(): Int {
@@ -1267,10 +1270,10 @@ class CameraSessionController(
         imageReader = buildImageReader()
     }
 
-    private fun makeEncoder(format: LightFormat, onPacket: (ByteArray, Boolean, Boolean) -> Unit, surface: Surface? = null): H264Encoder {
+    private fun makeEncoder(format: LightFormat, onPacket: (ByteArray, Boolean, Boolean) -> Unit, surface: Surface? = null, fps: Int = streamFps()): H264Encoder {
         lateinit var built: H264Encoder
         // Queued behind a size change, a report from the old encoder must not count against the new one
-        built = H264Encoder(currentCamera?.id.orEmpty(), streamWidth, streamHeight, streamFps(), currentBitrate(),
+        built = H264Encoder(currentCamera?.id.orEmpty(), streamWidth, streamHeight, fps, currentBitrate(),
             onFrameAllowed = { timestampNs, key ->
                 val mono = System.nanoTime()
                 val realtime = SystemClock.elapsedRealtimeNanos()
@@ -1300,7 +1303,8 @@ class CameraSessionController(
         if (h265.running) h265Failed(H265Choice.REORDERS, IllegalStateException("pictures out of order")) else reopen("h264Reorders")
     }
 
-    // An encoder that takes the stream over: its first keyframe ends what the one before it still sends, and its setup waits for that
+    // An encoder that takes the stream over: its first keyframe ends what the one before it still sends, and its setup waits for that.
+    // It's set up for the same rate, which a slow link may have stepped down since: the bits a frame gets go by it
     private fun takeOverEncoder(format: LightFormat, surface: Surface, before: H264Encoder): H264Encoder {
         var setup: ByteArray? = null
         var has = false
@@ -1315,14 +1319,14 @@ class CameraSessionController(
                     onH264(bytes, true, false)
                 }
             }
-        }, surface)
+        }, surface, before.fps)
     }
 
     // On every frame of the stream's session: whether the other format should have it
     private fun considerH265() {
         if (encoder == null || codec != H264Stream.CODEC_H264) return
         val cap = frameRate?.cap?.takeIf { capInEncoder }
-        when (h265.cameraFrame(IntervalClock.nowMs(), streamWidth, streamHeight, currentPhoneFps, currentBitrate(), cap, h265Taken())) {
+        when (h265.cameraFrame(IntervalClock.nowMs(), streamWidth, streamHeight, coolFps(), currentBitrate(), cap, h265Taken())) {
             H265Choice.Step.STAY -> {}
             H265Choice.Step.TRY -> checkH265()
             H265Choice.Step.BACK -> toH264()
@@ -1335,7 +1339,7 @@ class CameraSessionController(
         checkingH265 = true
         val enc = encoder
         val (w, h) = streamWidth to streamHeight
-        val (fps, bps) = streamFps() to currentBitrate()
+        val (fps, bps) = (enc?.fps ?: streamFps()) to currentBitrate()
         kotlin.concurrent.thread(name = "h265-check", isDaemon = true) {
             val why = if (H265Choice.encoder(w, h, fps) == null) H265Choice.REFUSED else H265Check.run(w, h, fps, bps)
             post {
@@ -1404,7 +1408,10 @@ class CameraSessionController(
     private fun capAgain() {
         if (!capInEncoder) return
         val cap = frameRate?.cap
-        gate?.let { it.maxFps = cap } ?: encoder?.setMaxFps(cap, currentPhoneFps)
+        gate?.let { it.maxFps = cap; return }
+        // One format's encoder dropping frames doesn't mean the other's does
+        val enc = encoder ?: return
+        if (enc.setMaxFps(cap, currentPhoneFps) && cap != null) checkEncoderCap(enc, cap)
     }
 
     private fun releaseOutgoing() {

@@ -16,7 +16,7 @@ class H264Encoder(
     lens: String,
     width: Int,
     height: Int,
-    fps: Int,
+    val fps: Int,
     bitrate: Int,
     // Non-config packets end with the delimiter
     private val onPacket: (bytes: ByteArray, key: Boolean, config: Boolean) -> Unit,

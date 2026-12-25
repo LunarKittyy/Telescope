@@ -108,6 +108,9 @@ class H265ChoiceTest {
         s.cap = 10  // Dynamic's step
         s.drops = { it % 3 != 0 }
         s.run(20_000)
+        s.cap = null  // and back up
+        s.drops = { false }
+        s.run(20_000)
         assertEquals(listOf(Step.TRY), s.kinds)
     }
 
