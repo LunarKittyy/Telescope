@@ -90,8 +90,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The package mirror is sometimes slow enough to run out the install's time, so the downloaded packages are kept
-      - uses: actions/cache@v6
+      # The package mirror is sometimes too slow for 160 MB, so the downloaded packages are kept. Only merges save them: a copy for every pull
+      # request would push the shared one out of GitHub's 10 GB
+      - uses: actions/cache/restore@v6
+        id: apt
         with:
           path: ~/apt-archives
           key: apt-${{ runner.os }}-${{ hashFiles('.github/workflows/rust.yml') }}
@@ -102,20 +104,28 @@ jobs:
         timeout-minutes: 16
         run: |
           mkdir -p ~/apt-archives/partial
-          apt="sudo timeout 420 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Dir::Cache::Archives=$HOME/apt-archives"
-          for try in 1 2; do
+          # It takes 15 seconds on a good day. After two minutes Azure's mirror is left out, and the others go on with what's there
+          for limit in 120 600; do
+            apt="sudo timeout $limit apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Dir::Cache::Archives=$HOME/apt-archives"
             $apt update && $apt install -y --no-install-recommends clang pkg-config libavcodec-dev libavformat-dev \
             libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev libfontconfig1-dev libxkbcommon-dev \
             fonts-inter fonts-noto-core fonts-noto-cjk libegl1 libgl1 libdbus-1-3 && break
-            echo "apt try $try failed"
+            echo "apt failed or took more than $limit seconds"
             sudo dpkg --configure -a || true
-            [ "$try" = 2 ] && exit 1
+            [ "$limit" = 600 ] && exit 1
+            sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt || true
           done
           sudo rm -rf ~/apt-archives/partial ~/apt-archives/lock
           sudo chown -R "$USER" ~/apt-archives
           # Fontconfig's build script reruns when anything in this folder is newer than the kept build, and half of Slint is rebuilt
           # after it. The versions are in the cache's key, so an update still builds it all again
           sudo find /usr/lib/x86_64-linux-gnu -newermt 2020-01-02 -exec touch -h -d 2020-01-01 {} + -exec touch -c -d 2020-01-01 {} +
+
+      - uses: actions/cache/save@v6
+        if: matrix.part == 1 && github.event_name != 'pull_request' && steps.apt.outputs.cache-hit != 'true'
+        with:
+          path: ~/apt-archives
+          key: ${{ steps.apt.outputs.cache-primary-key }}
 
       - name: Name the kept build
         id: kept
