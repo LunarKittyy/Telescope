@@ -1345,7 +1345,6 @@ mod tests {
         }
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
     fn soft_patches_leave_the_colours_and_no_edge_at_any_size_and_format() {
         for (w, h) in [(1280u32, 720u32), (722, 1281), (3840, 2160), (40, 20), (2, 2)] {
@@ -1359,6 +1358,7 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn mirrored_taps_at_the_right_edge_stay_inside_the_picture() {
         let (w, h) = (64usize, 2usize);
