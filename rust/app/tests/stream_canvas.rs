@@ -69,6 +69,14 @@ fn stop_during_a_canvas_resize_is_not_undone_when_it_finishes() {
 }
 
 #[test]
+fn a_stop_for_everything_during_a_canvas_resize_isnt_undone_either() {
+    let r = resizing("canvas-stop-all");
+    r.w.stop_all_streams();
+    finish(&r);
+    assert_eq!((r.workers_made(), r.w.is_streaming()), (1, false));
+}
+
+#[test]
 fn a_canvas_reload_does_not_start_over_a_stream_started_meanwhile() {
     let r = resizing("canvas-meanwhile");
     r.start();
