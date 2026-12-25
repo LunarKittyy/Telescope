@@ -161,6 +161,10 @@ struct Cut {
 }
 
 impl CpuStep for Cut {
+    fn idle(&self, source_id: Option<&str>, _cut_out: bool) -> bool {
+        source_id.is_some_and(|id| !self.wanted.has(id))
+    }
+
     fn touch(&self, ctx: &dyn FrameContext) -> Touch {
         if self.wanted.has(ctx.source_id()) { Touch::Reads } else { Touch::Nothing }
     }

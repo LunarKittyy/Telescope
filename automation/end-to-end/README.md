@@ -44,6 +44,7 @@ The files it needs are copied over SSH. `cable_phone.py` connects a phone to the
 - `phone.py` starts the emulator. Its Wi-Fi is that network and both apps find each other on it like on a home network. Its back camera plays a video that `picture.py` draws. It reads and taps the screen through `uiautomator`.
 - `desktop.py` presses buttons and reads texts through accessibility, like a screen reader, and uses `--action` for the rest.
 - `wifi.py` connects the emulator's network device to the computer's and delays or drops packets, using the link in `../smoothness/linkemu.py`.
+- `--gpu host` gives the emulator this computer's graphics card. With it, `phone_draws` checks the switches between phone and computer. Without it, the scenario checks that effects too heavy for the phone are refused.
 - `picture.py` finds the code in the pictures at the other end. It gives the frame's number, how the picture is turned, how far it's zoomed and its colours. The delay is worked out from the number and the time.
 - `camera_file.c` replaces v4l2loopback and needs no driver. To go through a real one, give a spare device with `--camera /dev/video20`. That has to be added once as root (`v4l2loopback-ctl add -n "End to end" -x 1 /dev/video20`). The rig won't start while something uses the device and stops if another program opens it.
 
