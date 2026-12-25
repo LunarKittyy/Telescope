@@ -1,10 +1,14 @@
 //! The pictures of their own someone opened for a card, newest first: what the window that picks a picture lists before ours. The list never drops one
-//! by itself: a full one takes nothing new until a picture is removed.
+//! by itself: a full one takes nothing new until a picture is removed. A file may be on a drive that takes seconds to answer or is off, so only
+//! threads look for them (Missing) and paths are compared by what they say.
 
 use crate::config::ConfigFile;
+use crate::host::Poster;
 use crate::i18n::tr;
 use serde_json::{json, Value};
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 /// The most pictures a list holds.
 pub const MOST: usize = 15;
@@ -31,8 +35,76 @@ pub fn full_text() -> String {
     tr("{} pictures is the most. Remove one to add another.").replacen("{}", &MOST.to_string(), 1)
 }
 
-fn same_file(a: &str, b: &str) -> bool {
-    a == b || matches!((Path::new(a).canonicalize(), Path::new(b).canonicalize()), (Ok(a), Ok(b)) if a == b)
+/// The path without its detours.
+fn plain(path: &str) -> PathBuf {
+    let path = if cfg!(windows) { path.to_lowercase() } else { path.to_string() };
+    Path::new(&path).components().fold(PathBuf::new(), |mut plain, part| {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir if plain.file_name().is_some() => _ = plain.pop(),
+            part => plain.push(part),
+        }
+        plain
+    })
+}
+
+/// Whether a file is there. It may wait for a drive.
+pub type Lookup = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
+
+/// Which files of a list are gone, as far as anyone looked.
+pub struct Missing {
+    there: Lookup,
+    gone: BTreeSet<String>,
+    /// Files still being looked for, each on a thread of its own as one drive may be off and the next not.
+    waiting: usize,
+    /// The list changed meanwhile.
+    again: bool,
+}
+
+impl Default for Missing {
+    fn default() -> Missing {
+        Missing::looked_up_by(Arc::new(Path::is_file))
+    }
+}
+
+impl Missing {
+    pub fn looked_up_by(there: Lookup) -> Missing {
+        Missing { there, gone: BTreeSet::new(), waiting: 0, again: false }
+    }
+
+    /// Looks for every file of the list; each answer is posted with this token, for hear().
+    pub fn look(&mut self, list: &OwnPictures, poster: Option<Arc<dyn Poster>>, token: &'static str) {
+        let Some(poster) = poster else { return };
+        // A drive that is off holds its threads, and more of them wouldn't know better
+        if self.waiting > 0 {
+            self.again = true;
+            return;
+        }
+        for path in list.paths.iter().cloned() {
+            let (there, poster) = (self.there.clone(), poster.clone());
+            let looks = move || poster.post(token, json!({"path": path, "missing": !there(Path::new(&path))}));
+            if std::thread::Builder::new().name("own-picture".into()).spawn(looks).is_ok() {
+                self.waiting += 1;
+            }
+        }
+    }
+
+    /// Takes in an answer: whether a tile changed, and whether to look again.
+    pub fn hear(&mut self, answer: &Value) -> (bool, bool) {
+        self.waiting = self.waiting.saturating_sub(1);
+        let path = answer["path"].as_str().unwrap_or_default();
+        let changed = if answer["missing"] == true { self.gone.insert(path.to_string()) } else { self.gone.remove(path) };
+        (changed, self.waiting == 0 && std::mem::take(&mut self.again))
+    }
+
+    pub fn is_looking(&self) -> bool {
+        self.waiting > 0
+    }
+
+    /// This file was just read.
+    pub fn is_there(&mut self, path: &str) {
+        self.gone.remove(path);
+    }
 }
 
 impl OwnPictures {
@@ -76,7 +148,8 @@ impl OwnPictures {
     }
 
     fn place(&self, path: &str) -> Option<usize> {
-        self.paths.iter().position(|p| same_file(p, path))
+        let path = plain(path);
+        self.paths.iter().position(|p| plain(p) == path)
     }
 
     /// Whether add() has room for this file, or has it already.
@@ -115,10 +188,10 @@ impl OwnPictures {
     }
 
     /// The tiles as the window takes them (PictureTile in ui-kit).
-    pub fn tiles(&self) -> Vec<Value> {
+    pub fn tiles(&self, missing: &Missing) -> Vec<Value> {
         self.paths.iter().map(|path| {
             let name = Path::new(path).file_name().map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
-            json!({"id": id_of(path), "name": name, "detail": "", "own": true, "missing": !Path::new(path).is_file()})
+            json!({"id": id_of(path), "name": name, "detail": "", "own": true, "missing": missing.gone.contains(path)})
         }).collect()
     }
 }
@@ -147,13 +220,13 @@ mod tests {
 
     #[test]
     fn another_way_to_the_same_file_isnt_a_second_tile() {
-        let dir = crate::testing::scratch_dir("own-pictures");
-        std::fs::create_dir_all(dir.join("in")).unwrap();
-        std::fs::write(dir.join("a.png"), "x").unwrap();
-        let (straight, round) = (dir.join("a.png").display().to_string(), dir.join("in/../a.png").display().to_string());
         let mut list = OwnPictures::default();
-        assert!(list.add(&straight) && list.add(&round));
-        assert_eq!(list.len(), 1);
+        for path in ["/p/a.png", "/p/in/../a.png", "/p/./a.png"] {
+            assert!(list.add(path));
+        }
+        assert_eq!(list.paths(), ["/p/./a.png"]);
+        assert!(list.add("/../a.png") && list.add("../a.png") && list.add("a.png"));
+        assert_eq!(list.len(), 4);
     }
 
     #[test]
@@ -214,9 +287,22 @@ mod tests {
         let file = crate::testing::scratch_dir("own-pictures-tiles").join("a.png");
         std::fs::write(&file, "x").unwrap();
         let here = file.display().to_string();
-        let tiles = OwnPictures::from_json(&json!([here, "/p/gone.png"])).tiles();
+        let list = OwnPictures::from_json(&json!([here, "/p/gone.png"]));
+        let (mut missing, host) = (Missing::default(), crate::testing::FakeHost::new());
+        missing.look(&list, crate::host::Host::poster(&host), "looked");
+        missing.look(&list, crate::host::Host::poster(&host), "looked");
+        let mut answers = Vec::new();
+        while answers.len() < 2 {
+            answers.extend(host.take_posted());
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let heard: Vec<_> = answers.iter().map(|(_, answer)| missing.hear(answer)).collect();
+        assert_eq!((heard.iter().filter(|h| h.0).count(), heard[0].1, heard[1].1), (1, false, true), "one is gone, and it was asked again meanwhile");
+        let tiles = list.tiles(&missing);
         assert_eq!(tiles[0], json!({"id": id_of(&here), "name": "a.png", "detail": "", "own": true, "missing": false}));
         assert_eq!((&tiles[1]["name"], &tiles[1]["missing"]), (&json!("gone.png"), &json!(true)));
         assert_eq!((path_of(tiles[1]["id"].as_str().unwrap()), path_of("room:books")), (Some("/p/gone.png"), None));
+        missing.is_there("/p/gone.png");
+        assert_eq!(list.tiles(&missing)[1]["missing"], json!(false));
     }
 }

@@ -1,6 +1,6 @@
 //! The wait screens drawn by the app: what the virtual camera shows while nothing streams.
 //!
-//! A screen is one file that turns a [`View`] into groups of flat shapes  and one line in [`SCREENS`].
+//! A screen is one file that turns a [`View`] into groups of flat shapes and one line in [`SCREENS`].
 //! A group whose key didn't change is not drawn again, so a screen with a little life in it costs only what moves ([`raster`]).
 
 mod camp;

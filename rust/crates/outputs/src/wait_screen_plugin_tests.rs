@@ -131,7 +131,7 @@ impl Rig {
     fn settle(&mut self) {
         loop {
             // The thread keeps its share of the list until it has posted
-            let reading = Arc::strong_count(&self.plugin.read) > 1;
+            let reading = Arc::strong_count(&self.plugin.read) > 1 || self.plugin.missing.is_looking();
             let posted = self.host.take_posted();
             if !reading && posted.is_empty() {
                 return;
@@ -767,6 +767,38 @@ fn a_full_list_says_so_and_keeps_every_picture() {
 }
 
 #[test]
+fn a_drive_that_is_off_never_holds_up_the_window() {
+    let off = Arc::new(AtomicBool::new(true));
+    let waits = |off: Arc<AtomicBool>| move || while off.load(Ordering::SeqCst) {
+        std::thread::sleep(Duration::from_millis(2));
+    };
+    let (looks, copies, folder, p) = (waits(off.clone()), waits(off.clone()), scratch_dir("wait-screen-off"), pictures(15));
+    let kept = folder.clone();
+    let plugin = WaitScreenPlugin::new(Arc::new(FakeOutputs::default())).keeping_in(move || kept.clone()).looking_with(Arc::new(move |path| {
+        looks();
+        path.is_file()
+    })).copying_with(move |from, to| {
+        copies();
+        std::fs::copy(from, to).map(|_| ())
+    });
+    let mut r = Rig { plugin, host: FakeHost::new(), outputs: Arc::new(FakeOutputs::default()), folder };
+    std::fs::remove_file(&p[3]).unwrap();
+    let id = |i: usize| json!(id_of(&p[i].display().to_string()));
+    let began = Instant::now();
+    r.plugin.set_config(&json!({"own_pictures": p})).unwrap();
+    r.plugin.setup(&mut r.host);
+    r.plugin.on_plugins_ready(&mut r.host);
+    for (callback, args) in [("shown", vec![]), ("pictures-opened", vec![]), ("picture-chosen", vec![id(2)]), ("picture-removed", vec![id(5)]), ("pictures-closed", vec![]), ("pictures-opened", vec![])] {
+        r.plugin.on_ui(&mut r.host, &UiEvent { ui: "wait-screen".into(), callback: callback.into(), args });
+    }
+    assert!(began.elapsed() < Duration::from_secs(1), "{:?}", began.elapsed());
+    off.store(false, Ordering::SeqCst);
+    r.settle();
+    let missing: Vec<Value> = r.card("pictures").as_array().unwrap().iter().filter(|t| t["missing"] == true).map(|t| t["id"].clone()).collect();
+    assert_eq!((missing, r.tiles().len(), r.card("pictures-picked")), (vec![id(3)], 14, id(2)));
+}
+
+#[test]
 fn a_missing_picture_can_be_found_again() {
     let mut r = Rig::new();
     let p = pictures(3);
@@ -774,6 +806,8 @@ fn a_missing_picture_can_be_found_again() {
     r.pick(&p[1]);
     std::fs::remove_file(&p[0]).unwrap();
     r.ui("shown", vec![]);
+    assert_eq!(r.card("pictures")[1]["missing"], json!(false), "nobody looks before the window opens");
+    r.ui("pictures-opened", vec![]);
     assert_eq!(r.card("pictures")[1]["missing"], json!(true));
     r.ui("picture-sought", vec![json!(id_of(&p[0].display().to_string()))]);
     let request = r.plugin.picking.unwrap();

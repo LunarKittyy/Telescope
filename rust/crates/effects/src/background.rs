@@ -17,7 +17,7 @@ use telescope_core::frame::{Alpha, CpuStep, Frame, FrameContext, FrameStage, Fra
 use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares, Enlarged};
-use telescope_core::own_pictures::{full_text, id_of, path_of, OwnPictures};
+use telescope_core::own_pictures::{full_text, id_of, path_of, Lookup, Missing, OwnPictures};
 use telescope_core::person_cut::{Behind, PersonFinder, Yuv};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
@@ -32,6 +32,8 @@ pub const MODES: [(&str, &str); 3] = [("off", n_("Off")), ("blur", n_("Blur")), 
 const THUMB_COLUMNS: usize = 96;
 /// What the thread that draws a picture of ours posts.
 const ROOM_DRAWN: &str = "room-drawn";
+const PICTURE_READ: &str = "picture-read";
+const LOOKED: &str = "own-pictures-looked";
 const PICTURES: &str = n_("Pictures (*.png *.jpg *.jpeg *.webp *.bmp)");
 /// Edges are worked out at a quarter of the size, then scaled back up.
 const SMALL: f64 = 4.0;
@@ -565,7 +567,6 @@ impl Step {
         frame.alpha().is_none() && self.wanted.has(ctx.source_id())
     }
 
-    /// What goes behind the person: the blur, or the picture; no readable picture falls back to blur.
     /// One of ours comes in once it is drawn, in the shape of the frame.
     fn fit_room(&mut self, frame: &Frame) {
         let Some(ready) = self.settings.room.as_ref().and_then(|room| room.get(frame.height > frame.width)) else { return };
@@ -574,6 +575,7 @@ impl Step {
         }
     }
 
+    /// What goes behind the person: the blur, or the picture; no readable picture falls back to blur.
     fn backdrop(&self) -> Backdrop {
         match (MODES[self.settings.mode].0, &self.settings.picture) {
             ("picture", Some(picture)) => Backdrop::Picture(picture.clone()),
@@ -772,8 +774,14 @@ pub struct BackgroundPlugin {
     /// The pictures opened so far, the same for every camera, and the file they're saved in (None keeps them only while it runs).
     own: OwnPictures,
     own_file: Option<PathBuf>,
+    /// Which of them are gone, looked for once the window that picks one is open.
+    missing: Missing,
+    window_open: bool,
     /// The missing picture the open dialog looks for.
     finding: Option<String>,
+    /// What the reading threads have finished, and the number of the last pick.
+    read: Arc<Mutex<Vec<PictureRead>>>,
+    picks: u64,
     /// set_config has no host: the card hears the settings with the next hook that has one.
     pending: bool,
     /// The Blur bubble is up: the sample is blurred again whenever the strength moves.
@@ -793,6 +801,21 @@ impl Default for BackgroundPlugin {
     fn default() -> Self {
         BackgroundPlugin::new()
     }
+}
+
+/// A picture file read on a thread: a big one takes a while, and its drive may.
+struct PictureRead {
+    /// Only the latest pick counts.
+    number: u64,
+    path: String,
+    /// It came from the dialog and goes on the list, for the missing one if that was looked for. None for a tile.
+    opened: Option<Option<String>>,
+    picture: Option<Arc<Rgb>>,
+}
+
+fn read_with(reader: &PictureReader, path: &str) -> Option<Arc<Rgb>> {
+    let frame = reader(path).ok().filter(|f| f.width > 0 && f.height > 0)?;
+    Rgb::from_frame(&frame).map(Arc::new)
 }
 
 fn file_name(path: &str) -> String {
@@ -828,7 +851,11 @@ impl BackgroundPlugin {
             asked: None,
             own: OwnPictures::default(),
             own_file: None,
+            missing: Missing::default(),
+            window_open: false,
             finding: None,
+            read: Arc::default(),
+            picks: 0,
             pending: true,
             peeking: false,
             told_hiding: None,
@@ -837,6 +864,12 @@ impl BackgroundPlugin {
             finders: Finders::default(),
             auto_on: false,
         }
+    }
+
+    /// How a file of the list is looked for (tests).
+    pub fn looking_with(mut self, there: Lookup) -> BackgroundPlugin {
+        self.missing = Missing::looked_up_by(there);
+        self
     }
 
     /// The file its list of own pictures is saved in, next to the config: Background's settings are each camera's, the list is one for all.
@@ -906,10 +939,10 @@ impl BackgroundPlugin {
         }
     }
 
-    /// Tells the window that picks a picture what's on the list. Looks at every file, so only when the list or the picture changed.
+    /// Tells the window that picks a picture what's on the list.
     fn show_own(&self, host: &mut dyn Host) {
         let picked = if self.picture_path.is_empty() || self.room.is_some() { self.picture_path.clone() } else { id_of(&self.picture_path) };
-        let mut tiles = self.own.tiles();
+        let mut tiles = self.own.tiles(&self.missing);
         tiles.extend(our_tiles());
         host.set_ui_props("card", &json!({"pictures": tiles, "pictures-own": self.own.len(), "pictures-picked": picked}));
     }
@@ -989,21 +1022,52 @@ impl BackgroundPlugin {
             self.show(host);
             return;
         }
-        self.load_picture(path);
-        if self.picture.is_some() {
+        self.read_picture(host, path, Some(gone));
+    }
+
+    /// Reads path on a thread, which posts PICTURE_READ. The one in use stays until then.
+    fn read_picture(&mut self, host: &mut dyn Host, path: &str, opened: Option<Option<String>>) {
+        self.picks += 1;
+        let (number, path, reader, read, poster) = (self.picks, path.to_string(), self.reader.clone(), self.read.clone(), host.poster());
+        let work = move || {
+            // A decoder that panics on a broken file is one that can't read it
+            let picture = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_with(&reader, &path))).unwrap_or_default();
+            read.lock().unwrap_or_else(|e| e.into_inner()).push(PictureRead { number, path, opened, picture });
+            poster.iter().for_each(|p| p.post(PICTURE_READ, Value::Null));
+        };
+        if let Err(e) = std::thread::Builder::new().name("background-read".into()).spawn(work) {
+            log::warn!("Couldn't start reading the background picture: {e}");
+        }
+    }
+
+    fn on_pictures_read(&mut self, host: &mut dyn Host) {
+        let done = std::mem::take(&mut *self.read.lock().unwrap_or_else(|e| e.into_inner()));
+        let Some(read) = done.into_iter().find(|read| read.number == self.picks) else { return };
+        if let (Some(gone), true) = (read.opened, read.picture.is_some()) {
             match gone {
-                Some(gone) => self.own.found(&gone, path),
-                None => {
-                    self.own.add(path);
-                }
+                Some(gone) => self.own.found(&gone, &read.path),
+                None => _ = self.own.add(&read.path),
             }
             self.save_own();
         }
+        if read.picture.is_some() {
+            self.missing.is_there(&read.path);
+        }
+        (self.picture_path, self.room) = (read.path, None);
+        self.put_picture(read.picture);
         self.picture_loaded(host);
+        self.look_for_own(host);
     }
 
-    fn use_picture(&mut self, host: &mut dyn Host, path: &str) {
-        self.load_picture(path);
+    /// Looks which files of the list are gone while someone sees it. Not at any other time: a drive that is off would be asked for nothing.
+    fn look_for_own(&mut self, host: &dyn Host) {
+        if self.window_open {
+            self.missing.look(&self.own, host.poster(), LOOKED);
+        }
+    }
+
+    fn use_ours(&mut self, host: &mut dyn Host, id: &str) {
+        self.load_picture(id);
         self.picture_loaded(host);
     }
 
@@ -1043,7 +1107,9 @@ impl BackgroundPlugin {
         }
     }
 
+    /// At once, for the settings.
     fn load_picture(&mut self, path: &str) {
+        self.picks += 1;
         self.picture_path = path.to_string();
         self.room = RoomPicture::of(path);
         if let Some(room) = &self.room {
@@ -1054,11 +1120,15 @@ impl BackgroundPlugin {
             self.picture_problem.clear();
             return;
         }
-        let read = if path.is_empty() { None } else { (self.reader)(path).ok().filter(|f| f.width > 0 && f.height > 0) };
-        self.picture = read.and_then(|f| Rgb::from_frame(&f)).map(Arc::new);
+        let picture = if path.is_empty() { None } else { read_with(&self.reader, path) };
+        self.put_picture(picture);
+    }
+
+    fn put_picture(&mut self, picture: Option<Arc<Rgb>>) {
+        self.picture = picture;
         self.thumb = self.picture.as_ref().map(|p| thumb_of(p, THUMB_COLUMNS));
         self.thumb_sent = false;
-        self.picture_problem = if !path.is_empty() && self.picture.is_none() { tr("Can't open that picture") } else { String::new() };
+        self.picture_problem = if !self.picture_path.is_empty() && self.picture.is_none() { tr("Can't open that picture") } else { String::new() };
     }
 }
 
@@ -1116,6 +1186,16 @@ impl Plugin for BackgroundPlugin {
                 self.picture = self.room.as_ref().and_then(|room| room.ready()).or(self.picture.take());
                 if !had {
                     host.refresh_frame_step();
+                }
+            }
+            Event::Posted { owner, token, .. } if owner == NAME && token == PICTURE_READ => self.on_pictures_read(host),
+            Event::Posted { owner, token, data } if owner == NAME && token == LOOKED => {
+                let (changed, again) = self.missing.hear(data);
+                if changed {
+                    self.show_own(host);
+                }
+                if again {
+                    self.look_for_own(host);
                 }
             }
             Event::SharedChanged { key } if key == "chroma_key.keying" => self.settle_auto(host),
@@ -1202,8 +1282,8 @@ impl Plugin for BackgroundPlugin {
             }
             "picture-chosen" => {
                 match path_of(id) {
-                    Some(path) => self.use_picture(host, path),
-                    None if RoomPicture::of(id).is_some() => self.use_picture(host, id),
+                    Some(path) => self.read_picture(host, path, None),
+                    None if RoomPicture::of(id).is_some() => self.use_ours(host, id),
                     None => {}
                 }
             }
@@ -1211,6 +1291,11 @@ impl Plugin for BackgroundPlugin {
                 self.finding = path_of(id).map(String::from);
                 self.choose_picture(host);
             }
+            "pictures-opened" => {
+                self.window_open = true;
+                self.look_for_own(host);
+            }
+            "pictures-closed" => self.window_open = false,
             "picture-removed" => {
                 if path_of(id).is_some_and(|path| self.own.remove(path)) {
                     self.save_own();

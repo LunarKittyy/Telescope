@@ -23,6 +23,8 @@ export component WaitScreenSettings inherits Card {
     callback picture-chosen(string);
     callback picture-sought(string);
     callback picture-removed(string);
+    callback pictures-opened;
+    callback pictures-closed;
     in-out property <string> words;
     in property <bool> takes-words: true;
     callback words-typed(string);
@@ -104,6 +106,7 @@ export component WaitScreenSettings inherits Card {
         pick(id) => { root.picture-chosen(id); }
         find(id) => { root.picture-sought(id); }
         remove(id) => { root.picture-removed(id); }
-        closed => { root.choosing = false; }
+        opened => { root.pictures-opened(); }
+        closed => { root.choosing = false; root.pictures-closed(); }
     }
 }

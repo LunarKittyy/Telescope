@@ -20,7 +20,7 @@ use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep,
 use telescope_core::host::{FileDialog, FileDialogKind, Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::output::{Held, Outputs, Shown, WaitScreen};
-use telescope_core::own_pictures::{full_text, id_of, path_of, OwnPictures};
+use telescope_core::own_pictures::{full_text, id_of, path_of, Lookup, Missing, OwnPictures};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::start::wait::{screen, SCREENS};
 use telescope_core::time::monotonic_ns;
@@ -50,6 +50,7 @@ const TICK: &str = "preview-tick";
 const COVER_MADE: &str = "cover-made";
 /// What a thread posts when it has read a picture for the card.
 const PICTURE_READ: &str = "picture-read";
+const LOOKED: &str = "own-pictures-looked";
 /// What an extra camera's watch posts, with the slot after it.
 const WATCHED_SLOT: &str = "watched:";
 /// The formats the pictures can be loaded from, as the file dialog lists them: the ones Qt reads in the Python app that this can too.
@@ -384,6 +385,23 @@ struct PictureRead {
     pick_error: String,
     height: u32,
     pictures: Result<Vec<(Rgb, f64)>, PictureError>,
+    /// The copy of a picked one.
+    kept: Option<std::io::Result<PathBuf>>,
+}
+
+/// path copied to a fresh wait_screen-<id><ext> next to the config. A new name makes the camera reload even for the same file type.
+fn keep_copy(folder: &Path, copy: &Copier, path: &Path) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(folder)?;
+    let here = path.canonicalize().ok().and_then(|p| p.parent().map(Path::to_path_buf));
+    let starts = path.file_name().is_some_and(|n| n.to_string_lossy().starts_with(KEPT_PREFIX));
+    if starts && here.is_some() && here == folder.canonicalize().ok() {
+        return Ok(path.to_path_buf()); // already one of ours
+    }
+    let extension = path.extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase())).unwrap_or_default();
+    let dest = folder.join(format!("{KEPT_PREFIX}{}{extension}", random_hex()));
+    let part = dest.with_file_name(format!("{}.part", dest.file_name().unwrap_or_default().to_string_lossy()));
+    copy(path, &part).and_then(|()| std::fs::rename(&part, &dest)).inspect_err(|_| _ = std::fs::remove_file(&part))?;
+    Ok(dest)
 }
 
 /// Why a picked image can't be used, as the start of a sentence.
@@ -408,7 +426,7 @@ fn random_hex() -> String {
     format!("{:016x}", hasher.finish())
 }
 
-type Copier = Box<dyn Fn(&Path, &Path) -> std::io::Result<()> + Send>;
+type Copier = Arc<dyn Fn(&Path, &Path) -> std::io::Result<()> + Send + Sync>;
 
 pub struct WaitScreenPlugin {
     outputs: Arc<dyn Outputs>,
@@ -433,6 +451,9 @@ pub struct WaitScreenPlugin {
     image_from: Option<String>,
     /// The pictures opened so far, by the files they came from.
     own: OwnPictures,
+    /// Which of them are gone, looked for once the window that picks one is open.
+    missing: Missing,
+    window_open: bool,
     /// The one of ours in use by its id, None for the logo and name.
     ours: Option<String>,
     /// Someone's line on it.
@@ -482,7 +503,7 @@ impl WaitScreenPlugin {
             outputs,
             covers: Covers::new(loader),
             folder: Box::new(|| telescope_core::config::config_path().parent().map(Path::to_path_buf).unwrap_or_default()),
-            copy: Box::new(|from, to| std::fs::copy(from, to).map(|_| ())),
+            copy: Arc::new(|from: &Path, to: &Path| std::fs::copy(from, to).map(|_| ())),
             screen: None,
             extras: BTreeMap::new(),
             extra_watches: BTreeMap::new(),
@@ -492,6 +513,8 @@ impl WaitScreenPlugin {
             image_path: None,
             image_from: None,
             own: OwnPictures::default(),
+            missing: Missing::default(),
+            window_open: false,
             ours: None,
             words: String::new(),
             opening: None,
@@ -517,9 +540,15 @@ impl WaitScreenPlugin {
         self
     }
 
+    /// How a file of the list is looked for (tests).
+    pub fn looking_with(mut self, there: Lookup) -> WaitScreenPlugin {
+        self.missing = Missing::looked_up_by(there);
+        self
+    }
+
     /// How a file is copied into the folder (tests make it fail).
-    pub fn copying_with(mut self, copy: impl Fn(&Path, &Path) -> std::io::Result<()> + Send + 'static) -> WaitScreenPlugin {
-        self.copy = Box::new(copy);
+    pub fn copying_with(mut self, copy: impl Fn(&Path, &Path) -> std::io::Result<()> + Send + Sync + 'static) -> WaitScreenPlugin {
+        self.copy = Arc::new(copy);
         self
     }
 
@@ -702,19 +731,25 @@ impl WaitScreenPlugin {
     /// Show path (kept as a copy next to the config, so moving the original doesn't lose it), or None for the default screen. A
     /// pick that can't be kept leaves the current image alone and says why.
     pub fn set_image(&mut self, host: &mut dyn Host, path: Option<&str>) -> Result<(), String> {
-        let from = path.map(String::from);
-        let path = match path.filter(|p| !p.is_empty()) {
-            Some(p) => match self.keep_copy(Path::new(p)) {
-                Ok(kept) => Some(kept.to_string_lossy().into_owned()),
-                Err(e) => {
-                    log::error!("Couldn't keep a copy of the wait screen image: {e}");
-                    return Err(os_message(&e));
+        let kept = path.filter(|p| !p.is_empty()).map(|p| (p, keep_copy(&(self.folder)(), &self.copy, Path::new(p))));
+        self.use_kept(host, kept)
+    }
+
+    /// set_image with its copy made already: the previous one goes only now that the new one is in place.
+    fn use_kept(&mut self, host: &mut dyn Host, kept: Option<(&str, std::io::Result<PathBuf>)>) -> Result<(), String> {
+        (self.image_path, self.image_from) = match kept {
+            Some((from, Ok(kept))) => {
+                if kept != Path::new(from) {
+                    self.sweep(&kept);
                 }
-            },
-            None => None,
+                (Some(kept.to_string_lossy().into_owned()), Some(from.to_string()))
+            }
+            Some((_, Err(e))) => {
+                log::error!("Couldn't keep a copy of the wait screen image: {e}");
+                return Err(os_message(&e));
+            }
+            None => (None, None),
         };
-        self.image_from = from.filter(|_| path.is_some());
-        self.image_path = path;
         self.ours = None;
         self.changed(host);
         Ok(())
@@ -750,35 +785,18 @@ impl WaitScreenPlugin {
         host.schedule(TYPING, TYPED);
     }
 
-    /// path copied to a fresh wait_screen-<id><ext> next to the config; the previous copy goes only once the new one is in place,
-    /// and a new name makes the camera reload even for the same file type.
-    fn keep_copy(&self, path: &Path) -> std::io::Result<PathBuf> {
-        let folder = (self.folder)();
-        std::fs::create_dir_all(&folder)?;
-        let here = path.canonicalize().ok().and_then(|p| p.parent().map(Path::to_path_buf));
-        let starts = path.file_name().is_some_and(|n| n.to_string_lossy().starts_with(KEPT_PREFIX));
-        if starts && here.is_some() && here == folder.canonicalize().ok() {
-            return Ok(path.to_path_buf()); // already one of ours
-        }
-        let extension = path.extension().map(|e| format!(".{}", e.to_string_lossy().to_lowercase())).unwrap_or_default();
-        let dest = folder.join(format!("{KEPT_PREFIX}{}{extension}", random_hex()));
-        let part = dest.with_file_name(format!("{}.part", dest.file_name().unwrap_or_default().to_string_lossy()));
-        let copied = (self.copy)(path, &part).and_then(|()| std::fs::rename(&part, &dest));
-        if let Err(e) = copied {
-            let _ = std::fs::remove_file(&part);
-            return Err(e);
-        }
-        // Copies from before: the one it replaces, and wait_screen.<ext> from older versions
-        for old in std::fs::read_dir(&folder)?.flatten() {
+    /// Copies from before: the one `kept` replaces, and wait_screen.<ext> from older versions.
+    fn sweep(&self, kept: &Path) {
+        let Some(files) = kept.parent().and_then(|folder| std::fs::read_dir(folder).ok()) else { return };
+        for old in files.flatten() {
             let name = old.file_name().to_string_lossy().into_owned();
             let ours = name.starts_with(KEPT_PREFIX) || name.starts_with("wait_screen.");
             // One from before the list may be a tile of its own
             let listed = self.own.paths().iter().any(|p| Path::new(p).file_name() == Some(old.file_name().as_os_str()));
-            if ours && !listed && old.path() != dest {
+            if ours && !listed && old.path() != kept {
                 let _ = std::fs::remove_file(old.path());
             }
         }
-        Ok(dest)
     }
 
     fn set_mirror(&mut self, host: &mut dyn Host, on: bool) {
@@ -846,6 +864,7 @@ impl WaitScreenPlugin {
         let (number, pick_error) = (if picked { self.picks } else { self.looks }, pick_error.to_string());
         let (read, poster) = (self.read.clone(), host.poster());
         let threaded = poster.is_some();
+        let (folder, copy) = ((self.folder)(), self.copy.clone());
         let work = move || {
             // A decoder that panics on a broken file is one that can't read it
             let pictures = std::panic::catch_unwind(|| wait_screen::try_image_frames(&path, PREVIEW_W, height))
@@ -853,7 +872,8 @@ impl WaitScreenPlugin {
             if let Err(e) = &pictures {
                 log::warn!("Wait screen image {path:?} didn't load: {e}");
             }
-            let done = PictureRead { picked: picked.then_some(path), number, pick_error, height, pictures };
+            let kept = (picked && pictures.is_ok()).then(|| keep_copy(&folder, &copy, Path::new(&path)));
+            let done = PictureRead { picked: picked.then_some(path), number, pick_error, height, pictures, kept };
             read.lock().unwrap_or_else(|e| e.into_inner()).push(done);
             if let Some(poster) = poster {
                 poster.post(PICTURE_READ, Value::Null);
@@ -873,12 +893,18 @@ impl WaitScreenPlugin {
         for read in done {
             let latest = if read.picked.is_some() { self.picks } else { self.looks };
             if self.shut || read.number != latest {
+                // Another was picked meanwhile. A picture that is one of the kept copies has no copy of its own
+                if let (Some(from), Some(Ok(kept))) = (&read.picked, &read.kept) {
+                    if kept != Path::new(from) {
+                        let _ = std::fs::remove_file(kept);
+                    }
+                }
                 continue;
             }
             match (read.picked, read.pictures) {
                 (None, Ok(pictures)) => self.put_pictures(host, pictures, read.height, &read.pick_error, false),
                 (None, Err(_)) => self.put_pictures(host, wait_screen::load_frames(&Shown::default(), PREVIEW_W, read.height), read.height, &read.pick_error, true),
-                (Some(path), Ok(pictures)) => match self.set_image(host, Some(&path)) {
+                (Some(path), Ok(pictures)) => match self.use_kept(host, read.kept.map(|kept| (path.as_str(), kept))) {
                     Ok(()) => {
                         self.opened(host, &path);
                         self.looks += 1;
@@ -923,6 +949,7 @@ impl WaitScreenPlugin {
     fn opened(&mut self, host: &mut dyn Host, path: &str) {
         match self.opening.take() {
             Some((opened, gone)) if opened == path => {
+                self.missing.is_there(path);
                 match gone {
                     Some(gone) => self.own.found(&gone, path),
                     None => {
@@ -934,6 +961,14 @@ impl WaitScreenPlugin {
             _ => {}
         }
         self.show_own(host);
+        self.look_for_own(host);
+    }
+
+    /// Looks which files of the list are gone while someone sees it. Not at any other time: a drive that is off would be asked for nothing.
+    fn look_for_own(&mut self, host: &dyn Host) {
+        if self.window_open {
+            self.missing.look(&self.own, host.poster(), LOOKED);
+        }
     }
 
     /// The tile of what is in use, which may be one that was taken off the list.
@@ -944,7 +979,7 @@ impl WaitScreenPlugin {
 
     /// Tells the window that picks a picture what's on the list.
     fn show_own(&self, host: &mut dyn Host) {
-        let mut tiles = self.own.tiles();
+        let mut tiles = self.own.tiles(&self.missing);
         for tile in &mut tiles {
             // The copy of a picture from before the list has a name of ours
             if tile["name"].as_str().is_some_and(|n| n.starts_with(KEPT_PREFIX)) {
@@ -1086,6 +1121,15 @@ impl Plugin for WaitScreenPlugin {
                 named.iter().for_each(|id| host.set_hiding(NAME, Some(id), true));
             }
             Event::Posted { owner, token, .. } if owner == NAME && token == PICTURE_READ => self.on_pictures_read(host),
+            Event::Posted { owner, token, data } if owner == NAME && token == LOOKED => {
+                let (changed, again) = self.missing.hear(data);
+                if changed {
+                    self.show_own(host);
+                }
+                if again {
+                    self.look_for_own(host);
+                }
+            }
             Event::TimerFired { owner, token } if owner == NAME && token == TICK => self.tick(host),
             Event::TimerFired { owner, token } if owner == NAME && token == TYPED => {
                 self.changed(host);
@@ -1154,6 +1198,11 @@ impl Plugin for WaitScreenPlugin {
                 self.finding = path_of(id).map(String::from);
                 self.choose(host);
             }
+            "pictures-opened" => {
+                self.window_open = true;
+                self.look_for_own(host);
+            }
+            "pictures-closed" => self.window_open = false,
             "picture-removed" => self.remove_tile(host, id),
             "words-typed" => self.type_words(host, id),
             "default-clicked" => self.pick(host, None),

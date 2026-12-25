@@ -75,10 +75,29 @@ impl Rig {
 
     fn event(&mut self, e: Event) {
         self.plugin.on_event(&mut self.host, &e);
+        self.settle();
+    }
+
+    /// Waits for the files being read and looked for, and hands the plugin what their threads post. A room being drawn is left for hears().
+    fn settle(&mut self) {
+        loop {
+            // The thread keeps its share of the list until it has posted
+            let busy = Arc::strong_count(&self.plugin.read) > 1 || self.plugin.missing.is_looking();
+            let (files, others): (Vec<_>, Vec<_>) = self.host.take_posted().into_iter().partition(|(token, _)| [PICTURE_READ, LOOKED].contains(&token.as_str()));
+            self.host.posted.lock().unwrap().extend(others);
+            if !busy && files.is_empty() {
+                return;
+            }
+            for (token, data) in files {
+                self.plugin.on_event(&mut self.host, &Event::Posted { owner: NAME.into(), token, data });
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
     }
 
     fn ui(&mut self, callback: &str, args: Vec<Value>) {
         self.plugin.on_ui(&mut self.host, &UiEvent { ui: "card".into(), callback: callback.into(), args });
+        self.settle();
     }
 
     fn set_mode(&mut self, mode: &str) {
@@ -345,6 +364,53 @@ fn a_full_list_says_so_and_keeps_every_picture() {
     assert_eq!(rig.shown("picture-problem"), json!(""));
     rig.open("/new/beach.png");
     assert_eq!(rig.tiles()[0], "/new/beach.png");
+}
+
+/// A drive that is off: it answers once `off` ends.
+fn off_drive(off: &Arc<std::sync::atomic::AtomicBool>) -> impl Fn() + Send + Sync + 'static {
+    let off = off.clone();
+    move || while off.load(std::sync::atomic::Ordering::SeqCst) {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn a_drive_that_is_off_never_holds_up_the_window() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let off = Arc::new(AtomicBool::new(true));
+    let (waits, reads, read) = (off_drive(&off), off_drive(&off), reader_of([1, 2, 3]));
+    let looked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let looks = looked.clone();
+    let file = telescope_core::testing::scratch_dir("background-pictures-off").join("list.json");
+    std::fs::write(&file, json!((0..15).map(|i| format!("/{i}/beach.png")).collect::<Vec<_>>()).to_string()).unwrap();
+    let reader: PictureReader = Arc::new(move |path| {
+        reads();
+        read(path)
+    });
+    let there: Lookup = Arc::new(move |path| {
+        looks.fetch_add(1, Ordering::SeqCst);
+        waits();
+        !path.starts_with("/3")
+    });
+    let mut plugin = BackgroundPlugin::with_reader(reader).remembering_in(&file).looking_with(there);
+    let mut host = FakeHost::new();
+    let began = std::time::Instant::now();
+    plugin.setup(&mut host);
+    plugin.on_plugins_ready(&mut host);
+    assert_eq!(looked.load(Ordering::SeqCst), 0, "nothing is looked for before the window opens");
+    let mut ui = |callback: &str, args| plugin.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: callback.into(), args });
+    ui("pictures-opened", vec![]);
+    ui("picture-chosen", vec![json!("file:/2/beach.png")]);
+    ui("picture-removed", vec![json!("file:/5/beach.png")]);
+    ui("pictures-closed", vec![]);
+    ui("pictures-opened", vec![]);
+    assert!(began.elapsed() < std::time::Duration::from_secs(1), "{:?}", began.elapsed());
+    off.store(false, Ordering::SeqCst);
+    let mut rig = Rig { plugin, host, ctx: Ctx(None, Default::default()) };
+    rig.settle();
+    let missing: Vec<Value> = rig.shown("pictures").as_array().unwrap().iter().filter(|t| t["missing"] == true).map(|t| t["id"].clone()).collect();
+    assert_eq!((missing, rig.tiles().len()), (vec![json!("file:/3/beach.png")], 14));
+    assert_eq!(rig.shown("pictures-picked"), json!("file:/2/beach.png"));
 }
 
 #[test]

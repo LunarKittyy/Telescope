@@ -29,6 +29,8 @@ export global PictureArt {
     // counts up: a picture is drawn on the side and the one before stays until then.
     pure callback tile(id: string, w: float, h: float, round: float, step: int, words: string, arrived: int) -> image;
     in property <int> arrived;
+    // A picture window opens: what couldn't be drawn is tried again
+    callback opens;
 }
 
 // The cross in a tile's corner
@@ -189,7 +191,7 @@ export component PictureTiles inherits Rectangle {
             Rectangle {
                 border-radius: Theme.r-ctl;
                 // Until its picture is drawn
-                property <image> art: PictureArt.tile(tile.missing ? "" : tile.id, self.width / 1px, self.height / 1px, Theme.r-ctl / 1px, step, root.words, PictureArt.arrived);
+                property <image> art: PictureArt.tile(tile.missing ? "" : tile.id, self.width / 1px, self.height / 1px, Theme.r-ctl / 1px, step, tile.own ? "" : root.words, PictureArt.arrived);
                 background: tile.missing || art.width == 0 ? Theme.trough : transparent;
                 if !tile.missing: Image {
                     width: parent.width;
@@ -268,10 +270,11 @@ export component PictureWindow inherits Rectangle {
     callback find(string);
     callback remove(string);
     callback worded(string);
+    callback opened;
     callback closed;
     width: 0px;
     height: 0px;
-    changed open => { if (open) { popup.show(); } }
+    changed open => { if (open) { PictureArt.opens(); root.opened(); popup.show(); } }
     popup := PopupWindow {
         x: -root.absolute-position.x;
         y: -root.absolute-position.y;
