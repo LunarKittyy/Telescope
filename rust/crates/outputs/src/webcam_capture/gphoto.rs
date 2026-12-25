@@ -560,7 +560,7 @@ mod tests {
 
     /// Quick to start again, and never cuts a goodbye off: the grace time has a test of its own.
     fn quick() -> Timing {
-        Timing { restart: Duration::from_millis(20), restart_max: Duration::from_millis(100), give_up_runs: 3, silent: Duration::from_secs(10), grace: Duration::from_secs(60) }
+        Timing { restart: Duration::from_millis(20), restart_max: Duration::from_millis(100), give_up_runs: 3, silent: Duration::from_secs(10), grace: Duration::from_secs(60), ..Timing::default() }
     }
 
     fn alive(pid: &str) -> bool {

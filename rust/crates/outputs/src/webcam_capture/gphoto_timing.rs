@@ -21,10 +21,19 @@ pub struct Timing {
     pub silent: Duration,
     /// How long gphoto2 gets to turn live view off after an interrupt before it is killed.
     pub grace: Duration,
+    /// How long the camera's settings are left before they are read again. This is how a change the camera made on its own reaches the
+    /// cards: a turn of the zoom ring (which changes the aperture and the apertures on offer), the mode dial, the camera's own buttons.
+    /// Those are expected input, not an accident of polling. A read after each of the card's own requests (below) covers those, and
+    /// camera events (gp_camera_wait_for_event) are not used instead because the D5100's live view isn't known to send them, a changed
+    /// list isn't in them and a camera that does send them still needs this read as the fallback.
+    pub refresh: Duration,
+    /// How long the card's aperture (or another setting that needs live view started again) has to stay unchanged before live view is
+    /// cycled, so several clicks cost one restart.
+    pub cycle: Duration,
 }
 
 impl Default for Timing {
     fn default() -> Timing {
-        Timing { restart: Duration::from_millis(200), restart_max: Duration::from_secs(4), give_up_runs: 5, silent: Duration::from_secs(15), grace: Duration::from_secs(3) }
+        Timing { restart: Duration::from_millis(200), restart_max: Duration::from_secs(4), give_up_runs: 5, silent: Duration::from_secs(15), grace: Duration::from_secs(3), refresh: Duration::from_millis(1500), cycle: Duration::from_millis(800) }
     }
 }
