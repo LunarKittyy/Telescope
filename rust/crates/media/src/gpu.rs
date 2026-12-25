@@ -2779,6 +2779,19 @@ mod tests {
     const COUNTS: &str = "fn effect(uv: vec2<f32>) -> vec4<f32> { if has_previous() { return vec4<f32>(previous(uv).r + 0.2, 0.0, 0.0, 1.0); } return vec4<f32>(0.2, 0.0, 0.0, 1.0); }";
 
     #[test]
+    fn a_picture_with_alpha_under_one_is_read_back_opaque() {
+        let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
+        let frame = Frame::new(32, 16, PixelFormat::Rgba, [200, 100, 50, 7].repeat(32 * 16));
+        let opaque = |rgba: &[u8]| rgba.len() == 16 * 8 * 4 && rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 255 && p[0].abs_diff(200) <= 1);
+        assert!(opaque(&gpu.rgba(&frame, 16, 8).unwrap()));
+        let mut held = gpu.lift(&frame).unwrap();
+        let colours = gpu.ensure_rgba(&mut held);
+        gpu.send(&mut held).unwrap();
+        assert!(opaque(&gpu.rgba_held(&Shown::Rgba(colours), (32, 16), 16, 8).unwrap()));
+        gpu.put_down(held);
+    }
+
+    #[test]
     fn rgba_picture_matches_landed_rgba() {
         let Some(gpu) = Gpu::shared() else { return eprintln!("no graphics card; skipped") };
         let frame = yuv_frame(160, 90, |x, y| 40 + ((x * 3 + y * 5) % 180) as u8, 96, 164);
