@@ -487,6 +487,31 @@ fn the_button_that_sends_a_camera_on_is_lit_while_it_does() {
     assert_eq!(lit(), [false, true]);
 }
 
+#[test]
+fn a_camera_is_sent_on_under_its_name_and_a_new_one_reaches_that() {
+    use telescope_outputs::spout_send::{Backend, Sender, SpoutSendPlugin, NAME};
+    struct Nobody;
+    impl Backend for Nobody {
+        fn open(&self, _name: &str, _width: u32, _height: u32) -> Result<Box<dyn Sender>, String> {
+            Err("nobody reads it".into())
+        }
+    }
+    let r = with_five("cams-send-name");
+    r.w.state.borrow_mut().register(Box::new(SpoutSendPlugin::new(Some(std::sync::Arc::new(Nobody))))).unwrap();
+    r.cameras.extras.store(3, Ordering::SeqCst);
+    call(&r, "camera-send", &[SValue::Number(4.0)]);
+    start_all(&r, 5);
+    let sent = |r: &Rig| {
+        r.w.state.borrow_mut().deliver_to(NAME, &telescope_core::event::Event::TimerFired { owner: NAME.into(), token: "status".into() });
+        r.w.state.borrow().plugin_config(NAME).unwrap()["streams"]["p5"]["name"].clone()
+    };
+    assert_eq!(sent(&r), "p5");
+    r.link.rename("p5", "Stage left");
+    r.pump();
+    r.w.process();
+    assert_eq!(sent(&r), "Stage left");
+}
+
 /// Offers to send cameras on.
 struct Sender;
 

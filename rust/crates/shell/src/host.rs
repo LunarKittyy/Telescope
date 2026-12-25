@@ -252,6 +252,12 @@ impl HostStreams for Ctx<'_> {
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.state.streams.background.clone()
     }
+    fn camera_name(&self, source_id: &str) -> Option<String> {
+        self.state.source_names.get(source_id).cloned()
+    }
+    fn carries_picture(&self, source_id: &str) -> bool {
+        self.state.picture.on && self.state.streams.cameras.iter().any(|c| c.slot == 0 && c.source_id == source_id)
+    }
     fn running_cameras(&self) -> Vec<telescope_core::host::RunningCamera> {
         self.state.streams.running.clone()
     }

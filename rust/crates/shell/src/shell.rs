@@ -632,6 +632,8 @@ pub struct State {
     pub picture: telescope_core::joined::PictureNow,
     /// The sources whose stream each plugin sends on (HostUi::sends_streams).
     pub sends: BTreeMap<String, Vec<String>>,
+    /// What every source is called, for Host::camera_name, kept by the window while a plugin sends streams on.
+    pub source_names: BTreeMap<String, String>,
     /// What Host::cameras answers, kept by the window (cameras.rs).
     pub cameras: Vec<telescope_core::joined::CameraInfo>,
     /// Host::set_shortcut_menu: the plugin behind the controls' right-click menu, and the shortcuts it lists.
@@ -753,6 +755,7 @@ impl State {
             preview_composited: Default::default(),
             picture: Default::default(),
             sends: Default::default(),
+            source_names: BTreeMap::new(),
             cameras: Vec::new(),
             preview_own_told: true,
             idle: Arc::default(),
@@ -4203,6 +4206,19 @@ mod tests {
         assert_eq!(s.call(0, |_, host| host.make_main("b")), Some(false));
     }
 
+
+    #[test]
+    fn the_joined_picture_goes_out_on_the_stream_of_the_first_virtual_camera() {
+        use telescope_core::host::HostStreams;
+        let mut s = state();
+        s.register(Box::new(Hears("sender".into(), Arc::default()))).unwrap();
+        let camera = |id: &str, slot| CameraUse { source_id: id.into(), slot, label: String::new(), size: None };
+        s.streams.cameras = vec![camera("a", 0), camera("b", 4)];
+        let carry = |s: &mut State| s.call(0, |_, host| (host.carries_picture("a"), host.carries_picture("b")));
+        assert_eq!(carry(&mut s), Some((false, false)));
+        s.picture.on = true;
+        assert_eq!(carry(&mut s), Some((true, false)));
+    }
 
     #[test]
     fn stream_output_plugins_reach_the_streams_camera_and_worker() {

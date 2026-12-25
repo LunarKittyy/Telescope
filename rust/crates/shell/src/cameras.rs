@@ -675,6 +675,14 @@ impl Window {
         self.with_flow(|flow, host| flow.settle(host, &gone, &start));
     }
 
+    /// Keeps what Host::camera_name answers, for the plugin that sends streams on under their names.
+    pub(crate) fn keep_source_names(&self) {
+        if self.sender_plugin().is_some() {
+            let names = self.source_choices().into_iter().collect();
+            self.state.borrow_mut().source_names = names;
+        }
+    }
+
     /// Keeps what Host::cameras answers. True when the picture's plugin has to hear that it's another list.
     pub(crate) fn tell_cameras(&self) -> bool {
         if self.picture_plugin().is_none() {

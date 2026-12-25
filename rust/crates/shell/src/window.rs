@@ -1379,6 +1379,7 @@ impl Window {
         if self.sync_camera() {
             self.process(); // the Preview's redraw is an effect still to carry out
         }
+        self.keep_source_names();
         if self.tell_cameras() {
             return self.process(); // the picture's plugin hears of it
         }

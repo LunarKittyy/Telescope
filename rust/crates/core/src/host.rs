@@ -618,6 +618,14 @@ pub trait HostStreams {
     fn running_cameras(&self) -> Vec<RunningCamera> {
         Vec::new()
     }
+    /// What a source is called now, streaming or not. None for one that isn't there.
+    fn camera_name(&self, _source_id: &str) -> Option<String> {
+        None
+    }
+    /// Whether the joined picture goes out on this source's stream in place of its own.
+    fn carries_picture(&self, _source_id: &str) -> bool {
+        false
+    }
     /// Whether this source's stream runs small unless a person picked a size: it started as the fifth camera or later, with no virtual camera of
     /// its own. True from Plugin::on_stream_start_began on, for as long as it streams.
     fn streams_small(&self, _source_id: &str) -> bool {

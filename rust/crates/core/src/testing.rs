@@ -196,6 +196,9 @@ pub struct FakeHost {
     pub camera_off: bool,
     /// What background_streams() lists.
     pub background: Vec<BackgroundStream>,
+    /// What camera_name() knows, and the stream carries_picture() is true for.
+    pub names: HashMap<String, String>,
+    pub carrier: Option<String>,
     /// What running_cameras() lists; the focused one alone when this is left empty.
     pub running: Vec<crate::host::RunningCamera>,
     /// Whether pick_on_preview() says there is a preview to pick on.
@@ -474,6 +477,12 @@ impl HostStreams for FakeHost {
     }
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.background.clone()
+    }
+    fn camera_name(&self, source_id: &str) -> Option<String> {
+        self.names.get(source_id).cloned()
+    }
+    fn carries_picture(&self, source_id: &str) -> bool {
+        self.carrier.as_deref() == Some(source_id)
     }
     fn running_cameras(&self) -> Vec<crate::host::RunningCamera> {
         if self.running.is_empty() {
