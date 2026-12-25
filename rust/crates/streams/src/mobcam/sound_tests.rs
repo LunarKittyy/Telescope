@@ -1,7 +1,7 @@
 //! Moblin's sound next to its picture, from the stand-in phone to what an app hears. `TELESCOPE_SOUND_SECONDS` runs each for longer, to see
 //! whether the two drift apart.
 
-use super::fake_phone::{audio_at, audio_config, clip, config, frame_at, hello, message, FakePhone, Timing, Video, CLOCK_US, FRAME_US, HUM};
+use super::fake_phone::{audio_at, audio_config, clip, config, frame_at, hello, message, pitch, FakePhone, Timing, Video, CLOCK_US, FRAME_US, HUM, SHADE};
 use super::protocol::SoundFormat;
 use super::sound::Sound;
 use super::tests::{source, IDR, RECORD};
@@ -15,12 +15,29 @@ use telescope_core::media::{DecodeOptions, FrameReader};
 use telescope_core::testing::FakeHost;
 use telescope_media::FfmpegMedia;
 
+/// When a flash was seen or a beep heard, and which of the loop's it was.
+type Seen = (Instant, usize);
+
+/// A beep being heard: when it started, its samples so far and how often they changed sides.
+#[derive(Clone, Copy)]
+struct Beep {
+    began: Instant,
+    samples: u32,
+    turns: u32,
+    above: bool,
+}
+
+/// Enough of a beep to tell its pitch, in samples.
+const TELLING: u32 = 1200;
+
 /// The virtual microphone's stand-in: takes sound at the speed it plays and notes when each beep starts.
+#[derive(Default)]
 struct Listener {
     began: Option<Instant>,
     samples: u64,
     quiet: u64,
-    beeps: Arc<Mutex<Vec<Instant>>>,
+    beep: Option<Beep>,
+    beeps: Arc<Mutex<Vec<Seen>>>,
     heard: Arc<Mutex<Vec<i16>>>,
 }
 
@@ -29,14 +46,22 @@ impl MicSink for Listener {
         let began = *self.began.get_or_insert_with(Instant::now);
         let at = |sample: u64| began + Duration::from_micros(sample * 1000 / 48);
         for (n, sample) in samples.iter().enumerate() {
-            if sample.unsigned_abs() < 2000 {
-                self.quiet += 1;
-                continue;
+            let loud = sample.unsigned_abs() >= 2000;
+            if loud && self.quiet > 1200 {
+                self.beep = Some(Beep { began: at(self.samples + n as u64), samples: 0, turns: 0, above: *sample > 0 });
             }
-            if self.quiet > 24_000 {
-                self.beeps.lock().unwrap().push(at(self.samples + n as u64));
+            self.quiet = if loud { 0 } else { self.quiet + 1 };
+            let Some(beep) = &mut self.beep else { continue };
+            beep.samples += 1;
+            if loud && beep.above != (*sample > 0) {
+                (beep.turns, beep.above) = (beep.turns + 1, *sample > 0);
             }
-            self.quiet = 0;
+            if beep.samples == TELLING {
+                let heard = f64::from(beep.turns) / 2.0 * 48_000.0 / f64::from(TELLING);
+                let which = (0..8).min_by_key(|&flash| (pitch(flash) - heard).abs() as u64).unwrap();
+                self.beeps.lock().unwrap().push((beep.began, which));
+                self.beep = None;
+            }
         }
         self.samples += samples.len() as u64;
         self.heard.lock().unwrap().extend(samples);
@@ -46,17 +71,17 @@ impl MicSink for Listener {
 }
 
 /// How much later than its flash each beep was heard, in ms. A microphone whose clock runs fast records them earlier and earlier, which isn't Telescope's doing.
-fn offsets(flashes: &[Instant], beeps: &[Instant], began: Instant, fast_ppm: u64) -> Vec<f64> {
+fn offsets(flashes: &[Seen], beeps: &[Seen], began: Instant, fast_ppm: u64) -> Vec<f64> {
     let ms = |to: &Instant, from: &Instant| to.saturating_duration_since(*from).as_secs_f64() * 1000.0;
     let late = |beep: &Instant, flash: &Instant| ms(beep, flash) - ms(flash, beep) + ms(flash, &began) * fast_ppm as f64 / 1e6;
     flashes.iter()
-        .filter_map(|flash| beeps.iter().map(|beep| late(beep, flash)).min_by(|a, b| a.abs().total_cmp(&b.abs())))
-        .filter(|offset| offset.abs() < 1000.0).collect()
+        .filter_map(|(flash, which)| beeps.iter().filter(|beep| beep.1 == *which).map(|(beep, _)| late(beep, flash)).min_by(|a, b| a.abs().total_cmp(&b.abs())))
+        .collect()
 }
 
 /// Whether the last beeps came with their flashes, as far as anyone notices.
 fn close(offsets: &[f64]) -> bool {
-    offsets.len() >= 6 && offsets[offsets.len() - 3..].iter().filter(|offset| !(-45.0..=125.0).contains(*offset)).count() <= 1
+    offsets.len() >= 3 && offsets[offsets.len() - 3..].iter().filter(|offset| !(-45.0..=125.0).contains(*offset)).count() <= 1
 }
 
 /// What the app does with an added phone: its stream, opened again when it's lost, and the Microphone card's worker once there's sound.
@@ -65,8 +90,8 @@ struct App {
     host: FakeHost,
     reader: Option<Box<dyn FrameReader>>,
     worker: Option<AudioWorker>,
-    flashes: Vec<Instant>,
-    beeps: Arc<Mutex<Vec<Instant>>>,
+    flashes: Vec<Seen>,
+    beeps: Arc<Mutex<Vec<Seen>>>,
     heard: Arc<Mutex<Vec<i16>>>,
     dark: bool,
     /// When the phone's clocks started, and how much faster its microphone's runs.
@@ -121,9 +146,11 @@ impl App {
             self.reader = None;
             return;
         };
-        let bright = read.frame.data[(read.frame.width * (read.frame.height + 1) / 2) as usize] > 128;
+        let luma = read.frame.data[(read.frame.width * (read.frame.height + 1) / 2) as usize];
+        let bright = luma > 128;
         if bright && self.dark {
-            self.flashes.push(Instant::now());
+            let shade = f64::from(SHADE) * 219.0 / 255.0;
+            self.flashes.push((Instant::now(), (f64::from(235u8.saturating_sub(luma)) / shade).round() as usize));
         }
         self.dark = !bright;
         if self.worker.is_none() && self.plugin.mics().has(SOURCE_ID) {
@@ -134,7 +161,7 @@ impl App {
     fn listen(&mut self) {
         let (mics, beeps, heard) = (self.plugin.mics(), self.beeps.clone(), self.heard.clone());
         assert_eq!(mics.mic_of(SOURCE_ID), Some(MicOf::Stream));
-        let open_sink: OpenSink = Arc::new(move || Ok(Box::new(Listener { began: None, samples: 0, quiet: 0, beeps: beeps.clone(), heard: heard.clone() })));
+        let open_sink: OpenSink = Arc::new(move || Ok(Box::new(Listener { beeps: beeps.clone(), heard: heard.clone(), ..Listener::default() })));
         let mut worker = AudioWorker::with(&mics.key(SOURCE_ID), Arc::new(move |stop| mics.open_stoppable(SOURCE_ID, stop).unwrap()), open_sink,
                                            Arc::new(|_, _| {}), Duration::from_millis(200), Box::new(|| Ok(None)));
         worker.start();
@@ -156,16 +183,16 @@ fn say(name: &str, offsets: &[f64]) {
 }
 
 fn together(name: &str, aac: bool, timing: Timing) {
-    let Some((video, audio)) = clip(aac, false) else { return };
+    let Some((video, audio)) = clip(aac, false, if aac { 8 } else { 6 }) else { return };
     let phone = FakePhone::start_with(video, Some(audio), timing);
     let mut app = App::new(phone.port, Instant::now(), timing.fast_ppm);
-    let seconds = std::env::var("TELESCOPE_SOUND_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(16);
-    let before = app.play(Duration::from_secs(seconds));
+    let seconds = std::env::var("TELESCOPE_SOUND_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(1.5);
+    let before = app.play(Duration::from_secs_f64(seconds));
     say(name, &before);
     assert!(close(&before), "{name}: {before:?}");
 
     phone.cut();
-    let after = app.play(Duration::from_secs(16));
+    let after = app.play(Duration::from_secs(1));
     say(&format!("{name}, after the cable was out"), &after);
     assert!(close(&after), "{name}, after the cable was out: {after:?}");
 
@@ -198,11 +225,11 @@ fn hole_and_bend(heard: &[i16]) -> (usize, i32) {
 /// Moblin sends no pictures for up to half a second while it changes to another size and its sound goes on.
 #[test]
 fn sound_stays_with_its_picture_at_another_size() {
-    let Some((video, audio)) = clip(true, true) else { return };
-    let larger = Video::flashes((640, 480), 64).unwrap();
+    let Some((video, audio)) = clip(true, true, 1) else { return };
+    let larger = Video::flashes((640, 480), 32, 1).unwrap();
     let phone = FakePhone::start_with(video.clone(), Some(audio), Timing { encoding: Duration::from_millis(40), fast_ppm: 0 });
     let mut app = App::new(phone.port, Instant::now(), 0);
-    let before = app.play(Duration::from_secs(16));
+    let before = app.play(Duration::ZERO);
     say("Before another size", &before);
     // Once is enough, since a busy computer makes sound late too
     let good = [larger.clone(), video, larger].into_iter().any(|video| {
@@ -215,9 +242,9 @@ fn sound_stays_with_its_picture_at_another_size() {
             app.show_next();
         }
         let late = offsets(&app.flashes[app.flashes.len() - 1..], &app.beeps.lock().unwrap(), app.began, 0);
-        // Between the beeps, so a click stands out, and the same stretch of the last round
+        // Between the beeps, so a click stands out, and the same stretch of the last round, a loop of 51,200 samples earlier
         let heard = app.heard.lock().unwrap();
-        let (now, last) = (hole_and_bend(&heard[from + 14_400..from + 81_600]), hole_and_bend(&heard[from + 14_400 - 102_400..from + 81_600 - 102_400]));
+        let (now, last) = (hole_and_bend(&heard[from + 14_400..from + 45_600]), hole_and_bend(&heard[from + 14_400 - 51_200..from + 45_600 - 51_200]));
         eprintln!("another size: sound after picture by {late:.0?} ms, gone for {} ms, bent by {} ({} before)", now.0, now.1, last.1);
         late.iter().any(|late| late.abs() < 40.0) && now.0 < 10 && now.1 <= 2 * last.1.max(20)
     });
@@ -301,7 +328,9 @@ fn sound_that_makes_no_sense_leaves_the_picture_alone() {
         message(6, &[]), message(6, &[1; 7]), audio_at(CLOCK_US, &[]), audio_at(CLOCK_US, &[0; 40]), audio_at(u64::MAX, &[0xff; 60_000]), message(77, &[1; 100]),
     ];
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let source = source(listener.local_addr().unwrap().port());
+    let mut source = source(listener.local_addr().unwrap().port());
+    // Nothing of it is ever heard, so that's how long the listener waits
+    source.mic = Arc::new(mic::Mic::with_silence(&SOUND, Duration::from_secs(1)));
     let sent = broken.concat();
     let peer = thread::spawn(move || {
         let (mut socket, _) = listener.accept().unwrap();

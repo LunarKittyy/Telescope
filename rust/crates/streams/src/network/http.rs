@@ -19,7 +19,7 @@ const SNAPSHOT_FAILS: u32 = 3;
 /// Parts in a row that aren't JPEG before the stream counts as not MJPEG at all.
 const MAX_NOT_JPEG: u32 = 20;
 /// The most one picture may take to arrive.
-const PICTURE_TIME: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 20 });
+const PICTURE_TIME: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 20 });
 /// The most looked at to tell what an answer is: a few packets of MPEG-TS, or the top of a web page.
 const HEAD: usize = 1024;
 

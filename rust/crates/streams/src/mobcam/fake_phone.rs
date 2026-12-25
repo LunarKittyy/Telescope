@@ -25,9 +25,10 @@ impl Video {
         Some(Self::of(width, height, &telescope_media::test_h264_moving(30, width.into(), height.into(), 10, "high")?))
     }
 
-    /// White for the first 100 ms of every `frames` frames and black otherwise.
-    pub(super) fn flashes(size: (u16, u16), frames: usize) -> Option<Self> {
-        let greys: Vec<u8> = (0..frames).map(|n| if n < 3 { 255 } else { 0 }).collect();
+    /// `flashes` of them evenly over `frames` frames, each two or three frames long and a shade darker than the last, and black otherwise.
+    pub(super) fn flashes(size: (u16, u16), frames: usize, flashes: usize) -> Option<Self> {
+        let apart = frames / flashes;
+        let greys: Vec<u8> = (0..frames).map(|n| if n % apart < (apart / 2).min(3) { 255 - SHADE * (n / apart) as u8 } else { 0 }).collect();
         Some(Self::of(size.0, size.1, &telescope_media::test_h264(&greys, size.0.into(), size.1.into(), 10, false)?))
     }
 
@@ -102,23 +103,34 @@ pub(super) struct Audio {
     samples: u64,
 }
 
+/// How much darker each flash is than the one before it.
+pub(super) const SHADE: u8 = 16;
+
+/// The pitch of the beep that goes with a flash, in Hz.
+pub(super) fn pitch(flash: usize) -> f64 {
+    800.0 + 400.0 * flash as f64
+}
+
 /// How loud the hum is, from 0 to 1.
 pub(super) const HUM: f64 = 0.03;
 
-/// Flashes that beep, in loops that hold a whole number of pictures and of packets, over a steady hum or a little noise. None where this build's FFmpeg can't make them.
-pub(super) fn clip(aac: bool, hum: bool) -> Option<(Video, Audio)> {
-    let (samples, frames) = if aac { (1024, 64) } else { (960, 60) };
-    let count = 100;
+/// Flashes that beep, in loops of about a second that hold a whole number of pictures and of packets, over a steady hum or a little noise. Each of a
+/// loop's `flashes` has a beep of its own, so a late one isn't taken for the next. None where this build's FFmpeg can't make them.
+pub(super) fn clip(aac: bool, hum: bool, flashes: usize) -> Option<(Video, Audio)> {
+    let (samples, frames) = if aac { (1024, 32) } else { (960, 30) };
+    let count = 50;
+    let apart = count * samples / flashes;
     let sample = |n: usize| {
         let noise = (n.wrapping_mul(7919) % 1000) as f64 / 1000.0 - 0.5;
-        let beep = if n % (count * samples) < 4800 { (n as f64 * std::f64::consts::TAU / 48.0).sin() * 0.6 } else { 0.0 };
+        let (flash, into) = (n / apart % flashes, n % apart);
+        let beep = if into < (apart / 2).min(4800) { (into as f64 * std::f64::consts::TAU * pitch(flash) / 48_000.0).sin() * 0.6 } else { 0.0 };
         beep + if hum { (n as f64 * std::f64::consts::TAU / 128.0).sin() * HUM } else { noise * 0.02 }
     };
     // The second time around, so the loop's end leads into its start
     let (mut packets, header) = telescope_media::test_sound(aac, 2 * count, &sample)?;
     packets.drain(..count);
     let record = if aac { header } else { [&b"OpusHead"[..], &[1, 2, 0, 0], &48_000u32.to_le_bytes(), &[0, 0, 0]].concat() };
-    Some((Video::flashes((320, 240), frames)?, Audio { codec: u8::from(!aac), record, packets, samples: samples as u64 }))
+    Some((Video::flashes((320, 240), frames, flashes)?, Audio { codec: u8::from(!aac), record, packets, samples: samples as u64 }))
 }
 
 /// How the phone's pictures and sound come out.

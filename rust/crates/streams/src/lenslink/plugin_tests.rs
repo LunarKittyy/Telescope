@@ -151,7 +151,8 @@ fn a_network_that_stays_silent_gets_the_last_known_address() {
     announce(&mut plugin, &mut host, &[seen("Test iPhone", "192.168.1.30")]);
     plugin.on_event(&mut host, &Event::FoundSourceAdded { source_id: "lenslink:Test iPhone".into() });
     announce(&mut plugin, &mut host, &[]);
-    let source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, mic_kind(false)), usbmux::Daemon::system());
+    let mut source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, mic_kind(false)), usbmux::Daemon::system());
+    source.times.find = Duration::from_millis(200);
     assert_eq!(source.resolve(&OpenStop::default()).unwrap().0, "192.168.1.30:9979".parse().unwrap());
 }
 
@@ -184,6 +185,7 @@ fn another_phone_at_a_saved_phones_old_address_is_never_shown() {
         let saved = Saved { id: "lenslink:1".into(), name: "Desk".into(), numbered: false, address: Some("127.0.0.1".parse().unwrap()), announced: announced.into(), udid: String::new() };
         let mut source = LensLinkSource::saved(&saved, Arc::new(Mutex::new(if announcing { vec![seen(announced, "127.0.0.1")] } else { Vec::new() })), Arc::new(mic::Mic::new(mic_kind(false))), usbmux::Daemon::system());
         source.target = Target::Address(listener.local_addr().unwrap());
+        source.times.find = Duration::from_millis(200);
         let phone = std::thread::spawn(move || {
             let (mut socket, _) = listener.accept().unwrap();
             let config = br#"{"codec":"h264","width":1280,"height":720,"fps":30}"#.to_vec();
@@ -232,7 +234,8 @@ fn a_phone_announcing_itself_by_another_name_at_the_old_address_is_not_tried() {
     announce(&mut plugin, &mut host, &[seen("iPhone", "192.168.1.30")]);
     plugin.on_event(&mut host, &Event::FoundSourceAdded { source_id: "lenslink:iPhone".into() });
     announce(&mut plugin, &mut host, &[seen("iPhone (2)", "192.168.1.30")]);
-    let source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, mic_kind(false)), usbmux::Daemon::system());
+    let mut source = LensLinkSource::saved(&plugin.added.saved[0], plugin.seen.clone(), plugin.mics.of(&plugin.added.saved[0].id, mic_kind(false)), usbmux::Daemon::system());
+    source.times.find = Duration::from_millis(200);
     assert_eq!(source.resolve(&OpenStop::default()).unwrap_err(), "LensLink: another phone answered at the last known address");
 }
 

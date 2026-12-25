@@ -4,6 +4,26 @@ use telescope_core::socket::DeadlineSocket;
 use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::h264;
 use telescope_core::media::{FeedEnd, FeedStopper, Packet, VideoFeed};
+use std::time::Duration;
+
+/// How long a sender may take over each step. A source has its own copy, so a test can hand in others.
+#[derive(Clone, Copy)]
+pub(crate) struct Limits {
+    /// Saying what it is and what its video is.
+    pub handshake: Duration,
+    /// The next picture.
+    pub video: Duration,
+    /// The first keyframe after a usable configuration, whatever else arrives.
+    pub keyframe: Duration,
+    /// A message, once it has begun.
+    pub message: Duration,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self { handshake: Duration::from_secs(5), video: Duration::from_secs(5), keyframe: Duration::from_secs(10), message: Duration::from_secs(3) }
+    }
+}
 
 /// What a source remembers of its sender's rate between opens, so a stream that reconnects starts at the rate it had.
 #[derive(Default)]

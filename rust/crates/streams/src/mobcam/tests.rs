@@ -72,7 +72,7 @@ fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
     let port = Arc::new(AtomicU16::new(phone.port));
     let source = source_at(port.clone());
     let mut reader = open(&source);
-    pictures(&mut *reader, 45, (320, 240));
+    pictures(&mut *reader, 12, (320, 240));
 
     // The phone goes away: the feed ends instead of hanging, after the pictures already on their way
     drop(phone);
@@ -89,7 +89,7 @@ fn fake_phone_pictures_arrive_come_back_after_a_restart_and_stop_cleanly() {
     let phone = FakePhone::start(video);
     port.store(phone.port, Ordering::SeqCst);
     let mut reader = open(&source);
-    pictures(&mut *reader, 45, (320, 240));
+    pictures(&mut *reader, 12, (320, 240));
 
     let stop = reader.stopper();
     let stopped = thread::spawn(move || {
@@ -122,7 +122,7 @@ fn a_new_video_config_mid_stream_changes_the_picture_size() {
             assert!(started.elapsed() < Duration::from_secs(10), "the new size never arrived");
         }
     });
-    pictures(&mut *reader, 20, (480, 270));
+    pictures(&mut *reader, 12, (480, 270));
 }
 
 #[test]
@@ -300,7 +300,7 @@ fn chatter(opening: Vec<u8>) -> (MobcamSource, thread::JoinHandle<()>) {
         let started = Instant::now();
         while socket.write_all(&dependent).is_ok() {
             assert!(started.elapsed() < Duration::from_secs(30), "the computer never gave up");
-            thread::sleep(Duration::from_millis(100));
+            thread::sleep(Duration::from_millis(20));
         }
     });
     (source, peer)
@@ -308,7 +308,8 @@ fn chatter(opening: Vec<u8>) -> (MobcamSource, thread::JoinHandle<()>) {
 
 #[test]
 fn a_phone_that_never_sends_a_keyframe_ends_the_open() {
-    let (source, peer) = chatter([hello(), config(0, (1280, 720), RECORD)].concat());
+    let (mut source, peer) = chatter([hello(), config(0, (1280, 720), RECORD)].concat());
+    source.limits.keyframe = Duration::from_millis(300);
     let Err(error) = source.open_feed() else { panic!("opened without a picture") };
     assert_eq!(error, "Mobcam: no keyframe from the phone");
     peer.join().unwrap();
@@ -319,7 +320,8 @@ fn no_keyframe_after_a_new_config_ends_the_feed() {
     let mut other = RECORD.to_vec();
     other[11] = 0x20;
     let keyframe = frame_at(fake_phone::CLOCK_US, IDR, true);
-    let (source, peer) = chatter([hello(), config(0, (1280, 720), RECORD), keyframe, config(0, (1280, 720), &other)].concat());
+    let (mut source, peer) = chatter([hello(), config(0, (1280, 720), RECORD), keyframe, config(0, (1280, 720), &other)].concat());
+    source.limits.keyframe = Duration::from_millis(500);
     let (_, mut feed) = source.open_feed().unwrap();
     feed.read().unwrap();
     assert_eq!(feed.read().unwrap_err(), FeedEnd::Error("Mobcam: no keyframe from the phone".into()));

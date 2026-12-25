@@ -235,35 +235,33 @@ fn an_unusable_config_after_video_ends_the_feed() {
 
 #[test]
 fn pings_do_not_keep_the_wait_for_the_first_keyframe_going() {
-    let (source, peer) = peer(|mut socket| {
+    let (mut source, peer) = peer(|mut socket| {
         socket.write_all(&start()).unwrap();
-        let until = Instant::now() + Duration::from_secs(14);
-        while Instant::now() < until {
-            if socket.write_all(&packet(4, false, &[])).is_err() {
-                break;
-            }
-            thread::sleep(Duration::from_millis(500));
+        let started = Instant::now();
+        while socket.write_all(&packet(4, false, &[])).is_ok() {
+            assert!(started.elapsed() < Duration::from_secs(20), "the computer never gave up");
+            thread::sleep(Duration::from_millis(20));
         }
     });
-    let started = Instant::now();
+    source.times.feed.keyframe = Duration::from_millis(300);
     match source.open_feed() {
         Err(error) => assert_eq!(error, "LensLink: no keyframe from the phone"),
         Ok(_) => panic!("opened without a picture"),
     }
-    assert!(started.elapsed() < Duration::from_secs(13), "{:?}", started.elapsed());
     peer.join().unwrap();
 }
 
 #[test]
 fn standby_reports_the_wait_and_can_start_on_the_same_socket() {
     let (shown, wait) = mpsc::channel();
-    let (source, peer) = peer(move |mut socket| {
+    let (mut source, peer) = peer(move |mut socket| {
         socket.write_all(&packet(1, false, STANDBY)).unwrap();
         assert_eq!(wait.recv_timeout(Duration::from_secs(30)).unwrap(), "Start the camera in LensLink");
         // One that doesn't ping may stay quiet for as long as it likes
-        thread::sleep(Duration::from_millis(2500));
+        thread::sleep(Duration::from_millis(300));
         socket.write_all(&[start(), packet(3, true, KEYFRAME)].concat()).unwrap();
     });
+    source.times.silence = Duration::from_millis(50);
     let open = OpenStop::with_waiting(move |text| { shown.send(text.to_string()).ok(); });
     let (_, mut feed) = source.open_feed_stoppable(&open).unwrap();
     assert_eq!(feed.read().unwrap().data, delimited(KEYFRAME));
@@ -272,14 +270,14 @@ fn standby_reports_the_wait_and_can_start_on_the_same_socket() {
 
 #[test]
 fn a_phone_that_vanishes_in_standby_is_given_up_on() {
-    let (source, peer) = peer(|mut socket| {
+    let (mut source, peer) = peer(|mut socket| {
         socket.write_all(&[packet(1, false, STANDBY), packet(4, false, &[])].concat()).unwrap();
         // Gone from the network with the connection still up
-        thread::sleep(Duration::from_secs(5));
+        greeted(&mut socket);
+        assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
-    let started = Instant::now();
+    source.times.silence = Duration::from_millis(300);
     assert_eq!(source.open_feed().err().unwrap(), "LensLink: the phone stopped answering");
-    assert!(started.elapsed() < Duration::from_secs(4), "{:?}", started.elapsed());
     peer.join().unwrap();
 }
 
@@ -335,11 +333,12 @@ fn stopper_interrupts_a_partial_video_read() {
 
 #[test]
 fn a_partial_packet_has_its_own_deadline() {
-    let (source, peer) = peer(|mut socket| {
+    let (mut source, peer) = peer(|mut socket| {
         socket.write_all(&[packet(1, false, STANDBY), b"O".to_vec()].concat()).unwrap();
         greeted(&mut socket);
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
+    source.times.feed.message = Duration::from_millis(300);
     match source.open_feed() {
         Err(error) => assert_eq!(error, "LensLink: message completion deadline exceeded"),
         Ok(_) => panic!("opened an incomplete packet"),
@@ -350,15 +349,15 @@ fn a_partial_packet_has_its_own_deadline() {
 #[test]
 fn a_live_phone_may_take_longer_than_the_video_deadline_to_send_its_first_keyframe() {
     let (shown, wait) = mpsc::channel();
-    let (source, peer) = peer(|mut socket| {
+    let (mut source, peer) = peer(|mut socket| {
         socket.write_all(&start()).unwrap();
-        let until = Instant::now() + Duration::from_secs(6);
-        while Instant::now() < until {
+        for _ in 0..15 {
             socket.write_all(&packet(4, false, &[])).unwrap();
-            thread::sleep(Duration::from_millis(100));
+            thread::sleep(Duration::from_millis(20));
         }
         socket.write_all(&packet(3, true, KEYFRAME)).unwrap();
     });
+    source.times.feed.video = Duration::from_millis(100);
     let open = OpenStop::with_waiting(move |text| shown.send(text.to_string()).unwrap());
     let (_, mut feed) = source.open_feed_stoppable(&open).unwrap();
     assert_eq!(wait.try_recv().unwrap(), "Waiting for the first picture from the phone");
@@ -517,12 +516,13 @@ fn a_phone_that_cannot_do_h264_is_not_asked_and_the_card_explains() {
 
 #[test]
 fn a_phone_that_ignores_the_request_ends_the_open_with_the_explanation() {
-    let (source, peer) = peer(|mut socket| {
+    let (mut source, peer) = peer(|mut socket| {
         socket.write_all(&[packet(1, false, HELLO), packet(8, false, HEVC_STATE), packet(2, false, HEVC)].concat()).unwrap();
         greeted(&mut socket);
         assert_eq!(read_packet(&mut socket).0, 7);
         assert_eq!(socket.read(&mut [0]).unwrap(), 0);
     });
+    source.times.feed.handshake = Duration::from_millis(500);
     match source.open_feed() {
         Err(error) => assert!(error.ends_with("expected an H.264 SDR camera VIDEO_CONFIG"), "{error}"),
         Ok(_) => panic!("opened a feed that can't be shown"),

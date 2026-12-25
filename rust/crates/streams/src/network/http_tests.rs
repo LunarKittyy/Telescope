@@ -207,7 +207,7 @@ fn a_stop_during_the_open_ends_it_with_no_card_text() {
 
 #[test]
 fn a_camera_that_trickles_is_stopped_at_once_and_given_up_on() {
-    for head in ["multipart/x-mixed-replace; boundary=frame\r\n\r\n--frame\r\n\r\n", "image/jpeg\r\n\r\n"] {
+    let trickles = |head: &'static str| {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         std::thread::spawn(move || {
@@ -251,7 +251,12 @@ fn a_camera_that_trickles_is_stopped_at_once_and_given_up_on() {
         let (took, ended) = read(None);
         assert!(took < Duration::from_secs(5), "{head}: {took:?}");
         assert!(matches!(&ended, Ok(Err(FeedEnd::Error(why))) if why.contains("too long")) || matches!(&ended, Err(why) if why.contains("too long")), "{ended:?}");
-    }
+    };
+    std::thread::scope(|scope| {
+        for head in ["multipart/x-mixed-replace; boundary=frame\r\n\r\n--frame\r\n\r\n", "image/jpeg\r\n\r\n"] {
+            scope.spawn(move || trickles(head));
+        }
+    });
 }
 
 #[test]
