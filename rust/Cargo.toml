@@ -177,11 +177,15 @@ opt-level = "s"
 # Panics and backtraces keep their line numbers. For a debugger's variables: CARGO_PROFILE_DEV_DEBUG=2
 [profile.dev]
 debug = "line-tables-only"
+# Otherwise each optimised crate is optimised a second time across its own pieces, a quarter of its build time for tests that run no faster
+lto = "off"
 
 # Window tests spend most of their time in Slint, font and image crates. CI keeps these built, so only a new version costs the time to optimise it
 [profile.dev.package."*"]
 opt-level = 2
 debug = false
+# In one piece they are faster without that second pass, and quicker to build
+codegen-units = 1
 
 # The tests that steer the picture through thousands of frames take minutes unoptimised
 [profile.dev.package.telescope-shell]

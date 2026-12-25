@@ -1,4 +1,4 @@
-i-slint-core 1.18.1 from crates.io with eleven additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
+i-slint-core 1.18.1 from crates.io with thirteen additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
 
 Why: the interpreter's geometry cache (vendor/slint-interpreter/PATCH.txt) uses a PropertyTracker per item. evaluate_as_dependency_root clears the tracker's dirty flag after running the
 closure, so a property the closure itself invalidates after reading it (an item whose width makes a ComponentContainer create its component, which sets a property height read earlier) is
@@ -58,6 +58,14 @@ Tenth addition, in graphics/wgpu_30.rs and api.rs (search for "Telescope patch")
 each new size, and crates/shell/src/preview.rs gives it core::busy::alone_on_card, which holds back what streams send the card. Why: docs/development/upstream-bugs.md, "wgpu gives up on a window while a
 stream sends work". Drop it together with that entry.
 
-Eleventh addition, in model/repeater.rs (search for "Telescope patch"): a row that changes while the expression the list comes from is waiting to be read again is updated. An expression that reads a row
+Eleventh addition, in item_tree.rs (search for "Telescope patch"): ItemRc::absolute_clip_rect_and_geometry, which is_visible asks, goes up the tree without counting a reference to the item tree up and down for
+every ancestor. The arithmetic and its order are the same, so nothing is visible that wasn't.
+Why: Tab asks it for the control it goes to and every search of our tests for each element of the window, which was a third of the slowest ones. Drop it when upstream remembers where an item is.
+
+Twelfth addition, in graphics/image/svg.rs (search for "Telescope patch"): a parsed SVG keeps its drawing from the second time the same size is asked for, up to three sizes of at most 128 x 128 pixels.
+Why: the software renderer, which computers without a usable graphics card get, asks for every icon again in every frame. The other renderers ask once and keep a texture, so nothing is kept for them.
+Drop it when the software renderer keeps drawn images itself.
+
+Thirteenth addition, in model/repeater.rs (search for "Telescope patch"): a row that changes while the expression the list comes from is waiting to be read again is updated. An expression that reads a row
 itself (tiles[0].joined) waits after every change of that row. The row was marked for an update, but the list wasn't, so when the expression gave the same list the row on screen kept its old contents.
 With four cameras streaming, the tile of One picture never got its picture. Drop it when upstream does the same: a_tile_the_rows_layout_depends_on_follows_its_picture in app/tests/picture_window.rs says so.

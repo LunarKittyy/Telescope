@@ -132,7 +132,7 @@ fn a_phone_that_stops_while_the_list_is_open_folds_away_step_by_step() {
     let mut heights = vec![full];
     // Shorter than the folded lines stay
     for _ in 0..40 {
-        r.skip(16);
+        r.tick(16);
         r.w.process();
         heights.push(height(&r));
     }

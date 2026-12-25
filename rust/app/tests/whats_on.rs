@@ -84,7 +84,7 @@ fn window(name: &str, phones: &[&str]) -> Rig {
 
 fn settle(r: &Rig) {
     for _ in 0..12 {
-        r.skip(50);
+        r.tick(50);
         offscreen::redraw(r.w.ui.window());
         r.w.process();
     }
@@ -316,7 +316,7 @@ fn a_click_opens_the_card_and_brings_it_into_view() {
         let card = || r.w.card_rect(plugin).unwrap_or_else(|| panic!("{plugin} is out of view"));
         go(plugin);
         let open = card().3;
-        let title = match r.w.ui.get_property(&format!("p{}-card-title", r.w.state.borrow().index(plugin).unwrap())) { Ok(slint_interpreter::Value::String(s)) => s.to_string(), v => panic!("{v:?}") };
+        let title = match r.w.ui.get_property(&r.w.card_property(plugin, "card-title").unwrap()) { Ok(slint_interpreter::Value::String(s)) => s.to_string(), v => panic!("{v:?}") };
         let _ = r.w.ui.invoke_global("Folds", "toggle", &[slint_interpreter::Value::String(format!("{plugin}/{title}").into())]);
         settle(&r);
         assert!(card().3 < open, "{plugin} is folded");
