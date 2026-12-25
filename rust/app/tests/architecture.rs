@@ -84,6 +84,18 @@ fn every_crate_is_in_the_architecture_table() {
     assert!(missing.is_empty(), "ARCHITECTURE.md's table of crates has no row for {missing:?}");
 }
 
+/// A build script that doesn't say what it depends on runs again whenever a file in its folder has another date, as after a fresh checkout, and
+/// everything above it is built again.
+#[test]
+fn every_build_script_says_what_it_depends_on() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let folders = ["crates", "vendor"].iter().flat_map(|of| std::fs::read_dir(root.join(of)).unwrap().flatten().map(|e| e.path()));
+    let scripts: Vec<_> = folders.chain([root.join("app")]).map(|folder| folder.join("build.rs")).filter(|script| script.exists()).collect();
+    assert!(scripts.len() >= 4, "{scripts:?}");
+    let silent: Vec<_> = scripts.iter().filter(|script| !std::fs::read_to_string(script).unwrap().contains("rerun-if-")).collect();
+    assert!(silent.is_empty(), "add println!(\"cargo::rerun-if-changed=build.rs\") to {silent:?}");
+}
+
 /// A crate whose tests/all.rs builds its test files into one program: a file it doesn't list would never run.
 #[test]
 fn every_test_file_is_in_its_crates_one_test_program() {

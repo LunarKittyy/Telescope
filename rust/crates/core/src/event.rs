@@ -267,6 +267,9 @@ events! {
     "camera_watched" => CameraWatched { watched: bool },
     /// Something asks for the wait screen in place of the shown stream's picture, or lets go. `note` is the line to show under the name instead of the usual one (the default screen only).
     "cover_requested" => CoverRequested { owner: String, on: bool, note: Option<String> },
+    /// Every stream one owner wants the wait screen on, shown or not, in place of those it named before; none lets go. Whoever asks hides them by itself
+    /// too: there may be no Wait screen, and a stream's changes over once its wait screen has been made. `note` as in cover_requested.
+    "streams_cover_requested" => StreamsCoverRequested { owner: String, streams: Vec<String>, note: Option<String> },
     /// Wait screen shows in place of the shown stream's picture for a cover_requested, or stopped.
     "stream_covered" => StreamCovered { covered: bool },
     /// The main window came on screen, or went to the tray or was minimized.
@@ -395,7 +398,7 @@ events! {
     "camera_pick_held" => CameraPickHeld { source_id: String, pick: String, on: bool },
     /// Stargazer collects pictures from the video that all have to be one size (on), or is done with them: Stream output leaves the size and rate alone.
     "one_size_wanted" => OneSizeWanted { on: bool },
-    /// The readouts pinned to the bottom bar changed (a pin, an unpin, or the bar's own readouts came or went): every id
+    /// The readouts pinned to the status bar changed (a pin, an unpin, or the bar's own readouts came or went): every id
     /// pinned now, left side first. A card with a star for each readout redraws it from this.
     "bar_pins_changed" => BarPinsChanged { pinned: Vec<String> },
     /// Something outside the window (the MCP server) wants the picture of a stream measured, about a second of steady

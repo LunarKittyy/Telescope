@@ -454,6 +454,8 @@ fn the_cleanup_never_flashes_dark_through_settings_and_the_balance_moving_it() {
     let (w, h) = (640, 360);
     let frame = frame_of(&document(w, h), PixelFormat::I420);
     let balance = Arc::new(Balance::free());
+    // On a slow card the balance would move the step before its turn here
+    balance.keep_on_card(true);
     let mut pipeline = Pipeline::with_balance(balance.clone());
     let set = |pipeline: &mut Pipeline, config: Value| {
         let step = plugin(config).frame_step();
@@ -472,6 +474,7 @@ fn the_cleanup_never_flashes_dark_through_settings_and_the_balance_moving_it() {
     run(&mut pipeline, 3);
     // four settings of three frames each ran on the card
     let on_card = 12;
+    balance.keep_on_card(false);
     (0..8).for_each(|_| pipeline.lane().note_wait(50_000_000));
     assert_eq!(pipeline.lane().place(), Place::Cpu);
     run(&mut pipeline, 3);

@@ -197,6 +197,7 @@ impl Copier {
 mod tests {
     use crate::ffmpeg::{Codec, Hw};
     use crate::testenc;
+    use telescope_core::h264::Standard;
 
     fn decoded(codec: &mut Codec, packets: &[Vec<u8>]) -> Vec<Vec<u8>> {
         let mut frames = Vec::new();
@@ -213,10 +214,10 @@ mod tests {
 
     #[test]
     fn the_fenced_copy_gives_the_same_bytes_as_ffmpegs() {
-        for (w, h) in [(256, 144), (1280, 720), (1920, 1080)] {
-            let Some(packets) = testenc::h264_hd(6, w, h) else { return eprintln!("no H.264 encoder; skipped") };
-            let Ok(mut fenced) = Codec::h264(Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
-            let Ok(mut plain) = Codec::h264(Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
+        for (standard, w, h) in [Standard::H264, Standard::H265].into_iter().flat_map(|standard| [(standard, 256, 144), (standard, 1280, 720), (standard, 1920, 1080)]) {
+            let Some(packets) = testenc::hd(standard, 6, w, h, "bt709") else { return eprintln!("no {standard:?} encoder; skipped") };
+            let Ok(mut fenced) = Codec::video(standard, Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
+            let Ok(mut plain) = Codec::video(standard, Some(Hw::D3d11va)) else { return eprintln!("no D3D11VA device; skipped") };
             plain.fenced_copy_off();
             let (a, b) = (decoded(&mut fenced, &packets), decoded(&mut plain, &packets));
             if fenced.fence_unavailable() {

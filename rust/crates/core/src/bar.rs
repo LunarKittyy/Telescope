@@ -1,4 +1,4 @@
-//! What the bottom bar can show: readouts a plugin offers and the window pins, in the plain data both sides share.
+//! What the status bar can show: readouts a plugin offers and the window pins, in the plain data both sides share.
 //!
 //! A plugin offers the readouts it can measure with `HostUi::offer_bar_stats` and shows a star for each. The window owns what is pinned,
 //! on which side and in what order, because the bar is where the person drags them; plugins ask for a pin with `pin_to_bar` and hear

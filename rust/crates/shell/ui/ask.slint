@@ -1,0 +1,81 @@
+// The questions the shell asks, in the window they are about.
+
+import { Theme, Button, DialogFrame, DialogButtons, DialogShade } from "@ui-kit/ui-kit.slint";
+
+// A question over its window: the kit's dialog on a dimmed window. It pops and fades in and goes
+// the same way, and the answer is said once the fade is over. With info it only tells, one button.
+export component Ask inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    in property <string> yes;
+    in property <bool> danger;
+    in property <bool> info;
+    callback answered(bool);
+    in property <bool> dims: true;
+    out property <float> presence: dlg.presence;
+    // What the dialog is left with: Escape and a press beside it are a no
+    property <bool> answer;
+    TouchArea { }
+    dlg := DialogFrame {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: min(root.width - Theme.u(16), Theme.u(210));
+        dims: root.dims;
+        height: self.preferred-height;
+        title: root.title;
+        dismissable: true;
+        holds-tab: true;
+        left => { root.answered(root.answer); }
+        Text {
+            text: root.text;
+            wrap: word-wrap;
+            line-height-factor: Theme.line-factor(self.font-size);
+            font-family: Theme.font;
+            font-size: Theme.body;
+            color: Theme.ink2;
+        }
+        DialogButtons {
+            if !info: Button { text: @tr("Cancel"); dialog: true; clicked => { root.answer = false; dlg.leave(); } }
+            Button { text: info ? @tr("OK") : yes; dialog: true; role: danger && !info ? "" : "primary"; clicked => { root.answer = true; dlg.leave(); } }
+        }
+    }
+}
+
+// The same question over the main window, or over a dialog that is up in it: then only that dialog dims, as the window behind it is dim already.
+export component AskOver inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    in property <string> yes;
+    // The dialog that is up, which may be none
+    in property <bool> over;
+    in property <length> over-x;
+    in property <length> over-y;
+    in property <length> over-w;
+    in property <length> over-h;
+    callback answered(bool);
+    property <bool> on-dialog;
+    public function open() { on-dialog = over; popup.show(); }
+    popup := PopupWindow {
+        close-policy: no-auto-close;
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        if on-dialog: DialogShade {
+            x: root.over-x;
+            y: root.over-y;
+            width: root.over-w;
+            height: root.over-h;
+            opacity: ask.presence;
+        }
+        ask := Ask {
+            width: root.width;
+            height: root.height;
+            title: root.title;
+            text: root.text;
+            yes: root.yes;
+            dims: !on-dialog;
+            answered(yes) => { popup.close(); root.answered(yes); }
+        }
+    }
+}

@@ -78,7 +78,7 @@ fn the_cards_have_what_their_plugins_use() {
                     "apply-clicked", "copy"]),
         ("microphone", &["gain-picked", "limiter-toggled"]),
         ("phone-app", &["apk-clicked", "pick-done", "pick-cancelled"]),
-        ("look", &["hues-picked", "lang-picked", "restart-clicked", "translate-clicked", "corners-picked", "text-picked", "density-picked", "contrast-toggled",
+        ("look", &["hues-picked", "lang-picked", "restart-clicked", "translate-clicked", "corners-picked", "text-picked", "density-picked", "contrast-picked",
                    "motion-picked", "tip-delay-moved", "tip-warm-toggled"]),
         ("about", &["author-clicked", "diag-clicked", "bug-clicked", "log-clicked", "help-clicked"]),
     ];

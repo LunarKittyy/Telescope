@@ -322,6 +322,8 @@ pub struct SourceStats {
     biggest: AtomicU64,
     /// Whether the decoder is the graphics card's.
     decoder_on_card: AtomicBool,
+    /// Whether it's the processor's and reads H.265.
+    h265_on_processor: AtomicBool,
     stages: [StageAcc; STAGES.len()],
     /// Meta's target_fps, for the frame path to read without the lock.
     fps: AtomicU32,
@@ -350,6 +352,7 @@ impl SourceStats {
             paused_ns: AtomicU64::new(0),
             biggest: AtomicU64::new(0),
             decoder_on_card: AtomicBool::new(false),
+            h265_on_processor: AtomicBool::new(false),
             stages: std::array::from_fn(|_| StageAcc::default()),
             fps: AtomicU32::new(0),
             steps_on: AtomicU8::new(STEPS_UNKNOWN),
@@ -533,9 +536,12 @@ pub fn note_decoded(frames: u64) {
     with_current(|s| s.decoded(frames));
 }
 
-/// Whether this thread's stream is decoded on the graphics card now.
-pub fn note_decoder_place(on_card: bool) {
-    with_current(|s| s.decoder_on_card.store(on_card, Ordering::Relaxed));
+/// Whether this thread's stream is decoded on the graphics card now and whether it's in H.265.
+pub fn note_decoder_place(on_card: bool, h265: bool) {
+    with_current(|s| {
+        s.decoder_on_card.store(on_card, Ordering::Relaxed);
+        s.h265_on_processor.store(h265 && !on_card, Ordering::Relaxed);
+    });
 }
 
 /// The decoder worked this long on this thread's stream, the wait for more to decode left out.
@@ -707,6 +713,9 @@ pub struct SourceSnapshot {
     /// Whether this stream's frame steps that can run either way run on the card, None before it said.
     #[serde(default)]
     pub steps_on_card: Option<bool>,
+    /// Whether the processor decodes it and it's in H.265.
+    #[serde(default)]
+    pub h265_on_processor: bool,
 }
 
 /// A move of the balancer: frame steps that can run either way went to the card or the CPU.
@@ -1150,6 +1159,7 @@ fn sample(e: &mut Entry, now_ns: u64) -> (SourceSnapshot, Work) {
         stages: stages.into_iter().filter(|s| s.timing.count > 0).collect(),
         plugins: e.stats.steps.take_all(),
         series: e.series.clone(),
+        h265_on_processor: e.stats.h265_on_processor.load(Ordering::Relaxed),
         steps_on_card: match e.stats.steps_on.load(Ordering::Relaxed) {
             STEPS_ON_CARD => Some(true),
             STEPS_ON_CPU => Some(false),

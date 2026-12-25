@@ -1,4 +1,4 @@
-// Pictures of the Stats card and the bottom bar with its pins, new look only, for a look by eye:
+// Pictures of the Stats card and the status bar with its pins, new look only, for a look by eye:
 // PIN_SHOTS=dir cargo nextest run -p telescope-app pins_shots::, each as NAME.png at 2x.
 use crate::rig;
 

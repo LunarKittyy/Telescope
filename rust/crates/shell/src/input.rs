@@ -185,7 +185,7 @@ pub fn is_find(key: &telescope_core::ui::KeyInput) -> bool {
     key.ctrl && !(key.alt || key.shift || key.meta || key.released || key.modal) && key.text.eq_ignore_ascii_case("f")
 }
 
-/// Whether nothing around an item that scrolls or clips hides it at this point: a card scrolled away lies behind the bottom bar.
+/// Whether nothing around an item that scrolls or clips hides it at this point: a card scrolled away lies behind the status bar.
 fn in_sight(item: &ItemRc, at: i_slint_core::lengths::LogicalPoint) -> bool {
     let parents = std::iter::successors(item.parent_item(ParentItemTraversalMode::StopAtPopups), |i| i.parent_item(ParentItemTraversalMode::StopAtPopups));
     parents.filter(|i| i.downcast::<Flickable>().is_some() || i.downcast::<Clip>().is_some_and(|c| c.as_pin_ref().clip())).all(|i| place(&i).contains(at))

@@ -4,12 +4,12 @@ use crate::feed::{Limits, Protocol, SocketFeed};
 use telescope_core::socket::DeadlineSocket;
 use telescope_core::pace::EvenTiming;
 use std::time::Instant;
-use telescope_core::h264::{self, Config, Converter};
+use telescope_core::h264::{self, Config, Converter, Refusal, Standard};
 use telescope_core::i18n::tr;
-use telescope_core::media::{OpenStop, Packet};
+use telescope_core::media::{Codec, OpenStop, Packet};
 
-/// The open error for HEVC.
-pub(super) const UNSUPPORTED: &str = "expected H.264 video";
+/// What the open error starts with for video Telescope doesn't take.
+pub(super) const UNSUPPORTED: &str = "unsupported video";
 
 pub(super) struct MobcamFeed {
     socket: DeadlineSocket,
@@ -25,11 +25,11 @@ pub(super) struct MobcamFeed {
 
 impl MobcamFeed {
     /// Takes a fresh connection to the phone's Mobcam port, however it was made, up to the first picture.
-    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, sound: Sound, limits: Limits) -> Result<SocketFeed<Self>, String> {
+    pub(super) fn open(socket: DeadlineSocket, open: &OpenStop, sound: Sound, limits: Limits) -> Result<(Codec, SocketFeed<Self>), String> {
         let result = Self::handshake(socket, sound, limits).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             let first = feed.next_video()?;
-            Ok(SocketFeed::new(feed, first))
+            Ok((feed.video.config().standard().codec(), SocketFeed::new(feed, first)))
         });
         result.map_err(|error| if open.stopped() { "Mobcam: stopped".into() } else { format!("Mobcam: {error}") })
     }
@@ -45,8 +45,8 @@ impl MobcamFeed {
                     hello = true;
                 }
                 Message::Config { .. } | Message::Video { .. } if !hello => return Err("video arrived before the phone's hello".into()),
-                Message::Config { h264, width, height, record } => {
-                    let config = configure(h264, width, height, &record)?;
+                Message::Config { standard, width, height, record } => {
+                    let config = configure(standard, width, height, &record)?;
                     return Ok(Self { socket, limits, video: Converter::new(config), video_by: Instant::now() + limits.keyframe, pace: EvenTiming::new(), show_at: None, sound });
                 }
                 // Moblin starts its sound first
@@ -67,17 +67,20 @@ impl MobcamFeed {
                     }
                     let Some(unit) = self.video.unit(&data)? else { continue };
                     if !unit.picture {
-                        return Err("H.264 access unit has no picture".into());
+                        return Err("access unit has no picture".into());
                     }
                     self.video_by = Instant::now() + self.limits.video;
                     self.show_at = Some(self.pace.due(captured_ns, arrived_ns));
                     self.sound.picture(captured_ns, arrived_ns);
                     return Ok(Packet { data: unit.data, time_ns: arrived_ns });
                 }
-                Message::Config { h264, width, height, record } => {
-                    let config = configure(h264, width, height, &record)?;
+                Message::Config { standard, width, height, record } => {
+                    let config = configure(standard, width, height, &record)?;
                     // A repeat of the same one changes nothing; a new one starts again at a keyframe
                     if &config != self.video.config() {
+                        if config.standard() != self.video.config().standard() {
+                            return Err("the phone changed its video codec".into());
+                        }
                         let playing = self.video.synced();
                         self.video.set_config(config);
                         if playing {
@@ -93,14 +96,15 @@ impl MobcamFeed {
     }
 }
 
-fn configure(is_h264: bool, width: u16, height: u16, record: &[u8]) -> Result<Config, String> {
-    if !is_h264 {
-        return Err(UNSUPPORTED.into());
-    }
+fn configure(standard: Option<Standard>, width: u16, height: u16, record: &[u8]) -> Result<Config, String> {
+    let Some(standard) = standard else { return Err(UNSUPPORTED.into()) };
     if h264::check_size(width.into(), height.into()).is_err() {
         return Err(format!("invalid video dimensions {width}x{height}"));
     }
-    Ok(Config::from_avcc(record)?)
+    Config::from_record(standard, record).map_err(|why| match why {
+        Refusal::Unsupported(what) => format!("{UNSUPPORTED} ({what})"),
+        why => why.into(),
+    })
 }
 
 impl Protocol for MobcamFeed {
@@ -112,6 +116,10 @@ impl Protocol for MobcamFeed {
 
     fn next_packet(&mut self) -> Result<Packet, String> {
         self.next_video()
+    }
+
+    fn is_keyframe(&self, data: &[u8]) -> bool {
+        self.video.can_start_at(data)
     }
 
     fn ended(&mut self) {
