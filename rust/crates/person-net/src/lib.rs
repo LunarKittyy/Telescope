@@ -408,6 +408,22 @@ fn mix<const FMA: bool>(input: &[f32], ins: usize, gain: Option<&[f32]>, weights
     }
 }
 
+/// A new pixel of one group of channels: the bias and the picture under `rows` x `cols` of the square of weights, from its first pixel on, `right` and `down` apart.
+#[inline(always)]
+fn squared<const FMA: bool>(own: &[[f32; PANEL]], size: usize, rows: std::ops::Range<usize>, cols: std::ops::Range<usize>, picture: &[[f32; PANEL]], (right, down): (usize, usize)) -> [f32; PANEL] {
+    let mut sum = own[size * size];
+    for ky in rows.clone() {
+        let line = &picture[(ky - rows.start) * down..][..(cols.len() - 1) * right + 1];
+        for kx in cols.clone() {
+            let (weight, value) = (own[ky * size + kx], line[(kx - cols.start) * right]);
+            for k in 0..PANEL {
+                sum[k] = madd::<FMA>(weight[k], value[k], sum[k]);
+            }
+        }
+    }
+    sum
+}
+
 #[inline(always)]
 fn step_plain<const FMA: bool>(layer: &Layer, weights: &[f32], data: &mut [f32], row: &mut Vec<f32>, picture: (&[u8], &[Aware])) {
     let &Layer { kind, from, to, w, h, ins, outs, .. } = layer;
@@ -498,135 +514,28 @@ fn step_plain<const FMA: bool>(layer: &Layer, weights: &[f32], data: &mut [f32],
             let across = ins / PANEL;
             // The part of the weights that falls inside the picture, for each pixel's place
             let inside = |at: usize, n: usize| (pad.saturating_sub(at * stride), size.min(n + pad - at * stride));
-            let x_first_in = pad.div_ceil(stride).min(ow);
-            let x_last_in = (w + pad).saturating_sub(size) / stride;
-            let x_end_in = if w + pad >= size { (x_last_in + 1).min(ow) } else { 0 }.max(x_first_in);
-            let w_stride = w * across;
+            // The columns whose whole square falls inside the picture
+            let first = pad.div_ceil(stride).min(ow);
+            let whole = first..((w + pad + stride).saturating_sub(size) / stride).clamp(first, ow);
             for (y, line) in after[..area / stride / stride * outs].chunks_exact_mut(ow * outs).enumerate() {
                 let (y0, y1) = inside(y, h);
-                let out_panels = line.as_chunks_mut::<PANEL>().0;
-                // Keep each channel group's weights pinned in registers / L1 across the full row
+                let out = line.as_chunks_mut::<PANEL>().0;
+                // A group of channels at a time, so its weights stay in the nearest memory along the row
                 for c in 0..across {
                     let own = &panels[c * (taps + 1)..][..taps + 1];
-                    let bias = own[taps];
-                    if y0 == 0 && y1 == size && size == 3 {
-                        let [w0, w1, w2, w3, w4, w5, w6, w7, w8] = [own[0], own[1], own[2], own[3], own[4], own[5], own[6], own[7], own[8]];
-                        let r0 = (y * stride - pad) * w_stride + c;
-                        let r1 = r0 + w_stride;
-                        let r2 = r1 + w_stride;
-                        for x in 0..x_first_in {
-                            let (x0, x1) = inside(x, w);
-                            let mut sum = bias;
-                            for ky in 0..3 {
-                                let base = ((y * stride + ky - pad) * w + x * stride + x0 - pad) * across + c;
-                                for kx in x0..x1 {
-                                    let wv = own[ky * 3 + kx];
-                                    let sv = source[base + (kx - x0) * across];
-                                    for k in 0..PANEL {
-                                        sum[k] = madd::<FMA>(wv[k], sv[k], sum[k]);
-                                    }
-                                }
-                            }
-                            out_panels[x * across + c] = sum;
-                        }
-                        for x in x_first_in..x_end_in {
-                            let bx = (x * stride - pad) * across;
-                            let mut sum = bias;
-                            let acc = |sum: &mut [f32; PANEL], wv: [f32; PANEL], sv: [f32; PANEL]| {
-                                for k in 0..PANEL {
-                                    sum[k] = madd::<FMA>(wv[k], sv[k], sum[k]);
-                                }
-                            };
-                            acc(&mut sum, w0, source[r0 + bx]);
-                            acc(&mut sum, w1, source[r0 + bx + across]);
-                            acc(&mut sum, w2, source[r0 + bx + 2 * across]);
-                            acc(&mut sum, w3, source[r1 + bx]);
-                            acc(&mut sum, w4, source[r1 + bx + across]);
-                            acc(&mut sum, w5, source[r1 + bx + 2 * across]);
-                            acc(&mut sum, w6, source[r2 + bx]);
-                            acc(&mut sum, w7, source[r2 + bx + across]);
-                            acc(&mut sum, w8, source[r2 + bx + 2 * across]);
-                            out_panels[x * across + c] = sum;
-                        }
-                        for x in x_end_in..ow {
-                            let (x0, x1) = inside(x, w);
-                            let mut sum = bias;
-                            for ky in 0..3 {
-                                let base = ((y * stride + ky - pad) * w + x * stride + x0 - pad) * across + c;
-                                for kx in x0..x1 {
-                                    let wv = own[ky * 3 + kx];
-                                    let sv = source[base + (kx - x0) * across];
-                                    for k in 0..PANEL {
-                                        sum[k] = madd::<FMA>(wv[k], sv[k], sum[k]);
-                                    }
-                                }
-                            }
-                            out_panels[x * across + c] = sum;
-                        }
-                    } else if y0 == 0 && y1 == size && size == 5 {
-                        let r0 = (y * stride - pad) * w_stride + c;
-                        for x in 0..x_first_in {
-                            let (x0, x1) = inside(x, w);
-                            let mut sum = bias;
-                            for ky in 0..5 {
-                                let base = ((y * stride + ky - pad) * w + x * stride + x0 - pad) * across + c;
-                                for kx in x0..x1 {
-                                    let wv = own[ky * 5 + kx];
-                                    let sv = source[base + (kx - x0) * across];
-                                    for k in 0..PANEL {
-                                        sum[k] = madd::<FMA>(wv[k], sv[k], sum[k]);
-                                    }
-                                }
-                            }
-                            out_panels[x * across + c] = sum;
-                        }
-                        for x in x_first_in..x_end_in {
-                            let bx = (x * stride - pad) * across;
-                            let mut sum = bias;
-                            for ky in 0..5 {
-                                let row_off = r0 + ky * w_stride + bx;
-                                let wo = ky * 5;
-                                for kx in 0..5 {
-                                    let wv = own[wo + kx];
-                                    let sv = source[row_off + kx * across];
-                                    for k in 0..PANEL {
-                                        sum[k] = madd::<FMA>(wv[k], sv[k], sum[k]);
-                                    }
-                                }
-                            }
-                            out_panels[x * across + c] = sum;
-                        }
-                        for x in x_end_in..ow {
-                            let (x0, x1) = inside(x, w);
-                            let mut sum = bias;
-                            for ky in 0..5 {
-                                let base = ((y * stride + ky - pad) * w + x * stride + x0 - pad) * across + c;
-                                for kx in x0..x1 {
-                                    let wv = own[ky * 5 + kx];
-                                    let sv = source[base + (kx - x0) * across];
-                                    for k in 0..PANEL {
-                                        sum[k] = madd::<FMA>(wv[k], sv[k], sum[k]);
-                                    }
-                                }
-                            }
-                            out_panels[x * across + c] = sum;
-                        }
-                    } else {
-                        for x in 0..ow {
-                            let (x0, x1) = inside(x, w);
-                            let mut sum = bias;
-                            for ky in y0..y1 {
-                                let base = ((y * stride + ky - pad) * w + x * stride + x0 - pad) * across + c;
-                                for kx in x0..x1 {
-                                    let wv = own[ky * size + kx];
-                                    let sv = source[base + (kx - x0) * across];
-                                    for k in 0..PANEL {
-                                        sum[k] = madd::<FMA>(wv[k], sv[k], sum[k]);
-                                    }
-                                }
-                            }
-                            out_panels[x * across + c] = sum;
-                        }
+                    let steps = (across, w * across);
+                    let from = |x: usize, x0: usize| &source[((y * stride + y0 - pad) * w + x * stride + x0 - pad) * across + c..];
+                    for x in (0..whole.start).chain(whole.end..ow) {
+                        let (x0, x1) = inside(x, w);
+                        out[x * across + c] = squared::<FMA>(own, size, y0..y1, x0..x1, from(x, x0), steps);
+                    }
+                    // The sizes there are, spelled out so that the compiler unrolls them
+                    for x in whole.clone() {
+                        out[x * across + c] = match (size, y1 - y0) {
+                            (3, 3) => squared::<FMA>(own, 3, 0..3, 0..3, from(x, 0), steps),
+                            (5, 5) => squared::<FMA>(own, 5, 0..5, 0..5, from(x, 0), steps),
+                            _ => squared::<FMA>(own, size, y0..y1, 0..size, from(x, 0), steps),
+                        };
                     }
                 }
                 act_on(line, act);
