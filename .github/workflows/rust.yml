@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      # The tests already passed on exactly these files, so only the build that pull requests start from is made
+      kept_only:
+        type: boolean
 
 permissions:
   contents: read
@@ -28,6 +32,7 @@ jobs:
     outputs:
       run: ${{ steps.diff.outputs.run || 'true' }}
       line: ${{ steps.line.outputs.line }}
+      tree: ${{ steps.diff.outputs.tree }}
     steps:
       # GitHub runs 20 jobs at once. Each test job of a draft waits in one of three lines, which leaves machines for finished work
       - id: line
@@ -42,6 +47,7 @@ jobs:
       - id: diff
         if: github.event_name == 'pull_request'
         run: |
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
           files=$(git diff --name-only HEAD^1 HEAD)
           echo "$files"
           if echo "$files" | grep -qE '^(rust/|docs/state\.json$|docs/development/release-checklist\.md$|installer/Telescope\.iss$|\.github/checklist_due\.py$|\.github/workflows/rust\.yml$)'; then
@@ -67,7 +73,7 @@ jobs:
     name: linux (${{ matrix.part }}/2)
     needs: changes
     # Runs unless changes said there's nothing to check, so a changes job that failed doesn't pass this silently
-    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' && !inputs.kept_only }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -87,7 +93,7 @@ jobs:
     defaults:
       run:
         working-directory: rust
-    steps:
+    steps: &linux-steps
       - uses: actions/checkout@v7
 
       # The package mirror is sometimes too slow for 160 MB, so the downloaded packages are kept. Only merges save them: a copy for every pull
@@ -220,7 +226,7 @@ jobs:
   windows-tests:
     name: windows (${{ matrix.part }}/3)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' && !inputs.kept_only }}
     runs-on: windows-latest
     # Rust's own copy of LLD links the test programs in about half the time of Microsoft's linker
     env:
@@ -245,7 +251,7 @@ jobs:
     defaults:
       run:
         working-directory: rust
-    steps:
+    steps: &windows-steps
       # Tests read the sources, fixtures and installer script as text, with the line endings they have in the repository
       - name: Keep line endings as they are
         working-directory: .
@@ -356,3 +362,54 @@ jobs:
         run: |
           echo "Tests: ${{ needs.windows-tests.result }}"
           [ "${{ needs.windows-tests.result }}" = success ] || [ "${{ needs.windows-tests.result }}" = skipped ]
+
+  # Marks these exact files as tested for a day. If the merge has the same ones, its nightly doesn't wait for a second run (release.yml).
+  # Only when every part really ran: a skipped one says nothing
+  tested:
+    name: mark as tested
+    needs: [changes, linux-tests, windows-tests]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.result == 'success'
+      && needs.linux-tests.result == 'success' && needs.windows-tests.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: date > tested
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tested-${{ needs.changes.outputs.tree }}
+          path: tested
+          retention-days: 1
+          overwrite: true
+
+  # The part with Clippy again, for a merge whose tests are skipped: it saves the build that pull requests start from
+  linux-kept:
+    name: kept build (linux)
+    if: ${{ inputs.kept_only }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - part: 2
+            programs: --test all
+            clippy: true
+    defaults:
+      run:
+        working-directory: rust
+    steps: *linux-steps
+
+  windows-kept:
+    name: kept build (windows)
+    if: ${{ inputs.kept_only }}
+    runs-on: windows-latest
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
+    strategy:
+      matrix:
+        include:
+          - part: 3
+            programs: --test all
+            clippy: true
+    defaults:
+      run:
+        working-directory: rust
+    steps: *windows-steps

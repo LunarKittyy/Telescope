@@ -1132,6 +1132,9 @@ impl Shared {
             return false;
         };
         self.newest_arrival.store(arrived, Ordering::Relaxed);
+        if pipeline.take_freed() {
+            (crate::window::app_hooks().release_memory_soon)();
+        }
         // The one place a card picture is read back for the readers of the slot: here, on this thread, before the lock they take
         if self.slot.ram_wanted() {
             out.land_until(&|| self.stopped());

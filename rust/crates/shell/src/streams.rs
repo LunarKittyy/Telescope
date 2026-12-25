@@ -1092,7 +1092,11 @@ impl Window {
     }
 
     pub fn stop_all_streams(self: &Rc<Self>) {
-        self.stop_all_because("a shortcut, the remote or a plugin");
+        if self.is_streaming() {
+            self.stop_all_because("a shortcut, the remote or a plugin");
+        } else {
+            self.with_flow(|flow, host| flow.end_waiting(host));
+        }
     }
 
     pub fn stop_all_because(self: &Rc<Self>, why: &'static str) {
@@ -2342,6 +2346,9 @@ impl FlowHost for Host<'_> {
     }
     fn stop_waiting(&mut self, source_id: &str) -> bool {
         self.w.streams.slots.forget(source_id)
+    }
+    fn end_waiting(&mut self) {
+        self.w.streams.slots.forget_all();
     }
     fn slot_came(&mut self, source_id: &str) {
         self.w.state.borrow_mut().banners.source_is_back(source_id);

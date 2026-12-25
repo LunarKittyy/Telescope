@@ -827,6 +827,9 @@ msgstr "Được tạo từ mọi thay đổi. Nhận bản sửa lỗi sớm nh
 msgid "Burst"
 msgstr "Liên tục"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "Mức"
 
@@ -1197,6 +1200,9 @@ msgstr "Nhấp vào Sao chép trên thẻ Mã QR để sao chép mã."
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "Nhấn Bắt đầu truyền phát ở góc trên bên phải cửa sổ này."
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Nhấp vào một màu trên khung xem trước. Nhấn Esc để hủy."
@@ -2040,6 +2046,9 @@ msgstr "Đường viền"
 msgid "Edit"
 msgstr "Sửa"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "Chỉnh sửa ảnh"
 
@@ -2711,6 +2720,9 @@ msgstr "Ẩn khỏi danh sách chọn"
 msgid "Hide preview"
 msgstr "Ẩn xem trước"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "Ẩn {name} khỏi danh sách chọn"
@@ -3116,6 +3128,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3212,9 +3227,6 @@ msgstr "Lớn"
 msgid "Layout"
 msgstr "Bố cục"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "Bố cục {n}"
@@ -3243,6 +3255,9 @@ msgid "Left"
 msgstr "Trái"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -6204,6 +6219,9 @@ msgstr "Hiển thị tất cả tiện ích bổ sung"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Hiện mọi thông số đo được, bao gồm cả mức tiêu tốn của từng tiện ích bổ sung."
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "Hiện viền lấy nét, sọc vằn, màu giả, biểu đồ đo, đường căn khung và thước thủy trên khung xem trước."
 
@@ -6675,6 +6693,15 @@ msgstr "Người que"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Vẫn đang ghép những dải cuối. Hãy thử lại sau ít phút."
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7717,6 +7744,9 @@ msgstr "Không khôi phục được cài đặt ảnh của camera. Hãy kiểm
 msgid "The cameras weren't removed: {message}"
 msgstr "Chưa thể gỡ các camera: {message}"
 
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
+
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
 "The certificate is this computer's own.\n"
@@ -7895,6 +7925,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Ánh sáng bị pha trộn hoặc có màu. Cân bằng trắng đã không thay đổi."
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8234,9 +8267,6 @@ msgstr "Máy chủ âm thanh không phản hồi (lệnh pactl list thất bại
 msgid "The source stays in your sources."
 msgstr ""
 
-msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "Luồng phát từ {name} đã dừng đột ngột"
@@ -8317,6 +8347,9 @@ msgstr "Mic ảo đã dừng nhận âm thanh."
 
 msgid "The vision pack couldn't be installed."
 msgstr "Không thể cài đặt gói thị giác."
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "Địa chỉ web nhận yêu cầu khi biển báo bắt đầu hoặc ngừng lên sóng"
@@ -9404,7 +9437,7 @@ msgstr "Khi nào tự động bắt đầu truyền phát"
 msgid "When to stop streaming automatically"
 msgstr "Khi nào tự động dừng truyền phát"
 
-msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -10045,6 +10078,10 @@ msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "trợ giúp hỗ trợ khắc phục sự cố câu hỏi hỏi đáp vấn đề không hoạt động bị kẹt hỏi help support troubleshooting question faq problem not working stuck ask"
 
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
+msgstr ""
+
 msgid "highlights"
 msgstr "vùng sáng"
 
@@ -10357,10 +10394,6 @@ msgstr "xanh lục xuân"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "ổn định nightly beta bản phát hành kênh bản dựng kiểm thử stable nightly beta release track builds testing"
-
-msgctxt "search"
-msgid "status bar bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -10801,6 +10834,10 @@ msgstr "{n} fps"
 msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] "{n} khung hình"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"

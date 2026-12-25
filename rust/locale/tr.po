@@ -828,6 +828,9 @@ msgstr "Her değişiklikten derlenir. Düzeltmeleri ilk olarak alır ama daha az
 msgid "Burst"
 msgstr "Seri çekim"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "Miktar"
 
@@ -1198,6 +1201,9 @@ msgstr "Kodu kopyalamak için QR kodlar kartındaki Kopyala seçeneğine tıkla.
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "Bu pencerenin sağ üst köşesindeki Yayını başlat düğmesine tıkla."
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Önizlemede bir renge tıkla. Esc iptal eder."
@@ -2043,6 +2049,9 @@ msgstr "Kenarlar"
 msgid "Edit"
 msgstr "Düzenle"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "Görüntüyü düzenle"
 
@@ -2714,6 +2723,9 @@ msgstr "Listeden gizle"
 msgid "Hide preview"
 msgstr "Önizlemeyi gizle"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "{name} kaynağını listeden gizle"
@@ -3122,6 +3134,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3218,9 +3233,6 @@ msgstr "Büyük"
 msgid "Layout"
 msgstr "Düzen"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "Düzen {n}"
@@ -3249,6 +3261,9 @@ msgid "Left"
 msgstr "Sol"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -6216,6 +6231,9 @@ msgstr "Tüm eklentileri göster"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Her eklentinin maliyeti dahil ölçülebilen tüm sayıları göster."
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "Önizlemede odak belirginleştirme, zebra, sahte renk, skoplar, kılavuzlar ve su terazisi göster."
 
@@ -6689,6 +6707,15 @@ msgstr "Çöp adam"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Son seriler hâlâ birleştiriliyor. Birazdan tekrar dene."
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7734,6 +7761,9 @@ msgstr "Kameranın fotoğraf ayarları geri yüklenemedi. ISO ve enstantanesini 
 msgid "The cameras weren't removed: {message}"
 msgstr "Kameralar kaldırılamadı: {message}"
 
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
+
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
 "The certificate is this computer's own.\n"
@@ -7912,6 +7942,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Işık karışık veya renkli. Beyaz dengesi değiştirilmedi."
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8252,9 +8285,6 @@ msgstr "Ses sunucusu yanıt vermedi (pactl list başarısız oldu)."
 msgid "The source stays in your sources."
 msgstr ""
 
-msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "{name} kaynağından gelen yayın beklenmedik şekilde durdu"
@@ -8335,6 +8365,9 @@ msgstr "Sanal mikrofon ses almayı durdurdu."
 
 msgid "The vision pack couldn't be installed."
 msgstr "Vision paketi yüklenemedi."
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "Tabela yayına geçtiğinde veya yayından çıktığında istek alan web adresi"
@@ -9422,7 +9455,7 @@ msgstr "Yayının otomatik olarak ne zaman başlatılacağı"
 msgid "When to stop streaming automatically"
 msgstr "Yayının otomatik olarak ne zaman durdurulacağı"
 
-msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -10064,6 +10097,10 @@ msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "yardım destek sorun giderme soru sss problem çalışmıyor takıldı sor danış help support troubleshooting question faq problem not working stuck ask"
 
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
+msgstr ""
+
 msgid "highlights"
 msgstr "parlak alanlar"
 
@@ -10376,10 +10413,6 @@ msgstr "bahar yeşili"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "kararlı nightly beta sürüm kanalı derlemeler test stable nightly beta release track builds testing"
-
-msgctxt "search"
-msgid "status bar bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -10823,6 +10856,10 @@ msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] "{n} kare"
 msgstr[1] "{n} kare"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"

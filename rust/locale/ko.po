@@ -827,6 +827,9 @@ msgstr "모든 변경 사항마다 빌드돼요. 수정 사항을 가장 먼저 
 msgid "Burst"
 msgstr "연사"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "조절량"
 
@@ -1197,6 +1200,9 @@ msgstr "코드를 복사하려면 QR 코드 카드의 복사를 클릭하세요.
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "이 창 오른쪽 위에 있는 스트리밍 시작을 누르세요."
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "미리보기에서 색상을 클릭하세요. 취소하려면 Esc를 누르세요."
@@ -2040,6 +2046,9 @@ msgstr "가장자리"
 msgid "Edit"
 msgstr "편집"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "화면 편집"
 
@@ -2711,6 +2720,9 @@ msgstr "선택 목록에서 숨기기"
 msgid "Hide preview"
 msgstr "미리보기 숨기기"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "선택 목록에서 {name} 숨기기"
@@ -3116,6 +3128,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3212,9 +3227,6 @@ msgstr "크게"
 msgid "Layout"
 msgstr "레이아웃"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "레이아웃 {n}"
@@ -3243,6 +3255,9 @@ msgid "Left"
 msgstr "왼쪽"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -6204,6 +6219,9 @@ msgstr "모든 플러그인 표시"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "각 플러그인의 리소스 사용량을 포함해 측정 가능한 모든 수치를 표시해요."
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "미리보기에 포커스 피킹, 지브라, 폴스 컬러, 스코프, 가이드, 수평계를 표시해요."
 
@@ -6675,6 +6693,15 @@ msgstr "스틱맨"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "마지막 브라케팅을 아직 병합하는 중이에요. 잠시 후 다시 시도해 보세요."
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7717,6 +7744,9 @@ msgstr "카메라의 사진 설정을 복원할 수 없었어요. ISO와 셔터 
 msgid "The cameras weren't removed: {message}"
 msgstr "카메라를 제거하지 못했어요: {message}"
 
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
+
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
 "The certificate is this computer's own.\n"
@@ -7895,6 +7925,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "조명이 혼합되어 있거나 색이 들어가 있어요. 화이트 밸런스는 변경되지 않았어요."
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8234,9 +8267,6 @@ msgstr "사운드 서버가 응답하지 않았어요(pactl list 실패)."
 msgid "The source stays in your sources."
 msgstr ""
 
-msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "{name}의 스트림이 예기치 않게 중지되었어요"
@@ -8317,6 +8347,9 @@ msgstr "가상 마이크가 오디오 입력을 받지 못하고 중지되었어
 
 msgid "The vision pack couldn't be installed."
 msgstr "Vision 팩을 설치할 수 없어요."
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "표시가 온에어 또는 오프에어될 때 요청을 받을 웹 주소"
@@ -9404,7 +9437,7 @@ msgstr "스트리밍을 자동으로 시작할 시점"
 msgid "When to stop streaming automatically"
 msgstr "스트리밍을 자동으로 중지할 시점"
 
-msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -10045,6 +10078,10 @@ msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "도움말 지원 문제 해결 질문 faq 작동 안 함 질문하기 help support troubleshooting question faq problem not working stuck ask"
 
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
+msgstr ""
+
 msgid "highlights"
 msgstr "밝은 영역"
 
@@ -10357,10 +10394,6 @@ msgstr "봄초록색"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "안정 nightly 베타 릴리스 트랙 빌드 테스트 stable nightly beta release track builds testing"
-
-msgctxt "search"
-msgid "status bar bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -10801,6 +10834,10 @@ msgstr "{n} fps"
 msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] "{n} 프레임"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"

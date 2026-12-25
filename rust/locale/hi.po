@@ -828,6 +828,9 @@ msgstr "हर बदलाव से बना. इसमें सुधार
 msgid "Burst"
 msgstr "बर्स्ट"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "अंतर"
 
@@ -1198,6 +1201,9 @@ msgstr "कोड कॉपी करने के लिए QR कोड का
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "इस विंडो के ऊपरी दाएं कोने में 'स्ट्रीमिंग शुरू करें' पर क्लिक करें."
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "प्रीव्यू पर किसी रंग पर क्लिक करें. रद्द करने के लिए Esc दबाएं."
@@ -2043,6 +2049,9 @@ msgstr "किनारे"
 msgid "Edit"
 msgstr "एडिट करें"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "तस्वीर एडिट करें"
 
@@ -2714,6 +2723,9 @@ msgstr "सूची से छिपाएं"
 msgid "Hide preview"
 msgstr "प्रीव्यू छिपाएं"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "{name} को सूची से छिपाएं"
@@ -3122,6 +3134,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3218,9 +3233,6 @@ msgstr "बड़ा"
 msgid "Layout"
 msgstr "लेआउट"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "लेआउट {n}"
@@ -3249,6 +3261,9 @@ msgid "Left"
 msgstr "बाएँ"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -6216,6 +6231,9 @@ msgstr "सभी प्लगइन्स दिखाएं"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "मापा जा सकने वाला हर आंकड़ा दिखाएं, जिसमें हर प्लगइन का लोड भी शामिल है."
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "प्रीव्यू पर फ़ोकस पीकिंग, ज़ेब्रा, फ़ॉल्स कलर, स्कोप, गाइड और लेवल दिखाएं."
 
@@ -6689,6 +6707,15 @@ msgstr "स्टिक फ़िगर"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "आखिरी ब्रैकेट अभी भी मर्ज हो रहे हैं. थोड़ी देर बाद फिर कोशिश करें."
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7734,6 +7761,9 @@ msgstr "कैमरे की फ़ोटो सेटिंग्स वा�
 msgid "The cameras weren't removed: {message}"
 msgstr "कैमरे हटाए नहीं जा सके: {message}"
 
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
+
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
 "The certificate is this computer's own.\n"
@@ -7912,6 +7942,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "रोशनी मिली-जुली या रंगीन है. व्हाइट बैलेंस नहीं बदला गया."
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8252,9 +8285,6 @@ msgstr "साउंड सर्वर ने जवाब नहीं दि�
 msgid "The source stays in your sources."
 msgstr ""
 
-msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "{name} से स्ट्रीम अचानक रुक गई"
@@ -8335,6 +8365,9 @@ msgstr "वर्चुअल माइक्रोफ़ोन ने ऑडि
 
 msgid "The vision pack couldn't be installed."
 msgstr "विज़न पैक इंस्टॉल नहीं किया जा सका."
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "वह वेब पता जिसे साइन के ऑन एयर या ऑफ़ एयर होने पर रिक्वेस्ट मिलती है"
@@ -9422,7 +9455,7 @@ msgstr "ऑटोमैटिक रूप से स्ट्रीमिंग
 msgid "When to stop streaming automatically"
 msgstr "ऑटोमैटिक रूप से स्ट्रीमिंग कब रोकें"
 
-msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -10064,6 +10097,10 @@ msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "मदद सहायता समस्या निवारण सवाल समस्या काम नहीं कर रहा पूछें help support troubleshooting question faq problem not working stuck ask"
 
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
+msgstr ""
+
 msgid "highlights"
 msgstr "हाइलाइट्स"
 
@@ -10376,10 +10413,6 @@ msgstr "चमकीला हरा"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "स्टेबल नाइटली बीटा रिलीज़ ट्रैक बिल्ड टेस्टिंग stable nightly beta release track builds testing"
-
-msgctxt "search"
-msgid "status bar bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -10823,6 +10856,10 @@ msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] "{n} फ़्रेम"
 msgstr[1] "{n} फ़्रेम"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"

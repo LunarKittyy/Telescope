@@ -819,6 +819,9 @@ msgstr ""
 msgid "Burst"
 msgstr ""
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr ""
 
@@ -1188,6 +1191,9 @@ msgid "Click Copy on the QR codes card to copy the code."
 msgstr ""
 
 msgid "Click Start streaming in the top right corner of this window."
+msgstr ""
+
+msgid "Click a button in the bars to hide it."
 msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
@@ -2034,6 +2040,9 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr ""
 
@@ -2705,6 +2714,9 @@ msgstr ""
 msgid "Hide preview"
 msgstr ""
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr ""
@@ -3113,6 +3125,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3209,9 +3224,6 @@ msgstr ""
 msgid "Layout"
 msgstr ""
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr ""
@@ -3240,6 +3252,9 @@ msgid "Left"
 msgstr ""
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -6207,6 +6222,9 @@ msgstr ""
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr ""
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr ""
 
@@ -6679,6 +6697,15 @@ msgid "Stick figure"
 msgstr ""
 
 msgid "Still merging the last brackets. Try again in a moment."
+msgstr ""
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
 msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
@@ -7712,6 +7739,9 @@ msgstr ""
 msgid "The cameras weren't removed: {message}"
 msgstr ""
 
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
+
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
 "The certificate is this computer's own.\n"
@@ -7886,6 +7916,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr ""
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8211,9 +8244,6 @@ msgstr ""
 msgid "The source stays in your sources."
 msgstr ""
 
-msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr ""
@@ -8293,6 +8323,9 @@ msgid "The virtual microphone stopped taking audio."
 msgstr ""
 
 msgid "The vision pack couldn't be installed."
+msgstr ""
+
+msgid "The way back here when the other buttons are hidden."
 msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
@@ -9381,7 +9414,7 @@ msgstr ""
 msgid "When to stop streaming automatically"
 msgstr ""
 
-msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -10023,6 +10056,10 @@ msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr ""
 
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
+msgstr ""
+
 msgid "highlights"
 msgstr ""
 
@@ -10334,10 +10371,6 @@ msgstr ""
 
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
-msgstr ""
-
-msgctxt "search"
-msgid "status bar bottom bar footer list effects running switched on hide show"
 msgstr ""
 
 msgctxt "search"
@@ -10782,6 +10815,10 @@ msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] ""
 msgstr[1] ""
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"

@@ -712,6 +712,20 @@ pub fn arrange_card_order(w: &std::rc::Rc<window::Window>, how: u8) {
     }
 }
 
+/// Puts a drawn picture on the preview, as a running stream would.
+pub fn show_picture(w: &window::Window) {
+    let Some(preview) = w.pieces.iter().find(|r| r.plugin == "preview" && r.ui == "card") else { return };
+    let mut pixels = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(960, 540);
+    for (i, pixel) in pixels.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = ((i % 960) as i32, (i / 960) as i32);
+        let person = (x - 480).pow(2) + (y - 200).pow(2) < 95 * 95 || (x - 480).pow(2) + (y - 560).pow(2) * 2 < 230 * 230;
+        let light = (y * 60 / 540) as u8;
+        *pixel = if person { slint::Rgb8Pixel::new(214 - light, 176 - light, 148 - light) } else { slint::Rgb8Pixel::new(120 - light, 138 - light, 160 - light) };
+    }
+    let _ = w.ui.set_property(&format!("{}-frame", preview.id), slint_interpreter::Value::Image(slint::Image::from_rgb8(pixels)));
+    let _ = w.ui.set_property(&format!("{}-has-frame", preview.id), slint_interpreter::Value::Bool(true));
+}
+
 const COLOURS: [[u8; 3]; 9] = [[92, 122, 150], [150, 118, 88], [104, 140, 104], [140, 100, 130], [96, 134, 140], [146, 136, 92], [120, 112, 152], [152, 104, 100], [110, 118, 126]];
 
 /// The row of tiles with streams of these names, each with a drawn picture; those past the four virtual cameras are sent on or in One picture.
