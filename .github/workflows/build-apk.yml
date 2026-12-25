@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 jobs:
-  # "android" runs on every pull request so it can be a required check, and skips itself when nothing it covers changed
+  # "android" runs on every pull request so it can be a required check, and skips its work when nothing it covers changed
   changes:
     name: changes (android)
     runs-on: ubuntu-latest
@@ -41,16 +41,55 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
 
-  build:
-    name: android
+  # Lint + unit tests and the R8 release build run in parallel on separate runners so neither contends on CPU or JVM heap
+  test:
+    name: android (test)
     needs: changes
-    # Runs unless changes said there's nothing to check, so a changes job that failed doesn't pass this silently
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
-    # A new push to a ready pull request cancels the check still running for the old one. Every push to a draft
-    # runs on its own (its group has the commit in it), so each one finishes and reports.
     concurrency:
-      group: apk-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && format('-{0}', github.sha) || '' }}
+      group: apk-test-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && format('-{0}', github.sha) || '' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: >-
+            platform-tools
+            platforms;android-34
+            build-tools;34.0.0
+
+      - name: Write local.properties
+        working-directory: android
+        run: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+
+      - name: Make gradlew executable
+        working-directory: android
+        run: chmod +x gradlew
+
+      # With the configuration cache Gradle runs lint beside the tests, not after them
+      - name: Lint and unit test
+        working-directory: android
+        run: ./gradlew lintDebug testDebugUnitTest --configuration-cache
+
+  build:
+    name: android (release)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: apk-release-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && format('-{0}', github.sha) || '' }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     steps:
       - uses: actions/checkout@v7
@@ -95,20 +134,19 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/telescope-release.jks"
           echo "TELESCOPE_KEYSTORE_FILE=$RUNNER_TEMP/telescope-release.jks" >> "$GITHUB_ENV"
 
-      # One Gradle invocation with configuration cache runs lint, unit tests and the release APK together.
-      # lintDebug already checks every rule lintVitalRelease runs, so skipping lintVitalRelease avoids repeating lint.
-      - name: Lint, unit test and build release APK
+      # android (test) runs full lintDebug in parallel, which checks every rule lintVitalRelease runs
+      - name: Build release APK
         working-directory: android
         env:
           TELESCOPE_KEYSTORE_PASSWORD: ${{ inputs.channel && secrets.TELESCOPE_KEYSTORE_PASSWORD || '' }}
           TELESCOPE_KEY_ALIAS: ${{ inputs.channel && secrets.TELESCOPE_KEY_ALIAS || '' }}
           TELESCOPE_KEY_PASSWORD: ${{ inputs.channel && secrets.TELESCOPE_KEY_PASSWORD || '' }}
         run: >-
-          ./gradlew lintDebug testDebugUnitTest assembleRelease
+          ./gradlew assembleRelease
           -PbuildNumber=${{ inputs.build || '1' }}
           -Pchannel=${{ inputs.channel || 'dev' }}
           -x lintVitalRelease
-          --configuration-cache --parallel
+          --configuration-cache
 
       - name: Rename APK
         run: cp android/app/build/outputs/apk/release/app-release.apk Telescope.apk
@@ -139,3 +177,16 @@ jobs:
           path: android/app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
           retention-days: 90
+
+  # The required check: green when both test and release passed, or when changes skipped them
+  android:
+    name: android
+    needs: [test, build]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed
+        run: |
+          echo "Test: ${{ needs.test.result }}, Build: ${{ needs.build.result }}"
+          ([ "${{ needs.test.result }}" = success ] || [ "${{ needs.test.result }}" = skipped ]) &&
+          ([ "${{ needs.build.result }}" = success ] || [ "${{ needs.build.result }}" = skipped ])

@@ -2,7 +2,7 @@ name: CodeQL
 
 on:
   push:
-    branches: [master]
+    branches: [master, meow3/ci-five-minutes]
   pull_request:
     branches: [master]
   schedule:
@@ -109,12 +109,9 @@ jobs:
           path: &macros |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
-            ~/.cargo/registry/src
             ${{ runner.temp }}/codeql-cargo
-          key: codeql-cargo-v2-${{ steps.rustc.outputs.version }}-${{ hashFiles('rust/Cargo.lock') }}
-          restore-keys: |
-            codeql-cargo-v2-${{ steps.rustc.outputs.version }}-
-            codeql-cargo-${{ steps.rustc.outputs.version }}-
+          key: codeql-cargo-${{ steps.rustc.outputs.version }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: codeql-cargo-${{ steps.rustc.outputs.version }}-
 
       - uses: github/codeql-action/init@v4
         if: needs.changes.outputs.rust != 'false'
@@ -133,7 +130,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: *macros
-          key: codeql-cargo-v2-${{ steps.rustc.outputs.version }}-${{ hashFiles('rust/Cargo.lock') }}
+          key: codeql-cargo-${{ steps.rustc.outputs.version }}-${{ hashFiles('rust/Cargo.lock') }}
 
   analyze:
     name: ${{ matrix.language }}
