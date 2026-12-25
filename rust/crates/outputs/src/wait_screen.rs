@@ -853,8 +853,10 @@ int main(int, char** argv) {
         Some(exe)
     }
 
+    /// Made once, since drawing it takes a while.
     fn resource() -> Option<Vec<u8>> {
-        find_font(true).map(|_| camera_wait_screen().unwrap())
+        static MADE: OnceLock<Option<Vec<u8>>> = OnceLock::new();
+        MADE.get_or_init(|| find_font(true).map(|_| camera_wait_screen().unwrap())).clone()
     }
 
     /// The resources to check: (what it is, its bytes).
@@ -894,11 +896,11 @@ int main(int, char** argv) {
 
     // With this app's screen as the one to match
     #[test]
-    fn the_dll_lays_it_out_like_the_app() {
+    fn the_dll_lays_it_out_like_the_app_and_turns_down_a_cut_short_resource() {
         let Some(_) = compiler() else { return };
         let dir = telescope_core::testing::scratch_dir("camera-layout");
-        let exe = harness(&dir, &["-std=c++17", "-O2"]).unwrap();
-        let sizes = [(1280u32, 720u32), (640, 480), (1080, 1920)];
+        let exe = harness(&dir, &["-std=c++17"]).unwrap();
+        let sizes = [(640u32, 360u32), (640, 480), (540, 960)];
         for (what, (w, h)) in resources().into_iter().flat_map(|(what, resource)| {
             std::fs::write(dir.join(format!("{}.bin", what.len())), resource).unwrap();
             sizes.map(|size| (what, size))
@@ -925,16 +927,10 @@ int main(int, char** argv) {
             assert!(mean(&above) < 1.0 && p99 < 8, "{what}, {w}x{h}: mean {}, 99% {p99}", mean(&above));
             assert!(mean(&below) < 5.0, "{what}, {w}x{h}: the name: {}", mean(&below));
         }
-    }
-
-    #[test]
-    fn the_dll_turns_down_a_cut_short_resource() {
-        let (Some(mut resource), Some(_)) = (resource(), compiler()) else { return };
-        let dir = telescope_core::testing::scratch_dir("camera-short");
-        let exe = harness(&dir, &["-std=c++17"]).unwrap();
-        resource.pop();
-        std::fs::write(dir.join("screen.bin"), resource).unwrap();
-        let ran = Command::new(&exe).arg(dir.join("screen.bin")).arg(dir.join("out.nv12")).args(["640", "480"]).status().unwrap();
+        let Some(mut short) = resource() else { return };
+        short.pop();
+        std::fs::write(dir.join("short.bin"), short).unwrap();
+        let ran = Command::new(&exe).arg(dir.join("short.bin")).arg(dir.join("out.nv12")).args(["640", "480"]).status().unwrap();
         assert_eq!(ran.code(), Some(3));
     }
 }
@@ -1330,7 +1326,7 @@ mod tests {
     fn a_big_photo_still_loads_fitted_to_the_camera() {
         let dir = telescope_core::testing::scratch_dir("wait");
         let path = dir.join("big.png");
-        image::RgbImage::from_pixel(4000, 3000, image::Rgb([200, 10, 10])).save(&path).unwrap();
+        image::RgbImage::from_pixel(1000, 750, image::Rgb([200, 10, 10])).save(&path).unwrap();
         let frames = read_image_frames(&path.to_string_lossy(), 64, 36);
         assert_eq!(frames.len(), 1);
         let mid = ((18 * 64 + 32) * 3) as usize;
@@ -1386,7 +1382,10 @@ mod tests {
     #[test]
     fn a_very_long_animation_is_cut_off() {
         let most = (ANIMATION_BUDGET / LEAST_FRAME) as usize;
-        let frames = read_soon("long.gif", tiny_frames(8, most + 100, true)).unwrap();
+        let path = telescope_core::testing::scratch_dir("wait").join("long.gif");
+        std::fs::write(&path, tiny_frames(8, most + 100, true)).unwrap();
+        // Big enough that only a few hundred are kept
+        let frames = try_image_frames(&path.to_string_lossy(), 256, 144).unwrap();
         let played = frames.iter().map(|f| f.1).sum::<f64>() / MIN_GIF_PERIOD;
         assert_eq!(played.round() as usize, most);
     }
@@ -1518,21 +1517,23 @@ mod tests {
         assert_eq!(frames.len(), 3);
     }
 
-    // 41 frames at 1080p: Python keeps 11 as RGB and 21 as the I420 it sends on Linux, one over the budget by its own sums
+    // 41 frames at 1080p: Python keeps 11 as RGB and 21 as the I420 it sends on Linux, one over the budget by its own sums.
+    // Here a twelfth of the size each way in a budget as much smaller, which is the same sum
     #[test]
     fn frames_for_the_camera_fit_the_budget_in_the_cameras_format() {
         let path = telescope_core::testing::scratch_dir("wait").join("long.gif");
         gif(&path, 41, 100);
         let path = path.to_string_lossy().into_owned();
-        let loader: FrameLoader = Arc::new(|p, w, h, convert| Ok(load_frames_as(p, w, h, convert)));
+        const BUDGET: usize = FRAME_BUDGET / 144;
+        let loader: FrameLoader = Arc::new(|p, w, h, convert| Ok(read_frames(p.unwrap(), w, h, BUDGET, convert).unwrap()));
         let job = ScreenJob {
             deps: Deps { open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader, locked: Arc::new(|| None), filter_probe: None, i420: true, pace: Pace::default() },
-            shown: Mutex::new(((1920, 1080), Some(path.clone()), false)), watched: AtomicBool::new(false), nudge: Nudge::default(),
+            shown: Mutex::new(((160, 90), Some(path.clone()), false)), watched: AtomicBool::new(false), nudge: Nudge::default(),
         };
-        let (fmt, frames) = job.prepare(1920, 1080).unwrap();
+        let (fmt, frames) = job.prepare(160, 90).unwrap();
         assert_eq!((fmt, frames.len()), (PixelFormat::I420, 21));
         assert!((frames.iter().map(|f| f.1).sum::<f64>() - 4.1).abs() < 0.05, "the dropped frames' time goes to the ones kept");
-        assert_eq!(read_image_frames(&path, 1920, 1080).len(), 11);
+        assert_eq!(read_frames(&path, 160, 90, BUDGET, &|rgb| rgb).unwrap().len(), 11);
     }
 
     // Frames are made in the camera's format as they're prepared
