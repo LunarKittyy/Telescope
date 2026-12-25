@@ -984,6 +984,7 @@ impl Window {
         let _ = self.ui.set_property("banners", SValue::Model(ModelRc::from(self.banner_rows.clone())));
         let _ = self.ui.set_property("picture-banners", SValue::Model(ModelRc::from(self.picture_banner_rows.clone())));
         let _ = self.ui.set_property("late-banners", SValue::Model(ModelRc::from(self.late_banner_rows.clone())));
+        let _ = self.ui.set_property("tile-thumbs", SValue::Model(ModelRc::from(self.streams.tile_thumbs.clone())));
         let num = |v: &SValue| match v { SValue::Number(n) => *n as f32, _ => 0.0 };
         let text = |v: &SValue| match v { SValue::String(s) => s.to_string(), _ => String::new() };
         let ui = &self.ui;
@@ -1464,6 +1465,7 @@ impl Window {
             return self.process(); // the picture's plugin hears of it
         }
         self.show_cameras();
+        self.sync_preview_wake();
         self.show_banners();
         self.show_bar();
         self.paint_pick();
@@ -1534,6 +1536,11 @@ impl Window {
         !asked
     }
 
+    /// Whether a frame has asked for a paint that hasn't run yet, for tests.
+    pub fn frame_waits(&self) -> bool {
+        self.streams.frame_wake.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
     /// How often the timer is set to look around now, for tests.
     pub fn housekeeping_ms(&self) -> u128 {
         self.preview_timer.interval().as_millis()
@@ -1547,6 +1554,7 @@ impl Window {
 
     pub(crate) fn housekeeping(self: &Rc<Self>) {
         self.sync_preview_visibility();
+        self.sync_preview_wake();
         self.watch_focus();
         crate::asleep::look(self);
         self.paint_preview();

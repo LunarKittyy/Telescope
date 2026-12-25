@@ -31,6 +31,19 @@ fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
 @fragment
 fn fs_shrink(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let o = vec2<f32>(floor(pos.xy));
+    if (p.src.x % (2u * p.dst.x) == 0u) && (p.src.y % (2u * p.dst.y) == 0u) {
+        let kx = p.src.x / p.dst.x;
+        let ky = p.src.y / p.dst.y;
+        let base = vec2<f32>(f32(u32(o.x) * kx), f32(u32(o.y) * ky));
+        let inv = 1.0 / vec2<f32>(p.src);
+        var sum = vec3<f32>(0.0);
+        for (var y = 0u; y < ky; y += 2u) {
+            for (var x = 0u; x < kx; x += 2u) {
+                sum += textureSampleLevel(a, smp, (base + vec2<f32>(f32(x) + 1.0, f32(y) + 1.0)) * inv, 0.0).rgb;
+            }
+        }
+        return vec4<f32>(sum / f32((kx / 2u) * (ky / 2u)), 1.0);
+    }
     let scale = vec2<f32>(p.src) / vec2<f32>(p.dst);
     let lo = o * scale;
     let hi = lo + scale;
@@ -51,6 +64,19 @@ fn fs_shrink(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
 // One plane's area average at an output pixel o of the target, as fs_shrink makes it for colours
 fn area_plane(t: texture_2d<f32>, src: vec2<u32>, o: vec2<f32>) -> f32 {
+    if (src.x % (2u * p.dst.x) == 0u) && (src.y % (2u * p.dst.y) == 0u) {
+        let kx = src.x / p.dst.x;
+        let ky = src.y / p.dst.y;
+        let base = vec2<f32>(f32(u32(o.x) * kx), f32(u32(o.y) * ky));
+        let inv = 1.0 / vec2<f32>(src);
+        var sum = 0.0;
+        for (var y = 0u; y < ky; y += 2u) {
+            for (var x = 0u; x < kx; x += 2u) {
+                sum += textureSampleLevel(t, smp, (base + vec2<f32>(f32(x) + 1.0, f32(y) + 1.0)) * inv, 0.0).r;
+            }
+        }
+        return sum / f32((kx / 2u) * (ky / 2u));
+    }
     let scale = vec2<f32>(src) / vec2<f32>(p.dst);
     let lo = o * scale;
     let hi = lo + scale;
@@ -117,11 +143,13 @@ fn counts(j: i32) -> f32 {
 @fragment
 fn fs_blur(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let reach = i32(p.taps / 2u);
-    var sum = vec4<f32>(0.0);
-    var norm = 0.0;
-    for (var j = -reach; j <= reach; j++) {
-        sum += textureLoad(a, along(vec2<i32>(pos.xy), j), 0) * counts(j);
-        norm += counts(j);
+    let o = vec2<i32>(pos.xy);
+    var sum = textureLoad(a, o, 0);
+    var norm = 1.0;
+    for (var j = 1; j <= reach; j++) {
+        let w = counts(j);
+        sum += (textureLoad(a, along(o, j), 0) + textureLoad(a, along(o, -j), 0)) * w;
+        norm += 2.0 * w;
     }
     return sum / norm;
 }
@@ -135,17 +163,25 @@ struct Both {
 @fragment
 fn fs_blur_both(@builtin(position) pos: vec4<f32>) -> Both {
     let reach = i32(p.taps / 2u);
-    var plain = vec4<f32>(0.0);
-    var weighted = vec4<f32>(0.0);
-    var norm = 0.0;
-    for (var j = -reach; j <= reach; j++) {
-        let c = along(vec2<i32>(pos.xy), j);
-        let v = textureLoad(a, c, 0);
+    let o = vec2<i32>(pos.xy);
+    let inv = 1.0 / vec2<f32>(p.dst);
+    let v0 = textureLoad(a, o, 0);
+    let w0 = textureSampleLevel(b, smp, (vec2<f32>(o) + 0.5) * inv, 0.0).r;
+    var plain = v0;
+    var weighted = vec4<f32>(v0.rgb * w0, w0);
+    var norm = 1.0;
+    for (var j = 1; j <= reach; j++) {
+        let g = counts(j);
+        let cp = along(o, j);
+        let cm = along(o, -j);
+        let vp = textureLoad(a, cp, 0);
+        let vm = textureLoad(a, cm, 0);
         // The card's own weights come at another size than the blur is worked at
-        let w = textureSampleLevel(b, smp, (vec2<f32>(c) + 0.5) / vec2<f32>(p.dst), 0.0).r;
-        plain += v * counts(j);
-        weighted += vec4<f32>(v.rgb * w, w) * counts(j);
-        norm += counts(j);
+        let wp = textureSampleLevel(b, smp, (vec2<f32>(cp) + 0.5) * inv, 0.0).r;
+        let wm = textureSampleLevel(b, smp, (vec2<f32>(cm) + 0.5) * inv, 0.0).r;
+        plain += (vp + vm) * g;
+        weighted += (vec4<f32>(vp.rgb * wp, wp) + vec4<f32>(vm.rgb * wm, wm)) * g;
+        norm += 2.0 * g;
     }
     return Both(plain / norm, weighted / norm);
 }
@@ -154,14 +190,17 @@ fn fs_blur_both(@builtin(position) pos: vec4<f32>) -> Both {
 @fragment
 fn fs_finish_both(@builtin(position) pos: vec4<f32>) -> Both {
     let reach = i32(p.taps / 2u);
-    var plain = vec4<f32>(0.0);
-    var weighted = vec4<f32>(0.0);
-    var norm = 0.0;
-    for (var j = -reach; j <= reach; j++) {
-        let c = along(vec2<i32>(pos.xy), j);
-        plain += textureLoad(a, c, 0) * counts(j);
-        weighted += textureLoad(b, c, 0) * counts(j);
-        norm += counts(j);
+    let o = vec2<i32>(pos.xy);
+    var plain = textureLoad(a, o, 0);
+    var weighted = textureLoad(b, o, 0);
+    var norm = 1.0;
+    for (var j = 1; j <= reach; j++) {
+        let g = counts(j);
+        let cp = along(o, j);
+        let cm = along(o, -j);
+        plain += (textureLoad(a, cp, 0) + textureLoad(a, cm, 0)) * g;
+        weighted += (textureLoad(b, cp, 0) + textureLoad(b, cm, 0)) * g;
+        norm += 2.0 * g;
     }
     plain /= norm;
     let t = weighted / norm;

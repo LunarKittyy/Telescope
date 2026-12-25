@@ -279,6 +279,19 @@ impl PreviewScaler {
         }
     }
 
+    /// The picture as RGBA straight off the graphics card when it already lives there; None when not on the card or it failed.
+    fn card_rgba_picture(&mut self, frame: &telescope_core::media::PipelineFrame, width: u32, height: u32) -> Option<Vec<u8>> {
+        let gpu = self.gpu.get_or_insert_with(gpu::Gpu::shared).clone()?;
+        match gpu.rgba_picture(frame, width, height)? {
+            Ok(rgba) => Some(rgba),
+            Err(why) => {
+                log::warn!("The preview can't be drawn on the graphics card ({why}); drawing it on the processor");
+                self.gpu = Some(None);
+                None
+            }
+        }
+    }
+
     /// The picture as RGB from FFmpeg's scaler, or ours without it.
     fn processor_rgb(&mut self, frame: &Frame, width: u32, height: u32) -> Vec<u8> {
         #[cfg(ffmpeg)]
@@ -306,6 +319,14 @@ impl Scaler for PreviewScaler {
         if let Some(rgba) = self.card_rgba(frame, width, height) {
             return rgba;
         }
+        #[cfg(ffmpeg)]
+        if let (Some(cpu), PixelFormat::I420) = (&mut self.cpu, frame.format) {
+            let mut rgba = vec![0; width as usize * height as usize * 4];
+            if cpu.rgba_into(frame, width, height, &mut rgba) {
+                return rgba;
+            }
+            return Vec::new();
+        }
         let rgb = self.processor_rgb(frame, width, height);
         if rgb.len() != width as usize * height as usize * 3 {
             return Vec::new();
@@ -316,19 +337,62 @@ impl Scaler for PreviewScaler {
     }
 
     fn rgb_into(&mut self, frame: &Frame, width: u32, height: u32, out: &mut [u8]) -> bool {
-        let rgb = match self.card_rgba(frame, width, height) {
-            Some(rgba) if out.len() == width as usize * height as usize * 3 && rgba.len() == out.len() / 3 * 4 => {
+        if let Some(rgba) = self.card_rgba(frame, width, height) {
+            let fits = out.len() == rgba.len() / 4 * 3;
+            if fits {
                 telescope_core::image::drop_alpha(&rgba, width as usize, out);
-                return true;
             }
-            Some(rgba) => rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect(),
-            None => self.processor_rgb(frame, width, height),
-        };
+            return fits;
+        }
+        #[cfg(ffmpeg)]
+        if let (Some(cpu), PixelFormat::I420) = (&mut self.cpu, frame.format) {
+            return cpu.rgb_into(frame, width, height, out);
+        }
+        let rgb = plain_scale::rgb(frame, width, height);
         let fits = rgb.len() == out.len();
         if fits {
             out.copy_from_slice(&rgb);
         }
         fits
+    }
+
+    fn rgba_into(&mut self, frame: &Frame, width: u32, height: u32, out: &mut [u8]) -> bool {
+        let need = width as usize * height as usize * 4;
+        if out.len() != need || need == 0 {
+            return false;
+        }
+        if let Some(rgba) = self.card_rgba(frame, width, height) {
+            if rgba.len() == need {
+                out.copy_from_slice(&rgba);
+                return true;
+            }
+            return false;
+        }
+        #[cfg(ffmpeg)]
+        if let (Some(cpu), PixelFormat::I420) = (&mut self.cpu, frame.format) {
+            return cpu.rgba_into(frame, width, height, out);
+        }
+        let rgb = plain_scale::rgb(frame, width, height);
+        if rgb.len() != width as usize * height as usize * 3 {
+            return false;
+        }
+        telescope_core::image::add_alpha(&rgb, width as usize, out);
+        true
+    }
+
+    fn rgba_picture_into(&mut self, frame: &telescope_core::media::PipelineFrame, width: u32, height: u32, out: &mut [u8]) -> bool {
+        let need = width as usize * height as usize * 4;
+        if out.len() != need || need == 0 {
+            return false;
+        }
+        if let Some(rgba) = self.card_rgba_picture(frame, width, height) {
+            if rgba.len() == need {
+                out.copy_from_slice(&rgba);
+                return true;
+            }
+            return false;
+        }
+        self.rgba_into(&frame.land(), width, height, out)
     }
 }
 

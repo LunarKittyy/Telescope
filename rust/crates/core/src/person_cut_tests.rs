@@ -493,6 +493,49 @@ fn nine_adds_up_nine_by_nine() {
 }
 
 #[test]
+fn a_finder_that_was_busy_with_another_picture_draws_the_same_edges_as_a_new_one() {
+    let bits = |f: &PersonFinder| (f.person.iter().map(|v| v.to_bits()).collect::<Vec<_>>(), f.edges.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>(),
+        f.colours.iter().flatten().flatten().map(|v| v.to_bits()).collect::<Vec<_>>());
+    let fit = |finder: &mut PersonFinder, grid: (usize, usize), shift: f32, cut: &PersonCut, less: bool| {
+        // Noise all over the scratch shows up wherever something is left of the picture before
+        let now = small_yuv(&figure(grid.0 * 4, grid.1 * 4, shift), grid.0, grid.1).unwrap();
+        finder.person = now[0].iter().enumerate().map(|(i, y)| if i % 97 == 0 { 0.6 } else { f32::from(u8::from(*y < 110)) }).collect();
+        (finder.now, finder.view) = ((now, Vec::new()), Some(View { grid, at: Area::WHOLE }));
+        finder.fit(cut, less);
+    };
+    let soft = PersonCut { soft: 0.5, pull_in: 1.5, ..PersonCut::default() };
+    let mut used = PersonFinder::default();
+    // Landscape and portrait have as many pixels, so the scratch keeps its size and what is in it
+    for (grid, shift, cut, less) in [((256, 144), 0.1, soft, false), ((144, 256), -0.2, PersonCut::default(), false), ((144, 256), 0.0, soft, true), ((192, 192), 0.2, soft, false),
+        ((256, 144), 0.0, PersonCut::default(), true), ((256, 144), 0.3, PersonCut { pull_in: 0.0, ..soft }, false)] {
+        let mut fresh = PersonFinder::default();
+        fit(&mut used, grid, shift, &cut, less);
+        fit(&mut fresh, grid, shift, &cut, less);
+        assert!(bits(&used) == bits(&fresh), "{grid:?}, less {less}");
+    }
+}
+
+#[test]
+fn nine_avx2_matches_plain_bit_for_bit() {
+    for &(w, h) in &[(256usize, 144usize), (192, 192), (144, 256), (37, 29)] {
+        let n = w * h;
+        let a: Vec<f32> = (0..n).map(|i| ((i * 7919 + 13) % 251) as f32 / 255.0).collect();
+        let b: Vec<f32> = (0..n).map(|i| ((i * 104_729 + 7) % 199) as f32 / 255.0).collect();
+        for repeat in [true, false] {
+            for with_b in [false, true] {
+                let times = with_b.then_some(b.as_slice());
+                let fast = nine(&a, times, w, 1.0 / 81.0, repeat);
+                let plain = crate::image::scalar_switch::plain(|| nine(&a, times, w, 1.0 / 81.0, repeat));
+                assert!(
+                    fast.iter().zip(&plain).all(|(x, y)| x.to_bits() == y.to_bits()),
+                    "mismatch for {w}x{h} repeat={repeat} with_b={with_b}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 #[ignore = "a lab run: TELESCOPE_PERSON_CLIP is a file of I420 frames, 1920x1080 or what TELESCOPE_PERSON_SIZE says, TELESCOPE_PERSON_OUT takes their cutouts, or the frames laid over the one in TELESCOPE_PERSON_ROOM"]
 fn a_clip_cut_out() {
     let clip = std::fs::read(std::env::var("TELESCOPE_PERSON_CLIP").unwrap()).unwrap();

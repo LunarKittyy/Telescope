@@ -161,10 +161,8 @@ fn a_tile_the_rows_layout_depends_on_follows_its_picture() {
         ElementHandle::find_by_element_type_name(&r.w.ui, "Image").any(|i| i.size().width > 100.0 && i.absolute_position().y > first.y && (i.absolute_position().x - first.x).abs() < 20.0)
     };
     assert!(!drawn(), "nothing to show yet");
-    let Some(SValue::Struct(mut tile)) = tiles.row_data(0) else { panic!("the picture's tile") };
-    tile.set_field("has-thumb".into(), SValue::Bool(true));
-    tile.set_field("thumb".into(), SValue::Image(slint::Image::from_rgb8(slint::SharedPixelBuffer::new(16, 9))));
-    tiles.set_row_data(0, SValue::Struct(tile));
+    let picture = SValue::Image(slint::Image::from_rgb8(slint::SharedPixelBuffer::new(16, 9)));
+    r.w.ui.set_property("tile-thumbs", SValue::Model(ModelRc::new(VecModel::from(vec![picture])))).unwrap();
     assert!(drawn());
 }
 

@@ -951,7 +951,7 @@ impl Window {
 
     /// For scenes: tiles of streams that run.
     pub(crate) fn pretend_tiles(&self, names: &[&str], colours: &[[u8; 3]]) {
-        let rows: Vec<SValue> = names.iter().zip(colours).enumerate().map(|(at, (name, colour))| {
+        let rows: Vec<SValue> = names.iter().enumerate().map(|(at, name)| {
             let output = match at as u32 {
                 n if !goes_nowhere(n) => tr("to {output}").field("output", crate::session::output_label(n)),
                 n if n % 2 == 0 => tr("to {output}").field("output", self.sender_words().map(|s| s.name).unwrap_or_default()),
@@ -961,10 +961,12 @@ impl Window {
             SValue::Struct(Struct::from_iter(look_fields(look).into_iter().chain([
                 ("id".to_string(), text(*name)), ("name".to_string(), text(*name)), ("output".to_string(), text(output)), ("stop-label".to_string(), text(tr("Stop streaming {name}").field("name", *name))),
                 ("state".to_string(), text(tr("Live"))), ("kind".to_string(), text("status_ok")), ("focused".to_string(), SValue::Bool(at == 0)),
-                ("has-thumb".to_string(), SValue::Bool(true)), ("thumb".to_string(), SValue::Image(faded(*colour))), ("joined".to_string(), SValue::Bool(false)),
+                ("joined".to_string(), SValue::Bool(false)),
                 ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::<SValue>::default()))), ("layout".to_string(), SValue::Number(-1.0)),
             ])))
         }).collect();
+        let pictures: Vec<SValue> = colours.iter().map(|colour| SValue::Image(faded(*colour))).collect();
+        let _ = self.ui.set_property("tile-thumbs", SValue::Model(ModelRc::new(VecModel::from(pictures))));
         let _ = self.ui.set_property("tiles", SValue::Model(ModelRc::new(VecModel::from(rows))));
     }
 }

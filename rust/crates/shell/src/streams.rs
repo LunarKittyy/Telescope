@@ -39,6 +39,8 @@ pub struct ShellWorker {
     pub id: u64,
     pub inner: Arc<dyn VideoWorker>,
     live: Cell<bool>,
+    /// True while this stream is the one the preview draws, so only its frames wake the UI thread.
+    wake_active: Arc<std::sync::atomic::AtomicBool>,
     /// The panels moved: its frame steps are taken again once the flow's call is through.
     steps_due: Cell<bool>,
     /// The plugins' packet step makers, shared with Streams: set_packets hands the tap those of the owners it's given.
@@ -114,6 +116,10 @@ pub struct Streams {
     pub maker: RefCell<Option<WorkerMaker>>,
     /// Each tile's picture by source, with the number of the frame it's from.
     thumbs: RefCell<std::collections::HashMap<String, (slint::Image, u64)>>,
+    /// The tiles' pictures, row by row as in `tiles`.
+    pub(crate) tile_thumbs: Rc<VecModel<SValue>>,
+    /// The id of each row of `tile_thumbs`.
+    tile_ids: RefCell<Vec<String>>,
     /// By source: the number of the newest frame handed to the thumbnail thread, so one isn't handed over twice.
     thumb_asked: RefCell<std::collections::HashMap<String, u64>>,
     /// By source: which run of that id its thumbnails belong to, so a late picture from a stopped stream never lands on a new one.
@@ -156,7 +162,7 @@ struct ThumbShared {
     waiting: Mutex<ThumbWaiting>,
     asked: std::sync::Condvar,
     /// Filled by the worker, emptied by the UI thread: each stream's newest finished picture and the number of the frame it's from.
-    finished: Mutex<std::collections::HashMap<String, (slint::SharedPixelBuffer<slint::Rgb8Pixel>, u64, u64)>>,
+    finished: Mutex<std::collections::HashMap<String, (slint::SharedPixelBuffer<slint::Rgba8Pixel>, u64, u64)>>,
 }
 
 #[derive(Default)]
@@ -202,9 +208,9 @@ impl ThumbWorker {
                     break;
                 }
                 let (w, h) = job.size;
-                let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(w, h);
+                let mut buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(w, h);
                 // A scaler that panics costs that one picture, not every tile's updates from then on
-                let scaled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scaler.rgb_into(&job.picture.land(), w, h, buffer.make_mut_bytes())));
+                let scaled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| scaler.rgba_picture_into(&job.picture, w, h, buffer.make_mut_bytes())));
                 match scaled {
                     Ok(true) => {
                         work.finished.lock().unwrap_or_else(|e| e.into_inner()).insert(id, (buffer, job.number, job.run));
@@ -232,7 +238,7 @@ impl ThumbWorker {
         self.shared.asked.notify_one();
     }
 
-    fn take(&self) -> Vec<(String, (slint::SharedPixelBuffer<slint::Rgb8Pixel>, u64, u64))> {
+    fn take(&self) -> Vec<(String, (slint::SharedPixelBuffer<slint::Rgba8Pixel>, u64, u64))> {
         std::mem::take(&mut *self.shared.finished.lock().unwrap_or_else(|e| e.into_inner())).into_iter().collect()
     }
 }
@@ -614,7 +620,16 @@ impl Window {
             frames.set_streams(list);
         }
         drop(flow);
+        self.sync_preview_wake();
         self.refresh_tiles();
+    }
+
+    /// Only the stream the preview draws wakes the window. Run after every pass over the events, and by the housekeeping timer for whatever changes it outside one.
+    pub(crate) fn sync_preview_wake(&self) {
+        let shown = self.preview_worker().map(|w| w.id);
+        for w in self.streams.workers.borrow().iter() {
+            w.wake_active.store(Some(w.id) == shown, std::sync::atomic::Ordering::SeqCst);
+        }
     }
 
     /// The worker whose picture the preview draws: the one the panels show, or the stream a plugin asked it to follow (Host::preview_follows)
@@ -1458,9 +1473,10 @@ impl Window {
                 _ => goes_to(slot),
             }
         };
-        let rows: Vec<SValue> = if entries.len() > 1 {
+        let (rows, row_ids): (Vec<SValue>, Vec<String>) = if entries.len() > 1 {
+            let mut row_ids = Vec::with_capacity(entries.len() + 1);
             let picture = joined.as_ref().zip(self.picture_plugin()).map(|(now, (_, spec))| {
-                let thumb = self.streams.thumb(crate::cameras::PICTURE_ID);
+                row_ids.push(crate::cameras::PICTURE_ID.to_string());
                 let layouts: Vec<SValue> = now.layouts.iter().map(|name| SValue::String(name.as_str().into())).collect();
                 let current = now.layouts.iter().position(|name| *name == now.layout).map_or(-1.0, |at| at as f64);
                 SValue::Struct(Struct::from_iter(look_fields(SourceLook { icon: spec.icon.clone(), ..Default::default() }).into_iter().chain([
@@ -1471,16 +1487,14 @@ impl Window {
                     ("state".to_string(), SValue::String(Default::default())),
                     ("kind".to_string(), SValue::String("status_ok".into())),
                     ("focused".to_string(), SValue::Bool(false)),
-                    ("has-thumb".to_string(), SValue::Bool(thumb.is_some())),
-                    ("thumb".to_string(), SValue::Image(thumb.unwrap_or_default())),
                     ("joined".to_string(), SValue::Bool(true)),
                     ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::from(layouts)))),
                     ("layout".to_string(), SValue::Number(current)),
                 ])))
             });
-            picture.into_iter().chain(entries.iter().map(|(src, slot, state, kind)| {
+            let rows = picture.into_iter().chain(entries.iter().map(|(src, slot, state, kind)| {
                 let name = src.kind.name();
-                let thumb = self.streams.thumbs.borrow().get(src.id_str()).map(|(image, _)| image.clone());
+                row_ids.push(src.id_str().to_string());
                 let look = self.source_icon(src.id_str());
                 SValue::Struct(Struct::from_iter(look.into_iter().chain([
                     ("id".to_string(), SValue::String(src.id_str().into())),
@@ -1490,20 +1504,25 @@ impl Window {
                     ("state".to_string(), SValue::String(state.as_str().into())),
                     ("kind".to_string(), SValue::String((*kind).into())),
                     ("focused".to_string(), SValue::Bool(crate::session::same(&s.focus, src))),
-                    ("has-thumb".to_string(), SValue::Bool(thumb.is_some())),
-                    ("thumb".to_string(), SValue::Image(thumb.unwrap_or_default())),
                     ("joined".to_string(), SValue::Bool(false)),
                     ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::<SValue>::default()))),
                     ("layout".to_string(), SValue::Number(-1.0)),
                 ])))
-            })).collect()
+            })).collect();
+            (rows, row_ids)
         } else {
-            Vec::new()
+            (Vec::new(), Vec::new())
         };
         let ids: Vec<String> = entries.iter().map(|(src, ..)| src.id_str().to_string()).chain(joined.map(|_| crate::cameras::PICTURE_ID.to_string())).collect();
         self.streams.thumbs.borrow_mut().retain(|id, _| ids.contains(id));
         self.streams.thumb_asked.borrow_mut().retain(|id, _| ids.contains(id));
         self.streams.thumb_runs.borrow_mut().retain(|id, _| ids.contains(id));
+        // Each picture that comes goes to its row as well, so only other rows need the list made again
+        if *self.streams.tile_ids.borrow() != row_ids {
+            let thumbs = self.streams.thumbs.borrow();
+            self.streams.tile_thumbs.set_vec(row_ids.iter().map(|id| SValue::Image(thumbs.get(id).map(|(image, _)| image.clone()).unwrap_or_default())).collect::<Vec<_>>());
+            *self.streams.tile_ids.borrow_mut() = row_ids;
+        }
         let rows = SValue::Model(ModelRc::new(VecModel::from(rows)));
         if !crate::same::keyed_rows(&self.ui, "tiles", &rows) {
             let _ = crate::same::set(&self.ui, "tiles", rows);
@@ -1512,11 +1531,9 @@ impl Window {
 
     /// _update_thumbnails: each tile gets its stream's newest frame, small, while there are tiles and someone can see them.
     pub fn update_thumbnails(&self) {
-        use slint::Model;
-        let Ok(SValue::Model(tiles)) = self.ui.get_property("tiles") else { return };
         let window = self.ui.window();
         let cameras = self.cameras.open.get();
-        if (tiles.row_count() == 0 && !cameras) || !window.is_visible() || window.is_minimized() {
+        if (self.streams.tile_ids.borrow().is_empty() && !cameras) || !window.is_visible() || window.is_minimized() {
             return;
         }
         let Some(services) = &self.services else { return };
@@ -1574,25 +1591,20 @@ impl Window {
         if finished.is_empty() {
             return;
         }
-        let Ok(SValue::Model(tiles)) = self.ui.get_property("tiles") else { return };
         let flow = self.streams.flow.borrow();
+        let tile_ids = self.streams.tile_ids.borrow();
         for (id, (buffer, number, run)) in finished {
             // A stream that ended meanwhile has no tile to show it on, and one that took its id since isn't the picture's
             let joined = id == crate::cameras::PICTURE_ID;
             let source = if joined { flow.at(0) } else { flow.sessions.find(Some(&id)) };
             let Some(source) = source.filter(|_| self.streams.thumb_runs.borrow().get(&id) == Some(&run)) else { continue };
-            let image = slint::Image::from_rgb8(buffer);
+            let image = slint::Image::from_rgba8_premultiplied(buffer);
             self.streams.thumbs.borrow_mut().insert(id.clone(), (image.clone(), number));
             if let Some(place) = if joined { Some(0) } else { self.place_shown(&source) } {
                 self.show_camera_picture(place, &image);
             }
-            for row in 0..tiles.row_count() {
-                let Some(SValue::Struct(mut tile)) = tiles.row_data(row) else { continue };
-                if tile.get_field("id") == Some(&SValue::String(id.as_str().into())) {
-                    tile.set_field("has-thumb".into(), SValue::Bool(true));
-                    tile.set_field("thumb".into(), SValue::Image(image.clone()));
-                    tiles.set_row_data(row, SValue::Struct(tile));
-                }
+            if let Some(row) = tile_ids.iter().position(|tile_id| tile_id == &id) {
+                self.streams.tile_thumbs.set_row_data(row, SValue::Image(image));
             }
         }
     }
@@ -2414,7 +2426,8 @@ impl FlowHost for Host<'_> {
                                   plugin_source: source.kind.as_phone().is_none(), waiting_text: source.kind.waiting_text(),
                                   vision, steps, gate: Some(self.w.state.borrow().vc.gate()), idle: Some(self.w.state.borrow().idle.clone()) };
         let slot: Arc<dyn FrameSlot> = services.media.stream_frames().map(|f| f.new_slot()).unwrap_or_else(local_slot);
-        let slot: Arc<dyn FrameSlot> = Arc::new(WakingSlot { inner: slot, pending: self.w.streams.frame_wake.clone(), unwanted: self.w.streams.frame_unwanted.clone() });
+        let wake_active = Arc::new(std::sync::atomic::AtomicBool::new(live));
+        let slot: Arc<dyn FrameSlot> = Arc::new(WakingSlot { inner: slot, pending: self.w.streams.frame_wake.clone(), unwanted: self.w.streams.frame_unwanted.clone(), active: wake_active.clone() });
         let weak = self.w.ui.as_weak();
         let events: crate::worker::Events = Arc::new(move |e| {
             let _ = weak.upgrade_in_event_loop(move |_| with_window(|w| w.worker_event(id, e)));
@@ -2425,7 +2438,7 @@ impl FlowHost for Host<'_> {
             None => Arc::new(StreamWorker::start(setup, services.media.clone(), services.outputs.clone(), slot, events)
                 .expect("a thread for the stream worker")),
         };
-        let worker = Rc::new(ShellWorker { id, inner, live: Cell::new(live), steps_due: Cell::new(false), makers: self.w.streams.packet_makers.clone(), lut: RefCell::default() });
+        let worker = Rc::new(ShellWorker { id, inner, live: Cell::new(live), wake_active, steps_due: Cell::new(false), makers: self.w.streams.packet_makers.clone(), lut: RefCell::default() });
         self.w.streams.workers.borrow_mut().push(worker.clone());
         worker
     }
@@ -2491,6 +2504,8 @@ struct WakingSlot {
     pending: Arc<std::sync::atomic::AtomicBool>,
     /// Nothing shows a preview: no wake is asked for, and the window's 10 Hz timer paints once it's shown again.
     unwanted: Arc<std::sync::atomic::AtomicBool>,
+    /// True while this stream is the one the preview draws: other streams' frames never wake the UI thread.
+    active: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl WakingSlot {
@@ -2501,7 +2516,7 @@ impl WakingSlot {
     /// `send` asks the event loop to run frame_ready, and says whether it took the job.
     fn wake_with(&self, send: impl FnOnce() -> bool) {
         use std::sync::atomic::Ordering::SeqCst;
-        if self.unwanted.load(SeqCst) || self.pending.swap(true, SeqCst) {
+        if !self.active.load(SeqCst) || self.unwanted.load(SeqCst) || self.pending.swap(true, SeqCst) {
             return;
         }
         if !send() {
@@ -2736,7 +2751,7 @@ mod wake_tests {
     }
 
     fn waking() -> WakingSlot {
-        WakingSlot { inner: local_slot(), pending: Arc::new(AtomicBool::new(false)), unwanted: Arc::new(AtomicBool::new(false)) }
+        WakingSlot { inner: local_slot(), pending: Arc::new(AtomicBool::new(false)), unwanted: Arc::new(AtomicBool::new(false)), active: Arc::new(AtomicBool::new(true)) }
     }
 
     /// A slot that answers the timing questions, to see them get through the wrapper.
@@ -2777,7 +2792,7 @@ mod wake_tests {
 
     #[test]
     fn the_wake_wrapper_passes_history_and_the_phone_clock_through() {
-        let slot = WakingSlot { inner: Arc::new(Timed::default()), pending: Arc::new(AtomicBool::new(false)), unwanted: Arc::new(AtomicBool::new(false)) };
+        let slot = WakingSlot { inner: Arc::new(Timed::default()), pending: Arc::new(AtomicBool::new(false)), unwanted: Arc::new(AtomicBool::new(false)), active: Arc::new(AtomicBool::new(true)) };
         assert_eq!(slot.near(42).and_then(|f| f.capture_ns), Some(42), "history questions reach the real slot");
         assert!(slot.phone_clock().is_none());
         slot.set_phone_clock(Some(Arc::new(telescope_core::clock::PhoneClock::default())));
@@ -2810,6 +2825,20 @@ mod wake_tests {
         }
         assert_eq!(sent.load(SeqCst), 0);
         slot.unwanted.store(false, SeqCst);
+        slot.wake_with(|| { sent.fetch_add(1, SeqCst); true });
+        assert_eq!(sent.load(SeqCst), 1);
+    }
+
+    #[test]
+    fn no_wake_is_asked_for_when_stream_is_not_previewed() {
+        let slot = waking();
+        slot.active.store(false, SeqCst);
+        let sent = AtomicUsize::new(0);
+        for _ in 0..30 {
+            slot.wake_with(|| { sent.fetch_add(1, SeqCst); true });
+        }
+        assert_eq!(sent.load(SeqCst), 0);
+        slot.active.store(true, SeqCst);
         slot.wake_with(|| { sent.fetch_add(1, SeqCst); true });
         assert_eq!(sent.load(SeqCst), 1);
     }

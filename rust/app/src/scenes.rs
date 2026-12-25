@@ -3133,7 +3133,7 @@ fn source_kind_scenes(scenes: &mut Vec<Scene>) {
     scenes.push(Scene::new("sources-kinds-tiles", || one_of_each(Page::WindowTop, 1000.0, 300.0, json!({}), |w| {
         let tile = |id: &str, name: &str, output: &str, focused: bool| json!({"id": id, "name": name, "icon": if focused { "phone" } else if id == "network:1" { "stream" } else { "video" },
             "system": if focused { "android" } else if id == "network:1" { "network" } else { "webcam" }, "colour": "", "output": output, "stop-label": format!("Stop streaming {name}"), "state": "Live", "kind": "status_ok",
-            "focused": focused, "has-thumb": false, "joined": false, "layouts": [], "layout": -1});
+            "focused": focused, "joined": false, "layouts": [], "layout": -1});
         let tiles = json!([tile("phone-1", "Desk phone", "to Telescope", true), tile("webcam:cam0", "Monitor webcam", "to Telescope #2", false),
                            tile("network:1", "Garden camera", "to Telescope #3", false)]);
         let _ = w.ui.set_property("tiles", telescope_shell::slint_source::from_json(&tiles));

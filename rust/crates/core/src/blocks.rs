@@ -191,14 +191,20 @@ crate::avx2_too! {
 
 /// Runs work(row of blocks, colours) over the picture and puts the colours it leaves back.
 pub fn each_block_row(p: &mut Planes, work: impl Fn(usize, &mut Blocks) + Sync) {
+    each_block_row_with(p, |_| (), |j, b, _| work(j, b));
+}
+
+/// Like `each_block_row`, keeping per-band scratch created once by `init(block_count)` so `work` allocates nothing per row.
+pub fn each_block_row_with<S>(p: &mut Planes, init: impl Fn(usize) -> S + Sync, work: impl Fn(usize, &mut Blocks, &mut S) + Sync) {
     let (w, n) = (p.w, p.w.div_ceil(2));
     let per = p.h.div_ceil(2).div_ceil(PARTS).max(1);
     let mut parts: Vec<_> = p.y.chunks_mut(per * 2 * w).zip(p.u.chunks_mut(per * n)).zip(p.v.chunks_mut(per * n)).collect();
     each_part(&mut parts, |part, ((y, u), v)| {
         let mut blocks = Blocks::new(n);
+        let mut scratch = init(n);
         for (k, ((y, u), v)) in y.chunks_mut(2 * w).zip(u.chunks_mut(n)).zip(v.chunks_mut(n)).enumerate() {
             blocks.load(y, w, u, v);
-            work(part * per + k, &mut blocks);
+            work(part * per + k, &mut blocks, &mut scratch);
             blocks.store(y, w, u, v);
         }
     });

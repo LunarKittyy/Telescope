@@ -225,6 +225,17 @@ impl Net {
 /// The answer as 0..255 for -8 to 8 before the sigmoid, in steps of 1/256.
 static SURE: OnceLock<[u8; 4096]> = OnceLock::new();
 
+/// Exact `v as f32 / 255.0` lookup table for `Kind::First`.
+const INV255: [f32; 256] = {
+    let mut table = [0.0; 256];
+    let mut i = 0;
+    while i < 256 {
+        table[i] = i as f32 / 255.0;
+        i += 1;
+    }
+    table
+};
+
 /// Channels out that are worked out together on the processor, and pixels.
 const PANEL: usize = 8;
 const PIXELS: usize = 8;
@@ -397,6 +408,22 @@ fn mix<const FMA: bool>(input: &[f32], ins: usize, gain: Option<&[f32]>, weights
     }
 }
 
+/// A new pixel of one group of channels: the bias and the picture under `rows` x `cols` of the square of weights, from its first pixel on, `right` and `down` apart.
+#[inline(always)]
+fn squared<const FMA: bool>(own: &[[f32; PANEL]], size: usize, rows: std::ops::Range<usize>, cols: std::ops::Range<usize>, picture: &[[f32; PANEL]], (right, down): (usize, usize)) -> [f32; PANEL] {
+    let mut sum = own[size * size];
+    for ky in rows.clone() {
+        let line = &picture[(ky - rows.start) * down..][..(cols.len() - 1) * right + 1];
+        for kx in cols.clone() {
+            let (weight, value) = (own[ky * size + kx], line[(kx - cols.start) * right]);
+            for k in 0..PANEL {
+                sum[k] = madd::<FMA>(weight[k], value[k], sum[k]);
+            }
+        }
+    }
+    sum
+}
+
 #[inline(always)]
 fn step_plain<const FMA: bool>(layer: &Layer, weights: &[f32], data: &mut [f32], row: &mut Vec<f32>, picture: (&[u8], &[Aware])) {
     let &Layer { kind, from, to, w, h, ins, outs, .. } = layer;
@@ -409,16 +436,44 @@ fn step_plain<const FMA: bool>(layer: &Layer, weights: &[f32], data: &mut [f32],
             // The nine pixels each new one is made of, 0 past the edges
             row.clear();
             row.resize(w / 2 * TAPS, 0.0);
-            for (y, out) in after[..area / 4 * outs].chunks_exact_mut(w / 2 * outs).enumerate() {
-                for (x, taps) in row.as_chunks_mut::<TAPS>().0.iter_mut().enumerate() {
+            let ow = w / 2;
+            let has_aware = !aware.is_empty();
+            for (y, out) in after[..area / 4 * outs].chunks_exact_mut(ow * outs).enumerate() {
+                let y_in = y * 2 + 2 < h;
+                let x_in = if y_in { ow.min((w - 1) / 2) } else { 0 };
+                let chunks = row.as_chunks_mut::<TAPS>().0;
+                for (x, taps) in chunks[..x_in].iter_mut().enumerate() {
+                    let bx = x * 2;
+                    for ky in 0..3 {
+                        let row_at = (y * 2 + ky) * w + bx;
+                        for kx in 0..3 {
+                            let at = row_at + kx;
+                            let rgb_at = at * 3;
+                            let dst = (ky * 3 + kx) * GIVEN;
+                            taps[dst] = INV255[rgb[rgb_at] as usize];
+                            taps[dst + 1] = INV255[rgb[rgb_at + 1] as usize];
+                            taps[dst + 2] = INV255[rgb[rgb_at + 2] as usize];
+                            if has_aware {
+                                taps[dst + 3..dst + 7].copy_from_slice(&aware[at]);
+                            } else {
+                                taps[dst + 3..dst + 7].fill(0.0);
+                            }
+                        }
+                    }
+                }
+                for (x, taps) in chunks[x_in..].iter_mut().enumerate() {
+                    let x = x + x_in;
                     for (k, given) in taps.as_chunks_mut::<GIVEN>().0.iter_mut().enumerate() {
                         let (across, down) = (x * 2 + k % 3, y * 2 + k / 3);
                         *given = [0.0; GIVEN];
                         if across < w && down < h {
                             let at = down * w + across;
-                            given.iter_mut().zip(&rgb[at * 3..][..3]).for_each(|(t, p)| *t = f32::from(*p) / 255.0);
-                            if let Some(aware) = aware.get(at) {
-                                given[3..].copy_from_slice(aware);
+                            let rgb_at = at * 3;
+                            given[0] = INV255[rgb[rgb_at] as usize];
+                            given[1] = INV255[rgb[rgb_at + 1] as usize];
+                            given[2] = INV255[rgb[rgb_at + 2] as usize];
+                            if has_aware {
+                                given[3..].copy_from_slice(&aware[at]);
                             }
                         }
                     }
@@ -459,22 +514,28 @@ fn step_plain<const FMA: bool>(layer: &Layer, weights: &[f32], data: &mut [f32],
             let across = ins / PANEL;
             // The part of the weights that falls inside the picture, for each pixel's place
             let inside = |at: usize, n: usize| (pad.saturating_sub(at * stride), size.min(n + pad - at * stride));
+            // The columns whose whole square falls inside the picture
+            let first = pad.div_ceil(stride).min(ow);
+            let whole = first..((w + pad + stride).saturating_sub(size) / stride).clamp(first, ow);
             for (y, line) in after[..area / stride / stride * outs].chunks_exact_mut(ow * outs).enumerate() {
                 let (y0, y1) = inside(y, h);
-                for (x, out) in line.chunks_exact_mut(outs).enumerate() {
-                    let (x0, x1) = inside(x, w);
-                    for (c, out) in out.as_chunks_mut::<PANEL>().0.iter_mut().enumerate() {
-                        let own = &panels[c * (taps + 1)..][..taps + 1];
-                        let mut sum = own[taps];
-                        for ky in y0..y1 {
-                            let first = ((y * stride + ky - pad) * w + x * stride + x0 - pad) * across + c;
-                            for (w, v) in own[ky * size + x0..ky * size + x1].iter().zip(source[first..].iter().step_by(across)) {
-                                for k in 0..PANEL {
-                                    sum[k] = madd::<FMA>(w[k], v[k], sum[k]);
-                                }
-                            }
-                        }
-                        *out = sum;
+                let out = line.as_chunks_mut::<PANEL>().0;
+                // A group of channels at a time, so its weights stay in the nearest memory along the row
+                for c in 0..across {
+                    let own = &panels[c * (taps + 1)..][..taps + 1];
+                    let steps = (across, w * across);
+                    let from = |x: usize, x0: usize| &source[((y * stride + y0 - pad) * w + x * stride + x0 - pad) * across + c..];
+                    for x in (0..whole.start).chain(whole.end..ow) {
+                        let (x0, x1) = inside(x, w);
+                        out[x * across + c] = squared::<FMA>(own, size, y0..y1, x0..x1, from(x, x0), steps);
+                    }
+                    // The sizes there are, spelled out so that the compiler unrolls them
+                    for x in whole.clone() {
+                        out[x * across + c] = match (size, y1 - y0) {
+                            (3, 3) => squared::<FMA>(own, 3, 0..3, 0..3, from(x, 0), steps),
+                            (5, 5) => squared::<FMA>(own, 5, 0..5, 0..5, from(x, 0), steps),
+                            _ => squared::<FMA>(own, size, y0..y1, 0..size, from(x, 0), steps),
+                        };
                     }
                 }
                 act_on(line, act);

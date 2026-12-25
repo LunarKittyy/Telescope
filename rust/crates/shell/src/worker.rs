@@ -369,12 +369,9 @@ const CAMERA_BACKGROUND: [u8; 3] = [0, 0, 0];
 fn to_nv12(frame: &Frame) -> Frame {
     let frame = &frame.materialise();
     let Some((y, u, v)) = frame.i420_planes() else { return frame.clone() };
-    let mut out = Vec::with_capacity(frame.data.len());
-    out.extend_from_slice(y);
-    for (a, b) in u.iter().zip(v) {
-        out.push(*a);
-        out.push(*b);
-    }
+    let mut out = vec![0u8; y.len() + u.len() + v.len()];
+    out[..y.len()].copy_from_slice(y);
+    telescope_core::image::interleave_uv(u, v, &mut out[y.len()..]);
     let mut nv = Frame::new(frame.width, frame.height, PixelFormat::Nv12, out);
     nv.number = frame.number;
     nv.capture_ns = frame.capture_ns;
