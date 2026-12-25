@@ -661,6 +661,36 @@ class MjpegServerTest {
     }
 
     @Test
+    fun `an error while measuring the link never reaches the encoder and the stream goes on`() {
+        val now = java.util.concurrent.atomic.AtomicLong(1_000)
+        val failed = java.util.concurrent.atomic.AtomicInteger()
+        val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") }, clock = now::get,
+            onH264Link = { failed.incrementAndGet(); throw IndexOutOfBoundsException("a slip in the maths") })
+        server.start()
+        try {
+            Socket("127.0.0.1", actualPort(server)).use { socket ->
+                socket.soTimeout = 2_000
+                socket.getOutputStream().write("GET /v1/video.h264 HTTP/1.1\r\nAuthorization: Bearer t\r\n\r\n"
+                    .toByteArray(StandardCharsets.ISO_8859_1))
+                val input = socket.getInputStream()
+                val head = StringBuilder()
+                while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
+                val packet = byteArrayOf(0, 0, 0, 1, 0x65) + H264Stream.AUD
+                val deadline = System.currentTimeMillis() + 2_000
+                while (failed.get() < 3 && System.currentTimeMillis() < deadline) {
+                    now.addAndGet(300)
+                    server.sendH264(packet, key = true, config = false)
+                    Thread.sleep(5)
+                }
+                assertTrue(failed.get() >= 3, "it was never measured")
+                repeat(3) { for (byte in packet) assertEquals(byte, input.read().toByte()) }
+            }
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
     fun `h264 route requires the token`() {
         val server = MjpegServer(0, { "{}" }, { "{}" }, "127.0.0.1", tokens = { listOf("t") })
         server.start()

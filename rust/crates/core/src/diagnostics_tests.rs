@@ -136,7 +136,8 @@ fn a_log_that_cant_be_rotated_keeps_being_written() {
 #[test]
 fn report_is_bounded() {
     let events = EventLog::with_file(&scratch_dir("diag").join("telescope.log"), MAX_BYTES);
-    for i in 0..2000 {
+    // More than the log file holds
+    for i in 0..600 {
         events.note(&format!("event {} {}", letters(i), "x".repeat(1000)));
         events.note(&format!("event {} different {}", letters(i), "y".repeat(1000)));
     }

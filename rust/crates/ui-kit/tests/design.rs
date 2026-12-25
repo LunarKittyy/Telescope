@@ -389,6 +389,7 @@ fn an_icon_takes_no_tooltip_of_its_own() {
 
 /// The .slint files with a pointer that moves with a button down that are not setting a value from it, and why; everything else dragged goes through the kit's `FineAxis` (Shift is a tenth as far).
 const DRAGS_THAT_ARE_NOT_VALUES: &[(&str, &str)] = &[
+    ("ui-kit/ui/widgets/button-slot.slint", "a pin is carried along the bar by the pointer in Edit buttons, it sets no number"),
     ("ui-kit/ui/widgets/menu.slint", "the pointer only hovers a row"),
     ("ui-kit/ui/widgets/pins.slint", "a pin is carried along the bar by the pointer, it sets no number"),
     ("ui-kit/ui/widgets/reorder.slint", "a row or a tile is carried to another place by the pointer, it sets no number"),
@@ -476,9 +477,10 @@ fn only_a_kind_of_source_has_a_tile_behind_its_icon() {
 
 /// DialogFrame dims the window behind it (see STYLE.md, What floats over the window), and a second dimming on top of that would be twice as dark.
 #[test]
-fn only_the_dialog_dims_what_is_behind_it() {
+fn only_the_dialog_and_edit_buttons_dim_what_is_behind_them() {
     let dims: Vec<String> = all_slint().into_iter().filter(|(_, text)| text.contains("Theme.scrim")).map(|(path, _)| path.replace('\\', "/").rsplit('/').next().unwrap().to_string()).collect();
-    assert_eq!(dims, ["dialog.slint"]);
+    // Edit buttons lies over the cards and leaves the bars and the preview as they are
+    assert_eq!(dims, ["edit-buttons.slint", "dialog.slint"]);
 }
 
 /// Every icon name v5.0.5 exported, so a user's Lua plugin card written against it still compiles

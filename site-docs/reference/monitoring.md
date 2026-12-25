@@ -80,6 +80,8 @@ Adjustments
 : Telescope makes small changes for a smoother stream. The header bar shows **Adjusting** with a count. Click it to see why. Most changes can be undone there, or switched off under **Automatic adjustments** on the Video tab in Settings.
 
   {% <upcoming version="5.5.0"> %}
+  With Light over Wi-Fi, **Auto** lowers the bitrate or frame rate too when the connection is slow. The switch for it is **Dynamic bitrate** under **Automatic adjustments**.
+
   When the computer can't keep up with the size and frame rate you picked, the phone sends a lighter stream. Your pick stays saved and the stream returns to it step by step when there is room.
 
   With several cameras the list shows what changed on each one under its name. The buttons next to a camera's rows only affect that camera, except **Turn this off**, which is for every camera. **Use a fixed bitrate** and **Use what I picked** apply until you close Telescope, including after you switch cameras or restart the stream.

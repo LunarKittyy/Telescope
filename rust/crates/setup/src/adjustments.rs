@@ -182,7 +182,7 @@ fn switches() -> Controls {
             .keywords(n_ctx("search", "battery saver power saver profile mode laptop effects power saving")),
         switch("balance", n_("Effects off a busy graphics card"), true).icon("chip").tip(n_("Let effects that can run on either the graphics card or the processor use the processor while the card is busy, for example during a game."))
             .keywords(n_ctx("search", "gpu graphics card busy game balance processor cpu move effects")),
-        switch("dynamic", n_("Dynamic bitrate"), true).icon("gauge").tip(n_("Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."))
+        switch("dynamic", n_("Dynamic bitrate"), true).icon("gauge").tip(n_("Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."))
             .keywords(n_ctx("search", "dynamic bitrate frame rate fps connection wifi slow lower")),
         switch("stream_size", n_("Smaller stream size"), true).icon("gauge").tip(n_("Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."))
             .keywords(n_ctx("search", "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames")),
@@ -196,17 +196,22 @@ pub struct Phone {
     pub dynamic_fps: Option<i64>,
     pub heat_fps: Option<i64>,
     pub bitrate_bps: Option<f64>,
-    /// The highest bitrate seen this stream, which Dynamic starts from.
+    /// The highest bitrate seen this stream, which Dynamic starts from, or all of Auto's.
     pub peak_bps: f64,
     /// The bitrate is low enough that H.265 would look better.
     pub h265_helps: bool,
+    /// Auto follows the connection now, which it does over Wi-Fi.
+    pub auto_follows: bool,
 }
 
 impl Phone {
     pub fn from_state(state: &Value, before: Phone) -> Phone {
         let whole = |key: &str| state.get(key).and_then(Value::as_f64).filter(|n| *n > 0.0).map(|n| n as i64);
         let bitrate_bps = state.get("bitrate").and_then(Value::as_f64).filter(|n| *n > 0.0);
-        Phone { dynamic_fps: whole("dynamic_fps"), heat_fps: whole("heat_fps"), bitrate_bps, peak_bps: before.peak_bps.max(bitrate_bps.unwrap_or(0.0)), h265_helps: state.get("h265_helps") == Some(&Value::Bool(true)) }
+        let auto = state.get("auto_bitrate").and_then(Value::as_f64).filter(|n| *n > 0.0);
+        let peak_bps = auto.unwrap_or_else(|| before.peak_bps.max(bitrate_bps.unwrap_or(0.0)));
+        let h265_helps = state.get("h265_helps") == Some(&Value::Bool(true));
+        Phone { dynamic_fps: whole("dynamic_fps"), heat_fps: whole("heat_fps"), bitrate_bps, peak_bps, h265_helps, auto_follows: auto.is_some() }
     }
 }
 
@@ -224,7 +229,7 @@ pub struct Computer {
 #[derive(Clone, Debug, Default)]
 pub struct Camera {
     pub phone: Phone,
-    /// Its bitrate is set to Dynamic, and nothing has asked for a fixed one.
+    /// Its bitrate follows the connection (Dynamic, or Auto over Wi-Fi), and nothing has asked for a fixed one.
     pub dynamic_in_use: bool,
     /// Stream output sends less than what was picked.
     pub trimmed: Option<Sent>,
@@ -512,7 +517,7 @@ fn override_text(kind: Kind, o: Override) -> (&'static str, String, String) {
         Override::KeepFull => ("sparkle", tr("Use full quality"), tr("Runs effects at full quality until you close Telescope, even while frames run late.")),
         Override::KeepBodies => ("framing", tr("Follow your body"), tr("Auto framing follows your body until you close Telescope, even while effects are lighter.")),
         Override::KeepOnCard => ("chip", tr("Use graphics card"), tr("Runs effects on the graphics card until you close Telescope, even while it is busy.")),
-        Override::FixedBitrate => ("lock", tr("Use a fixed bitrate"), tr("Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic.")),
+        Override::FixedBitrate => ("lock", tr("Use a fixed bitrate"), tr("Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection.")),
         Override::OpenVideoSettings => ("sliders", tr("Open Video settings"), tr("Hardware acceleration is set there.")),
         Override::TurnOffPower => ("power", tr("Turn this off"), tr("Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings.")),
         Override::KeepPickedSize if kind == Kind::Lighter => ("lock", tr("Use what I picked"), tr("Sends the size and frame rate you picked until you close Telescope, even while frames run late.")),
@@ -785,7 +790,8 @@ impl AdjustmentsPlugin {
 
     fn dynamic_in_use(&self, host: &dyn Host, id: &str) -> bool {
         let shown = host.focused_source_id().is_some_and(|shown| shown == id);
-        let chosen = if shown { Self::is_dynamic(host.plugin_config("stream_output")) } else { self.cameras.get(id).is_some_and(|c| c.dynamic) };
+        let follows = self.cameras.get(id).is_some_and(|c| c.phone.auto_follows);
+        let chosen = follows || if shown { Self::is_dynamic(host.plugin_config("stream_output")) } else { self.cameras.get(id).is_some_and(|c| c.dynamic) };
         chosen && !self.told_fixed && !self.held.contains(&(id.to_string(), PICK_BITRATE))
     }
 

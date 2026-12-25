@@ -531,8 +531,8 @@ class PhoneControls(
             }
             "bitrate" -> {
                 val bps = params["value"]?.toIntOrNull() ?: return err("bad value")
-                val dynamic = bps == H264Stream.DYNAMIC
-                target.setBitrate(if (dynamic) bps else bps.coerceAtLeast(0))
+                val special = bps == H264Stream.DYNAMIC || bps == H264Stream.STEADY
+                target.setBitrate(if (special) bps else bps.coerceAtLeast(0))
                 ControlResult(ok = true)
             }
             "clean_video" -> {

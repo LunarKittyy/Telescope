@@ -1,6 +1,8 @@
 //! The person model (MediaPipe's selfie segmenter for landscape pictures, Apache 2.0) as a list of layers and their weights, run here on the processor and by media on the graphics card.
 //! It takes a picture of 256 x 144, or one of the other shapes with as many pixels, and what is known from the pictures before, and says how sure it is that each pixel is a person. tools/teach_person_net.py makes the weights.
 
+pub mod cpu;
+
 use std::sync::OnceLock;
 
 pub const WIDTH: usize = 256;
@@ -311,7 +313,7 @@ fn step(layer: &Layer, weights: &[f32], data: &mut [f32], row: &mut Vec<f32>, pi
         fn wide(layer: &Layer, weights: &[f32], data: &mut [f32], row: &mut Vec<f32>, picture: (&[u8], &[Aware])) {
             step_plain::<true>(layer, weights, data, row, picture)
         }
-        if crate::image::avx2_wanted() && std::arch::is_x86_feature_detected!("fma") {
+        if cpu::avx2_wanted() && std::arch::is_x86_feature_detected!("fma") {
             // SAFETY: the processor was just asked whether it has AVX2 and FMA
             return unsafe { wide(layer, weights, data, row, picture) };
         }
@@ -528,5 +530,4 @@ pub fn padding(size: usize, stride: usize) -> usize {
 }
 
 #[cfg(test)]
-#[path = "person_net_tests.rs"]
 mod tests;

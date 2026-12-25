@@ -199,7 +199,8 @@ class MjpegServer(
         if (wantKey) requestKeyFrame()
         encodedBytes += packet.size
         rateBytes += packet.size
-        sampleH264Link()
+        // Nothing wrong with the measuring may reach the encoder, which would take it for its own failure and switch to Heavy
+        try { sampleH264Link() } catch (e: Exception) { runCatching { android.util.Log.w("MjpegServer", "Couldn't measure the link, the bitrate stays", e) } }
     }
 
     private fun sampleH264Link() {
@@ -223,7 +224,7 @@ class MjpegServer(
         // A UDP desktop's reports say how its link did; until the first one it can't be measured
         for (u in udpClients) {
             u.limitBuffer(if (dynamicH264) dynamicSendBuffer(encodedBps) else 0)
-            u.paceBps = if (dynamicH264) UdpVideoClient.paceFor(encodedBps, dynamicBitrate(), if (dynamicFull()) u.peakBps() else 0.0) else 0
+            u.paceBps = if (dynamicH264) UdpVideoClient.paceFor(encodedBps, dynamicBitrate(), if (dynamicFull()) u.peakBps() else 0.0, roomy = !dynamicFull()) else 0
             val link = u.takeLink() ?: continue
             queueMs = maxOf(queueMs, link.queueMs)
             sent = minOf(sent, link.sentBytes)

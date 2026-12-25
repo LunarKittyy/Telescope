@@ -28,6 +28,8 @@ Use these names in the apps, the guides, issues and code comments. Buttons go by
 
 Buttons lose their words in a narrow window. The names stay the same.
 
+**Edit buttons** hides buttons, pinned stats and the active cards. A hidden one is a ghost while it's open.
+
 ## Cameras window
 
 ![The Cameras window with a name on each part](../assets/parts-cameras.webp)

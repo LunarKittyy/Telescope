@@ -933,13 +933,13 @@ fn released_counter(v: &Vision) -> Arc<Mutex<u32>> {
     released
 }
 
-fn start_tidier(v: &Vision) -> (std::thread::JoinHandle<()>, mpsc::Receiver<()>) {
+fn start_tidier(v: &Vision, every: Duration) -> (std::thread::JoinHandle<()>, mpsc::Receiver<()>) {
     let (quit, stopped) = mpsc::channel();
     *v.inner.tidier.lock().unwrap() = Some(quit);
     let weak = Arc::downgrade(&v.inner);
     let (done, finished) = mpsc::channel();
     let thread = std::thread::spawn(move || {
-        tidy_loop(weak, stopped);
+        tidy_loop(weak, stopped, every);
         done.send(()).unwrap();
     });
     (thread, finished)
@@ -949,7 +949,7 @@ fn start_tidier(v: &Vision) -> (std::thread::JoinHandle<()>, mpsc::Receiver<()>)
 fn test_shutdown_interrupts_the_tidy_wait() {
     for waiting in [false, true] {
         let (v, _, _) = make(Box::new(|| Err(LoadError::Missing(String::new()))));
-        let (thread, finished) = start_tidier(&v);
+        let (thread, finished) = start_tidier(&v, Duration::from_secs_f64(TIDY_EVERY_S));
         if waiting {
             assert_eq!(finished.recv_timeout(Duration::from_millis(20)), Err(mpsc::RecvTimeoutError::Timeout));
         }
@@ -962,7 +962,7 @@ fn test_shutdown_interrupts_the_tidy_wait() {
 #[test]
 fn test_dropping_the_service_interrupts_the_tidy_wait() {
     let (v, _, _) = make(Box::new(|| Err(LoadError::Missing(String::new()))));
-    let (thread, finished) = start_tidier(&v);
+    let (thread, finished) = start_tidier(&v, Duration::from_secs_f64(TIDY_EVERY_S));
     assert_eq!(finished.recv_timeout(Duration::from_millis(20)), Err(mpsc::RecvTimeoutError::Timeout));
     drop(v);
     finished.recv_timeout(Duration::from_secs(1)).expect("the tidier must not keep the service alive");
@@ -982,9 +982,10 @@ fn test_the_tidy_deadline_still_closes_unused_models() {
     v.inner.streams.lock().unwrap().insert("a".into(), stream);
     let (released, freed) = mpsc::channel();
     *v.inner.give_back.lock().unwrap() = Box::new(move || released.send(()).unwrap());
-    let (thread, finished) = start_tidier(&v);
+    assert_eq!(TIDY_EVERY_S, 2.0);
+    let (thread, finished) = start_tidier(&v, Duration::from_millis(200));
     assert_eq!(freed.recv_timeout(Duration::from_millis(20)), Err(mpsc::RecvTimeoutError::Timeout));
-    freed.recv_timeout(Duration::from_secs_f64(TIDY_EVERY_S + 1.0)).expect("unused models close at the tidy deadline");
+    freed.recv_timeout(Duration::from_millis(1200)).expect("unused models close at the tidy deadline");
     assert_eq!(backend.closed(), ["segmenter"]);
     v.shutdown();
     finished.recv_timeout(Duration::from_secs(1)).unwrap();

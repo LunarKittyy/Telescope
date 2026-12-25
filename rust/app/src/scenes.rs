@@ -1074,6 +1074,28 @@ fn refused_key(live: bool, (width, height): (f32, f32)) -> Setup {
     }
 }
 
+/// The window with Presets, Sources, Lens outlines and Pop out hidden, or with everything there: while `editing` or not.
+fn edit_buttons(hidden: bool, editing: bool, width: f32) -> Setup {
+    let mut setup = whats_on(&["background", "framing", "microphone"], width, "", false);
+    let before = setup.then.take();
+    if hidden {
+        setup.config["hidden_parts"] = json!(["presets", "connection.sources", "preview.lenses", "preview.pop_out"]);
+    }
+    setup.then = Some(Box::new(move |w| {
+        if let Some(before) = before {
+            before(w);
+        }
+        telescope_shell::scenes::show_picture(w);
+        w.state.borrow_mut().load = Some(Load { percent: 45, limit: Part::Card, parts: vec![PartLoad { part: Part::Card, percent: 45 }] });
+        w.process();
+        if editing {
+            w.edit_buttons();
+        }
+        wait(w, 900);
+    }));
+    setup
+}
+
 /// The window while `effects` are on, with the active cards' "list" or right-click "menu" open, with them "hidden" or beside more "pins", and as with several cameras or not.
 fn whats_on(effects: &'static [&'static str], width: f32, open: &'static str, several: bool) -> Setup {
     let mut config = main_window_config(true);
@@ -1105,7 +1127,7 @@ fn whats_on(effects: &'static [&'static str], width: f32, open: &'static str, se
             wait(w, 100);
             match open {
                 "list" => { let _ = w.ui.invoke("open-whats-on", &[]); }
-                "hidden" => w.show_active_cards(false),
+                "hidden" => w.hide_part(telescope_core::config::ACTIVE_CARDS, true),
                 "pins" => {
                     let stat = |id: &str, name: &str, icon: &str, value: &str| telescope_core::bar::BarStat::new(&format!("stats.{id}"), name, icon, value);
                     let stats = [stat("cpu", "Processor", "chip", "38%"), stat("memory", "Memory", "memory", "255 MB"), stat("temperature", "Phone temperature", "thermometer", "41.5 °C")];
@@ -1734,6 +1756,19 @@ pub fn all() -> Vec<Scene> {
         Scene::new("main-whats-on-hidden", || whats_on(&["background", "framing", "microphone"], 1380.0, "hidden", false)),
         Scene::new("main-whats-on-list", || whats_on(&["background", "framing", "name_tag", "microphone", "privacy_blur"], 1380.0, "list", true)),
         Scene::new("main-whats-on-narrow", || whats_on(&["background", "colour_grading", "filters", "fun_pack", "framing", "face_exposure", "privacy_blur", "cinema", "qr_reader", "name_tag", "microphone"], 760.0, "", false)),
+        Scene::new("main-edit-buttons", || edit_buttons(true, true, 1380.0)),
+        Scene::new("main-edit-buttons-narrow", || edit_buttons(true, true, 760.0)),
+        Scene::new("main-edit-buttons-done", || edit_buttons(true, false, 1380.0)),
+        Scene::new("main-edit-buttons-before", || edit_buttons(false, false, 1380.0)),
+        Scene::new("main-edit-buttons-done-narrow", || edit_buttons(true, false, 760.0)),
+        Scene::new("main-edit-buttons-large", || {
+            let mut setup = edit_buttons(true, true, 620.0);
+            setup.config["plugin_configs"]["setup"] = json!({"appearance": {"text": "large"}});
+            setup
+        }),
+        Scene::new("main-edit-buttons-light", || with_look(edit_buttons(true, true, 1380.0), "light")),
+        Scene::new("main-edit-buttons-classic", || with_look(edit_buttons(true, true, 1380.0), "classic")),
+        Scene::new("main-edit-buttons-oled", || with_look(edit_buttons(true, true, 1380.0), "oled")),
         // translation_scenes_window.banner_plugins_off*: built-ins switched off in Plugins
         Scene::new("banner-plugins-off", || turned_off(&["monitoring"])),
         Scene::new("banner-plugins-off-two", || turned_off(&["monitoring", "transforms"])),
@@ -1949,6 +1984,45 @@ pub fn all() -> Vec<Scene> {
                 })),
                 ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 700.0)
             }
+        }));
+    }
+    // The Camera card for a camera with Telescope's camera API: one with the usual controls, one with some of its own, and one that wants its key
+    let usual = json!({
+        "zoom": {"value": 1.4, "min": 1, "max": 4}, "torch": {"value": false}, "exposureMode": {"value": "manual", "options": ["continuous", "manual"]},
+        "exposureTime": {"value": 0.01, "min": 0.0001, "max": 0.033}, "iso": {"value": 400, "min": 100, "max": 6400},
+        "aperture": {"value": 2.8, "options": [1.8, 2.8, 4, 5.6, 8]}, "exposureCompensation": {"value": 0, "min": -2, "max": 2, "step": 0.5},
+        "whiteBalanceMode": {"value": "manual", "options": ["continuous", "manual"]}, "colorTemperature": {"value": 4800, "min": 2500, "max": 9000},
+        "focusMode": {"value": "continuous", "options": ["continuous", "manual"]}, "focusDistance": {"value": 1.2, "min": 0.1, "max": 10},
+    });
+    let own = json!({
+        "torch": {"value": true}, "aperture": {"value": 4, "min": 1.8, "max": 22},
+        "nightLight": {"value": 40, "min": 0, "max": 100, "unit": "%", "label": "Night light"}, "pan": {"value": -15, "min": -90, "max": 90, "unit": "°"},
+        "resolution": {"value": "1080p", "options": ["1080p", "720p"], "label": "Resolution"}, "wiper": {"value": false, "label": "Wiper"},
+        "heater": {"value": false, "label": "Heater", "disabled": true},
+    });
+    let answered = |controls: serde_json::Value| telescope_streams::network::camera_state(&json!({"telescope": 1, "controls": controls})).expect("a camera");
+    let wants_key = json!({"missing_controls": telescope_core::source::CONTROLS, "needs_key": true, "key_refused": true});
+    let states = [("camera-api", answered(usual)), ("camera-api-own", answered(own)), ("camera-api-key", wants_key)];
+    for (id, state, look) in states.into_iter().flat_map(|(id, state)| [(id.to_string(), state.clone(), "dark"), (format!("{id}-light"), state, "light")]) {
+        scenes.push(Scene::new(id, move || {
+            let mut config = main_window_config(true);
+            config["plugins"] = json!({"on": ["scrcpy"]});
+            let state = state.clone();
+            let setup = Setup {
+                page: Page::Card { plugin: "camera_control".into() },
+                then: Some(Box::new(move |w| {
+                    let whole = state.get("cameras").is_some().then(|| state.clone());
+                    {
+                        let window = w.state.borrow_mut();
+                        window.bus.emit(telescope_core::Event::StreamState { source_id: "scrcpy".into(), state });
+                        window.bus.emit(telescope_core::Event::SourceSelected { source_id: "scrcpy".into() });
+                    }
+                    w.process();
+                    start_stream(w, "scrcpy", whole.as_ref());
+                })),
+                ..Setup::window(Some(services(quiet())), config, CARD_WIDTH, 700.0)
+            };
+            with_look(setup, look)
         }));
     }
     // The Photos card for a DSLR in M mode and for a phone, and with a narrow card (where the tiles wrap)

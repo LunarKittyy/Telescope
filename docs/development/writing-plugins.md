@@ -200,9 +200,19 @@ export component BlackAndWhiteCard inherits Card {
 
 Inherit `Card` and give it a `title` and an `icon` from the kit's `Icons`, the way the example does. Telescope sets the card's colour from your plugin's group and makes it foldable. A control's `label` is only what screen readers announce. Name a row with a `RailRow` (its `icon` and `label`, the label showing as the icon's tooltip) or use a `SwitchTile`. Each `callback` your component declares reaches `on_ui()` with the callback's name and its arguments, written with `_` instead of `-` (`strength-moved` arrives as `strength_moved`). To change what the card shows later, set its properties with `host.set_ui_props("card", { on = true })`. A card like this saves its own settings with `get_config()` and `set_config()`.
 
+A control shows what was clicked or picked until your plugin sets its property. To turn a click down, set the property to its old value again.
+
 A `.slint` file can only use files in your plugin's folder and the kit. `Platform.open-url` and a text field's `paste()` aren't available to it either and a card that uses them doesn't load. To open a web page, show a banner with a link button (`host.show_issue`). People can still paste into your text fields with their keyboard.
 
 `header_widget()` and each entry of `settings_sections()` work the same way. A settings section also takes an `id` (used as `event.ui` and in `set_ui_props`), a `tab` (`general`, `streaming`, `video`, `audio`, `devices`, `shortcuts`, `about` or a new one with a `tab_title`), `order` and `keywords` for the Settings search.
+
+People can hide a header widget with **Edit buttons**, where it goes by your plugin's title. These `out` properties on its component change how that works:
+
+| Property | What it does |
+|---|---|
+| `part-speaks` (bool) | While it's true the widget shows even when it's hidden, for something people have to see |
+| `part-returns` (string) | The tooltip in **Edit buttons** that explains when that is |
+| `part-comes-up` (bool) | True for a widget that only shows when it matters, like an update that's waiting. It can't be hidden |
 
 ## Changing the picture
 

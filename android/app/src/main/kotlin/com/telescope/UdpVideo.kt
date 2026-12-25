@@ -14,7 +14,7 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-// The experimental UDP video's datagrams, shared with the desktop's udp_reader.py (see docs/development/protocol.md)
+// The UDP video's datagrams, shared with the desktop's udp_reader.py (see docs/development/protocol.md)
 object UdpWire {
     const val MAX_PAYLOAD = 1100  // a fragment's bytes: with the headers and the tag a datagram stays under 1200
     const val HEADER = 9          // frame (u32), index (u16), count (u16), flags (u8)
@@ -132,6 +132,7 @@ class UdpLink {
     private var peakClockMs = 0L
     private var peakQueueMs = Long.MAX_VALUE  // the shortest a newly whole frame's trip took past the quickest, meanwhile
     private var tripFrame = -1
+    private var clockFrom: Long? = null  // the desktop's clock less this phone's, as of the first report
     private val peaks = ArrayDeque<DoubleArray>()  // (when, bps), falling: its first is the fastest lately
 
     /** Whether this desktop's first report has come. */
@@ -157,7 +158,8 @@ class UdpLink {
         val prev = last
         if (prev != null) {
             val more = (r.highest - prev.highest) and U32
-            if (more > U32 / 2) return  // an older report that arrived late
+            // An older report that arrived late, which only its clock tells when nothing came in between
+            if (more > U32 / 2 || (r.clockMs - prev.clockMs) and U32 > U32 / 2) return
             expected += more
             got += (r.received - prev.received) and U32
             bytes += (r.bytes - prev.bytes) and U32
@@ -184,8 +186,9 @@ class UdpLink {
 
     private fun trip(r: UdpReport, nowMs: Long) {
         val at = sentAt[r.frame] ?: return
-        val trip = nowMs - at - r.sinceMs
-        if (trip < 0) return
+        // By the desktop's clock, or a late report would look like a late frame; the clocks have no common zero, so only the difference to the quickest trip counts
+        if (clockFrom == null) clockFrom = r.clockMs - nowMs
+        val trip = (((r.clockMs - clockFrom!! - at) and U32).toInt() - r.sinceMs).toLong()
         while (trips.isNotEmpty() && trips.last()[1] >= trip) trips.removeLast()
         trips.addLast(longArrayOf(nowMs, trip))
         while (nowMs - trips.first()[0] > FLOOR_MS) trips.removeFirst()
@@ -620,7 +623,7 @@ class UdpVideoClient(
                 val plain = back.open(buf, packet.length) ?: continue
                 lastFeedbackMs = nowMs()
                 peer = from  // the desktop's port as its router sees it
-                handle(plain)
+                try { handle(plain) } catch (e: Exception) { runCatching { android.util.Log.w("UdpVideo", "Couldn't use a message from the desktop", e) } }
             }
         } catch (_: Exception) {}
     }
@@ -683,7 +686,8 @@ class UdpVideoClient(
 
     companion object {
         const val SEND_BUFFER = 1 shl 20
-        const val PACE = 2.5             // Dynamic sends this many times as fast as the video comes...
+        const val PACE = 2.5             // Dynamic sends this many times as fast as the video comes once the link has filled up...
+        const val PACE_ROOMY = 6.0       // ...and this many before, so a frame isn't late for a wall that isn't there...
         const val PACE_MIN_BPS = 2_000_000  // ...but never slower than this
         const val PACE_BURST = 16 * 1024 // and lets this much go at once
         // Once Dynamic found the wall, only a little faster than the link went (UdpLink.peakBps): 2.5 times a big
@@ -696,9 +700,9 @@ class UdpVideoClient(
         fun framePace(paceBps: Int, bytes: Int): Int =
             if (paceBps <= 0) 0 else maxOf(paceBps.toLong(), bytes * 8L * 1000 / FRAME_SPREAD_MS).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         // Dynamic's bitrate too: a still scene that starts moving spends its whole budget at once
-        fun paceFor(encodedBps: Double, dynamicBps: Int = 0, peakBps: Double = 0.0): Int {
+        fun paceFor(encodedBps: Double, dynamicBps: Int = 0, peakBps: Double = 0.0, roomy: Boolean = false): Int {
             val video = maxOf(encodedBps, dynamicBps.toDouble())
-            val pace = maxOf(PACE_MIN_BPS.toDouble(), video * PACE)
+            val pace = maxOf(PACE_MIN_BPS.toDouble(), video * if (roomy) PACE_ROOMY else PACE)
             if (peakBps <= 0) return pace.toInt()
             return minOf(pace, maxOf(video * PACE_FLOOR, peakBps * PACE_OVER_LINK)).toInt()
         }

@@ -136,6 +136,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr ""
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr ""
 
@@ -822,6 +825,9 @@ msgstr ""
 msgid "Burst"
 msgstr ""
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr ""
 
@@ -1191,6 +1197,9 @@ msgid "Click Copy on the QR codes card to copy the code."
 msgstr ""
 
 msgid "Click Start streaming in the top right corner of this window."
+msgstr ""
+
+msgid "Click a button in the bars to hide it."
 msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
@@ -2037,6 +2046,9 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr ""
 
@@ -2098,7 +2110,13 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr ""
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
+msgid "Enter the key from the camera's own settings."
 msgstr ""
 
 msgid "Enter the stream's new address."
@@ -2186,7 +2204,7 @@ msgstr ""
 msgid "Exposure time"
 msgstr ""
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
 msgstr ""
 
 msgid "External"
@@ -2708,6 +2726,9 @@ msgstr ""
 msgid "Hide preview"
 msgstr ""
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr ""
@@ -2775,7 +2796,7 @@ msgstr ""
 msgid "How bright something has to be to get stripes."
 msgstr ""
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
 msgstr ""
 
 msgid "How far away the camera focuses."
@@ -3116,6 +3137,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3158,7 +3182,7 @@ msgstr ""
 msgid "Keep the black level from changing as the light changes."
 msgstr ""
 
-msgid "Keep the phone's flash on as a light."
+msgid "Keep the camera's flash on as a light."
 msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
@@ -3212,9 +3236,6 @@ msgstr ""
 msgid "Layout"
 msgstr ""
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr ""
@@ -3243,6 +3264,9 @@ msgid "Left"
 msgstr ""
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -3281,10 +3305,10 @@ msgstr ""
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr ""
 
-msgid "Less range gives finer steps. More range helps a quiet phone."
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
 msgstr ""
 
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr ""
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
@@ -3302,16 +3326,16 @@ msgstr ""
 msgid "Let the camera decide."
 msgstr ""
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr ""
 
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr ""
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr ""
-
-msgid "Let the phone set the white balance or set it yourself."
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
 msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
@@ -3629,7 +3653,7 @@ msgstr ""
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr ""
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
+msgid "Make the picture brighter or darker than automatic exposure does."
 msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
@@ -3653,7 +3677,7 @@ msgstr ""
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
 
 msgid "Manual"
@@ -3815,6 +3839,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
+msgstr ""
+
+msgid "More on this camera"
 msgstr ""
 
 msgid "Motion"
@@ -5035,6 +5062,9 @@ msgstr ""
 msgid "Presets"
 msgstr ""
 
+msgid "Presets don't save or change this setting."
+msgstr ""
+
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr ""
 
@@ -6210,6 +6240,9 @@ msgstr ""
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr ""
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr ""
 
@@ -6682,6 +6715,15 @@ msgid "Stick figure"
 msgstr ""
 
 msgid "Still merging the last brackets. Try again in a moment."
+msgstr ""
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
 msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
@@ -7211,6 +7253,9 @@ msgstr ""
 msgid "Telescope can't read that file as an image"
 msgstr ""
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr ""
 
@@ -7381,6 +7426,9 @@ msgid "Telescope rejected the request because it didn't come from this user's Te
 msgstr ""
 
 msgid "Telescope runs nine cameras at once. Take one out first."
+msgstr ""
+
+msgid "Telescope saves the key and only sends it to this camera."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7647,10 +7695,16 @@ msgstr ""
 msgid "The camera couldn't take the photo."
 msgstr ""
 
+msgid "The camera didn't take this key."
+msgstr ""
+
 msgid "The camera didn't turn back on"
 msgstr ""
 
 msgid "The camera didn't turn back on. Another app may be using it."
+msgstr ""
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
 msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
@@ -7671,6 +7725,9 @@ msgstr ""
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr ""
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr ""
 
@@ -7683,6 +7740,13 @@ msgstr ""
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
 
+msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
+msgstr ""
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr ""
 
@@ -7691,6 +7755,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "The cameras weren't removed: {message}"
+msgstr ""
+
+msgid "The cards and the preview follow the source picked here."
 msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
@@ -7870,6 +7937,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr ""
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8201,9 +8271,6 @@ msgstr ""
 msgid "The source stays in your sources."
 msgstr ""
 
-msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr ""
@@ -8283,6 +8350,9 @@ msgid "The virtual microphone stopped taking audio."
 msgstr ""
 
 msgid "The vision pack couldn't be installed."
+msgstr ""
+
+msgid "The way back here when the other buttons are hidden."
 msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
@@ -8416,6 +8486,9 @@ msgid "This camera can't take that kind of photo."
 msgstr ""
 
 msgid "This camera doesn't have this control"
+msgstr ""
+
+msgid "This camera needs a newer version of Telescope."
 msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
@@ -8856,9 +8929,6 @@ msgstr ""
 msgid "UDP"
 msgstr ""
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr ""
-
 msgid "UDP on Wi-Fi"
 msgstr ""
 
@@ -9026,6 +9096,9 @@ msgid "Use a cable"
 msgstr ""
 
 msgid "Use a fixed bitrate"
+msgstr ""
+
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
 msgstr ""
 
 msgid "Use default"
@@ -9374,7 +9447,7 @@ msgstr ""
 msgid "When to stop streaming automatically"
 msgstr ""
 
-msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9744,7 +9817,7 @@ msgstr ""
 msgid "Zoom in to use this"
 msgstr ""
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -10021,6 +10094,10 @@ msgstr ""
 
 msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
+msgstr ""
+
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
 msgstr ""
 
 msgid "highlights"
@@ -10334,10 +10411,6 @@ msgstr ""
 
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
-msgstr ""
-
-msgctxt "search"
-msgid "status bar bottom bar footer list effects running switched on hide show"
 msgstr ""
 
 msgctxt "search"
@@ -10782,6 +10855,10 @@ msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] ""
 msgstr[1] ""
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"

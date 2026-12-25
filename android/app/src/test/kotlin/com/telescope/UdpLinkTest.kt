@@ -47,6 +47,16 @@ class UdpLinkTest {
     }
 
     @Test
+    fun `an older report with nothing new in it doesn't turn the clock back`() {
+        val link = UdpLink()
+        link.report(report(0, 0, clockMs = 1_000), 0)
+        link.take(0, 0)
+        link.report(report(100, 100, bytes = 100_000, clockMs = 1_250), 250)
+        link.report(report(100, 100, bytes = 100_000, clockMs = 1_150), 251)  // overtaken on the way
+        assertEquals(100_000, link.take(250, 0)!!.sentBytes)
+    }
+
+    @Test
     fun `a frame given up on counts as loss even when the counters say little`() {
         val link = UdpLink()
         link.report(report(0, 0), 0)
@@ -69,19 +79,30 @@ class UdpLinkTest {
     fun `a trip longer than the quickest lately is a queue on the way`() {
         val link = UdpLink()
         link.sent(1, 0, 0)
-        link.report(report(10, 10, frame = 1, sinceMs = 5), 25)  // 20 ms there and back: the quickest so far
+        link.report(report(10, 10, clockMs = 9_025, frame = 1, sinceMs = 5), 25)  // 20 ms: the quickest so far
         link.take(25, 0)
         link.sent(2, 30, 33)
-        link.report(report(20, 20, frame = 2, sinceMs = 10), 133)  // 90 ms
+        link.report(report(20, 20, clockMs = 9_133, frame = 2, sinceMs = 10), 133)  // 90 ms
         assertEquals(70L, link.take(250, 0)!!.queueMs)
         link.sent(3, 300, 300)
-        link.report(report(30, 30, frame = 3), 400)
+        link.report(report(30, 30, clockMs = 9_400, frame = 3), 400)
         link.sent(4, 400, 400)
-        link.report(report(40, 40, frame = 4), 425)  // the shortest in a sample counts, like H264ClientQueue's
+        link.report(report(40, 40, clockMs = 9_425, frame = 4), 425)  // the shortest in a sample counts, like H264ClientQueue's
         assertEquals(5L, link.take(500, 0)!!.queueMs)
         link.sent(5, 20_000, 20_000)
-        link.report(report(50, 50, frame = 5), 20_050)  // the quick trips were too long ago: this is the usual now
+        link.report(report(50, 50, clockMs = 29_050, frame = 5), 20_050)  // the quick trips were too long ago: this is the usual now
         assertEquals(0L, link.take(20_100, 0)!!.queueMs)
+    }
+
+    @Test
+    fun `a report that took long to get here isn't a queue of video`() {
+        val link = UdpLink()
+        link.sent(1, 0, 0)
+        link.report(report(10, 10, clockMs = 0xFFFFFFFFL, frame = 1), 20)
+        link.take(25, 0)
+        link.sent(2, 100, 100)
+        link.report(report(20, 20, clockMs = 99, frame = 2), 600)  // made 100 ms after the other (the clock wrapped), here 480 ms late
+        assertEquals(0L, link.take(600, 0)!!.queueMs)
     }
 
     @Test

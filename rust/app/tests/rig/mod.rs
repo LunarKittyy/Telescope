@@ -214,6 +214,10 @@ impl FakeLink {
         let phone = PairedPhone { id: id.into(), name: name.into(), token: String::new(), ips: vec!["10.0.0.2".into()], active_ip: None, cert_sha256: String::new() };
         self.phones.lock().unwrap().push(phone);
     }
+    pub fn unpair(&self, id: &str) {
+        self.phones.lock().unwrap().retain(|p| p.id != id);
+    }
+
     pub fn rename(&self, id: &str, name: &str) {
         self.phones.lock().unwrap().iter_mut().filter(|p| p.id == id).for_each(|p| p.name = name.into());
     }
@@ -745,8 +749,16 @@ impl Drop for Rig {
         // Threads asking these phones about their state stop now, not on the next test's window
         // A test that panicked may have poisoned the lock, and a second panic here would abort the whole run
         self.link.controls.lock().unwrap_or_else(|e| e.into_inner()).values().for_each(|c| c.close());
+        // Streams with real workers and the tiles' pictures end as they do when Telescope closes. A process that ends under a thread that draws can
+        // crash in the graphics driver
+        if !std::thread::panicking() {
+            self.w.shut_down();
+        }
         window::forget();
         offscreen::drop_jobs();
+        if !std::thread::panicking() {
+            telescope_core::busy::CARD.wait(Duration::from_secs(30));
+        }
     }
 }
 

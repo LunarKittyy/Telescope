@@ -383,7 +383,7 @@ events! {
     /// How hard the heavy effects work changed (0 is full quality, up to 3 for the lightest), from the app's own step down
     /// while frames run late, power-saving effects or a setting. Told about once a second after the change, with no stream needed.
     "effort_changed" => EffortChanged { level: u8 },
-    /// Adjustments asks Stream output to send at a fixed bitrate (Auto) in place of Dynamic for now (on), or to go back to what is set. Not saved by the one that hears it.
+    /// Adjustments asks Stream output to send at a fixed bitrate (Auto's) where it would follow the connection, for now (on), or to go back to what is set. Not saved by the one that hears it.
     "fixed_bitrate_requested" => FixedBitrateRequested { on: bool },
     /// Stream output sends a smaller size or a lower rate than the ones picked while frames run late (trimmed) or went back to the pick. The sizes and
     /// rates are the ones sent now and the ones picked. slow says the computer couldn't hold the pick, not that the camera can't use all of it.
@@ -398,7 +398,7 @@ events! {
     /// The same as stream_size_trimmed with the camera it is about, for a list of several.
     "camera_size_trimmed" => CameraSizeTrimmed { source_id: String, trimmed: bool, width: u32, height: u32, picked_width: u32, picked_height: u32, fps: u32, picked_fps: u32, slow: bool },
     /// Adjustments asks Stream output to keep to what was picked for one camera (on), or to go back to adjusting it: pick is "size" (no smaller picture
-    /// or lower rate) or "bitrate" (Auto in place of Dynamic). It stays through a stop, a switch to another camera and back. Not saved by the one that hears it.
+    /// or lower rate) or "bitrate" (Auto's, whatever the connection carries). It stays through a stop, a switch to another camera and back. Not saved by the one that hears it.
     "camera_pick_held" => CameraPickHeld { source_id: String, pick: String, on: bool },
     /// Stargazer collects pictures from the video that all have to be one size (on), or is done with them: Stream output leaves the size and rate alone.
     "one_size_wanted" => OneSizeWanted { on: bool },

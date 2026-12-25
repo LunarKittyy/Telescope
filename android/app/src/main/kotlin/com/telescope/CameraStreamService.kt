@@ -1094,6 +1094,10 @@ class CameraStreamService : Service() {
             mainHandler.post { showStreamNotification() }
         }
         if (codec == H264Stream.CODEC_H264 && !h264Available) return  // the reader sees no data and gives up
+        if (codec == H264Stream.CODEC_H264) {
+            ctrl.setViewerOnWifi(!usb)
+            server?.dynamicH264 = ctrl.dynamicOn
+        }
         // Failed once this stream: stay on MJPEG rather than reopen, fail and reopen as the reader reconnects.
         if (codec == H264Stream.CODEC_H264 && ctrl.snapshot().codecFailure != null) return
         if (ctrl.wantedCodec == codec) return
@@ -1236,6 +1240,7 @@ class CameraStreamService : Service() {
                 H264Stream.CODEC_H265.takeIf { h264Available && H265Choice.available }),
             codec = snap?.codec ?: H264Stream.CODEC_MJPEG,
             bitrate = snap?.bitrate ?: 0,
+            auto_bitrate = snap?.autoBitrate ?: 0,
             dynamic_fps = snap?.dynamicFps ?: 0,
             low_light = snap?.lowLight ?: false,
             h265 = controller?.h265?.running ?: false,

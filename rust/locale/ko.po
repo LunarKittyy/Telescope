@@ -142,6 +142,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "문제 해결을 돕기 위한 앱 작업 기록"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "스틱맨이 내 자리를 대신해요."
 
@@ -830,6 +833,9 @@ msgstr "모든 변경 사항마다 빌드돼요. 수정 사항을 가장 먼저 
 msgid "Burst"
 msgstr "연사"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "조절량"
 
@@ -1200,6 +1206,9 @@ msgstr "코드를 복사하려면 QR 코드 카드의 복사를 클릭하세요.
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "이 창 오른쪽 위에 있는 스트리밍 시작을 누르세요."
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "미리보기에서 색상을 클릭하세요. 취소하려면 Esc를 누르세요."
@@ -2043,6 +2052,9 @@ msgstr "가장자리"
 msgid "Edit"
 msgstr "편집"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "화면 편집"
 
@@ -2104,8 +2116,14 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "카메라 주소를 입력하세요(예: rtsp://192.168.1.20:8554/stream)."
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "iPhone의 IP 주소를 입력하세요(예: 192.168.1.20)."
+
+msgid "Enter the key from the camera's own settings."
+msgstr ""
 
 msgid "Enter the stream's new address."
 msgstr ""
@@ -2192,8 +2210,8 @@ msgstr "노출 모드"
 msgid "Exposure time"
 msgstr "노출 시간"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "노출, 화이트 밸런스, 초점, 렌즈 및 휴대폰 카메라의 기타 설정이에요."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "외부"
@@ -2714,6 +2732,9 @@ msgstr "선택 목록에서 숨기기"
 msgid "Hide preview"
 msgstr "미리보기 숨기기"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "선택 목록에서 {name} 숨기기"
@@ -2781,8 +2802,8 @@ msgstr "그림을 그리기 위해 빛이 얼마나 밝아야 하는지 조절�
 msgid "How bright something has to be to get stripes."
 msgstr "줄무늬를 표시할 밝기 기준을 조절해요."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "휴대폰이 나타내는 숫자로 카메라가 얼마나 멀리 초점을 맞추는지 보여 줘요. ∞는 멀리, 숫자가 클수록 가까워요."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "카메라가 초점을 맞추는 거리예요."
@@ -3119,6 +3140,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3161,8 +3185,8 @@ msgstr "배경을 유지하거나 흐리게 하고, 또는 사진으로 바꿔�
 msgid "Keep the black level from changing as the light changes."
 msgstr "조명이 바뀌어도 블랙 레벨이 변하지 않게 유지해요."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "휴대폰 플래시를 조명으로 계속 켜 두어요."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "휴대폰을 돌려도 화면은 그대로 둬요."
@@ -3215,9 +3239,6 @@ msgstr "크게"
 msgid "Layout"
 msgstr "레이아웃"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "레이아웃 {n}"
@@ -3246,6 +3267,9 @@ msgid "Left"
 msgstr "왼쪽"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -3284,11 +3308,11 @@ msgstr "LensLink 카메라"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "'소스 추가'에서 LensLink 카메라가 빠지고, 그 휴대폰들도 소스 선택 목록에서 사라져요."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "범위가 좁을수록 더 세밀하게 조절할 수 있어요. 범위가 넓으면 소리가 작은 휴대폰에 도움이 돼요."
-
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "연결이 느리면 동적이 비트레이트와 프레임 레이트를 낮추도록 허용해요. 비트레이트가 동적으로 설정된 동안에만 적용돼요."
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
@@ -3305,17 +3329,17 @@ msgstr "그래픽 카드든 프로세서든 실행할 수 있는 효과가, 카�
 msgid "Let the camera decide."
 msgstr "카메라가 결정하도록 해요."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "다음 키프레임을 통과시켜 화면을 복원해요."
 
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "휴대폰이 자동으로 초점을 맞추게 하거나, 미리보기를 클릭해 지점에 초점을 맞추거나, 거리를 직접 설정하세요."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "휴대폰이 노출을 자동으로 맞추게 하거나 ISO와 셔터 속도를 직접 설정하세요."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "휴대폰이 화이트 밸런스를 자동으로 맞추게 하거나 직접 설정하세요."
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "어두운 곳에서 웹캠이 프레임 레이트를 낮춰 화면을 더 밝게 만들어요."
@@ -3632,8 +3656,8 @@ msgstr "다른 앱에 전달되는 브라우저 마이크 소리를 키우거나
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "다른 앱에 전달되는 휴대폰 마이크 소리를 키우거나 줄여요. 범위는 고급에 있어요."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "휴대폰의 자동 노출보다 화면을 더 밝거나 어둡게 만들어요."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "웹캠의 자동 노출보다 화면을 더 밝거나 어둡게 만들어요."
@@ -3656,8 +3680,8 @@ msgstr "글씨 또렷하게 보정"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "동적 대신, Telescope를 닫을 때까지 휴대폰이 일정한 비트레이트로 보내게 해요."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "수동"
@@ -3817,6 +3841,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
+msgstr ""
+
+msgid "More on this camera"
 msgstr ""
 
 msgid "Motion"
@@ -5035,6 +5062,9 @@ msgstr "프리셋: {name}"
 msgid "Presets"
 msgstr "프리셋"
 
+msgid "Presets don't save or change this setting."
+msgstr ""
+
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "다시 시도하려면 배경의 '고화질 컷아웃' 아래에서 다운로드를 누르세요."
 
@@ -6207,6 +6237,9 @@ msgstr "모든 플러그인 표시"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "각 플러그인의 리소스 사용량을 포함해 측정 가능한 모든 수치를 표시해요."
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "미리보기에 포커스 피킹, 지브라, 폴스 컬러, 스코프, 가이드, 수평계를 표시해요."
 
@@ -6678,6 +6711,15 @@ msgstr "스틱맨"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "마지막 브라케팅을 아직 병합하는 중이에요. 잠시 후 다시 시도해 보세요."
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7204,6 +7246,9 @@ msgstr ""
 msgid "Telescope can't read that file as an image"
 msgstr ""
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope에서 이 센더의 화면을 읽을 수 없어요. 다른 센더를 시도하거나 센더의 출력 설정을 확인해 보세요."
 
@@ -7384,6 +7429,9 @@ msgid "Telescope rejected the request because it didn't come from this user's Te
 msgstr "이 사용자의 Telescope 명령에서 시작된 요청이 아니므로 Telescope가 요청을 거부했어요."
 
 msgid "Telescope runs nine cameras at once. Take one out first."
+msgstr ""
+
+msgid "Telescope saves the key and only sends it to this camera."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7652,11 +7700,17 @@ msgstr ""
 msgid "The camera couldn't take the photo."
 msgstr "카메라가 사진을 찍지 못했어요."
 
+msgid "The camera didn't take this key."
+msgstr ""
+
 msgid "The camera didn't turn back on"
 msgstr "카메라가 다시 켜지지 않음"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "카메라가 다시 켜지지 않았어요. 다른 앱에서 사용 중일 수 있어요."
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7676,6 +7730,9 @@ msgstr "휴대폰이 식을 때까지 카메라가 일시 중지되고 화면이
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "카메라가 요청된 것보다 적은 프레임을 생성하고 있어요. 어두운 조명에서는 프레임 레이트가 낮아져요."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "카메라에서 사진의 일부만 전송했어요. 수신된 부분만 저장돼요."
 
@@ -7688,6 +7745,13 @@ msgstr "카메라가 사용자 이름이나 비밀번호를 거부했어요. 스
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
 
+msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
+msgstr ""
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "카메라 모드에서 지원하지 않는 설정이에요."
 
@@ -7697,6 +7761,9 @@ msgstr "카메라의 사진 설정을 복원할 수 없었어요. ISO와 셔터 
 #, python-brace-format
 msgid "The cameras weren't removed: {message}"
 msgstr "카메라를 제거하지 못했어요: {message}"
+
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -7879,6 +7946,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "조명이 혼합되어 있거나 색이 들어가 있어요. 화이트 밸런스는 변경되지 않았어요."
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8224,9 +8294,6 @@ msgstr "사운드 서버가 응답하지 않았어요(pactl list 실패)."
 msgid "The source stays in your sources."
 msgstr ""
 
-msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "{name}의 스트림이 예기치 않게 중지되었어요"
@@ -8307,6 +8374,9 @@ msgstr "가상 마이크가 오디오 입력을 받지 못하고 중지되었어
 
 msgid "The vision pack couldn't be installed."
 msgstr "Vision 팩을 설치할 수 없어요."
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "표시가 온에어 또는 오프에어될 때 요청을 받을 웹 주소"
@@ -8439,6 +8509,9 @@ msgid "This camera can't take that kind of photo."
 msgstr "이 카메라로는 해당 유형의 사진을 촬영할 수 없어요."
 
 msgid "This camera doesn't have this control"
+msgstr ""
+
+msgid "This camera needs a newer version of Telescope."
 msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
@@ -8879,9 +8952,6 @@ msgstr "대본을 입력하거나 붙여넣으세요."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP는 TCP보다 끊김이 더 심할 수 있어요. 둘 다 사용해 보고 비교해 보세요."
-
 msgid "UDP on Wi-Fi"
 msgstr "Wi-Fi에서 UDP 사용"
 
@@ -9050,6 +9120,9 @@ msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "고정 비트레이트 사용"
+
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
 
 msgid "Use default"
 msgstr "기본값 사용"
@@ -9397,7 +9470,7 @@ msgstr "스트리밍을 자동으로 시작할 시점"
 msgid "When to stop streaming automatically"
 msgstr "스트리밍을 자동으로 중지할 시점"
 
-msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9766,7 +9839,7 @@ msgstr "더 넓은 시야를 보는 휴대폰의 줌을 조정해(오른쪽은 1
 msgid "Zoom in to use this"
 msgstr ""
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -10044,6 +10117,10 @@ msgstr "수동으로 고정됨"
 msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "도움말 지원 문제 해결 질문 faq 작동 안 함 질문하기 help support troubleshooting question faq problem not working stuck ask"
+
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
+msgstr ""
 
 msgid "highlights"
 msgstr "밝은 영역"
@@ -10357,10 +10434,6 @@ msgstr "봄초록색"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "안정 nightly 베타 릴리스 트랙 빌드 테스트 stable nightly beta release track builds testing"
-
-msgctxt "search"
-msgid "status bar bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -10801,6 +10874,10 @@ msgstr "{n} fps"
 msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] "{n} 프레임"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -11543,6 +11620,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "그레이딩 내보내기…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "노출, 화이트 밸런스, 초점, 렌즈 및 휴대폰 카메라의 기타 설정이에요."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "FFmpeg 개발 파일"
 
@@ -11694,6 +11774,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "화면의 색감이 얼마나 짙은지예요"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "휴대폰이 나타내는 숫자로 카메라가 얼마나 멀리 초점을 맞추는지 보여 줘요. ∞는 멀리, 숫자가 클수록 가까워요."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "게인 슬라이더의 최대 범위예요. 범위가 좁으면 더 세밀하게 조절할 수 있고, 넓으면 소리가 작은 휴대폰에 도움이 돼요."
@@ -11914,6 +11997,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "화면을 켠 채로 페이지를 열어 두세요. 브라우저를 벗어나면 휴대폰에서 카메라가 일시 중지돼요."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "휴대폰 플래시를 조명으로 계속 켜 두어요."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "이 화면을 이름으로 저장"
 
@@ -11938,11 +12024,23 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink 카메라가 장치 선택 목록에서 제거됐어요."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "연결이 느리면 동적이 비트레이트와 프레임 레이트를 낮추도록 허용해요. 비트레이트가 동적으로 설정된 동안에만 적용돼요."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "프레임이 늦고 가상 카메라가 고른 크기를 다 쓸 수 없을 때, Telescope가 휴대폰에 더 작은 영상을 요청하도록 허용해요."
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "다음 키프레임을 통과시켜 원래 화면으로 되돌리기"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "휴대폰이 자동으로 초점을 맞추게 하거나, 미리보기를 클릭해 지점에 초점을 맞추거나, 거리를 직접 설정하세요."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "휴대폰이 노출을 자동으로 맞추게 하거나 ISO와 셔터 속도를 직접 설정하세요."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "휴대폰이 화이트 밸런스를 자동으로 맞추게 하거나 직접 설정하세요."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "네트워크 포트를 열지 않는 명령어를 통해 Claude Desktop 같은 AI 앱이 Telescope를 확인하고 설정을 변경할 수 있게 해요."
@@ -12007,6 +12105,9 @@ msgstr "∞"
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "잘리거나 늘어나는 부분 없이 상자를 스트림 고유의 모양으로 되돌리기"
 
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "휴대폰의 자동 노출보다 화면을 더 밝거나 어둡게 만들어요."
+
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "종이에 적힌 글씨를 더 또렷하게 보정"
 
@@ -12015,6 +12116,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "다른 앱에 전달되는 휴대폰 마이크 소리를 더 크게 또는 더 작게 조절해요. 범위 설정은 '고급'에 있어요."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "동적 대신, Telescope를 닫을 때까지 휴대폰이 일정한 비트레이트로 보내게 해요."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "종이를 반듯하게 펴려면 모서리 영역을 지정하세요."
@@ -13405,6 +13509,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "노트를 입력하거나 붙여넣으세요. 다음 및 이전 버튼으로 한 줄씩 이동해요."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP는 TCP보다 끊김이 더 심할 수 있어요. 둘 다 사용해 보고 비교해 보세요."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "adb가 설치될 때까지 USB를 사용할 수 없음(기기 추가에서 설치 가능)"

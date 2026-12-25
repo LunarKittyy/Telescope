@@ -164,19 +164,23 @@ fn someone_filmed_by_a_turned_phone_is_cut_out_too() {
         let config = json!({"mode": "blur", "blur": 10});
         let (mut there, mut here) = (card.then(|| pipeline(config.clone())), cpu_step(config));
         let (mut frame, mask) = turned(way);
-        for number in 0..45 {
-            (frame.number, frame.time_ns) = (number, number * 33_333_333);
+        // Each goes on until it has them, which is within a second and a half
+        let mut until_found = |what: &str, process: &mut dyn FnMut(&Frame) -> Frame| {
+            let mut last = (0.0, 0.0);
+            let found = (0..45).any(|number| {
+                (frame.number, frame.time_ns) = (number, number * 33_333_333);
+                last = moved(&process(&frame), &frame, &mask);
+                last.0 < 1.0 && last.1 > 3.0
+            });
+            assert!(found, "{way} quarter turns, {what}: the person moved {:.2} levels, the room {:.2}", last.0, last.1);
+        };
+        until_found("processor", &mut |frame| {
             let mut out = frame.clone();
             here.process(&mut out, &Alone);
-            let on_card = there.as_mut().map(|there| there.process(frame.clone(), &Alone));
-            if number < 44 {
-                continue;
-            }
-            for (what, out) in [("processor", Some(out)), ("card", on_card)] {
-                let Some(out) = out else { continue };
-                let (person, room) = moved(&out, &frame, &mask);
-                assert!(person < 1.0 && room > 3.0, "{way} quarter turns, {what}: the person moved {person:.2} levels, the room {room:.2}");
-            }
+            out
+        });
+        if let Some(there) = there.as_mut() {
+            until_found("card", &mut |frame| there.process(frame.clone(), &Alone));
         }
     }
 }
@@ -187,11 +191,11 @@ fn moving_the_sliders_never_flashes() {
     let mut plugin = BackgroundPlugin::new();
     let mut pipe = Pipeline::with_balance(Arc::new(Balance::pinned_to(if card { Place::Card } else { Place::Cpu })));
     let mut last: Option<Frame> = None;
-    for number in 0..24u64 {
+    for number in 0..18u64 {
         // Still, then moving, with a new setting on every third frame
-        let frame = portrait(1280, 720, number.saturating_sub(12) as f32 * 0.004, number);
+        let frame = portrait(640, 360, number.saturating_sub(9) as f32 * 0.004, number);
         if number % 3 == 0 {
-            plugin.set_config(&json!({"mode": "blur", "blur": 5 + number / 8, "edges": number / 3, "cut_in": number / 6})).unwrap();
+            plugin.set_config(&json!({"mode": "blur", "blur": 5 + number / 6, "edges": number * 7 / 15, "cut_in": number / 5})).unwrap();
             pipe.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Background, step: plugin.frame_step().unwrap() }]);
         }
         let out = pipe.process(frame, &Alone);

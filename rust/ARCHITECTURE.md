@@ -7,11 +7,12 @@ How the desktop app in `rust/` is split up and the rules behind that split, for 
 
 | Crate | What it holds | Uses |
 |---|---|---|
-| `core` | The plugin API, the event bus, frames, sources, the checks on H.264 and H.265 from outside, running adb, connections that can't wait forever, the traits between crates and the settings file | nothing of ours |
+| `core` | The plugin API, the event bus, frames, sources, the checks on H.264 and H.265 from outside, running adb, connections that can't wait forever, the traits between crates and the settings file | `person-net` |
+| `person-net` | The person model Background finds you with, and its weights. Only `core` uses it, as `core::person_net`. It is apart so that development and test builds can optimise it | nothing of ours |
 | `ui-kit` | The Slint theme, icons and the shared widgets every card is built from | nothing of ours |
 | `link` | Discovery, pairing, routes over USB and Wi-Fi, sessions, the video feed, the Browser camera's page and server | `core` |
 | `media` | Decoding with FFmpeg (VA-API on Linux, D3D11VA on Windows, VideoToolbox on macOS), reading RTSP, SRT and RTMP streams with it, the frame steps on the graphics card and the preview | `core` |
-| `streams` | Stream sources for other camera apps, like LensLink Camera and the Network stream (RTSP, SRT, RTMP), each with its own connection and framing. `feed.rs` holds what the ones with a protocol of their own share. `mic.rs` takes the sound that arrives with a source's video to the Microphone card. Every source puts its video through `core::h264`. FFmpeg's part reaches it through `core::media::Media::open_network_stream` | `core` |
+| `streams` | Stream sources for other camera apps, like LensLink Camera and the Network stream (RTSP, SRT, RTMP), each with its own connection and framing. `feed.rs` holds what the ones with a protocol of their own share. `streams/src/network/camera.rs` controls cameras with [the camera API](../docs/development/camera-api.md). `mic.rs` takes the sound that arrives with a source's video to the Microphone card. Every source puts its video through `core::h264`. FFmpeg's part reaches it through `core::media::Media::open_network_stream` | `core` |
 | `outputs` | Virtual cameras (v4l2loopback, the Windows 11 camera, UnityCapture), the wait screen, Stream output and Webcam | `core` |
 | `audio` | The microphone of a phone, browser or stream into a virtual one, RNNoise and the Microphone card | `core` |
 | `system` | Tray, notifications, autostart, single instance, global shortcuts, the updater and its journal | `core` |
@@ -49,6 +50,8 @@ Crates only meet through traits in `core`. The shell never names `link` or `medi
 **A frame's path is written down.** Each plugin that changes frames names its `FrameStage` (view, geometry, reading, background, effects, colour, privacy, overlay, combine, cover, final) and frames go through the stages in that order. Pick the stage by what has to come before and after and ignore where a plugin sits in `shell::plugins::ORDER`, which only orders plugins within a stage. A plugin whose work belongs at two places in the path (Filters cleans up before the grade and finishes after it) names the second place through `Plugin::staged_frame_steps`, which hands out steps with a stage each. Frame steps run in the Colour stage after the colour pipeline's own, which is how a step can follow the grade.
 
 **A plugin reports whether it's on.** The status bar shows the **Active cards** from `Plugin::switched_on` and switches each with `set_switched_on`. A card with a header switch in its `Controls` has both already. The shell asks after a plugin was called, never on a timer and not at all while they're hidden in Settings. `app/tests/whats_on.rs` fails for a built-in card that has neither and isn't in its `NOT_LISTED` with a reason. `Switched::setting` is what a plugin is set to while on. The list keeps it for each row and hands it back to `set_switched_on`, no matter what switched the plugin off. Plugins don't remember it themselves. A card that isn't only about the shown camera explains that in `PluginInfo::all_cameras`, the tooltip of its tag.
+
+**A button in one of the window's bars sits in a `ButtonSlot`.** The kit's slot carries its id and name, hides it and reports its place while **Edit buttons** is on. `edit_buttons.rs` has the list and the overlay draws it. The settings file has the hidden ids in `hidden_parts`, also those of plugins that are off now. `app/tests/edit_buttons.rs` fails on a button in a bar that has no slot.
 
 **Cards fold without plugins knowing.** The window folds cards from what the kit's widgets built. A plugin builds its card completely and must not list titles or call fold code.
 

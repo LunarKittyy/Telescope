@@ -141,6 +141,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr "En logg över vad appen gjorde för att hjälpa till att spåra ett problem"
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "En streckgubbe tar din plats."
 
@@ -830,6 +833,9 @@ msgstr "Byggs vid varje ändring. Får fixar först men är mindre testad."
 msgid "Burst"
 msgstr "Serietagning"
 
+msgid "Buttons"
+msgstr ""
+
 msgid "By"
 msgstr "Med"
 
@@ -1200,6 +1206,9 @@ msgstr "Klicka på Kopiera på kortet QR-koder för att kopiera koden."
 
 msgid "Click Start streaming in the top right corner of this window."
 msgstr "Klicka på Starta strömning uppe till höger i det här fönstret."
+
+msgid "Click a button in the bars to hide it."
+msgstr ""
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Klicka på en färg i förhandsvisningen. Esc avbryter."
@@ -2045,6 +2054,9 @@ msgstr "Kanter"
 msgid "Edit"
 msgstr "Redigera"
 
+msgid "Edit buttons"
+msgstr ""
+
 msgid "Edit picture"
 msgstr "Redigera bild"
 
@@ -2106,8 +2118,14 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Ange kamerans adress, till exempel rtsp://192.168.1.20:8554/stream."
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "Ange iPhonens IP-adress, till exempel 192.168.1.20."
+
+msgid "Enter the key from the camera's own settings."
+msgstr ""
 
 msgid "Enter the stream's new address."
 msgstr ""
@@ -2194,8 +2212,8 @@ msgstr "Exponeringsläge"
 msgid "Exposure time"
 msgstr "Exponeringstid"
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
-msgstr "Exponering, vitbalans, fokus, objektiv och andra inställningar för telefonens kamera."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
+msgstr ""
 
 msgid "External"
 msgstr "Extern"
@@ -2716,6 +2734,9 @@ msgstr "Dölj från listan"
 msgid "Hide preview"
 msgstr "Dölj förhandsvisning"
 
+msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
+msgstr ""
+
 #, python-brace-format
 msgid "Hide {name} from the picker"
 msgstr "Dölj {name} från listan"
@@ -2783,8 +2804,8 @@ msgstr "Hur starkt ett ljus måste vara för att måla."
 msgid "How bright something has to be to get stripes."
 msgstr "Hur ljust något måste vara för att få ränder."
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
-msgstr "Hur långt bort kameran fokuserar, med telefonens siffror: ∞ är långt bort och större tal är närmare."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
+msgstr ""
 
 msgid "How far away the camera focuses."
 msgstr "Hur långt bort kameran fokuserar."
@@ -3124,6 +3145,9 @@ msgstr ""
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr ""
 
+msgid "It's how you stop and how you see that you're live."
+msgstr ""
+
 msgid "Its keyboard shortcuts keep working."
 msgstr ""
 
@@ -3166,8 +3190,8 @@ msgstr "Behåll bakgrunden, gör den oskarp eller ersätt den med en bild."
 msgid "Keep the black level from changing as the light changes."
 msgstr "Håll svärtan från att ändras när ljuset skiftar."
 
-msgid "Keep the phone's flash on as a light."
-msgstr "Håll telefonens blixt tänd som belysning."
+msgid "Keep the camera's flash on as a light."
+msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Behåll bilden som den är när telefonen vrids."
@@ -3220,9 +3244,6 @@ msgstr "Stor"
 msgid "Layout"
 msgstr "Layout"
 
-msgid "Layout in Settings brings them back."
-msgstr ""
-
 #, python-brace-format
 msgid "Layout {n}"
 msgstr "Layout {n}"
@@ -3251,6 +3272,9 @@ msgid "Left"
 msgstr "Vänster"
 
 msgid "Left and right arrows move it a step."
+msgstr ""
+
+msgid "Left and right arrows move it."
 msgstr ""
 
 msgid "Left and right arrows move it. Enter opens its menu."
@@ -3289,11 +3313,11 @@ msgstr "LensLink Camera"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "LensLink Camera tas bort från Lägg till en källa och dess telefoner från källistan."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Mindre intervall ger finare steg. Större intervall hjälper en tyst telefon."
-
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Låt Dynamisk sänka bithastigheten och bildfrekvensen när anslutningen är långsam. Det gäller bara när Bithastighet är inställd på Dynamisk."
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
@@ -3310,17 +3334,17 @@ msgstr "Låt effekter som kan köras på antingen grafikkortet eller processorn 
 msgid "Let the camera decide."
 msgstr "Låt kameran bestämma."
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Släpp igenom nästa nyckelbildruta för att återställa bilden."
 
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr "Låt telefonen fokusera automatiskt, klicka på förhandsvisningen för att fokusera på en punkt eller ställ in avståndet själv."
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr "Låt telefonen välja exponering eller ställ in ISO och slutartid själv."
-
-msgid "Let the phone set the white balance or set it yourself."
-msgstr "Låt telefonen ställa in vitbalansen eller ställ in den själv."
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Låt webbkameran sänka bildfrekvensen i svagt ljus för en ljusare bild."
@@ -3637,8 +3661,8 @@ msgstr "Gör webbläsarmikrofonen högre eller lägre för andra appar. Omfånge
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "Gör telefonmikrofonen högre eller lägre för andra appar. Omfånget finns under Avancerat."
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
-msgstr "Gör bilden ljusare eller mörkare än telefonens automatiska exponering."
+msgid "Make the picture brighter or darker than automatic exposure does."
+msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "Gör bilden ljusare eller mörkare än webbkamerans automatiska exponering."
@@ -3661,8 +3685,8 @@ msgstr "Framhäv texten"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "Gör att telefonen skickar med en jämn bithastighet tills du stänger Telescope, i stället för Dynamisk."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "Manuell"
@@ -3823,6 +3847,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
+msgstr ""
+
+msgid "More on this camera"
 msgstr ""
 
 msgid "Motion"
@@ -5043,6 +5070,9 @@ msgstr "Förinställning: {name}"
 msgid "Presets"
 msgstr "Förinställningar"
 
+msgid "Presets don't save or change this setting."
+msgstr ""
+
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Tryck på Ladda ner under Urklipp med hög kvalitet i Bakgrund för att försöka igen."
 
@@ -6218,6 +6248,9 @@ msgstr "Visa alla tillägg"
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Visa alla värden som går att mäta, inklusive vad varje tillägg kostar."
 
+msgid "Show everything"
+msgstr ""
+
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "Visa fokusmarkering, zebramönster, falska färger, skop, hjälplinjer och vattenpass i förhandsvisningen."
 
@@ -6691,6 +6724,15 @@ msgstr "Streckgubbe"
 
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Sammanslagningen av de senaste serierna pågår fortfarande. Försök igen om en stund."
+
+msgid "Still shows while an AI app is at work."
+msgstr ""
+
+msgid "Still shows while the camera is off."
+msgstr ""
+
+msgid "Still shows while the preview is hidden."
+msgstr ""
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -7219,6 +7261,9 @@ msgstr ""
 msgid "Telescope can't read that file as an image"
 msgstr ""
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope kan inte läsa den här sändarens bild. Prova en annan sändare eller kontrollera sändarens utmatningsinställningar."
 
@@ -7399,6 +7444,9 @@ msgid "Telescope rejected the request because it didn't come from this user's Te
 msgstr "Telescope avvisade begäran eftersom den inte kom från den här användarens Telescope-kommando."
 
 msgid "Telescope runs nine cameras at once. Take one out first."
+msgstr ""
+
+msgid "Telescope saves the key and only sends it to this camera."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7668,11 +7716,17 @@ msgstr ""
 msgid "The camera couldn't take the photo."
 msgstr "Kameran kunde inte ta fotot."
 
+msgid "The camera didn't take this key."
+msgstr ""
+
 msgid "The camera didn't turn back on"
 msgstr "Kameran slogs inte på igen"
 
 msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Kameran slogs inte på igen. En annan app kanske använder den."
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
+msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
 msgstr ""
@@ -7692,6 +7746,9 @@ msgstr "Kameran är pausad och bilden är fryst tills telefonen svalnar."
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr "Kameran producerar färre bildrutor än begärt. Svagt ljus sänker bildfrekvensen."
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Kameran skickade bara en del av fotot. Den del som kom fram sparas."
 
@@ -7704,6 +7761,13 @@ msgstr "Kameran nekade användarnamnet eller lösenordet. Kontrollera dem i adre
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
 
+msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
+msgstr ""
+
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Kamerans läge tillåter inte den inställningen."
 
@@ -7713,6 +7777,9 @@ msgstr "Kamerans fotoinställningar kunde inte återställas. Kontrollera dess I
 #, python-brace-format
 msgid "The cameras weren't removed: {message}"
 msgstr "Kamerorna kunde inte tas bort: {message}"
+
+msgid "The cards and the preview follow the source picked here."
+msgstr ""
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -7895,6 +7962,9 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Ljuset är blandat eller färgat. Vitbalansen ändrades inte."
 
 msgid "The microphone stopped."
+msgstr ""
+
+msgid "The numbers are about this camera while several stream."
 msgstr ""
 
 #, python-brace-format
@@ -8241,9 +8311,6 @@ msgstr "Ljudservern svarade inte (pactl list misslyckades)."
 msgid "The source stays in your sources."
 msgstr ""
 
-msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "Strömmen från {name} avbröts oväntat"
@@ -8324,6 +8391,9 @@ msgstr "Den virtuella mikrofonen slutade ta emot ljud."
 
 msgid "The vision pack couldn't be installed."
 msgstr "Vision-paketet kunde inte installeras."
+
+msgid "The way back here when the other buttons are hidden."
+msgstr ""
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "Webbadressen som tar emot en begäran när skylten slås på eller av"
@@ -8456,6 +8526,9 @@ msgid "This camera can't take that kind of photo."
 msgstr "Den här kameran kan inte ta den typen av foto."
 
 msgid "This camera doesn't have this control"
+msgstr ""
+
+msgid "This camera needs a newer version of Telescope."
 msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
@@ -8896,9 +8969,6 @@ msgstr "Skriv eller klistra in ditt manus."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP kan hacka mer än TCP. Prova båda och jämför."
-
 msgid "UDP on Wi-Fi"
 msgstr "UDP på Wi-Fi"
 
@@ -9067,6 +9137,9 @@ msgstr ""
 
 msgid "Use a fixed bitrate"
 msgstr "Använd en fast bithastighet"
+
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
+msgstr ""
 
 msgid "Use default"
 msgstr "Använd standard"
@@ -9414,7 +9487,7 @@ msgstr "När strömning ska starta automatiskt"
 msgid "When to stop streaming automatically"
 msgstr "När strömning ska stoppa automatiskt"
 
-msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
+msgid "Where the cards sit in the window and which buttons its bars have."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9784,7 +9857,7 @@ msgstr "Zooma in på telefonen som ser den bredare vyn (den högra över 100 %, 
 msgid "Zoom in to use this"
 msgstr ""
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
@@ -10062,6 +10135,10 @@ msgstr "låst dit med flit"
 msgctxt "search"
 msgid "help support troubleshooting question faq problem not working stuck ask"
 msgstr "hjälp support felsökning fråga frågor faq problem fungerar inte funkar inte fastnat help troubleshooting not working"
+
+msgctxt "search"
+msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
+msgstr ""
 
 msgid "highlights"
 msgstr "högdagrar"
@@ -10375,10 +10452,6 @@ msgstr "vårgrön"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "stabil nightly beta utgåva kanal spår byggen test testning stable release track builds testing"
-
-msgctxt "search"
-msgid "status bar bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -10822,6 +10895,10 @@ msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] "{n} bildruta"
 msgstr[1] "{n} bildrutor"
+
+#, python-brace-format
+msgid "{n} hidden. A right-click on a bar brings you back here."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} in all"
@@ -11570,6 +11647,9 @@ msgstr "∞"
 #~ msgid "Export grade…"
 #~ msgstr "Exportera gradering…"
 
+#~ msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+#~ msgstr "Exponering, vitbalans, fokus, objektiv och andra inställningar för telefonens kamera."
+
 #~ msgid "FFmpeg's development files"
 #~ msgstr "FFmpegs utvecklingsfiler"
 
@@ -11721,6 +11801,9 @@ msgstr "∞"
 
 #~ msgid "How colourful the picture is"
 #~ msgstr "Hur färgstark bilden är"
+
+#~ msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+#~ msgstr "Hur långt bort kameran fokuserar, med telefonens siffror: ∞ är långt bort och större tal är närmare."
 
 #~ msgid "How far the Gain slider goes. Less range gives finer steps and more range helps a quiet phone."
 #~ msgstr "Hur långt reglaget Förstärkning går. Mindre omfång ger finare steg och större omfång hjälper en tyst telefon."
@@ -11941,6 +12024,9 @@ msgstr "∞"
 #~ msgid "Keep the page open with the screen on: phones pause the camera when you leave the browser."
 #~ msgstr "Håll sidan öppen med skärmen på: telefoner pausar kameran när du lämnar webbläsaren."
 
+#~ msgid "Keep the phone's flash on as a light."
+#~ msgstr "Håll telefonens blixt tänd som belysning."
+
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Spara den här bilden under ett namn"
 
@@ -11965,11 +12051,23 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera tas bort från enhetsväljaren."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Låt Dynamisk sänka bithastigheten och bildfrekvensen när anslutningen är långsam. Det gäller bara när Bithastighet är inställd på Dynamisk."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Låt Telescope be telefonen om en mindre bild när bildrutor släpar och den virtuella kameran inte kan använda hela den valda storleken."
 
 #~ msgid "Let the next keyframe through so the picture comes back"
 #~ msgstr "Släpp igenom nästa nyckelbild så att bilden kommer tillbaka"
+
+#~ msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
+#~ msgstr "Låt telefonen fokusera automatiskt, klicka på förhandsvisningen för att fokusera på en punkt eller ställ in avståndet själv."
+
+#~ msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
+#~ msgstr "Låt telefonen välja exponering eller ställ in ISO och slutartid själv."
+
+#~ msgid "Let the phone set the white balance or set it yourself."
+#~ msgstr "Låt telefonen ställa in vitbalansen eller ställ in den själv."
 
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "Låter en AI-app som Claude Desktop titta på Telescope och ändra dess inställningar, via ett kommando som inte öppnar någon nätverksport."
@@ -12034,6 +12132,9 @@ msgstr "∞"
 #~ msgid "Make the box the stream's own shape again, with nothing cropped or stretched"
 #~ msgstr "Gör rutan till strömmens egen form igen, utan att något beskärs eller sträcks ut"
 
+#~ msgid "Make the picture brighter or darker than the phone's automatic exposure."
+#~ msgstr "Gör bilden ljusare eller mörkare än telefonens automatiska exponering."
+
 #~ msgid "Make the writing on the sheet stand out"
 #~ msgstr "Framhäv texten på arket"
 
@@ -12042,6 +12143,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Gör telefonmikrofonen högre eller tystare för andra appar. Omfånget finns i Avancerade inställningar."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "Gör att telefonen skickar med en jämn bithastighet tills du stänger Telescope, i stället för Dynamisk."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "Markera arkets hörn för att räta ut det."
@@ -13426,6 +13530,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Skriv eller klistra in dina anteckningar. Nästa och Föregående flyttar en rad i taget."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP kan hacka mer än TCP. Prova båda och jämför."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "USB kan inte användas förrän adb har installerats (Lägg till enhet kan hämta det)"
