@@ -16,6 +16,7 @@ pub mod spout;
 pub(crate) mod scan_pace;
 pub mod spout_send;
 pub mod spout_shared;
+pub mod start_show;
 pub mod stream_output;
 pub mod unitycapture;
 pub mod wait_screen;
@@ -77,6 +78,8 @@ pub struct VirtualCameras {
     pub hands_off_when_idle: bool,
     /// Whether the watch's last answer can be trusted to mean nobody reads (watch::WatchDeps::reliable).
     watch_reliable: Arc<std::sync::atomic::AtomicBool>,
+    /// The start animations going on the cameras.
+    starts: start_show::Starts,
 }
 
 #[cfg(target_os = "linux")]
@@ -333,7 +336,20 @@ impl Outputs for VirtualCameras {
     }
 
     fn open(&self, slot: u32, width: u32, height: u32, fps: u32) -> Result<Box<dyn VideoOutput>, String> {
+        if let Some(start) = self.starts.on(slot) {
+            start.make_room();
+        }
         open_slot(self, slot, width, height, fps)
+    }
+
+    fn start_step(&self, slot: u32, look: Option<&'static telescope_core::start::Look>, step: usize) {
+        if let Some(start) = self.starts.on(slot) {
+            start.step(look, step);
+        }
+    }
+
+    fn opening(&self, slot: u32) -> Option<Box<dyn telescope_core::output::Opening>> {
+        Some(Box::new(self.starts.on(slot)?.opens()?))
     }
 
     fn max_slots(&self) -> u32 {
@@ -480,7 +496,8 @@ impl VirtualCameras {
     pub fn screen_deps(&self, slot: u32) -> wait_screen::Deps {
         let (one, other) = (VirtualCameras { device: self.device.clone(), ..VirtualCameras::default() }, VirtualCameras { device: self.device.clone(), ..VirtualCameras::default() });
         let open = Arc::new(move |slot, w, h, fps| open_slot(&one, slot, w, h, fps));
-        screen_deps_on(slot, open, Arc::new(move |slot| other.locked_size(slot)))
+        let start = self.starts.on(slot).cloned().unwrap_or_default();
+        wait_screen::Deps { start, ..screen_deps_on(slot, open, Arc::new(move |slot| other.locked_size(slot))) }
     }
 }
 
@@ -497,6 +514,7 @@ fn screen_deps_on(slot: u32, open: OpenSlot, locked: LockedSlot) -> wait_screen:
         filter_probe: filter_probe(slot),
         i420: true,
         pace: wait_screen::Pace::default(),
+        start: Arc::default(),
     }
 }
 

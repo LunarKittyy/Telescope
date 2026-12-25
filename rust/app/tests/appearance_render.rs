@@ -223,6 +223,7 @@ fn wears(w: &Rc<Window>, a: &Appearance) {
         assert_eq!(number("Tips", "delay"), f64::from(a.tip_delay_ms), "{what}: Tips.delay for {a:?}");
         assert_eq!(flag("Tips", "warm"), a.tip_warm, "{what}: Tips.warm for {a:?}");
         assert_eq!((flag("Motion", "reduced"), flag("Motion", "off")), (reduced, off), "{what}: Motion for {a:?}");
+        assert_eq!(ui.get_global_property("StartArt", "look"), Ok(Value::String(a.start.into())), "{what}: StartArt.look for {a:?}");
     }
 }
 
@@ -742,7 +743,7 @@ fn the_motion_choice_overrides_the_system_and_reaches_every_window() {
 /// A Settings window made after the pick, or after a restart with the pick saved, wears it and its Look card shows it.
 #[test]
 fn a_settings_window_made_after_the_pick_wears_it() {
-    let big = Appearance { corners: Corners::Round, text: TextSize::Large, density: Density::Comfortable, contrast: ContrastChoice::On, tip_delay_ms: 900, tip_warm: false, motion: MotionChoice::Reduced };
+    let big = Appearance { corners: Corners::Round, text: TextSize::Large, density: Density::Comfortable, contrast: ContrastChoice::On, tip_delay_ms: 900, tip_warm: false, motion: MotionChoice::Reduced, start: "iris" };
     // The effect alone (nobody used the card) dresses the open Settings window and the main window, and leaves the card's own state behind
     let w = build("appearance-effect");
     look_card(&w);

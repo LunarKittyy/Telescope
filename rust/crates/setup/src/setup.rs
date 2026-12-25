@@ -21,6 +21,7 @@ use telescope_core::media::Media;
 use telescope_core::output::{Outputs, SetupAction, SetupResult};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
+use telescope_core::start;
 use telescope_core::ui::{Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "setup";
@@ -574,6 +575,9 @@ impl SetupPlugin {
             "density-current": self.appearance.density as usize,
             "contrast-current": self.appearance.contrast as usize,
             "motion-current": self.appearance.motion as usize,
+            "start-ids": start::choices().collect::<Vec<_>>(),
+            "start-items": start::choices().map(|id| start::look(id).map_or_else(|| tr("Off"), |l| tr(l.name))).collect::<Vec<_>>(),
+            "start-current": start::choices().position(|id| id == self.appearance.start),
             "tip-delay": self.appearance.tip_delay_ms,
             "tip-delay-text": self.tip_delay_text(),
             "tip-warm-checked": self.appearance.tip_warm,
@@ -1666,6 +1670,7 @@ impl Plugin for SetupPlugin {
             ("look", "density-picked") => self.on_appearance(host, |a| a.density = [Density::Compact, Density::Normal, Density::Comfortable][index.clamp(0, 2) as usize]),
             ("look", "contrast-picked") => self.on_appearance(host, |a| a.contrast = [ContrastChoice::System, ContrastChoice::On, ContrastChoice::Off][index.clamp(0, 2) as usize]),
             ("look", "motion-picked") => self.on_appearance(host, |a| a.motion = [MotionChoice::System, MotionChoice::Full, MotionChoice::Reduced, MotionChoice::Off][index.clamp(0, 3) as usize]),
+            ("look", "start-picked") => self.on_appearance(host, |a| a.start = start::choices().nth(index.max(0) as usize).unwrap_or(start::OFF)),
             ("look", "tip-delay-moved") => {
                 let ms = event.args.first().and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, f64::from(TIP_DELAY_MAX_MS));
                 self.on_appearance(host, |a| a.tip_delay_ms = ((ms / 100.0).round() * 100.0) as u32);

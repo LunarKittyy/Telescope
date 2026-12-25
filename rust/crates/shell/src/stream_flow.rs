@@ -83,6 +83,8 @@ pub trait FlowHost {
     /// Takes down the banners that were about this camera's stream.
     fn camera_stopped(&mut self, source: &SourceRef);
     fn set_start_button(&mut self, streaming: bool);
+    /// How far a start has come that people in a call on slot's virtual camera see (telescope_core::output::Outputs::start_step).
+    fn start_step(&mut self, _slot: u32, _step: usize) {}
     fn enable_start(&mut self, enabled: bool);
     fn source_status(&mut self, source: &SourceRef, msg: &str, kind: &str);
     fn show_stream(&mut self, source: &SourceRef);
@@ -372,6 +374,12 @@ impl StreamFlow {
             self.start_failed(host, &source);
             return;
         }
+        // A stream that comes back to the virtual camera it had, in the middle of a call, just comes back
+        if source.state.borrow().keep_slot.is_none() && !source.camera_off() {
+            let slot = self.slot_for(&source);
+            source.state.borrow_mut().starts_on = Some(slot);
+            host.start_step(slot, 1);
+        }
         if !source.kind.wakes() {
             self.begin_stream(host, &source);
             return;
@@ -412,8 +420,24 @@ impl StreamFlow {
         false
     }
 
+    /// The phone's camera opens now, for the start that waits for it.
+    pub fn camera_opens(&self, host: &mut dyn FlowHost, source: &SourceRef) {
+        let on = source.state.borrow().starts_on;
+        if let Some(slot) = on {
+            host.start_step(slot, 2);
+        }
+        host.emit(Event::StreamCameraOpening);
+    }
+
+    /// Takes the start animation in source's virtual camera down again, if one is on.
+    fn end_start(host: &mut dyn FlowHost, source: &SourceRef) {
+        let on = source.state.borrow_mut().starts_on.take();
+        on.iter().for_each(|slot| host.start_step(*slot, 0));
+    }
+
     pub fn start_failed(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
         source.state.borrow_mut().keep_slot = None;
+        Self::end_start(host, source);
         if !source.has_session() && !source.camera_off() && self.remembers_mic_only(source) && host.mic_enabled() {
             source.state.borrow_mut().camera_off = true; // a start that had the camera on for an app left nothing behind
             host.emit(Event::CameraOnChanged { on: false });
@@ -483,6 +507,12 @@ impl StreamFlow {
             let mut st = source.state.borrow_mut();
             st.slot = slot;
             st.keep_slot = None;
+        }
+        let on = source.state.borrow().starts_on;
+        if on == Some(slot) {
+            host.start_step(slot, 3);
+        } else {
+            Self::end_start(host, source);
         }
         let worker = if source.camera_off() { None } else { Some(self.start_worker(host, &url, source)) };
         let session = StreamSession { id: session_id, url: url.clone(), client: ctrl, worker };
@@ -1397,6 +1427,7 @@ impl StreamFlow {
             log::info!("{}: Stopped by {}", stream_label(&source), if why.is_empty() { "a restart" } else { why });
         }
         self.sessions.forget(&source);
+        Self::end_start(host, &source);
         if !self.sessions.restarting {
             self.small.remove(source.id_str());
         }
@@ -1636,6 +1667,8 @@ mod tests {
         /// Whether the virtual camera is ready, and what asked.
         no_camera: bool,
         camera_asked: Vec<(bool, Option<String>)>,
+        /// What the virtual cameras were told of starts: (slot, step).
+        steps: Vec<(u32, usize)>,
         /// What the starts that came to nothing were of.
         failed: Vec<String>,
         /// Sources that aren't there now.
@@ -1684,6 +1717,9 @@ mod tests {
         fn camera_ready(&mut self, interactive: bool, source_id: Option<&str>) -> bool {
             self.camera_asked.push((interactive, source_id.map(String::from)));
             !self.no_camera
+        }
+        fn start_step(&mut self, slot: u32, step: usize) {
+            self.steps.push((slot, step));
         }
         fn emit(&mut self, event: Event) {
             let text = match &event {
@@ -1801,7 +1837,7 @@ mod tests {
         }
         let host = Host { log, plugins: vec![("camera".into(), true), ("mic".into(), false)], sources, stands,
                           selected: "a".into(), problems: vec![], saved: vec![], applied: vec![], packet_makers: vec![], frozen: vec![],
-                          keyframes: vec![], later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], setting_up: false, no_camera: false, camera_asked: vec![], failed: vec![], unplugged: vec![], stand_in: None, opening: None, told: vec![] };
+                          keyframes: vec![], later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], setting_up: false, no_camera: false, camera_asked: vec![], steps: vec![], failed: vec![], unplugged: vec![], stand_in: None, opening: None, told: vec![] };
         (StreamFlow::new(), host)
     }
 
@@ -2000,6 +2036,46 @@ mod tests {
         flow.start(&mut host, true, None);
         flow.wake_done(&mut host, &phone, true, "");
         assert_eq!(ids(&flow.sessions.streams), ["phone"]);
+    }
+
+    #[test]
+    fn a_call_sees_the_start_someone_asked_for_step_by_step_and_never_one_a_stream_makes_by_itself() {
+        let (mut flow, mut host) = setup();
+        host.select_device(Some("phone"));
+        flow.start(&mut host, true, None);
+        let phone = host.sources["phone"].clone();
+        flow.camera_opens(&mut host, &phone);
+        flow.wake_done(&mut host, &phone, true, "");
+        assert_eq!(std::mem::take(&mut host.steps), [(0, 1), (0, 2), (0, 3)]);
+        flow.reconnect_stream(&mut host, Some("phone"));
+        flow.wake_done(&mut host, &phone, true, "");
+        assert!(host.steps.iter().all(|s| s.1 == 0), "a reconnect played it again: {:?}", host.steps);
+    }
+
+    #[test]
+    fn a_start_that_comes_to_nothing_or_is_stopped_is_taken_down_in_the_call() {
+        let (mut flow, mut host) = setup();
+        host.select_device(Some("phone"));
+        let phone = host.sources["phone"].clone();
+        flow.start(&mut host, true, None);
+        flow.wake_done(&mut host, &phone, false, "The phone didn't answer");
+        assert_eq!(std::mem::take(&mut host.steps), [(0, 1), (0, 0)]);
+        flow.start(&mut host, true, None);
+        flow.stop(&mut host, false, None, true);
+        assert_eq!(host.steps, [(0, 1), (0, 0)]);
+    }
+
+    #[test]
+    fn stop_takes_down_the_start_of_a_phone_that_never_answers_and_none_that_waited_begins() {
+        let (mut flow, mut host) = setup();
+        host.select_device(Some("phone"));
+        flow.start(&mut host, true, None);
+        flow.add_stream(&mut host, "b");
+        assert_eq!(host.steps, [(0, 1)], "the second one waits for the first");
+        flow.stop_all(&mut host, true);
+        assert_eq!(host.steps, [(0, 1), (0, 0)]);
+        flow.after_start(&mut host);
+        assert_eq!(host.steps, [(0, 1), (0, 0)], "one that waited began after Stop");
     }
 
     fn two_streams(flow: &mut StreamFlow, host: &mut Host) {

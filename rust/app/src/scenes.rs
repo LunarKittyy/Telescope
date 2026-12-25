@@ -2589,13 +2589,16 @@ fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
     }).collect()
 }
 
-/// Where how-to clips start (`scenes --play`): a computer that is set up, with no phone yet ("start-empty") or one phone paired ("start-paired").
+/// Where how-to clips start (`scenes --play`): a computer that is set up, with no phone yet ("start-empty") or one phone paired ("start-paired"). TELESCOPE_START_LOOK picks the start animation.
 fn starts() -> Vec<Scene> {
     let start = |id: &'static str, phone: bool| Scene::new(id, move || {
         SITE_PHONE.store(true, std::sync::atomic::Ordering::Relaxed);
         let mut config = main_window_config(phone);
         config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
         config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+        if let Ok(look) = std::env::var("TELESCOPE_START_LOOK") {
+            config["plugin_configs"]["setup"]["appearance"]["start"] = json!(look);
+        }
         if phone {
             config["plugin_configs"]["connection"]["phones"][0]["name"] = json!(site_phone_name());
             config["plugin_configs"]["onboarding"] = json!({"streamed": true});
@@ -2611,9 +2614,67 @@ fn starts() -> Vec<Scene> {
 fn cue(name: &str) -> bool {
     match name {
         "phone-pairs" => PHONE_SCANS.store(true, std::sync::atomic::Ordering::Relaxed),
+        name if name.starts_with("start-") => start_cue(&name[6..]),
         _ => return false,
     }
     true
+}
+
+/// A start's steps: "1" to "3" its steps, "slow", "failed", "stopped", or "live" with the first picture (1600 x 900 RGB in the file
+/// TELESCOPE_START_PICTURE names, TELESCOPE_START_STATE has the phone's state).
+fn start_cue(step: &str) {
+    telescope_shell::window::with_window(|w| {
+        let status = |text: &str| w.set("status", tr(text).field("seconds", "1"));
+        match step {
+            "1" => {
+                w.show_streaming(1);
+                status("Starting the phone's camera\u{2026}");
+            }
+            "2" => status("Phone's camera is opening... ({seconds}s)"),
+            "3" => status("Connecting..."),
+            "slow" => {
+                w.set_card_property("preview", "card", "start-text", &json!(tr("Camera is opening")));
+            }
+            "failed" => {
+                w.show_idle_button();
+                status("Not streaming");
+                w.set_card_property("preview", "card", "start-text", &json!(tr("Couldn't start streaming")));
+            }
+            "stopped" => {
+                w.show_idle_button();
+                status("Not streaming");
+                w.set_card_property("preview", "card", "has-frame", &json!(false));
+            }
+            _ => {
+                // Frames one after another in one file: "live" shows the first, every "next" the one after
+                static AT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+                let read = |name: &str| std::env::var(name).ok().and_then(|path| std::fs::read(path).ok()).unwrap_or_default();
+                if step == "live" {
+                    if let Ok(state) = serde_json::from_slice::<Value>(&read("TELESCOPE_START_STATE")) {
+                        streaming_phone(w, &state);
+                    }
+                    telescope_shell::scenes::show_live(w, "30", "7.8 Mbps");
+                }
+                const BYTES: usize = 1600 * 900 * 3;
+                let at = AT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let mut picture = vec![0; BYTES];
+                let file = std::env::var("TELESCOPE_START_PICTURE").ok().and_then(|path| std::fs::File::open(path).ok());
+                let there = file.is_some_and(|mut f| {
+                    use std::io::{Read, Seek};
+                    let frames = f.metadata().map_or(1, |m| (m.len() as usize / BYTES).max(1));
+                    f.seek(std::io::SeekFrom::Start((at.min(frames - 1) * BYTES) as u64)).is_ok() && f.read_exact(&mut picture).is_ok()
+                });
+                if there {
+                    w.show_first_picture(&picture, 1600, 900);
+                }
+                if step == "next" {
+                    return;
+                }
+            }
+        }
+        let step = match step { "failed" => -1, "stopped" => 0, "slow" => 2, "live" => 3, n => n.parse().unwrap_or(0) };
+        w.set_card_property("preview", "card", "start-step", &json!(step));
+    });
 }
 
 /// The scene with its window at this size, for the ones that draw a window and not a part of one.

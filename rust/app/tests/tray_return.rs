@@ -209,6 +209,51 @@ fn a_picture_on_the_graphics_card_goes_with_the_card() {
     assert_eq!(width(), 0, "nor in what the elements get back");
 }
 
+#[test]
+fn a_stream_that_began_meanwhile_is_just_there() {
+    const PICTURE: [u8; 3] = [200, 30, 120];
+    use telescope_core::host::{Appearance, MotionChoice};
+    use telescope_shell::appearance;
+    let r = Rig::built_tray("return-start", |_, _| vec![Box::new(telescope_shell::plugins::preview::Preview::default()) as Box<dyn Plugin>]);
+    appearance::store(Appearance { motion: MotionChoice::Full, start: "warp", ..Default::default() });
+    appearance::apply(&r.w.ui);
+    r.w.show_window();
+    let there = || {
+        let drawn = offscreen::draw(r.w.ui.window(), 700.0, 500.0, 1.0).unwrap();
+        drawn.rgba.as_chunks::<4>().0.iter().filter(|p| p[..3] == PICTURE).count()
+    };
+    let set = |name: &str, value: SValue| r.w.ui.set_property(&r.w.card_property("preview", name).expect("the preview card"), value).unwrap();
+    set("start-step", SValue::Number(2.0));
+    let _ = there();
+    r.w.show_first_picture(&PICTURE.repeat(160 * 90), 160, 90);
+    let opening = there();
+    r.skip(1500);
+    let _ = there();
+    r.skip(1500);
+    let whole = there();
+    assert!(whole > 50_000 && opening < whole / 2, "seen from the start it opens: {opening} of {whole}");
+    set("has-frame", SValue::Bool(false));
+    let _ = there();
+    r.skip(100);
+    let _ = there();
+    let draws = || telescope_shell::start_art::wants_picture(0).is_some();
+    assert!(draws());
+    r.w.ui.hide().unwrap();
+    r.w.report_shown();
+    r.skip(10_100);
+    assert!(r.w.ui.is_asleep() && !draws(), "what the start drew with went along");
+    set("has-frame", SValue::Bool(true));
+    r.w.show_window();
+    for at in 0..5 {
+        assert_eq!(there(), whole, "{at} pictures after the click");
+        // As the window's renderer says after a frame: from the first on it moves again
+        asleep::drawn(|| ());
+        r.skip(100);
+    }
+    appearance::store(Appearance::default());
+    r.w.shut_down();
+}
+
 struct Lines(Mutex<Vec<String>>);
 
 impl log::Log for Lines {

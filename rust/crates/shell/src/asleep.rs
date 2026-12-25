@@ -191,10 +191,12 @@ fn sleep(window: &Window) -> Result<usize, String> {
     speak(window, false);
     motion::set(&window.ui, motion::Motion::Off);
     STILL.set(Some(window.ui.as_weak()));
-    window.ui.sleep(false).inspect_err(|_| {
+    let kept = window.ui.sleep(false).inspect_err(|_| {
         speak(window, true);
         raise();
-    })
+    })?;
+    crate::start_art::forget();
+    Ok(kept)
 }
 
 fn speak(window: &Window, on: bool) {
@@ -283,6 +285,8 @@ fn build(window: &Rc<Window>) {
         Ok(times) => log::debug!("Building the window again: {times:?}"),
         Err(why) => log::error!("The window couldn't be built again: {why}"),
     }
+    // It was built as it had been and then told what is new, which isn't happening now
+    crate::start_art::forget();
     speak(window, true);
 }
 

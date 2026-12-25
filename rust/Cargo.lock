@@ -5913,6 +5913,7 @@ dependencies = [
  "skrifa",
  "socket2",
  "telescope-person-net",
+ "telescope-start",
  "tiny-skia 0.12.0",
  "unicode-bidi",
  "unicode-joining-type",
@@ -6083,6 +6084,13 @@ dependencies = [
  "windows",
  "x11-dl",
  "zbus",
+]
+
+[[package]]
+name = "telescope-start"
+version = "0.1.0"
+dependencies = [
+ "tiny-skia 0.12.0",
 ]
 
 [[package]]

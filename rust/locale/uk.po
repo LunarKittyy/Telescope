@@ -871,6 +871,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr "Частота кадрів камери"
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr "Рівень камери: {level}"
@@ -1154,6 +1157,9 @@ msgstr "Виберіть картинку, яку бачать програми 
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays in the preview and in apps that show your camera while it starts."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr "Виберіть, що вмикає табличку."
 
@@ -1372,6 +1378,9 @@ msgstr "Підключення"
 
 msgid "Consider stopping charging or closing other apps."
 msgstr "Спробуйте припинити заряджання або закрити інші додатки."
+
+msgid "Constellation"
+msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -2321,6 +2330,9 @@ msgstr ""
 
 msgid "Firewall"
 msgstr "Брандмауер"
+
+msgid "First light"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "Підігнати форму"
@@ -6097,6 +6109,9 @@ msgstr "Налаштувати баланс білого, яскравість, 
 msgid "Set {changes}"
 msgstr "Задано {changes}"
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr "Налаштування додаткових віртуальних камер…"
 
@@ -6375,6 +6390,9 @@ msgstr "Табличка на іншому пристрої"
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Кумедні ефекти: клони, плащ-невидимка, малювання світлом, ретро-стилі та датамош."
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr "Один знімок"
 
@@ -6615,6 +6633,9 @@ msgstr "Автоматичний запуск і зупинка"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "Автоматично починати й зупиняти трансляцію, коли програма використовує віртуальну камеру."
+
+msgid "Start animation"
+msgstr ""
 
 msgid "Start anyway"
 msgstr "Усе одно почати"
@@ -9381,6 +9402,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr "Очікування першого кадру…"
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr "Очікування першого кадру з телефона"
 
@@ -9413,6 +9437,9 @@ msgstr "Очікування на {source}"
 
 msgid "Warm"
 msgstr "Теплий"
+
+msgid "Warp"
+msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "Дивіться 3D-картинку в браузері гарнітури в тій самій мережі Wi-Fi."
@@ -10472,6 +10499,10 @@ msgstr "весняно-зеленого"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "стабільний стабільна nightly бета реліз гілка канал збірки тестування stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"

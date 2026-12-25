@@ -12,6 +12,8 @@ type Shown = (u32, (u32, u32), Option<String>, bool);
 struct Log {
     shown: Vec<Shown>,
     stops: Vec<u32>,
+    /// Which of the stops were for a stream.
+    ways: Vec<u32>,
     watched: Vec<(u32, bool)>,
 }
 
@@ -39,6 +41,10 @@ impl WaitScreen for FakeScreen {
     }
     fn set_watched(&self, watched: bool) {
         self.log.lock().unwrap().watched.push((self.slot, watched));
+    }
+    fn make_way(&self) {
+        self.stop();
+        self.log.lock().unwrap().ways.push(self.slot);
     }
 }
 
@@ -234,6 +240,20 @@ fn gives_the_camera_to_the_stream_and_takes_it_back() {
     r.host.streaming = false;
     r.plugin.on_stream_stop(&mut r.host);
     assert_eq!(r.shown(0).len(), 2);
+}
+
+/// A screen that draws a start may stay for a stream, never for anything else.
+#[test]
+fn only_a_stream_is_made_way_for_and_the_end_stops_every_screen() {
+    let mut r = Rig::new();
+    r.idle(&[1, 2]);
+    r.plugin.on_stream_starting(&mut r.host);
+    r.host.streaming = true;
+    r.idle(&[1]);
+    assert_eq!(r.outputs.log.lock().unwrap().ways, [0, 2]);
+    r.plugin.shutdown(&mut r.host);
+    assert_eq!(r.outputs.log.lock().unwrap().ways, [0, 2]);
+    assert_eq!([0, 1, 2].map(|slot| r.stops(slot)), [2, 1, 2]);
 }
 
 #[test]

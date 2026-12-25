@@ -100,7 +100,15 @@ pub struct Preview {
     pickable: bool,
     pannable: bool,
     press: Option<Press>,
+    /// How far a start has come: 0 none, 1 the phone is asked, 2 its camera opens, 3 the first picture is on its way, -1 it failed.
+    start_step: i32,
+    /// It takes long enough to say what it waits for.
+    start_slow: bool,
 }
+
+/// How long a start goes on without a word.
+const QUIET_START_MS: u64 = 2000;
+const START_TIMER: &str = "start-slow";
 
 /// How long the preview shows about ten pictures a second after the stream was last too much, so it can't switch back and forth.
 const SPARSE_FOR_NS: u64 = 30_000_000_000;
@@ -163,6 +171,14 @@ impl Preview {
             "popout": self.popout,
             "popout-asks": self.popout_asks,
             "stream-gen": self.stream_gen,
+            "start-step": self.start_step,
+            "start-text": match self.start_step {
+                -1 => tr("Couldn't start streaming"),
+                1 if self.start_slow => tr("Waiting for camera"),
+                2 if self.start_slow => tr("Camera is opening"),
+                3 if self.start_slow => tr("Waiting for the first picture"),
+                _ => String::new(),
+            },
         });
         if clear || self.hidden {
             props["has-frame"] = json!(false);
@@ -453,6 +469,13 @@ impl Plugin for Preview {
                 return self.pace(host, slow, snapshot.app.effort.preview_halved, source.map_or(0, |s| s.target_fps), telescope_core::time::monotonic_ns());
             }
             Event::CameraOnChanged { .. } | Event::MicChanged { .. } => {}
+            Event::StreamStartBegan => {
+                (self.start_step, self.start_slow) = (1, false);
+                host.schedule(QUIET_START_MS, START_TIMER);
+            }
+            Event::StreamCameraOpening if self.start_step == 1 => self.start_step = 2,
+            Event::TimerFired { owner, token } if owner == "preview" && token == START_TIMER => self.start_slow = true,
+            Event::StreamStartFailed => self.start_step = if host.is_streaming() { 0 } else { -1 },
             Event::FocusPointAvailable { available } => {
                 self.pickable = *available;
                 return self.show_cursor(host);
@@ -501,11 +524,13 @@ impl Plugin for Preview {
 
     fn on_stream_start(&mut self, host: &mut dyn Host, _stream: &telescope_core::plugin::StreamInfo) {
         self.stream_gen += 1;
+        self.start_step = 3;
         self.render(host, true);
     }
 
     fn on_stream_stop(&mut self, host: &mut dyn Host) {
         self.press = None;
+        self.start_step = 0;
         self.people.clear();
         self.slow_at = None;
         self.show_every(host, 0);

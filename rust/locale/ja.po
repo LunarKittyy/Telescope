@@ -869,6 +869,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr "カメラのフレームレート"
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr "カメラ レベル: {level}"
@@ -1152,6 +1155,9 @@ msgstr "何もストリーミングしていない間に、アプリが仮想カ
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays in the preview and in apps that show your camera while it starts."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr "サインを点灯させる条件を選択します。"
 
@@ -1370,6 +1376,9 @@ msgstr "接続"
 
 msgid "Consider stopping charging or closing other apps."
 msgstr "充電を止めるか、他のアプリを閉じてみてください。"
+
+msgid "Constellation"
+msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -2315,6 +2324,9 @@ msgstr ""
 
 msgid "Firewall"
 msgstr "ファイアウォール"
+
+msgid "First light"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "元の比率に合わせる"
@@ -6073,6 +6085,9 @@ msgstr "約1秒間の画像からホワイト バランス、明るさ、コン�
 msgid "Set {changes}"
 msgstr "{changes}を設定"
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr "追加の仮想カメラを設定中…"
 
@@ -6351,6 +6366,9 @@ msgstr "別のデバイスにサインを表示"
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "分身、透明マント、ライト ペインティング、レトロ風、データモッシュなどのユニークなエフェクトです。"
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr "1枚"
 
@@ -6587,6 +6605,9 @@ msgstr "自動的に開始および停止"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "アプリが仮想カメラを使用したときに、ストリームを自動的に開始・停止します。"
+
+msgid "Start animation"
+msgstr ""
 
 msgid "Start anyway"
 msgstr "それでも開始"
@@ -9345,6 +9366,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr "最初のフレームを待機中…"
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr "スマートフォンから最初の映像を待っています"
 
@@ -9377,6 +9401,9 @@ msgstr "{source}を待機中"
 
 msgid "Warm"
 msgstr "やや高温"
+
+msgid "Warp"
+msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "同じWi-Fi上のヘッドセットのブラウザーで、3D映像を見ることができます。"
@@ -10434,6 +10461,10 @@ msgstr "スプリンググリーン"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "安定版 nightly ベータ リリース トラック ビルド テスト stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
