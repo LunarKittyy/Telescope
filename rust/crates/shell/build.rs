@@ -15,7 +15,7 @@ fn sources(folder: &Path, files: &mut Vec<PathBuf>) {
 }
 
 fn main() {
-    // Relative to this crate, where Cargo runs build scripts: with a checkout's full path in it, no other checkout could take the result over
+    // Relative to this crate, where Cargo runs build scripts. Another checkout couldn't reuse the result with a full path in it
     let rust = Path::new("../..");
     let mut files = vec![rust.join("Cargo.lock")];
     sources(&rust.join("vendor/slint-interpreter"), &mut files);

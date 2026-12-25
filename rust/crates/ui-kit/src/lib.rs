@@ -19,7 +19,7 @@ fn library_in(folder: Option<&Path>) -> PathBuf {
     beside.unwrap_or_else(|| source_tree().join("crates/ui-kit/ui"))
 }
 
-/// The rust folder of the source tree a dev build or a test runs from. Looked up instead of built in, so checkouts can share built crates.
+/// The rust folder of the source tree a dev build or a test runs from, found at run time because a path built in here would stop checkouts from sharing built crates.
 pub fn source_tree() -> &'static Path {
     static TREE: OnceLock<PathBuf> = OnceLock::new();
     TREE.get_or_init(|| {
