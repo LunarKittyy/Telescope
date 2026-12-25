@@ -6,7 +6,7 @@ use super::path::Ring;
 use super::*;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-pub const LOOK: Look = Look { id: "first_light", name: n_("First light"), opens: 0.7, draw, carry: Some(|| Box::new(focus::Focus::default())) };
+pub const LOOK: Look = Look { id: "first_light", name: n_("First light"), opens: 0.7, bare: false, draw, carry: Some(|| Box::new(focus::Focus::default())) };
 
 /// Where each star is and how bright.
 const STARS: [(f32, f32, f32); 9] = [

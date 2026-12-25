@@ -222,6 +222,7 @@ opt-level = 1
 # The start animations draw whole frames, and unoptimised (or with overflow checks) they are so slow that they fall back to a plain fade
 [profile.dev.package.telescope-start]
 opt-level = 2
+codegen-units = 1
 overflow-checks = false
 
 # The BT.709 conversion runs on every frame of an HD stream, and unoptimised (with overflow checks) it takes tens of milliseconds

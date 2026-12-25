@@ -4232,7 +4232,7 @@ mod tests {
     /// What the camera was sent when something begins to hide after the opening's first frame, or while it paints one.
     fn sent_with_a_hiding_in_an_opening(while_painting: bool) -> Vec<u8> {
         let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
+        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200)])]);
         let asked = Arc::new(AtomicBool::new(false));
         let media = WithPipeline(Box::new({
             let asked = asked.clone();

@@ -5,7 +5,7 @@ mod light;
 use super::path::Streak;
 use super::*;
 
-pub const LOOK: Look = Look { id: "warp", name: n_("Warp"), opens: 0.75, draw, carry: Some(|| Box::new(light::Light::default())) };
+pub const LOOK: Look = Look { id: "warp", name: n_("Warp"), opens: 0.75, bare: false, draw, carry: Some(|| Box::new(light::Light::default())) };
 
 const STARS: u32 = 1800;
 /// Depths a second at each step, and how gently it changes.

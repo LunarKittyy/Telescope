@@ -191,10 +191,12 @@ fn sleep(window: &Window) -> Result<usize, String> {
     speak(window, false);
     motion::set(&window.ui, motion::Motion::Off);
     STILL.set(Some(window.ui.as_weak()));
-    window.ui.sleep(false).inspect_err(|_| {
+    let kept = window.ui.sleep(false).inspect_err(|_| {
         speak(window, true);
         raise();
-    })
+    })?;
+    crate::start_art::put_away();
+    Ok(kept)
 }
 
 fn speak(window: &Window, on: bool) {

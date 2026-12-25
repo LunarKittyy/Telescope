@@ -3,7 +3,7 @@
 use super::*;
 use std::f32::consts::{PI, TAU};
 
-pub const LOOK: Look = Look { id: "iris", name: n_("Iris"), opens: 0.6, draw, carry: None };
+pub const LOOK: Look = Look { id: "iris", name: n_("Iris"), opens: 0.6, bare: false, draw, carry: None };
 
 const BLADES: usize = 9;
 /// The rings down the barrel: size, how much of it shows at rest and the step that lights it.

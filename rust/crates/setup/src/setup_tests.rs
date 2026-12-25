@@ -982,7 +982,7 @@ fn the_appearance_options_apply_save_and_come_back() {
     r.ui("look", "motion-picked", vec![json!(3)]);
     r.ui("look", "tip-delay-moved", vec![json!(1230.0)]);
     r.ui("look", "tip-warm-toggled", vec![json!(false)]);
-    r.ui("look", "start-picked", vec![json!(2)]);
+    r.ui("look", "start-picked", vec![json!(3)]);
     let picked = Appearance { corners: Corners::Round, text: TextSize::Large, density: Density::Compact, contrast: ContrastChoice::On, motion: MotionChoice::Off, tip_delay_ms: 1200, tip_warm: false, start: "iris" };
     assert_eq!(r.host.appearance, Some(picked));
     let saved = r.plugin.get_config();

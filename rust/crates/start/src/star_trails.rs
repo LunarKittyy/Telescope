@@ -3,7 +3,7 @@
 use super::path::Ring;
 use super::*;
 
-pub const LOOK: Look = Look { id: "star_trails", name: n_("Star trails"), opens: 0.6, draw, carry: None };
+pub const LOOK: Look = Look { id: "star_trails", name: n_("Star trails"), opens: 0.6, bare: false, draw, carry: None };
 
 const STARS: u32 = 96;
 const LAYERS: u32 = 4;

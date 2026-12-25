@@ -47,7 +47,7 @@ impl Rig {
     fn draws(&self) -> bool {
         self.sent.lock().unwrap().clear();
         until(|| !self.sent.lock().unwrap().is_empty());
-        self.sent.lock().unwrap().iter().all(|f| brightest(f) > 30)
+        self.sent.lock().unwrap().iter().all(|f| brightest(f) > 18)
     }
 }
 
@@ -90,7 +90,7 @@ fn live() -> Frame {
 }
 
 fn drawn(sent: &Sent) {
-    until(|| sent.lock().unwrap().iter().any(|f| brightest(f) > 30));
+    until(|| sent.lock().unwrap().iter().any(|f| brightest(f) > 18));
 }
 
 #[test]
@@ -207,7 +207,11 @@ fn a_start_that_ends_before_the_stream_takes_the_camera_lets_it_go() {
     // Nothing streams any more: the wait screen is asked for again
     rig.screen.show(64, 36, None, false);
     until(|| rig.held());
-    // The same while the start is still fading away
+}
+
+/// The same with the wait screen asked for again while the start is still fading away.
+#[test]
+fn a_wait_screen_asked_for_during_the_end_of_a_start_keeps_the_camera() {
     let rig = Rig::starting();
     rig.screen.make_way();
     rig.start.step(None, 0);

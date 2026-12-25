@@ -56,6 +56,11 @@ pub fn give_picture(stage: i32, rgba: &[u8], (w, h): (u32, u32), ground: [u8; 3]
     });
 }
 
+/// The window's elements are dropped, and what the stages draw with goes along: it is as big as a few pictures.
+pub(crate) fn put_away() {
+    STAGES.with_borrow_mut(BTreeMap::clear);
+}
+
 /// Answers the kit's StartArt global in this window.
 pub fn install(ui: &ComponentInstance) {
     let _ = ui.set_global_property("StartArt", "still", Value::Bool(SOFTWARE.get()));

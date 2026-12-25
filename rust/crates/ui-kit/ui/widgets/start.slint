@@ -18,6 +18,8 @@ export struct StartScene {
 export global StartArt {
     // The one that is picked, "" for none
     in property <string> look;
+    // It shows nothing while nothing streams
+    in property <bool> bare;
     // The processor draws this window: a look is a still for each step
     in property <bool> still;
     pure callback scene(stage: int, look: string, mark: int, ms: float, moving: bool, w: float, h: float, colours: [color], light: bool, still: bool) -> StartScene;
@@ -70,7 +72,7 @@ export component StartStage inherits Rectangle {
     in property <image> last;
     property <int> mark: live ? 4 : max(step, 0);
     property <bool> moving;
-    // A wait that drags on gets half the frames: each one draws the whole window
+    // A wait that drags on gets half the frames, or ten a second where only a bar creeps on: each one draws the whole window
     property <bool> long;
     property <float> beat;
     property <bool> still: !Motion.moves || StartArt.still;
@@ -93,7 +95,7 @@ export component StartStage inherits Rectangle {
         }
     }
     Timer {
-        interval: 33ms;
+        interval: StartArt.bare ? 100ms : 33ms;
         running: moving && long;
         triggered => { beat = StartArt.clock(); }
     }
@@ -121,8 +123,23 @@ export component StartStage inherits Rectangle {
             color: scene.text-color;
         }
     }
+    if StartArt.bare && !live && says != "": Text {
+        accessible-role: none;
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.says;
+        font-family: Theme.font;
+        font-size: Theme.u(6.5);
+        color: Theme.faint;
+        opacity: resting.value;
+        resting := Fade { shown: mark == 0 && root.text == ""; }
+    }
     if !live: Text {
-        y: root.height - self.height - Theme.u(9);
+        // Under the bar of the look that is words and a bar
+        y: StartArt.bare ? root.height / 2 + min(root.width, root.height) * 0.065 : root.height - self.height - Theme.u(9);
         width: 100%;
         horizontal-alignment: center;
         overflow: elide;

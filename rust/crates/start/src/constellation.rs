@@ -3,7 +3,7 @@
 use super::*;
 use std::f32::consts::PI;
 
-pub const LOOK: Look = Look { id: "constellation", name: n_("Constellation"), opens: 0.65, draw, carry: None };
+pub const LOOK: Look = Look { id: "constellation", name: n_("Constellation"), opens: 0.65, bare: false, draw, carry: None };
 
 /// The moth as a constellation: where each star is (the figure is about 2 wide), how bright (0 the brightest).
 const MOTH: [(f32, f32, i32); 19] = [

@@ -39,13 +39,15 @@ pub struct Look {
     pub name: &'static str,
     /// Seconds from the first picture until nothing covers it.
     pub opens: f32,
+    /// Nothing of it shows while nothing streams, which leaves the place for a line of text there.
+    pub bare: bool,
     pub draw: fn(&Moment) -> Scene,
     /// For a look whose opening is worked into the picture itself, where there's time for that.
     pub carry: Option<fn() -> Box<dyn Carry>>,
 }
 
 /// Every look, as the picker lists them. The first is what someone who never chose has.
-pub const LOOKS: [Look; 6] = [warp::LOOK, first_light::LOOK, iris::LOOK, star_trails::LOOK, constellation::LOOK, simple::LOOK];
+pub const LOOKS: [Look; 6] = [simple::LOOK, warp::LOOK, first_light::LOOK, iris::LOOK, star_trails::LOOK, constellation::LOOK];
 
 /// Seconds a look takes to come up over the wait screen in the virtual camera, and to go again when a start comes to nothing.
 pub const COMES: f64 = 0.45;
@@ -191,6 +193,22 @@ impl Moment<'_> {
             (open, then, live) = ((open + by).clamp(0.0, 1.0), at, step == LIVE);
         }
         open
+    }
+
+    /// The start this is of: the seconds it has waited, or did, and until when. None once its stream has ended.
+    pub fn wait(&self) -> Option<(f64, f64)> {
+        let mut wait = None;
+        let mut was = 0;
+        for (at, step) in self.marks.iter().copied().filter(|m| m.0 <= self.now) {
+            wait = match (was, step) {
+                (0, 1..LIVE) => Some((at, None)),
+                (LIVE, 0) => None,
+                (_, 0 | LIVE) => wait.map(|(began, _)| (began, Some(at))),
+                _ => wait,
+            };
+            was = step;
+        }
+        wait.map(|(began, over)| (over.unwrap_or(self.now) - began, over.unwrap_or(self.now)))
     }
 
     /// Whether anything still moves, so a drawing at rest is made once.
@@ -387,6 +405,6 @@ mod tests {
     #[test]
     fn what_was_saved_is_kept_and_anything_else_is_the_first_look() {
         assert!(choices().all(|id| choice(id) == id));
-        assert_eq!((choice("fireworks"), look(OFF).is_none()), (LOOKS[0].id, true));
+        assert_eq!((choice("fireworks"), look(OFF).is_none()), ("simple", true));
     }
 }
