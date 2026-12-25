@@ -251,6 +251,23 @@ mod tests {
         assert!(named() == 0 && !w.asks_for_slots() && w.streams.slots.refused.get());
     }
 
+    /// Shift+Tab goes from the title round to the last button, OK, and from there to Cancel.
+    #[test]
+    fn shift_tab_walks_the_question_backwards() {
+        let w = window("slots-question-back");
+        w.ui.window().set_size(slint::LogicalSize::new(700.0, 500.0));
+        w.ui.show().unwrap();
+        w.set_up_slots(Some("b"));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        for key in [slint::platform::Key::Backtab, slint::platform::Key::Backtab, slint::platform::Key::Return] {
+            w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: key.into() });
+            w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: key.into() });
+        }
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        assert!(!w.asks_for_slots() && w.streams.slots.refused.get());
+    }
+
     #[test]
     fn whoever_asks_while_the_cameras_are_set_up_waits_behind_the_first() {
         let setup = SlotSetup::default();

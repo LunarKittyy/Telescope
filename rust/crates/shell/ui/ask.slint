@@ -12,6 +12,7 @@ export component Ask inherits Rectangle {
     in property <bool> info;
     callback answered(bool);
     in property <bool> dims: true;
+    in property <bool> holds-tab: true;
     out property <float> presence: dlg.presence;
     // What the dialog is left with: Escape and a press beside it are a no
     property <bool> answer;
@@ -24,7 +25,7 @@ export component Ask inherits Rectangle {
         height: self.preferred-height;
         title: root.title;
         dismissable: true;
-        holds-tab: true;
+        holds-tab: root.holds-tab;
         left => { root.answered(root.answer); }
         Text {
             text: root.text;
@@ -75,6 +76,7 @@ export component AskOver inherits Rectangle {
             text: root.text;
             yes: root.yes;
             dims: !on-dialog;
+            holds-tab: false;
             answered(yes) => { popup.close(); root.answered(yes); }
         }
     }
