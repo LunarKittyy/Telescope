@@ -273,6 +273,11 @@ pub trait Scaler: Send {
         }
         fits
     }
+
+    /// Like `rgb_into`, for a picture that may still be on the graphics card: scales it there when possible instead of reading the whole frame back first.
+    fn rgb_picture_into(&mut self, frame: &PipelineFrame, width: u32, height: u32, out: &mut [u8]) -> bool {
+        self.rgb_into(&frame.land(), width, height, out)
+    }
 }
 
 /// A video stream FFmpeg reads off the network, for the stream sources of other camera apps.

@@ -419,6 +419,7 @@ export component TelescopeWindow inherits Window {
     // The ones that lie over the preview (PICTURE_BANNERS)
     in property <[BannerData]> picture-banners;
     in property <[TileData]> tiles;
+    in property <[image]> tile-thumbs;
     // The last status in full, for a screen reader: the status bar shows a running stream by its camera alone
     in property <string> spoken-status;
     in property <string> status;
@@ -750,6 +751,7 @@ const HEADER: &str = r#"
         width: root.width;
         height: self.preferred-height;
         tiles: root.tiles;
+        thumbs: root.tile-thumbs;
         focus-requested(id) => { root.tile-focus(id); }
         stop-requested(id) => { root.tile-stop(id); }
         layout-picked(i) => { root.tile-layout(i); }

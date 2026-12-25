@@ -959,6 +959,7 @@ impl Window {
         let _ = self.ui.set_property("bar-pins", SValue::Model(ModelRc::from(self.bar_rows.clone())));
         let _ = self.ui.set_property("banners", SValue::Model(ModelRc::from(self.banner_rows.clone())));
         let _ = self.ui.set_property("picture-banners", SValue::Model(ModelRc::from(self.picture_banner_rows.clone())));
+        let _ = self.ui.set_property("tile-thumbs", SValue::Model(ModelRc::from(self.streams.tile_thumbs.clone())));
         let num = |v: &SValue| match v { SValue::Number(n) => *n as f32, _ => 0.0 };
         let text = |v: &SValue| match v { SValue::String(s) => s.to_string(), _ => String::new() };
         let ui = &self.ui;
@@ -1438,6 +1439,7 @@ impl Window {
             return self.process(); // the picture's plugin hears of it
         }
         self.show_cameras();
+        self.sync_preview_wake();
         self.show_banners();
         self.show_bar();
         self.paint_pick();

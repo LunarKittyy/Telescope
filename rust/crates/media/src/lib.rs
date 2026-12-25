@@ -262,6 +262,19 @@ impl PreviewScaler {
         }
     }
 
+    /// The picture as RGBA straight off the graphics card when it already lives there; None when not on the card or it failed.
+    fn card_rgba_picture(&mut self, frame: &telescope_core::media::PipelineFrame, width: u32, height: u32) -> Option<Vec<u8>> {
+        let gpu = self.gpu.get_or_insert_with(gpu::Gpu::shared).clone()?;
+        match gpu.rgba_picture(frame, width, height)? {
+            Ok(rgba) => Some(rgba),
+            Err(why) => {
+                log::warn!("The preview can't be drawn on the graphics card ({why}); drawing it on the processor");
+                self.gpu = Some(None);
+                None
+            }
+        }
+    }
+
     /// The picture as RGB from FFmpeg's scaler, or ours without it.
     fn processor_rgb(&mut self, frame: &Frame, width: u32, height: u32) -> Vec<u8> {
         #[cfg(ffmpeg)]
@@ -312,6 +325,22 @@ impl Scaler for PreviewScaler {
             out.copy_from_slice(&rgb);
         }
         fits
+    }
+
+    fn rgb_picture_into(&mut self, frame: &telescope_core::media::PipelineFrame, width: u32, height: u32, out: &mut [u8]) -> bool {
+        if let Some(rgba) = self.card_rgba_picture(frame, width, height) {
+            if out.len() == width as usize * height as usize * 3 && rgba.len() == out.len() / 3 * 4 {
+                telescope_core::image::drop_alpha(&rgba, width as usize, out);
+                return true;
+            }
+            let rgb: Vec<u8> = rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+            let fits = rgb.len() == out.len();
+            if fits {
+                out.copy_from_slice(&rgb);
+            }
+            return fits;
+        }
+        self.rgb_into(&frame.land(), width, height, out)
     }
 }
 
