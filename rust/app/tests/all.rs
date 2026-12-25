@@ -106,6 +106,7 @@ mod stargazer_per_phone;
 mod startup_wait_state;
 mod state_example;
 mod stop_all_label;
+mod steady;
 mod stream_camera_off;
 mod stream_canvas;
 mod stream_hand_over;

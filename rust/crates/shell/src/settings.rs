@@ -590,7 +590,7 @@ impl Settings {
                             }
                             let event = UiEvent { ui: section_id.clone(), callback: callback.clone(), args: args.iter().map(to_json).collect() };
                             crate::input::tips(&s.ui, "changed", &[]);
-                            crate::same::asked(&plugin, args);
+                            crate::same::asked(&s.ui, &plugin, args);
                             w.state.borrow_mut().ui_event(&plugin, event);
                             w.process();
                         }
@@ -720,6 +720,7 @@ impl Settings {
         let (top, margin) = (53.0, 40.0);
         let to = if y < top { offset - (top - y) - margin } else if y + h > top + height { offset + (y + h - top - height) + margin } else { return };
         let to = if to < margin { 0.0 } else { to };
+        crate::steady::of(&self.ui).person_moved(&self.ui);
         let _ = self.ui.set_property(&format!("page{t}-offset"), SValue::Number(f64::from(to)));
     }
 

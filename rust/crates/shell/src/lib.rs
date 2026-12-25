@@ -44,6 +44,7 @@ mod reach;
 pub mod scenes;
 mod screen;
 pub mod same;
+pub mod steady;
 pub mod search;
 pub mod profiles;
 pub mod reset;

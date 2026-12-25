@@ -860,6 +860,7 @@ export component ChoiceField inherits Rectangle {
         watch := FocusScope {
             // The highlighted row is what has the focus for a screen reader
             accessible-role: AccessibleRole.list;
+            accessible-id: "gives-way";
             accessible-delegate-focus: hl;
             // The window lost its focus while the list was up: it goes the way a click outside does
             focus-lost => { if (root.open && !closing) { close-list(true); } }
@@ -915,7 +916,7 @@ export component ChoiceField inherits Rectangle {
             // It comes in a touch from above and fades, and goes the same way
             opacity: list-fade.value;
             x: popup.list-x;
-            y: popup.list-y + (1 - list-fade.value) * -Theme.u(2);
+            y: popup.list-y + WindowBox.hold + (1 - list-fade.value) * -Theme.u(2);
             width: popup.list-w;
             height: popup.list-h;
             SoftShadow { }
@@ -949,6 +950,9 @@ export component ChoiceField inherits Rectangle {
                         property <bool> pictured: item-icons.length > i && item-icons[i] != "";
                         // The mouse and the keys share one highlight, so hovering moves it
                         changed hovered => { if (hovered) { hl = i; } }
+                        // A row came or went above it
+                        property <int> at: i;
+                        changed at => { if (hovered) { hl = i; } }
                         // Scrolls the list to keep the highlighted row in sight
                         changed lit => {
                             if (lit) {

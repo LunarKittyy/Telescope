@@ -14,12 +14,19 @@ pub struct Banners {
     start_problems: std::collections::BTreeMap<String, String>,
 }
 
+#[derive(Clone)]
 pub struct Banner {
     key: String,
     issue: Issue,
     until: Until,
     /// The plugin that showed it, empty for the window itself.
     owner: String,
+}
+
+impl Banner {
+    pub fn key(&self) -> &str {
+        &self.key
+    }
 }
 
 /// One banner as the window draws it. A banner whose issue is gone stays as a closed row until its strip has shut.
@@ -84,6 +91,21 @@ impl View {
             }
         }
         edits
+    }
+
+    /// The banners whose strips would shut now, as they are.
+    pub fn staying(&self, shown: &[Banner]) -> Vec<Banner> {
+        self.rows.iter().filter(|r| r.open && !shown.iter().any(|b| b.key == r.key))
+            .map(|r| Banner { key: r.key.clone(), issue: r.issue.clone(), until: Until::Cleared, owner: String::new() }).collect()
+    }
+
+    pub fn has(&self, key: &str) -> bool {
+        self.rows.iter().any(|r| r.key == key)
+    }
+
+    /// Whether its strip is on the way shut.
+    pub fn shuts(&self, key: &str) -> bool {
+        self.rows.iter().any(|r| r.key == key && !r.open)
     }
 
     /// The strip of a closed row has shut: its row goes, and this is where it was. Nothing for a row that has opened again meanwhile.
