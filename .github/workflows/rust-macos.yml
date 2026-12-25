@@ -52,7 +52,7 @@ jobs:
             programs: --bin telescope-rs
     # The checks after a merge go one at a time, to leave the machines to pull requests
     concurrency:
-      group: ${{ github.event_name != 'pull_request' && 'after-merge' || format('macos-{0}-{1}', github.run_id, matrix.part) }}
+      group: ${{ github.ref == 'refs/heads/master' && 'after-merge' || format('macos-{0}-{1}', github.run_id, matrix.part) }}
       queue: max
     defaults:
       run:
