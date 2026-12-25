@@ -22,15 +22,19 @@ pub fn start() {
         let (tell, told) = std::sync::mpsc::channel();
         let watching = std::thread::Builder::new().name("contrast".into()).spawn(move || {
             if let Err(e) = portal::follow(&zbus::blocking::Connection::session, |on| {
-                note(on);
-                let _ = tell.send(());
+                // Nobody waits any more: the windows are there and change now
+                if tell.send(on).is_err() {
+                    changed(on);
+                }
             }, changed) {
                 log::debug!("The desktop doesn't tell its contrast: {e}");
             }
         });
         if watching.is_ok() {
             // A portal that hangs doesn't hold the window up: its answer changes the colours when it comes
-            let _ = told.recv_timeout(std::time::Duration::from_millis(300));
+            if let Ok(on) = told.recv_timeout(std::time::Duration::from_millis(300)) {
+                note(on);
+            }
         }
     }
     #[cfg(not(target_os = "linux"))]
