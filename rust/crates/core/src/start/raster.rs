@@ -1,7 +1,7 @@
 //! Scenes as pixels, for the virtual camera's frames.
 
 use super::path::{Ring, Streak};
-use super::{split, Carry, Colour, Look, Moment, Picture, Scene, Shape};
+use super::{over_bands, Carry, Colour, Look, Moment, Picture, Scene, Shape};
 use crate::text::{app_font, Face, Weight};
 use std::time::{Duration, Instant};
 
@@ -37,7 +37,7 @@ impl Canvas {
 fn lay(scene: &Scene, words: &str, picture: &mut Picture) {
     let (w, across) = (picture.width, picture.width as usize * 4);
     let ready: Vec<_> = scene.shapes.iter().map(|s| (s, s.path.skia())).collect();
-    split(&mut picture.data, across, |first, rows| {
+    over_bands(&mut picture.data, across, |first, rows| {
         let high = (rows.len() / across) as u32;
         let Some(mut band) = tiny_skia::PixmapMut::from_bytes(rows, w, high) else { return };
         for (shape, path) in &ready {

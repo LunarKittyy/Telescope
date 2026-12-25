@@ -288,7 +288,7 @@ pub trait Link: Send + Sync {
     /// Starts the phone's camera unless it streams already and waits until it does; progress gets texts to show.
     /// after_stop: this computer's stop just reached the phone. The error is the text to show. Blocking.
     fn ensure_streaming(&self, _phone: &PairedPhone, _route: &RouteSpec, _opening: Option<StreamRequest>,
-                        _after_stop: bool, _progress: &dyn Fn(&str)) -> Result<(), String> {
+                        _after_stop: bool, _progress: &dyn Fn(&str, bool)) -> Result<(), String> {
         Err("not in this build".into())
     }
     /// Tells the phone to stop its camera (best effort). Blocking.

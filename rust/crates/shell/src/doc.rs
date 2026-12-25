@@ -1098,7 +1098,7 @@ pub struct SectionPlace {
 /// The settings window's document: tabs in order (plugins_tab is the index of the Plugins tab, if shown) and every
 /// plugin's sections on them. The General tab (general_tab) ends with the Reset card, which is the shell's own.
 pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usize>, sections: &[SectionPlace]) -> String {
-    let mut out = String::from("import { Theme, Icons, Folds, Reveal, TextField, CommandWords, WindowBox, KeyFocus, TipLayer, Voice, Tips, Motion, Unfold } from \"@ui-kit/ui-kit.slint\";\n");
+    let mut out = String::from("import { Theme, Icons, Folds, Reveal, TextField, CommandWords, WindowBox, KeyFocus, TipLayer, Voice, Tips, Motion, Unfold, StartArt } from \"@ui-kit/ui-kit.slint\";\n");
     out.push_str("import { SettingsNav, ScrollPage, SettingsLayout, ResultsList, PluginsPanel, DownloadBanner, Ask, NavTab, Result, GroupView, UpdateRowView, ResetSettings } from \"shell/settings.slint\";\n");
     out.push_str("import { RestartBar } from \"shell/restart-bar.slint\";\n");
     let mut imported = Vec::new();
@@ -1109,7 +1109,7 @@ pub fn settings(tabs: usize, plugins_tab: Option<usize>, general_tab: Option<usi
             out.push_str(&line);
         }
     }
-    out.push_str("export { Folds, Theme, Reveal, CommandWords, WindowBox, KeyFocus, Tips, Motion }\n");
+    out.push_str("export { Folds, Theme, Reveal, CommandWords, WindowBox, KeyFocus, Tips, Motion, StartArt }\n");
     out.push_str(SETTINGS_TOP);
     for t in 0..tabs {
         out.push_str(&format!("    in-out property page{t}-offset <=> page{t}.offset;\n    out property page{t}-height <=> page{t}.height;\n    out property page{t}-range <=> page{t}.range;\n"));

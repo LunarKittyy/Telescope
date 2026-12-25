@@ -557,7 +557,7 @@ impl Link for LinkService {
     }
 
     fn ensure_streaming(&self, phone: &PairedPhone, route: &RouteSpec, opening: Option<StreamRequest>, after_stop: bool,
-                        progress: &dyn Fn(&str)) -> Result<(), String> {
+                        progress: &dyn Fn(&str, bool)) -> Result<(), String> {
         let opening = opening.map(|r| {
             let mut body = opening_of(r.width, r.height, r.fps);
             if r.camera_off {
@@ -778,7 +778,7 @@ impl PhoneSession for Session {
     fn start(&self, r: StreamRequest) -> Result<(), String> {
         let opening = opening_of(r.width, r.height, r.fps);
         with_session(Some(&self.auth), Some(&self.route), &*self.tunnels, |client| {
-            connection::ensure_streaming(client.map(|c| c as &dyn SessionCtl), Some(&opening), false, &|_| {}, &RealPace)
+            connection::ensure_streaming(client.map(|c| c as &dyn SessionCtl), Some(&opening), false, &|_, _| {}, &RealPace)
         })
     }
 

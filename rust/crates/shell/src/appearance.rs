@@ -57,6 +57,7 @@ pub fn apply_to(ui: &ComponentInstance, appearance: &Appearance) {
     let _ = ui.set_global_property("Theme", "contrast", Value::Bool(appearance.contrast));
     let _ = ui.set_global_property("Tips", "delay", number(f64::from(appearance.tip_delay_ms)));
     let _ = ui.set_global_property("Tips", "warm", Value::Bool(appearance.tip_warm));
+    let _ = ui.set_global_property("StartArt", "look", Value::String(telescope_core::start::look(appearance.start).map_or("", |l| l.id).into()));
     motion::set(ui, motion_of(appearance));
 }
 

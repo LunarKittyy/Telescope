@@ -1,6 +1,6 @@
 //! Small soft copies of a picture and the way back to its own size, for openings that blur: nobody sees that a blur was worked out small.
 
-use super::{split, Picture};
+use super::{over_bands, Picture};
 
 /// How much smaller the copies are each way.
 pub const SMALLER: usize = 4;
@@ -14,7 +14,7 @@ pub fn small((w, h): (u32, u32)) -> (usize, usize) {
 pub fn shrink(picture: &Picture, out: &mut [[f32; 4]], counts: impl Fn([f32; 3]) -> f32 + Sync) {
     let (w, h) = (picture.width as usize, picture.height as usize);
     let (sw, _) = small((picture.width, picture.height));
-    split(out, sw, |first, rows| {
+    over_bands(out, sw, |first, rows| {
         for (n, row) in rows.chunks_exact_mut(sw).enumerate() {
             let y = (first + n) * SMALLER;
             // Two of its four rows are enough for a blur
@@ -44,7 +44,7 @@ pub fn enlarge(come: &[[u16; 4]], onto: &mut Picture, picture: Option<(&Picture,
     let none = vec![0; w];
     // Half a step of noise, or slow glows show as bands
     let grain = GRAIN.map(|row| (0..w).map(|i| row[i / 4 % 4]).collect::<Vec<u16>>());
-    split(&mut onto.data, w, |first, rows| {
+    over_bands(&mut onto.data, w, |first, rows| {
         let (mut above, mut below, mut at) = (Wide::default(), Wide::default(), None);
         for (n, row) in rows.chunks_exact_mut(w).enumerate() {
             let y = first + n;
@@ -83,7 +83,8 @@ struct Wide {
 impl Wide {
     fn fill(&mut self, row: &[[u16; 4]]) {
         let wide = row.len() * SMALLER * 4;
-        (self.colour.resize(wide, 0), self.stays.resize(wide, 0));
+        self.colour.resize(wide, 0);
+        self.stays.resize(wide, 0);
         let cells = self.colour.as_chunks_mut::<16>().0.iter_mut().zip(self.stays.as_chunks_mut::<16>().0);
         let mut before = row[0];
         for (n, (colour, stays)) in cells.enumerate() {

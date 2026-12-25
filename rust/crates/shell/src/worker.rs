@@ -2041,6 +2041,7 @@ impl Shared {
             }
         };
         *self.camera_refused.lock().unwrap() = None;
+        let mut opening = self.outputs.opening(slot_number);
         let nv12 = !self.outputs.formats().contains(&PixelFormat::I420) && self.outputs.formats().contains(&PixelFormat::Nv12);
         // Name the camera the way other apps list it.
         let shown_as = self.outputs.slots().into_iter().find(|s| s.slot == slot_number).map(|s| s.name)
@@ -2235,6 +2236,12 @@ impl Shared {
                         (src, None)
                     }
                 };
+                // What was hidden is out of sight at once, and an animation would only let it through again bit by bit
+                let covered = opening.as_mut().filter(|_| !urgent).and_then(|o| o.over(fitted.as_ref().unwrap()));
+                if covered.is_none() {
+                    opening = None;
+                }
+                let going = covered.as_ref().or(fitted.as_ref()).unwrap();
                 let began = telescope_core::time::monotonic_ns();
                 // Fitting and converting took time: a hiding published meanwhile is looked for again under the lock it is published under, and the send is made under it, so a clear frame never goes out after a hiding was published
                 let published = self.published.lock().unwrap();
@@ -2244,7 +2251,7 @@ impl Shared {
                     continue;
                 }
                 cam.goes_with(telescope_core::media::Leave { slot: self.slot.clone(), entered: asked, layout: src.layout_at() });
-                let sent = if urgent { cam.send_now(fitted.as_ref().unwrap()) } else { cam.send(fitted.as_ref().unwrap()) };
+                let sent = if urgent { cam.send_now(going) } else { cam.send(going) };
                 drop(published);
                 if let Err(e) = sent {
                     self.status("warn", &fill(&tr("Virtual camera error: {error}"), &[("error", &e)]));
@@ -3005,6 +3012,8 @@ mod tests {
         fit_hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
         /// The first byte of every frame sent with send_now.
         urgent: Mutex<Vec<u8>>,
+        /// The start animation the next stream opens with.
+        opening: Mutex<Option<Box<dyn telescope_core::output::Opening>>>,
         /// What the watch of the camera's readers tells, None where nothing can.
         reads: Mutex<Option<Told>>,
         /// Its answer can't be trusted.
@@ -3101,6 +3110,9 @@ mod tests {
         }
         fn locked_size(&self, _slot: u32) -> Option<(u32, u32)> {
             *self.0.locked.lock().unwrap()
+        }
+        fn opening(&self, _slot: u32) -> Option<Box<dyn telescope_core::output::Opening>> {
+            self.0.opening.lock().unwrap().take()
         }
         fn watch_slot(&self, _slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn telescope_core::output::Held>> {
             if !self.0.watchable.load(Ordering::SeqCst) {
@@ -4136,6 +4148,53 @@ mod tests {
         wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
         assert_eq!(*cams.urgent.lock().unwrap(), [7], "the hidden frame is not thinned out, and only that one");
         w.stop();
+    }
+
+    /// An opening that paints every frame 99 for as long as it is asked.
+    struct Paints;
+
+    impl telescope_core::output::Opening for Paints {
+        fn over(&mut self, frame: &Frame) -> Option<Frame> {
+            Some(Frame::new(frame.width, frame.height, frame.format, vec![99; frame.data.len()]))
+        }
+    }
+
+    /// What the camera was sent when something begins to hide after the opening's first frame, or while it paints one.
+    fn sent_with_a_hiding_in_an_opening(while_painting: bool) -> Vec<u8> {
+        let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
+        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
+        let asked = Arc::new(AtomicBool::new(false));
+        let media = WithPipeline(Box::new({
+            let asked = asked.clone();
+            move || Box::new(HidesWhenAsked(asked.clone()))
+        }));
+        *cams.opening.lock().unwrap() = Some(Box::new(Paints));
+        let w = start(setup(opener), Arc::new(media), &cams, &log);
+        wait_for(|| cams.sent.lock().unwrap().contains(&99));
+        if while_painting {
+            let shared = w.shared.clone();
+            *cams.fit_hook.lock().unwrap() = Some(Box::new(move || {
+                *shared.next_steps.lock().unwrap() = Some((privacy_step(), 0, 0));
+                shared.hide_cached();
+            }));
+        } else {
+            w.set_steps(privacy_step());
+        }
+        wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
+        std::thread::sleep(Duration::from_millis(150));
+        w.stop();
+        let sent = cams.sent.lock().unwrap().clone();
+        sent
+    }
+
+    #[test]
+    fn hiding_something_ends_the_start_animation_at_once() {
+        for while_painting in [false, true] {
+            let sent = sent_with_a_hiding_in_an_opening(while_painting);
+            let at = sent.iter().position(|v| *v == 7).unwrap();
+            assert!(sent[..at].iter().all(|v| *v == 99), "a frame went out without the opening: {sent:?}");
+            assert!(sent[at..].iter().all(|v| *v == 7), "the opening went on over what is hidden: {sent:?}");
+        }
     }
 
     #[test]

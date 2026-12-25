@@ -3,7 +3,7 @@
 //! Worked out round the middle (an angle by a depth), where a stretch along the rays is a running sum along a row.
 
 use super::super::soft::{enlarge, light, shrink, small, SMALLER};
-use super::super::{ease, part, split, Carry, Moment, Picture};
+use super::super::{ease, part, over_bands, Carry, Moment, Picture};
 use super::{stars, Star, LOOK};
 use std::f32::consts::TAU;
 
@@ -83,8 +83,8 @@ impl Light {
     fn stretch(&mut self, long: f32) {
         let takes: Vec<f32> = self.apart.iter().map(|a| 1.0 - (-a / long.max(1e-4)).exp()).collect();
         let (cells, small) = (&self.cells, &self.small);
-        split(&mut self.colour, DEPTHS, |first, rays| {
-            for (ray, cells) in rays.chunks_exact_mut(DEPTHS).zip(cells[first * DEPTHS..].chunks_exact(DEPTHS)) {
+        over_bands(&mut self.colour, DEPTHS, |first, rays| {
+            for (ray, cells) in rays.as_chunks_mut::<DEPTHS>().0.iter_mut().zip(cells[first * DEPTHS..].as_chunks::<DEPTHS>().0) {
                 // Each depth trails off outwards, with no edge where the trail ends
                 let mut trail = small[cells[0] as usize];
                 for ((out, cell), takes) in ray.iter_mut().zip(cells).zip(&takes) {
@@ -109,9 +109,9 @@ impl Light {
                 self.glow[d * ANGLES + ray] += bright * (1.4 * ((d + 1) as f32 / from).ln()).min(1.0);
             }
         }
-        split(&mut self.glow, ANGLES, |_, rows| {
+        over_bands(&mut self.glow, ANGLES, |_, rows| {
             let mut line = [0f32; ANGLES];
-            for row in rows.chunks_exact_mut(ANGLES) {
+            for row in rows.as_chunks_mut::<ANGLES>().0 {
                 // Three running sums across the rays are close to a round falloff
                 for share in [1.0, 0.62, 0.38] {
                     let reach = ((wide * share).round() as usize).max(usize::from(share > 0.5));
@@ -142,7 +142,7 @@ impl Light {
         let sharp = ease(part(open, 0.5, 0.94));
         let (colour, glow, places) = (&self.colour, &self.glow, &self.places);
         let (sw, _) = small(self.size);
-        split(&mut self.come, sw, |first, rows| {
+        over_bands(&mut self.come, sw, |first, rows| {
             for (out, (a, d, fa, fd)) in rows.iter_mut().zip(&places[first * sw..]) {
                 let (a, d) = (*a as usize, *d as usize);
                 let next = (a + 1) % ANGLES;

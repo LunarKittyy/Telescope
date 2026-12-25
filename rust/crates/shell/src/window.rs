@@ -256,10 +256,9 @@ export component PreviewPopout inherits Window {
         held-out: held-out;
         font: layer-font;
     }
-    in property <string> start-look;
     in property <int> start-step;
     in property <string> start-text;
-    if start-look != "": StartStage { stage: 1; width: parent.width; height: parent.height; ground: #000; look: start-look; step: start-step; text: start-text; live: has-frame; last: frame; }
+    if StartArt.look != "": StartStage { stage: 1; width: parent.width; height: parent.height; ground: #000; look: StartArt.look; step: start-step; text: start-text; live: has-frame; last: frame; }
     // The card's stage, as it's the same FrameLabel in Qt
     // Shift while dragging goes finer: the picture follows a tenth of the pointer's travel
     fine-u := FineAxis { }
@@ -1518,7 +1517,7 @@ impl Window {
             return;
         }
         if let Some(p) = &popout {
-            for name in ["stage-cursor", "marker-shown", "marker-u", "marker-v", "lens-boxes", "boxes-opacity", "skeleton-lines", "start-look", "start-step", "start-text"] {
+            for name in ["stage-cursor", "marker-shown", "marker-u", "marker-v", "lens-boxes", "boxes-opacity", "skeleton-lines", "start-step", "start-text"] {
                 if let Some(value) = prop(name) {
                     if p.get_property(name).ok().as_ref() != Some(&value) {
                         let _ = p.set_property(name, value);
@@ -2734,6 +2733,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
         // Every card was skipped (or none opened): the processor draws the window. Slint's own default would pick a card without asking the skip list
         let software = gpu_painter.is_none() && !telescope_core::gpu_marker::skipped().is_empty();
         if software {
+            crate::start_art::drawn_in_software();
             // Winit named too: SLINT_BACKEND must not hand the choice to a backend that would try a graphics card of its own
             crate::parent::selector().backend_name("winit".into()).renderer_name("software".into()).select().map_err(|e| format!("The window can't be drawn without a graphics card: {e}"))?;
             log::info!("The window is drawn by the processor, every graphics card was skipped");

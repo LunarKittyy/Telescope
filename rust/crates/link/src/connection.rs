@@ -1225,9 +1225,9 @@ pub fn with_session<R>(auth: Option<&PhoneAuth>, route: Option<&RouteSpec>, tunn
     }
 }
 
-/// Starts the phone's camera if it isn't running (at opening's size and rate) and waits until it streams. Blocking.
+/// Starts the phone's camera if it isn't running (at opening's size and rate) and waits until it streams. progress hears what to say and whether the phone is opening its camera. Blocking.
 pub fn ensure_streaming(client: Option<&dyn SessionCtl>, opening: Option<&Map<String, Value>>, after_stop: bool,
-                        progress: &dyn Fn(&str), pace: &dyn Pace) -> Result<(), String> {
+                        progress: &dyn Fn(&str, bool), pace: &dyn Pace) -> Result<(), String> {
     let Some(client) = client else { return Err(tr("Lost the connection to the phone. Try again.")) };
     let mut ping = client.ping();
     if after_stop {
@@ -1247,12 +1247,12 @@ pub fn ensure_streaming(client: Option<&dyn SessionCtl>, opening: Option<&Map<St
     // A mic only start opens no camera, so what it says while it waits doesn't speak of one
     let mic_only = opening.is_some_and(|o| o.get("camera").is_some_and(|c| c == "off"));
     if !ping.busy {
-        progress(&if mic_only { tr("Starting the phone's mic…") } else { tr("Starting the phone's camera...") });
+        progress(&if mic_only { tr("Starting the phone's mic…") } else { tr("Starting the phone's camera...") }, false);
         let mut result = client.start(opening);
         // A phone that has just paired is asking its owner about the camera right now
         let deadline = pace.now() + ALLOW_CAMERA_S;
         while result.error.as_deref() == Some("no_camera_permission") && pace.now() < deadline {
-            progress(&tr("Allow the camera on the phone"));
+            progress(&tr("Allow the camera on the phone"), false);
             pace.sleep(START_POLL_INTERVAL);
             result = client.start(opening);
         }
@@ -1274,7 +1274,7 @@ fn await_stopped(client: &dyn SessionCtl, mut ping: Ping, pace: &dyn Pace) -> Pi
 }
 
 /// Polls until the phone reports a live stream (the start request returns before the camera is up).
-fn await_streaming(client: &dyn SessionCtl, mic_only: bool, progress: &dyn Fn(&str), pace: &dyn Pace) -> Result<(), String> {
+fn await_streaming(client: &dyn SessionCtl, mic_only: bool, progress: &dyn Fn(&str, bool), pace: &dyn Pace) -> Result<(), String> {
     let wait_start = pace.now();
     let deadline = wait_start + START_TIMEOUT.as_secs_f64();
     let mut started = false;
@@ -1300,7 +1300,7 @@ fn await_streaming(client: &dyn SessionCtl, mic_only: bool, progress: &dyn Fn(&s
             if unreachable_streak >= UNREACHABLE_STREAK_LIMIT {
                 return Err(tr("Lost contact with the phone while its camera was starting."));
             }
-            progress(&tr("No answer from the phone for a moment, still waiting... ({seconds}s)").field("seconds", &seconds));
+            progress(&tr("No answer from the phone for a moment, still waiting... ({seconds}s)").field("seconds", &seconds), started);
             continue;
         }
         unreachable_streak = 0;
@@ -1310,11 +1310,11 @@ fn await_streaming(client: &dyn SessionCtl, mic_only: bool, progress: &dyn Fn(&s
             return Err(tr("The phone's camera stopped before it finished starting.\n\nCheck the phone for a permission prompt or an error."));
         }
         if mic_only {
-            progress(&tr("Starting the phone's mic…"));
+            progress(&tr("Starting the phone's mic…"), false);
             continue;
         }
         let text = if started { tr("Phone's camera is opening... ({seconds}s)") } else { tr("Waiting for the phone's camera... ({seconds}s)") };
-        progress(&text.field("seconds", &seconds));
+        progress(&text.field("seconds", &seconds), started);
     }
     Err(tr("The phone's camera didn't finish starting in time.\n\nTry again. If the camera repeatedly fails to start, open Telescope on the phone."))
 }
@@ -2314,7 +2314,7 @@ mod tests {
     }
 
     fn ensure(script: &Script, after_stop: bool, pace: &FakePace) -> Result<(), String> {
-        ensure_streaming(Some(script), None, after_stop, &|_| {}, pace)
+        ensure_streaming(Some(script), None, after_stop, &|_, _| {}, pace)
     }
 
     #[test]
@@ -2328,7 +2328,7 @@ mod tests {
     fn ensure_streaming_starts_then_waits_for_the_camera() {
         let s = Script::new(vec![ping(false, false), ping(false, true), ping(true, false)]);
         let progress = RefCell::new(Vec::new());
-        assert_eq!(ensure_streaming(Some(&s), None, false, &|p| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()));
+        assert_eq!(ensure_streaming(Some(&s), None, false, &|p, _| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()));
         assert_eq!(*s.calls.borrow(), ["ping", "start", "ping", "ping"]);
         assert_eq!(progress.borrow()[0], "Starting the phone's camera...");
     }
@@ -2339,7 +2339,7 @@ mod tests {
         let progress = RefCell::new(Vec::new());
         let mut opening = opening_of(1280, 720, 30);
         opening.insert("camera".into(), "off".into());
-        assert_eq!(ensure_streaming(Some(&s), Some(&opening), false, &|p| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()));
+        assert_eq!(ensure_streaming(Some(&s), Some(&opening), false, &|p, _| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()));
         assert_eq!(*progress.borrow(), ["Starting the phone's mic…"; 3]);
     }
 

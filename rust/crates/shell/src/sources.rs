@@ -66,7 +66,8 @@ pub enum Run {
 }
 
 pub enum Answer {
-    WakeProgress(String),
+    /// What to say, and whether the phone is opening its camera.
+    WakeProgress(String, bool),
     /// Err(None): no route to start on, and the Connection plugin says why; Err(Some(reason)): the wake failed.
     WakeDone(Result<OpenSession, Option<String>>),
     State(Value),
@@ -1086,7 +1087,7 @@ impl SourceKind for PhoneKind {
             if quitting.load(Ordering::SeqCst) {
                 return;
             }
-            let progress = |text: &str| answers.send(Answer::WakeProgress(text.into()));
+            let progress = |text: &str, opens| answers.send(Answer::WakeProgress(text.into(), opens));
             let result = (|| {
                 let target = link.start_route(id.as_deref(), format).map_err(|e| {
                     log::info!("{label}: No route to start on: {e}");
@@ -1805,7 +1806,7 @@ mod tests {
             Ok(telescope_core::link::StreamTarget { phone: self.phones().remove(0), route: wifi(), video_url: "https://192.168.1.20:8080/v1/video".into() })
         }
         fn ensure_streaming(&self, _phone: &PairedPhone, _route: &RouteSpec, _opening: Option<StreamRequest>, after_stop: bool,
-                            _progress: &dyn Fn(&str)) -> Result<(), String> {
+                            _progress: &dyn Fn(&str, bool)) -> Result<(), String> {
             if let Some(gate) = &self.wake_gate {
                 let mut open = gate.0.lock().unwrap();
                 while !*open {

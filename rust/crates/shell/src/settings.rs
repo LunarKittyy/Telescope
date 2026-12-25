@@ -409,6 +409,7 @@ pub fn build(window: &Rc<Window>) -> Result<Rc<Settings>, String> {
     // Under the main window, as Python's dialog has it as its parent
     let ui = crate::parent::make(&window.ui, || def.create()).map_err(|e| e.to_string())?;
     crate::appearance::apply_opening(&ui);
+    crate::start_art::install(&ui);
     // A .zip dropped anywhere on the window installs like the Install button does
     let drops = Rc::new(plugins_tab::DropBatch::default());
     let place = crate::screen::Placement::new(crate::screen::Limits::settings());

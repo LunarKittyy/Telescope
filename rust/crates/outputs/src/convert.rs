@@ -112,6 +112,15 @@ pub fn i420_to_rgba_flipped_into(frame: &Frame, out: &mut Vec<u8>) {
 
 /// An I420 frame as BGRA bytes with the alpha left opaque, top row first, into out which keeps its allocation from one call to the next (black if the frame isn't I420).
 pub fn i420_to_bgra_into(frame: &Frame, out: &mut Vec<u8>) {
+    i420_into::<true>(frame, out);
+}
+
+/// i420_to_bgra_into in RGBA.
+pub fn i420_to_rgba_into(frame: &Frame, out: &mut Vec<u8>) {
+    i420_into::<false>(frame, out);
+}
+
+fn i420_into<const BGRA: bool>(frame: &Frame, out: &mut Vec<u8>) {
     let (w, h) = (frame.width as usize, frame.height as usize);
     let Some((py, pu, pv)) = frame.i420_planes() else {
         out.clear();
@@ -125,7 +134,7 @@ pub fn i420_to_bgra_into(frame: &Frame, out: &mut Vec<u8>) {
     }
     let (t, cw) = (terms(), w.div_ceil(2));
     telescope_core::image::over_rows(out, w * 4, |row, line| {
-        convert_row::<true>(t, &py[row * w..][..w], &pu[(row / 2) * cw..][..cw], &pv[(row / 2) * cw..][..cw], line);
+        convert_row::<BGRA>(t, &py[row * w..][..w], &pu[(row / 2) * cw..][..cw], &pv[(row / 2) * cw..][..cw], line);
     });
 }
 

@@ -970,10 +970,10 @@ fn the_appearance_options_apply_save_and_come_back() {
     r.ui("look", "motion-picked", vec![json!(3)]);
     r.ui("look", "tip-delay-moved", vec![json!(1230.0)]);
     r.ui("look", "tip-warm-toggled", vec![json!(false)]);
-    let picked = Appearance { corners: Corners::Round, text: TextSize::Large, density: Density::Compact, contrast: true, motion: MotionChoice::Off, tip_delay_ms: 1200, tip_warm: false };
+    let picked = Appearance { corners: Corners::Round, text: TextSize::Large, density: Density::Compact, contrast: true, motion: MotionChoice::Off, tip_delay_ms: 1200, tip_warm: false, start: "iris" };
     assert_eq!(r.host.appearance, Some(picked));
     let saved = r.plugin.get_config();
-    assert_eq!(saved["appearance"], json!({"corners": "round", "text": "large", "density": "compact", "contrast": true, "motion": "off", "tip_delay_ms": 1200, "tip_warm": false}));
+    assert_eq!(saved["appearance"], json!({"corners": "round", "text": "large", "density": "compact", "contrast": true, "motion": "off", "tip_delay_ms": 1200, "tip_warm": false, "start": "iris"}));
     let props = r.plugin.look_props();
     assert_eq!((props["corners-current"].clone(), props["text-current"].clone(), props["density-current"].clone(), props["motion-current"].clone()), (json!(2), json!(2), json!(0), json!(3)));
     assert_eq!((props["contrast-checked"].clone(), props["tip-warm-checked"].clone(), props["tip-delay"].clone()), (json!(true), json!(false), json!(1200)));
@@ -987,7 +987,7 @@ fn the_appearance_options_apply_save_and_come_back() {
     // Instant is the far end of the slider, and a value out of range or a word that isn't one falls back
     r.ui("look", "tip-delay-moved", vec![json!(-40.0)]);
     assert_eq!(r.plugin.look_props()["tip-delay-text"], json!("Instant"));
-    fresh.plugin.set_config(&json!({"appearance": {"corners": "pointy", "tip_delay_ms": 99999, "motion": 3}})).unwrap();
+    fresh.plugin.set_config(&json!({"appearance": {"corners": "pointy", "tip_delay_ms": 99999, "motion": 3, "start": "fireworks"}})).unwrap();
     assert_eq!(fresh.plugin.appearance, Appearance { tip_delay_ms: 1500, ..Appearance::default() });
 }
 

@@ -608,6 +608,9 @@ export component LookSettings inherits Card {
     in-out property <int> density-current;
     in-out property <bool> contrast-checked;
     in-out property <int> motion-current;
+    in property <[string]> start-ids;
+    in property <[string]> start-items;
+    in-out property <int> start-current;
     in property <float> tip-delay;
     in property <string> tip-delay-text;
     in-out property <bool> tip-warm-checked;
@@ -622,6 +625,7 @@ export component LookSettings inherits Card {
     callback density-picked(int);
     callback contrast-toggled(bool);
     callback motion-picked(int);
+    callback start-picked(int);
     callback tip-delay-moved(float);
     callback tip-warm-toggled(bool);
     callback lang-picked(int);
@@ -756,6 +760,38 @@ export component LookSettings inherits Card {
             items: [@tr("System"), @tr("Full"), @tr("Reduced"), @tr("Off")];
             current <=> root.motion-current;
             picked(i) => { root.motion-current = i; root.motion-picked(i); }
+        }
+    }
+    RailRow {
+        icon: Icons.sparkle;
+        label: @tr("Start animation");
+        tip: @tr("Start animation");
+        tip-detail: @tr("What plays in the preview while a camera starts. Apps showing your camera see it too, after a start you asked for.");
+        named: true;
+        icon-on-first-line: true;
+        hue: root.hue;
+        keywords: @tr("search" => "start animation loading intro warp stars space iris constellation opening transition call");
+        starts := PictureSegmented {
+            preferred-width: 1.5 * Theme.control-w;
+            min-width: Theme.control-min;
+            max-width: 1.5 * Theme.control-w;
+            hue: root.hue;
+            label: @tr("Start animation");
+            items: root.start-items;
+            columns: 4;
+            show-names: true;
+            art-size: (self.cell-width - 2 * Theme.u(2)) * 9 / 16;
+            tile-height: self.art-size + Theme.u(12);
+            current <=> root.start-current;
+            picked(i) => { root.start-current = i; root.start-picked(i); }
+            for id[i] in root.start-ids: StartTile {
+                x: starts.x-of(i) + Theme.u(2);
+                y: starts.y-of(i);
+                width: starts.cell-width - 2 * Theme.u(2);
+                height: starts.art-height;
+                look: id;
+                plays: starts.hovered == i;
+            }
         }
     }
     RailRow {

@@ -1,6 +1,6 @@
 // The video stage: the letterboxed picture and the preview bar under it, no card chrome.
 
-import { Theme, Icons, Icon, IconButton, ToggleTile, Arrival, FineAxis, KeyPointer, StartStage } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, IconButton, ToggleTile, Arrival, FineAxis, KeyPointer, StartStage, StartArt } from "@ui-kit/ui-kit.slint";
 import { PreviewMarks, PreviewPick, PreviewMessage, LensOutline, SkeletonLine } from "../../shell/preview.slint";
 
 // A shape a plugin draws on the preview (add_preview_layer), in px of the picture's rect
@@ -23,10 +23,9 @@ export component PreviewCard inherits Rectangle {
     in property <string> stage-text;
     in property <bool> camera-off;
     // What the stage draws until there's a picture (StartStage): which look, how far a start has come (0 none, 1 to 3, -1 failed) and what it waits for
-    in property <string> start-look;
     in property <int> start-step;
     in property <string> start-text;
-    property <bool> art: start-look != "" && showing && !camera-off;
+    property <bool> art: StartArt.look != "" && showing && !camera-off;
     in property <bool> showing: true;
     in property <string> toggle-text;
     in property <bool> camera-on: true;
@@ -182,7 +181,7 @@ export component PreviewCard inherits Rectangle {
                 width: parent.width;
                 height: parent.height;
                 ground: Theme.stage;
-                look: start-look;
+                look: StartArt.look;
                 step: start-step;
                 text: start-text;
                 says: stage-text;

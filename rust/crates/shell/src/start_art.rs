@@ -60,6 +60,11 @@ pub fn install(ui: &ComponentInstance) {
         Value::Number(look.map_or(0, |l| (l.draw)(&m).shapes.len()) as f64)
     });
     let weak = ui.as_weak();
+    let _ = ui.set_global_callback("StartArt", "sample", move |args| {
+        let scale = weak.upgrade().map_or(1.0, |ui| ui.window().scale_factor());
+        Value::Image(sample(args, scale).unwrap_or_default())
+    });
+    let weak = ui.as_weak();
     let _ = ui.set_global_callback("StartArt", "scene", move |args| {
         let scale = weak.upgrade().map_or(1.0, |ui| ui.window().scale_factor());
         scene(args, scale).unwrap_or_else(|| Value::Struct(Struct::default()))
@@ -81,16 +86,36 @@ fn brush(c: Option<Colour>) -> Value {
     Value::Brush(slint::Color::from_argb_u8((c.1 * 255.0).round() as u8, c.0[0], c.0[1], c.0[2]).into())
 }
 
+fn colours(given: Option<&Value>, light: Option<&Value>) -> Option<Colours> {
+    let Some(Value::Model(given)) = given else { return None };
+    let given: Vec<Colour> = slint::Model::iter(given).map(colour_of).collect();
+    let &[ground, ink, accent, warm, card, edge] = given.as_slice() else { return None };
+    Some(Colours { ground, ink, accent, warm, card, edge, light: light == Some(&Value::Bool(true)) })
+}
+
+/// StartArt.sample(look, w, h, ms, colours, light): a small picture of a look, for where one is picked. Off is the picture's place left empty.
+fn sample(args: &[Value], scale: f32) -> Option<slint::Image> {
+    let [w, h] = [1, 2].map(|i| (number(args.get(i)) as f32 * scale).round() as u32);
+    let (played, colours) = (number(args.get(3)) / 1000.0, colours(args.get(4), args.get(5))?);
+    let Some(Value::String(id)) = args.first() else { return None };
+    if w == 0 || h == 0 || w.max(h) > 2000 {
+        return None;
+    }
+    let ground = colours.ground.0;
+    let mut picture = Picture { width: w, height: h, data: [ground[0], ground[1], ground[2], 255].repeat((w * h) as usize) };
+    if let Some(look) = start::look(id) {
+        start::sample(look, (played >= 0.0).then_some(played), colours, &mut picture);
+    }
+    Some(slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(&picture.data, w, h)))
+}
+
 /// StartArt.scene(stage, look, mark, ms, moving, w, h, colours, light, still): what lies on the stage now.
 fn scene(args: &[Value], scale: f32) -> Option<Value> {
     let Some(Value::String(id)) = args.get(1) else { return None };
     let look = start::look(id)?;
     let (mark, moving) = (number(args.get(2)) as usize, args.get(4) == Some(&Value::Bool(true)));
     let size = (number(args.get(5)) as f32, number(args.get(6)) as f32);
-    let Some(Value::Model(given)) = args.get(7) else { return None };
-    let given: Vec<Colour> = slint::Model::iter(given).map(colour_of).collect();
-    let &[ground, ink, accent, warm, card, edge] = given.as_slice() else { return None };
-    let colours = Colours { ground, ink, accent, warm, card, edge, light: args.get(8) == Some(&Value::Bool(true)) };
+    let colours = colours(args.get(7), args.get(8))?;
     let still = args.get(9) == Some(&Value::Bool(true)) || SOFTWARE.get();
     STAGES.with_borrow_mut(|stages| {
         let stage = stages.entry(number(args.first()) as i32).or_default();

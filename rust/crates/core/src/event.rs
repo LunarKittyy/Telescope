@@ -175,6 +175,8 @@ events! {
     "stream_start_failed" => StreamStartFailed,
     /// A Start began, before the phone is woken or the camera is ready; stream_started or stream_start_failed ends it.
     "stream_start_began" => StreamStartBegan,
+    /// The phone of the Start under way is opening its camera, after stream_start_began.
+    "stream_camera_opening" => StreamCameraOpening,
     /// The shown stream's settings changed which video transport it can use; Connection re-evaluates its route.
     "stream_transport_changed" => StreamTransportChanged,
     /// A stream's frames are coming in (its source id; "" for no phone picked), the first time or back after a drop.

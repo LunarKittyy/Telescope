@@ -5,6 +5,9 @@ use crate::i18n::n_;
 
 pub const LOOK: Look = Look { id: "simple", name: n_("Simple"), opens: 0.55, draw, carry: None };
 
+/// Its line of text, translated where it is drawn.
+pub const WORDS: &str = n_("Setting camera up");
+
 fn draw(m: &Moment) -> Scene {
     let shown = m.follow([0.0, 1.0, 1.0, 1.0, 1.0], 9.0);
     // The three steps and the picture itself are a quarter each

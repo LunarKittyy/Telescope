@@ -18,9 +18,38 @@ export struct StartScene {
 }
 
 export global StartArt {
+    // The one that is picked, "" for none
+    in property <string> look;
     // How many shapes a look's scenes have
     pure callback layers(look: string) -> int;
     pure callback scene(stage: int, look: string, mark: int, ms: float, moving: bool, w: float, h: float, colours: [color], light: bool, still: bool) -> StartScene;
+    // A look as it waits, or `ms` into getting there when that isn't below 0
+    pure callback sample(look: string, w: length, h: length, ms: float, colours: [color], light: bool) -> image;
+}
+
+// A look where one is picked: a still that plays once while the pointer rests on it
+export component StartTile inherits Rectangle {
+    out property <string> control-kind: "helper";
+    in property <string> look;
+    in property <bool> plays;
+    property <bool> playing;
+    property <duration> since;
+    changed plays => {
+        since = animation-tick();
+        playing = plays && Motion.moves;
+    }
+    border-radius: Theme.r-ctl - 1px;
+    clip: true;
+    Timer {
+        interval: 4s;
+        running: playing;
+        triggered => { playing = false; }
+    }
+    Image {
+        width: 100%;
+        height: 100%;
+        source: StartArt.sample(look, self.width, self.height, playing ? (animation-tick() - since) / 1ms : -1, [Theme.ground, Theme.ink, Theme.accent, Theme.warn, Theme.card, Theme.card-outline], Theme.light);
+    }
 }
 
 export component StartStage inherits Rectangle {

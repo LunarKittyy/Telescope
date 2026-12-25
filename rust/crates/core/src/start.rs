@@ -13,7 +13,9 @@ mod soft;
 mod star_trails;
 mod warp;
 
+use crate::image::over_bands;
 pub use path::Path;
+pub use simple::WORDS;
 
 /// The mark of a stream whose picture is there. Before it come 0 (at rest) and the three steps of a start: asked, the camera opens, connecting.
 pub const LIVE: usize = 4;
@@ -34,9 +36,33 @@ pub struct Look {
 /// Every look, as the picker lists them. The first is what someone who never chose has.
 pub const LOOKS: [Look; 6] = [warp::LOOK, first_light::LOOK, iris::LOOK, star_trails::LOOK, constellation::LOOK, simple::LOOK];
 
+/// Seconds a look takes to come up over the wait screen in the virtual camera, and to go again when a start comes to nothing.
+pub const COMES: f64 = 0.45;
+
+/// What is saved for no start animation at all.
+pub const OFF: &str = "off";
+
 /// The look saved as id, None for Off.
 pub fn look(id: &str) -> Option<&'static Look> {
     LOOKS.iter().find(|l| l.id == id)
+}
+
+/// Every choice as it is saved, Off the last.
+pub fn choices() -> impl Iterator<Item = &'static str> {
+    LOOKS.iter().map(|l| l.id).chain([OFF])
+}
+
+/// What was saved, or the first look for what isn't known.
+pub fn choice(saved: &str) -> &'static str {
+    choices().find(|id| *id == saved).unwrap_or(LOOKS[0].id)
+}
+
+/// How a look is shown where one is picked: all the way through a wait, `played` seconds into going there.
+pub fn sample(look: &Look, played: Option<f64>, colours: Colours, picture: &mut Picture) {
+    let marks = [(0.0, 1), (0.5, 2), (1.2, 3)];
+    let now = played.unwrap_or(4.0);
+    let m = Moment { size: (picture.width as f32, picture.height as f32), now, marks: &marks, still: false, colours, through: false };
+    raster::Canvas::default().paint(look, &m, "", picture);
 }
 
 /// An opening worked into the picture: made for one opening, dropped after it.
@@ -236,7 +262,7 @@ pub(crate) fn part(t: f32, a: f32, b: f32) -> f32 {
     ((t - a) / (b - a)).clamp(0.0, 1.0)
 }
 
-pub(crate) fn ease(t: f32) -> f32 {
+pub fn ease(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
@@ -248,15 +274,90 @@ pub(crate) fn chance(i: u32, salt: u32) -> f32 {
     ((x ^ (x >> 15)) & 0xff_ffff) as f32 / 0x100_0000 as f32
 }
 
-/// Runs `work` on the rows of `all`, a few threads at a time: (the first row, its rows).
-pub(crate) fn split<T: Send>(all: &mut [T], row: usize, work: impl Fn(usize, &mut [T]) + Sync) {
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(2)).clamp(1, 6);
-    let each = (all.len() / row).div_ceil(threads).max(1);
-    std::thread::scope(|scope| {
-        for (n, rows) in all.chunks_mut(each * row).enumerate() {
-            let work = &work;
-            scope.spawn(move || work(n * each, rows));
-        }
-    });
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
+    const START: [(f64, usize); 4] = [(0.5, 1), (0.9, 2), (1.6, 3), (2.4, LIVE)];
+
+    fn moment<'a>(marks: &'a [(f64, usize)], now: f64, through: bool) -> Moment<'a> {
+        Moment { size: (320.0, 180.0), now, marks, still: false, colours: Colours::default(), through }
+    }
+
+    fn picture() -> Picture {
+        let data = (0..320 * 180).flat_map(|i| [(i % 320 / 2) as u8 + 60, (i / 320) as u8 + 40, 120, 255]).collect();
+        Picture { width: 320, height: 180, data }
+    }
+
+    fn painted(look: &Look, marks: &[(f64, usize)], now: f64, through: bool) -> Picture {
+        let mut seen = picture();
+        raster::Canvas::default().paint(look, &moment(marks, now, through), WORDS, &mut seen);
+        seen
+    }
+
+    /// The most any part of the picture changes by, of 255, averaged over blocks: thin stars may jump, a face may not.
+    fn apart(a: &Picture, b: &Picture) -> f32 {
+        let blocks = |p: &Picture| -> Vec<f32> {
+            (0..36).map(|n| (0..30 * 53).map(|i| p.data[(((n / 6 * 30 + i / 53) * 320 + n % 6 * 53 + i % 53) * 4) as usize + 1] as f32).sum::<f32>() / 1590.0).collect()
+        };
+        blocks(a).iter().zip(blocks(b)).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn a_look_has_as_many_shapes_at_every_moment() {
+        for look in &LOOKS {
+            let counts: Vec<usize> = (0..70).map(|i| (look.draw)(&moment(&START, i as f64 * 0.05, false)).shapes.len()).collect();
+            assert!(counts.iter().all(|n| *n == counts[0]), "{}: {counts:?}", look.id);
+        }
+    }
+
+    #[test]
+    fn nothing_covers_the_picture_once_a_look_has_opened_and_nothing_jumps_on_the_way() {
+        for look in &LOOKS {
+            for through in [false, true] {
+                let mut before = painted(look, &START, 2.4, through);
+                for i in 1..=(look.opens * 60.0).ceil() as u32 {
+                    let now = painted(look, &START, 2.4 + i as f64 / 60.0, through);
+                    assert!(apart(&before, &now) < 60.0, "{} jumps by {} at frame {i} of its opening", look.id, apart(&before, &now));
+                    before = now;
+                }
+                assert!(apart(&before, &picture()) < 2.0, "{} still covers the picture by {}", look.id, apart(&before, &picture()));
+            }
+        }
+    }
+
+    #[test]
+    fn before_the_first_picture_none_of_it_shows() {
+        let black = |p: &Picture| p.data.as_chunks::<4>().0.iter().map(|_| [0, 0, 0, 255]).collect::<Vec<[u8; 4]>>().concat();
+        for look in &LOOKS {
+            for now in [0.0, 0.7, 1.2, 2.3] {
+                let mut over = picture();
+                over.data = black(&over);
+                raster::Canvas::default().paint(look, &moment(&START, now, true), WORDS, &mut over);
+                assert!(painted(look, &START, now, true) == over, "{} at {now}: what lies under it shines through", look.id);
+            }
+        }
+    }
+
+    #[test]
+    fn steps_that_come_at_once_never_make_a_value_jump() {
+        let marks = [(1.0, 1), (1.0, 2), (1.01, 3), (1.02, LIVE)];
+        let at = |now| moment(&marks, now, false).follow([0.0, 1.0, 2.0, 3.0, 4.0], 6.0);
+        assert!((0..200).all(|i| (at(i as f64 / 60.0 + 1.0 / 60.0) - at(i as f64 / 60.0)).abs() < 0.2));
+        assert!((at(5.0) - 4.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_long_wait_keeps_getting_faster_and_never_as_fast_as_the_next_step() {
+        let marks = [(0.0, 1), (0.5, 2), (1.0, 3)];
+        let at = |now| moment(&marks, now, false).speed([0.0, 0.1, 0.3, 0.8, 2.0], 0.5, 3.0);
+        let speeds: Vec<f32> = (3..20).map(|s| at(s as f64)).collect();
+        assert!(speeds.windows(2).all(|w| w[1] > w[0]) && speeds[16] < 1.4, "{speeds:?}");
+    }
+
+    #[test]
+    fn what_was_saved_is_kept_and_anything_else_is_the_first_look() {
+        assert!(choices().all(|id| choice(id) == id));
+        assert_eq!((choice("fireworks"), look(OFF).is_none()), (LOOKS[0].id, true));
+    }
+}

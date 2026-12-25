@@ -25,7 +25,9 @@ fn draw(m: &Moment) -> Scene {
     let far = part(blur, 0.0, 0.35);
     let mut dusk = Path::default();
     dusk.circle(middle, r);
-    let mut shapes = vec![Shape::filled(dusk.clone(), c.accent.over(c.ground, 0.07).alpha(sky))];
+    // The two meet on one edge, which would show a hair of what lies under them
+    let shut = Shape::filled(Path::around(m.size, middle, 0.0), c.ground.alpha(if open > 0.0 { 0.0 } else { 1.0 }));
+    let mut shapes = vec![shut, Shape::filled(dusk.clone(), c.accent.over(c.ground, 0.07).alpha(sky))];
     let (mut rings, mut rims, mut spikes): ([Path; 3], [Path; 3], Path) = Default::default();
     for (i, (x, y, b)) in STARS.into_iter().enumerate() {
         let at = (middle.0 + x * field * 1.12, middle.1 + (y + 0.02) * field * 1.12);
