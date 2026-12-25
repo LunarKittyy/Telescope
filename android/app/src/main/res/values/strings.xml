@@ -182,7 +182,7 @@
     <string name="status_camera_failed">The phone\'s camera stopped working. Telescope keeps trying to open it again.</string>
     <string name="streaming_started_remotely">Streaming started from your computer</string>
 
-    <!-- Settings screen, opened from the gear in the main screen's top bar -->
+    <!-- Settings screen, opened from the gear in the main screen's header bar -->
     <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="look_title">Look</string>

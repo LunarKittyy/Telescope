@@ -1143,8 +1143,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "Chọn điều kiện để bật biển báo."
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "Chọn thanh ray cho từng thẻ và thứ tự của thẻ."
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "Chroma key"
@@ -3239,8 +3239,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "Thanh ray trái"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "Nghiêng trái"
@@ -4891,8 +4891,8 @@ msgstr "Viên thuốc"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "Ghim luồng này để không thể di chuyển hay thay đổi cho đến khi được mở khóa."
 
-msgid "Pin to the bottom bar"
-msgstr "Ghim vào thanh dưới cùng"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5386,8 +5386,8 @@ msgstr "Lặp lại"
 msgid "Replace"
 msgstr "Thay thế"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Thay phông xanh lá hoặc xanh dương phía sau bạn bằng một màu hoặc ảnh."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Thay thế cài đặt sẵn"
@@ -5509,8 +5509,8 @@ msgstr "Thử lại"
 msgid "Revert"
 msgstr "Hoàn tác"
 
-msgid "Right rail"
-msgstr "Thanh ray phải"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "Nghiêng phải"
@@ -7585,9 +7585,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Mức pin được tính là yếu, kể cả khi đang sạc mà pin vẫn tiếp tục giảm."
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Mức độ sáng giữ nguyên khi chỉnh độ tương phản."
 
@@ -8187,6 +8184,9 @@ msgstr "Máy chủ âm thanh không phản hồi (lệnh pactl list thất bại
 msgid "The source stays in your sources."
 msgstr ""
 
+msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
+
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "Luồng phát từ {name} đã dừng đột ngột"
@@ -8491,6 +8491,9 @@ msgstr "Đây là gói thị giác, không phải tiện ích bổ sung. Gói đ
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Đây không phải là LUT .cube hợp lệ vì thiếu thông tin kích thước."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Ống kính và chế độ này không hỗ trợ tăng cường giảm nhiễu hay tăng độ nét"
@@ -8927,8 +8930,8 @@ msgstr "Đang giải nén…"
 msgid "Unpin"
 msgstr "Bỏ ghim"
 
-msgid "Unpin from the bottom bar"
-msgstr "Bỏ ghim khỏi thanh dưới cùng"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "Cập nhật"
@@ -9342,7 +9345,7 @@ msgstr "Khi nào tự động bắt đầu truyền phát"
 msgid "When to stop streaming automatically"
 msgstr "Khi nào tự động dừng truyền phát"
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9526,8 +9529,8 @@ msgstr "Nếu không có tiện ích bổ sung Ảnh, sẽ không có thẻ Ản
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "Nếu thiếu tiện ích bổ sung Bẫy ảnh, sẽ không có thẻ Bẫy ảnh và không có gì được theo dõi chuyển động."
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "Nếu không có tiện ích bổ sung Cài đặt sẵn, sẽ không có nút Cài đặt sẵn ở phần đầu trang (các cài đặt sẵn đã lưu của bạn sẽ không bị xóa)."
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "Nếu không có tiện ích bổ sung Xem trước, cửa sổ sẽ không hiển thị hình ảnh nhưng các ứng dụng dùng camera ảo vẫn nhận được hình ảnh."
@@ -9830,10 +9833,6 @@ msgstr "xanh dương"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "khởi động máy tính khởi động lại cố định vĩnh viễn mỗi lần khởi động trình điều khiển boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
-
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgid "brightness"
 msgstr "độ sáng"
@@ -10299,6 +10298,10 @@ msgstr "xanh lục xuân"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "ổn định nightly beta bản phát hành kênh bản dựng kiểm thử stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "status bar bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -11276,6 +11279,9 @@ msgstr "∞"
 #~ msgid "Choose image…"
 #~ msgstr "Chọn ảnh…"
 
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "Chọn thanh ray cho từng thẻ và thứ tự của thẻ."
+
 #~ msgid "Choose…"
 #~ msgstr "Chọn…"
 
@@ -11861,6 +11867,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Phía bên trái đường phân cách hiển thị hình ảnh chưa chỉnh màu (các ứng dụng khác luôn nhận hình đã chỉnh màu)"
 
+#~ msgid "Left rail"
+#~ msgstr "Thanh ray trái"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera đã bị xóa khỏi danh sách thiết bị."
 
@@ -12350,6 +12359,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "Ảnh…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "Ghim vào thanh dưới cùng"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Phát lại chuyển động của mỗi khung hình thêm chừng này lần"
 
@@ -12480,6 +12492,9 @@ msgstr "∞"
 #~ msgid "Rename…"
 #~ msgstr "Đổi tên…"
 
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Thay phông xanh lá hoặc xanh dương phía sau bạn bằng một màu hoặc ảnh."
+
 #~ msgid "Replace layout"
 #~ msgstr "Thay thế bố cục"
 
@@ -12494,6 +12509,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "Khởi động lại máy tính sau khi cài đặt xong VB-Cable, sau đó tắt rồi bật lại mục này."
+
+#~ msgid "Right rail"
+#~ msgstr "Thanh ray phải"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Nhấp chuột phải vào hầu hết các nút điều khiển để thêm phím tắt."
@@ -13316,6 +13334,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "Chỉ USB"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "Bỏ ghim khỏi thanh dưới cùng"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Bản sao đã giải nén"
 
@@ -13580,6 +13601,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Nếu tắt, bất cứ thứ gì tiện ích đã thêm vào Telescope sẽ biến mất. Cài đặt của tiện ích vẫn được lưu cho lần sau khi bạn bật lại."
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "Nếu không có tiện ích bổ sung Cài đặt sẵn, sẽ không có nút Cài đặt sẵn ở phần đầu trang (các cài đặt sẵn đã lưu của bạn sẽ không bị xóa)."
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "Nếu không có tiện ích bổ sung Nhiều camera trong một hình, sẽ không có thẻ Một hình và mỗi luồng phát chỉ đi tới camera riêng của nó."

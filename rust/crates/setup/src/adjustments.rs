@@ -1,7 +1,7 @@
 //! Adjustments: what Telescope changes by itself to cope, said out loud and undoable. It keeps the list of adjustments in effect now (effects
 //! stepped down, Auto framing following faces, effects moved to the processor, Dynamic lowering the bitrate or frame rate, the phone's heat cap,
 //! decoding on the processor)
-//! for the chip in the top bar, shows a banner when the computer can't keep up even with the effects as light as they go, and has the switches
+//! for the chip in the header bar, shows a banner when the computer can't keep up even with the effects as light as they go, and has the switches
 //! in Settings. It reads stats and the phone's state and acts through the host and events, never through another plugin. What it learns of the
 //! computer (busiest programs, load) is used live: never logged, saved or sent.
 //! What belongs to one camera (its bitrate, rate, heat and size, and what was asked to stay as picked) is kept by its source id for every camera that

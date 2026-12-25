@@ -471,6 +471,14 @@ impl telescope_core::frame::CpuStep for DropsBeforeWhenHiding {
         self.inner.hides()
     }
 
+    fn covers(&mut self, source_id: &str) -> bool {
+        self.inner.covers(source_id)
+    }
+
+    fn idle(&self, source_id: Option<&str>, cut_out: bool) -> bool {
+        self.inner.idle(source_id, cut_out)
+    }
+
     fn touch(&self, ctx: &dyn telescope_core::frame::FrameContext) -> telescope_core::frame::Touch {
         let touch = self.inner.touch(ctx);
         if touch != telescope_core::frame::Touch::Nothing {
@@ -504,7 +512,7 @@ pub struct State {
     pub(crate) started_with: Value,
     pub collapse: Collapsing,
     pub banners: Banners,
-    /// The pins in the bottom bar and what plugins offer it (bar.rs).
+    /// The pins in the status bar and what plugins offer it (bar.rs).
     pub bar: crate::bar::Bar,
     pub whats_on: crate::whats_on::WhatsOn,
     /// The person hid it (Active cards in Settings).
@@ -4118,9 +4126,12 @@ mod tests {
             fn get_config(&self) -> Value {
                 json!({"name": self.0})
             }
-            fn on_event(&mut self, host: &mut dyn telescope_core::Host, _e: &Event) {
-                self.0 = "new";
-                host.save_now();
+            fn on_event(&mut self, host: &mut dyn telescope_core::Host, e: &Event) {
+                // Not on SettingsSaved, which would save again until the drain's budget ran out
+                if matches!(e, Event::StreamStopped) {
+                    self.0 = "new";
+                    host.save_now();
+                }
             }
         }
         let mut s = state();

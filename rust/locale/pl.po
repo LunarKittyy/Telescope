@@ -1145,8 +1145,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "Wybierz, co włącza wskaźnik."
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "Wybierz kolumnę dla każdej karty oraz ich kolejność."
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "Chroma key"
@@ -3251,8 +3251,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "Lewa kolumna"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "Przechył w lewo"
@@ -4909,8 +4909,8 @@ msgstr "Pigułka"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "Przypnij ten strumień, aby nie dało się go przesunąć ani zmienić, dopóki nie zostanie odblokowany."
 
-msgid "Pin to the bottom bar"
-msgstr "Przypnij do dolnego paska"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5404,8 +5404,8 @@ msgstr "Powtórzone"
 msgid "Replace"
 msgstr "Zastąp"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Zastąp zielone lub niebieskie tło za sobą kolorem albo obrazem."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Zastąp profil"
@@ -5529,8 +5529,8 @@ msgstr "Spróbuj ponownie"
 msgid "Revert"
 msgstr "Cofnij"
 
-msgid "Right rail"
-msgstr "Prawa kolumna"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "Przechył w prawo"
@@ -7619,9 +7619,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Poziom baterii uznawany za niski, również podczas ładowania, jeśli nadal spada."
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Poziom jasności, którego nie zmienia kontrast."
 
@@ -8223,6 +8220,9 @@ msgstr "Serwer dźwięku nie odpowiedział (polecenie pactl list nie powiodło s
 msgid "The source stays in your sources."
 msgstr ""
 
+msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
+
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "Strumień z {name} został nieoczekiwanie zatrzymany"
@@ -8527,6 +8527,9 @@ msgstr "To jest pakiet rozpoznawania obrazu, a nie wtyczka. Jest sprawdzany i in
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "To nie jest plik LUT .cube, ponieważ brakuje rozmiaru."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Ten obiektyw i tryb nie oferują dodatkowej redukcji szumów ani wyostrzania"
@@ -8963,8 +8966,8 @@ msgstr "Rozpakowywanie…"
 msgid "Unpin"
 msgstr "Odepnij"
 
-msgid "Unpin from the bottom bar"
-msgstr "Odepnij z dolnego paska"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "Zaktualizuj"
@@ -9378,7 +9381,7 @@ msgstr "Kiedy uruchamiać strumieniowanie automatycznie"
 msgid "When to stop streaming automatically"
 msgstr "Kiedy zatrzymywać strumieniowanie automatycznie"
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9562,8 +9565,8 @@ msgstr "Bez wtyczki Zdjęcia nie ma karty Zdjęcia ani skrótu Zrób zdjęcie."
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "Bez wtyczki Fotopułapka nie ma karty Fotopułapka i nic nie jest obserwowane pod kątem ruchu."
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "Bez wtyczki Profile w nagłówku nie ma przycisku Profile (zapisane profile nie zostaną usunięte)."
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "Bez wtyczki Podgląd okno nie wyświetla obrazu, ale aplikacje korzystające z wirtualnej kamery nadal go otrzymują."
@@ -9868,10 +9871,6 @@ msgstr "niebieski"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "rozruch start uruchamianie restart na stałe trwałe każdy start sterownik przetrwanie ponowne uruchomienie boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
-
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgid "brightness"
 msgstr "jasność"
@@ -10337,6 +10336,10 @@ msgstr "wiosenna zieleń"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "stabilny nightly beta wydanie kanał kompilacje testowanie stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "status bar bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -11332,6 +11335,9 @@ msgstr "∞"
 #~ msgid "Choose image…"
 #~ msgstr "Wybierz obraz…"
 
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "Wybierz kolumnę dla każdej karty oraz ich kolejność."
+
 #~ msgid "Choose…"
 #~ msgstr "Wybierz…"
 
@@ -11917,6 +11923,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Na lewo od linii podgląd pokazuje obraz bez korekcji (aplikacje zawsze otrzymują obraz po korekcji)"
 
+#~ msgid "Left rail"
+#~ msgstr "Lewa kolumna"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera została usunięta z listy urządzeń."
 
@@ -12406,6 +12415,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "Obraz…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "Przypnij do dolnego paska"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Powtarza ruch z każdej klatki tyle dodatkowych razy"
 
@@ -12536,6 +12548,9 @@ msgstr "∞"
 #~ msgid "Rename…"
 #~ msgstr "Zmień nazwę…"
 
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Zastąp zielone lub niebieskie tło za sobą kolorem albo obrazem."
+
 #~ msgid "Replace layout"
 #~ msgstr "Zastąp układ"
 
@@ -12550,6 +12565,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "Uruchom ponownie komputer po zakończeniu instalacji VB-Cable, a następnie wyłącz to i włącz ponownie."
+
+#~ msgid "Right rail"
+#~ msgstr "Prawa kolumna"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Kliknij prawym przyciskiem większość elementów sterujących, aby dodać skrót."
@@ -13374,6 +13392,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "Tylko USB"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "Odepnij z dolnego paska"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Rozpakowana kopia"
 
@@ -13638,6 +13659,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Bez niej wszystkie elementy dodane do Telescope znikną. Jej ustawienia pozostaną zapisane, gdy zechcesz włączyć ją ponownie."
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "Bez wtyczki Profile w nagłówku nie ma przycisku Profile (zapisane profile nie zostaną usunięte)."
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "Bez wtyczki Kilka kamer na jednym obrazie nie ma karty Jeden obraz, a każdy strumień trafia tylko do własnej kamery."

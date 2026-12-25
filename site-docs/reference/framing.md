@@ -107,6 +107,8 @@ With several cameras it counts the people on each one separately. A camera with 
 
 Swaps a green or blue screen for a colour or a picture. No download, sharper edges than Background and much less work for the computer. It's under **Look**.
 
+A picture in **Background** covers the screen too. Set Background to **Off** or **Blur** to see the one from Chroma key.
+
 Screen{{ <button_icon name="monitor" /> }}
 : **Green**, **Blue** or **Picked**, where you click the screen in the preview.
 

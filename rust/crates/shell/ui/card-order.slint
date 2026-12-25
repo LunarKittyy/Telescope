@@ -1,10 +1,10 @@
-// The Card order dialog: the side cards in two groups, Left rail and Right rail, dragged up and down and into the other group. The window
+// The Card order dialog: the side cards in two groups, Left column and Right column, dragged up and down and into the other group. The window
 // puts it over itself (doc.rs) and card_order.rs keeps the rows. A new order applies from the next start, which the restart bar says.
 
 import { Theme, Button, Well, Settle, Unfold, Motion, DialogFrame, DialogButtons, FlickBar, FlickWheel, DragRow } from "@ui-kit/ui-kit.slint";
 import { RestartBar } from "restart-bar.slint";
 
-// One card as the dialog lists it. `side` is 0 for the left rail and 1 for the right, `at` its place in that rail.
+// One card as the dialog lists it. `side` is 0 for the left column and 1 for the right, `at` its place in that column.
 export struct OrderRow {
     name: string,
     title: string,
@@ -122,7 +122,7 @@ export component CardOrderDialog inherits Rectangle {
                         y: Theme.u(4);
                         width: scroller.list-w;
                         height: root.head-h - Theme.u(4);
-                        text: @tr("Left rail");
+                        text: @tr("Left column");
                         font-family: Theme.font;
                         font-size: Theme.small;
                         font-weight: Theme.w-value;
@@ -136,7 +136,7 @@ export component CardOrderDialog inherits Rectangle {
                         y: right-head.value * 1px + Theme.u(4);
                         width: scroller.list-w;
                         height: root.head-h - Theme.u(4);
-                        text: @tr("Right rail");
+                        text: @tr("Right column");
                         font-family: Theme.font;
                         font-size: Theme.small;
                         font-weight: Theme.w-value;
@@ -177,7 +177,7 @@ export component CardOrderDialog inherits Rectangle {
                     }
                     for r in root.rows: DragRow {
                         title: r.title;
-                        detail: r.side == 0 ? @tr("Left rail") : @tr("Right rail");
+                        detail: r.side == 0 ? @tr("Left column") : @tr("Right column");
                         spot: self.detail + ", " + (r.at + 1) + "/" + (r.side == 0 ? root.left-count : root.right-count);
                         icon: r.icon;
                         hue: Theme.plugin-hue(r.category);

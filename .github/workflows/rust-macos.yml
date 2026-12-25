@@ -115,7 +115,7 @@ jobs:
 
       - name: Test
         if: matrix.part != 'start'
-        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci --partition slice:${{ matrix.part }}/3
+        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci --test-threads 9 --partition slice:${{ matrix.part }}/3
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && matrix.part != 'start' }}

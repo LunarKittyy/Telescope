@@ -1,4 +1,4 @@
-//! The frame the system draws around a window: on Windows the title bar is the top bar's colour in the look that is on (Windows 11; Windows
+//! The frame the system draws around a window: on Windows the title bar is the header bar's colour in the look that is on (Windows 11; Windows
 //! 10 keeps its own) and shows the app's icon. On KDE Plasma it's the same colours (kde.rs). GNOME and the other desktops keep the system's
 //! own frame.
 
@@ -48,7 +48,7 @@ fn windows_frame(hwnd: isize, (caption, text): (Option<u32>, Option<u32>)) {
         // SAFETY: hwnd is this process's window and value outlives the call at the size passed; Windows 10 refuses the colours, which is fine
         let _ = unsafe { DwmSetWindowAttribute(hwnd, attribute, &value as *const u32 as *const c_void, 4) };
     };
-    // A dark look gets a dark title bar (it darkens the buttons as well), Light a light one; the caption takes the top bar's colour and the
+    // A dark look gets a dark title bar (it darkens the buttons as well), Light a light one; the caption takes the header bar's colour and the
     // text the bar's ink, both Windows 11 only
     let dark = caption.is_none_or(|c| (c & 0xff) + (c >> 8 & 0xff) + (c >> 16 & 0xff) < 3 * 128);
     set(DWMWA_USE_IMMERSIVE_DARK_MODE, u32::from(dark));

@@ -1144,8 +1144,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "Tabelayı neyin açacağını seç."
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "Her kartın hangi raya ve hangi sırada yerleşeceğini seç."
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "Chroma key"
@@ -3245,8 +3245,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "Sol ray"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "Sol eğim"
@@ -4900,8 +4900,8 @@ msgstr "Kapsül"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "Bu yayını sabitle; kilidini açana kadar taşınamaz ve değiştirilemez."
 
-msgid "Pin to the bottom bar"
-msgstr "Alt çubuğa sabitle"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5395,8 +5395,8 @@ msgstr "Tekrarlanan"
 msgid "Replace"
 msgstr "Değiştir"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Arkandaki yeşil veya mavi perdeyi bir renkle ya da görüntüyle değiştir."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Ön ayarın üzerine yaz"
@@ -5519,8 +5519,8 @@ msgstr "Tekrar dene"
 msgid "Revert"
 msgstr "Geri al"
 
-msgid "Right rail"
-msgstr "Sağ ray"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "Sağ eğim"
@@ -7602,9 +7602,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Şarj olurken seviye düşmeye devam ediyorsa bile düşük sayılan pil seviyesi."
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Kontrastın değiştirmeden bıraktığı parlaklık seviyesi."
 
@@ -8205,6 +8202,9 @@ msgstr "Ses sunucusu yanıt vermedi (pactl list başarısız oldu)."
 msgid "The source stays in your sources."
 msgstr ""
 
+msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
+
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "{name} kaynağından gelen yayın beklenmedik şekilde durdu"
@@ -8509,6 +8509,9 @@ msgstr "Bu bir eklenti değil, vision paketidir. Arka planda denetlenip yükleni
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Boyut eksik olduğundan bu bir .cube LUT değil."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Bu lens ve modda ek gürültü azaltma veya keskinleştirme yok"
@@ -8945,8 +8948,8 @@ msgstr "Paket açılıyor…"
 msgid "Unpin"
 msgstr "Sabitlemeyi kaldır"
 
-msgid "Unpin from the bottom bar"
-msgstr "Alt çubuktan sabitlemeyi kaldır"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "Güncelle"
@@ -9360,7 +9363,7 @@ msgstr "Yayının otomatik olarak ne zaman başlatılacağı"
 msgid "When to stop streaming automatically"
 msgstr "Yayının otomatik olarak ne zaman durdurulacağı"
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9544,8 +9547,8 @@ msgstr "Fotoğraflar eklentisi olmadan Fotoğraflar kartı ve Fotoğraf çek kı
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "Fototrap eklentisi olmadan Fototrap kartı olmaz ve hareket için hiçbir şey izlenmez."
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "Ön ayarlar eklentisi olmadan üst bilgide Ön ayarlar düğmesi bulunmaz (kayıtlı ön ayarların silinmez)."
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "Önizleme eklentisi olmadan pencere görüntüyü göstermez ancak sanal kamerayı kullanan uygulamalar görüntüyü almaya devam eder."
@@ -9849,10 +9852,6 @@ msgstr "mavi"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "açılış başlangıç yeniden başlat kalıcı her başlangıçta modprobe v4l2loopback sürücü boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
-
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgid "brightness"
 msgstr "parlaklık"
@@ -10318,6 +10317,10 @@ msgstr "bahar yeşili"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "kararlı nightly beta sürüm kanalı derlemeler test stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "status bar bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -11304,6 +11307,9 @@ msgstr "∞"
 #~ msgid "Choose image…"
 #~ msgstr "Resim seç…"
 
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "Her kartın hangi raya ve hangi sırada yerleşeceğini seç."
+
 #~ msgid "Choose…"
 #~ msgstr "Seç…"
 
@@ -11889,6 +11895,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Önizleme, çizginin solunda görüntüyü derecelendirme olmadan gösterir (uygulamalar her zaman derecelendirilmiş halini alır)"
 
+#~ msgid "Left rail"
+#~ msgstr "Sol ray"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera, cihaz seçiciden kaldırıldı."
 
@@ -12378,6 +12387,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "Resim…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "Alt çubuğa sabitle"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Her karenin hareketini bu kadar kez fazladan oynatır"
 
@@ -12508,6 +12520,9 @@ msgstr "∞"
 #~ msgid "Rename…"
 #~ msgstr "Yeniden adlandır…"
 
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Arkandaki yeşil veya mavi perdeyi bir renkle ya da görüntüyle değiştir."
+
 #~ msgid "Replace layout"
 #~ msgstr "Düzeni değiştir"
 
@@ -12522,6 +12537,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "VB-Cable kurulumu bittiğinde bilgisayarı yeniden başlat, ardından bunu kapatıp aç."
+
+#~ msgid "Right rail"
+#~ msgstr "Sağ ray"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Kısayol eklemek için çoğu denetime sağ tıkla."
@@ -13345,6 +13363,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "Sadece USB"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "Alt çubuktan sabitlemeyi kaldır"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Ayıklanmış kopya"
 
@@ -13609,6 +13630,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Bu olmadan Telescope'a eklediği her şey kaybolur. Tekrar açtığın zaman için ayarları kayıtlı kalır."
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "Ön ayarlar eklentisi olmadan üst bilgide Ön ayarlar düğmesi bulunmaz (kayıtlı ön ayarların silinmez)."
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "Tek görüntüde birden fazla kamera eklentisi olmadan Tek görüntü kartı olmaz ve her yayın sadece kendi kamerasına gider."

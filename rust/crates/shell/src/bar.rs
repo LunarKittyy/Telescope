@@ -1,4 +1,4 @@
-//! The bottom bar's pins: which readouts are pinned, on which side and in what order, where each one sits and which fold into "+N".
+//! The status bar's pins: which readouts are pinned, on which side and in what order, where each one sits and which fold into "+N".
 //!
 //! This holds no Slint. The bar's Slint (frame.slint) draws what `Bar::view` says, reports how wide each pin really is and where a drag
 //! is, and the window turns that into calls here. Plugins reach it only through `Host::offer_bar_stats`, `pin_to_bar` and
