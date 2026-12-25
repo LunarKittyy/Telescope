@@ -132,7 +132,12 @@ export component Slider inherits HorizontalLayout {
     property <bool> is-typing;
     property <int> camera: Answers.camera;
     property <int> typed-for;
+    property <int> leaving: Answers.leaving;
+    changed leaving => { pend.finish(); }
     changed camera => {
+        pend.cancel();
+        dragging = false;
+        touched = false;
         if (is-typing) {
             is-typing = false;
             KeyFocus.given-back += 1;

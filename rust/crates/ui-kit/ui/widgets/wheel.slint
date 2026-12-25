@@ -3,7 +3,7 @@
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { FocusRing, TouchRing, KeyFocus } from "basics.slint";
+import { FocusRing, TouchRing, KeyFocus, Answers } from "basics.slint";
 import { Tip } from "tip.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
 import { Motion, Settle, Tone } from "motion.slint";
@@ -217,6 +217,8 @@ export component ColourWheel inherits Rectangle {
         enabled: root.enabled;
         property <length> from-x;
         property <length> from-y;
+        // A drag goes on only while its own camera is the one shown
+        property <int> pressed-for;
         mouse-cursor: self.pressed ? (fine ? MouseCursor.crosshair : MouseCursor.grabbing) : MouseCursor.grab;
         scroll-event(e) => { usage.wheel(); reject }
         pointer-event(e) => {
@@ -227,9 +229,10 @@ export component ColourWheel inherits Rectangle {
                 self.from-y = self.mouse-y;
                 fine = e.modifiers.shift;
                 focus.focus();
+                pressed-for = Answers.camera;
                 root.pressed();
             }
-            if (e.kind == PointerEventKind.move && self.pressed && !Grip.cut(grip)) {
+            if (e.kind == PointerEventKind.move && self.pressed && pressed-for == Answers.camera && !Grip.cut(grip)) {
                 fine = e.modifiers.shift;
                 root.dragged((self.mouse-x - self.from-x) / radius, (self.mouse-y - self.from-y) / radius, e.modifiers.shift);
             }

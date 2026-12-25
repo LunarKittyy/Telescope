@@ -881,8 +881,9 @@ impl Window {
                     w.open_picture_editor();
                     return SValue::Void;
                 }
-                // A number still being typed is taken first, while its own camera is the one shown
+                // A number still being typed and a click still waiting are taken first, while their own camera is the one shown
                 crate::same::count_up(&w.ui, "KeyFocus", "given-back");
+                crate::same::count_up(&w.ui, "Answers", "leaving");
                 let (id, weak) = (id.to_string(), weak.clone());
                 slint::Timer::single_shot(Duration::ZERO, move || {
                     if let Some(w) = weak.upgrade() {

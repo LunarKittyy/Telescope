@@ -53,6 +53,15 @@ export component Pad inherits Rectangle {
     changed value-y => { touched = false; pend.cancel(); }
     property <int> quiet: Answers.quiet;
     changed quiet => { touched = false; }
+    // What a finger began was for the camera shown then
+    property <int> camera: Answers.camera;
+    changed camera => {
+        pend.cancel();
+        dragging = false;
+        touched = false;
+    }
+    property <int> leaving: Answers.leaving;
+    changed leaving => { pend.finish(); }
     changed enabled => { if (!enabled) { pend.cancel(); } }
     in property <float> step-x: 1;
     in property <float> step-y: 1;

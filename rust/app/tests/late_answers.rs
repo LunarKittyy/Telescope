@@ -97,6 +97,50 @@ fn a_number_typed_for_one_camera_never_lands_on_the_next() {
     assert_eq!(setting(&r, "filters", "denoise"), 40, "typed for it before the click");
 }
 
+/// One event of the pointer, with no time passing after it.
+fn pointer(r: &Rig, event: WindowEvent) {
+    r.w.ui.window().dispatch_event(event);
+    telescope_shell::offscreen::pump();
+}
+
+#[test]
+fn a_click_or_drag_on_a_slider_stays_with_its_camera() {
+    let r = two("late-clicks", &["connection", "filters"]);
+    let denoise = |r: &Rig| setting(r, "filters", "denoise").as_i64().unwrap();
+    let button = PointerEventButton::Left;
+    let along = |r: &Rig, part: f32| {
+        let slider = &sliders(r)[0];
+        let (at, size) = (slider.absolute_position(), slider.size());
+        slint::LogicalPosition::new(at.x + size.width * part, at.y + size.height / 2.0)
+    };
+    // A click waits a moment for a second one, and the other camera's tile is clicked in that moment
+    let position = along(&r, 0.6);
+    let tile = ElementHandle::find_by_accessible_label(&r.w.ui, "OnePlus").next().expect("its tile");
+    let tile = slint::LogicalPosition::new(tile.absolute_position().x + 40.0, tile.absolute_position().y + 40.0);
+    for position in [position, tile] {
+        pointer(&r, WindowEvent::PointerMoved { position });
+        pointer(&r, WindowEvent::PointerPressed { position, button });
+        pointer(&r, WindowEvent::PointerReleased { position, button });
+    }
+    r.until("the click shows it", |r| r.shown().as_deref() == Some("oneplus"));
+    r.tick(600);
+    settle(&r);
+    assert_eq!(denoise(&r), 0, "the click landed on the other camera");
+    show(&r, "pixel");
+    let clicked = denoise(&r);
+    assert!((45..75).contains(&clicked), "its own camera got {clicked}");
+    // A shortcut shows the other camera while the handle is held
+    let position = along(&r, clicked as f32 / 100.0);
+    pointer(&r, WindowEvent::PointerMoved { position });
+    pointer(&r, WindowEvent::PointerPressed { position, button });
+    show(&r, "oneplus");
+    let position = along(&r, 0.9);
+    pointer(&r, WindowEvent::PointerMoved { position });
+    pointer(&r, WindowEvent::PointerReleased { position, button });
+    settle(&r);
+    assert_eq!(denoise(&r), 0, "the drag went on on the other camera");
+}
+
 /// Answers the newest file dialog of a plugin, as its thread does.
 fn answer(r: &Rig, plugin: &str, path: &str) {
     let mut state = r.w.state.borrow_mut();

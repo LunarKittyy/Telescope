@@ -136,6 +136,8 @@ export component Dial inherits Rectangle {
     property <int> camera: Answers.camera;
     property <int> typed-for;
     changed camera => {
+        dragging = false;
+        touched = false;
         if (is-typing) {
             is-typing = false;
             KeyFocus.given-back += 1;
