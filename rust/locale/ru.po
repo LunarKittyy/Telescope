@@ -3174,6 +3174,9 @@ msgstr "Горячая клавиша продолжит работать, да�
 msgid "Keep this copy where it is"
 msgstr "Оставить эту копию на месте"
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr "Модуль ядра"
 
@@ -3449,6 +3452,10 @@ msgstr "Живой стекинг"
 
 msgid "Load"
 msgstr "Загрузить"
+
+msgctxt "how busy"
+msgid "Load"
+msgstr ""
 
 msgid "Load LUT"
 msgstr "Загрузить LUT"
@@ -4875,6 +4882,9 @@ msgstr "Предпросмотр картинки"
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "Картинки (*.png *.jpg *.jpeg *.webp *.bmp)"
+
+msgid "Pictures start to come late at 100%."
+msgstr ""
 
 msgid "Pill"
 msgstr "Плашка"
@@ -7716,6 +7726,9 @@ msgstr "Цвет выделения резких областей картинк
 msgid "The computer is low on memory."
 msgstr "На компьютере мало памяти."
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr "Компьютер работает от батареи."
 
@@ -7724,6 +7737,9 @@ msgstr "Компьютер экономит энергию"
 
 msgid "The computer is too slow for the effects in use."
 msgstr "Компьютер слишком медленный для используемых эффектов."
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -7807,6 +7823,9 @@ msgstr "Видеокарта"
 
 msgid "The graphics card is busy"
 msgstr "Видеокарта занята"
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The graphics card was too slow"
 msgstr "Видеокарта работала слишком медленно"
@@ -8141,6 +8160,9 @@ msgstr "Процессор"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "Процессор какое-то время декодирует, потому что видеокарта работала слишком медленно. После этого видеокарта снова получит задачу."
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "Разрешение и частота кадров уже на минимуме."
@@ -10832,6 +10854,10 @@ msgstr "{on} из {total} вкл."
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} меняет масштаб и положение"
+
+#, python-brace-format
+msgid "{part}, load"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."

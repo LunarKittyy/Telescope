@@ -17,3 +17,7 @@ impl Reader {
 pub(super) fn power_saver() -> Option<bool> {
     None
 }
+
+pub(super) fn memory_mb() -> Option<(u64, Option<u64>)> {
+    None
+}

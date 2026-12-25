@@ -62,6 +62,11 @@ While you're on air an **On air** button shows next to the settings button{{ <bu
 Frame rate
 : Frames per second and throughput are in the bar at the bottom. A stream that's falling behind gets a note that suggests what to try.
 
+{% <upcoming version="5.5.0"> %}
+Load
+: A percentage in the bar at the bottom for all your cameras together. It's how full the fullest part is: the connection, the graphics card, the processor or memory. Point at it to see each one. Above 100% some pictures come late or not at all. At 125% a fifth of them are missing. To hide it, right-click it and pick **Unpin**. The **Stats** card has a star that brings it back.
+{% </upcoming> %}
+
 Dropped connection
 : It reconnects over any connection it has, such as Wi-Fi once the cable is out. After 10 seconds apps get a waiting screen instead of a frozen frame, and after 30 a banner reports that the phone can't be reached.
 

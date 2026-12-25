@@ -3162,6 +3162,9 @@ msgstr "다른 앱이 앞에 있을 때도 단축키 작동 유지"
 msgid "Keep this copy where it is"
 msgstr "현재 위치에 그대로 유지"
 
+msgid "Keeping up"
+msgstr ""
+
 msgid "Kernel module"
 msgstr "커널 모듈"
 
@@ -3437,6 +3440,10 @@ msgstr "라이브 스택"
 
 msgid "Load"
 msgstr "로드"
+
+msgctxt "how busy"
+msgid "Load"
+msgstr ""
 
 msgid "Load LUT"
 msgstr "LUT 불러오기"
@@ -4857,6 +4864,9 @@ msgstr "화면 미리보기"
 
 msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "사진 (*.png *.jpg *.jpeg *.webp *.bmp)"
+
+msgid "Pictures start to come late at 100%."
+msgstr ""
 
 msgid "Pill"
 msgstr "알약"
@@ -7682,6 +7692,9 @@ msgstr "화면에서 선명한 부분을 표시하는 색상"
 msgid "The computer is low on memory."
 msgstr "컴퓨터의 메모리가 부족해요."
 
+msgid "The computer is out of memory. Closing other programs helps."
+msgstr ""
+
 msgid "The computer is running on battery."
 msgstr "컴퓨터가 배터리로 작동하고 있어요."
 
@@ -7690,6 +7703,9 @@ msgstr "컴퓨터가 전원을 아끼는 중이에요"
 
 msgid "The computer is too slow for the effects in use."
 msgstr "사용 중인 효과에 비해 컴퓨터가 너무 느려요."
+
+msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
+msgstr ""
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -7773,6 +7789,9 @@ msgstr "그래픽 카드"
 
 msgid "The graphics card is busy"
 msgstr "그래픽 카드가 바빠요"
+
+msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The graphics card was too slow"
 msgstr "그래픽 카드가 너무 느렸어요"
@@ -8105,6 +8124,9 @@ msgstr "프로세서"
 
 msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
 msgstr "그래픽 카드가 너무 느려서 한동안 프로세서가 디코딩해요. 그 뒤에는 카드가 다시 맡아요."
+
+msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
+msgstr ""
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "해상도와 FPS가 이미 가장 낮아요."
@@ -10782,6 +10804,10 @@ msgstr "{total}개 중 {on}개 켬"
 #, python-brace-format
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner}이(가) 줌 및 팬을 조절하고 있어요"
+
+#, python-brace-format
+msgid "{part}, load"
+msgstr ""
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."
