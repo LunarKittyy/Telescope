@@ -1,4 +1,4 @@
-i-slint-core 1.18.1 from crates.io with six additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
+i-slint-core 1.18.1 from crates.io with nine additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
 
 Why: the interpreter's geometry cache (vendor/slint-interpreter/PATCH.txt) uses a PropertyTracker per item. evaluate_as_dependency_root clears the tracker's dirty flag after running the
 closure, so a property the closure itself invalidates after reading it (an item whose width makes a ComponentContainer create its component, which sets a property height read earlier) is
@@ -44,3 +44,11 @@ does the same: f6_goes_from_card_to_card_and_the_menu_key_opens_a_controls_menu 
 
 Seventh addition, in items/flickable.rs (search for "Telescope patch"): a Flickable at its end remembers a turn of the wheel only when it moved. It noted every turn, so the pause after which what is around it
 gets the wheel never came, and with the pointer over a long list in the Sources tab the page couldn't be scrolled. Drop it when upstream does the same: the many-found scene in app/tests/scenes_by_keyboard.rs says so.
+
+Eighth addition, in item_tree.rs (search for "Telescope patch"): ItemRc::absolute_clip_rect_and_geometry, which is_visible asks, goes up the tree without counting a reference to the item tree up and down for
+every ancestor. The arithmetic and its order are the same, so nothing is visible that wasn't.
+Why: Tab asks it for the control it goes to and every search of our tests for each element of the window, which was a third of the slowest ones. Drop it when upstream remembers where an item is.
+
+Ninth addition, in graphics/image/svg.rs (search for "Telescope patch"): a parsed SVG keeps its drawing from the second time the same size is asked for, up to three sizes of at most 128 x 128 pixels.
+Why: the software renderer, which computers without a usable graphics card get, asks for every icon again in every frame. The other renderers ask once and keep a texture, so nothing is kept for them.
+Drop it when the software renderer keeps drawn images itself.
