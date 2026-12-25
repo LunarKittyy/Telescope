@@ -1,4 +1,4 @@
-wgpu-hal 30.0.1 from crates.io with five changes (search for "Telescope patch").
+wgpu-hal 30.0.1 from crates.io with six changes (search for "Telescope patch").
 
 First change, in src/vulkan/descriptor.rs: a descriptor pool that would have no pool sizes gets one small sampler entry.
 
@@ -25,5 +25,9 @@ Why: the driver for older Intel chips (hasvk) offers cached or coherent memory a
 Fifth change, in src/vulkan/command.rs: begin_render_pass sets the stencil reference to 0 when the pass has a stencil buffer.
 
 Why: every pipeline is made with a dynamic stencil reference, and wgpu-core only sets it for one that compares with it or writes it. femtovg counts a shape with holes into the stencil buffer without either, which Vulkan's validation reports in debug builds (VUID-vkCmdDraw-None-07839). The picture is the same. crates/media/tests/window_card.rs shows it.
+
+Sixth change, in build.rs: emit cargo::rerun-if-changed=build.rs.
+
+Why: without it, Cargo treats the whole crate as a build script input and re-runs build.rs on every new commit in a cached build, rebuilding wgpu, Slint and every workspace crate that depends on them.
 
 Drop the folder and the [patch] in Cargo.toml once none of the changes is needed.
