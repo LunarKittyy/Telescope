@@ -1145,8 +1145,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "Выбери, что включает табличку."
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "Выбери колонку и порядок для каждой карточки."
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "Хромакей"
@@ -3251,8 +3251,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "Левая колонка"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "Наклон влево"
@@ -4909,8 +4909,8 @@ msgstr "Плашка"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "Заблокируй эту трансляцию, чтобы её нельзя было двигать или менять, пока не разблокируешь."
 
-msgid "Pin to the bottom bar"
-msgstr "Закрепить на нижней панели"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5404,8 +5404,8 @@ msgstr "Повторено"
 msgid "Replace"
 msgstr "Заменить"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Заменить зеленый или синий фон позади тебя цветом или картинкой."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Заменить пресет"
@@ -5529,8 +5529,8 @@ msgstr "Повторить"
 msgid "Revert"
 msgstr "Вернуть"
 
-msgid "Right rail"
-msgstr "Правая колонка"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "Наклон вправо"
@@ -7619,9 +7619,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Уровень заряда, который считается низким — в том числе при зарядке, если процент продолжает падать."
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Уровень яркости, который не меняется при регулировке контраста."
 
@@ -8223,6 +8220,9 @@ msgstr "Звуковой сервер не ответил (сбой pactl list).
 msgid "The source stays in your sources."
 msgstr ""
 
+msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
+
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "Трансляция с {name} неожиданно остановилась"
@@ -8527,6 +8527,9 @@ msgstr "Это пакет Vision, а не плагин. Он проверяет�
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Этот файл не является LUT-таблицей .cube, так как в нем не указан размер."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Для этого объектива и режима нет дополнительного шумоподавления или повышения резкости"
@@ -8963,8 +8966,8 @@ msgstr "Распаковка…"
 msgid "Unpin"
 msgstr "Открепить"
 
-msgid "Unpin from the bottom bar"
-msgstr "Открепить от нижней панели"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "Обновить"
@@ -9378,7 +9381,7 @@ msgstr "Когда начинать трансляцию автоматичес�
 msgid "When to stop streaming automatically"
 msgstr "Когда останавливать трансляцию автоматически"
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9562,8 +9565,8 @@ msgstr "Без плагина «Фото» не будет карточки «Ф
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "Без плагина «Фотоловушка» нет карточки «Фотоловушка», и движение никто не отслеживает."
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "Без плагина «Пресеты» кнопки «Пресеты» не будет в заголовке (сохраненные пресеты не удаляются)."
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "Без плагина «Предпросмотр» в окне не показывается картинка, но приложения, использующие виртуальную камеру, по-прежнему получают ее."
@@ -9868,10 +9871,6 @@ msgstr "синий"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "автозагрузка запуск перезагрузка автозапуск постоянно при старте modprobe v4l2loopback драйвер boot startup reboot persist permanent every start driver survive restart"
-
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgid "brightness"
 msgstr "яркость"
@@ -10337,6 +10336,10 @@ msgstr "весенне-зеленый"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "стабильный стабильная nightly бета релиз канал ветка сборки тестирование stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "status bar bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -11332,6 +11335,9 @@ msgstr "∞"
 #~ msgid "Choose image…"
 #~ msgstr "Выбрать изображение…"
 
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "Выбери колонку и порядок для каждой карточки."
+
 #~ msgid "Choose…"
 #~ msgstr "Выбрать…"
 
@@ -11917,6 +11923,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Слева от линии предпросмотр показывает картинку без цветокоррекции (приложения всегда получают ее с коррекцией)"
 
+#~ msgid "Left rail"
+#~ msgstr "Левая колонка"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera убрана из списка устройств."
 
@@ -12406,6 +12415,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "Картинка…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "Закрепить на нижней панели"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Повторяет движение каждого кадра столько дополнительных раз"
 
@@ -12536,6 +12548,9 @@ msgstr "∞"
 #~ msgid "Rename…"
 #~ msgstr "Переименовать…"
 
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Заменить зеленый или синий фон позади тебя цветом или картинкой."
+
 #~ msgid "Replace layout"
 #~ msgstr "Заменить макет"
 
@@ -12550,6 +12565,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "Перезагрузи компьютер после установки VB-Cable, затем выключи и снова включи это."
+
+#~ msgid "Right rail"
+#~ msgstr "Правая колонка"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Нажми правой кнопкой на большинство элементов управления, чтобы добавить горячую клавишу."
@@ -13374,6 +13392,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "Только USB"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "Открепить от нижней панели"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Распакованная копия"
 
@@ -13638,6 +13659,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Без него добавленные им возможности Telescope пропадут. Настройки сохранятся до следующего включения."
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "Без плагина «Пресеты» кнопки «Пресеты» не будет в заголовке (сохраненные пресеты не удаляются)."
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "Без плагина «Несколько камер в одной картинке» не будет карточки «Одна картинка», и каждая трансляция идет только на свою камеру."

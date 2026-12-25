@@ -1,4 +1,4 @@
-// What the footer says about a running stream: a size on its way, frames arriving slowly, and whose fault that is.
+// What the status bar says about a running stream: a size on its way, frames arriving slowly, and whose fault that is.
 use crate::rig;
 
 use rig::{FakeSource, Listener, Rig};

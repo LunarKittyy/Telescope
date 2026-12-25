@@ -713,7 +713,7 @@ pub trait HostShell {
     fn plugin_off(&self, _name: &str) -> Option<String> {
         None
     }
-    /// Says why something the person asked for with a key didn't happen: in the window's status line, or as a notification
+    /// Says why something the person asked for with a key didn't happen: in the status bar, or as a notification
     /// while no window of Telescope's is in front. Never over another program's full screen.
     fn tell(&mut self, _text: &str) {}
     /// The key held for another plugin's action came back up (Plugin::release_action).
@@ -774,11 +774,11 @@ pub trait HostUi {
     fn sends_streams(&mut self, _sources: &[String]) {}
     /// Opens the Cameras window on this plugin's picture editor.
     fn open_picture(&mut self) {}
-    /// The readouts this plugin can put in the bottom bar, as they read now; each call replaces the last. A pinned one shows its value
+    /// The readouts this plugin can put in the status bar, as they read now; each call replaces the last. A pinned one shows its value
     /// and one with an empty value takes no room. Offer nothing (or switch the plugin off) and its pins vanish quietly, to come back
     /// with the plugin. The ids are kept in the settings, so they stay the same from run to run.
     fn offer_bar_stats(&mut self, _stats: &[crate::bar::BarStat]) {}
-    /// The ids pinned to the bottom bar now, left side first, each side in the order it is drawn.
+    /// The ids pinned to the status bar now, left side first, each side in the order it is drawn.
     fn bar_pins(&self) -> Vec<String> {
         Vec::new()
     }

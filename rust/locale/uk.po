@@ -1145,8 +1145,8 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr "Виберіть, що вмикає табличку."
 
-msgid "Choose which rail each card goes on and in what order."
-msgstr "Виберіть, на якій панелі розміщувати кожну картку та в якому порядку."
+msgid "Choose which column each card goes on and in what order."
+msgstr ""
 
 msgid "Chroma key"
 msgstr "Хромакей"
@@ -3251,8 +3251,8 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
-msgstr "Ліва панель"
+msgid "Left column"
+msgstr ""
 
 msgid "Left tilt"
 msgstr "Нахил ліворуч"
@@ -4909,8 +4909,8 @@ msgstr "Капсула"
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr "Зафіксуйте цю трансляцію, щоб її не можна було переміщувати чи змінювати, доки не розблокуєте."
 
-msgid "Pin to the bottom bar"
-msgstr "Закріпити на нижній панелі"
+msgid "Pin to the status bar"
+msgstr ""
 
 msgid "Pink"
 msgstr ""
@@ -5404,8 +5404,8 @@ msgstr "Повторено"
 msgid "Replace"
 msgstr "Замінити"
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
-msgstr "Замінити зелений або синій фон позаду вас кольором чи картинкою."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
+msgstr ""
 
 msgid "Replace preset"
 msgstr "Замінити пресет"
@@ -5529,8 +5529,8 @@ msgstr "Спробувати знову"
 msgid "Revert"
 msgstr "Повернути"
 
-msgid "Right rail"
-msgstr "Права панель"
+msgid "Right column"
+msgstr ""
 
 msgid "Right tilt"
 msgstr "Нахил праворуч"
@@ -7619,9 +7619,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Рівень заряду батареї, що вважається низьким, зокрема під час заряджання, якщо заряд продовжує падати."
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr "Рівень яскравості, який контраст залишає незмінним."
 
@@ -8223,6 +8220,9 @@ msgstr "Звуковий сервер не відповів (помилка pact
 msgid "The source stays in your sources."
 msgstr ""
 
+msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
+
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr "Трансляція з {name} неочікувано зупинилася"
@@ -8527,6 +8527,9 @@ msgstr "Це пакет Vision, а не плагін. Він перевіряє�
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Це не файл LUT .cube, оскільки в ньому не вказано розмір."
+
+msgid "This isn't available on macOS yet."
+msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Для цього об'єктива й режиму немає додаткового шумозаглушення чи різкості"
@@ -8963,8 +8966,8 @@ msgstr "Розпакування…"
 msgid "Unpin"
 msgstr "Відкріпити"
 
-msgid "Unpin from the bottom bar"
-msgstr "Відкріпити з нижньої панелі"
+msgid "Unpin from the status bar"
+msgstr ""
 
 msgid "Update"
 msgstr "Оновити"
@@ -9378,7 +9381,7 @@ msgstr "Коли починати трансляцію автоматично"
 msgid "When to stop streaming automatically"
 msgstr "Коли зупиняти трансляцію автоматично"
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9562,8 +9565,8 @@ msgstr "Без плагіна «Фотографії» немає картки �
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr "Без плагіна «Фотопастка» немає картки «Фотопастка», і рух ніхто не відстежує."
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
-msgstr "Без плагіна «Пресети» кнопка «Пресети» у верхній панелі відсутня (ваші збережені пресети не видаляються)."
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
+msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
 msgstr "Без плагіна «Попередній перегляд» у вікні не відображається картинка, але програми, які використовують віртуальну камеру, все одно отримують її."
@@ -9868,10 +9871,6 @@ msgstr "синього"
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
 msgstr "автозапуск запуск перезавантаження збереження постійно щоразу драйвер пережити перезапуск boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
-
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
-msgstr ""
 
 msgid "brightness"
 msgstr "яскравість"
@@ -10337,6 +10336,10 @@ msgstr "весняно-зеленого"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "стабільний стабільна nightly бета реліз гілка канал збірки тестування stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "status bar bottom bar footer list effects running switched on hide show"
+msgstr ""
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
@@ -11332,6 +11335,9 @@ msgstr "∞"
 #~ msgid "Choose image…"
 #~ msgstr "Вибрати зображення…"
 
+#~ msgid "Choose which rail each card goes on and in what order."
+#~ msgstr "Виберіть, на якій панелі розміщувати кожну картку та в якому порядку."
+
 #~ msgid "Choose…"
 #~ msgstr "Вибрати…"
 
@@ -11917,6 +11923,9 @@ msgstr "∞"
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Ліворуч від лінії попередній перегляд показує зображення без корекції (програми завжди отримують його скоригованим)"
 
+#~ msgid "Left rail"
+#~ msgstr "Ліва панель"
+
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera прибрано зі списку пристроїв."
 
@@ -12406,6 +12415,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "Картинка…"
 
+#~ msgid "Pin to the bottom bar"
+#~ msgstr "Закріпити на нижній панелі"
+
 #~ msgid "Plays each frame's motion this many extra times"
 #~ msgstr "Повторює рух кожного кадру стільки додаткових разів"
 
@@ -12536,6 +12548,9 @@ msgstr "∞"
 #~ msgid "Rename…"
 #~ msgstr "Перейменувати…"
 
+#~ msgid "Replace a green or blue screen behind you with a colour or a picture."
+#~ msgstr "Замінити зелений або синій фон позаду вас кольором чи картинкою."
+
 #~ msgid "Replace layout"
 #~ msgstr "Замінити макет"
 
@@ -12550,6 +12565,9 @@ msgstr "∞"
 
 #~ msgid "Restart the computer once VB-Cable's setup has finished, then switch this off and on."
 #~ msgstr "Перезавантажте комп'ютер після завершення встановлення VB-Cable, а потім вимкніть і знову увімкніть це."
+
+#~ msgid "Right rail"
+#~ msgstr "Права панель"
 
 #~ msgid "Right-click most controls to add one for it."
 #~ msgstr "Клацніть правою кнопкою на більшості елементів керування, щоб додати для них комбінацію клавіш."
@@ -13374,6 +13392,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "Лише USB"
 
+#~ msgid "Unpin from the bottom bar"
+#~ msgstr "Відкріпити з нижньої панелі"
+
 #~ msgid "Unzipped copy"
 #~ msgstr "Розархівована копія"
 
@@ -13638,6 +13659,9 @@ msgstr "∞"
 
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Без нього все, що він додав до Telescope, зникне. Його налаштування залишаться збереженими на випадок, якщо ви знову його ввімкнете."
+
+#~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+#~ msgstr "Без плагіна «Пресети» кнопка «Пресети» у верхній панелі відсутня (ваші збережені пресети не видаляються)."
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "Без плагіна «Кілька камер в одній картинці» немає картки «Одна картинка», і кожна трансляція йде лише на власну камеру."

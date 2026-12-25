@@ -691,8 +691,8 @@ fn running_out_of_file_handles_doesnt_spin_the_accept_loop() {
 fn a_server_started_right_after_it_stopped_gets_its_port_back() {
     let mut running = start(0);
     let port = running.server.port();
-    // About 1 restart in 200 lands on another port
-    let moved = (0..10_000).find(|_| {
+    // Without the fix about 1 restart in 200 lands on another port, and 2,000 miss that once in 20,000 runs
+    let moved = (0..2_000).find(|_| {
         running.server.stop();
         running = start(port);
         running.server.stats().fell_back

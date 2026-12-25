@@ -1135,7 +1135,7 @@ msgstr ""
 msgid "Choose what turns the sign on."
 msgstr ""
 
-msgid "Choose which rail each card goes on and in what order."
+msgid "Choose which column each card goes on and in what order."
 msgstr ""
 
 msgid "Chroma key"
@@ -3236,7 +3236,7 @@ msgstr ""
 msgid "Left as it is"
 msgstr ""
 
-msgid "Left rail"
+msgid "Left column"
 msgstr ""
 
 msgid "Left tilt"
@@ -4891,7 +4891,7 @@ msgstr ""
 msgid "Pin this stream so it can't be moved or changed until it is unlocked."
 msgstr ""
 
-msgid "Pin to the bottom bar"
+msgid "Pin to the status bar"
 msgstr ""
 
 msgid "Pink"
@@ -5386,7 +5386,7 @@ msgstr ""
 msgid "Replace"
 msgstr ""
 
-msgid "Replace a green or blue screen behind you with a colour or a picture."
+msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
 msgstr ""
 
 msgid "Replace preset"
@@ -5510,7 +5510,7 @@ msgstr ""
 msgid "Revert"
 msgstr ""
 
-msgid "Right rail"
+msgid "Right column"
 msgstr ""
 
 msgid "Right tilt"
@@ -7580,9 +7580,6 @@ msgstr ""
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr ""
 
-msgid "The bottom bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
-msgstr ""
-
 msgid "The brightness level that contrast leaves unchanged."
 msgstr ""
 
@@ -8164,6 +8161,9 @@ msgstr ""
 msgid "The source stays in your sources."
 msgstr ""
 
+msgid "The status bar lists every effect that's on. Click one to go to its card. When this is off, the stats you pinned get the room."
+msgstr ""
+
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
 msgstr ""
@@ -8467,6 +8467,9 @@ msgid "This is the vision pack, not a plugin. It's being checked and installed i
 msgstr ""
 
 msgid "This isn't a .cube LUT because the size is missing."
+msgstr ""
+
+msgid "This isn't available on macOS yet."
 msgstr ""
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
@@ -8904,7 +8907,7 @@ msgstr ""
 msgid "Unpin"
 msgstr ""
 
-msgid "Unpin from the bottom bar"
+msgid "Unpin from the status bar"
 msgstr ""
 
 msgid "Update"
@@ -9319,7 +9322,7 @@ msgstr ""
 msgid "When to stop streaming automatically"
 msgstr ""
 
-msgid "Where the cards sit in the window and whether the bottom bar shows which ones are active."
+msgid "Where the cards sit in the window and whether the status bar shows which ones are active."
 msgstr ""
 
 msgid "Where the photos go. Click to open the folder."
@@ -9503,7 +9506,7 @@ msgstr ""
 msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
 msgstr ""
 
-msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
+msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
 msgstr ""
 
 msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
@@ -9807,10 +9810,6 @@ msgstr ""
 
 msgctxt "search"
 msgid "boot startup reboot persist permanent every start modprobe v4l2loopback driver survive restart"
-msgstr ""
-
-msgctxt "search"
-msgid "bottom bar footer list effects running switched on hide show"
 msgstr ""
 
 msgid "brightness"
@@ -10276,6 +10275,10 @@ msgstr ""
 
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
+msgstr ""
+
+msgctxt "search"
+msgid "status bar bottom bar footer list effects running switched on hide show"
 msgstr ""
 
 msgctxt "search"

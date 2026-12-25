@@ -156,6 +156,11 @@ pub struct VisionPack {
     pub failed_for: String,
 }
 
+/// Why there's nothing to download here: the pack isn't made for macOS, whatever the processor.
+fn no_pack(macos: bool) -> String {
+    if macos { tr("This isn't available on macOS yet.") } else { tr("This doesn't work on this computer's processor.") }
+}
+
 /// The status row on a card that uses vision (VisionStatus._show and its progress): (text, whether Download shows). Hidden
 /// while the text is empty. active: the card is switched to something that needs vision; problem: the card's own reason,
 /// shown first; optional: it works without vision too, only better with it.
@@ -173,7 +178,7 @@ pub fn status_text(active: bool, problem: &str, optional: bool, state: &str, pac
         };
         (text, false)
     } else if state == MISSING && !pack.available {
-        (if optional { String::new() } else { tr("This doesn't work on this computer's processor.") }, false)
+        (if optional { String::new() } else { no_pack(cfg!(target_os = "macos")) }, false)
     } else if state == MISSING && optional {
         (tr("Cleaner edges with a one-time download (about {mb} MB).").field("mb", &mb), true)
     } else if state == MISSING {
@@ -344,7 +349,8 @@ mod tests {
         assert_eq!(status_text(true, "", false, LOADING, &pack).0, "Getting ready…");
         assert_eq!(status_text(true, "", false, READY, &pack).0, "");
         let none = VisionPack { available: false, ..pack.clone() };
-        assert_eq!(status_text(true, "", false, MISSING, &none), ("This doesn't work on this computer's processor.".into(), false));
+        assert_eq!(status_text(true, "", false, MISSING, &none), (no_pack(cfg!(target_os = "macos")), false));
+        assert_eq!((no_pack(false).as_str(), no_pack(true).as_str()), ("This doesn't work on this computer's processor.", "This isn't available on macOS yet."));
         assert_eq!(status_text(true, "", true, MISSING, &none), (String::new(), false));
         let going = VisionPack { downloading: true, done: 50, size: 100, ..pack };
         assert_eq!(status_text(true, "", false, MISSING, &going).0, "Downloading… 50%");

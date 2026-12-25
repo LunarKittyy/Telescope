@@ -166,7 +166,7 @@ With the MCP server, an AI app can look at Telescope and change its settings. De
 
 1. Switch on **MCP server** under **Extras** and click **Restart now**.
 2. Add Telescope to the AI app's MCP settings, as shown in [MCP server](@/reference/mcp.md).
-3. Describe what you want. The right half of the **MCP**{{ <button_icon name="plug" /> }} button at the top undoes the AI's changes.
+3. Describe what you want. The right half of the **MCP**{{ <button_icon name="plug" /> }} button in the header bar undoes the AI's changes.
 
 {% <upcoming version="5.5.0"> %}
 The **MCP** button and its tab show a robot{{ <button_icon name="robot" /> }} instead of the plug.
