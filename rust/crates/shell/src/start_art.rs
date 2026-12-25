@@ -1,6 +1,6 @@
 //! What a window's stage draws before a stream's picture and while it opens onto it (telescope_core::start, ui-kit's widgets/start.slint).
 
-use slint::VecModel;
+use slint::{ComponentHandle, VecModel};
 use slint_interpreter::{ComponentInstance, Struct, Value};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;

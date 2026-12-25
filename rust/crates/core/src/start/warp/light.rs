@@ -91,38 +91,34 @@ impl Light {
         });
     }
 
-    /// How brightly every ray glows: a line for each star, spread to its sides until they meet.
+    /// How brightly every ray glows, a row for each depth: a line for each star, spread to its sides until they meet.
     fn spread(&mut self, stars: &[Star], corner: f32, wide: f32) {
         self.glow.fill(0.0);
         let deep = -INNER.ln();
-        let depth = |r: f32| ((r / (corner * INNER)).max(1.0).ln() / deep * (DEPTHS - 1) as f32).min((DEPTHS - 1) as f32);
         for star in stars {
             let ray = (star.angle.rem_euclid(TAU) / TAU * ANGLES as f32) as usize % ANGLES;
             // The ray goes on past the star to the rim, and comes up softly behind it
-            let from = depth(star.tail * 0.45) as usize;
+            let from = (star.tail * 0.45 / (corner * INNER)).max(1.0).ln() / deep * (DEPTHS - 1) as f32;
             let bright = 0.35 + 0.9 * star.shine;
-            self.glow[ray * DEPTHS + from..(ray + 1) * DEPTHS].iter_mut().zip(1..).for_each(|(g, n)| *g += bright * (n as f32 / 42.0).min(1.0));
-        }
-        // Three running sums across the rays are close to a round falloff
-        let mut line = vec![[0f32; DEPTHS]; ANGLES];
-        for pass in 0..3 {
-            let reach = ((wide * [1.0, 0.62, 0.38][pass]) as usize).max(1);
-            let mut sum = [0f32; DEPTHS];
-            for a in 0..2 * reach + 1 {
-                add(&mut sum, &self.glow[(a + ANGLES - reach) % ANGLES * DEPTHS..], 1.0);
+            for (n, d) in ((from as usize).min(DEPTHS - 1)..DEPTHS).enumerate() {
+                self.glow[d * ANGLES + ray] += bright * ((n + 1) as f32 / 42.0).min(1.0);
             }
-            let share = 1.0 / (2 * reach + 1) as f32;
-            for (a, out) in line.iter_mut().enumerate() {
-                for (o, s) in out.iter_mut().zip(&sum) {
-                    *o = s * share;
+        }
+        split(&mut self.glow, ANGLES, |_, rows| {
+            let mut line = [0f32; ANGLES];
+            for row in rows.chunks_exact_mut(ANGLES) {
+                // Three running sums across the rays are close to a round falloff
+                for share in [1.0, 0.62, 0.38] {
+                    let reach = ((wide * share) as usize).max(1);
+                    line.copy_from_slice(row);
+                    let mut sum: f32 = (0..=2 * reach).map(|a| line[(a + ANGLES - reach) % ANGLES]).sum();
+                    for (a, out) in row.iter_mut().enumerate() {
+                        *out = sum / (2 * reach + 1) as f32;
+                        sum += line[(a + reach + 1) % ANGLES] - line[(a + ANGLES - reach) % ANGLES];
+                    }
                 }
-                add(&mut sum, &self.glow[(a + reach + 1) % ANGLES * DEPTHS..], 1.0);
-                add(&mut sum, &self.glow[(a + ANGLES - reach) % ANGLES * DEPTHS..], -1.0);
             }
-            for (to, from) in self.glow.chunks_exact_mut(DEPTHS).zip(&line) {
-                to.copy_from_slice(from);
-            }
-        }
+        });
     }
 
     /// Lays what is seen at this moment of the opening into `sky` (what the look drew without the picture).
@@ -147,10 +143,8 @@ impl Light {
                 let share = [(1.0 - fa) * (1.0 - fd), (1.0 - fa) * fd, fa * (1.0 - fd), fa * fd];
                 let mut seen = [0f32; 4];
                 for (at, share) in at.into_iter().zip(share) {
-                    for c in 0..3 {
-                        seen[c] += colour[at][c] * share;
-                    }
-                    seen[3] += glow[at] * share;
+                    (0..3).for_each(|c| seen[c] += colour[at][c] * share);
+                    seen[3] += glow[at % DEPTHS * ANGLES + at / DEPTHS] * share;
                 }
                 let come = (1.0 - (-seen[3] * lit).exp() * (1.0 - there.min(1.0))).clamp(0.0, 1.0);
                 // The brightest rays carry the most light
@@ -182,8 +176,4 @@ impl Light {
             }
         });
     }
-}
-
-fn add(sum: &mut [f32; DEPTHS], ray: &[f32], by: f32) {
-    sum.iter_mut().zip(ray).for_each(|(s, r)| *s += r * by);
 }

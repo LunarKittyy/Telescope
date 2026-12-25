@@ -233,7 +233,7 @@ pub(crate) fn chance(i: u32, salt: u32) -> f32 {
 
 /// Runs `work` on the rows of `all`, a few threads at a time: (the first row, its rows).
 pub(crate) fn split<T: Send>(all: &mut [T], row: usize, work: impl Fn(usize, &mut [T]) + Sync) {
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(2)).clamp(1, 4);
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(2)).clamp(1, 6);
     let each = (all.len() / row).div_ceil(threads).max(1);
     std::thread::scope(|scope| {
         for (n, rows) in all.chunks_mut(each * row).enumerate() {
