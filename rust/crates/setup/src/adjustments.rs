@@ -190,7 +190,7 @@ fn switches() -> Controls {
             .keywords(n_ctx("search", "gpu graphics card busy game balance processor cpu move effects")),
         switch("dynamic", n_("Dynamic bitrate"), true).icon("gauge").tip(n_("Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."))
             .keywords(n_ctx("search", "dynamic bitrate frame rate fps connection wifi slow lower")),
-        switch("stream_size", n_("Smaller stream size"), true).icon("gauge").tip(n_("Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."))
+        switch("stream_size", n_("Smaller stream size"), true).icon("gauge").tip(n_("Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late, or while the network can't carry every camera. Your pick is used again once there is room."))
             .keywords(n_ctx("search", "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames")),
     ]).resets(n_("Switch every automatic adjustment back on."))
     .in_settings("video", 10, "streaming", tr_ctx("search", "automatic adjustments adjusting lag stutter choppy falling behind slow computer old pc frames late step down lighter effects power saving dynamic bitrate frame rate stream size resolution 4k"))
@@ -535,7 +535,7 @@ fn override_text(kind: Kind, o: Override) -> (&'static str, String, String) {
             Kind::Effects => tr("Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."),
             Kind::Heads => tr("Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."),
             Kind::Balance => tr("Stops Telescope moving effects to the processor when the graphics card is busy, until you switch it back on under Video in Settings."),
-            Kind::StreamSize | Kind::Lighter | Kind::ForMain => tr("Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."),
+            Kind::StreamSize | Kind::Lighter | Kind::ForMain => tr("Stops Telescope asking phones for a smaller picture or a lower frame rate, until you switch it back on under Video in Settings."),
             _ => tr("Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."),
         }),
     }

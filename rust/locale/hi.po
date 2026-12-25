@@ -3381,7 +3381,7 @@ msgstr ""
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "कम रेंज बारीक़ स्टेप्स देती है. ज़्यादा रेंज धीमे फ़ोन में मदद करती है."
 
-msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late, or while the network can't carry every camera. Your pick is used again once there is room."
 msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
@@ -3470,9 +3470,6 @@ msgstr "लाइट पेंटिंग"
 
 msgid "Lighter"
 msgstr "हल्का"
-
-msgid "Lighter cameras"
-msgstr ""
 
 msgid "Lighter effects"
 msgstr "हल्के इफ़ेक्ट"
@@ -6973,7 +6970,7 @@ msgstr "मेहनत बचाने के लिए चेहरे को 
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "डाइनैमिक का बिटरेट या फ़्रेम रेट कम करना रोकता है, जब तक आप सेटिंग्स में वीडियो के नीचे इसे दोबारा चालू न करें."
 
-msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgid "Stops Telescope asking phones for a smaller picture or a lower frame rate, until you switch it back on under Video in Settings."
 msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
@@ -11112,12 +11109,6 @@ msgid "{n} in all"
 msgstr "कुल {n}"
 
 #, python-brace-format
-msgid "{n} is smaller to keep the main one smooth"
-msgid_plural "{n} are smaller to keep the main one smooth"
-msgstr[0] ""
-msgstr[1] ""
-
-#, python-brace-format
 msgid "{n} min"
 msgstr "{n} मिनट"
 
@@ -11346,6 +11337,10 @@ msgstr "{problem}. मौजूदा वेट स्क्रीन का इ
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds} s"
+
+#, python-brace-format
+msgid "{sent}, to keep the main camera smooth"
+msgstr ""
 
 #, python-brace-format
 msgid "{sent}, too slow for more"

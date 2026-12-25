@@ -3375,7 +3375,7 @@ msgstr ""
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "範囲を狭くするとステップが細かくなります。範囲を広くすると音量が小さいスマートフォンで役立ちます。"
 
-msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late, or while the network can't carry every camera. Your pick is used again once there is room."
 msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
@@ -3464,9 +3464,6 @@ msgstr "ライトペインティング"
 
 msgid "Lighter"
 msgstr "明るめ"
-
-msgid "Lighter cameras"
-msgstr ""
 
 msgid "Lighter effects"
 msgstr "軽い効果"
@@ -6958,7 +6955,7 @@ msgstr "負荷を減らすため、自動フレーミングが顔を追うのを
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "ダイナミックによるビットレートやフレームレートの低下を止めます。設定の「映像」でオンに戻すまで続きます。"
 
-msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgid "Stops Telescope asking phones for a smaller picture or a lower frame rate, until you switch it back on under Video in Settings."
 msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
@@ -11090,11 +11087,6 @@ msgid "{n} in all"
 msgstr "計{n}"
 
 #, python-brace-format
-msgid "{n} is smaller to keep the main one smooth"
-msgid_plural "{n} are smaller to keep the main one smooth"
-msgstr[0] ""
-
-#, python-brace-format
 msgid "{n} min"
 msgstr "{n}分"
 
@@ -11317,6 +11309,10 @@ msgstr "{problem}。現在の待機画面が引き続き使用されます。"
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds}秒"
+
+#, python-brace-format
+msgid "{sent}, to keep the main camera smooth"
+msgstr ""
 
 #, python-brace-format
 msgid "{sent}, too slow for more"

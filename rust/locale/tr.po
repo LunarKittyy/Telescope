@@ -3381,7 +3381,7 @@ msgstr ""
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Daha az aralık daha hassas adımlar sağlar. Daha fazla aralık sessiz bir telefona yardımcı olur."
 
-msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
+msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late, or while the network can't carry every camera. Your pick is used again once there is room."
 msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
@@ -3470,9 +3470,6 @@ msgstr "Işıkla boyama"
 
 msgid "Lighter"
 msgstr "Daha açık"
-
-msgid "Lighter cameras"
-msgstr ""
 
 msgid "Lighter effects"
 msgstr "Daha hafif efektler"
@@ -6973,7 +6970,7 @@ msgstr "Çaba harcamamak için Otomatik kadrajlamanın yüzünü takip etmesini 
 msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
 msgstr "Dinamik'in bit hızını ya da kare hızını düşürmesini durdurur; Ayarlar'daki Video bölümünden tekrar açana kadar."
 
-msgid "Stops Telescope asking the phone for a smaller picture or a lower frame rate when frames run late, until you switch it back on under Video in Settings."
+msgid "Stops Telescope asking phones for a smaller picture or a lower frame rate, until you switch it back on under Video in Settings."
 msgstr ""
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
@@ -11112,12 +11109,6 @@ msgid "{n} in all"
 msgstr "toplam {n}"
 
 #, python-brace-format
-msgid "{n} is smaller to keep the main one smooth"
-msgid_plural "{n} are smaller to keep the main one smooth"
-msgstr[0] ""
-msgstr[1] ""
-
-#, python-brace-format
 msgid "{n} min"
 msgstr "{n} dk"
 
@@ -11346,6 +11337,10 @@ msgstr "{problem}. Geçerli bekleme ekranı kullanılmaya devam ediyor."
 #, python-brace-format
 msgid "{seconds} s"
 msgstr "{seconds} sn"
+
+#, python-brace-format
+msgid "{sent}, to keep the main camera smooth"
+msgstr ""
 
 #, python-brace-format
 msgid "{sent}, too slow for more"
