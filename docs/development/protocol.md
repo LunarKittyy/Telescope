@@ -154,6 +154,7 @@ JSON body `{"action": "<action>", ...params}`.
 | `low_light` | `value=1\|0` | Let auto exposure slow the camera down in the dark (to 10 fps where the phone has a range for it, else the nearest below), with high quality noise reduction |
 | `h265` | `value=1\|0` | Whether the desktop accepts H.265 on Light. See [H.265 on Light](#h265-on-light). Ends with the stream |
 | `clean_video` | `value=1\|0` | Cleaner video while the desktop stacks frames: the H.264 bitrate follows the link like Dynamic, up to the encoder's top (100 Mbps at most) where Dynamic usually stops at 2.5 times Auto. `0` goes back to the bitrate asked for, which `bitrate` sets meanwhile without taking effect. Ends with the stream. Only on a phone with an H.264 encoder |
+| `draw` | `id=<int>`, `steps=<text>` | Draw these effects into the picture before it's encoded (see [Effects drawn on the phone](#effects-drawn-on-the-phone)) |
 | `torch` | `value=1\|0` | Toggle flash/torch |
 | `jpeg_quality` | `value=<int 1-100>` | Set JPEG quality on the phone |
 | `bitrate` | `value=<int bits/s>` | Set Light's bitrate (clamped to 1-100 Mbps and to what the phone's encoder takes); `0` sizes it from resolution and fps (Auto). Over Wi-Fi Auto follows the link like Dynamic, but never above that size. `-1` is Dynamic (the phone follows the link, see below). `-2` is Auto's bitrate held there over Wi-Fi too. |
@@ -168,7 +169,7 @@ JSON body `{"action": "<action>", ...params}`.
 
 On Dynamic the phone measures its own H.264 sending. Every 250 ms it takes the shortest time a packet waited to go out (a queue that persists rather than a keyframe's burst) and how much the socket took. A queue that persists for half a second drops the bitrate to slightly under what got through. Otherwise it climbs, first to slightly under where the link filled up last time, then 5% at a time past it. It takes at most one step every 2 seconds. A wait that grows within 2 seconds of a step goes straight back to the rate before it, and the rate that failed stays out of reach for 10 seconds, longer each time (up to 30). It also limits the socket's send buffer to about 100 ms of video and skips ahead to the next keyframe when video has waited over a second, to make a full link show up as a queue right away instead of as lag. Over UDP the queue comes from the desktop's reports instead (see [`/v1/video.udp`](#get-v1videoudp)). `DynamicBitrate.kt` has the rules.
 
-A control body can be up to 64 KiB (for the notes); `/v1/session` and the rest still stop at 4 KiB.
+A control body can be up to 1 MiB (for `draw`); `/v1/session` and the rest still stop at 4 KiB.
 
 All responses: `{"ok": true}` or `{"ok": false, "error": "..."}`.
 
@@ -323,6 +324,29 @@ ss x 4        big-endian `switch` of the last `camera` control the camera has ca
 While a preset switches lenses, the computer holds the earlier framing on the old lens. Each frame's crop tag sets how much of that framing is left to crop on the computer. The hold ends at the first frame marked with the new lens's id and the `switch` number of the control that asked for it. A frame buffered from before that control has an older number. The hold gives up 3 seconds after the phone replies to the control, or 10 seconds after the first frame if no reply has come. It carries across a reconnect of the same stream.
 
 Only an id in the `cameras` list ends a hold, and none does before the list arrives. A stream that has shown any mark keeps a hold through frames without one. After a reconnect, a `switch` of 0 means the phone restarted its camera, and the lens id alone ends the hold. For an unmarked stream (MJPEG), only the first 10 frames are held. A preset applied later is framed at once.
+
+A fourth message has the number of the list of effects drawn into the frame (see [`draw`](#effects-drawn-on-the-phone)). It's left out of a frame that has none:
+
+```
+05            payload type 5, user_data_unregistered
+14            payload size, 20
+54 45 4C 45 53 43 4F 50 45 2D 44 52 45 57 31 31   "TELESCOPE-DREW11"
+nn x 4        big-endian `id` of the `draw` control whose list was drawn
+```
+
+## Effects drawn on the phone
+
+Slow computers can leave their effects to the phone, which draws them between the camera and the encoder. The desktop sends the `draw` control after 4 seconds in which it dropped over 10% of the frames, spent over 40% of the time between frames on effects, or had to leave an effect out. There is no setting for it. `TELESCOPE_PHONE_DRAWS=1` sends it right away on any computer, for testing.
+
+- The shaders are the desktop's own, translated from WGSL to GLSL ES 3.00. The phone app has a player for them and no code for any single effect.
+- `draw` has an `id` above 0 and `steps`: the list as JSON, compressed with zlib and written in base64. Empty `steps` end the drawing.
+- The list has the `width` and `height` of the upright picture, the turn to it from the camera's picture (`there`) and back (`back`) as six numbers each, and `steps`. A step has its `vertex` shader, `passes`, `pictures` (`width`, `height`, `id` and `rgba`, which is empty for one with the same `id` in the list sent before), `params` and `last` (true when it reads the last frame it drew). A pass has its `source` (empty for one that reads as black), `width`, `height`, `soft` (true when it needs half floats), `textures` by name (`input`, `last`, `passN` or `pictureN`) and `blocks` by name (`frame` or `params`). Lists over 4 MB unpacked, or with sizes or counts out of bounds, are refused.
+- Steps at the Effects and Colour stages can go to the phone, up to the first one that has to stay on the computer. Background, Privacy blur and covers hide things and stay on the computer. Background comes before the effects in the chain, which keeps the effects on the computer too while it's on.
+- While something looks for people or motion (a second person, a hand sign, the photo trap) or reads the clean picture (QR codes, Auto grade), the desktop ends the drawing. It doesn't let them see frames that were still drawn on.
+- A dragged slider sends at most about 200 KB a second. The changes in between are left out and the last one always goes out.
+- Each frame is marked with the list drawn into it. The desktop leaves out those steps for that frame and runs them for an unmarked one, which keeps an effect from missing or being drawn twice around a switch.
+- Drawing ends at thermal status 2 (moderate), below 20% battery without a charger, when a frame takes over 40% of the time between frames, or after a graphics error. A new list is first timed on empty pictures, out of sight. The desktop sends the list again after 3 seconds and then waits four times longer each time, up to 5 minutes. An end is sent every 3 seconds until the frames come unmarked.
+- The first list after a start reopens the phone's camera once. The first change to H.265 leaves the effects to the computer for a moment, until the phone has set them up again.
 
 ## H.265 on Light
 

@@ -23,6 +23,7 @@ pub mod sound;
 #[cfg(ffmpeg)]
 pub mod vp8;
 pub mod packets;
+mod phone_draw;
 pub mod picture;
 pub mod pipeline;
 pub mod plain_jpeg;

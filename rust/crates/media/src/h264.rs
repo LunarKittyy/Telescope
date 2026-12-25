@@ -1476,7 +1476,7 @@ fn decode(codec: &mut Codec, steps: Option<&Steps>, data: &[u8], strict: bool, c
                 newest = taken.map(|(mut frame, pts)| {
                     frame.capture_ns = pts.and_then(Stamp::from_pts).and_then(|s| clock?.to_desktop(s.clock, s.ns));
                     let tag = crops.take(pts);
-                    (frame.phone_share, frame.phone_lens) = (tag.crop, tag.lens);
+                    (frame.phone_share, frame.phone_lens, frame.phone_drew) = (tag.crop, tag.lens, tag.drew);
                     frame
                 })
             }

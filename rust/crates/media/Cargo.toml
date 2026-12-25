@@ -15,6 +15,10 @@ log.workspace = true
 serde_json.workspace = true
 bytemuck.workspace = true
 wgpu.workspace = true
+# The steps' shaders in the phone's language, and the packed list it gets them in
+naga = { workspace = true, features = ["glsl-out"] }
+base64.workspace = true
+flate2.workspace = true
 pollster.workspace = true
 libc.workspace = true
 # MJPEG and pictures for a copy without FFmpeg, on what the image crate already brings in

@@ -1380,6 +1380,8 @@ class CameraStreamService : Service() {
             ctrl.setBitrate(bps)
             server?.dynamicH264 = ctrl.dynamicOn
         }
+        override fun setPictureSteps(list: StepList?) = requireCtrl().setPictureSteps(list)
+
         override fun setCleanVideo(on: Boolean) {
             val ctrl = requireCtrl()
             ctrl.setCleanVideo(on)
