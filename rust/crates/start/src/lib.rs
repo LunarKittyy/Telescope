@@ -304,8 +304,8 @@ pub fn ease(t: f32) -> f32 {
 }
 
 /// The same number for the same place in the list every time, 0 to 1.
-pub(crate) fn chance(i: u32, salt: u32) -> f32 {
-    let mut x = i.wrapping_mul(0x9e37_79b9) ^ salt.wrapping_mul(0x85eb_ca6b);
+pub(crate) fn chance(i: u32, pick: u32) -> f32 {
+    let mut x = i.wrapping_mul(0x9e37_79b9) ^ pick.wrapping_mul(0x85eb_ca6b);
     x = (x ^ (x >> 15)).wrapping_mul(0x2c1b_3c6d);
     x = (x ^ (x >> 12)).wrapping_mul(0x297a_2d39);
     ((x ^ (x >> 15)) & 0xff_ffff) as f32 / 0x100_0000 as f32
