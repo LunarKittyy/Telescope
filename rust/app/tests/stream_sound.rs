@@ -14,7 +14,7 @@ use telescope_core::audio::SourceAudio;
 use telescope_core::media::{DecodeOptions, FrameReader, Media, NetworkStream};
 use telescope_core::testing::{free_port, FakeHost};
 use telescope_core::Plugin;
-use telescope_media::FfmpegMedia;
+use telescope_media::{FfmpegMedia, TestStreams};
 use telescope_streams::network::NetworkStreamPlugin;
 
 const SOURCE: &str = "network:stream";
@@ -274,6 +274,7 @@ fn opened(name: &str, stream: NetworkStream) -> (Box<dyn FrameReader>, Arc<dyn S
 
 /// Whether sound arrives within ten seconds of the picture.
 fn heard(name: &str, stream: NetworkStream) -> bool {
+    let _streams = TestStreams;
     let (mut reader, mics) = opened(name, stream);
     let began = Instant::now();
     while !mics.has(SOURCE) && began.elapsed() < Duration::from_secs(10) {
@@ -303,6 +304,7 @@ fn close(offsets: &[f64]) -> bool {
 /// What came of playing a stream for `seconds()`, or up to two minutes more until its sound is close, since a computer that was busy for a
 /// moment leaves it late for a few seconds: how much later than its flash each beep was heard, in ms, or None without sound.
 fn play(name: &str, stream: NetworkStream) -> Option<Vec<f64>> {
+    let _streams = TestStreams;
     let (mut reader, mics) = opened(name, stream);
     let beeps: Arc<Mutex<Vec<Instant>>> = Arc::default();
     let mut worker: Option<AudioWorker> = None;
@@ -476,6 +478,7 @@ fn ten_bit_h265_is_turned_down_by_name() {
         let port = free_port();
         let ten: Vec<&str> = H265.iter().map(|&arg| if arg == "yuv420p" { "yuv420p10le" } else { arg }).collect();
         let _sending = sent_as(&ten, port, &AAC, "mpegts", "srt://127.0.0.1:PORT");
+        let _streams = TestStreams;
         let mut plugin = NetworkStreamPlugin::new(Arc::new(FfmpegMedia), Some(NetworkStream::SrtListen { port }));
         let mut host = FakeHost::new();
         plugin.setup(&mut host);

@@ -10,7 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 use telescope_core::media::{ByteStream, Codec, Container, DecodeOptions, FeedEnd, FeedStopper, Media, NetworkError, NetworkNotes, NetworkStream, OpenStop, Pace, Packet, Piece, StreamBytes, VideoFeed, ACCESS_UNIT_DELIMITER};
 use telescope_core::testing::free_port;
-use telescope_media::FfmpegMedia;
+use telescope_media::{FfmpegMedia, TestStreams};
 
 const PICTURES: usize = 12;
 /// One picture at 30 a second.
@@ -491,9 +491,9 @@ fn an_rtsp_server_that_hangs_up_ends_the_feed() {
 }
 
 #[test]
-#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn srt_is_listened_for_and_stops_cleanly() {
     let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
     let port = free_port();
     let open = OpenStop::default();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, open.clone());
@@ -501,6 +501,23 @@ fn srt_is_listened_for_and_stops_cleanly() {
     let caller = keep_sending(encoder, 20, &[], vec!["-f".into(), "mpegts".into(), format!("srt://127.0.0.1:{port}?mode=caller")], done.clone());
     let feed = opened(&rx, 20);
     read_pictures_then_stop(feed);
+    done.store(true, Ordering::Release);
+    caller.join().unwrap();
+}
+
+#[test]
+fn a_test_waits_for_a_stream_whose_reader_was_dropped() {
+    let Some(encoder) = sender_ready("srt") else { return };
+    let port = free_port();
+    let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
+    let done = Arc::new(AtomicBool::new(false));
+    let caller = keep_sending(encoder, 20, &[], vec!["-f".into(), "mpegts".into(), format!("srt://127.0.0.1:{port}?mode=caller")], done.clone());
+    let decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
+    let mut reader = FfmpegMedia.frame_reader(opened(&rx, 20), decoder).unwrap();
+    reader.read().unwrap();
+    drop(reader);
+    drop(TestStreams);
+    UdpSocket::bind(("0.0.0.0", port)).expect("the stream let go of its port");
     done.store(true, Ordering::Release);
     caller.join().unwrap();
 }
@@ -583,6 +600,7 @@ fn a_sender_that_ends_ends_the_feed_and_a_stop_while_waiting_frees_the_port() {
 #[test]
 fn video_telescope_cant_read_is_refused_by_name() {
     let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
     let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
     let done = Arc::new(AtomicBool::new(false));
@@ -678,9 +696,9 @@ fn a_silent_rtmp_connection_does_not_keep_the_real_sender_out() {
 }
 
 #[test]
-#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn stray_srt_datagrams_do_not_keep_the_real_sender_out() {
     let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
     let port = free_port();
     let rx = open_in_thread(NetworkStream::SrtListen { port }, OpenStop::default());
     thread::sleep(Duration::from_millis(500));
@@ -698,6 +716,7 @@ fn stray_srt_datagrams_do_not_keep_the_real_sender_out() {
 #[test]
 fn a_picture_that_grows_past_the_limit_while_the_stream_runs_ends_it_and_says_why() {
     let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
     // 2 seconds at 320x240 and then pictures wider than the limit, one stream the sender copies as it is
     let mut data = encoded_clip(encoder, "320x240", 2, "mpegts", &[]);
     data.extend(encoded_clip(encoder, "4112x64", 2, "mpegts", &[]));
@@ -745,9 +764,9 @@ fn send_transport_stream(data: Vec<u8>, port: u16) -> thread::JoinHandle<()> {
 
 /// A sender that switches between H.264 and H.265 while it sends, in both directions: the feed ends within a moment and no picture is shown wrong.
 #[test]
-#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn a_stream_that_changes_its_codec_ends_to_be_opened_again() {
     let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
     if !has_x265() {
         return eprintln!("no H.265 encoder in this ffmpeg; skipped");
     }
@@ -864,10 +883,10 @@ fn a_port_another_program_holds_is_said_so() {
 
 /// One transport packet of one picture never arrives: every picture shown is still right, and the ones up to the next keyframe are left out.
 #[test]
-#[cfg_attr(windows, ignore = "libsrt in CI's FFmpeg hangs the process at exit, ours is patched")]
 fn a_lost_piece_holds_the_picture_until_the_next_keyframe() {
     use std::io::Write;
     let Some(encoder) = sender_ready("srt") else { return };
+    let _streams = TestStreams;
     // A keyframe every 15 pictures, and one packet of number 50 missing
     let units = clip(encoder, 100);
     let mut decoder = FfmpegMedia.decoder(Codec::H264, &DecodeOptions { hardware: false }).unwrap();
