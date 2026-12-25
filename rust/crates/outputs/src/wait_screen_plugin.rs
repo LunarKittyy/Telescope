@@ -219,6 +219,16 @@ struct CoverStep {
     /// Handed out while the shown stream's picture was to be covered, so the stream that has it is covered for as long as that's asked.
     shown: bool,
     black: Option<Frame>,
+    /// The size and format of the last frame that came by here while it was asked for.
+    last: Option<((u32, u32), PixelFormat)>,
+    /// What the frame on its way was promised when it began, which holds though nobody may ask for it any more.
+    promised: Option<Promised>,
+}
+
+/// The picture a frame is to be covered with: which one, and the one made for the last frame if there is one.
+struct Promised {
+    key: CoverKey,
+    cover: Option<Arc<Cover>>,
 }
 
 /// What is asked for now, which every stream's step reads live: one behind the panels keeps the step it was handed.
@@ -253,18 +263,55 @@ impl CoverStep {
     }
 }
 
+impl CoverStep {
+    /// Whether it's asked for on this stream now.
+    fn wanted(&self, source_id: Option<&str>) -> bool {
+        let asked = self.asked();
+        self.whole(&asked) || source_id.is_some_and(|id| asked.names(id))
+    }
+
+    /// Whether it's asked for in place of the shown stream's picture, where nothing else hides that while the wait screen is made.
+    fn whole(&self, asked: &Asked) -> bool {
+        self.shown && !asked.shown.is_empty()
+    }
+
+    /// A plain dark picture for this frame.
+    fn black(&mut self, frame: &Frame) -> Option<Frame> {
+        if let Some(black) = self.black.as_ref().filter(|b| (b.width, b.height, b.format) == (frame.width, frame.height, frame.format)) {
+            return Some(black.clone());
+        }
+        let zeros = Rgb { width: frame.width, height: frame.height, data: vec![0; frame.width as usize * frame.height as usize * 3] };
+        self.black = picture_in(&zeros, frame.format, false);
+        self.black.clone()
+    }
+}
+
 impl CpuStep for CoverStep {
     fn hides(&self) -> bool {
         true
     }
 
-    fn covers(&self) -> bool {
-        true
+    /// A stream asked for by name only counts once its wait screen is made, at the size its last frame had here.
+    fn covers(&mut self, source_id: &str) -> bool {
+        self.promised = None;
+        let (key, whole) = {
+            let asked = self.asked();
+            let (whole, named) = (self.whole(&asked), asked.names(source_id));
+            if !whole && !named {
+                return false;
+            }
+            // Nothing is made at no size, so a first frame finds no picture
+            let (size, format) = self.last.unwrap_or(((0, 0), PixelFormat::I420));
+            (asked.key(size, format), whole)
+        };
+        let cover = self.covers.find(&key);
+        let covers = whole || cover.is_some();
+        self.promised = covers.then_some(Promised { key, cover });
+        covers
     }
 
     fn idle(&self, source_id: Option<&str>, _cut_out: bool) -> bool {
-        let asked = self.asked();
-        !(self.shown && !asked.shown.is_empty() || source_id.is_some_and(|id| asked.names(id)))
+        self.promised.is_none() && !self.wanted(source_id)
     }
 
     fn touch(&self, ctx: &dyn FrameContext) -> Touch {
@@ -272,30 +319,31 @@ impl CpuStep for CoverStep {
     }
 
     fn process(&mut self, frame: &mut Frame, ctx: &dyn FrameContext) {
-        if self.idle(Some(ctx.source_id()), false) {
+        let promised = self.promised.take();
+        if promised.is_none() && !self.wanted(Some(ctx.source_id())) {
             return;
         }
-        let (key, whole) = {
+        let (size, format) = ((frame.width, frame.height), frame.format);
+        self.last = Some((size, format));
+        let (key, must) = {
             let asked = self.asked();
-            (asked.key((frame.width, frame.height), frame.format), self.shown && !asked.shown.is_empty())
+            // As it was when the frame began, though nobody may ask for it any more
+            let key = promised.as_ref().map_or_else(|| asked.key(size, format), |p| CoverKey { size, format, ..p.key.clone() });
+            (key, promised.is_some() || self.whole(&asked))
         };
+        let now = monotonic_ns() as f64 / 1e9;
         let picture = match self.covers.find(&key) {
-            Some(cover) => cover.at(monotonic_ns() as f64 / 1e9).clone(),
+            Some(cover) => cover.at(now).clone(),
             None => {
                 self.covers.make(key);
                 // Hidden already by whoever named this stream, so it doesn't go dark in between
-                if !whole {
+                if !must {
                     return;
                 }
-                match self.black.as_ref().filter(|b| (b.width, b.height, b.format) == (frame.width, frame.height, frame.format)) {
-                    Some(black) => black.clone(),
-                    None => {
-                        let zeros = Rgb { width: frame.width, height: frame.height, data: vec![0; frame.width as usize * frame.height as usize * 3] };
-                        let Some(black) = picture_in(&zeros, frame.format, false) else { return };
-                        self.black = Some(black.clone());
-                        black
-                    }
-                }
+                // A frame of another size than the last gets the picture that was made, fitted
+                let fitted = promised.and_then(|p| p.cover).map(|c| telescope_core::image::fit_frame(c.at(now), frame.width, frame.height)).filter(|f| ((f.width, f.height), f.format) == (size, format));
+                let Some(picture) = fitted.or_else(|| self.black(frame)) else { return };
+                picture
             }
         };
         let (number, time_ns, capture_ns) = (frame.number, frame.time_ns, frame.capture_ns);
@@ -914,7 +962,7 @@ impl Plugin for WaitScreenPlugin {
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
-        Some(FrameStep::Cpu(Box::new(CoverStep { covers: self.covers.clone(), asked: self.asked.clone(), shown: self.covering, black: None })))
+        Some(FrameStep::Cpu(Box::new(CoverStep { covers: self.covers.clone(), asked: self.asked.clone(), shown: self.covering, black: None, last: None, promised: None })))
     }
 
     fn settings_sections(&mut self) -> Vec<SettingsSection> {

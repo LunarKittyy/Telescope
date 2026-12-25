@@ -689,8 +689,8 @@ pub trait FramePipeline: Send {
     fn hiding(&self, _ctx: &dyn FrameContext) -> Vec<(String, crate::frame::FrameStage)> {
         Vec::new()
     }
-    /// Whether the next frame can show other streams' pictures: a step lays them out, and none covers the result.
-    fn shows_others(&self, _source_id: &str) -> bool {
+    /// Whether the next frame can show other streams' pictures: a step lays them out, and none covers the result. That is decided here for the frame, and kept to.
+    fn shows_others(&mut self, _source_id: &str) -> bool {
         false
     }
     /// The next frame follows a gap (the steps were not run for a while): every step that keeps pictures of its own starts again.

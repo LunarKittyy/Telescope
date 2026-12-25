@@ -466,6 +466,14 @@ impl telescope_core::frame::CpuStep for DropsBeforeWhenHiding {
         self.inner.hides()
     }
 
+    fn covers(&mut self, source_id: &str) -> bool {
+        self.inner.covers(source_id)
+    }
+
+    fn idle(&self, source_id: Option<&str>, cut_out: bool) -> bool {
+        self.inner.idle(source_id, cut_out)
+    }
+
     fn touch(&self, ctx: &dyn telescope_core::frame::FrameContext) -> telescope_core::frame::Touch {
         let touch = self.inner.touch(ctx);
         if touch != telescope_core::frame::Touch::Nothing {

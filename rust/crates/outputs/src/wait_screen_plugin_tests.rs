@@ -645,17 +645,21 @@ fn step_of(plugin: &mut WaitScreenPlugin) -> Option<Box<dyn CpuStep>> {
     }
 }
 
-/// What the stream sends once the wait screen's frames for it are made (on their thread).
-fn covered(plugin: &mut WaitScreenPlugin, frame: &Frame) -> Frame {
-    let mut step = step_of(plugin).expect("covering");
-    let mut first = frame.clone();
-    step.process(&mut first, &Ctx);
+fn until_made(plugin: &WaitScreenPlugin) {
     for _ in 0..500 {
         if !plugin.covers.loading() {
             break;
         }
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+/// What the stream sends once the wait screen's frames for it are made (on their thread).
+fn covered(plugin: &mut WaitScreenPlugin, frame: &Frame) -> Frame {
+    let mut step = step_of(plugin).expect("covering");
+    let mut first = frame.clone();
+    step.process(&mut first, &Ctx);
+    until_made(plugin);
     let mut out = frame.clone();
     step.process(&mut out, &Ctx);
     out
@@ -1035,4 +1039,30 @@ fn a_named_stream_keeps_what_hides_it_until_its_wait_screen_is_made() {
     *release.0.lock().unwrap() = true;
     release.1.notify_all();
     assert!(covered(&mut r.plugin, &hidden).data.as_chunks::<4>().0.iter().all(|p| p[..3] == [200, 200, 200]));
+}
+
+#[test]
+fn a_promised_frame_is_covered_at_any_size_though_nobody_asks_any_more() {
+    let mut r = Rig::with_loader(Arc::new(|_, w, h| Ok(vec![(Rgb { width: w, height: h, data: vec![200; (w * h * 3) as usize] }, 1.0)])));
+    let named = Ctx.source_id().to_string();
+    let frame = |w, h| Frame::new(w, h, PixelFormat::I420, vec![60; PixelFormat::I420.size(w, h)]);
+    cover_streams(&mut r, &[&named]);
+    let mut step = step_of(&mut r.plugin).unwrap();
+    assert!(!step.covers(&named), "its picture isn't made yet");
+    step.process(&mut frame(64, 36), &Ctx);
+    until_made(&r.plugin);
+    let made = |f: &Frame| f.data[..(f.width * f.height) as usize].iter().all(|y| *y > 150);
+    for size in [(64, 36), (128, 72)] {
+        cover_streams(&mut r, &[&named]);
+        assert!(step.covers(&named) && !step.covers("another"));
+        assert!(step.covers(&named));
+        cover_streams(&mut r, &[]);
+        let mut out = frame(size.0, size.1);
+        assert_eq!((step.idle(Some(&named), false), step.touch(&Ctx)), (false, Touch::Changes));
+        step.process(&mut out, &Ctx);
+        assert!(made(&out) && (out.width, out.height) == size, "{size:?}");
+        assert!(step.idle(Some(&named), false) && !step.covers(&named), "only that frame");
+        until_made(&r.plugin);
+        step.process(&mut frame(64, 36), &Ctx);
+    }
 }
