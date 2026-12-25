@@ -1040,6 +1040,8 @@ fn edit_buttons(hidden: bool, editing: bool, width: f32) -> Setup {
             before(w);
         }
         telescope_shell::scenes::show_picture(w);
+        w.state.borrow_mut().load = Some(Load { percent: 45, limit: Part::Card, parts: vec![PartLoad { part: Part::Card, percent: 45 }] });
+        w.process();
         if editing {
             w.edit_buttons();
         }

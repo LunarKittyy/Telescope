@@ -10,6 +10,8 @@ use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::ComponentHandle;
 use slint_interpreter::Value as SValue;
 use std::sync::Arc;
+use telescope_core::event::Event;
+use telescope_core::load::{Load, Part as LoadPart, PartLoad};
 use telescope_shell::controls::{self, Control};
 use telescope_shell::offscreen;
 use telescope_shell::plugins::{in_order, ORDER};
@@ -210,17 +212,25 @@ fn what_tells_people_something_is_there_even_when_it_is_hidden() {
 #[test]
 fn a_pin_is_hidden_and_its_star_brings_it_back() {
     let r = window("edit-buttons-pins", json!({}));
-    let pinned = |r: &Rig| r.w.state.borrow().bar.pinned();
-    assert!(pinned(&r).contains(&"throughput".to_string()));
-    edit(&r);
-    click_part(&r, "pin.throughput");
-    done(&r);
-    assert!(!there(&r, "Throughput") && !pinned(&r).contains(&"throughput".to_string()));
-    r.w.state.borrow_mut().pin_to_bar("throughput", true);
+    let mut snapshot = telescope_core::stats::Snapshot::default();
+    snapshot.app.load = Some(Load { percent: 45, limit: LoadPart::Card, parts: vec![PartLoad { part: LoadPart::Card, percent: 45 }] });
+    r.emit(Event::StatsUpdated { snapshot });
     r.w.process();
     settle(&r);
-    assert!(there(&r, "Throughput"));
-    assert_eq!(r.w.state.borrow().bar.persisted().1, ["fps", "throughput"], "where it was");
+    let pinned = |r: &Rig| r.w.state.borrow().bar.pinned();
+    for id in ["load", "fps", "throughput"] {
+        assert!(pinned(&r).iter().any(|p| p == id), "{id}");
+        edit(&r);
+        let name = part(&r, &format!("pin.{id}")).name;
+        click_part(&r, &format!("pin.{id}"));
+        done(&r);
+        assert!(!there(&r, &name) && !pinned(&r).iter().any(|p| p == id), "{name}");
+        r.w.state.borrow_mut().pin_to_bar(id, true);
+        r.w.process();
+        settle(&r);
+        assert!(there(&r, &name), "{name}");
+        assert_eq!(r.w.state.borrow().bar.persisted().1, ["load", "fps", "throughput"], "where it was");
+    }
 }
 
 #[test]

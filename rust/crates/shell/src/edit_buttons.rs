@@ -39,8 +39,9 @@ impl Window {
         self.on_edit("known", |w, args| {
             if let [SValue::String(id), SValue::String(name)] = args {
                 let mut known = w.button_edit.known.borrow_mut();
-                if !known.iter().any(|(k, _)| k == id.as_str()) {
-                    known.push((id.to_string(), name.to_string()));
+                match known.iter_mut().find(|(k, _)| k == id.as_str()) {
+                    Some((_, was)) => *was = name.to_string(),
+                    None => known.push((id.to_string(), name.to_string())),
                 }
             }
         });
