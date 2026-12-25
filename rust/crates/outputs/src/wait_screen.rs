@@ -153,17 +153,11 @@ fn paint_lens(pm: &mut tiny_skia::Pixmap, c: (f32, f32), k: f32) {
 
 /// A font to draw the name and note with: Inter like the app, else whatever sans the system has. Loaded once, as each load keeps its bytes for good.
 fn find_font(display: bool) -> Option<telescope_core::text::FontArc> {
-    static FONTS: [OnceLock<Option<telescope_core::text::FontArc>>; 2] = [OnceLock::new(), OnceLock::new()];
-    FONTS[usize::from(display)].get_or_init(|| load_font(display)).clone()
-}
-
-fn load_font(display: bool) -> Option<telescope_core::text::FontArc> {
-    let names: &[&str] = if display {
-        &["InterDisplay-Bold.ttf", "Inter-Bold.ttf", "DejaVuSans-Bold.ttf", "segoeuib.ttf", "arialbd.ttf"]
-    } else {
-        &["Inter-Regular.ttf", "Inter.ttf", "DejaVuSans.ttf", "segoeui.ttf", "arial.ttf"]
-    };
-    telescope_core::text::font_named(names)
+    static NAME: OnceLock<Option<telescope_core::text::FontArc>> = OnceLock::new();
+    if !display {
+        return telescope_core::text::app_font(telescope_core::text::Weight::Regular);
+    }
+    NAME.get_or_init(|| telescope_core::text::font_named(&["InterDisplay-Bold.ttf", "Inter-Bold.ttf", "DejaVuSans-Bold.ttf", "segoeuib.ttf", "arialbd.ttf"])).clone()
 }
 
 /// text centred across the pixmap with its top at top, px high, letters spaced apart by spacing px.
@@ -520,7 +514,7 @@ pub type OpenCamera = Arc<dyn Fn(u32, u32, u32, PixelFormat) -> Result<Box<dyn V
 /// The wait screen's pictures for (path, width, height); Err when they couldn't be made at all.
 pub type Loader = Arc<dyn Fn(Option<&str>, u32, u32) -> Result<Vec<(Rgb, f64)>, String> + Send + Sync>;
 /// The wait screen's frames for (path, width, height), each turned into what's sent as it loads.
-pub type FrameLoader = Arc<dyn Fn(Option<&str>, u32, u32, &dyn Fn(Rgb) -> Frame) -> Result<Vec<(Frame, f64)>, String> + Send + Sync>;
+pub type FrameLoader = Arc<dyn Fn(Option<&str>, u32, u32, &dyn Fn(Rgb) -> Packed) -> Result<Vec<(Packed, f64)>, String> + Send + Sync>;
 /// The size an app still reading the camera holds it at.
 pub type Locked = Arc<dyn Fn() -> Option<(u32, u32)> + Send + Sync>;
 /// Windows: a check made once per opening, telling whether an app has opened the camera yet.
@@ -570,8 +564,40 @@ impl Beat {
     }
 }
 
+/// A frame packed for the time nobody reads the camera: a wait screen is mostly smooth and packs to a twentieth or less.
+pub struct Packed {
+    width: u32,
+    height: u32,
+    format: PixelFormat,
+    size: usize,
+    data: Vec<u8>,
+}
+
+impl Packed {
+    fn new(frame: &Frame) -> Packed {
+        let mut packer = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(6));
+        std::io::Write::write_all(&mut packer, &frame.data).expect("writing to memory");
+        let mut data = packer.finish().expect("writing to memory");
+        data.shrink_to_fit();
+        Packed { width: frame.width, height: frame.height, format: frame.format, size: frame.data.len(), data }
+    }
+
+    fn frame(&self) -> Frame {
+        let mut data = Vec::with_capacity(self.size);
+        std::io::Read::read_to_end(&mut flate2::read::ZlibDecoder::new(&self.data[..]), &mut data).expect("packed by us");
+        Frame::new(self.width, self.height, self.format, data)
+    }
+}
+
+impl KeptPicture for Packed {
+    /// What it costs while the camera is read.
+    fn nbytes(&self) -> usize {
+        self.size
+    }
+}
+
 /// Frames ready to send, each with how long it shows.
-type Frames = Arc<Vec<(Frame, f64)>>;
+type Frames = Arc<Vec<(Packed, f64)>>;
 /// Prepared frames for one size, and the format they're in.
 type Prepared = ((u32, u32), PixelFormat, Frames);
 
@@ -604,10 +630,10 @@ fn is_default_loader(loader: &FrameLoader) -> bool {
 
 /// What makes two screens' frames the same: the kept copy (None for the default), size, format, mirror and the default's words.
 type ScreenKey = (Option<String>, u32, u32, PixelFormat, bool, String);
-type Slot = Arc<Mutex<Weak<Vec<(Frame, f64)>>>>;
+type Slot = Arc<Mutex<Weak<Vec<(Packed, f64)>>>>;
 
 /// The frames for key that another screen still holds, or made now; screens asking for the same ones at once wait for the first.
-fn shared(key: ScreenKey, make: impl FnOnce() -> Result<Vec<(Frame, f64)>, String>) -> Result<Frames, String> {
+fn shared(key: ScreenKey, make: impl FnOnce() -> Result<Vec<(Packed, f64)>, String>) -> Result<Frames, String> {
     static CACHE: Mutex<Vec<(ScreenKey, Slot)>> = Mutex::new(Vec::new());
     let slot = {
         let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
@@ -640,11 +666,11 @@ impl ScreenJob {
         let i420 = self.deps.i420 && width.is_multiple_of(2) && height.is_multiple_of(2);
         let fmt = if i420 { PixelFormat::I420 } else { PixelFormat::Rgba };
         let convert = |rgb: Rgb| {
-            if i420 {
+            Packed::new(&if i420 {
                 rgb_to_i420(&rgb.data, rgb.width, rgb.height, 3, mirror)
             } else {
                 Frame::new(rgb.width, rgb.height, PixelFormat::Rgba, rgba(&rgb, mirror))
-            }
+            })
         };
         let load = || (self.deps.loader)(path.as_deref(), width, height, &convert);
         // Only the real loader's pictures are the same for the same key
@@ -656,12 +682,14 @@ impl ScreenJob {
         Ok((fmt, frames))
     }
 
-    fn feed(&self, cam: &mut dyn VideoOutput, frames: &[(Frame, f64)], stop: &Stop) -> Result<(), String> {
+    fn feed(&self, cam: &mut dyn VideoOutput, frames: &[(Packed, f64)], stop: &Stop) -> Result<(), String> {
         let pace = self.deps.pace;
         let filter_open = self.deps.filter_probe.as_ref().and_then(|probe| probe());
         let mut i = 0;
         let mut checked = Instant::now();
         let mut beat = Beat::default();
+        // Unpacked only while someone reads the camera
+        let mut open: Vec<Frame> = Vec::new();
         loop {
             // Cleared before the stop is looked at: a stop and its wake coming after that leave the wake set
             self.nudge.clear();
@@ -674,10 +702,20 @@ impl ScreenJob {
                     return Ok(());
                 }
             }
-            let (frame, seconds) = &frames[i];
+            let seconds = &frames[i].1;
+            let watched = self.watched.load(Ordering::SeqCst);
+            if !watched {
+                open = Vec::new();
+            } else if open.is_empty() {
+                open = frames.iter().map(|(packed, _)| packed.frame()).collect();
+            }
             let started = beat.start(Instant::now());
-            cam.send(frame)?;
-            if self.watched.load(Ordering::SeqCst) {
+            match open.get(i) {
+                Some(frame) => cam.send(frame)?,
+                // Gone again before the wait for the next one
+                None => cam.send(&frames[i].0.frame())?,
+            }
+            if let Some(frame) = open.get(i) {
                 i = (i + 1) % frames.len();
                 let due = Instant::now() + beat.next(started, *seconds, Instant::now());
                 // A frame that stays up for long is sent again meanwhile, or the camera takes the silence for Telescope gone
@@ -958,7 +996,7 @@ mod tests {
         let deps = Deps { open_camera: Arc::new(|_, _, _, _| Err("none".into())), loader: black_loader(), locked: Arc::new(|| None), filter_probe: None, i420: false, pace: Pace::default() };
         let job = ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(false), nudge: Nudge::default() };
         let (_, frames) = job.prepare(4, 2).unwrap();
-        assert!(frames.len() == 1 && frames[0].0.data.chunks(4).all(|p| p == [0, 0, 0, 255]));
+        assert!(frames.len() == 1 && frames[0].0.frame().data.chunks(4).all(|p| p == [0, 0, 0, 255]));
     }
 
     #[test]
@@ -1556,7 +1594,7 @@ mod tests {
         let (fmt, frames) = s.held.job().prepare(8, 4).unwrap();
         assert_eq!(fmt, PixelFormat::I420);
         assert_eq!(frames.iter().map(|f| f.1).collect::<Vec<_>>(), [0.1, 0.3]);
-        assert!(frames.iter().all(|f| f.0.data.len() == 8 * 4 * 3 / 2));
+        assert!(frames.iter().all(|f| f.0.frame().data.len() == 8 * 4 * 3 / 2));
     }
 
     /// A camera whose check for being outdated is the moment a stop lands: after the feed looked at the stop flag.
@@ -1588,10 +1626,21 @@ mod tests {
         let job = Arc::new(ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(true), nudge: Nudge::default() });
         let stop = Arc::new(Stop::default());
         let mut cam = StopsDuringCheck(stop.clone(), job.clone());
-        let frames = vec![(Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64]), 10.0)];
+        let frames = vec![(Packed::new(&Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64])), 10.0)];
         let started = Instant::now();
         job.feed(&mut cam, &frames, &stop).unwrap();
         assert!(started.elapsed() < Duration::from_secs(5), "slept out the frame's ten seconds");
+    }
+
+    #[test]
+    fn a_packed_picture_comes_back_the_same_and_costs_little() {
+        let picture = rgb_to_i420(&default_screen(1920, 1080).data, 1920, 1080, 3, false);
+        let packed = Packed::new(&picture);
+        let back = packed.frame();
+        assert_eq!((back.width, back.height, back.format), (picture.width, picture.height, picture.format));
+        assert!(back.data == picture.data);
+        assert!(packed.data.len() * 10 < picture.data.len(), "{} bytes", packed.data.len());
+        assert_eq!(packed.nbytes(), picture.data.len(), "the budget counts what it costs while the camera is read");
     }
 
     #[test]
@@ -1742,7 +1791,7 @@ mod tests {
         let job = Arc::new(ScreenJob { deps, shown: Mutex::new((DEFAULT_SIZE, None, false)), watched: AtomicBool::new(true), nudge: Nudge::default() });
         let stop = Arc::new(Stop::default());
         let sends = Arc::new(Mutex::new(Vec::new()));
-        let frames = vec![(Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64]), seconds), (Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64]), seconds)];
+        let frames = vec![(Packed::new(&Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64])), seconds), (Packed::new(&Frame::new(4, 4, PixelFormat::Rgba, vec![0; 64])), seconds)];
         let thread = {
             let (job, stop, sends) = (job.clone(), stop.clone(), sends.clone());
             std::thread::spawn(move || job.feed(&mut SlowCam(Duration::from_millis(send_ms), sends), &frames, &stop).unwrap())

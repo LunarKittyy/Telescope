@@ -618,6 +618,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         step()?;
     }
     let ui = def.create().map_err(|e| e.to_string())?;
+    drop(def);
     crate::appearance::apply(&ui);
     set_app_icon(&ui);
     let window = Rc::new(Window {
@@ -669,6 +670,8 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         button_edit: Default::default(),
     });
     WINDOW.with(|w| *w.borrow_mut() = Some(window.clone()));
+    let weak = Rc::downgrade(&window);
+    window.ui.when_wanted(move || weak.upgrade().iter().for_each(crate::asleep::wanted));
     window.streams.flow.borrow_mut().slot_memory = window.state.borrow().slot_memory.clone();
     window.streams.flow.borrow_mut().grid = window.state.borrow().grid.clone();
     window.streams.flow.borrow_mut().mic_only = window.state.borrow().mic_only.clone();
@@ -683,6 +686,9 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
     let weak = Rc::downgrade(&window);
     window.state.borrow_mut().clipboard = Some(Box::new(move || {
         let window = weak.upgrade()?;
+        if window.ui.is_asleep() {
+            return crate::asleep::clipboard(&window);
+        }
         match window.ui.invoke("paste-text", &[]) {
             Ok(SValue::String(text)) if !text.is_empty() => Some(text.to_string()),
             _ => None,
@@ -1283,6 +1289,9 @@ impl Window {
     }
 
     pub(crate) fn copy_text(&self, text: &str) {
+        if self.ui.is_asleep() {
+            return crate::asleep::copy(self, text);
+        }
         let _ = self.ui.invoke("copy-text", &[SValue::String(text.into())]);
     }
 
@@ -1446,9 +1455,9 @@ impl Window {
     /// a stream, a message or a pop-out asked for is looked after at the quick pace from then on.
     pub(crate) fn retune_housekeeping(&self) {
         let popout_visible = self.popout.borrow().as_ref().is_some_and(|p| p.window().is_visible());
-        let plugin_visible = self.cameras.editing.get() || self.plugin_windows.borrow().iter().any(|(_, _, ui)| ui.window().is_visible());
         // A window hidden behind another is still looked after at the quick pace, so its picture is back as soon as it shows again
         let open = crate::preview::window_seen(self.ui.window().is_visible(), self.ui.window().is_minimized());
+        let plugin_visible = (open && self.cameras.editing.get()) || self.plugin_windows.borrow().iter().any(|(_, _, ui)| ui.window().is_visible());
         let interval = crate::preview::housekeeping_interval(open, popout_visible, plugin_visible, self.quiet());
         if self.preview_timer.interval() != interval {
             self.preview_timer.set_interval(interval);
@@ -1481,6 +1490,7 @@ impl Window {
     pub(crate) fn housekeeping(self: &Rc<Self>) {
         self.sync_preview_visibility();
         self.watch_focus();
+        crate::asleep::look(self);
         self.paint_preview();
         let now = std::time::Instant::now();
         if now.duration_since(self.tidied.get()) >= TIDY_EVERY {
@@ -1945,6 +1955,7 @@ impl Window {
     fn follow_popout(self: &Rc<Self>, open: bool, asks: i32) {
         let shown = self.popout.borrow().is_some();
         if open && !shown {
+            crate::asleep::ready(self);
             match crate::compile::compile("popout.slint", POPOUT, Vec::new(), "PreviewPopout").and_then(|d| d.create().map_err(|e| e.to_string())) {
                 Ok(p) => {
                     p.window().set_size(slint::LogicalSize::new(640.0, 360.0));
@@ -2067,6 +2078,29 @@ impl Window {
         done
     }
 
+    /// Lets go of the painter and what it holds on the card.
+    pub(crate) fn drop_painter(&self) {
+        *self.painter.borrow_mut() = None;
+    }
+
+    /// The painter for a window without a card of its own.
+    pub(crate) fn use_default_painter(&self) {
+        if let Some(services) = &self.services {
+            self.use_painter(Box::new(crate::preview::ThreadedPainter::for_window(services.media.scaler())));
+        }
+    }
+
+    /// Whether another window of Telescope's is up (the pop-out, a plugin's).
+    pub(crate) fn others_open(&self) -> bool {
+        self.popout.borrow().is_some() || !self.plugin_windows.borrow().is_empty()
+    }
+
+    /// The window's compiled document again, out of its saved file when there is one.
+    pub(crate) fn compile_again(&self) -> Result<slint_interpreter::ComponentDefinition, String> {
+        let Document { files, text, .. } = Document::of(&self.state.borrow());
+        crate::compile::compile(Document::NAME, &text, files, Document::COMPONENT)
+    }
+
     /// Draws the preview through this from now on, in place of the graphics card's painter or the CPU's.
     pub fn use_painter(&self, painter: Box<dyn crate::preview::Painter>) {
         *self.painter.borrow_mut() = Some(painter);
@@ -2086,6 +2120,7 @@ impl Window {
             self.sync_preview_visibility();
             return;
         }
+        crate::asleep::ready(self);
         let (file, text) = source_of(plugin, id, &spec.ui);
         let component = &spec.ui.component;
         // Its file goes through the loader as a card's does, so its texts are translated
@@ -2620,6 +2655,8 @@ pub struct AppHooks {
     pub release_memory: fn(),
     /// The same for a pause or a window nobody sees: from a thread of its own, at most once in a few seconds, so it never holds up a frame.
     pub release_memory_soon: fn(),
+    /// Whether anything streams, for the allocator. Told again and again.
+    pub frames_are_coming: fn(bool),
     /// Starts argv on its own, outliving this process.
     pub relaunch: fn(&[String]) -> std::io::Result<()>,
     /// Starts the hidden run that has the windows of these cards saved in the folder (`telescope-rs save-windows FOLDER CARDS`).
@@ -2638,6 +2675,7 @@ pub(crate) fn app_hooks() -> &'static AppHooks {
         commit: || "",
         release_memory: || {},
         release_memory_soon: || {},
+        frames_are_coming: |_| {},
         relaunch: |_| Err(std::io::ErrorKind::Unsupported.into()),
         save_windows: |_, _| Err(std::io::ErrorKind::Unsupported.into()),
     })
@@ -2765,10 +2803,15 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     let started = std::time::Instant::now();
     let first = Cell::new(true);
     let pace = crate::appearance::Pace::default();
-    let noted = window.ui.window().set_rendering_notifier(move |state, _| {
+    let noted = window.ui.window().set_rendering_notifier(move |state, api| {
         if !matches!(state, slint::RenderingState::AfterRendering) {
             return;
         }
+        let card = match api {
+            slint::GraphicsAPI::WGPU30 { device, .. } => Some(device.clone()),
+            _ => None,
+        };
+        crate::asleep::drawn(move || crate::frame::wait_until_shown(card.as_ref(), crate::asleep::LONGEST));
         if first.replace(false) {
             crate::appearance::let_move(weak_ui.clone());
         }

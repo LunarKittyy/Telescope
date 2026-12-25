@@ -1,4 +1,4 @@
-i-slint-core 1.18.1 from crates.io with six additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
+i-slint-core 1.18.1 from crates.io with ten additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
 
 Why: the interpreter's geometry cache (vendor/slint-interpreter/PATCH.txt) uses a PropertyTracker per item. evaluate_as_dependency_root clears the tracker's dirty flag after running the
 closure, so a property the closure itself invalidates after reading it (an item whose width makes a ComponentContainer create its component, which sets a property height read earlier) is
@@ -19,7 +19,8 @@ Second addition, in model/repeater.rs (search for "Telescope patch"): Repeater::
 interpreter's instantiation walk uses it for a ListView, whose dirty flag stays unset when rows are added or removed beyond the instantiated ones (see vendor/slint-interpreter/PATCH.txt).
 Drop it with the interpreter's fourth change.
 
-Third addition, in properties.rs (search for node_pool): the nodes of the dependency lists are kept for the next binding, at most 4096 of them a thread, instead of going back to the allocator.
+Third addition, in properties.rs (search for node_pool): the nodes of the dependency lists are kept for the next binding, at most 4096 of them a thread, instead of going back to the allocator. telescope_free_kept_nodes empties it when a
+hidden window lets go of its elements.
 
 Why: every property a binding reads is a node of 32 bytes, freed and allocated again each time the binding runs. They were a third of the 900,000 allocations of eight seconds of folding cards.
 Drop it when upstream stops allocating them one by one (its own comment at the top of properties.rs says that is planned).
@@ -44,3 +45,15 @@ does the same: f6_goes_from_card_to_card_and_the_menu_key_opens_a_controls_menu 
 
 Seventh addition, in items/flickable.rs (search for "Telescope patch"): a Flickable at its end remembers a turn of the wheel only when it moved. It noted every turn, so the pause after which what is around it
 gets the wheel never came, and with the pointer over a long list in the Sources tab the page couldn't be scrolled. Drop it when upstream does the same: the many-found scene in app/tests/scenes_by_keyboard.rs says so.
+
+Eighth addition, in properties/two_way_binding.rs (search for "Telescope patch"): Property::telescope_is_free says whether a value was set rather than computed. Only such values
+are kept when a hidden window lets go of its elements. Drop it with the interpreter's fourteenth change.
+
+Ninth addition, in graphics/wgpu_30.rs (search for "Telescope patch"): telescope_set_card. A window that asks for an automatic graphics card gets the one the app has open. The app
+can then close its card while no window is shown, which it couldn't when Slint held one from the start (crates/shell/src/asleep.rs). The renderer is handed an empty instance in place of
+the card's: it keeps it while the window is hidden, only to show it to rendering notifiers, and with the real one every graphics driver would stay loaded.
+ImageInner::telescope_is_on_card in graphics/image.rs belongs to it: the hidden window lets go of the pictures that are on the card.
+
+Tenth addition, in graphics/wgpu_30.rs and api.rs (search for "Telescope patch"): telescope_around_setup. What it is given runs a window's setup on the graphics card, the first one and
+each new size, and crates/shell/src/preview.rs gives it core::busy::alone_on_card, which holds back what streams send the card. Why: docs/development/upstream-bugs.md, "wgpu gives up on a window while a
+stream sends work". Drop it together with that entry.
