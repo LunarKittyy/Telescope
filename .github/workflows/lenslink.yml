@@ -81,7 +81,10 @@ jobs:
       - uses: actions/cache/restore@v6
         if: steps.kept-zst.outputs.cache-matched-key == ''
         with:
-          path: rust/target
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
           key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
@@ -174,7 +177,10 @@ jobs:
       - uses: actions/cache/restore@v6
         if: steps.kept-zst.outputs.cache-matched-key == ''
         with:
-          path: rust/target
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
           key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-

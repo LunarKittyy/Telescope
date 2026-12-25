@@ -166,11 +166,14 @@ jobs:
         working-directory: .
         run: rust/.config/build_dates.sh unpack "$RUNNER_TEMP/kept/target.tar.zst"
 
-      # Fallback for the first run upgrading from an older unpacked cache
+      # Fallback for the first run upgrading from an older unpacked cache (path must match the old cache's version hash)
       - uses: actions/cache/restore@v6
         if: steps.kept-zst.outputs.cache-matched-key == ''
         with:
-          path: rust/target
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
           key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
@@ -354,7 +357,10 @@ jobs:
       - uses: actions/cache/restore@v6
         if: steps.kept-zst.outputs.cache-matched-key == ''
         with:
-          path: rust/target
+          path: |
+            ${{ runner.temp }}/cargo/registry/index
+            ${{ runner.temp }}/cargo/registry/cache
+            rust/target
           key: rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
             rust-windows-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
