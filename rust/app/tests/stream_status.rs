@@ -355,7 +355,11 @@ fn a_stream_that_stops_or_reconnects_is_no_longer_behind() {
 
 #[test]
 fn the_cant_keep_up_note_goes_once_the_stream_keeps_up() {
-    let r = Rig::with("note-goes", |_, heard| vec![Box::new(StreamOutputPlugin::new(true)) as Box<dyn Plugin>, Box::new(Listener::new("panel", heard))]);
+    let r = Rig::with("note-goes", |_, heard| {
+        let mut output = StreamOutputPlugin::new(true);
+        output.set_config(&serde_json::json!({"format": "h264", "bitrate_mbps": 8})).unwrap(); // Auto already follows the Wi-Fi
+        vec![Box::new(output) as Box<dyn Plugin>, Box::new(Listener::new("panel", heard))]
+    });
     r.start();
     r.worker(0).says("ok", "Streaming");
     r.pump();

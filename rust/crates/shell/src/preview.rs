@@ -366,7 +366,27 @@ fn painter_on(factory: &GpuPainterFactory, opened: Result<(wgpu::Device, wgpu::Q
 /// default renderer (no painter, TELESCOPE_NO_GPU set, or no card wgpu can use).
 pub(crate) fn select_wgpu_backend() -> Option<Box<dyn Painter>> {
     let factory = wgpu_wanted()?;
-    let opened = open_wgpu(&mut |config| crate::parent::selector().require_wgpu_30(config).select().map_err(|e| e.to_string()));
+    let opened = open_wgpu(&mut |config| crate::parent::selector().require_wgpu_30(lend(config)).select().map_err(|e| e.to_string()));
+    painter_on(factory, opened)
+}
+
+/// Slint borrows the card for as long as a window needs it, so a hidden one can let go of it. No stream sends the card work while a window sets itself up on it.
+fn lend(config: slint::wgpu_30::WGPUConfiguration) -> slint::wgpu_30::WGPUConfiguration {
+    i_slint_core::graphics::wgpu_30::telescope_set_card(Some(config));
+    i_slint_core::graphics::wgpu_30::telescope_around_setup(telescope_core::busy::alone_on_card);
+    slint::wgpu_30::WGPUConfiguration::Automatic(Default::default())
+}
+
+/// The card again after it was let go of: windows shown from now on use it, and so does the painter.
+pub(crate) fn reopen_wgpu(early: Option<EarlyCard>) -> Option<Box<dyn Painter>> {
+    let factory = wgpu_wanted()?;
+    let opened = match early.map(|card| card.0.join()) {
+        Some(Ok(opened)) => opened.map(|(device, queue, config)| {
+            config.into_iter().for_each(|config| drop(lend(config)));
+            (device, queue)
+        }),
+        _ => open_wgpu(&mut |config| { lend(config); Ok(()) }),
+    };
     painter_on(factory, opened)
 }
 
@@ -397,7 +417,7 @@ pub(crate) fn finish_wgpu_backend(early: Option<EarlyCard>) -> Option<Box<dyn Pa
     };
     let factory = wgpu_wanted()?;
     match done {
-        Ok((device, queue, Some(config))) => match crate::parent::selector().require_wgpu_30(config).select() {
+        Ok((device, queue, Some(config))) => match crate::parent::selector().require_wgpu_30(lend(config)).select() {
             Ok(()) => painter_on(factory, Ok((device, queue))),
             // Slint refused the card: the blocking way goes through the other cards the way it always did
             Err(e) => {
@@ -1015,6 +1035,25 @@ mod tests {
         drop(painter);
         assert_eq!(steps.runs.load(std::sync::atomic::Ordering::SeqCst), 1, "the scaler was still running when the painter went");
         release.join().unwrap();
+    }
+
+    #[test]
+    fn a_window_sets_itself_up_once_nobody_sends_the_card_work() {
+        use slint::ComponentHandle;
+        crate::offscreen::install();
+        lend(slint::wgpu_30::WGPUConfiguration::Automatic(Default::default()));
+        let ui = crate::compile::compile("setup.slint", "export component T inherits Window { }", Vec::new(), "T").unwrap().create().unwrap();
+        let (begun, sent) = (std::sync::Barrier::new(2), std::sync::atomic::AtomicBool::new(false));
+        std::thread::scope(|s| {
+            s.spawn(|| telescope_core::busy::sending_to_card(|| {
+                begun.wait();
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                sent.store(true, std::sync::atomic::Ordering::SeqCst);
+            }));
+            begun.wait();
+            ui.window().dispatch_event(slint::platform::WindowEvent::Resized { size: slint::LogicalSize::new(200.0, 100.0) });
+            assert!(sent.load(std::sync::atomic::Ordering::SeqCst));
+        });
     }
 
     #[test]

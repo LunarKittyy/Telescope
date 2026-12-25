@@ -1,5 +1,6 @@
 //! Cameras with Telescope's camera API: what is read from their answers, hostile ones, and the whole way with docs/development/pretend_camera.py.
 
+use super::camera::Asking;
 use super::camera_api::{BadAnswer, Camera};
 use super::http_tests::{jpeg, multipart, reply, serve};
 use super::*;
@@ -186,10 +187,18 @@ impl Fake {
     }
 }
 
+/// Less patience than the app has, so the tests wait less.
+const QUICK: Asking = Asking { answer: Duration::from_secs(1), every: Duration::from_millis(500) };
+
+#[test]
+fn the_app_asks_every_three_seconds_and_waits_five_for_an_answer() {
+    assert_eq!(Asking::default(), Asking { answer: Duration::from_secs(5), every: Duration::from_secs(3) });
+}
+
 fn typed(address: &str, key: &str) -> NetworkSource {
     let NetworkStream::Http { url } = parse_http(&address::with_scheme(address)).unwrap() else { unreachable!() };
     let saved = Saved { key: Key(key.into()), ..Saved::new("http", url.clone()) };
-    NetworkSource { saved: Mutex::new(Some(saved)), ..NetworkSource::new(tests::Scripted::new(vec![]), NetworkStream::Http { url }) }
+    NetworkSource { saved: Mutex::new(Some(saved)), control: Arc::new(Control::asking(QUICK)), ..NetworkSource::new(tests::Scripted::new(vec![]), NetworkStream::Http { url }) }
 }
 
 fn answer(document: Value) -> Vec<u8> {
@@ -301,7 +310,7 @@ fn a_camera_that_never_answers_or_never_ends_holds_nothing_up() {
     });
     let started = Instant::now();
     assert!(typed(&address, "").open_feed().is_err());
-    assert!(started.elapsed() < Duration::from_secs(4), "{:?}", started.elapsed());
+    assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
 }
 
 #[test]
@@ -345,6 +354,19 @@ fn a_change_the_camera_turns_down_goes_back_on_the_card_with_its_reason() {
     card.send(&json!({"action": "torch", "value": "0"})).unwrap();
     wait_for("the reason to go", || told.lock().unwrap().last().unwrap()["refused_text"] == "");
     assert_eq!(fake.changes(), [json!({"exposureMode": "continuous"}), json!({"torch": false})]);
+}
+
+#[test]
+fn a_change_the_camera_hung_up_on_is_made_again() {
+    let hung_up = std::sync::atomic::AtomicBool::new(false);
+    let fake = Fake::new(json!({"torch": {"value": false}}), Duration::ZERO, move |_, changes| (!changes.is_null() && !hung_up.swap(true, Ordering::SeqCst)).then(Vec::new));
+    let source = typed(&fake.address(), "");
+    let (card, told) = card_of(&source);
+    let _feed = source.open_feed().unwrap();
+    wait_for("the first state", || !told.lock().unwrap().is_empty());
+    card.send(&json!({"action": "torch", "value": "1"})).unwrap();
+    wait_for("the torch", || told.lock().unwrap().last().unwrap()["torch"] == true);
+    assert_eq!(fake.changes(), [json!({"torch": true}), json!({"torch": true})]);
 }
 
 #[test]
@@ -593,7 +615,9 @@ mod pretend {
         let mut kinds: BTreeMap<String, u16> = (0..10).map(|_| Pretend::next(&mut said)).collect();
         assert_eq!(kinds.len(), 10, "{kinds:?}");
         let opened: Vec<_> = std::mem::take(&mut kinds).into_iter().map(|(kind, port)| std::thread::spawn(move || {
-            let source = typed(&format!("127.0.0.1:{port}"), if kind == "locked" { "cat" } else { "" });
+            // The slow kind answers a second late
+            let control = Arc::new(Control::asking(Asking { answer: Duration::from_secs(2), ..QUICK }));
+            let source = NetworkSource { control, ..typed(&format!("127.0.0.1:{port}"), if kind == "locked" { "cat" } else { "" }) };
             let (_card, told) = card_of(&source);
             let (_, mut feed) = source.open_feed().unwrap_or_else(|e| panic!("{kind}: {e}"));
             assert!(feed.read().unwrap().data.starts_with(b"\xff\xd8"), "{kind}");
@@ -636,7 +660,7 @@ mod pretend {
 
     #[test]
     fn a_ring_turned_on_the_camera_moves_the_card_and_is_left_where_it_is() {
-        let (_camera, _source, card, told, _feed) = stream("ring", "4");
+        let (_camera, _source, card, told, _feed) = stream("ring", "8");
         let exposure = last(&told)["revs"]["exposure"].clone();
         for turn in 1..=2 {
             let zoom = last(&told)["zoom_ratio"].clone();
@@ -652,10 +676,10 @@ mod pretend {
 
     #[test]
     fn a_zoom_that_takes_its_time_stays_where_it_was_put_on_the_card() {
-        let (_camera, _source, card, told, _feed) = stream("motor", "1");
+        let (_camera, _source, card, told, _feed) = stream("motor", "2");
         let seen = told.lock().unwrap().len();
         card.send(&json!({"action": "zoom", "ratio": 3.0})).unwrap();
-        std::thread::sleep(Duration::from_millis(3500));
+        std::thread::sleep(Duration::from_millis(1800));
         let zooms: Vec<Value> = told.lock().unwrap()[seen..].iter().map(|s| s["zoom_ratio"].clone()).collect();
         assert!(!zooms.is_empty() && zooms.iter().all(|z| *z == 3.0), "{zooms:?}");
         assert!(told.lock().unwrap()[seen..].iter().all(|s| s["origin"]["zoom"] == "computer"), "it only went where it was sent");
@@ -663,7 +687,7 @@ mod pretend {
 
     #[test]
     fn a_camera_that_forgets_and_hangs_up_gets_its_settings_back() {
-        let (_camera, source, card, told, mut feed) = stream("slow", "4");
+        let (_camera, source, card, told, mut feed) = stream("slow", "8");
         card.send(&json!({"action": "zoom", "ratio": 2.0})).unwrap();
         card.send(&json!({"action": "torch", "value": "1"})).unwrap();
         wait_for("both changes", || last(&told)["zoom_ratio"] == 2.0 && last(&told)["torch"] == true);
@@ -682,7 +706,7 @@ mod pretend {
 
     #[test]
     fn controls_come_and_go_with_the_lens() {
-        let (_camera, _source, card, told, _feed) = stream("swap", "4");
+        let (_camera, _source, card, told, _feed) = stream("swap", "6");
         let first = |s: &Value| s["aperture_stops"].is_array() && has(s, "torch") && s["cameras"][0]["zoomRatioMax"] == 2.0;
         let second = |s: &Value| s["aperture_stops"].is_null() && !has(s, "torch") && s["cameras"][0]["zoomRatioMax"] == 10.0 && s["own_controls"][0]["label"] == "Macro";
         wait_for("the first lens", || first(&last(&told)));
@@ -710,8 +734,10 @@ mod pretend {
     #[test]
     fn controls_that_stop_answering_say_so_while_the_picture_runs_on() {
         let (_camera, _source, card, told, mut feed) = stream("busy", "1");
+        let sent = Instant::now();
         card.send(&json!({"action": "zoom", "ratio": 2.0})).unwrap();
         wait_for("the note", || last(&told)["refused_text"] != "");
+        assert!(sent.elapsed() < Duration::from_secs(6), "{:?}", sent.elapsed());
         feed.read().unwrap();
     }
 }

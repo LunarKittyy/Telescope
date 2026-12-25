@@ -112,7 +112,8 @@ fn camera() -> Arc<Mutex<Camera>> {
 }
 
 fn timing() -> Timing {
-    Timing { restart: Duration::from_millis(5), restart_max: Duration::from_millis(20), give_up_runs: 40, silent: Duration::from_secs(5), grace: Duration::from_secs(1) }
+    let (refresh, cycle) = (Duration::from_millis(200), Duration::from_millis(300));
+    Timing { restart: Duration::from_millis(5), restart_max: Duration::from_millis(20), give_up_runs: 40, silent: Duration::from_secs(5), grace: Duration::from_secs(1), refresh, cycle }
 }
 
 /// The Webcam plugin with the D5100 plugged in at `location`, which opens the fake camera.

@@ -676,7 +676,7 @@ fn the_game_boy_with_two_pixels_a_tap_draws_the_same_four_shades() {
         return;
     }
     // 1080 / 144 is 7.5 pixels a cell, so the cells' edges fall inside pixels; 2160 / 144 is 15, an odd number of whole pixels
-    for (w, h) in [(1920usize, 1080usize), (3840, 2160), (1280, 720)] {
+    for (w, h) in [(270usize, 1080usize), (240, 2160), (320, 720)] {
         let frame = photo_frame(w, h);
         let (before, now) = (shaded(&game_boy_before())(frame.clone()), shaded(GAME_BOY)(frame));
         let differing = before.data.chunks(4).zip(now.data.chunks(4)).filter(|(a, b)| a != b).count() as f64 / (w * h) as f64;

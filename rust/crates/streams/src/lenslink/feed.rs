@@ -1,6 +1,6 @@
 use super::{control::{self, Control}, protocol::{self, Message}};
 use crate::mic;
-use crate::feed::{Protocol, SocketFeed};
+use crate::feed::{Limits, Protocol, SocketFeed};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use telescope_core::h264;
@@ -9,18 +9,27 @@ use telescope_core::media::{OpenStop, Packet, ACCESS_UNIT_DELIMITER};
 use telescope_core::socket::DeadlineSocket;
 use telescope_core::Value;
 
-const HANDSHAKE_TIME: Duration = Duration::from_secs(5);
-const VIDEO_TIME: Duration = Duration::from_secs(5);
-// How long a phone gets to send a keyframe after a usable VIDEO_CONFIG. Pings don't extend it.
-const FIRST_PICTURE_IDLE: Duration = Duration::from_secs(10);
+/// How long a phone may take. A source has its own copy, so a test can hand in others.
+#[derive(Clone, Copy)]
+pub(super) struct Times {
+    pub feed: Limits,
+    /// Its VIDEO_CONFIG may be on its way in a format we have asked it to leave, or its STATE may not have arrived yet.
+    pub format: Duration,
+    /// A phone in standby that has pinged and then says nothing this long is gone.
+    pub silence: Duration,
+    /// How long a connection looks for an announcement.
+    pub find: Duration,
+}
 
-// A phone's VIDEO_CONFIG may be on its way in a format we have asked it to leave, or its STATE may not have arrived yet.
-const FORMAT_GRACE: Duration = Duration::from_secs(2);
-/// A phone in standby that has pinged and then says nothing this long is gone.
-const SILENCE: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 10 });
+impl Default for Times {
+    fn default() -> Self {
+        Self { feed: Limits::default(), format: Duration::from_secs(2), silence: Duration::from_secs(10), find: Duration::from_secs(5) }
+    }
+}
 
 pub(super) struct LensLinkFeed {
     socket: DeadlineSocket,
+    times: Times,
     video_by: Instant,
     synced: bool,
     /// When the phone was asked for H.264 in standard colour on this connection, which happens once.
@@ -39,9 +48,9 @@ pub(super) struct LensLinkFeed {
 impl LensLinkFeed {
     /// `expected` is the name the phone was added by, when only its last address led here.
     pub(super) fn open(
-        socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>, control: &Arc<Control>, usb: bool, expected: Option<&str>,
+        socket: DeadlineSocket, open: &OpenStop, mic: &Arc<mic::Mic>, control: &Arc<Control>, usb: bool, expected: Option<&str>, times: Times,
     ) -> Result<SocketFeed<Self>, String> {
-        let result = Self::handshake(socket, open, mic.connection(), control, usb, expected).and_then(|mut feed| {
+        let result = Self::handshake(socket, open, mic.connection(), control, usb, expected, times).and_then(|mut feed| {
             open.report_waiting(&tr("Waiting for the first picture from the phone"));
             let first = feed.next_video()?;
             feed.mic.shown();
@@ -53,13 +62,14 @@ impl LensLinkFeed {
     }
 
     fn handshake(
-        socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection, control: &Arc<Control>, usb: bool, expected: Option<&str>,
+        socket: DeadlineSocket, open: &OpenStop, mic: mic::Connection, control: &Arc<Control>, usb: bool, expected: Option<&str>, times: Times,
     ) -> Result<Self, String> {
+        let limits = times.feed;
         let control = control.connected(socket.writer());
         let mut feed = Self {
-            socket, video_by: Instant::now() + VIDEO_TIME, synced: false, asked: None, usable: false, mic, control, state_logged: false, stated: None,
+            socket, times, video_by: Instant::now() + limits.video, synced: false, asked: None, usable: false, mic, control, state_logged: false, stated: None,
         };
-        let mut progress = Some((Instant::now() + HANDSHAKE_TIME, "handshake deadline exceeded"));
+        let mut progress = Some((Instant::now() + limits.handshake, "handshake deadline exceeded"));
         let mut hello = false;
         let mut waiting = false;
         let mut starting = false;
@@ -68,8 +78,8 @@ impl LensLinkFeed {
         let mut pinged = false;
         loop {
             // Standby has no time limit of its own, so a phone that left without closing shows only as silence
-            let until = progress.or_else(|| pinged.then(|| (Instant::now() + SILENCE, "the phone stopped answering")));
-            let message = match protocol::receive(&mut feed.socket, until) {
+            let until = progress.or_else(|| pinged.then(|| (Instant::now() + times.silence, "the phone stopped answering")));
+            let message = match protocol::receive(&mut feed.socket, limits.message, until) {
                 // A phone that sends a format we can't show and then goes quiet or away is explained by that format
                 Err(_) if unusable => return Err(protocol::UNSUPPORTED.into()),
                 received => received?,
@@ -91,7 +101,7 @@ impl LensLinkFeed {
                         }
                         progress = None;
                     } else if progress.is_none() {
-                        progress = Some((Instant::now() + HANDSHAKE_TIME, "VIDEO_CONFIG deadline exceeded"));
+                        progress = Some((Instant::now() + limits.handshake, "VIDEO_CONFIG deadline exceeded"));
                     }
                     waiting = standby;
                 }
@@ -100,11 +110,11 @@ impl LensLinkFeed {
                         feed.control.camera_runs();
                         feed.usable = true;
                         feed.stated = fps;
-                        feed.video_by = Instant::now() + FIRST_PICTURE_IDLE;
+                        feed.video_by = Instant::now() + limits.keyframe;
                         return Ok(feed);
                     }
                     // The answer to a format request may follow, and so may the STATE that makes one
-                    let wait = if feed.expecting_format() { HANDSHAKE_TIME } else if state_seen { return Err(protocol::UNSUPPORTED.into()) } else { FORMAT_GRACE };
+                    let wait = if feed.expecting_format() { limits.handshake } else if state_seen { return Err(protocol::UNSUPPORTED.into()) } else { times.format };
                     unusable = true;
                     progress = Some((Instant::now() + wait, protocol::UNSUPPORTED));
                 }
@@ -114,7 +124,7 @@ impl LensLinkFeed {
                 Message::State(state) => {
                     state_seen = true;
                     if feed.take_state(&state) && unusable {
-                        progress = Some((Instant::now() + HANDSHAKE_TIME, protocol::UNSUPPORTED));
+                        progress = Some((Instant::now() + limits.handshake, protocol::UNSUPPORTED));
                     } else if unusable && !feed.expecting_format() {
                         return Err(protocol::UNSUPPORTED.into());
                     }
@@ -142,7 +152,7 @@ impl LensLinkFeed {
 
     /// Whether a VIDEO_CONFIG now may be the phone's answer to the request.
     fn expecting_format(&self) -> bool {
-        self.asked.is_some_and(|at| at.elapsed() < HANDSHAKE_TIME)
+        self.asked.is_some_and(|at| at.elapsed() < self.times.feed.handshake)
     }
 
     fn next_video(&mut self) -> Result<Packet, String> {
@@ -152,7 +162,7 @@ impl LensLinkFeed {
                 (true, true) => Some((self.video_by, "video progress deadline exceeded")),
                 (true, false) => Some((self.video_by, "no keyframe from the phone")),
             };
-            match protocol::receive(&mut self.socket, progress)? {
+            match protocol::receive(&mut self.socket, self.times.feed.message, progress)? {
                 Message::Video { .. } if !self.usable => {}
                 Message::Video { mut data, keyframe, arrived_ns } => {
                     let idr = h264::check_access_unit(&data)?;
@@ -163,7 +173,7 @@ impl LensLinkFeed {
                         return Err("VIDEO keyframe flag and parameter sets do not match".into());
                     }
                     self.synced = true;
-                    self.video_by = Instant::now() + VIDEO_TIME;
+                    self.video_by = Instant::now() + self.times.feed.video;
                     data.extend_from_slice(&ACCESS_UNIT_DELIMITER);
                     return Ok(Packet { data, time_ns: arrived_ns });
                 }
@@ -172,7 +182,7 @@ impl LensLinkFeed {
                     self.stated = fps.or(self.stated);
                     self.synced &= usable && self.usable;
                     self.usable = usable;
-                    self.video_by = Instant::now() + if usable { FIRST_PICTURE_IDLE } else { HANDSHAKE_TIME };
+                    self.video_by = Instant::now() + if usable { self.times.feed.keyframe } else { self.times.feed.handshake };
                 }
                 Message::Config { usable: false, .. } => return Err(protocol::UNSUPPORTED.into()),
                 // A live format change: the old picture stays up until the next keyframe, which starts the new one
@@ -180,7 +190,7 @@ impl LensLinkFeed {
                     self.stated = fps.or(self.stated);
                     self.usable = true;
                     self.synced = false;
-                    self.video_by = Instant::now() + FIRST_PICTURE_IDLE;
+                    self.video_by = Instant::now() + self.times.feed.keyframe;
                 }
                 Message::Hello { .. } => return Err("HELLO received after VIDEO_CONFIG".into()),
                 Message::Ping | Message::Skipped => {}

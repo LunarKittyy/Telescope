@@ -27,7 +27,7 @@ fn every_way_of_running_it_gives_the_same_mask() {
     let aware: Vec<Aware> = (0..WIDTH * HEIGHT).map(|i| [((i % 97) as f32 / 48.0) - 1.0, (i % 5) as f32 / 4.0, 1.0, (i % 7) as f32 / 6.0]).collect();
     let mut runner = Runner::default();
     let fast = runner.run(&picture, &aware, (WIDTH, HEIGHT));
-    let plain = crate::image::scalar_switch::plain(|| runner.run(&picture, &aware, (WIDTH, HEIGHT)));
+    let plain = cpu::scalar_switch::plain(|| runner.run(&picture, &aware, (WIDTH, HEIGHT)));
     assert!(fast.iter().zip(&plain).all(|(a, b)| a.abs_diff(*b) <= 1));
     assert_eq!(fast, runner.run(&picture, &aware, (WIDTH, HEIGHT)), "nothing of the last run is left");
 }

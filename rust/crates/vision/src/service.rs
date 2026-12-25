@@ -1167,7 +1167,7 @@ impl Vision {
         if tidier.is_none() && !self.inner.closed.load(Ordering::SeqCst) {
             let (quit, stopped) = mpsc::channel();
             let weak = Arc::downgrade(&self.inner);
-            if std::thread::Builder::new().name("vision-tidy".into()).spawn(move || tidy_loop(weak, stopped)).is_ok() {
+            if std::thread::Builder::new().name("vision-tidy".into()).spawn(move || tidy_loop(weak, stopped, std::time::Duration::from_secs_f64(TIDY_EVERY_S))).is_ok() {
                 *tidier = Some(quit);
             }
         }
@@ -1422,8 +1422,7 @@ impl Inner {
     }
 }
 
-fn tidy_loop(inner: Weak<Inner>, stopped: Receiver<()>) {
-    let every = std::time::Duration::from_secs_f64(TIDY_EVERY_S);
+fn tidy_loop(inner: Weak<Inner>, stopped: Receiver<()>, every: std::time::Duration) {
     while stopped.recv_timeout(every) == Err(RecvTimeoutError::Timeout) {
         let Some(strong) = inner.upgrade() else { return };
         if strong.closed.load(Ordering::SeqCst) {

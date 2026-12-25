@@ -3296,11 +3296,11 @@ msgstr "LensLink Camera"
 msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
 msgstr "LensLink Camera bị bỏ khỏi Thêm nguồn, và các điện thoại của nó bị bỏ khỏi danh sách chọn nguồn."
 
+msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
+msgstr ""
+
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Phạm vi nhỏ hơn giúp các bước chỉnh chi tiết hơn. Phạm vi lớn hơn sẽ hỗ trợ điện thoại có âm lượng nhỏ."
-
-msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
-msgstr "Cho phép Chế độ linh hoạt giảm tốc độ bit và tốc độ khung hình khi kết nối chậm. Chỉ áp dụng khi Tốc độ bit được đặt là Linh hoạt."
 
 msgid "Let Telescope ask the phone for a smaller picture or a lower frame rate while frames run late. Your pick is used again once there is room."
 msgstr ""
@@ -3325,6 +3325,9 @@ msgstr ""
 
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Cho khung hình chính tiếp theo đi qua để khôi phục ảnh."
+
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Cho phép webcam giảm tốc độ khung hình trong ánh sáng yếu để ảnh sáng hơn."
@@ -3662,8 +3665,8 @@ msgstr "Làm nổi bật chữ viết"
 msgid "Makes a second preset with the same settings."
 msgstr ""
 
-msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
-msgstr "Khiến điện thoại gửi với tốc độ bit ổn định cho đến khi bạn đóng Telescope, thay cho Linh hoạt."
+msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
 
 msgid "Manual"
 msgstr "Tay"
@@ -8922,9 +8925,6 @@ msgstr "Nhập hoặc dán kịch bản của bạn."
 msgid "UDP"
 msgstr "UDP"
 
-msgid "UDP can stutter more than TCP. Try both and compare."
-msgstr "UDP có thể giật lag nhiều hơn TCP. Hãy thử cả hai và so sánh."
-
 msgid "UDP on Wi-Fi"
 msgstr "UDP qua Wi-Fi"
 
@@ -11981,6 +11981,9 @@ msgstr "∞"
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera đã bị xóa khỏi danh sách thiết bị."
 
+#~ msgid "Let Dynamic lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Dynamic."
+#~ msgstr "Cho phép Chế độ linh hoạt giảm tốc độ bit và tốc độ khung hình khi kết nối chậm. Chỉ áp dụng khi Tốc độ bit được đặt là Linh hoạt."
+
 #~ msgid "Let Telescope ask the phone for a smaller picture while frames run late, when the virtual camera can't use all of the size picked."
 #~ msgstr "Cho phép Telescope yêu cầu điện thoại gửi hình ảnh nhỏ hơn khi khung hình bị trễ, nếu camera ảo không dùng hết kích thước đã chọn."
 
@@ -12070,6 +12073,9 @@ msgstr "∞"
 
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Làm mic điện thoại to hơn hoặc nhỏ hơn đối với các ứng dụng khác. Phạm vi điều chỉnh nằm trong phần Nâng cao."
+
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
+#~ msgstr "Khiến điện thoại gửi với tốc độ bit ổn định cho đến khi bạn đóng Telescope, thay cho Linh hoạt."
 
 #~ msgid "Mark the sheet's corners to straighten it."
 #~ msgstr "Đánh dấu các góc của tờ giấy để nắn thẳng."
@@ -13460,6 +13466,9 @@ msgstr "∞"
 
 #~ msgid "Type or paste your notes. Next and Previous move one line at a time."
 #~ msgstr "Nhập hoặc dán ghi chú của bạn. Nút Tiếp và Trước sẽ di chuyển từng dòng một."
+
+#~ msgid "UDP can stutter more than TCP. Try both and compare."
+#~ msgstr "UDP có thể giật lag nhiều hơn TCP. Hãy thử cả hai và so sánh."
 
 #~ msgid "USB can't be used until adb is installed (Add device can get it)"
 #~ msgstr "Không thể dùng USB cho đến khi cài đặt adb (Thêm thiết bị có thể tải về công cụ này)"

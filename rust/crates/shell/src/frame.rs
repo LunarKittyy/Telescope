@@ -20,6 +20,52 @@ pub(crate) fn dress(ui: &ComponentInstance) {
     let _ = ui;
 }
 
+/// Windows only: a cloaked window is there and gets drawn, but nobody sees it.
+pub(crate) fn cloak(ui: &ComponentInstance, on: bool) {
+    #[cfg(windows)]
+    switch(ui, windows::Win32::Graphics::Dwm::DWMWA_CLOAK, on);
+    #[cfg(not(windows))]
+    let _ = (ui, on);
+}
+
+/// Windows only: the window is on the screen at once, without the system's fade.
+pub(crate) fn open_at_once(ui: &ComponentInstance, on: bool) {
+    #[cfg(windows)]
+    switch(ui, windows::Win32::Graphics::Dwm::DWMWA_TRANSITIONS_FORCEDISABLED, on);
+    #[cfg(not(windows))]
+    let _ = (ui, on);
+}
+
+/// Windows only: the native window is there and not on the screen yet.
+pub(crate) fn is_unmapped(ui: &ComponentInstance) -> bool {
+    use slint::{winit_030::WinitWindowAccessor, ComponentHandle};
+    cfg!(windows) && ui.window().with_winit_window(|w| w.is_visible()).flatten() == Some(false)
+}
+
+/// Windows only: returns once the last frame given to the card is on the window, or after `longest`.
+pub(crate) fn wait_until_shown(card: Option<&slint::wgpu_30::wgpu::Device>, longest: std::time::Duration) {
+    #[cfg(windows)]
+    {
+        if let Some(card) = card {
+            let _ = card.poll(slint::wgpu_30::wgpu::PollType::Wait { submission_index: None, timeout: Some(longest) });
+        }
+        // SAFETY: takes nothing and only waits for the desktop's next picture
+        let _ = unsafe { windows::Win32::Graphics::Dwm::DwmFlush() };
+    }
+    #[cfg(not(windows))]
+    let _ = (card, longest);
+}
+
+#[cfg(windows)]
+fn switch(ui: &ComponentInstance, what: windows::Win32::Graphics::Dwm::DWMWINDOWATTRIBUTE, on: bool) {
+    use slint::{winit_030::WinitWindowAccessor, ComponentHandle};
+    if let Some(hwnd) = ui.window().with_winit_window(hwnd_of).flatten() {
+        let value = on as u32;
+        // SAFETY: hwnd is this process's window and value outlives the call at the size passed
+        let _ = unsafe { windows::Win32::Graphics::Dwm::DwmSetWindowAttribute(windows::Win32::Foundation::HWND(hwnd as *mut _), what, &value as *const u32 as *const _, 4) };
+    }
+}
+
 /// A Theme colour as 0xBBGGRR, the order Windows wants colours in.
 #[cfg(windows)]
 fn colour(ui: &ComponentInstance, name: &str) -> Option<u32> {

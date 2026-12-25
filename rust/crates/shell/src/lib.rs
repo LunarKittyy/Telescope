@@ -26,6 +26,7 @@ pub mod idle;
 pub mod layout;
 pub mod at_once;
 pub mod appearance;
+pub mod asleep;
 pub mod motion;
 pub mod notice;
 pub mod offscreen;

@@ -14,6 +14,23 @@ pub fn limit_malloc_arenas(count: i32) -> bool {
     }
 }
 
+/// Frames want big blocks again and again, which come quickest out of glibc's heap. With no stream each big block is a mapping of its own:
+/// it's gone when it's freed and leaves no hole in the heap where small blocks settle and keep it. True when glibc took it.
+pub fn frames_are_coming(coming: bool) -> bool {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        // The least size of a block with its own mapping, and how much may stay free at the heap's end: a 4K picture is 12 MB
+        let (own_mapping, spare) = if coming { (32 << 20, 16 << 20) } else { (1 << 20, 128 << 10) };
+        // SAFETY: mallopt only sets a tuning value
+        unsafe { libc::mallopt(libc::M_MMAP_THRESHOLD, own_mapping) == 1 && libc::mallopt(libc::M_TRIM_THRESHOLD, spare) == 1 }
+    }
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    {
+        let _ = coming;
+        false
+    }
+}
+
 /// Hands memory glibc kept after frames were freed back to the system.
 pub fn release_freed_memory() {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
@@ -91,9 +108,11 @@ mod glibc {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn glibc_takes_the_arena_cap_and_trimming_is_harmless() {
+    fn glibc_takes_what_it_is_told_and_trimming_is_harmless() {
         let taken = super::limit_malloc_arenas(4);
         assert_eq!(taken, cfg!(all(target_os = "linux", target_env = "gnu")));
+        assert_eq!(super::frames_are_coming(true), taken);
+        assert_eq!(super::frames_are_coming(false), taken);
         let kept: Vec<Vec<u8>> = (0..64).map(|_| vec![1u8; 1 << 16]).collect();
         drop(kept);
         super::release_freed_memory();
