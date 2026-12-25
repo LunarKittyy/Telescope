@@ -73,3 +73,40 @@ fn a_switch_during_a_wake_stops_first_so_each_stream_keeps_its_settings() {
     assert_eq!(loaded(&r, "microphone")["gain"], 4);
     assert_eq!(r.w.state.borrow().file.load()["selected_device"], "fourth");
 }
+
+/// What is changed on the panels' camera while it wakes is kept, whatever takes the panels to another one.
+#[test]
+fn a_camera_that_wakes_keeps_what_was_changed_on_it_when_the_panels_leave() {
+    for how in ["no answer", "stopped", "stop all"] {
+        let r = two_live_and_one_waking(&format!("left-waking-{}", how.replace(' ', "-")));
+        r.configure("panel", json!({"zoom": 3}));
+        leave(&r, how);
+        assert!(r.w.state.borrow_mut().save_now());
+        let zooms = ["pixel", "oneplus", "third"].map(|phone| saved(&r, phone, "panel")["zoom"].clone());
+        assert_eq!(zooms, [json!(1), json!(2), json!(3)], "{how}");
+    }
+}
+
+fn leave(r: &Rig, how: &str) {
+    match how {
+        "no answer" => {
+            *r.link.wake_error.lock().unwrap() = Some("The phone doesn't answer.".into());
+            r.link.hold_wakes(false);
+            r.until("the start ended", |r| !r.w.streams.flow.borrow().sessions.is_starting());
+        }
+        "stopped" => r.stop(Some("third")),
+        _ => r.w.stop_all_streams(),
+    }
+    r.pump();
+}
+
+#[test]
+fn a_camera_removed_while_it_wakes_leaves_no_settings_behind() {
+    let r = two_live_and_one_waking("removed-waking");
+    r.configure("panel", json!({"zoom": 3}));
+    r.link.unpair("third");
+    r.w.state.borrow_mut().forget_device_settings("third");
+    leave(&r, "no answer");
+    assert_eq!(r.shown().as_deref(), Some("pixel"));
+    assert_eq!(saved(&r, "third", "panel"), Value::Null);
+}

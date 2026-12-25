@@ -6,6 +6,7 @@ These are the docs for working on Telescope. Guides, troubleshooting and every s
 - [Architecture](development/architecture.md) shows how the phone and desktop apps fit together
 - [Desktop architecture](../rust/ARCHITECTURE.md) describes the crates and the plugin rules that make the desktop app work when parts are switched off
 - [Control API](development/protocol.md) describes the phone's endpoints, the pairing QR code and the Browser camera messages
+- [The camera API](development/camera-api.md) lets a camera you built or program be controlled from Telescope, with a pretend camera to try
 - [Writing a plugin](development/writing-plugins.md) is a guide with examples in Lua, plus the [WASM design](development/plugin-wasm.md) for later
 - [Translating](development/translating.md) covers adding a language to either app and keeping new texts translatable
 - [Window parts](development/window-parts.md) has labelled pictures with the name of every part of both apps' main screens

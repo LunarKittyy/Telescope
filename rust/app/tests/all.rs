@@ -12,6 +12,7 @@ mod browser_rtc;
 mod browser_stream;
 mod build_info;
 mod camera_card_ui;
+mod camera_kinds;
 mod cameras_window;
 mod card_shots;
 mod card_stability;

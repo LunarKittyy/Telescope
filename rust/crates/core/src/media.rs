@@ -53,6 +53,7 @@ pub trait FeedStopper: Send + Sync {
 pub struct OpenStop {
     state: Arc<std::sync::Mutex<(bool, Option<Box<dyn Fn() + Send>>)>>,
     waiting: Option<Arc<dyn Fn(&str) + Send + Sync>>,
+    needed: Option<Arc<dyn Fn(&str) + Send + Sync>>,
 }
 
 impl OpenStop {
@@ -64,6 +65,19 @@ impl OpenStop {
     pub fn report_waiting(&self, text: &str) {
         if let Some(report) = &self.waiting {
             report(text);
+        }
+    }
+
+    /// The same with a report for what only the person can do.
+    pub fn with_needed(self, report: impl Fn(&str) + Send + Sync + 'static) -> Self {
+        Self { needed: Some(Arc::new(report)), ..self }
+    }
+
+    /// Report that opening waits for the person, like for a key.
+    pub fn report_needed(&self, text: &str) {
+        match &self.needed {
+            Some(report) => report(text),
+            None => self.report_waiting(text),
         }
     }
 

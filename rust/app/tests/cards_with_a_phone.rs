@@ -141,3 +141,71 @@ fn every_optional_card_is_there_and_works_with_a_phone() {
     check(&r, "back from a browser camera", &mut wrong);
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }
+
+/// The first phone streams, whatever the last click did, and says this about itself.
+fn says(r: &Rig, state: &Value) {
+    let up = r.w.streams.flow.borrow().sessions.find(Some("pixel")).is_some_and(|s| s.has_session());
+    if !up {
+        r.w.stop_all_streams();
+        r.pump();
+        r.start();
+        r.last_worker().says("ok", "Streaming");
+        r.pump();
+    }
+    r.phone_says("pixel", state.clone());
+    r.w.process();
+}
+
+/// Uses every switch and choice on the cards and names those that end up showing something else than their card holds.
+fn disagree(r: &Rig, when: &str, after: &dyn Fn(), wrong: &mut Vec<String>) {
+    let look_again = || {
+        let Ok(slint_interpreter::Value::Number(count)) = r.w.ui.get_global_property("Answers", "count") else { panic!("no Answers") };
+        r.w.ui.set_global_property("Answers", "count", slint_interpreter::Value::Number(count + 1.0)).unwrap();
+        r.skip(100);
+    };
+    for role in [AccessibleRole::Switch, AccessibleRole::RadioButton] {
+        let mut all = ElementQuery::from_root(&r.w.ui).match_descendants().match_accessible_role(role).find_all();
+        let mut seen = std::collections::BTreeSet::new();
+        all.retain(|e| seen.insert(format!("{:?} {:?}", e.accessible_label(), e.absolute_position())));
+        let mut used = 0;
+        for e in &all {
+            if !e.is_valid() || e.accessible_enabled() == Some(false) || e.size().width == 0.0 {
+                continue;
+            }
+            let label = e.accessible_label().unwrap_or_default();
+            click(r, e);
+            after();
+            r.skip(1000);
+            let shows = e.is_valid().then(|| e.accessible_checked());
+            look_again();
+            let holds = e.is_valid().then(|| e.accessible_checked());
+            if shows != holds {
+                wrong.push(format!("{when}: {role:?} {label:?} shows {shows:?}, its card holds {holds:?}"));
+            }
+            used += 1;
+        }
+        assert!(used > 30, "{when}: only {used} {role:?} to use");
+    }
+}
+
+#[test]
+fn a_switch_shows_what_its_card_holds_also_when_the_card_says_no() {
+    let phone = |id: &str| json!({"id": id, "name": id, "token": "t", "ips": ["10.0.0.2"], "cert_sha256": "ab".repeat(32)});
+    let seed = json!({"plugins": {"on": ORDER},
+                      "plugin_configs": {"connection": {"phones": [phone("pixel"), phone("oneplus")], "selected_phone": "pixel"}}});
+    let r = Rig::seeded_on_bus("cards-say-no", seed, |link, bus| in_order(every_plugin_on(bus, Arc::new(OneCamera), link.clone())));
+    r.w.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));
+    r.w.ui.show().unwrap();
+    r.pump();
+    let mut wrong = Vec::new();
+    // A phone that never does what it's asked
+    let state: Value = serde_json::from_str(&std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/state.json")).unwrap()).unwrap();
+    says(&r, &state);
+    disagree(&r, "streaming", &|| says(&r, &state), &mut wrong);
+    says(&r, &state);
+    r.link.hold_wakes(true);
+    r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
+    r.pump();
+    disagree(&r, "while another phone starts", &|| (), &mut wrong);
+    assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}

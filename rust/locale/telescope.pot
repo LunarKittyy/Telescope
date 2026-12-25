@@ -136,6 +136,9 @@ msgstr ""
 msgid "A record of what the app did to help track down a problem"
 msgstr ""
 
+msgid "A smaller number lets in more light and blurs the background more."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr ""
 
@@ -2101,7 +2104,13 @@ msgstr ""
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr ""
 
+msgid "Enter the camera's key on the Camera card"
+msgstr ""
+
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
+msgstr ""
+
+msgid "Enter the key from the camera's own settings."
 msgstr ""
 
 msgid "Enter the stream's new address."
@@ -2189,7 +2198,7 @@ msgstr ""
 msgid "Exposure time"
 msgstr ""
 
-msgid "Exposure, white balance, focus, lenses and the phone camera's other settings."
+msgid "Exposure, white balance, focus, lenses and the camera's other settings."
 msgstr ""
 
 msgid "External"
@@ -2775,7 +2784,7 @@ msgstr ""
 msgid "How bright something has to be to get stripes."
 msgstr ""
 
-msgid "How far away the camera focuses, as the phone numbers it: ∞ is far away and bigger numbers are nearer."
+msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
 msgstr ""
 
 msgid "How far away the camera focuses."
@@ -3161,7 +3170,7 @@ msgstr ""
 msgid "Keep the black level from changing as the light changes."
 msgstr ""
 
-msgid "Keep the phone's flash on as a light."
+msgid "Keep the camera's flash on as a light."
 msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
@@ -3305,16 +3314,13 @@ msgstr ""
 msgid "Let the camera decide."
 msgstr ""
 
+msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
+msgstr ""
+
+msgid "Let the camera set the white balance or set it yourself."
+msgstr ""
+
 msgid "Let the next keyframe through to restore the picture."
-msgstr ""
-
-msgid "Let the phone focus automatically, click the preview to focus on a point or set the distance yourself."
-msgstr ""
-
-msgid "Let the phone pick the exposure or set ISO and shutter speed yourself."
-msgstr ""
-
-msgid "Let the phone set the white balance or set it yourself."
 msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
@@ -3629,7 +3635,7 @@ msgstr ""
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr ""
 
-msgid "Make the picture brighter or darker than the phone's automatic exposure."
+msgid "Make the picture brighter or darker than automatic exposure does."
 msgstr ""
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
@@ -3815,6 +3821,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "More for {name}"
+msgstr ""
+
+msgid "More on this camera"
 msgstr ""
 
 msgid "Motion"
@@ -5033,6 +5042,9 @@ msgid "Preset: {name}"
 msgstr ""
 
 msgid "Presets"
+msgstr ""
+
+msgid "Presets don't save or change this setting."
 msgstr ""
 
 msgid "Press Download under High quality cutout in Background to try again."
@@ -7223,6 +7235,9 @@ msgstr ""
 msgid "Telescope can't read that file as an image"
 msgstr ""
 
+msgid "Telescope can't read the camera's answer."
+msgstr ""
+
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr ""
 
@@ -7393,6 +7408,9 @@ msgid "Telescope rejected the request because it didn't come from this user's Te
 msgstr ""
 
 msgid "Telescope runs nine cameras at once. Take one out first."
+msgstr ""
+
+msgid "Telescope saves the key and only sends it to this camera."
 msgstr ""
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
@@ -7659,10 +7677,16 @@ msgstr ""
 msgid "The camera couldn't take the photo."
 msgstr ""
 
+msgid "The camera didn't take this key."
+msgstr ""
+
 msgid "The camera didn't turn back on"
 msgstr ""
 
 msgid "The camera didn't turn back on. Another app may be using it."
+msgstr ""
+
+msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
 msgstr ""
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
@@ -7683,6 +7707,9 @@ msgstr ""
 msgid "The camera is producing fewer frames than requested. Dim light lowers the frame rate."
 msgstr ""
 
+msgid "The camera isn't answering. Your changes don't reach it."
+msgstr ""
+
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr ""
 
@@ -7693,6 +7720,13 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr ""
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
+msgstr ""
+
+msgid "The camera's key"
+msgstr ""
+
+#, python-brace-format
+msgid "The camera's message: {text}"
 msgstr ""
 
 msgid "The camera's mode doesn't allow that setting."
@@ -8427,6 +8461,9 @@ msgstr ""
 msgid "This camera doesn't have this control"
 msgstr ""
 
+msgid "This camera needs a newer version of Telescope."
+msgstr ""
+
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr ""
 
@@ -9032,6 +9069,9 @@ msgid "Use a cable"
 msgstr ""
 
 msgid "Use a fixed bitrate"
+msgstr ""
+
+msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
 msgstr ""
 
 msgid "Use default"
@@ -9741,7 +9781,7 @@ msgstr ""
 msgid "Zoom in to use this"
 msgstr ""
 
-msgid "Zoom in with the phone's own camera. The picture stays sharp."
+msgid "Zoom in with the camera itself. The picture stays sharp."
 msgstr ""
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."

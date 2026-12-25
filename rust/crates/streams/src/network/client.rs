@@ -1,6 +1,7 @@
 //! What every request for an HTTP stream goes through, the first address as well as each part of a playlist: time limits, the login (Basic
 //! or Digest) and redirects. Only http(s) addresses are asked, and the login only goes to the server it was typed for.
 
+use super::camera::Connection;
 use super::connection::Tcp;
 use super::lookup::Lookup;
 use base64::Engine;
@@ -11,7 +12,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::media::FeedStopper;
 use ureq::http::header::{ACCEPT, AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, LOCATION, RANGE, USER_AGENT, WWW_AUTHENTICATE};
+use ureq::http::{request, Request, Response};
 use ureq::unversioned::transport::{Connector, RustlsConnector};
+use ureq::AsSendBody;
 use url::Url;
 
 /// How long a connect or a wait for the next bytes may take before the camera counts as gone.
@@ -296,11 +299,35 @@ impl Body {
     }
 }
 
+/// A camera with the camera API: every request of its client has its key, and nothing it says leads to another device.
+struct OnlyCamera {
+    origin: Url,
+    key: Mutex<String>,
+}
+
+impl OnlyCamera {
+    /// Any port of it, since a small board often has its video on another one. HTTPS doesn't go back to HTTP.
+    fn has(&self, url: &Url) -> bool {
+        self.origin.host() == url.host() && (self.origin.scheme() == url.scheme() || url.scheme() == "https")
+    }
+}
+
+/// What a camera answered on its API.
+pub(super) struct CameraAnswer {
+    pub status: u16,
+    /// It asks for a user name and password, so it's a web page or a camera of another kind.
+    pub wants_login: bool,
+    pub body: Vec<u8>,
+}
+
 /// The connections and login of one stream.
 #[derive(Clone)]
 pub struct Client {
     agent: ureq::Agent,
     pub(super) login: Arc<Option<Login>>,
+    camera: Option<Arc<OnlyCamera>>,
+    /// The camera's controls, there for as long as its video is read.
+    _controls: Option<Arc<Connection>>,
     stopped: Arc<AtomicBool>,
     /// What went wrong last, for the card: FFmpeg, which reads what comes through here, can't say.
     last_error: Arc<Mutex<Option<HttpError>>>,
@@ -327,7 +354,28 @@ impl Client {
             .timeout_per_read(Some(TIMEOUT))
             .build();
         let agent = ureq::Agent::with_parts(config, Tcp.chain(RustlsConnector::default()), lookup);
-        Ok((Client { agent, login: Arc::new(login), stopped: Arc::default(), last_error: Arc::default() }, url))
+        Ok((Client { agent, login: Arc::new(login), camera: None, _controls: None, stopped: Arc::default(), last_error: Arc::default() }, url))
+    }
+
+    /// The same stream's client for the camera API at `origin`, on which a login typed for a stream isn't sent.
+    pub(super) fn for_camera(&self, origin: &Url) -> Client {
+        Client { login: Arc::default(), camera: Some(Arc::new(OnlyCamera { origin: origin.clone(), key: Mutex::default() })), ..self.clone() }
+    }
+
+    /// Whether requests to this address are allowed: any for a stream, only the camera's own for a camera.
+    pub(super) fn reaches(&self, url: &Url) -> bool {
+        self.camera.as_ref().is_none_or(|camera| camera.has(url))
+    }
+
+    /// The key the camera's requests have from now on, "" for none.
+    pub(super) fn use_key(&self, key: &str) {
+        if let Some(camera) = &self.camera {
+            *camera.key.lock().unwrap_or_else(|e| e.into_inner()) = key.into();
+        }
+    }
+
+    pub(super) fn holding(self, controls: Connection) -> Client {
+        Client { _controls: Some(Arc::new(controls)), ..self }
     }
 
     pub fn stopped(&self) -> bool {
@@ -367,29 +415,61 @@ impl Client {
         self.ask(url, range).map_err(|e| self.failed(e))
     }
 
+    /// Sends one request. `within` is how long it may take up to the last byte of its answer.
+    fn send(&self, request: request::Builder, url: &Url, body: impl AsSendBody, within: Option<Duration>) -> Result<Response<ureq::Body>, HttpError> {
+        if self.stopped() {
+            return Err(HttpError::Stopped);
+        }
+        let auth = match &self.camera {
+            _ if !self.reaches(url) => return Err(HttpError::Unreachable("the camera leads to an address that isn't its own".into())),
+            Some(camera) => Some(camera.key.lock().unwrap_or_else(|e| e.into_inner()).clone()).filter(|key| !key.is_empty()).map(|key| format!("Bearer {key}")),
+            None => self.login.as_ref().as_ref().and_then(|login| login.header(url)),
+        };
+        let mut request = request.uri(url.as_str()).header(USER_AGENT, "Telescope");
+        if let Some(auth) = auth {
+            request = request.header(AUTHORIZATION, auth);
+        }
+        let request = request.body(body).map_err(|_| HttpError::Unreachable("the address makes no sense".into()))?;
+        let request = self.agent.configure_request(request).timeout_global(within).build();
+        self.agent.run(request).map_err(|e| {
+            let text = match e {
+                // Has the address in it, which may hold a token
+                ureq::Error::BadUri(_) => "the address makes no sense".into(),
+                ureq::Error::Other(why) => why.to_string(),
+                e => e.to_string(),
+            };
+            if text.to_ascii_lowercase().contains("certificate") { HttpError::Certificate } else { HttpError::Unreachable(text) }
+        })
+    }
+
+    /// Asks a camera how it is, or for `changes`. No more than `most` bytes of its answer are read.
+    pub(super) fn ask_camera(&self, api: &Url, changes: Option<String>, within: Duration, most: u64) -> Result<CameraAnswer, HttpError> {
+        let answer = match changes {
+            None => self.send(Request::builder(), api, (), Some(within)),
+            Some(changes) => self.send(Request::builder().method("POST").header(CONTENT_TYPE, "application/json"), api, changes, Some(within)),
+        };
+        // Not noted as the last error, which is the video's
+        let ended = |e| if self.stopped() { HttpError::Stopped } else { e };
+        let answer = answer.map_err(ended)?;
+        let status = answer.status().as_u16();
+        let mut asked = answer.headers().get_all(WWW_AUTHENTICATE).iter().filter_map(|v| v.to_str().ok()).map(str::to_ascii_lowercase);
+        let wants_login = asked.any(|how| !how.contains("bearer") && (how.contains("basic") || how.contains("digest")));
+        let mut body = Vec::new();
+        answer.into_body().into_reader().take(most + 1).read_to_end(&mut body).map_err(|e| ended(HttpError::Unreachable(e.to_string())))?;
+        // Cut short it's no JSON either
+        body.truncate(most as usize);
+        Ok(CameraAnswer { status, wants_login, body })
+    }
+
     fn ask(&self, url: &Url, range: Option<(u64, u64)>) -> Result<Answer, HttpError> {
         let mut url = url.clone();
         let (mut redirects, mut challenged) = (0, false);
         loop {
-            if self.stopped() {
-                return Err(HttpError::Stopped);
-            }
-            let mut request = self.agent.get(url.as_str()).header(USER_AGENT, "Telescope").header(ACCEPT, "multipart/x-mixed-replace, image/jpeg, */*");
-            if let Some(auth) = self.login.as_ref().as_ref().and_then(|login| login.header(&url)) {
-                request = request.header(AUTHORIZATION, auth);
-            }
+            let mut request = Request::builder().header(ACCEPT, "multipart/x-mixed-replace, image/jpeg, */*");
             if let Some((from, length)) = range {
                 request = request.header(RANGE, format!("bytes={from}-{}", from.saturating_add(length).saturating_sub(1)));
             }
-            let answer = request.call().map_err(|e| {
-                let text = match e {
-                    // Has the address in it, which may hold a token
-                    ureq::Error::BadUri(_) => "the address makes no sense".into(),
-                    ureq::Error::Other(why) => why.to_string(),
-                    e => e.to_string(),
-                };
-                if text.to_ascii_lowercase().contains("certificate") { HttpError::Certificate } else { HttpError::Unreachable(text) }
-            })?;
+            let answer = self.send(request, &url, (), None)?;
             let header = |name| answer.headers().get(name).and_then(|v| v.to_str().ok());
             let status = answer.status().as_u16();
             match status {

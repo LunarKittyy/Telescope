@@ -590,6 +590,7 @@ impl Settings {
                             }
                             let event = UiEvent { ui: section_id.clone(), callback: callback.clone(), args: args.iter().map(to_json).collect() };
                             crate::input::tips(&s.ui, "changed", &[]);
+                            crate::same::asked(&plugin, args);
                             w.state.borrow_mut().ui_event(&plugin, event);
                             w.process();
                         }
