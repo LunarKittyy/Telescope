@@ -2,7 +2,7 @@
 
 use super::{chroma, Gpu};
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use telescope_core::frame::PersonCut;
 use telescope_core::person_cut::{Area, Closer, View, WayUp, ROUNDS};
@@ -254,12 +254,21 @@ fn able(limits: &wgpu::Limits, net: &Net) -> bool {
         && limits.max_storage_buffer_binding_size as usize >= (net.room + WORK * PIXELS + sums_room(net)) * 16
 }
 
-impl PersonKit {
-    fn build(gpu: &Gpu) -> Result<PersonKit, String> {
-        let (net, device) = (Net::shared(), &gpu.device);
-        if gpu.is_software() || !able(&device.limits(), net) {
-            return Err("the card has no room for it".into());
-        }
+/// Every entry of person.wgsl, the ones that take longest to compile first.
+const ENTRIES: [&str; 22] = ["squeeze", "carry", "deep", "answer", "first", "lines", "look", "last", "point", "certain", "look_round", "put_right", "lines_down", "beside", "light", "same_room", "others", "pull_in", "merge", "mend", "whole_room", "learn"];
+/// How many are compiled side by side.
+const COMPILING: usize = 4;
+
+/// The pipelines of ENTRIES and what they're bound to.
+struct Made {
+    net_layout: wgpu::BindGroupLayout,
+    picture_layout: wgpu::BindGroupLayout,
+    pipelines: HashMap<&'static str, wgpu::ComputePipeline>,
+}
+
+impl Made {
+    fn new(gpu: &Gpu) -> Result<Made, String> {
+        let device = &gpu.device;
         let net_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("person net"), entries: &[storage_entry(0, false), storage_entry(1, true), settings_entry(2, true)] });
         let picture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("person picture"),
@@ -267,7 +276,7 @@ impl PersonKit {
         });
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("person"), source: wgpu::ShaderSource::Wgsl(SHADER.into()) });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("person"), bind_group_layouts: &[Some(&net_layout), Some(&picture_layout)], immediate_size: 0 });
-        let make = |entry: &str| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let make = |entry: &'static str| device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some(entry),
             layout: Some(&layout),
             module: &module,
@@ -275,6 +284,30 @@ impl PersonKit {
             compilation_options: wgpu::PipelineCompilationOptions { zero_initialize_workgroup_memory: false, ..Default::default() },
             cache: None,
         });
+        // Windows' compiler takes over a second for all of them one after the other, and the card's errors only reach the thread that asked
+        let next = AtomicUsize::new(0);
+        let some = || gpu.scoped(|| std::iter::from_fn(|| ENTRIES.get(next.fetch_add(1, Ordering::Relaxed))).map(|&entry| (entry, make(entry))).collect::<Vec<_>>());
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().div_ceil(2)).min(COMPILING);
+        let pipelines = std::thread::scope(|s| {
+            let others: Vec<_> = (1..threads).map(|_| s.spawn(some)).collect();
+            let mut made = some()?;
+            for other in others {
+                made.extend(other.join().map_err(|_| "compiling a shader panicked")??);
+            }
+            Ok::<_, String>(made.into_iter().collect())
+        })?;
+        Ok(Made { net_layout, picture_layout, pipelines })
+    }
+}
+
+impl PersonKit {
+    fn build(gpu: &Gpu) -> Result<PersonKit, String> {
+        let (net, device) = (Net::shared(), &gpu.device);
+        if gpu.is_software() || !able(&device.limits(), net) {
+            return Err("the card has no room for it".into());
+        }
+        let Made { net_layout, picture_layout, mut pipelines } = Made::new(gpu)?;
+        let mut make = |entry: &str| pipelines.remove(entry).expect("every entry is in ENTRIES and used once");
         let (first, point, deep, squeeze, merge, last) = (make("first"), make("point"), make("deep"), make("squeeze"), make("merge"), make("last"));
         let apart = device.limits().min_uniform_buffer_offset_alignment.max(64);
         let mut settings = Vec::new();
@@ -587,6 +620,16 @@ mod tests {
         let kit = gpu.scoped(|| PersonKit::build(&gpu)).unwrap().unwrap();
         let took = gpu.scoped(|| kit.check(&gpu)).unwrap().unwrap();
         eprintln!("{}: {:.2} ms a picture", gpu.adapter_name, took.as_secs_f64() * 1e3);
+    }
+
+    /// Runs on a card that is software too, so the checks on Windows try every entry with its shader compiler.
+    #[test]
+    fn every_entry_compiles() {
+        let Some(gpu) = Gpu::shared().filter(|gpu| able(&gpu.device.limits(), Net::shared())) else { return eprintln!("no graphics card here with the room for it: skipped") };
+        let began = std::time::Instant::now();
+        let made = Made::new(&gpu).unwrap();
+        eprintln!("{}: {} ms", gpu.adapter_name, began.elapsed().as_millis());
+        assert_eq!(made.pipelines.len(), SHADER.matches("@compute").count(), "ENTRIES lacks one");
     }
 
     #[test]
