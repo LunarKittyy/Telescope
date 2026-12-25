@@ -171,7 +171,9 @@ impl RealBackend {
                     stop();
                 }
             }
-            put_in(&file, selected.build, selected.assets.get(&asset.name).unwrap_or(asset)).map(|r| (selected.build, r))
+            let result = put_in(&file, selected.build, selected.assets.get(&asset.name).unwrap_or(asset))?;
+            updates::save_window(&result.relaunch, cancelled);
+            Ok((selected.build, result))
         });
         let _ = std::fs::remove_dir_all(&folder);
         done.map_err(|e| e.0)

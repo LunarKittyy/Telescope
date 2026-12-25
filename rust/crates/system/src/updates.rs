@@ -23,6 +23,8 @@ pub const APPIMAGE_ASSET: &str = "Telescope-x86_64.AppImage";
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 pub const MAX_MANIFEST_BYTES: usize = 256 * 1024;
 const CHUNK: usize = 256 * 1024;
+/// The first start of a new version, which is still on trial.
+const AFTER_UPDATE: &str = "--after-update";
 
 pub fn manifest_url(channel: &str) -> String {
     if channel == "nightly" {
@@ -558,18 +560,38 @@ fn exe_loads(exe: &Path) -> bool {
     let quiet = QuietLoader::new();
     let spawned = Command::new(exe).arg("build-info").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn();
     drop(quiet);
-    let Ok(mut child) = spawned else { return false };
+    let Ok(child) = spawned else { return false };
     // Security software can scan a new exe for a while first, and that isn't a failure
-    let deadline = std::time::Instant::now() + Duration::from_secs(45);
-    while std::time::Instant::now() < deadline {
+    !ended(child, Duration::from_secs(45), &|| false).is_some_and(|status| LOADER_FAILED.contains(&(status.code().unwrap_or(0) as u32)))
+}
+
+/// How a program ended, or None for one that was stopped because it took longer than `limit` or nobody waits for it any more.
+fn ended(mut child: std::process::Child, limit: Duration, cancelled: &dyn Fn() -> bool) -> Option<std::process::ExitStatus> {
+    let deadline = std::time::Instant::now() + limit;
+    while std::time::Instant::now() < deadline && !cancelled() {
         match child.try_wait() {
-            Ok(Some(status)) => return !LOADER_FAILED.contains(&(status.code().unwrap_or(0) as u32)),
-            Ok(None) => std::thread::sleep(Duration::from_millis(100)),
-            Err(_) => return true,
+            Ok(Some(status)) => return Some(status),
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            Err(_) => return None,
         }
     }
     let _ = child.kill();
-    true
+    let _ = child.wait();
+    None
+}
+
+/// Has the version that was just put in compile this person's window, so that its first start only reads it. That start does it itself when this fails.
+pub(crate) fn save_window(relaunch: &[String], cancelled: &dyn Fn() -> bool) {
+    use std::process::{Command, Stdio};
+    let Some((program, flags)) = relaunch.split(|word| word == AFTER_UPDATE).next().and_then(|start| start.split_first()) else { return };
+    let mut command = Command::new(program);
+    command.args(flags).args(["save-windows", "mine"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
+    let saved = command.spawn().is_ok_and(|child| ended(child, Duration::from_secs(20), cancelled).is_some_and(|status| status.success()));
+    if !saved {
+        log::info!("The new version's window wasn't compiled ahead, its first start does it");
+    }
 }
 
 pub fn install_windows(archive: &Path, directory: &Path, build: i64, mv: Mover) -> Result<InstallResult> {
@@ -604,7 +626,7 @@ pub(crate) fn install_windows_if(archive: &Path, directory: &Path, build: i64, m
         }
     }
     let skipped = swap(directory, json!({"platform": "windows", "to_build": build}), mv)?;
-    Ok(InstallResult { relaunch: vec![directory.join(EXE_NAME).to_string_lossy().into_owned(), "--after-update".into()], skipped })
+    Ok(InstallResult { relaunch: vec![directory.join(EXE_NAME).to_string_lossy().into_owned(), AFTER_UPDATE.into()], skipped })
 }
 
 /// What a Linux download must hold: this app's binary, or the Python app's main.py and package.
@@ -686,7 +708,7 @@ pub fn install_linux(archive: &Path, directory: &Path, build: i64, mv: Mover) ->
     } else {
         directory.join("telescope-rs")
     };
-    Ok(InstallResult { relaunch: vec![program.to_string_lossy().into_owned(), "--after-update".into()], skipped: Vec::new() })
+    Ok(InstallResult { relaunch: vec![program.to_string_lossy().into_owned(), AFTER_UPDATE.into()], skipped: Vec::new() })
 }
 
 /// Whether a file is a type 2 AppImage: an ELF file with the format's mark at byte 8.
@@ -712,18 +734,7 @@ fn appimage_starts(image: &[String]) -> bool {
         std::thread::sleep(Duration::from_millis(100));
         spawned = spawn();
     }
-    let Ok(mut child) = spawned else { return false };
-    let deadline = std::time::Instant::now() + Duration::from_secs(45);
-    while std::time::Instant::now() < deadline {
-        match child.try_wait() {
-            Ok(Some(status)) => return status.success(),
-            Ok(None) => std::thread::sleep(Duration::from_millis(100)),
-            Err(_) => return false,
-        }
-    }
-    let _ = child.kill();
-    let _ = child.wait();
-    false
+    spawned.ok().and_then(|child| ended(child, Duration::from_secs(45), &|| false)).is_some_and(|status| status.success())
 }
 
 /// Puts a downloaded AppImage in current's place in one rename, through the same journal and .previous as the tarball, keeping the old
@@ -765,7 +776,7 @@ pub fn install_appimage(new: &Path, current: &Path, extracted: bool, build: i64,
     }
     swap(directory, json!({"platform": "linux", "to_build": build, "entries": [name], "added": [], "appimage": name}), mv)?;
     let mut relaunch = AppImage { file: current.to_path_buf(), extracted }.command();
-    relaunch.push("--after-update".into());
+    relaunch.push(AFTER_UPDATE.into());
     Ok(InstallResult { relaunch, skipped: Vec::new() })
 }
 
@@ -1367,6 +1378,28 @@ mod tests {
     }
 
     #[cfg(unix)]
+    #[cfg(unix)]
+    #[test]
+    fn the_new_version_saves_its_window_without_starting() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tmp("window-ahead");
+        let (program, said) = (dir.join("start.sh"), dir.join("said"));
+        std::fs::write(&program, format!("#!/bin/sh\necho \"$@\" >> '{}'\n", said.display())).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let start = |rest: &[&str]| [&[program.to_string_lossy().into_owned()][..], &rest.iter().map(|s| s.to_string()).collect::<Vec<_>>()].concat();
+        save_window(&start(&["--after-update"]), &|| false);
+        save_window(&start(&["--appimage-extract-and-run", "--after-update"]), &|| false);
+        save_window(&start(&["--after-update", "--moved-from", "old"]), &|| false);
+        // The setup, started as admin, restarts Telescope itself
+        save_window(&[], &|| false);
+        assert_eq!(std::fs::read_to_string(&said).unwrap(), "save-windows mine\n--appimage-extract-and-run save-windows mine\nsave-windows mine\n");
+        // Quitting meanwhile doesn't wait for it
+        std::fs::write(&program, "#!/bin/sh\nexec sleep 30\n").unwrap();
+        let began = std::time::Instant::now();
+        save_window(&start(&["--after-update"]), &|| true);
+        assert!(began.elapsed() < Duration::from_secs(10));
+    }
+
     #[test]
     fn linux_install_rolls_back_when_a_swap_fails() {
         let root = tmp("linux-fail");
