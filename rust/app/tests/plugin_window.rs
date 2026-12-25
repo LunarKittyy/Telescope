@@ -350,7 +350,7 @@ fn a_real_click_on_the_stage_comes_out_as_a_focus_point() {
         vec![Box::new(Focus(h)) as Box<dyn Plugin>, Box::new(telescope_shell::plugins::preview::Preview::default())]
     }, None, None).unwrap();
     w.ui.window().set_size(LogicalSize::new(1200.0, 800.0));
-    w.ui.set_property("p1-has-frame", SValue::Bool(true)).unwrap();
+    w.ui.set_property(&w.card_property("preview", "has-frame").unwrap(), SValue::Bool(true)).unwrap();
     w.state.borrow_mut().bus.emit(Event::FocusPointAvailable { available: true });
     w.process();
     let at = LogicalPosition::new(600.0, 300.0);
@@ -362,7 +362,7 @@ fn a_real_click_on_the_stage_comes_out_as_a_focus_point() {
     let heard = heard.lock().unwrap();
     assert_eq!(heard.len(), 1, "{heard:?}");
     assert!((0.0..=1.0).contains(&heard[0].0) && (0.0..=1.0).contains(&heard[0].1), "{heard:?}");
-    assert_eq!(w.ui.get_property("p1-marker-shown").unwrap(), SValue::Bool(true));
+    assert_eq!(w.ui.get_property(&w.card_property("preview", "marker-shown").unwrap()).unwrap(), SValue::Bool(true));
 }
 
 /// Keeps an outline on the preview, as QR codes does.
@@ -393,7 +393,7 @@ fn a_layer_on_the_preview_moves_to_the_pop_out() {
         Ok(SValue::Model(m)) => m.row_count(),
         other => panic!("{other:?}"),
     };
-    assert_eq!(paths(&w.ui, "p1-layer-paths"), 1);
+    assert_eq!(paths(&w.ui, &w.card_property("preview", "layer-paths").unwrap()), 1);
     assert!(w.call_ui("preview", "card", "pop-out"));
     w.paint_preview();
     w.paint_layers();
