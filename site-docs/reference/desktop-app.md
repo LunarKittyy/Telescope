@@ -78,6 +78,9 @@ Tooltips
 : **Tooltip delay** from instant to 1.5 seconds. **Show the next tooltip sooner** cuts the wait for the one after.
 
 {% <upcoming version="5.5.0"> %}
+Start animation
+: What plays in the preview from pressing **Start** to the first picture. Pick **Warp**, **First light**, **Iris**, **Star trails**, **Constellation**, **Simple** (a line of text and a progress bar) or **Off**. In a call it plays over your wait screen and opens onto your picture. It isn't shown when a dropped stream reconnects and it isn't in recordings.
+
 Plugins button
 : **Plugins** in the header bar opens the list of cards and features you can add or switch off.
 {% </upcoming> %}

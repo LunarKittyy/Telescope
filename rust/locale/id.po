@@ -857,6 +857,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr "Frame rate kamera"
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr "Level kamera: {level}"
@@ -1140,6 +1143,9 @@ msgstr "Pilih gambar yang dilihat aplikasi di kamera virtual saat tidak ada yang
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays while a camera starts. People on a call with you see it too."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr "Pilih apa yang mengaktifkan tanda."
 
@@ -1355,6 +1361,9 @@ msgstr "Koneksi"
 
 msgid "Consider stopping charging or closing other apps."
 msgstr "Sebaiknya hentikan pengisian daya atau tutup aplikasi lain."
+
+msgid "Constellation"
+msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -2291,6 +2300,9 @@ msgstr ""
 
 msgid "Firewall"
 msgstr "Firewall"
+
+msgid "First light"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "Sesuaikan bentuknya"
@@ -6028,6 +6040,9 @@ msgstr "Atur white balance, kecerahan, kontras, dan warna dari sekitar satu deti
 msgid "Set {changes}"
 msgstr "Mengatur {changes}"
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr "Menyiapkan kamera virtual tambahan…"
 
@@ -6303,6 +6318,9 @@ msgstr "Tanda di perangkat lain"
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Efek seru seperti kloning, jubah tembus pandang, lukisan cahaya, tampilan retro, dan datamosh."
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr "Tunggal"
 
@@ -6539,6 +6557,9 @@ msgstr "Mulai dan hentikan otomatis"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "Mulai dan hentikan stream secara otomatis saat aplikasi menggunakan kamera virtual."
+
+msgid "Start animation"
+msgstr ""
 
 msgid "Start anyway"
 msgstr "Tetap mulai"
@@ -9239,6 +9260,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr "Menunggu frame pertama…"
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr "Menunggu gambar pertama dari ponsel"
 
@@ -9271,6 +9295,9 @@ msgstr "Menunggu {source}"
 
 msgid "Warm"
 msgstr "Hangat"
+
+msgid "Warp"
+msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "Tonton gambar 3D di browser headset pada Wi-Fi yang sama."
@@ -10317,6 +10344,10 @@ msgstr "hijau muda"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "stabil kanal rilis pengujian stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
+msgstr ""
 
 msgctxt "search"
 msgid "status bar bottom bar footer list effects running switched on hide show"

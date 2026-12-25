@@ -66,7 +66,7 @@ pub fn sample(look: &Look, played: Option<f64>, colours: Colours, picture: &mut 
 }
 
 /// An opening worked into the picture: made for one opening, dropped after it.
-pub trait Carry {
+pub trait Carry: Send {
     /// Turns the live picture into what is seen now. `lay` puts the look's scene over a picture.
     fn open(&mut self, m: &Moment, lay: &mut dyn FnMut(&mut Picture), picture: &mut Picture);
 }

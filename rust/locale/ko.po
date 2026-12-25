@@ -857,6 +857,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr "카메라 프레임 레이트"
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr "카메라 레벨: {level}"
@@ -1140,6 +1143,9 @@ msgstr "아무것도 스트리밍하지 않는 동안 앱이 가상 카메라에
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays while a camera starts. People on a call with you see it too."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr "표시를 켤 조건을 선택하세요."
 
@@ -1355,6 +1361,9 @@ msgstr "연결"
 
 msgid "Consider stopping charging or closing other apps."
 msgstr "충전을 멈추거나 다른 앱을 닫아 보세요."
+
+msgid "Constellation"
+msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -2291,6 +2300,9 @@ msgstr ""
 
 msgid "Firewall"
 msgstr "방화벽"
+
+msgid "First light"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "원래 모양에 맞추기"
@@ -6028,6 +6040,9 @@ msgstr "약 1초간의 화면을 분석해 화이트 밸런스, 밝기, 대비, 
 msgid "Set {changes}"
 msgstr "{changes} 설정함"
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr "추가 가상 카메라 설정 중…"
 
@@ -6303,6 +6318,9 @@ msgstr "다른 기기에 표시"
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "복제, 투명 망토, 라이트 페인팅, 레트로 효과, 데이터모시 같은 재미있는 효과예요."
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr "단일"
 
@@ -6539,6 +6557,9 @@ msgstr "자동으로 시작 및 중지"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "앱이 가상 카메라를 사용할 때 스트림을 자동으로 시작하고 중지해요."
+
+msgid "Start animation"
+msgstr ""
 
 msgid "Start anyway"
 msgstr "그래도 시작"
@@ -9239,6 +9260,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr "첫 프레임 대기 중…"
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr "휴대폰에서 첫 화면을 기다리는 중"
 
@@ -9271,6 +9295,9 @@ msgstr "{source} 대기 중"
 
 msgid "Warm"
 msgstr "따뜻함"
+
+msgid "Warp"
+msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "같은 Wi-Fi의 헤드셋 브라우저에서 3D 화면을 볼 수 있어요."
@@ -10317,6 +10344,10 @@ msgstr "봄초록색"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "안정 nightly 베타 릴리스 트랙 빌드 테스트 stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
+msgstr ""
 
 msgctxt "search"
 msgid "status bar bottom bar footer list effects running switched on hide show"

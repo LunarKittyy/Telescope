@@ -379,6 +379,7 @@ Two families. Spatial motions (a place, a size) may overshoot a little when they
 | `Press` | A button's face going back after a click | 220 ms, in at once |
 | `Gone` | Says when what is leaving has faded out, for its pop-up to close | the length of a `Fade` out and 40 ms more |
 | `Glow` | The accent ring round Start streaming until the first stream ever: the only thing that moves without being touched | three breaths of 2.6 s at about 30 pictures a second (fewer on a slow computer, in the same time), then a still ring; still from the start with motion reduced or off |
+| `StartStage` | What the preview's stage draws from a start to its first picture (`telescope_core::start`): the longest motion in the app, as long as the start itself, and the only one that opens onto a live picture (0.55 to 0.75 s) | springs in Rust from the times of the steps, so a retarget bends them too; nothing flashes or goes through white; a still per step with motion reduced or off and in a window the processor draws |
 | `Arrival` | Content that took a placeholder's place: half solid in the first frame, then up to full | via `Fade` |
 
 The lens row's outline is not a Worm element. Its two edges are tile numbers on the worm's springs and where a tile number is on screen is read from the tiles each frame, because a spring that chases a place another spring is still moving only moves once that one has stopped (the outline would sit at the placeholder's place and then jump).
@@ -396,7 +397,7 @@ Rules:
 - Text centred in a box is lifted one physical pixel (`property <length> lift: 1phx;`), because Plex's capitals sit low in its line box; a drawing and a name in a tile are centred as one block from the drawing's top to the name's baseline.
 - A move across and down leads with one axis (`Motion.lead`, `Motion.trail`), giving a path that bows and does not run straight or turn a corner.
 - A colour that depends on state animates with `animate background { duration: Motion.tone-for(pressed); easing: Motion.tone; }`; a colour that comes up while held is a `Tone` and is mixed with `Theme.lit` or `mix`, which hold their factor between 0 and 1.
-- No motion but `Glow` runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
+- No motion but `Glow` and `StartStage` runs longer than about 400 ms. No animation changes a card's height except a fold, which is the height change.
 - Reduced motion (the desktop's setting, `TELESCOPE_MOTION=full|reduced|off`, or the `Motion` global) snaps every move but still animates colour and opacity; off turns all animation off.
 - A step of an animation is cheap, for a slow computer's sake. What nobody can see follows nothing: a hidden `Tip` or `Peek` doesn't read its `absolute-position`, and neither should a `changed` handler. `rust/app/tests/smooth_motion.rs` counts what a step works out.
 - An animation starts with the first picture that shows it, not with the click, whose work would use up its first steps. Wait for its end with `Gone`, not with a `Timer`.

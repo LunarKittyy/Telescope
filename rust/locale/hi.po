@@ -858,6 +858,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr "कैमरा फ़्रेम रेट"
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr "कैमरा लेवल: {level}"
@@ -1141,6 +1144,9 @@ msgstr "वह तस्वीर चुनें जो ऐप्स को व
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays while a camera starts. People on a call with you see it too."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr "चुनें कि क्या चीज़ साइन को चालू करती है."
 
@@ -1356,6 +1362,9 @@ msgstr "कनेक्शन"
 
 msgid "Consider stopping charging or closing other apps."
 msgstr "चार्जिंग बंद करने या अन्य ऐप बंद करने पर विचार करें."
+
+msgid "Constellation"
+msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -2294,6 +2303,9 @@ msgstr ""
 
 msgid "Firewall"
 msgstr "फ़ायरवॉल"
+
+msgid "First light"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "आकार में फ़िट करें"
@@ -6040,6 +6052,9 @@ msgstr "तस्वीर के करीब एक सेकंड के ह
 msgid "Set {changes}"
 msgstr "{changes} सेट किया"
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr "और वर्चुअल कैमरे सेट किए जा रहे हैं…"
 
@@ -6315,6 +6330,9 @@ msgstr "दूसरे डिवाइस पर साइन"
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "क्लोन, गायब करने वाला चोगा, लाइट पेंटिंग, रेट्रो लुक और डेटामॉश जैसे मज़ेदार इफ़ेक्ट्स."
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr "सिंगल"
 
@@ -6553,6 +6571,9 @@ msgstr "अपने आप शुरू और बंद करें"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "जब कोई ऐप वर्चुअल कैमरा इस्तेमाल करे, तब अपने आप स्ट्रीम शुरू और बंद करें."
+
+msgid "Start animation"
+msgstr ""
 
 msgid "Start anyway"
 msgstr "फिर भी शुरू करें"
@@ -9257,6 +9278,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr "पहले फ़्रेम का इंतज़ार है…"
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr "फ़ोन से पहली तस्वीर का इंतज़ार है"
 
@@ -9289,6 +9313,9 @@ msgstr "{source} का इंतज़ार है"
 
 msgid "Warm"
 msgstr "हल्का गर्म"
+
+msgid "Warp"
+msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "उसी Wi-Fi पर हेडसेट के ब्राउज़र में 3D तस्वीर देखें."
@@ -10336,6 +10363,10 @@ msgstr "चमकीला हरा"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "स्टेबल नाइटली बीटा रिलीज़ ट्रैक बिल्ड टेस्टिंग stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
+msgstr ""
 
 msgctxt "search"
 msgid "status bar bottom bar footer list effects running switched on hide show"

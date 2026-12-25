@@ -2493,13 +2493,16 @@ fn site_window_scenes(lines: &str) -> Result<Vec<Scene>, String> {
     }).collect()
 }
 
-/// Where how-to clips start (`scenes --play`): a computer that is set up, with no phone yet ("start-empty") or one phone paired ("start-paired").
+/// Where how-to clips start (`scenes --play`): a computer that is set up, with no phone yet ("start-empty") or one phone paired ("start-paired"). TELESCOPE_START_LOOK picks the start animation.
 fn starts() -> Vec<Scene> {
     let start = |id: &'static str, phone: bool| Scene::new(id, move || {
         SITE_PHONE.store(true, std::sync::atomic::Ordering::Relaxed);
         let mut config = main_window_config(phone);
         config["plugin_configs"]["connection"]["computer_id"] = json!("computer-id");
         config["plugin_configs"]["connection"]["computer_name"] = json!("Studio PC");
+        if let Ok(look) = std::env::var("TELESCOPE_START_LOOK") {
+            config["plugin_configs"]["setup"]["appearance"]["start"] = json!(look);
+        }
         if phone {
             config["plugin_configs"]["connection"]["phones"][0]["name"] = json!(site_phone_name());
             config["plugin_configs"]["onboarding"] = json!({"streamed": true});
@@ -2534,12 +2537,12 @@ fn start_cue(step: &str) {
             "2" => status("Phone's camera is opening... ({seconds}s)"),
             "3" => status("Connecting..."),
             "slow" => {
-                w.set_card_property("preview", "card", "start-text", &json!(tr("Waiting for the phone's camera... ({seconds}s)").field("seconds", "9")));
+                w.set_card_property("preview", "card", "start-text", &json!(tr("Camera is opening")));
             }
             "failed" => {
                 w.show_idle_button();
                 status("Not streaming");
-                w.set_card_property("preview", "card", "start-text", &json!(tr("Couldn't start the phone's camera")));
+                w.set_card_property("preview", "card", "start-text", &json!(tr("Couldn't start streaming")));
             }
             "stopped" => {
                 w.show_idle_button();

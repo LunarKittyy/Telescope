@@ -858,6 +858,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr "Kamera kare hızı"
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr "Kamera seviyesi: {level}"
@@ -1141,6 +1144,9 @@ msgstr "Hiçbir şey yayınlanmıyorken uygulamaların sanal kamerada göreceği
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays while a camera starts. People on a call with you see it too."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr "Tabelayı neyin açacağını seç."
 
@@ -1356,6 +1362,9 @@ msgstr "Bağlantı"
 
 msgid "Consider stopping charging or closing other apps."
 msgstr "Şarjı durdurmayı veya diğer uygulamaları kapatmayı düşünebilirsin."
+
+msgid "Constellation"
+msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -2294,6 +2303,9 @@ msgstr ""
 
 msgid "Firewall"
 msgstr "Güvenlik duvarı"
+
+msgid "First light"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "Kendi boyutuna sığdır"
@@ -6040,6 +6052,9 @@ msgstr "Görüntünün yaklaşık bir saniyesinden beyaz dengesini, parlaklığ�
 msgid "Set {changes}"
 msgstr "Ayarladı: {changes}"
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr "Daha fazla sanal kamera kuruluyor…"
 
@@ -6315,6 +6330,9 @@ msgstr "Başka bir cihazdaki tabela"
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Klonlar, görünmezlik pelerini, ışıkla boyama, retro görünümler ve datamosh gibi eğlenceli efektler."
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr "Tek çekim"
 
@@ -6553,6 +6571,9 @@ msgstr "Otomatik olarak başlat ve durdur"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "Bir uygulama sanal kamerayı kullandığında yayını otomatik olarak başlat ve durdur."
+
+msgid "Start animation"
+msgstr ""
 
 msgid "Start anyway"
 msgstr "Yine de başlat"
@@ -9257,6 +9278,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr "İlk kare bekleniyor…"
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr "Telefondan ilk görüntü bekleniyor"
 
@@ -9289,6 +9313,9 @@ msgstr "{source} bekleniyor"
 
 msgid "Warm"
 msgstr "Ilık"
+
+msgid "Warp"
+msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "3D görüntüyü aynı Wi-Fi'daki bir VR gözlüğünün tarayıcısında izle."
@@ -10336,6 +10363,10 @@ msgstr "bahar yeşili"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "kararlı nightly beta sürüm kanalı derlemeler test stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
+msgstr ""
 
 msgctxt "search"
 msgid "status bar bottom bar footer list effects running switched on hide show"

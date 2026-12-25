@@ -117,6 +117,12 @@ A picture only counts as hidden if the steps it went through were handed over af
 
 A step that only passes the finished picture on, like Spout send, takes it in `CpuStep::finished` and reads its pixels on a thread of its own once a program wants them. All readers of one picture share one readback.
 
+## The start animation
+
+`core::start` draws what the preview and the virtual camera show from a start to its first picture. A look is one file with a function from a `Moment` (size, clock and the time each step came) to flat shapes. The window puts them up as Slint paths and `start::raster` draws them over a frame. To add a look, write its file and add it to `LOOKS`.
+
+The stream flow passes each step of a start someone asked for to `Outputs::start_step`. A stream restarting on the camera it already had, for example after a reconnect, sends none. The wait screen's thread draws the look over its picture and keeps the camera until the stream opens it (`outputs::start_show`). From then on the stream's camera loop passes the frames it is about to send through `Outputs::opening`. That comes after every step that hides something and before the last check for a new hiding, and the first hidden frame ends it. Recordings and other readers of the stream get the frames without it.
+
 ## Pausing while the camera isn't watched
 
 The main camera's frame steps and vision stop while no app has read the virtual camera for about 8 s and no other part needs frames; decoding and the phone's link carry on and the camera continues sending the last picture. `shell::idle::IdleGate` holds the answer and the stream worker (`spawn_steps`) looks at it once per frame and no plugin knows about it. The reader comes from the window's watch of the main camera (`crates/shell/src/main_camera.rs`), which emits `Event::CameraWatched` whatever plugins are on. Without the Wait screen plugin it also holds a black picture on that camera between streams on Linux, since v4l2loopback offers a camera to apps only while something writes to it. A computer with no reader signal doesn't pause and only slot 0 does. A reader or any other need for frames ends the pause at the next frame. The steps that hold on to pictures start again (`FramePipeline::forget_history`). `FrameStore::resting` tells a plugin that draws between frames (One picture) that a stream has no new ones because of this.

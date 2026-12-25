@@ -859,6 +859,9 @@ msgstr ""
 msgid "Camera frame rate"
 msgstr "Klatki na sekundę z aparatu"
 
+msgid "Camera is opening"
+msgstr ""
+
 #, python-brace-format
 msgid "Camera level: {level}"
 msgstr "Poziom kamery: {level}"
@@ -1142,6 +1145,9 @@ msgstr "Wybierz obraz wyświetlany przez aplikacje na wirtualnej kamerze, gdy ni
 msgid "Choose what goes to each virtual camera and stream several at the same time."
 msgstr ""
 
+msgid "Choose what plays while a camera starts. People on a call with you see it too."
+msgstr ""
+
 msgid "Choose what turns the sign on."
 msgstr "Wybierz, co włącza wskaźnik."
 
@@ -1357,6 +1363,9 @@ msgstr "Połączenie"
 
 msgid "Consider stopping charging or closing other apps."
 msgstr "Rozważ odłączenie ładowarki lub zamknięcie innych aplikacji."
+
+msgid "Constellation"
+msgstr ""
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -2297,6 +2306,9 @@ msgstr ""
 
 msgid "Firewall"
 msgstr "Zapora"
+
+msgid "First light"
+msgstr ""
 
 msgid "Fit its shape"
 msgstr "Dopasuj do kształtu"
@@ -6052,6 +6064,9 @@ msgstr "Ustaw balans bieli, jasność, kontrast i kolory na podstawie około sek
 msgid "Set {changes}"
 msgstr "Ustawiono {changes}"
 
+msgid "Setting camera up"
+msgstr ""
+
 msgid "Setting up more virtual cameras…"
 msgstr "Konfigurowanie dodatkowych wirtualnych kamer…"
 
@@ -6327,6 +6342,9 @@ msgstr "Sygnalizator na innym urządzeniu"
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Zabawne efekty, takie jak klony, peleryna niewidka, malowanie światłem, styl retro i datamosh."
 
+msgid "Simple"
+msgstr ""
+
 msgid "Single"
 msgstr "Pojedyncze"
 
@@ -6567,6 +6585,9 @@ msgstr "Uruchamiaj i zatrzymuj automatycznie"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "Automatycznie rozpoczynaj i zatrzymuj strumień, gdy aplikacja używa wirtualnej kamery."
+
+msgid "Start animation"
+msgstr ""
 
 msgid "Start anyway"
 msgstr "Uruchom mimo to"
@@ -9275,6 +9296,9 @@ msgstr ""
 msgid "Waiting for the first frame…"
 msgstr "Oczekiwanie na pierwszą klatkę…"
 
+msgid "Waiting for the first picture"
+msgstr ""
+
 msgid "Waiting for the first picture from the phone"
 msgstr "Oczekiwanie na pierwszy obraz z telefonu"
 
@@ -9307,6 +9331,9 @@ msgstr "Oczekiwanie na {source}"
 
 msgid "Warm"
 msgstr "Ciepły"
+
+msgid "Warp"
+msgstr ""
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "Oglądaj obraz 3D w przeglądarce gogli VR w tej samej sieci Wi-Fi."
@@ -10355,6 +10382,10 @@ msgstr "wiosenna zieleń"
 msgctxt "search"
 msgid "stable nightly beta release track builds testing"
 msgstr "stabilny nightly beta wydanie kanał kompilacje testowanie stable nightly beta release track builds testing"
+
+msgctxt "search"
+msgid "start animation loading intro warp stars space iris constellation opening transition call"
+msgstr ""
 
 msgctxt "search"
 msgid "status bar bottom bar footer list effects running switched on hide show"
