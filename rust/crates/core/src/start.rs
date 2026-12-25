@@ -152,7 +152,8 @@ impl Moment<'_> {
     /// `follow` for a speed, which never quite settles while a step takes long (`changes`).
     pub fn speed(&self, to: [f32; 5], creeps: f32, pace: f64) -> f32 {
         if self.still {
-            return to[self.at()];
+            // The last one before the picture is what fades off it
+            return to[self.at().min(LIVE - 1)];
         }
         to[0] + self.changes(&to, creeps).into_iter().map(|(t, by)| by * (1.0 - (1.0 + pace * t) * (-pace * t).exp()) as f32).sum::<f32>()
     }
