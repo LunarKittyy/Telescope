@@ -1378,7 +1378,6 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[cfg(unix)]
     #[test]
     fn the_new_version_saves_its_window_without_starting() {
         use std::os::unix::fs::PermissionsExt;
@@ -1400,6 +1399,7 @@ mod tests {
         assert!(began.elapsed() < Duration::from_secs(10));
     }
 
+    #[cfg(unix)]
     #[test]
     fn linux_install_rolls_back_when_a_swap_fails() {
         let root = tmp("linux-fail");
