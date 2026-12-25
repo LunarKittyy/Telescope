@@ -281,7 +281,9 @@ fn another_size(standard: Standard) {
         };
         let stall = stalls.longest();
         eprintln!("another size: sound after picture by {late:.0?} ms, gone for {} ms, bent by {} ({} before), the computer stood still for {stall:.0?}", now.0, now.1, last.1);
-        if late.iter().any(|late| late.abs() < 40.0) && now.0 < 10 && now.1 <= 2 * last.1.max(20) {
+        // A computer that stood still makes the sound late by as long
+        let allowed = 40.0 + stall.as_secs_f64() * 1000.0;
+        if late.iter().any(|late| late.abs() < allowed) && now.0 < 10 && now.1 <= 2 * last.1.max(20) {
             return;
         }
         failed += u32::from(stall < Duration::from_millis(40));
