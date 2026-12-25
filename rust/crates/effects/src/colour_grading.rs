@@ -5,11 +5,11 @@ use telescope_core::i18n::Fields;
 use crate::cube::{read_cube, write_cube, CubeLut, ReadError};
 use crate::editors::{Change, Curve, Kind, Wheel};
 use crate::grade::{self, Grade, CHANNELS, LINEAR, MASTER_DEFAULT, MASTER_RANGE, WHEELS};
-use crate::shared::{number_in, with_props, Paired};
+use crate::shared::{number_in, read_soon, with_props, Paired, FILE_WAIT};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use telescope_core::actions::{self, SliderSpec};
 use telescope_core::colour::{lattice, LEVELS};
 use telescope_core::event::Event;
@@ -171,8 +171,10 @@ struct Parsed {
     lut: Arc<CubeLut>,
 }
 
-/// A LUT file read on its thread: which read it was, the path, the file's stamp, and what came of it.
-type LutRead = (u64, String, Option<(u128, u64)>, Result<CubeLut, ReadError>);
+/// What reading a LUT file came to: the file's stamp, and the LUT or why there is none. None when the read itself failed.
+type LutCame = Option<(Option<(u128, u64)>, Result<Arc<CubeLut>, ReadError>)>;
+/// A LUT file read on its thread: which read it was, the path, and what came of it.
+type LutRead = (u64, String, LutCame);
 
 fn stamp(path: &Path) -> Option<(u128, u64)> {
     let meta = std::fs::metadata(path).ok()?;
@@ -320,8 +322,9 @@ impl ColourGradingPlugin {
     fn publish(&mut self, host: &mut dyn Host) {
         self.dirty = false;
         self.stage_gen += 1;
-        // the grade isn't whole until the LUT is in: landing it publishes
+        // the grade isn't whole until the LUT is in: landing it publishes, and the last camera's mustn't stay on till then
         if self.lut_loading {
+            host.set_colour_stage(OWNER, None, 0, None);
             return;
         }
         let wanted = self.on && !self.grade.is_identity();
@@ -385,29 +388,40 @@ impl ColourGradingPlugin {
 
     // ── .cube files ───────────────────────────────────────────────────
 
-    /// (the LUT at path or None, the problem with it in words or ""), from the parsed ones while the file is unchanged.
+    /// Reads the LUT at path, or takes the parsed one while the file is unchanged. Nothing of the plugin's, so any thread can.
+    fn lut_reading(&self, path: &str) -> impl FnOnce() -> LutCame + Send + 'static {
+        let known = self.parsed.iter().rev().find(|p| p.path == path).map(|p| (p.stamp, p.lut.clone()));
+        let file = std::path::PathBuf::from(path);
+        move || {
+            let key = stamp(&file);
+            Some((key, match known {
+                Some((parsed, lut)) if key == Some(parsed) => Ok(lut),
+                _ => read_cube(&file).map(Arc::new),
+            }))
+        }
+    }
+
+    /// (the LUT at path or None, the problem with it in words or "").
     fn read_lut(&mut self, path: &str) -> (Option<Arc<CubeLut>>, String) {
-        let key = stamp(Path::new(path));
-        if let Some(key) = key {
-            if let Some(i) = self.parsed.iter().position(|p| p.path == path && p.stamp == key) {
+        let came = self.lut_reading(path)();
+        self.kept_read(path, came)
+    }
+
+    /// What a read of the file at path came to, kept for next time when it worked.
+    fn kept_read(&mut self, path: &str, came: LutCame) -> (Option<Arc<CubeLut>>, String) {
+        if let Some((_, Ok(lut))) = &came {
+            if let Some(i) = self.parsed.iter().position(|p| p.path == path && Arc::ptr_eq(&p.lut, lut)) {
                 let hit = self.parsed.remove(i);
-                let lut = hit.lut.clone();
                 self.parsed.push(hit);
-                return (Some(lut), String::new());
+                return (Some(lut.clone()), String::new());
             }
         }
         #[cfg(test)]
         {
             self.reads += 1;
         }
-        self.kept_read(path, key, read_cube(Path::new(path)))
-    }
-
-    /// What a read of the file at path came to, kept for next time when it worked.
-    fn kept_read(&mut self, path: &str, key: Option<(u128, u64)>, read: Result<CubeLut, ReadError>) -> (Option<Arc<CubeLut>>, String) {
-        match read {
-            Ok(lut) => {
-                let lut = Arc::new(lut);
+        match came {
+            Some((key, Ok(lut))) => {
                 if let Some(stamp) = key {
                     while self.parsed.len() >= KEEP_PARSED {
                         self.parsed.remove(0);
@@ -416,52 +430,38 @@ impl ColourGradingPlugin {
                 }
                 (Some(lut), String::new())
             }
-            Err(ReadError::Cube(e)) => (None, e.translated()),
-            Err(ReadError::Io(_)) => (None, tr(CANT_OPEN)),
+            Some((_, Err(ReadError::Cube(e)))) => (None, e.translated()),
+            Some((_, Err(ReadError::Io(_)))) | None => (None, tr(CANT_OPEN)),
         }
     }
 
-    /// The saved LUT the effect was switched on for: from the parsed ones if the file is unchanged, else read on a thread.
-    fn read_deferred_lut(&mut self, host: &mut dyn Host) {
+    /// Reads the settings' LUT on a thread that is waited for this long at most: the rest comes with lut_landed.
+    fn read_saved_lut(&mut self, wait: Duration) {
         let path = self.lut_path.clone();
-        let cached = stamp(Path::new(&path)).is_some_and(|key| self.parsed.iter().any(|p| p.path == path && p.stamp == key));
-        let Some(poster) = self.auto.poster.clone().filter(|_| !cached) else {
-            let (lut, problem) = self.read_lut(&path);
-            self.grade.lut = lut;
-            self.lut_problem = problem;
-            self.show(host, &self.lut_props());
-            return;
+        let read = self.lut_reading(&path);
+        let came = match self.auto.poster.clone() {
+            Some(poster) => {
+                self.lut_gen += 1;
+                let (generation, slot, late) = (self.lut_gen, self.lut_slot.clone(), path.clone());
+                read_soon("colour-grading-lut", wait, read, move |came| {
+                    slot.lock().unwrap_or_else(|e| e.into_inner()).push((generation, late, came));
+                    poster.post(POST_LUT, Value::Null);
+                })
+            }
+            None => Some(read()),
         };
-        self.lut_gen += 1;
-        let (generation, slot) = (self.lut_gen, self.lut_slot.clone());
-        let spawned = std::thread::Builder::new().name("colour-grading-lut".into()).spawn(move || {
-            let key = stamp(Path::new(&path));
-            let read = read_cube(Path::new(&path));
-            slot.lock().unwrap_or_else(|e| e.into_inner()).push((generation, path, key, read));
-            poster.post(POST_LUT, Value::Null);
-        });
-        self.lut_loading = spawned.is_ok();
-        if !self.lut_loading {
-            let path = self.lut_path.clone();
-            let (lut, problem) = self.read_lut(&path);
-            self.grade.lut = lut;
-            self.lut_problem = problem;
-            self.show(host, &self.lut_props());
-        }
+        self.lut_loading = came.is_none();
+        (self.grade.lut, self.lut_problem) = came.map_or_else(Default::default, |came| self.kept_read(&path, came));
     }
 
     /// The LUT's read finished: it goes into the grade unless the file, the path or the switch changed since.
     fn lut_landed(&mut self, host: &mut dyn Host) {
         let done: Vec<LutRead> = std::mem::take(&mut *self.lut_slot.lock().unwrap_or_else(|e| e.into_inner()));
-        let Some((_, path, key, read)) = done.into_iter().find(|(generation, path, ..)| *generation == self.lut_gen && *path == self.lut_path) else { return };
+        let Some((_, path, came)) = done.into_iter().find(|(generation, path, _)| *generation == self.lut_gen && *path == self.lut_path) else { return };
         if !std::mem::take(&mut self.lut_loading) || !self.on {
             return;
         }
-        #[cfg(test)]
-        {
-            self.reads += 1;
-        }
-        let (lut, problem) = self.kept_read(&path, key, read);
+        let (lut, problem) = self.kept_read(&path, came);
         self.grade.lut = lut;
         self.lut_problem = problem;
         self.show(host, &self.lut_props());
@@ -934,7 +934,8 @@ impl ColourGradingPlugin {
             self.lut_deferred = true;
         }
         if on && std::mem::take(&mut self.lut_deferred) {
-            self.read_deferred_lut(host);
+            self.read_saved_lut(Duration::ZERO);
+            self.show(host, &self.lut_props());
         }
         self.show(host, &json!({"on": on}));
         self.publish(host);
@@ -1404,11 +1405,12 @@ impl Plugin for ColourGradingPlugin {
         // Off: the file waits until the effect is switched on, so a LUT nobody uses costs no parse or memory
         self.drop_lut_read();
         self.lut_deferred = !self.on && !path.is_empty();
-        let (lut, problem) = if path.is_empty() || self.lut_deferred { (None, String::new()) } else { self.read_lut(&path) };
-        g.lut = lut;
-        self.lut_problem = problem;
+        self.lut_problem.clear();
         self.lut_path = path;
         self.grade = g;
+        if self.on && !self.lut_path.is_empty() {
+            self.read_saved_lut(FILE_WAIT);
+        }
         self.auto.wrote = false;
         // once, with the whole grade, so the stream never sees half of it: the next hook with a host does it
         self.dirty = true;
