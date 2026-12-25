@@ -316,15 +316,15 @@ fn slit_bands_match_the_full_scan_byte_for_byte() {
 }
 
 #[test]
-fn the_1998_webcam_gives_the_same_bytes_at_4k_with_a_repeat() {
+fn the_1998_webcam_gives_the_same_bytes_as_wide_as_4k_with_a_repeat() {
     let (mut old, mut new) = twin_webcams();
     let mut history = Vec::new();
     for n in 0..3 {
-        let source = frame_in(&busy_photo(3840, 2160, n), PixelFormat::I420);
+        let source = frame_in(&busy_photo(3840, 216, n), PixelFormat::I420);
         let (mut a, mut b) = (source.clone(), source);
         webcam_through_rgb(&mut old, &mut a);
         assert!(new.run_frame(&mut b));
-        assert!(a.data == b.data, "4K frame {n}");
+        assert!(a.data == b.data, "frame {n}");
         // kept alive, as the history does
         history.push(b);
     }
@@ -766,10 +766,12 @@ fn twin_webcams() -> (Webcam, Webcam) {
 
 #[test]
 fn the_1998_webcam_on_a_frames_own_data_gives_the_bytes_the_rgb_path_did() {
-    for (w, h) in [(1280, 720), (1366, 768), (1000, 562), (321, 241), (640, 483), (2, 2), (321, 1)] {
+    // How often a row or column comes again hangs on the width alone, so strips do: 4 times, 4.27, 3.125, once and a bit, and twice
+    for (w, h) in [(1280, 46), (1366, 50), (1000, 35), (321, 241), (640, 31), (2, 2), (321, 1)] {
         for format in [PixelFormat::I420, PixelFormat::Nv12, PixelFormat::Rgba, PixelFormat::Bgra] {
             let (mut old, mut new) = twin_webcams();
-            for n in 0..6 {
+            // two pictures and a repeat of the second
+            for n in 0..3 {
                 let source = frame_in(&busy_photo(w, h, n), format);
                 let (mut a, mut b) = (source.clone(), source);
                 webcam_through_rgb(&mut old, &mut a);

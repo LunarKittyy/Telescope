@@ -724,12 +724,15 @@ pub(crate) mod tests {
         assert!(r.fills.last().unwrap() < &40, "still {} ms behind", r.fills.last().unwrap());
     }
 
+    /// How far off the phones' clocks are here, in millionths: five times a real one's, so what takes a real one five minutes takes one.
+    const OFF: f64 = 500.0;
+
     #[test]
     fn a_phone_whose_clock_is_off_is_followed_in_the_pauses() {
         let mut r = rig(talk);
-        for tick in 0..30_000i64 {
+        for tick in 0..6_000i64 {
             *r.now.lock().unwrap() += 0.01;
-            while r.sent as f64 <= tick as f64 * (1.0 + 100.0 / 1e6) {
+            while r.sent as f64 <= tick as f64 * (1.0 + OFF / 1e6) {
                 r.piece(r.sent);
                 r.sent += 1;
             }
@@ -744,12 +747,12 @@ pub(crate) mod tests {
 
     #[test]
     fn a_phone_whose_clock_is_slow_never_runs_the_buffer_dry() {
-        // At 100 ppm it took 200 s each time, so 20 minutes had six of them
+        // It took 40 s each time, so 90 s have two of them
         let mut r = rig(talk);
         let mut start = 0;
-        // Each piece comes 10 ms and 1 µs after the last one, whenever the output asks
-        let next = |sent: i64| 100.003 + sent as f64 * 0.01 * (1.0 + 100.0 / 1e6);
-        for tick in 0..120_000 {
+        // Each piece comes 10 ms and 5 µs after the last one, whenever the output asks
+        let next = |sent: i64| 100.003 + sent as f64 * 0.01 * (1.0 + OFF / 1e6);
+        for tick in 0..9_000 {
             let now = 100.0 + tick as f64 * 0.01;
             while next(r.sent) <= now {
                 *r.now.lock().unwrap() = next(r.sent);
@@ -829,9 +832,10 @@ pub(crate) mod tests {
 
     #[test]
     fn a_tone_from_a_phone_whose_clock_runs_fast_or_slow_is_followed_without_a_jump() {
-        for ppm in [200.0, -200.0] {
+        // Unfollowed, half a minute of it is a buffer run dry and a minute one that is 40 ms behind
+        for ppm in [OFF, -OFF] {
             let mut r = rig(|i| 8000.0 * (i as f64 * 997.0 / RATE as f64 * std::f64::consts::TAU).sin());
-            for tick in 0..60_000i64 {
+            for tick in 0..6_500i64 {
                 *r.now.lock().unwrap() += 0.01;
                 while r.sent as f64 <= tick as f64 * (1.0 + ppm / 1e6) {
                     r.piece(r.sent);
@@ -841,7 +845,7 @@ pub(crate) mod tests {
             }
             assert_eq!(r.jb.ran_dry, 0);
             assert!(r.fills[500..].iter().all(|&f| f < 40));
-            assert!(biggest_step(r.last(590_000)) < 1100.0); // the tone's own steepest is 1040
+            assert!(biggest_step(r.last(60_000)) < 1100.0); // the tone's own steepest is 1040
         }
     }
 
