@@ -103,6 +103,11 @@ impl View {
         self.rows.iter().any(|r| r.key == key)
     }
 
+    /// Whether its strip is on the way shut.
+    pub fn shuts(&self, key: &str) -> bool {
+        self.rows.iter().any(|r| r.key == key && !r.open)
+    }
+
     /// The strip of a closed row has shut: its row goes, and this is where it was. Nothing for a row that has opened again meanwhile.
     pub fn remove_shut(&mut self, key: &str) -> Option<usize> {
         let at = self.rows.iter().position(|r| r.key == key && !r.open)?;

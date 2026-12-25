@@ -6,6 +6,7 @@ use serde_json::json;
 use slint::platform::WindowEvent;
 use slint::{ComponentHandle, LogicalPosition};
 use telescope_core::ui::{Issue, Until};
+use telescope_shell::motion::{self, Motion};
 use telescope_shell::{offscreen, steady};
 
 const ROLES: [AccessibleRole; 4] = [AccessibleRole::Button, AccessibleRole::Switch, AccessibleRole::Slider, AccessibleRole::RadioButton];
@@ -68,9 +69,8 @@ fn middle(e: &ElementHandle) -> LogicalPosition {
     LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0)
 }
 
-/// How far a control gets from where it is at most over the next frames.
-fn strays(r: &Rig, e: &ElementHandle) -> f32 {
-    let from = middle(e);
+/// How far a control gets from this place at most over the next frames.
+fn strays(r: &Rig, e: &ElementHandle, from: LogicalPosition) -> f32 {
     (0..9).map(|_| {
         frames(r, 1);
         assert!(!steady::of(&r.w.ui).refuses(), "it is still what the pointer is on");
@@ -91,12 +91,15 @@ fn a_card_stays_under_the_pointer_when_something_comes_up_above_it() {
         drop(state);
         r.w.process();
     };
-    for e in of_a_card.iter().step_by(8).filter(|e| middle(e).y < 520.0) {
+    // Without animations a strip has its whole room at once
+    let motions = [Motion::Full, Motion::Reduced];
+    for (motion, e) in motions.into_iter().flat_map(|m| of_a_card.iter().step_by(8).map(move |e| (m, e))).filter(|(_, e)| middle(e).y < 520.0) {
+        motion::set(&r.w.ui, motion);
         let first = middle(e);
         let from = first;
         point(&r, Some(from));
         show(true);
-        assert!(strays(&r, e) < 0.5, "from {from:?} to {:?}", middle(e));
+        assert!(strays(&r, e, from) < 0.5, "from {from:?} to {:?}", middle(e));
         point(&r, None);
         frames(&r, 9);
         if from.y > 300.0 {
@@ -105,7 +108,7 @@ fn a_card_stays_under_the_pointer_when_something_comes_up_above_it() {
         point(&r, Some(middle(e)));
         let from = middle(e);
         show(false);
-        assert!(strays(&r, e) < 0.5, "from {from:?} to {:?}", middle(e));
+        assert!(strays(&r, e, from) < 0.5, "from {from:?} to {:?}", middle(e));
         point(&r, None);
         frames(&r, 9);
         assert_eq!(middle(e).y, first.y);
@@ -130,12 +133,28 @@ fn the_tiles_stay_under_the_pointer_and_a_banner_that_is_pointed_at_waits_to_go(
     settle(&r);
     let find = |name: &str| ElementHandle::find_by_accessible_label(&r.w.ui, name).next();
     let tile = controls(&r).into_iter().find(|(n, _)| n.contains("Stop streaming")).unwrap().1;
-    point(&r, Some(middle(&tile)));
+    let from = middle(&tile);
+    point(&r, Some(from));
     r.w.state.borrow_mut().banners.show("one", banner("One"), Until::Cleared);
     r.w.process();
-    assert!(strays(&r, &tile) < 0.5);
+    assert!(strays(&r, &tile, from) < 0.5);
     let x = find("Dismiss").expect("the banner is there at once");
     assert!(middle(&x).y > 550.0, "under the cards: {:?}", middle(&x));
+    // Its X shuts it at once, which counts for this time only: it comes back while the strip still shuts, then after it has
+    let mut x = x;
+    for wait in [2, 20] {
+        point(&r, Some(middle(&x)));
+        x.invoke_accessible_default_action();
+        frames(&r, wait);
+        assert!(find("Dismiss").is_none(), "shut by its X");
+        r.w.state.borrow_mut().banners.clear(Some("one"), None);
+        point(&r, Some(middle(&tile)));
+        r.w.state.borrow_mut().banners.show("one", banner("One"), Until::Cleared);
+        r.w.process();
+        frames(&r, 9);
+        x = find("Dismiss").expect("it came up again");
+        assert!(r.w.banner_used().is_none());
+    }
     point(&r, Some(middle(&x)));
     r.w.state.borrow_mut().banners.clear(Some("one"), None);
     r.w.process();

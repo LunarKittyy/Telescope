@@ -2543,11 +2543,13 @@ impl Window {
         let over_picture = |key: &str| preview && telescope_core::ui::PICTURE_BANNERS.contains(&key);
         let steady = crate::steady::of(&self.ui);
         let mut shown = self.state.borrow().banners.all().to_vec();
+        // One that comes back while its strip still shuts is a new one
+        self.banner_used.borrow_mut().take_if(|used| shown.iter().any(|b| b.key() == used) && [&self.banner_view, &self.late_banner_view].iter().any(|v| v.borrow().shuts(used)));
         // Under the pointer nothing shuts by itself, or what is below would come up to it
         let (cards, height) = (self.number("view-top"), self.number("view-height"));
         let strips = [(STRIPS_TOP, cards), (cards + height, cards + height + self.number("late-height"))];
         if let Some(on) = strips.into_iter().find(|(top, bottom)| steady.over(*top, *bottom)) {
-            let used = self.banner_used.borrow().clone();
+            let used = self.banner_used();
             let stays: Vec<_> = [&self.banner_view, &self.late_banner_view].iter().flat_map(|v| v.borrow().staying(&shown)).filter(|b| Some(b.key()) != used.as_deref()).collect();
             steady.wait((!stays.is_empty()).then_some(on));
             shown.extend(stays);
@@ -2577,12 +2579,19 @@ impl Window {
         plugin_banner_from(&plugin_label(title, owner))
     }
 
+    /// The banner whose button or X was pressed, while its strip still shuts.
+    pub fn banner_used(&self) -> Option<String> {
+        self.banner_used.borrow().clone()
+    }
+
     /// A banner's strip has shut: its row goes now, unless the banner has come back since.
     fn banner_shut(&self, key: &str) {
         for (view, rows) in [(&self.banner_view, &self.banner_rows), (&self.picture_banner_view, &self.picture_banner_rows), (&self.late_banner_view, &self.late_banner_rows)] {
             let at = view.borrow_mut().remove_shut(key);
             if let Some(i) = at {
                 rows.remove(i);
+                // Its next one that ends unasked waits for the pointer again
+                self.banner_used.borrow_mut().take_if(|used| used == key);
             }
         }
     }
