@@ -893,9 +893,9 @@ fn leave(code: i32) {
     use std::io::Write;
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
-    #[cfg(target_os = "linux")]
-    if telescope_media::driver_stopped() {
-        // SAFETY: _exit only ends the process, and a normal exit would wait for a thread that never ends
+    #[cfg(unix)]
+    if card_in_use() {
+        // SAFETY: _exit only ends the process. A normal exit would wait for a thread that never ends, or take the driver down under one that is using it
         unsafe { libc::_exit(code) }
     }
     #[cfg(all(unix, debug_assertions))]
@@ -907,6 +907,12 @@ fn leave(code: i32) {
     if code != 0 {
         std::process::exit(code);
     }
+}
+
+/// Whether a thread is still using the graphics card, or is held in its driver for good.
+#[cfg(unix)]
+fn card_in_use() -> bool {
+    telescope_media::driver_stopped() || telescope_core::busy::CARD.is_busy()
 }
 
 /// What a start finds out before anything draws.
@@ -937,6 +943,16 @@ mod tests {
         assert!(super::about("--help").unwrap().contains("--list-actions"));
         assert!(super::about("--version").unwrap().contains(&telescope_system::version::version().to_string()));
         assert!(super::about("pair").is_none() && super::about("--minimized").is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_process_whose_card_is_still_in_use_ends_without_a_clean_up() {
+        assert!(!card_in_use());
+        let held = telescope_core::busy::CARD.hold();
+        assert!(card_in_use());
+        drop(held);
+        assert!(!card_in_use());
     }
 
     #[test]
