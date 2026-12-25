@@ -1,4 +1,4 @@
-wgpu-hal 30.0.1 from crates.io with six changes (search for "Telescope patch").
+wgpu-hal 30.0.1 from crates.io with seven changes (search for "Telescope patch").
 
 First change, in src/vulkan/descriptor.rs: a descriptor pool that would have no pool sizes gets one small sampler entry.
 
@@ -29,5 +29,9 @@ Why: every pipeline is made with a dynamic stencil reference, and wgpu-core only
 Sixth change, in build.rs: it says that it only depends on itself.
 
 Why: Cargo otherwise notes the date of the newest file in the folder. GitHub's kept build has other dates after some merges, so wgpu, Slint and nearly every crate of ours were built again.
+
+Seventh change, in src/vulkan/swapchain/native.rs: the window waits for its next image before it draws on Linux too. Upstream does that on Windows only.
+
+Why: otherwise the window's submission waits for the compositor to let go of the image. The driver can block vkQueueSubmit for that long, and wgpu holds a lock that every other submission needs, so the streams' pictures came late. Measured over five pairs of runs with a graphics card kept busy and one 30 fps stream: 113 submissions took over 2 ms instead of 296, and 95 % of the pictures were at most 40.1 ms apart instead of 42.2. No difference on a quiet card. Safe to drop once wgpu waits on every system.
 
 Drop the folder and the [patch] in Cargo.toml once none of the changes is needed.

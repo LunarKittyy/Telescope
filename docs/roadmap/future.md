@@ -126,7 +126,7 @@ A hardware-decoded picture reaches the effects on the card without a copy throug
 
 ### The window's weight and start time
 
-Compiling the cards of hidden tabs only when they open would save more memory. Later starts read the compiled window from a file. What's still slow is the first start after an update with other cards than a fresh start's, and after switching a card while an added plugin is on (600 to 1500 ms of compiling). Reusing the Vulkan instance would save 24 ms.
+Compiling the cards of hidden tabs only when they open would save more memory. Later starts read the compiled window from a file. What's still slow is the first start after a hand-made or package manager's update with other cards than a fresh start's, and after switching a card while an added plugin is on (600 to 1500 ms of compiling). Reusing the Vulkan instance would save 24 ms.
 
 ## Carried over from the desktop notes
 

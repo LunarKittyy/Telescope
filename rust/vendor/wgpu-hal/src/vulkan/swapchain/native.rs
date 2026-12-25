@@ -261,7 +261,8 @@ impl Surface for NativeSurface {
         // avoid bad frame pacing when the Vulkan driver is using a DXGI swapchain. See
         // https://github.com/gfx-rs/wgpu/issues/8310 and
         // https://github.com/gfx-rs/wgpu/issues/8354 for more details.
-        let fence = if cfg!(target_os = "windows") {
+        // Telescope patch: on Linux too, where a submission that waits for the image holds up every other one
+        let fence = if cfg!(any(target_os = "windows", target_os = "linux")) {
             let raw = unsafe {
                 device
                     .shared
@@ -501,6 +502,8 @@ impl Swapchain for NativeSwapchain {
         if let Some(fence) = self.fence {
             unsafe {
                 // The `wait_all` argument must be `true` to avoid crash on some Android devices. See https://github.com/gfx-rs/wgpu/pull/8769
+                // Telescope patch: no limit on Linux, as in the queue before, since a timeout here loses the device
+                let timeout_ns = if cfg!(target_os = "linux") { u64::MAX } else { timeout_ns };
                 self.device
                     .raw
                     .wait_for_fences(&[fence], true, timeout_ns)

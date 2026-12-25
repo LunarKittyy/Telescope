@@ -533,6 +533,10 @@ pub struct CardPreview {
     gpu: Arc<Gpu>,
     pictures: [Option<wgpu::Texture>; 2],
     plain: Option<wgpu::Texture>,
+    /// The pictures' own small ones shown last: the window may still draw them.
+    showing: [Option<Arc<Small>>; 2],
+    /// Tells its wish from another preview's.
+    number: u64,
     next: usize,
     /// The widest a scope's picture is.
     scope_width: u32,
@@ -546,12 +550,13 @@ pub struct CardPreview {
 
 impl CardPreview {
     pub fn new(gpu: Arc<Gpu>, scope_width: u32) -> CardPreview {
-        CardPreview { gpu, pictures: [None, None], plain: None, next: 0, scope_width, scope: false, samples: ScopeSamples::default(), refused: Strikes::default(), since_check: 0 }
+        static NUMBERS: AtomicU64 = AtomicU64::new(0);
+        CardPreview { number: NUMBERS.fetch_add(1, Ordering::Relaxed), gpu, pictures: [None, None], plain: None, showing: [None, None], next: 0, scope_width, scope: false, samples: ScopeSamples::default(), refused: Strikes::default(), since_check: 0 }
     }
 
     /// The frame as a texture of this size, with the tools of `tint` on it when there is one.
     pub fn paint(&mut self, frame: &Frame, width: u32, height: u32, tint: Option<&TintSpec>) -> Option<wgpu::Texture> {
-        self.paint_with(width, height, tint, |gpu, target| gpu.paint(frame, target))
+        self.paint_with(width, height, tint, None, |gpu, target| gpu.paint(frame, target))
     }
 
     /// Draw a pipeline picture on the same device; one for another device, or one the card gave up on, is drawn from memory once landed and is None before.
@@ -559,20 +564,25 @@ impl CardPreview {
         let card = super::later::on_card(frame).filter(|c| c.paintable(&self.gpu));
         #[cfg(all(target_os = "linux", ffmpeg))]
         if let Some(packed) = frame.picture().and_then(|p| p.as_any().downcast_ref::<Packed>()).filter(|p| p.paintable(&self.gpu)) {
-            return self.paint_with(width, height, tint, |gpu, target| packed.paint(gpu, target));
+            let small = packed.small();
+            small.wish.ask(self.number, (width, height));
+            return self.paint_with(width, height, tint, small.picture.as_ref(), |gpu, target| packed.paint(gpu, target));
         }
         let landed = match card {
             Some(_) => None,
             None => Some(frame.landed()?),
         };
-        self.paint_with(width, height, tint, |gpu, target| match (card, &landed) {
+        if let Some(card) = card {
+            card.small().wish.ask(self.number, (width, height));
+        }
+        self.paint_with(width, height, tint, card.and_then(|c| c.small().picture.as_ref()), |gpu, target| match (card, &landed) {
             (Some(card), _) => card.paint(gpu, target).unwrap_or_else(|| Err("the picture is no longer on this card".into())),
             (None, Some(landed)) => gpu.paint(landed, target),
             (None, None) => Err("no picture to paint".into()),
         })
     }
 
-    fn paint_with(&mut self, width: u32, height: u32, tint: Option<&TintSpec>, paint: impl FnOnce(&Gpu, &wgpu::Texture) -> Result<(), String>) -> Option<wgpu::Texture> {
+    fn paint_with(&mut self, width: u32, height: u32, tint: Option<&TintSpec>, small: Option<&Arc<Small>>, paint: impl FnOnce(&Gpu, &wgpu::Texture) -> Result<(), String>) -> Option<wgpu::Texture> {
         let gpu = self.gpu.clone();
         // Without a scope nothing is read back, so a removed card is looked for here every so often
         self.since_check += 1;
@@ -586,10 +596,20 @@ impl CardPreview {
             }
             slot.clone()
         };
-        let shown = of_size(&mut self.pictures[self.next])?;
+        // One that came with the picture only has to be shown
+        let small = small.filter(|small| small.is((width, height)));
+        let shown = match small {
+            Some(small) if tint.is_none() => small.texture.clone(),
+            _ => of_size(&mut self.pictures[self.next])?,
+        };
+        self.showing[self.next] = small.cloned();
         self.next = 1 - self.next;
-        let plain = if tint.is_some() { of_size(&mut self.plain)? } else { shown.clone() };
-        let painted = paint(&gpu, &plain).and_then(|()| {
+        let plain = match small {
+            Some(small) => small.texture.clone(),
+            None if tint.is_some() => of_size(&mut self.plain)?,
+            None => shown.clone(),
+        };
+        let painted = if small.is_some() { Ok(()) } else { paint(&gpu, &plain) }.and_then(|()| {
             // The scopes judge the picture before any tint, at their own small size
             if self.scope {
                 self.samples.start(&gpu, &plain, self.scope_width);

@@ -41,7 +41,7 @@ Compiling is most of a start. `saved.rs` stores up to 8 compiled windows in `win
 - The first picture people see is the settled window. The kit's motions are off until it's drawn, or for 300 ms with a renderer that can't tell when that is (`appearance::apply_opening`).
 - Packages have a fresh start's windows in `ui-kit/compiled`. The packaging scripts run the new build with `save-windows` to make them. `tools/check_package.py` starts the package with an empty profile and fails if anything has to compile. The file names are fixed there because an update has to replace them.
 - Switching or moving a card starts a hidden `telescope-rs save-windows FOLDER CARDS` that saves the next start's windows (`next_start.rs`). The cards and their order are the only settings it gets. Plugins are asked for their cards without being set up, which keeps it away from phones, cameras, sound devices and the network. It has the lowest priority and ends when Telescope closes or restarts. It's skipped while an added plugin is on because it would run that plugin's code a second time.
-- The first start after an update compiles unless the cards are a fresh start's.
+- When Telescope updates itself, the new version saves its main window before the restart (`save-windows mine`). A first start after any other update compiles unless the cards are a fresh start's.
 - The log has a line for every window with whether it was read or compiled and how long that took.
 - `TELESCOPE_SAVED_WINDOWS=off` compiles every window like before. `TELESCOPE_SAVED_WINDOWS=FOLDER` saves them there, which works for `scenes` and the tests too.
 

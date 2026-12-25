@@ -412,7 +412,7 @@ impl Gpu {
     }
 
     #[cfg(all(target_os = "linux", ffmpeg))]
-    fn send_with(&self, enc: wgpu::CommandEncoder, decoders: Vec<InPlace>) -> Result<wgpu::SubmissionIndex, String> {
+    pub(super) fn send_with(&self, enc: wgpu::CommandEncoder, decoders: Vec<InPlace>) -> Result<wgpu::SubmissionIndex, String> {
         if decoders.is_empty() {
             return Ok(self.submit([enc.finish()]));
         }
@@ -429,12 +429,12 @@ impl Gpu {
 
     /// Only Linux's camera is written from where the card puts a picture (gpu_pack.rs).
     #[cfg(not(all(target_os = "linux", ffmpeg)))]
-    pub(crate) fn pack_held(self: &Arc<Self>, _held: &mut Held, _cancel: &dyn Fn() -> bool) -> Result<Option<Arc<dyn telescope_core::media::CardPicture>>, String> {
+    pub(crate) fn pack_held(self: &Arc<Self>, _held: &mut Held, _wish: &Arc<Wish>, _cancel: &dyn Fn() -> bool) -> Result<Option<Arc<dyn telescope_core::media::CardPicture>>, String> {
         Ok(None)
     }
 
     #[cfg(not(all(target_os = "linux", ffmpeg)))]
-    fn send_with(&self, enc: wgpu::CommandEncoder, _decoders: Vec<InPlace>) -> Result<wgpu::SubmissionIndex, String> {
+    pub(super) fn send_with(&self, enc: wgpu::CommandEncoder, _decoders: Vec<InPlace>) -> Result<wgpu::SubmissionIndex, String> {
         Ok(self.submit([enc.finish()]))
     }
 
@@ -516,7 +516,7 @@ impl Gpu {
         }).inspect_err(|_| *kept = Composed::default())?;
         let (enc, planes, used, decoders) = planes.inspect_err(|_| *kept = Composed::default())?;
         Ok(Held { enc, a: None, b: None, used, width: size.0, height: size.1, format: PixelFormat::I420, number: stamps.number, time_ns: stamps.time_ns, capture_ns: stamps.capture_ns,
-                  waited_ns: own.as_mut().map_or(0, |(_, own)| own.take_waited()), planes: Some(planes), block_chroma: own.is_some_and(|(_, own)| own.block_chroma), imported: true, broken: false, sent: None, decoders, reads: pictures.to_vec() })
+                  waited_ns: own.as_mut().map_or(0, |(_, own)| own.take_waited()), planes: Some(planes), block_chroma: own.is_some_and(|(_, own)| own.block_chroma), imported: true, broken: false, sent: None, decoders, reads: pictures.to_vec(), small: Shrunk::default() })
     }
 
     /// Every row of numbers as one texture, the last picture's while they are the same.

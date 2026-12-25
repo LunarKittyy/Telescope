@@ -294,6 +294,8 @@ pub struct WGPURenderer {
     viewport_bind_group_layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
     pipeline_cache: Rc<RefCell<HashMap<PipelineState, CachedPipeline>>>,
+    /// Telescope patch: a flush that only cleared the screen, for the next one to begin with
+    cleared: (Vec<super::Command>, Vec<super::Vertex>),
 }
 
 /// Rasterizes an image element into an offscreen canvas at the given size.
@@ -485,6 +487,7 @@ impl WGPURenderer {
 
         Self {
             bind_groups: Default::default(),
+            cleared: Default::default(),
             device,
             queue,
 
@@ -523,11 +526,22 @@ impl Renderer for WGPURenderer {
         verts: &[super::Vertex],
         commands: Vec<super::Command>,
     ) -> Self::CommandBuffer {
-        if commands.is_empty() {
+        if commands.is_empty() && self.cleared.0.is_empty() {
             return None;
         }
 
-        let commands = one_pass_per_target(commands);
+        // Telescope patch: Slint clears the window and flushes before it draws, for its rendering notifier. That was a pass and a submission of their own
+        if !commands.is_empty() && commands.iter().all(only_clears_the_screen) {
+            self.cleared = (commands, verts.to_vec());
+            return None;
+        }
+        let (mut clears, cleared_verts) = std::mem::take(&mut self.cleared);
+        for command in &mut clears {
+            // Their corners go after what this flush draws
+            command.triangles_verts = command.triangles_verts.map(|(start, count)| (start + verts.len(), count));
+        }
+        clears.extend(commands);
+        let commands = one_pass_per_target(clears);
 
         // The bind groups recorded below hold this buffer, so it cannot grow mid-frame.
         let needed_slots = commands.len() as u64 * UNIFORM_SLOTS_PER_COMMAND;
@@ -550,8 +564,9 @@ impl Renderer for WGPURenderer {
         let texture_view = output.view.clone();
 
         let vertex_bytes: &[u8] = bytemuck::cast_slice(verts);
-        let vertex_needed =
-            (vertex_bytes.len() as u64).div_ceil(wgpu::COPY_BUFFER_ALIGNMENT) * wgpu::COPY_BUFFER_ALIGNMENT;
+        let cleared_bytes: &[u8] = bytemuck::cast_slice(&cleared_verts);
+        let vertex_needed = ((vertex_bytes.len() + cleared_bytes.len()) as u64).div_ceil(wgpu::COPY_BUFFER_ALIGNMENT)
+            * wgpu::COPY_BUFFER_ALIGNMENT;
         grow_buffer(
             &self.device,
             &mut self.vertex_buffer,
@@ -561,6 +576,10 @@ impl Renderer for WGPURenderer {
         );
         if !vertex_bytes.is_empty() {
             self.queue.write_buffer(&self.vertex_buffer, 0, vertex_bytes);
+        }
+        if !cleared_bytes.is_empty() {
+            self.queue
+                .write_buffer(&self.vertex_buffer, vertex_bytes.len() as u64, cleared_bytes);
         }
         let vertex_buffer = self.vertex_buffer.clone();
 
@@ -909,6 +928,10 @@ impl Segment {
     fn reads(&self, target: RenderTarget) -> bool {
         matches!(target, RenderTarget::Image(image) if self.reads.contains(&image))
     }
+}
+
+fn only_clears_the_screen(command: &super::Command) -> bool {
+    matches!(command.cmd_type, super::CommandType::ClearRect { .. } | super::CommandType::SetRenderTarget(RenderTarget::Screen))
 }
 
 /// Telescope patch: moves what is drawn to a target up to where that target is next drawn to, where nothing between reads either's image. Each switch of target

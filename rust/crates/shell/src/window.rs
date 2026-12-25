@@ -610,6 +610,16 @@ pub fn save_windows(services: &Services, cfg: &Value) -> Result<(), String> {
     save_windows_of(|bus| app_plugins(services, bus), cfg)
 }
 
+/// The same for the main window alone, for the first start after an update. Without a run of its own for an added plugin's card, as in next_start.rs.
+pub fn save_own_window(services: &Services, cfg: &Value) -> Result<(), String> {
+    if crate::next_start::has_added(cfg) {
+        return Ok(());
+    }
+    let state = State::described(|bus| app_plugins(services, bus), &crate::next_start::cards(cfg))?;
+    let Document { files, text, .. } = Document::of(&state);
+    crate::compile::save(Document::NAME, &text, &files, Document::COMPONENT)
+}
+
 pub fn save_windows_of(plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn Plugin>>, cfg: &Value) -> Result<(), String> {
     let mut state = State::described(plugins, cfg)?;
     let Document { files, text, .. } = Document::of(&state);
