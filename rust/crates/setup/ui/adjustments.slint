@@ -94,6 +94,7 @@ component AdjustHeading inherits Rectangle {
             color: Theme.ink2;
             vertical-alignment: center;
             accessible-role: none;
+            if name.preferred-width > name.width + 0.5px: Tip { says: item.name; detail: item.why; inert: true; }
         }
         if item.why != "": Text {
             text: item.why;

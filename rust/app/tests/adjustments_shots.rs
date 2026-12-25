@@ -190,6 +190,29 @@ fn the_list_and_the_banner() {
 }
 
 #[test]
+fn a_cameras_name_that_doesnt_fit_in_the_list_is_in_a_tooltip() {
+    use telescope_core::host::HostUi;
+    let dir = out();
+    let r = rig();
+    feed(&r, snapshot(3, 0, 2));
+    settle(&r, 1100.0);
+    chip(&r).expect("the chip").invoke_accessible_default_action();
+    let long = "The camera on the tall tripod behind the door in the upstairs room that looks onto the garden";
+    for name in ["Pixel", long] {
+        let rows = json!([{"key": "a/", "here": true, "heading": true, "name": name, "icon": "phone", "why": "Streaming", "kind": "status_dim"},
+                          {"key": "a/effort", "here": true, "name": "Lighter effects", "why": "The computer is busy", "tip": "Less work."}]);
+        telescope_shell::host::Ctx { state: &mut r.w.state.borrow_mut(), me: "adjustments".into() }.set_ui_props("header", &json!({"rows": rows}));
+        r.w.process();
+        r.skip(600);
+        assert_eq!(r.tip_over(name), name == long, "{name}");
+    }
+    if let Some(dir) = dir {
+        r.skip(400);
+        offscreen::draw(r.w.ui.window(), 1100.0, 420.0, 3.0).expect("a picture").save_png(&dir.join("heading-tooltip.png")).unwrap();
+    }
+}
+
+#[test]
 fn the_settings_card() {
     let dir = out();
     let r = rig();
