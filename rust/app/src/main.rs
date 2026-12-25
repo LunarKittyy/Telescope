@@ -30,6 +30,7 @@ mod cli;
 mod confirm;
 mod dev;
 mod effect_frames;
+mod pictures;
 mod scenes;
 
 /// The translations built into the program (build.rs).
@@ -287,7 +288,8 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
                 Box::new(mobcam),
                 Box::new(streams),
                 Box::new(telescope_effects::cinema::CinemaPlugin::new()),
-                Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())),
+                Box::new(telescope_effects::background::BackgroundPlugin::with_reader(pictures.clone())
+                    .remembering_in(telescope_core::config::config_path().with_file_name("background_pictures.json"))),
                 Box::new(telescope_effects::face_exposure::FaceExposurePlugin::new()),
                 Box::new(telescope_effects::chroma_key::ChromaKeyPlugin::with_reader(pictures.clone())),
                 Box::new(telescope_effects::fun_pack::FunPackPlugin::new()),
@@ -743,6 +745,7 @@ fn main() {
         Box::new(GpuPreview(telescope_media::gpu::CardPreview::new(gpu, telescope_effects::scopes::SCOPE_WIDTH as u32)))
     }));
     telescope_shell::asleep::when_card_goes(telescope_media::gpu::Gpu::unshare);
+    pictures::install(true);
     let command = words.first().map(String::as_str);
     if command == Some("scenes") {
         // In English unless TELESCOPE_LANG asks for another, whatever this computer speaks

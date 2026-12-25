@@ -46,8 +46,8 @@ impl Held for Screen {
 }
 
 impl WaitScreen for Screen {
-    fn show(&self, width: u32, height: u32, path: Option<&str>, mirror: bool) {
-        self.1.lock().unwrap().push((self.0, (width, height), path.map(String::from), mirror));
+    fn show(&self, width: u32, height: u32, what: &telescope_core::output::Shown, mirror: bool) {
+        self.1.lock().unwrap().push((self.0, (width, height), what.image.clone(), mirror));
     }
     fn set_watched(&self, _watched: bool) {}
 }

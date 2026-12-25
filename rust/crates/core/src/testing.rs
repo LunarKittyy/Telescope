@@ -413,6 +413,10 @@ impl HostSettings for FakeHost {
     fn has_device_settings(&self, _name: &str) -> bool {
         false
     }
+    fn saved_source_ids(&self, prefix: &str) -> Vec<String> {
+        let ids: std::collections::BTreeSet<&String> = self.device_configs.keys().map(|(id, _)| id).filter(|id| id.starts_with(prefix)).collect();
+        ids.into_iter().cloned().collect()
+    }
     fn switch_device(&mut self, prev: Option<&str>, new: Option<&str>) {
         self.note(format!("switch_device {prev:?} {new:?}"));
     }

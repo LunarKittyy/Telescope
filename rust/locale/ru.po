@@ -604,6 +604,9 @@ msgstr "Автоматическая трансляция"
 msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "Автоматически: по USB, когда телефон подключен кабелем, иначе по Wi-Fi."
 
+msgid "Autumn"
+msgstr ""
+
 msgid "Average the parts that hold still with the frames before them to clean up a dim room, without ghosting on anything that moves."
 msgstr "Усреднять неподвижные области с предыдущими кадрами для очистки от шума при слабом освещении без шлейфов от движущихся объектов."
 
@@ -693,8 +696,14 @@ msgstr "Заблокировано из-за Secure Boot"
 msgid "Blocked by Windows or security software"
 msgstr "Заблокировано Windows или антивирусом"
 
+msgid "Blossom"
+msgstr ""
+
 msgid "Blue"
 msgstr "Синий"
+
+msgid "Blue hour"
+msgstr ""
 
 msgid "Blur"
 msgstr "Размытие"
@@ -731,6 +740,9 @@ msgid "Bokeh"
 msgstr "Боке"
 
 msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
+msgstr ""
+
+msgid "Books"
 msgstr ""
 
 msgid "Boost dull colours more than strong colours and skin tones."
@@ -911,6 +923,9 @@ msgstr ""
 
 msgid "Cameras and USB link"
 msgstr "Камеры и USB-связь"
+
+msgid "Camp"
+msgstr ""
 
 msgid "Can't connect to the phone"
 msgstr "Не удается подключиться к телефону"
@@ -1205,6 +1220,9 @@ msgstr "Убрать с телефона"
 
 msgid "Clear script"
 msgstr "Очистить текст"
+
+msgid "Clear skies soon"
+msgstr ""
 
 msgid "Clear zones"
 msgstr "Очистить зоны"
@@ -1746,6 +1764,9 @@ msgstr "Опасно! Владелец репозитория плагина с�
 msgid "Dark"
 msgstr "Темная"
 
+msgid "Dark studio"
+msgstr ""
+
 msgid "Dark, classic, OLED black or light for the whole app"
 msgstr "Темная, классическая, черная для OLED или светлая для всего приложения"
 
@@ -2020,6 +2041,9 @@ msgstr "Пропуск для выравнивания темпа"
 msgid "Dropped frames"
 msgstr "Пропущенные кадры"
 
+msgid "Dusk"
+msgstr ""
+
 msgid "Dynamic"
 msgstr "Динамический"
 
@@ -2151,6 +2175,9 @@ msgstr "Выравнивать тихую и громкую речь."
 
 msgid "Even out two different phones with the same shutter, similar brightness and a colour curve that makes the right picture look like the left."
 msgstr "Выровнять два разных телефона: одинаковая выдержка, схожая яркость и цветовая кривая, подгоняющая правую картинку под левую."
+
+msgid "Evening window"
+msgstr ""
 
 msgid "Every"
 msgstr "Каждые"
@@ -2542,6 +2569,9 @@ msgstr "Гамма"
 msgid "Gamma master"
 msgstr "Мастер-гамма"
 
+msgid "Garden lights"
+msgstr ""
+
 msgid "General"
 msgstr "Общие"
 
@@ -2659,6 +2689,9 @@ msgstr "Видеокарта"
 
 msgid "Green"
 msgstr "Зеленый"
+
+msgid "Greenhouse"
+msgstr ""
 
 msgid "Grid"
 msgstr "Сетка"
@@ -3254,6 +3287,9 @@ msgstr "Интенсивность LUT"
 msgid "Lab"
 msgstr "Лаборатория"
 
+msgid "Lamp"
+msgstr ""
+
 msgid "Language"
 msgstr "Язык"
 
@@ -3443,6 +3479,9 @@ msgstr ""
 
 msgid "Like the camera"
 msgstr "Как у камеры"
+
+msgid "Lilac paper"
+msgstr ""
 
 msgid "Limited"
 msgstr "Ограниченный"
@@ -3828,6 +3867,9 @@ msgstr "Отразить"
 msgid "Mirror it for apps that flip the camera"
 msgstr "Отразить для приложений, которые переворачивают камеру"
 
+msgid "Missing"
+msgstr ""
+
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Нет твоего языка или нашлась ошибка в тексте?"
 
@@ -3859,6 +3901,9 @@ msgstr "Мониторинг"
 msgid "Monochrome"
 msgstr "Однотонные"
 
+msgid "Moon lamp"
+msgstr ""
+
 msgid "More"
 msgstr "Еще"
 
@@ -3870,6 +3915,12 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+msgid "Morning light"
+msgstr ""
+
+msgid "Moth to the light"
 msgstr ""
 
 msgid "Motion"
@@ -4133,6 +4184,9 @@ msgstr "Нет"
 msgid "Normal"
 msgstr "Обычный"
 
+msgid "Northern lights"
+msgstr ""
+
 msgid "Not allowed yet"
 msgstr "Пока не разрешено"
 
@@ -4238,6 +4292,9 @@ msgstr "USB не используется: {reason}."
 msgid "Not working"
 msgstr "Не работает"
 
+msgid "Note on the lens"
+msgstr ""
+
 msgid "Notes"
 msgstr "Заметки"
 
@@ -4330,6 +4387,9 @@ msgstr "ОК"
 
 msgid "OLED"
 msgstr "OLED"
+
+msgid "Observatory"
+msgstr ""
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Off"
@@ -4546,6 +4606,9 @@ msgstr "Открыть журнал"
 msgid "Open or close the step-by-step guide for the virtual camera, the phone app and pairing."
 msgstr "Открыть или закрыть пошаговое руководство по настройке виртуальной камеры, приложения на телефоне и подключения."
 
+msgid "Open picture"
+msgstr ""
+
 msgid "Open plugins folder"
 msgstr "Открыть папку плагинов"
 
@@ -4627,6 +4690,9 @@ msgstr "По Wi-Fi или USB"
 
 msgid "Over Wi-Fi or USB debugging"
 msgstr "По Wi-Fi или с отладкой USB"
+
+msgid "Over the roofs"
+msgstr ""
 
 msgid "Over time"
 msgstr "Во времени"
@@ -4964,6 +5030,9 @@ msgstr "Картинки (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgid "Pictures start to come late at 100%."
 msgstr ""
 
+msgid "Pictures you open stay in this list."
+msgstr ""
+
 msgid "Pill"
 msgstr "Плашка"
 
@@ -5256,6 +5325,9 @@ msgstr ""
 msgid "Radius"
 msgstr "Радиус"
 
+msgid "Rainy window"
+msgstr ""
+
 msgid "Raise by"
 msgstr "Поднять на"
 
@@ -5326,6 +5398,9 @@ msgstr "Запись шлейфов"
 
 msgid "Red"
 msgstr "Красный"
+
+msgid "Red light"
+msgstr ""
 
 msgid "Red/cyan"
 msgstr "Красно-голубой"
@@ -5441,6 +5516,9 @@ msgstr "Удалить {plugin}?"
 #, python-brace-format
 msgid "Remove {shortcut}"
 msgstr "Убрать {shortcut}"
+
+msgid "Remove {}"
+msgstr ""
 
 msgid "Removed"
 msgstr "Удалено"
@@ -5929,6 +6007,10 @@ msgstr "Для этого переключи фокус в ручной режи
 msgid "Set ISO yourself and let the phone pick the shutter speed."
 msgstr ""
 
+#, python-brace-format
+msgid "Set Start animation to Wait screen and it turns into {animation} when you start."
+msgstr ""
+
 msgid "Set White balance to Manual to use this"
 msgstr "Для этого переключи баланс белого в ручной режим"
 
@@ -6362,6 +6444,9 @@ msgstr "Показать {name} в списке"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "Показ в {size}"
+
+msgid "Shown on the picture until you clear it."
+msgstr ""
 
 msgid "Shuffle"
 msgstr "Перемешивание"
@@ -7028,6 +7113,9 @@ msgstr "Растянуть лист, если он все еще кажется 
 msgid "Style"
 msgstr "Стиль"
 
+msgid "Sunflowers"
+msgstr ""
+
 #, python-brace-format
 msgid "Supports: {features}"
 msgstr "Поддерживается: {features}"
@@ -7161,6 +7249,9 @@ msgstr "Сделать фото на телефон с указанными ни
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Делать фото в полном качестве на телефон или DSLR-камеру, включая RAW, если камера его поддерживает."
+
+msgid "Take it off this list. The file isn't deleted."
+msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Сделать один снимок, серию или набор кадров с разной экспозицией либо дистанцией фокусировки."
@@ -7588,6 +7679,9 @@ msgstr ""
 msgid "Temperature is {temp} °C."
 msgstr "Температура: {temp} °C."
 
+msgid "Test card"
+msgstr ""
+
 #, python-brace-format
 msgid "Test request failed: {error}"
 msgstr "Тестовый запрос не удался: {error}"
@@ -7705,6 +7799,9 @@ msgstr "Адрес выглядит так: 192.168.1.20:37099, порт идё�
 
 msgid "The address of this computer that the link uses."
 msgstr "Адрес этого компьютера, используемый в ссылке."
+
+msgid "The animation that belongs to the wait screen you use. Simple if it has none."
+msgstr ""
 
 msgid "The app"
 msgstr "Приложение"
@@ -8833,6 +8930,9 @@ msgstr "На виртуальную камеру"
 msgid "Tolerance"
 msgstr "Допуск"
 
+msgid "Tonight's moon"
+msgstr ""
+
 msgid "Too dark"
 msgstr "Слишком темно"
 
@@ -9593,6 +9693,9 @@ msgstr "Баланс белого"
 msgid "White balance mode"
 msgstr "Режим баланса белого"
 
+msgid "White room"
+msgstr ""
+
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi или сеть"
 
@@ -9837,6 +9940,15 @@ msgstr[2] "Ты выключил их в «Плагинах». Чтобы вер
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Графическое окружение запрашивает подтверждение глобальных горячих клавиш, и ты можешь изменить их комбинации в его настройках. Назначенная комбинация отображается рядом с каждой горячей клавишей."
 
+msgid "Your line"
+msgstr ""
+
+msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your own pictures don't show a line. Pick one of the others to use it."
+msgstr ""
+
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Твои настройки цветовых кругов и кривых привели бы к отсечению цветов. Авторежим применил изменения лишь частично."
 
@@ -9863,6 +9975,9 @@ msgstr "Требуется твой пароль."
 
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "Телефон подключён кабелем. Telescope может использовать USB напрямую, это быстрее."
+
+msgid "Your picture"
+msgstr ""
 
 msgid "Your settings couldn't be read"
 msgstr "Не удалось прочитать твои настройки"
@@ -11221,6 +11336,9 @@ msgstr "{value} (больше недоступно)"
 #, python-brace-format
 msgid "{wheel} colour"
 msgstr "Цвет: {wheel}"
+
+msgid "{} pictures is the most. Remove one to add another."
+msgstr ""
 
 msgid "∞"
 msgstr "∞"

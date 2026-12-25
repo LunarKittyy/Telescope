@@ -632,6 +632,10 @@ export component LookSettings inherits Card {
     in-out property <int> motion-current;
     in property <[string]> start-ids;
     in property <[string]> start-items;
+    in property <[string]> start-details;
+    // The entry that goes with the wait screen, and the picture that is
+    in property <int> start-waits;
+    in property <string> start-wait-picture;
     in-out property <int> start-current;
     in property <float> tip-delay;
     in property <string> tip-delay-text;
@@ -809,6 +813,7 @@ export component LookSettings inherits Card {
             hue: root.hue;
             label: @tr("Start animation");
             items: root.start-items;
+            tip-details: root.start-details;
             columns: 3;
             show-names: true;
             art-size: (self.cell-width - 2 * Theme.u(2)) * 9 / 16;
@@ -822,6 +827,15 @@ export component LookSettings inherits Card {
                 height: starts.art-height;
                 look: id;
                 plays: starts.hovered == i;
+            }
+            Image {
+                x: starts.x-of(root.start-waits) + Theme.u(2);
+                y: starts.y-of(root.start-waits);
+                width: starts.cell-width - 2 * Theme.u(2);
+                height: starts.art-height;
+                visible: starts.hovered != root.start-waits;
+                source: PictureArt.tile(root.start-wait-picture, self.width / 1px, self.height / 1px, (Theme.r-ctl - 1px) / 1px, 0, "", PictureArt.arrived);
+                accessible-role: none;
             }
         }
     }
