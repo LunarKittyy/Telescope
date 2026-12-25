@@ -45,8 +45,7 @@ pub enum Target {
     Usb,
 }
 
-/// How long a connection looks for an announcement, and how long it waits for more phones after the first.
-const FIND_TIME: Duration = Duration::from_secs(5);
+/// How long a connection waits for more phones after the first announcement.
 const FIND_MORE_TIME: Duration = Duration::from_millis(500);
 const CONNECT_TIME: Duration = Duration::from_secs(3);
 /// How often a connection looks again for an added phone that isn't announcing itself yet.
@@ -461,6 +460,7 @@ struct LensLinkSource {
     problem: Mutex<String>,
     /// The sender's rate as the last feed found it.
     rate: crate::feed::LastRate,
+    times: feed::Times,
 }
 
 impl LensLinkSource {
@@ -481,7 +481,7 @@ impl LensLinkSource {
         };
         Self {
             id: SOURCE_ID.into(), name: None, found: Mutex::default(), poster: None, target, announced: String::new(), seen: Seen::default(), mic, control: Arc::default(), usb: usbmux::Daemon::system(),
-            address: Mutex::new(address), problem: Mutex::new(String::new()), rate: Default::default(),
+            address: Mutex::new(address), problem: Mutex::new(String::new()), rate: Default::default(), times: feed::Times::default(),
         }
     }
 
@@ -497,7 +497,7 @@ impl LensLinkSource {
 
     /// Where the followed phone announces itself now. A network that says nothing (multicast dropped) gets `last`, the address it had when it was added or last seen, and true.
     fn wait_for_announcement(&self, last: IpAddr, open: &OpenStop) -> Result<(IpAddr, bool), String> {
-        let deadline = Instant::now() + FIND_TIME;
+        let deadline = Instant::now() + self.times.find;
         while !open.stopped() {
             if let Some(found) = locked(&self.seen).iter().find(|f| f.name == self.announced) {
                 return Ok((found.address, false));
@@ -536,7 +536,7 @@ impl LensLinkSource {
             *locked(&self.address) = Some(address);
             return Ok((address, guessed));
         }
-        let found = discovery::find(open, FIND_TIME, FIND_MORE_TIME);
+        let found = discovery::find(open, self.times.find, FIND_MORE_TIME);
         let events = telescope_core::diagnostics::events();
         for phone in &found {
             events.add("INFO", &format!("LensLink: found {} at {}", phone.name, phone.address));
@@ -589,7 +589,7 @@ impl StreamSource for LensLinkSource {
         let mut problem = String::new();
         let opened = self.connect(open, &mut problem).and_then(|(socket, guessed)| {
             let expected = guessed.then_some(self.announced.as_str());
-            feed::LensLinkFeed::open(socket, open, &self.mic, &self.control, self.target == Target::Usb, expected)
+            feed::LensLinkFeed::open(socket, open, &self.mic, &self.control, self.target == Target::Usb, expected, self.times)
         });
         if matches!(&opened, Err(error) if error.ends_with(protocol::UNSUPPORTED)) {
             problem = tr("The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink.");

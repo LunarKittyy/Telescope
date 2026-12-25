@@ -18,6 +18,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_INCREMENTAL: 0
   CARGO_BUILD_WARNINGS: deny
   UPSTREAM: MyNamesEMurray/LensLink
 
@@ -36,24 +37,72 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/apt-archives
+          key: apt-${{ runner.os }}-${{ hashFiles('.github/workflows/rust.yml') }}
+          restore-keys: apt-${{ runner.os }}-
+
       # FFmpeg's headers for the decoder (bindgen needs clang to read them) and fontconfig for Slint's text
       - name: Install system libraries
         run: |
-          sudo apt-get -o Acquire::Retries=3 update
-          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends clang pkg-config libavcodec-dev libavformat-dev \
+          mkdir -p ~/apt-archives/partial
+          sudo apt-get -o Acquire::Retries=3 -o Dir::Cache::Archives=$HOME/apt-archives update
+          sudo apt-get -o Acquire::Retries=3 -o Dir::Cache::Archives=$HOME/apt-archives install -y --no-install-recommends clang pkg-config libavcodec-dev libavformat-dev \
             libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev libfontconfig1-dev libxkbcommon-dev
+          sudo find /usr/lib/x86_64-linux-gnu -newermt 2020-01-02 -exec touch -h -d 2020-01-01 {} + -exec touch -c -d 2020-01-01 {} +
 
-      - uses: Swatinem/rust-cache@v2
+      - name: Name the kept build
+        id: kept
+        run: echo "tools=$( (rustc -vV; dpkg-query -W 'libav*-dev' 'libsw*-dev' libfontconfig1-dev) | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
         with:
-          workspaces: rust
-          shared-key: lenslink
-          key: ${{ hashFiles('rust/Cargo.toml') }}
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: cargo-registry-
+
+      - uses: actions/cache/restore@v6
+        id: kept-zst
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-
+
+      - name: Unpack the kept build
+        if: steps.kept-zst.outputs.cache-matched-key != ''
+        working-directory: .
+        run: rust/.config/build_dates.sh unpack "$RUNNER_TEMP/kept/target.tar.zst"
+
+      - uses: actions/cache/restore@v6
+        if: steps.kept-zst.outputs.cache-matched-key == ''
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+          key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-linux-${{ steps.kept.outputs.tools }}-
+
+      - name: Tell Cargo what is unchanged since the kept build
+        working-directory: .
+        run: rust/.config/build_dates.sh apply
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.150
 
       - name: Fetch the fake phone at the pinned commit
         run: python3 crates/streams/tests/lenslink/fetch.py target/lenslink-upstream
 
       - name: Test
-        run: cargo test -p telescope-streams --locked -- --ignored fake_phone
+        run: cargo nextest run --workspace --locked --lib -E 'package(telescope-streams) & test(fake_phone)' --run-ignored only
 
   # Their newest main. A red run here, or a changed protocol document, means the receiver needs a look.
   upstream:
@@ -85,17 +134,65 @@ jobs:
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
           echo "changed=$([ -s "$RUNNER_TEMP/changed.txt" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/apt-archives
+          key: apt-${{ runner.os }}-${{ hashFiles('.github/workflows/rust.yml') }}
+          restore-keys: apt-${{ runner.os }}-
+
       - name: Install system libraries
         run: |
-          sudo apt-get -o Acquire::Retries=3 update
-          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends clang pkg-config libavcodec-dev libavformat-dev \
+          mkdir -p ~/apt-archives/partial
+          sudo apt-get -o Acquire::Retries=3 -o Dir::Cache::Archives=$HOME/apt-archives update
+          sudo apt-get -o Acquire::Retries=3 -o Dir::Cache::Archives=$HOME/apt-archives install -y --no-install-recommends clang pkg-config libavcodec-dev libavformat-dev \
             libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev libfontconfig1-dev libxkbcommon-dev
+          sudo find /usr/lib/x86_64-linux-gnu -newermt 2020-01-02 -exec touch -h -d 2020-01-01 {} + -exec touch -c -d 2020-01-01 {} +
 
-      - uses: Swatinem/rust-cache@v2
+      - name: Name the kept build
+        id: kept
+        run: echo "tools=$( (rustc -vV; dpkg-query -W 'libav*-dev' 'libsw*-dev' libfontconfig1-dev) | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
         with:
-          workspaces: rust
-          shared-key: lenslink
-          key: ${{ hashFiles('rust/Cargo.toml') }}
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-registry-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: cargo-registry-
+
+      - uses: actions/cache/restore@v6
+        id: kept-zst
+        with:
+          path: ${{ runner.temp }}/kept/target.tar.zst
+          key: rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-zst-linux-${{ steps.kept.outputs.tools }}-
+
+      - name: Unpack the kept build
+        if: steps.kept-zst.outputs.cache-matched-key != ''
+        working-directory: .
+        run: rust/.config/build_dates.sh unpack "$RUNNER_TEMP/kept/target.tar.zst"
+
+      - uses: actions/cache/restore@v6
+        if: steps.kept-zst.outputs.cache-matched-key == ''
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+          key: rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            rust-linux-${{ steps.kept.outputs.tools }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-linux-${{ steps.kept.outputs.tools }}-
+
+      - name: Tell Cargo what is unchanged since the kept build
+        working-directory: .
+        run: rust/.config/build_dates.sh apply
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.150
 
       - name: Fetch their newest main
         run: python3 crates/streams/tests/lenslink/fetch.py target/lenslink-upstream --ref ${{ steps.diff.outputs.latest }}
@@ -103,7 +200,7 @@ jobs:
       - name: Test
         id: test
         continue-on-error: true
-        run: cargo test -p telescope-streams --locked -- --ignored fake_phone
+        run: cargo nextest run --workspace --locked --lib -E 'package(telescope-streams) & test(fake_phone)' --run-ignored only
 
       - name: Open or update the issue
         if: steps.diff.outputs.changed == 'true' || steps.test.outcome == 'failure'

@@ -189,10 +189,17 @@ impl SpoutDecoder {
 // ── What the plugin and its streams share ───────────────────────────────
 
 /// What the streams' threads read: the senders as there are now and what's picked for each.
-#[derive(Default)]
 struct Shared {
     senders: Mutex<HashMap<String, Sender>>,
     fps: Mutex<HashMap<String, u32>>,
+    /// An idle sender's last picture goes out again after this long.
+    keep_alive: Mutex<Duration>,
+}
+
+impl Default for Shared {
+    fn default() -> Self {
+        Self { senders: Mutex::default(), fps: Mutex::default(), keep_alive: Mutex::new(KEEP_ALIVE) }
+    }
 }
 
 impl Shared {
@@ -416,7 +423,7 @@ impl VideoFeed for SpoutFeed {
                     }
                     return Ok(self.send(picture));
                 }
-                Ok(None) if self.last_sent.elapsed() >= KEEP_ALIVE => {
+                Ok(None) if self.last_sent.elapsed() >= *self.shared.keep_alive.lock().unwrap() => {
                     if let Some((data, _)) = self.last.clone() {
                         return Ok(self.packet(data));
                     }

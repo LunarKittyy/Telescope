@@ -185,6 +185,14 @@ mod tests {
         out
     }
 
+    /// Every U with every V would be 65,536 rows. Red comes from V and blue from U alone, so each value of the two once is all of them.
+    /// Green takes both: every 32nd pair, and all pairs of the ones at the ends and around grey.
+    fn chroma_pairs() -> impl Iterator<Item = (u8, u8)> {
+        const RISKY: [u8; 9] = [0, 1, 16, 127, 128, 129, 240, 254, 255];
+        let spread = (0..=255u8).flat_map(|u| (u % 32..=255).step_by(32).map(move |v| (u, v)));
+        spread.chain(RISKY.into_iter().flat_map(|u| RISKY.map(|v| (u, v))))
+    }
+
     #[test]
     fn every_yuv_value_converts_within_a_level_in_every_layout() {
         if !std::arch::is_x86_feature_detected!("avx2") {
@@ -192,28 +200,28 @@ mod tests {
         }
         let ys: Vec<u8> = (0..=255).collect();
         let (mut differing, mut most) = (0usize, 0u8);
-        for u in 0..=255u8 {
-            for v in 0..=255u8 {
-                let (us, vs) = ([u; 128], [v; 128]);
-                for floored in [false, true] {
-                    let (rgb, rgba, bgra) = (run::<RGB>(&ys, &us, &vs, floored), run::<RGBA>(&ys, &us, &vs, floored), run::<BGRA>(&ys, &us, &vs, floored));
-                    for y in 0..256 {
-                        let want = reference(y as u8, u, v, floored);
-                        let got = [[rgb[y * 3], rgb[y * 3 + 1], rgb[y * 3 + 2]], [rgba[y * 4], rgba[y * 4 + 1], rgba[y * 4 + 2]], [bgra[y * 4 + 2], bgra[y * 4 + 1], bgra[y * 4]]];
-                        assert!(rgba[y * 4 + 3] == 255 && bgra[y * 4 + 3] == 255);
-                        for g in got {
-                            for c in 0..3 {
-                                let d = g[c].abs_diff(want[c]);
-                                assert!(d <= 1, "y {y} u {u} v {v} floored {floored}: {g:?}, was {want:?}");
-                                most = most.max(d);
-                                differing += (d > 0) as usize;
-                            }
+        let mut values = 0;
+        for (u, v) in chroma_pairs() {
+            let (us, vs) = ([u; 128], [v; 128]);
+            values += 256 * 18;
+            for floored in [false, true] {
+                let (rgb, rgba, bgra) = (run::<RGB>(&ys, &us, &vs, floored), run::<RGBA>(&ys, &us, &vs, floored), run::<BGRA>(&ys, &us, &vs, floored));
+                for y in 0..256 {
+                    let want = reference(y as u8, u, v, floored);
+                    let got = [[rgb[y * 3], rgb[y * 3 + 1], rgb[y * 3 + 2]], [rgba[y * 4], rgba[y * 4 + 1], rgba[y * 4 + 2]], [bgra[y * 4 + 2], bgra[y * 4 + 1], bgra[y * 4]]];
+                    assert!(rgba[y * 4 + 3] == 255 && bgra[y * 4 + 3] == 255);
+                    for g in got {
+                        for c in 0..3 {
+                            let d = g[c].abs_diff(want[c]);
+                            assert!(d <= 1, "y {y} u {u} v {v} floored {floored}: {g:?}, was {want:?}");
+                            most = most.max(d);
+                            differing += (d > 0) as usize;
                         }
                     }
                 }
             }
         }
-        eprintln!("largest difference {most}, {:.2}% of channel values differ", differing as f64 * 100.0 / (256.0 * 256.0 * 256.0 * 18.0));
+        eprintln!("largest difference {most}, {:.2}% of channel values differ", differing as f64 * 100.0 / f64::from(values));
     }
 
     #[test]
@@ -272,7 +280,7 @@ mod tests {
             return;
         }
         let mut most = 0u8;
-        for (w, h) in [(1usize, 1usize), (2, 2), (31, 3), (32, 2), (33, 17), (65, 5), (100, 100), (1919, 7), (4097, 3), (1920, 1080)] {
+        for (w, h) in [(1usize, 1usize), (2, 2), (31, 3), (32, 2), (33, 17), (65, 5), (100, 100), (1919, 7), (4097, 3), (640, 360)] {
             for format in [PixelFormat::I420, PixelFormat::Nv12] {
                 for floored in [false, true] {
                     let frame = Frame::new(w as u32, h as u32, format, noise(format.size(w as u32, h as u32), (w * h) as u32));

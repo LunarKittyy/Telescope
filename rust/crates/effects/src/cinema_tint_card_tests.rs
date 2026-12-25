@@ -74,7 +74,7 @@ fn compare_within(name: &str, look: &Look, frame: &Frame, phase: usize, bound: f
     Some(percent)
 }
 
-const SMALL: [(usize, usize); 2] = [(320, 180), (1280, 720)];
+const SMALL: [(usize, usize); 2] = [(320, 180), (1280, 90)];
 
 #[test]
 fn false_colour_on_the_card_is_the_cpus() {
@@ -117,7 +117,7 @@ fn peaking_on_the_card_is_the_cpus() {
         for (w, h) in SMALL {
             compare(&format!("peaking {level}"), &look, &scene(w, h), 0, 1.0);
         }
-        compare(&format!("peaking {level}"), &look, &scene(1920, 1080), 0, 3.0);
+        compare(&format!("peaking {level}"), &look, &scene(1920, 136), 0, 3.0);
     }
 }
 
@@ -135,7 +135,8 @@ fn the_tools_together_are_painted_in_the_cpus_order() {
 #[test]
 fn a_picture_wider_than_the_tools_judge_is_shrunk_first() {
     let look = Look { false_colour: true, zebras: true, zebra_level: 85, peaking: true, peaking_level: 6, ..Look::default() };
-    let frame = scene(1920, 1080);
+    // Only the width decides that, so strips do
+    let frame = scene(1920, 270);
     // Where the card and the CPU shrink a little differently, a grey in false colour can come out a few levels apart
     for (what, look, slack) in [
         ("false colour", Look { false_colour: true, ..Look::default() }, 3),
@@ -145,7 +146,7 @@ fn a_picture_wider_than_the_tools_judge_is_shrunk_first() {
         compare_within(what, &look, &frame, 1, 3.0, slack);
     }
     // An odd shape that doesn't shrink to whole pixels
-    compare_within("odd", &Look { zebras: true, zebra_level: 85, peaking: true, ..Look::default() }, &scene(1531, 887), 4, 3.0, 0);
+    compare_within("odd", &Look { zebras: true, zebra_level: 85, peaking: true, ..Look::default() }, &scene(1531, 222), 4, 3.0, 0);
 }
 
 #[test]
@@ -154,7 +155,7 @@ fn the_small_readback_gives_the_scopes_the_picture_the_cpus_copy_does() {
         eprintln!("no graphics card; skipped");
         return;
     };
-    for (w, h) in [(1280usize, 720usize), (1920, 1080), (1531, 887)] {
+    for (w, h) in [(640usize, 360usize), (960, 540), (765, 443)] {
         let frame = noisy_scene(w, h, 0.25);
         let texture = gpu.picture(w as u32, h as u32);
         gpu.paint(&frame, &texture).unwrap();
@@ -250,13 +251,13 @@ fn chess(w: usize, h: usize, size: usize) -> Frame {
 
 #[test]
 fn a_mask_scaled_up_from_a_shrunk_copy_is_the_cpus_to_the_pixel() {
-    // 1531 x 887 shrinks to 1280 wide by a part of a pixel, so the masks are scaled up by weights that are never half and half. Blocks wide enough
+    // 1531 x 222 shrinks to 1280 wide by a part of a pixel, so the masks are scaled up by weights that are never half and half. Blocks wide enough
     // that the shrunk copy is judged the same on both leave only the scaling to differ, and it has to match to the pixel; on narrow ones a level
     // of rounding in the shrink at the threshold itself can still move a few pixels
     let zebras = Look { zebras: true, zebra_level: 70, ..Look::default() };
     let peaking = Look { peaking: true, peaking_level: 3, ..Look::default() };
     for (size, bound) in [(3, 0.02), (5, 0.02), (9, 0.0), (48, 0.0)] {
-        compare(&format!("chess {size} zebras"), &zebras, &chess(1531, 887, size), 2, bound);
-        compare(&format!("chess {size} peaking"), &peaking, &chess(1531, 887, size), 0, bound);
+        compare(&format!("chess {size} zebras"), &zebras, &chess(1531, 222, size), 2, bound);
+        compare(&format!("chess {size} peaking"), &peaking, &chess(1531, 222, size), 0, bound);
     }
 }

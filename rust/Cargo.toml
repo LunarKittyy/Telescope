@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "app",
     "crates/core",
+    "crates/person-net",
     "crates/ui-kit",
     "crates/link",
     "crates/media",
@@ -30,6 +31,7 @@ publish = false
 # One place for versions, so two crates never pull in two copies of the same thing
 [workspace.dependencies]
 telescope-core = { path = "crates/core" }
+telescope-person-net = { path = "crates/person-net" }
 telescope-ui-kit = { path = "crates/ui-kit" }
 telescope-link = { path = "crates/link" }
 telescope-media = { path = "crates/media" }
@@ -201,6 +203,10 @@ opt-level = 2
 
 # The bubbles' pictures and the framing maths run on the UI thread in a dev build, and unoptimised they are tens of milliseconds
 [profile.dev.package.telescope-effects]
+opt-level = 2
+
+# The person model takes half a second a picture unoptimised, and a second to build
+[profile.dev.package.telescope-person-net]
 opt-level = 2
 
 # Its slowest tests play twenty minutes of sound sample by sample

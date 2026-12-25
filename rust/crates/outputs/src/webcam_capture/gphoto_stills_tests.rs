@@ -330,7 +330,7 @@ fn the_cards_options_become_a_wish() {
 // ── Through the camera's thread ──────────────────────────────────────────────
 
 fn fast() -> Timing {
-    Timing { restart: Duration::from_millis(5), restart_max: Duration::from_millis(20), give_up_runs: 5, silent: Duration::from_secs(5), grace: Duration::from_secs(1) }
+    Timing { restart: Duration::from_millis(5), restart_max: Duration::from_millis(20), give_up_runs: 5, silent: Duration::from_secs(5), grace: Duration::from_secs(1), refresh: Duration::from_millis(200), cycle: Duration::from_millis(300) }
 }
 
 fn connecting(state: &Arc<Mutex<State>>) -> Connect {
