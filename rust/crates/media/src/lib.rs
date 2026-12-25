@@ -149,6 +149,22 @@ fn decoder_missing(what: &str, why: Option<&str>) -> String {
     }
 }
 
+/// Held by a test that opens network streams, so they're closed before it is over. With the libsrt of an FFmpeg other than ours (tools/build_ffmpeg.sh)
+/// a Windows program that ends while it still has a stream open never does.
+pub struct TestStreams;
+
+impl Drop for TestStreams {
+    fn drop(&mut self) {
+        #[cfg(ffmpeg)]
+        if !netfeed::wait_until_closed(std::time::Duration::from_secs(30)) {
+            eprintln!("a network stream is still open");
+            // The normal way out would hang there and say nothing
+            #[cfg(windows)]
+            std::process::abort();
+        }
+    }
+}
+
 /// Whether FFmpeg can be called here (h264_reader.available()). Windows loads its DLLs on first use, so a copy that lost one still
 /// starts: H.264, VP8 and Opus are then missing, MJPEG goes through plain_jpeg and pictures through picture. Without this, nothing
 /// may touch FFmpeg, its destructors included.

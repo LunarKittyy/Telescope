@@ -12,7 +12,7 @@ use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::net::TcpListener;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 use telescope_core::audio::{SoundSink, WaitingSound, ONE_CLOCK_NS, SOUND_LEAD_NS};
 use telescope_core::frame_rate::{FrameRate, SharedRate};
@@ -177,6 +177,16 @@ impl FeedStopper for Stopper {
     }
 }
 
+/// How many streams FFmpeg has open, with those whose reader was dropped and that close on their own thread.
+static OPEN: Mutex<usize> = Mutex::new(0);
+static ONE_CLOSED: Condvar = Condvar::new();
+
+/// Waits at most this long until every stream is closed, and says whether they are.
+pub(crate) fn wait_until_closed(limit: Duration) -> bool {
+    let open = OPEN.lock().unwrap_or_else(PoisonError::into_inner);
+    *ONE_CLOSED.wait_timeout_while(open, limit, |open| *open > 0).unwrap_or_else(PoisonError::into_inner).0 == 0
+}
+
 /// An opened libavformat input and what keeps it valid.
 struct Input {
     ctx: *mut ff::AVFormatContext,
@@ -188,6 +198,11 @@ struct Input {
 }
 
 impl Input {
+    fn new(download: Option<Box<Download>>, control: Arc<Control>) -> Input {
+        *OPEN.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        Input { ctx: ptr::null_mut(), io: ptr::null_mut(), download, control }
+    }
+
     fn close(&mut self) {
         // A camera is told goodbye but never for long
         self.control.wait_at_most(CLOSE_TIME);
@@ -210,6 +225,8 @@ impl Input {
 impl Drop for Input {
     fn drop(&mut self) {
         self.close();
+        *OPEN.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+        ONE_CLOSED.notify_all();
     }
 }
 
@@ -713,7 +730,7 @@ fn open_download(mut download: Box<Download>) -> Result<(Input, u32), NetworkErr
     // A file can name others to open in it
     options.extend([("format_whitelist", format.into()), ("protocol_whitelist", "none".into())]);
     let control = download.control.clone();
-    let mut input = Input { ctx: ptr::null_mut(), io: ptr::null_mut(), download: Some(download), control };
+    let mut input = Input::new(Some(download), control);
     // SAFETY: the buffer goes to the context, which Input frees with it, and the Download stays where it is in its Box
     unsafe {
         let buffer = ff::av_malloc(READ_BUFFER) as *mut u8;
@@ -850,7 +867,7 @@ fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNote
 fn open_over(stream: &NetworkStream, transport: Transport, sound: bool, control: &Arc<Control>, notes: &NetworkNotes, setup_code: &mut Option<c_int>) -> Result<NetFeed, NetworkError> {
     let target = target(stream, transport, sound);
     let url = CString::new(target.url.as_str()).map_err(|_| NetworkError::Failed("the address has a null byte".into()))?;
-    let mut input = Input { ctx: ptr::null_mut(), io: ptr::null_mut(), download: None, control: control.clone() };
+    let mut input = Input::new(None, control.clone());
     let mut time = CONNECT_TIME;
     if let Some(connection) = &target.connection {
         // SAFETY: the connection made is the Input's to close
