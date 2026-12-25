@@ -29,7 +29,7 @@ struct Pretend {
 impl Pretend {
     fn start(kind: &str) -> Pretend {
         let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/development/pretend_camera.py");
-        let mut child = Command::new("python3").args(["-B", script, "--kind", kind, "--port", "0"]).stdin(Stdio::null()).stdout(Stdio::piped()).spawn().expect("python3 starts");
+        let mut child = Command::new("python3").args(["-B", script, "--kind", kind, "--pace", "2", "--port", "0"]).stdin(Stdio::null()).stdout(Stdio::piped()).spawn().expect("python3 starts");
         let mut line = String::new();
         BufReader::new(child.stdout.take().unwrap()).read_line(&mut line).unwrap();
         let port = line.trim().rsplit(':').next().unwrap();
@@ -119,7 +119,7 @@ fn show(r: &Rig, n: usize) {
 
 /// A property of the Camera card's. A wait asks these first, since every look of `find` writes dozens of lines to the test's log.
 fn card(r: &Rig, name: &str) -> String {
-    format!("p{}-{name}", r.w.state.borrow().index("camera_control").unwrap())
+    r.w.card_property("camera_control", name).unwrap()
 }
 
 /// Whether the card has these controls of the camera's own, and the torch or not.

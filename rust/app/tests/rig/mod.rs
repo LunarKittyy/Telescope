@@ -892,6 +892,11 @@ impl Rig {
         self.pump();
     }
 
+    /// Moves the clock on by one frame of many. Unlike skip() it doesn't stop to let threads get on, which takes 15 ms of real time for each.
+    pub fn tick(&self, ms: u64) {
+        offscreen::skip(Duration::from_millis(ms));
+    }
+
     /// Rests the pointer on what a screen reader calls `label`, and gives whether a tooltip came up.
     pub fn tip_over(&self, label: &str) -> bool {
         use i_slint_backend_testing::ElementHandle;

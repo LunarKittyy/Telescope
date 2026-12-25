@@ -69,7 +69,7 @@ fn snapshot(items: usize, shed: u64, level: u8) -> Snapshot {
 fn feed(r: &Rig, snap: Snapshot) {
     r.emit(Event::StatsUpdated { snapshot: snap });
     for _ in 0..30 {
-        r.skip(40);
+        r.tick(40);
         r.w.process();
     }
 }
@@ -97,7 +97,7 @@ fn narrowest(r: &Rig) -> f32 {
 fn settle(r: &Rig, width: f32) {
     r.w.ui.window().set_size(slint::LogicalSize::new(width, 700.0));
     for _ in 0..24 {
-        r.skip(50);
+        r.tick(50);
         offscreen::redraw(r.w.ui.window());
         r.w.process();
     }
@@ -180,7 +180,7 @@ fn the_list_and_the_banner() {
         settle(&r, 1100.0);
         chip(&r).expect("the chip").invoke_accessible_default_action();
         for _ in 0..30 {
-            r.skip(40);
+            r.tick(40);
             r.w.process();
         }
         shot(&r, &dir, &format!("list-open-{look_name}"), 1100.0, 420.0);
@@ -188,7 +188,7 @@ fn the_list_and_the_banner() {
         r.w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
         r.w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: slint::platform::Key::Escape.into() });
         for _ in 0..20 {
-            r.skip(40);
+            r.tick(40);
             r.w.process();
         }
         phone_hot(&r, false);
@@ -232,7 +232,7 @@ fn the_settings_card() {
         settings.ui.set_global_property("Theme", "look", Value::Number(look)).unwrap();
         for _ in 0..20 {
             offscreen::pump();
-            r.skip(40);
+            r.tick(40);
             r.w.process();
         }
         let labels = ["Lighter effects", "Framing by face", "Effects off a busy graphics card", "Dynamic bitrate"];
@@ -264,7 +264,7 @@ fn the_framing_by_face_switch_in_settings() {
                 settings.ui.window().set_size(slint::LogicalSize::new(width, 2600.0));
                 for _ in 0..20 {
                     offscreen::pump();
-                    r.skip(40);
+                    r.tick(40);
                     r.w.process();
                 }
                 let find = |label: &str| ElementHandle::find_by_accessible_label(&settings.ui, label).next().unwrap_or_else(|| panic!("no {label}"));
@@ -303,7 +303,7 @@ fn the_framing_by_face_row_and_its_switch() {
                 assert!(start_right(&r) <= width + 0.5, "{look_name}{size} at {width}: Start ends at {}", start_right(&r));
                 chip(&r).expect("the chip").invoke_accessible_default_action();
                 for _ in 0..30 {
-                    r.skip(40);
+                    r.tick(40);
                     r.w.process();
                 }
                 assert!(ElementHandle::find_by_accessible_label(&r.w.ui, "Framing by face").next().is_some(), "{look_name}{size} at {width}: the row is in the list");
@@ -312,7 +312,7 @@ fn the_framing_by_face_row_and_its_switch() {
                 r.w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
                 r.w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: slint::platform::Key::Escape.into() });
                 for _ in 0..20 {
-                    r.skip(40);
+                    r.tick(40);
                     r.w.process();
                 }
             }
@@ -338,7 +338,7 @@ fn the_chip_comes_and_goes_without_moving_what_is_beside_it() {
         r.emit(Event::StatsUpdated { snapshot: snapshot(items, 0, level) });
         // One loop turn at a time: nothing next to the chip moves on the way in or out
         for step in 0..40 {
-            r.skip(16);
+            r.tick(16);
             r.w.process();
             // Under half a pixel: layout sums can land a hair off the same spot
             let now = (start_right(&r), x_of(&r, "Settings"));
@@ -459,6 +459,10 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
             let four = four_buttons(&r);
             // The words on Sources, Settings, Plugins and Cameras go first, once, while the name and Start are still whole
             let mut first_at = None;
+            // Looked up once: going through the whole window for each at every width was most of the time
+            let (presets, name, start_streaming) = (called(&r, &tr("Presets")), called(&r, &tr("Source")), start_button(&r));
+            let started = called(&r, start);
+            let same_buttons = |width: f32| assert!([&presets, &name, &start_streaming].iter().all(|e| e.is_valid()), "{lang} {state} at {width}: a button was made anew");
             for width in (901..=1700).rev().step_by(10).map(|w| w as f32) {
                 resize(&r, width);
                 if !words(&four) {
@@ -466,8 +470,9 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
                     continue;
                 }
                 assert!(first_at.is_none(), "{lang} {state} at {width}: the first words are back after {first_at:?}");
-                assert!((width_of(&r, &tr("Source")) - 260.0).abs() < 0.5 && width_of(&r, &tr("Presets")) > 40.0, "{lang} {state} at {width}: they go before the name and Presets");
-                assert!(width_of(&r, start) >= 176.0 && start_right(&r) <= width - 7.5, "{lang} {state} at {width}: and before Start");
+                same_buttons(width);
+                assert!((name.size().width - 260.0).abs() < 0.5 && presets.size().width > 40.0, "{lang} {state} at {width}: they go before the name and Presets");
+                assert!(started.size().width >= 176.0 && right_of(&start_streaming) <= width - 7.5, "{lang} {state} at {width}: and before Start");
             }
             // Dragged back and forth over that edge, a quarter of a pixel at a time, it is one edge, each side stays as it is and the least width is one
             let edge = first_at.unwrap_or_else(|| panic!("{lang} {state}: the first words never go"));
@@ -485,11 +490,9 @@ fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core:
             }
             // Every pixel from wide to the least: the words go once and stay gone, and the name is the last to give way
             let mut icons_at = None;
-            // Looked up once: going through the whole window for each at every width was most of the time
-            let (presets, name, start_streaming) = (called(&r, &tr("Presets")), called(&r, &tr("Source")), start_button(&r));
             for width in ((least.ceil() as u32)..=1000).rev().map(|w| w as f32) {
                 resize(&r, width);
-                assert!([&presets, &name, &start_streaming].iter().all(|e| e.is_valid()), "{lang} {state} at {width}: a button was made anew");
+                same_buttons(width);
                 assert!(width >= 900.0 || !words(&four), "{lang} {state} at {width}: the first words are gone where Start gets its short form");
                 let (presets, name) = (presets.size().width, name.size().width);
                 assert!(right_of(&start_streaming) <= width - 7.5, "{lang} {state} at {width}: Start ends at {}", right_of(&start_streaming));
