@@ -186,8 +186,11 @@ export component PartCover inherits Rectangle {
     callback nudged(bool);
     property <bool> drags: part.id.starts-with("pin.");
     property <bool> can: part.can;
+    // The pointer is on it, or on the part of its eye that sticks out
+    property <bool> on-eye;
+    property <bool> over: touch.has-hover || on-eye;
     border-radius: Theme.r-ctl;
-    background: touch.has-hover && can ? Theme.accent.with-alpha(0.22) : transparent;
+    background: root.over && can ? Theme.accent.with-alpha(0.22) : transparent;
     accessible-role: AccessibleRole.switch;
     accessible-label: part.name;
     accessible-description: drags && can ? @tr("Left and right arrows move it.") : part.detail;
@@ -231,17 +234,23 @@ export component PartCover inherits Rectangle {
         }
         clicked => { if (!dragged) { root.toggle(); } }
     }
+    // Over the corner of a button and over the end of a pin's value, above the text and icons in the middle
     if can: Rectangle {
-        x: root.width - self.width + Theme.u(2);
-        y: -Theme.u(2.5);
+        x: root.width - self.width + (drags ? -Theme.u(2) : Theme.u(2));
+        y: root.height / 2 - Theme.u(4.5) - self.height;
         width: Theme.u(9);
         height: Theme.u(8);
         border-radius: Theme.r-handle;
         background: part.hidden ? Theme.press : Theme.accent;
         Icon { source: part.hidden ? Icons.eye-off : Icons.eye; tint: part.hidden ? Theme.ink : Theme.card; width: Theme.u(6.5); height: Theme.u(6.5); }
+        TouchArea {
+            mouse-cursor: pointer;
+            changed has-hover => { root.on-eye = self.has-hover; }
+            clicked => { root.toggle(); }
+        }
     }
     FocusRing { shown: focus.has-focus && KeyFocus.keyboard; radius: Theme.r-ctl; width: parent.width + 4 * Theme.stroke; height: parent.height + 4 * Theme.stroke; }
-    Tip { says: part.tip; detail: part.detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    Tip { says: part.tip; detail: part.detail; hover: root.over; focused: focus.has-focus && KeyFocus.keyboard; }
 }
 
 // Kind "helper". The tint on a bar whose buttons can be hidden now.

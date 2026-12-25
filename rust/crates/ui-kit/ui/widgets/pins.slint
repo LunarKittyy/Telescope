@@ -217,10 +217,9 @@ export component PinReadout inherits Rectangle {
             }
         }
     }
-    // Wider than the pin, for the eye to go beside the number
     spot := EditSpot {
         x: -Theme.u(2);
-        width: parent.width + Theme.u(8);
+        width: parent.width + Theme.u(4);
         enabled: pin.state == 0;
         part: "pin." + pin.id;
         name: pin.name;

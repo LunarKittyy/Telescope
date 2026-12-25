@@ -233,6 +233,22 @@ fn a_pin_is_hidden_and_its_star_brings_it_back() {
     }
 }
 
+/// The eye sticks out over the top of what it belongs to, and that part of it works too.
+#[test]
+fn a_click_on_the_eye_itself_counts() {
+    let r = window("edit-buttons-eye", json!({}));
+    edit(&r);
+    for (id, right) in [("pin.throughput", 12.0), ("active-cards", 6.0), ("plugins", 6.0), ("preview.show", 6.0)] {
+        for hidden in [true, false] {
+            let p = part(&r, id);
+            let pins: Vec<f32> = parts(&r).iter().map(|p| p.x).collect();
+            click(&r, p.x + p.w - right, p.y - 3.0, PointerEventButton::Left);
+            assert_eq!(part(&r, id).hidden, hidden, "{p:?}");
+            assert_eq!(parts(&r).iter().map(|p| p.x).collect::<Vec<_>>(), pins, "nothing moves");
+        }
+    }
+}
+
 #[test]
 fn the_window_never_has_to_grow_for_the_ghosts() {
     let r = window("edit-buttons-narrow", json!({"hidden_parts": ["connection.sources", "presets", "plugins", "cameras", "mcp"]}));
