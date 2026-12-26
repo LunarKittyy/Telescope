@@ -3,7 +3,7 @@
 
 use i_slint_core::accessibility::{accessible_descendents, nearest_accessible_item, AccessibleStringProperty as Says, SupportedAccessibilityAction as Does};
 use i_slint_core::item_tree::{ItemRc, ParentItemTraversalMode};
-use i_slint_core::items::AccessibleRole;
+use i_slint_core::items::{AccessibleRole, WindowItem};
 use i_slint_core::window::WindowInner;
 use slint_interpreter::{ComponentHandle, ComponentInstance};
 use std::collections::BTreeMap;
@@ -310,6 +310,12 @@ fn round(ui: &ComponentInstance) -> (Walk, bool) {
     }
     let were_off: Vec<bool> = all.iter().map(off).collect();
     let mut found = Walk { troubles: names(&all), stops: Vec::new() };
+    // A screen reader is told of the pop-up as a window of its own, around the dialog
+    if let (Some(dialog), Some(window)) = (&dialog, top.downcast::<WindowItem>()) {
+        if window.as_pin_ref().title().is_empty() {
+            found.troubles.push(format!("{}: the window around it has no name", called(dialog)));
+        }
+    }
     let mut stops: Vec<ItemRc> = Vec::new();
     // A menu has the focus as it opens, and Tab leaves it
     if !WindowInner::from_pub(ui.window()).active_popups().is_empty() {

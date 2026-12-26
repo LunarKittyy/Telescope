@@ -4026,9 +4026,6 @@ msgstr[0] "Cần {plugins}, đang bị tắt. Hãy bật luôn."
 msgid "Nerd"
 msgstr "Chi tiết"
 
-msgid "Network presence unavailable"
-msgstr "Không dò được hiện diện"
-
 msgid "Network stream"
 msgstr "Luồng phát qua mạng"
 
@@ -4923,8 +4920,8 @@ msgstr "Đang mở camera điện thoại... ({seconds}s)"
 msgid "Phones and cameras on this network that you can add in one press."
 msgstr "Điện thoại và camera trên mạng này mà bạn có thể thêm chỉ bằng một lần nhấn."
 
-msgid "Phones will be checked over HTTPS instead."
-msgstr "Thay vào đó, điện thoại sẽ được kiểm tra qua HTTPS."
+msgid "Phones may take longer to show up"
+msgstr ""
 
 msgid "Photo mode"
 msgstr "Chế độ chụp ảnh"
@@ -7421,6 +7418,9 @@ msgstr "Telescope có thể dùng cáp USB mà không cần adb."
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope không tìm thấy adb. Đóng hộp thoại này rồi bấm Tải adb trên thẻ."
+
+msgid "Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."
+msgstr ""
 
 msgid "Telescope can't open that file."
 msgstr "Telescope không thể mở tệp đó."
@@ -12487,6 +12487,9 @@ msgstr "∞"
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "Cần {tools} (nằm trong pulseaudio-utils; các hệ thống PipeWire cũng dùng gói này)."
 
+#~ msgid "Network presence unavailable"
+#~ msgstr "Không dò được hiện diện"
+
 #~ msgid "Network streams are removed from Add a source and the source picker."
 #~ msgstr "Luồng phát qua mạng bị bỏ khỏi Thêm nguồn và danh sách chọn nguồn."
 
@@ -12769,6 +12772,9 @@ msgstr "∞"
 
 #~ msgid "Phones and connection"
 #~ msgstr "Điện thoại và kết nối"
+
+#~ msgid "Phones will be checked over HTTPS instead."
+#~ msgstr "Thay vào đó, điện thoại sẽ được kiểm tra qua HTTPS."
 
 #~ msgid "Photos from the nearest focus to the farthest, for focus stacking"
 #~ msgstr "Chụp ảnh từ điểm nét gần nhất đến xa nhất, dùng để xếp chồng độ nét"

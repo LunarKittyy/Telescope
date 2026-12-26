@@ -4044,9 +4044,6 @@ msgstr[2] "Нужны {plugins}, они выключены. Включи их т
 msgid "Nerd"
 msgstr "Подробный"
 
-msgid "Network presence unavailable"
-msgstr "Обнаружение в сети недоступно"
-
 msgid "Network stream"
 msgstr "Сетевой поток"
 
@@ -4941,8 +4938,8 @@ msgstr "Камера телефона открывается... ({seconds} с)"
 msgid "Phones and cameras on this network that you can add in one press."
 msgstr "Телефоны и камеры в этой сети, которые можно добавить одним нажатием."
 
-msgid "Phones will be checked over HTTPS instead."
-msgstr "Вместо этого телефоны будут проверяться по HTTPS."
+msgid "Phones may take longer to show up"
+msgstr ""
 
 msgid "Photo mode"
 msgstr "Режим фото"
@@ -7453,6 +7450,9 @@ msgstr "Telescope может работать с USB-кабелем без adb."
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope не может найти adb. Закрой окно и нажми «Скачать adb» на карточке."
+
+msgid "Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."
+msgstr ""
 
 msgid "Telescope can't open that file."
 msgstr "Telescope не может открыть этот файл."
@@ -12543,6 +12543,9 @@ msgstr "∞"
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "Требуется {tools} (из пакета pulseaudio-utils; системы с PipeWire тоже используют его)."
 
+#~ msgid "Network presence unavailable"
+#~ msgstr "Обнаружение в сети недоступно"
+
 #~ msgid "Network streams are removed from Add a source and the source picker."
 #~ msgstr "Сетевых потоков больше нет в «Добавить источник» и в списке источников."
 
@@ -12825,6 +12828,9 @@ msgstr "∞"
 
 #~ msgid "Phones and connection"
 #~ msgstr "Телефоны и подключение"
+
+#~ msgid "Phones will be checked over HTTPS instead."
+#~ msgstr "Вместо этого телефоны будут проверяться по HTTPS."
 
 #~ msgid "Photos from the nearest focus to the farthest, for focus stacking"
 #~ msgstr "Снимки от ближайшего фокуса к дальнему - для стекинга по фокусу"

@@ -740,9 +740,10 @@ impl ConnectionPlugin {
                 }
                 PresenceUpdate::Restored => host.clear_issue(Some("presence"), None),
                 PresenceUpdate::Degraded(why) => {
-                    host.show_issue("presence", Issue { title: tr("Network presence unavailable"),
-                        text: tr("Phones will be checked over HTTPS instead."), kind: "warn".into(),
-                        details: why, actions: vec![], tell_dismiss: false }, Until::Connected);
+                    log::warn!("{why}");
+                    host.show_issue("presence", Issue { title: tr("Phones may take longer to show up"),
+                        text: tr("Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."), kind: "warn".into(),
+                        details: String::new(), actions: vec![], tell_dismiss: false }, Until::Connected);
                 }
             }
         }
@@ -6602,7 +6603,8 @@ mod tests {
         e.plugin.on_posted(&mut e.host, POST_PRESENCE, &serde_json::Value::Null);
         e.settle();
         assert!(e.link.checks.lock().unwrap().is_empty());
-        assert_eq!(e.issue("presence").unwrap().details, "bind failed");
+        let issue = e.issue("presence").unwrap();
+        assert_eq!((issue.title.as_str(), issue.details.as_str()), ("Phones may take longer to show up", ""), "the raw reason is for the log");
         e.link.presence_updates.lock().unwrap().push(telescope_core::link::PresenceUpdate::Restored);
         e.plugin.on_posted(&mut e.host, POST_PRESENCE, &serde_json::Value::Null);
         assert!(e.issue("presence").is_none());

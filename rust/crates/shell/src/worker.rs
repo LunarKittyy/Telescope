@@ -1908,6 +1908,7 @@ impl Shared {
     }
 
     fn reconnect(self: &Arc<Self>) -> Option<Cap> {
+        self.stats.dropped_off();
         let on_hold = || self.photo_until.lock().unwrap().is_some_and(|until| Instant::now() < until);
         let mut quiet = on_hold();
         if quiet {
@@ -3464,6 +3465,15 @@ mod tests {
         wait_for(|| log.lock().unwrap().iter().any(|e| matches!(e, WorkerEvent::Status(k, _) if k == "waiting")));
         w.stop();
         assert!(log.lock().unwrap().contains(&WorkerEvent::Status("waiting".into(), "Another app is using this camera.".into())));
+    }
+
+    #[test]
+    fn a_dropped_stream_is_away_until_pictures_come_again() {
+        let (opener, _) = scripted(vec![Some(vec![Step::Frame(10), Step::End])]);
+        let (cams, log) = (Arc::new(Cams::default()), Log::default());
+        let w = start_with(short(), setup(opener), Arc::new(FakeMedia), &cams, &log);
+        wait_for(|| w.shared.stats.is_away());
+        w.stop();
     }
 
     #[test]

@@ -127,3 +127,13 @@ fn memory_counts_what_telescope_has_against_what_it_could_get() {
     let load = (0..5).map(|_| m.next(&[work("a")], AppWork { processor: None, memory_mb: Some(200.0), memory_available_mb: Some(50.0) })).last().flatten().unwrap();
     assert_eq!((load.percent, load.limit), (80, Part::Memory));
 }
+
+#[test]
+fn a_phone_that_is_away_has_no_load() {
+    let mut m = Meter::default();
+    let gone = Work { away: true, arrived_fps: 0.0, paused: 1.0, ..work("b") };
+    after(&mut m, 5, &[work("a"), work("b")]);
+    let load = after(&mut m, 10, &[work("a"), gone.clone()]);
+    assert_eq!((load.percent, part(&load, Part::Connection)), (20, None), "{load:?}");
+    assert_eq!(m.next(&[gone], AppWork::default()), None);
+}

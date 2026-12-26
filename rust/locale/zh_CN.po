@@ -4026,9 +4026,6 @@ msgstr[0] "需要 {plugins}，但插件已关闭。请一并开启。"
 msgid "Nerd"
 msgstr "极客"
 
-msgid "Network presence unavailable"
-msgstr "网络在线检测不可用"
-
 msgid "Network stream"
 msgstr "网络串流"
 
@@ -4923,8 +4920,8 @@ msgstr "正在打开手机相机...（{seconds} 秒）"
 msgid "Phones and cameras on this network that you can add in one press."
 msgstr "这个网络上的手机和相机，一键即可添加。"
 
-msgid "Phones will be checked over HTTPS instead."
-msgstr "将改用 HTTPS 检查手机。"
+msgid "Phones may take longer to show up"
+msgstr ""
 
 msgid "Photo mode"
 msgstr "拍照模式"
@@ -7421,6 +7418,9 @@ msgstr "Telescope 可以不经 adb 使用 USB 线。"
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope 找不到 adb。请关闭此窗口，然后点击卡片上的“获取 adb”。"
+
+msgid "Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."
+msgstr ""
 
 msgid "Telescope can't open that file."
 msgstr "Telescope 无法打开此文件。"
@@ -12487,6 +12487,9 @@ msgstr "∞"
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "需要 {tools}（包含在 pulseaudio-utils 中，PipeWire 系统同样会用到）。"
 
+#~ msgid "Network presence unavailable"
+#~ msgstr "网络在线检测不可用"
+
 #~ msgid "Network streams are removed from Add a source and the source picker."
 #~ msgstr "网络串流将从“添加来源”和来源列表中移除。"
 
@@ -12769,6 +12772,9 @@ msgstr "∞"
 
 #~ msgid "Phones and connection"
 #~ msgstr "手机与连接"
+
+#~ msgid "Phones will be checked over HTTPS instead."
+#~ msgstr "将改用 HTTPS 检查手机。"
 
 #~ msgid "Photos from the nearest focus to the farthest, for focus stacking"
 #~ msgstr "从最近对焦距离到最远对焦距离拍摄多张照片，用于景深合成"
