@@ -31,6 +31,7 @@ class DynamicBitrateSimTest {
         val bitrates: List<Int>,   // the bitrate once a second
         val fpsSteps: List<Pair<Long, Int>> = emptyList(),  // (when, to what) Dynamic's frame rate stepped
         val framesLate: Int = 0,   // frames that reached the computer in the last 10 seconds
+        val ups: Int = 0,          // bitrate changes upwards
     ) {
         override fun toString() = "%-34s %6.1f Mbps  p50 %4d ms  p95 %5d ms  max %5d ms  skips %2d  changes %3d".format(
             name, meanMbps, p50Ms, p95Ms, maxMs, skips, changes)
@@ -41,7 +42,8 @@ class DynamicBitrateSimTest {
      */
     private fun simulate(name: String, mode: Int, link: Link, seconds: Int, usage: (Long) -> Double = { 0.9 },
                          seed: Int = 1, auto: Int = this.auto, ceiling: Int = top,
-                         w: Int = this.w, h: Int = this.h, fps: Int = this.fps, stepFps: Boolean = false): Result {
+                         w: Int = this.w, h: Int = this.h, fps: Int = this.fps, stepFps: Boolean = false,
+                         encoderLagMs: Long = 0): Result {
         var fps = fps
         val rates = if (stepFps) DynamicFrameRate(fps) else null
         val fpsSteps = ArrayList<Pair<Long, Int>>()
@@ -53,6 +55,9 @@ class DynamicBitrateSimTest {
         val dynamic = mode == H264Stream.DYNAMIC
         val controller = if (dynamic) DynamicBitrate(auto, ceiling) else null
         var bitrate = controller?.bitrate ?: if (mode == 0) auto else mode
+        var encoding = bitrate  // what the encoder makes: a real one follows a new bitrate a moment later
+        var asked = bitrate to 0L
+        var ups = 0
         val queue = H264ClientQueue(clock = { now })
         if (dynamic) queue.maxWaitMs = MjpegServer.DYNAMIC_MAX_WAIT_MS
         var kernelCap = if (dynamic) MjpegServer.dynamicSendBuffer(bitrate.toDouble()) * 2 else 1 shl 20
@@ -88,7 +93,8 @@ class DynamicBitrateSimTest {
             if ((now - rateFromMs) * fps >= (frame - rateFromFrame) * 1000L) {
                 val key = wantKey || frame % fps == 0
                 wantKey = false
-                val perFrame = bitrate / 8.0 / fps * usage(now)
+                if (now - asked.second >= encoderLagMs) encoding = asked.first
+                val perFrame = encoding / 8.0 / fps * usage(now)
                 val size = (perFrame * (if (key) 5.0 else 25.0 / 29.0) * (0.8 + 0.4 * rnd.nextDouble())).toInt()
                 frameAt[frame] = now
                 encoded += size
@@ -133,7 +139,7 @@ class DynamicBitrateSimTest {
                 encodedBps = 0.8 * encodedBps + 0.2 * encoded * 8_000.0 / MjpegServer.LINK_SAMPLE_MS
                 if (dynamic) kernelCap = MjpegServer.dynamicSendBuffer(encodedBps) * 2
                 encoded = 0
-                controller?.update(sample)?.let { bitrate = it; changes++ }
+                controller?.update(sample)?.let { if (it > bitrate) ups++; bitrate = it; asked = it to now; changes++ }
                 if (controller != null && rates != null) {
                     rates.update(now, bitrate, w, h, controller.lastStallCutMs)?.let {
                         fps = it
@@ -142,6 +148,7 @@ class DynamicBitrateSimTest {
                         fpsSteps.add(now to it)
                         controller.rebound(H264Stream.dynamicCeiling(w, h, it))
                         bitrate = controller.bitrate
+                        asked = bitrate to now
                     }
                 }
             }
@@ -151,7 +158,7 @@ class DynamicBitrateSimTest {
         latencies.sort()
         fun pct(p: Double) = if (latencies.isEmpty()) 0L else latencies[((latencies.size - 1) * p).toInt()]
         return Result(name, received * 8.0 / seconds / 1_000_000, pct(0.5), pct(0.95), latencies.lastOrNull() ?: 0,
-            skips, changes, perSecond, fpsSteps, framesLate)
+            skips, changes, perSecond, fpsSteps, framesLate, ups)
     }
 
     private fun compare(title: String, link: Link, seconds: Int, usage: (Long) -> Double = { 0.9 }, seed: Int = 1,
@@ -224,9 +231,33 @@ class DynamicBitrateSimTest {
         val (dyn, autoR, maxed) = compare("Flaky Wi-Fi (seed $seed): 4-20 Mbps every 500 ms, 0.3-0.9 s stalls every 10 s",
             link, 120, seed = seed)
         // Faster swings than anything can follow: the best is Auto's safe level, and far better than maxing out.
+        // Climbing back carefully after a cut costs a little of what gets through.
         assertTrue(dyn.p95Ms < autoR.p95Ms * 1.25 && dyn.p95Ms < maxed.p95Ms / 3, "p95 ${dyn.p95Ms}")
-        assertTrue(dyn.meanMbps > autoR.meanMbps * 0.8, "sends about what Auto does: ${dyn.meanMbps}")
+        assertTrue(dyn.meanMbps > autoR.meanMbps * 0.65, "sends most of what Auto does: ${dyn.meanMbps}")
         assertTrue(dyn.skips <= 2, "skips ahead only after the longest stalls: ${dyn.skips}")
+    }
+
+    @Test
+    fun `a thin crowded link isn't pushed over its edge again and again`() {
+        // Crowded 2.4 GHz: about 5 Mbps, give or take a fifth every half second. The encoder takes 700 ms to follow a
+        // new bitrate, which hides a step's effect for a while: steps taken faster than that pile up past the edge.
+        for (seed in listOf(5, 11, 23)) {
+            val rnd = Random(seed)
+            val speeds = DoubleArray(240) { 5.0 * (0.8 + 0.4 * rnd.nextDouble()) }
+            val link = Link { ms -> speeds[(ms / 500).toInt() % speeds.size] }
+            val dyn = simulate("Dynamic", H264Stream.DYNAMIC, link, 120, seed = seed, encoderLagMs = 700)
+            val follows = simulate("Auto following the link", H264Stream.DYNAMIC, link, 120, seed = seed, ceiling = auto, encoderLagMs = 700)
+            val fixed = simulate("Auto (%.1f Mbps)".format(auto / 1e6), 0, link, 120, seed = seed, encoderLagMs = 700)
+            println("\nThin crowded link (seed $seed)")
+            listOf(dyn, follows, fixed).forEach { println("  $it  ups ${it.ups}") }
+            println("  Dynamic's bitrate each second (Mbps): " + dyn.bitrates.joinToString(" ") { "%.1f".format(it / 1e6) })
+            for (r in listOf(dyn, follows)) {
+                assertTrue(r.p95Ms < 300 && r.p95Ms < fixed.p95Ms / 5, "${r.name} lags: ${r.p95Ms} ms")
+                assertTrue(r.skips == 0, "${r.name} skips ahead: ${r.skips}")
+                assertTrue(r.ups <= 25, "${r.name} keeps trying: ${r.ups} steps up in 2 minutes")
+                assertTrue(r.meanMbps > 3.5, "${r.name} uses the link: ${r.meanMbps}")
+            }
+        }
     }
 
     @Test
@@ -257,8 +288,8 @@ class DynamicBitrateSimTest {
         val link = Link { ms -> val t = (ms / 1000.0).coerceAtMost(120.0); if (t < 60) 30 - 27 * t / 60 else 3 + 27 * (t - 60) / 60 }
         val (dyn, autoR, maxed) = compare("Walking away: 30 Mbps down to 3 over 60 s, back over 60 s", link, 130)
         assertTrue(dyn.p95Ms < 400 && dyn.p95Ms < autoR.p95Ms && dyn.p95Ms < maxed.p95Ms, "p95 ${dyn.p95Ms}")
-        assertTrue(dyn.bitrates[60] <= 4_000_000, "down with the link: ${dyn.bitrates[60]}")
-        assertTrue(dyn.bitrates[125] >= 15_000_000, "back up with it: ${dyn.bitrates[125]}")
+        assertTrue(dyn.bitrates[60] <= 4_500_000, "down with the link: ${dyn.bitrates[60]}")
+        assertTrue(dyn.bitrates[125] >= 13_000_000, "back up with it, a step every 2 s: ${dyn.bitrates[125]}")
     }
 
     @Test
@@ -324,9 +355,10 @@ class DynamicBitrateSimTest {
                 if (stalls.any { (at, len) -> ms in at until at + len }) 0.0 else speeds[(ms / 500).toInt() % speeds.size]
             }
             val r = simulate("Flaky Wi-Fi with frame rate steps", H264Stream.DYNAMIC, link, 120, seed = seed, stepFps = true)
-            // At most a short step to 24 while it dips under 4 Mbps for a while (as before), and back
-            val ok = r.fpsSteps.all { it.second >= 24 } && (r.fpsSteps.isEmpty() || r.fpsSteps.last().second == 30)
-            assertTrue(ok && r.fpsSteps.size <= 2, "seed $seed stepped: ${r.fpsSteps}")
+            // At most a short step down while it dips under 4 Mbps for a while, and back unless that was at the very end
+            val back = r.fpsSteps.isEmpty() || r.fpsSteps.last().second == 30 || r.fpsSteps.last().first > 110_000
+            val ok = r.fpsSteps.all { it.second >= 20 } && back
+            assertTrue(ok && r.fpsSteps.size <= 3, "seed $seed stepped: ${r.fpsSteps}")
         }
         // Walking far away: 30 Mbps down to 1.5 and back. Steps down on the way and comes back to 30 after
         val walk = Link { ms -> val t = (ms / 1000.0).coerceAtMost(120.0); if (t < 60) 30 - 28.5 * t / 60 else 1.5 + 28.5 * (t - 60) / 60 }

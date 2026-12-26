@@ -411,6 +411,8 @@ impl Plugin for Onboarding {
             Event::Posted { owner, token, .. } if owner == NAME && token == "first_phone" => {
                 self.camera_wanted = !self.streamed && !host.is_streaming();
             }
+            // Settings installed or removed it
+            Event::Posted { owner, token, .. } if owner == NAME && token == "camera_changed" => self.check_virtual_camera(),
             Event::RequestDone { request, ok, message, .. } if *request == APP_INSTALLED => {
                 self.app_busy = false;
                 self.app_note = Some(if *ok { (tr("Installed. Open Telescope on the phone for the next step."), "status_ok") } else { (message.clone(), "status_err") });
@@ -661,6 +663,27 @@ mod tests {
         later.set_config(&env.o.get_config()).unwrap();
         later.phones = 1;
         assert!(!later.start_next(), "nor after a restart");
+    }
+
+    #[test]
+    fn a_driver_installed_from_settings_is_ticked_off_here_too() {
+        let bus = telescope_core::EventBus::new();
+        let mut env = Env::windows();
+        env.vcam(false, "");
+        assert_eq!(env.o.steps()[0]["button"], "Install now");
+        env.o.check = Some(Arc::new(|| VcamState { ready: true, ..Default::default() }));
+        env.o.bus = Some(bus.sender());
+        env.event(posted("camera_changed", Value::Null));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let answer = loop {
+            if let Some(event) = bus.next() {
+                break event;
+            }
+            assert!(std::time::Instant::now() < deadline, "it never looked again");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        env.event(answer);
+        assert_eq!((env.o.steps()[0]["done"].clone(), env.o.steps()[0]["button"].clone()), (json!(true), json!("")));
     }
 
     #[test]

@@ -49,6 +49,7 @@ data class CameraControlSnapshot(
     val frameShutterNs:    Long? = null,
     val afState:           String? = null,  // CONTROL_AF_STATE and CONTROL_AE_STATE by name, see V1State
     val aeState:           String? = null,
+    val autoBitrate:       Int = 0,  // Auto's whole bitrate while it follows the link; 0 = it doesn't
     val dynamicFps:        Int = 0,  // the rate Dynamic stepped down to for a slow link; 0 = the rate asked for
     val lowLight:          Boolean = false,
     val h264Profile:       String? = null,  // "high", "baseline" or "auto" while H.264 runs
@@ -114,6 +115,14 @@ class CameraSessionController(
     private val onCodecFailed: () -> Unit = {},
     // Called on the camera thread before the camera is opened: false when something else in the app still holds one
     private val freeCamera: () -> Boolean = { true },
+    // The app went away in the middle of the last Overdrive try
+    overdriveDied: Boolean = false,
+    // An Overdrive session is being tried out (true), or it has shown it works or ended (false)
+    private val onOverdriveTrial: (Boolean) -> Unit = {},
+    // Overdrive took over or let go, so what the lens can do changed
+    private val onOverdriveChanged: () -> Unit = {},
+    // Whether every computer that watches said it takes H.265
+    private val h265Taken: () -> Boolean = { true },
 ) {
     companion object {
         private const val TAG = "CameraSessionController"
@@ -127,10 +136,15 @@ class CameraSessionController(
         private const val ENCODER_SILENT_MS = 3_000L
         private const val ENCODER_SILENT_RESULTS = 10
         private const val COOL_DOWN_MS = 30_000L
+        // Of the time a picture has, the most that drawing for the computer may take
+        private const val STEPS_SHARE = 0.4
+        private const val STEPS_CHECK_MS = 30_000L
         // False once this phone's encoder was caught ignoring KEY_MAX_FPS_TO_ENCODER; every step is checked until then
         @Volatile var encoderCapWorks: Boolean? = null
         // True once a FrameGate failed here: steps restart the camera from then on, until the app restarts
         @Volatile var gateBroken = false
+        // The encoder ignored the cap it was set up with for Overdrive's 60 fps, until the app restarts
+        @Volatile private var overdriveNeedsGate = false
     }
 
     private var cameraDevice: CameraDevice? = null
@@ -141,6 +155,12 @@ class CameraSessionController(
     private var encoder: H264Encoder? = null
     /** Frames per second the H.264 encoder puts out, null with no encoder running. */
     fun encoderFps(): Double? = encoder?.outputRate?.fps()
+    // Light's other format: when to use it, and the surface both encoders take turns on once it has run (until the outputs go)
+    val h265 = H265Choice()
+    private var lasting: Surface? = null
+    // What the stream moved off, let go once the camera has
+    private var outgoing: (() -> Unit)? = null
+    private var checkingH265 = false
     private var gate: FrameGate? = null  // drops frames for an encoder that ignores the cap; between camera and encoder
     private var handlerThread: HandlerThread? = null
     private var handler: Handler? = null
@@ -219,12 +239,15 @@ class CameraSessionController(
     // The last one asked for, which the camera thread may not have got to yet
     @Volatile var wantedCodec: String = H264Stream.CODEC_MJPEG
         private set
-    @Volatile private var requestedBitrate: Int = 0  // 0 = sized from resolution and fps, H264Stream.DYNAMIC = dynamic
+    @Volatile private var requestedBitrate: Int = 0  // 0 = sized from resolution and fps (Auto), H264Stream.DYNAMIC = dynamic, H264Stream.STEADY = Auto that stays put
     // Cleaner video for a run that stacks frames: Dynamic with the encoder's whole range, whatever the bitrate asked for
     @Volatile var cleanVideo: Boolean = false
         private set
-    private val bitrateMode: Int get() = if (cleanVideo) H264Stream.DYNAMIC else requestedBitrate
-    /** Whether the bitrate follows the link now (Dynamic asked for, or cleaner video). */
+    // Whether the H.264 viewer came over Wi-Fi rather than USB: Auto then follows the link too, up to its own bitrate
+    @Volatile private var viewerOnWifi = false
+    private val autoFollows: Boolean get() = requestedBitrate == 0 && viewerOnWifi && !cleanVideo
+    private val bitrateMode: Int get() = if (cleanVideo || autoFollows) H264Stream.DYNAMIC else requestedBitrate
+    /** Whether the bitrate follows the link now (Dynamic asked for, Auto over Wi-Fi, or cleaner video). */
     val dynamicOn: Boolean get() = bitrateMode == H264Stream.DYNAMIC
     @Volatile private var dynamic: DynamicBitrate? = null
     // Dynamic's frame rate step, alongside its bitrate: only while Dynamic runs the H.264 stream
@@ -301,14 +324,15 @@ class CameraSessionController(
     private fun snapshotOf(frame: FrameExposure?): CameraControlSnapshot {
         val fp = focusPoint
         val asked = askedSize()
+        val masked = overdriveActive
         return CameraControlSnapshot(
-            currentCamera   = getCurrentCamera(),
+            currentCamera   = controlledLens(),
             iso             = currentIso,
             shutterNs       = currentShutterNs,
             ois             = currentOis,
-            wbGains         = currentWbGains,
+            wbGains         = currentWbGains.takeUnless { masked },
             measuredGains   = lastMeasuredGains,
-            focusMode       = currentFocusMode,
+            focusMode       = if (masked && currentFocusMode == "manual") "continuous" else currentFocusMode,
             focusDistance   = currentFocusDistance,
             nrMode          = currentNrMode,
             edgeMode        = currentEdgeMode,
@@ -328,16 +352,17 @@ class CameraSessionController(
             frameShutterNs  = frame?.shutterNs,
             afState         = afState,
             aeState         = aeState,
+            autoBitrate     = if (autoFollows && codec == H264Stream.CODEC_H264) H264Stream.defaultBitrate(streamWidth, streamHeight, coolFps()) else 0,  // in both of Light's formats
             dynamicFps      = frameRate?.cap ?: 0,
             lowLight        = currentLowLight,
             h264Profile     = encoder?.profile?.wire,
             intraRefresh    = encoder?.intraRefresh == true,
-            heatFps         = heatCap()?.takeIf { it < (frameRate?.cap ?: currentPhoneFps) } ?: 0,
+            heatFps         = heatCap()?.takeIf { it < (frameRate?.cap ?: currentPhoneFps) } ?: restFps(),
             heatWidth       = if (heated()) streamWidth else 0,
             heatHeight      = if (heated()) streamHeight else 0,
-            wbMode          = currentWbMode,
-            wbKelvin        = currentWbKelvin,
-            wbTint          = currentWbTint,
+            wbMode          = if (masked) PhoneControls.WB_MODE_AUTO else currentWbMode,
+            wbKelvin        = currentWbKelvin.takeUnless { masked },
+            wbTint          = currentWbTint.takeUnless { masked },
             aeLock          = currentAeLock,
             awbLock         = currentAwbLock,
             afLock          = currentAfLock,
@@ -347,12 +372,120 @@ class CameraSessionController(
         )
     }
 
+    // The usual rate while Overdrive waits for the phone to stay cool; 0 when it doesn't
+    private fun restFps(): Int =
+        if (overdrive.allowed && overdriveRest.resting(SystemClock.elapsedRealtime())) usualFps().takeIf { it < currentPhoneFps } ?: 0 else 0
+
     private fun heated() = (streamWidth to streamHeight) != askedSize()
 
     // The size picked, or the nearest one this lens has for the codec
     private fun askedSize(): Pair<Int, Int> = CameraRequestSelection.closestSize(askedWidth, askedHeight, codecSizes())
 
-    private fun codecSizes(): List<Pair<Int, Int>> = currentCamera?.sizesFor(codec).orEmpty().map { it.width to it.height }
+    // With Overdrive on, the sizes that have the rate, or all of its sizes when Dynamic stepped down: the rate can then change without the size
+    private fun codecSizes(): List<Pair<Int, Int>> {
+        val cam = currentCamera ?: return emptyList()
+        if (overdrive.allowed && codec == H264Stream.CODEC_H264 && cam.overdrive.isNotEmpty()) {
+            return cam.overdrive.filter { currentPhoneFps in it.rates }.ifEmpty { cam.overdrive }.map { it.width to it.height }
+        }
+        return cam.sizesFor(codec).map { it.width to it.height }
+    }
+
+    private val overdrive = OverdriveSwitch(overdriveDied)
+    // The outputs and session are made for Overdrive. Decided in adoptOverdrive only; whatever would change it reopens the camera
+    @Volatile var overdriveActive = false
+        private set
+    val overdriveOn: Boolean get() = overdrive.on
+    val overdriveError: String? get() = overdrive.error
+
+    // It has put out pictures at its rate since the outputs were made
+    private var overdriveProven = false
+    private val overdriveRest = OverdriveRest()
+
+    private fun overdriveRuns(): Boolean = overdrive.allowed && codec == H264Stream.CODEC_H264 && heatCap() == null &&
+        !overdriveRest.resting(SystemClock.elapsedRealtime()) &&
+        Overdrive.runs(currentCamera?.overdrive.orEmpty(), streamWidth, streamHeight, streamFps())
+
+    // The fastest this lens goes without Overdrive
+    private fun usualFps(): Int = currentCamera?.aeFpsRanges?.maxOfOrNull { it.upper } ?: 0
+
+    // The open lens with what can be set on it now
+    private fun controlledLens(): CameraEntry? = getCurrentCamera()?.let { if (overdriveActive) Overdrive.lens(it) else it }
+
+    private fun adoptOverdrive() {
+        val runs = overdriveRuns()
+        if (runs == overdriveActive) return
+        overdriveActive = runs
+        if (!runs) {
+            onOverdriveTrial(false)  // ended by something else before it had shown it works
+            // What was set by hand before is back, and a hold made meanwhile gives way to it
+            if (manualExposure(currentCamera)) currentAeLock = false
+            if (currentWbGains != null) currentAwbLock = false
+            if (currentFocusMode == "manual") currentAfLock = false
+        }
+        onOverdriveChanged()
+    }
+
+    /** Overdrive on or off, with the rate and size that go with it in one step so the camera opens once; null leaves one as it is. */
+    fun setOverdrive(on: Boolean, fps: Int?, size: Pair<Int, Int>?) {
+        val switched = overdrive.set(on)
+        if (switched && !on) onOverdriveTrial(false)
+        val rate = fps ?: currentPhoneFps
+        val rated = rate != currentPhoneFps
+        currentPhoneFps = rate
+        if (rated || switched) forgetFrameRate()
+        if (size != null) wantedSize = size
+        post {
+            if (switched) overdriveRest.clear()
+            // A size asked for after it has its own turn
+            size?.takeIf { wantedSize === it }?.let { askedWidth = it.first; askedHeight = it.second }
+            val (w, h) = effectiveSize()
+            val resized = w != streamWidth || h != streamHeight
+            streamWidth = w
+            streamHeight = h
+            if (resized || rated || overdriveRuns() != overdriveActive) reopen("overdrive")
+            else if (switched) onOverdriveChanged()
+        }
+    }
+
+    // The phone wouldn't, or stopped: back to the usual mode, and not tried again until the switch is turned off and on
+    private fun overdriveFailed(code: String, e: Throwable?, tries: Int = REOPEN_TRIES): Boolean {
+        if (!overdriveActive) return false
+        overdrive.failed(code)
+        onOverdriveTrial(false)
+        onControlError("overdrive.$code", e ?: IllegalStateException("overdrive $code"))
+        forgetFrameRate()
+        fitToCodec()
+        reopen("overdriveFailed", tries)
+        return true
+    }
+
+    // Every few seconds: whether the mode gives what it's there for
+    private fun watchOverdrive(enc: H264Encoder, watch: OverdriveWatch) {
+        handler?.postDelayed({
+            if (stopped || encoder !== enc || !overdriveActive) return@postDelayed
+            // During a photo there's nothing to judge
+            val seen = if (stillPaused || previewRecovery.holding || captureSession == null) watch.skip() else watch.look(enc.encoded, enc.outputRate.fps())
+            when (seen) {
+                OverdriveWatch.Seen.FINE -> if (!overdriveProven) { overdriveProven = true; onOverdriveTrial(false) }
+                OverdriveWatch.Seen.UNSURE -> {}
+                OverdriveWatch.Seen.NOT_THINNED -> {
+                    // The camera holds the encoder's surface, so a FrameGate comes with a fresh encoder
+                    if (gate != null || gateBroken) overdriveFailed(Overdrive.REFUSED, IllegalStateException("can't thin out ${Overdrive.CAMERA_FPS} fps"))
+                    else { overdriveNeedsGate = true; reopen("addFrameGate") }
+                    return@postDelayed
+                }
+                OverdriveWatch.Seen.SLOW, OverdriveWatch.Seen.STOPPED -> {
+                    overdriveFailed(if (seen == OverdriveWatch.Seen.SLOW) Overdrive.SLOW else Overdrive.STOPPED,
+                        IllegalStateException("%.1f fps came out, %d asked for".format(java.util.Locale.ROOT, enc.outputRate.fps(), streamFps())))
+                    return@postDelayed
+                }
+            }
+            watchOverdrive(enc, watch)
+        }, ENCODER_SILENT_MS)
+    }
+
+    // Overdrive ran well before Preview came along: then that's what the phone won't do in it
+    private fun refusal(): String = if (overdriveProven && previewSurface != null) Overdrive.PREVIEW else Overdrive.REFUSED
 
     private fun fitToCodec() {
         val (w, h) = effectiveSize()
@@ -377,8 +510,12 @@ class CameraSessionController(
         return heatCap()?.let { minOf(it, rate) } ?: rate
     }
 
+    // The rate asked for, or what the heat leaves of it: what the bitrate is sized for, whatever a slow link does to the rate
+    private fun coolFps(): Int = minOf(currentPhoneFps, heatCap() ?: currentPhoneFps)
+
     // The rate the camera runs at: the stream's, unless the encoder is the one dropping frames for Dynamic's step
     private fun cameraFps(): Int {
+        if (overdriveActive) return Overdrive.CAMERA_FPS
         val rate = if (capInEncoder) currentPhoneFps else frameRate?.cap ?: currentPhoneFps
         return heatCap()?.let { minOf(it, rate) } ?: rate
     }
@@ -396,6 +533,7 @@ class CameraSessionController(
     // On the camera thread, after Dynamic stepped: the encoder takes the new rate, or the session is rebuilt for it
     private fun applyFrameRate() {
         if (photoHold.hold("frameRate") { applyFrameRate() }) { encoder?.setBitrate(currentBitrate()); return }
+        if (overdriveActive || overdriveRuns()) { reopen("overdriveStep"); return }
         val cap = frameRate?.cap
         val enc = encoder
         // Only from a camera already at the rate asked for: one an earlier step slowed down needs the session rebuilt anyway
@@ -413,6 +551,9 @@ class CameraSessionController(
         }
         encoder?.setBitrate(currentBitrate())
     }
+
+    // The session made again for a new rate; Overdrive's encoder is set up for one, so there the camera opens again
+    private fun rebuildForRate() { if (overdriveActive || overdriveRuns()) reopen("overdriveRate") else reconfigureSession() }
 
     // Some encoders take KEY_MAX_FPS_TO_ENCODER and ignore it: a few seconds on, what came out says whether it worked
     private fun checkEncoderCap(enc: H264Encoder, cap: Int) {
@@ -446,18 +587,56 @@ class CameraSessionController(
     }
 
     // A FrameGate in front of the encoder; the session has to be rebuilt to send the camera into it
-    private fun addGate(): Boolean {
+    private fun addGate(first: Boolean = true): Boolean {
         val enc = encoder ?: return false
         if (gate != null) return true
         if (gateBroken) return false
         return try {
-            gate = FrameGate(streamWidth, streamHeight, enc.inputSurface) { e -> post { gateFailed(e) } }
+            if (first) drew.clear()  // the encoder before still looks up what was drawn into its last pictures
+            gate = FrameGate(streamWidth, streamHeight, enc.inputSurface, drew::put) { e -> post { gateFailed(e) } }.also {
+                it.budgetMs = stepsBudgetMs()
+                it.mayDraw = stepsAllowed
+                it.setSteps(pictureSteps)
+            }
             true
         } catch (e: Exception) {
             gateBroken = true
             onControlError("frameGate", e)
             false
         }
+    }
+
+    // What the computer wants drawn into the pictures, and whether this phone has room for it (looked at when it warms or cools and every half minute)
+    private var pictureSteps: StepList? = null
+    private val drew = DrewLog()  // one for good: the encoder keeps hold of it
+    private var stepsAllowed = true
+    private val checkSteps = object : Runnable {
+        override fun run() {
+            handler?.removeCallbacks(this)
+            if (pictureSteps == null) return
+            val battery = context.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+            val level = battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            val was = stepsAllowed
+            stepsAllowed = StepList.allowed(thermalStatus, level, battery.isCharging, was)
+            if (was != stepsAllowed) android.util.Log.i(TAG, "Drawing for the computer: $stepsAllowed (thermal status $thermalStatus, battery $level%)")
+            gate?.mayDraw = stepsAllowed
+            gate?.budgetMs = stepsBudgetMs()
+            handler?.postDelayed(this, STEPS_CHECK_MS)
+        }
+    }
+
+    private fun stepsBudgetMs() = STEPS_SHARE * 1000 / currentPhoneFps.coerceAtLeast(1)
+
+    /** Draw these steps into the pictures for the computer, null for none. The first time puts the gate in, which reopens the camera; it stays in for the run after that. */
+    fun setPictureSteps(list: StepList?) = post { applyPictureSteps(list) }
+
+    private fun applyPictureSteps(list: StepList?) {
+        if (photoHold.hold("pictureSteps") { applyPictureSteps(list) }) return
+        pictureSteps = list
+        checkSteps.run()
+        val running = gate
+        if (running != null) running.setSteps(list)
+        else if (list != null && encoder != null && !gateBroken && stepsAllowed) reopen("pictureSteps")
     }
 
     private fun gateFailed(e: Throwable) {
@@ -499,6 +678,10 @@ class CameraSessionController(
         if (photoHold.hold("thermal") { applyThermalStatus(status) }) return
         val before = cameraFps() to streamFps()
         thermalStatus = status
+        checkSteps.run()
+        overdriveRest.heat(overdriveActive, heatCap() != null, SystemClock.elapsedRealtime())?.let { rest ->
+            handler?.postDelayed({ if (!stopped && overdriveRuns() != overdriveActive) reopen("overdriveRested") }, rest)
+        }
         val pause = HeatStep.paused(status, heatPaused)
         if (pause != heatPaused) {
             heatPaused = pause
@@ -527,6 +710,7 @@ class CameraSessionController(
             reopen("heatSize")
             return
         }
+        if (overdriveRuns() != overdriveActive) { reopen("heatOverdrive"); return }
         val after = cameraFps() to streamFps()
         if (after == before) return
         android.util.Log.i(TAG, "Thermal status $status: $after fps")
@@ -538,8 +722,12 @@ class CameraSessionController(
         if (bitrateMode != H264Stream.DYNAMIC) {
             return H264Stream.bitrateFor(requestedBitrate, streamWidth, streamHeight, currentPhoneFps)
         }
-        val ceiling = if (cleanVideo) H264Stream.cleanCeiling(H264Encoder.maxBitrate)
-            else H264Stream.dynamicCeiling(streamWidth, streamHeight, streamFps(), H264Encoder.maxBitrate)
+        val ceiling = when {
+            cleanVideo -> H264Stream.cleanCeiling(H264Encoder.maxBitrate)
+            // Auto over Wi-Fi: never more than Auto, only less while the link can't carry it
+            autoFollows -> H264Stream.defaultBitrate(streamWidth, streamHeight, streamFps())
+            else -> H264Stream.dynamicCeiling(streamWidth, streamHeight, streamFps(), H264Encoder.maxBitrate)
+        }
         // Kept across a new size or rate: the link is the same one.
         val d = dynamic?.also { it.rebound(ceiling) }
             ?: DynamicBitrate(H264Stream.defaultBitrate(streamWidth, streamHeight, currentPhoneFps), ceiling)
@@ -552,6 +740,9 @@ class CameraSessionController(
         wantedCodec = value
         codec = value
     }
+
+    // Overdrive a start asked for, likewise before the first open
+    fun presetOverdrive() { overdrive.set(true) }
 
     // Which route the viewer connected to decides the codec; switching rebuilds the output (a reopen).
     fun setCodec(value: String) {
@@ -567,11 +758,23 @@ class CameraSessionController(
 
     fun setBitrate(bps: Int) {
         if (bps == requestedBitrate) return
-        if (bps == H264Stream.DYNAMIC && !cleanVideo) dynamic = null  // starts again from the default, like a new stream
+        if ((bps == H264Stream.DYNAMIC || bps == 0) && !cleanVideo) dynamic = null  // starts again from the default, like a new stream
         requestedBitrate = bps
         if (cleanVideo) return  // cleaner video holds the encoder; this applies once it ends
         val capped = dropFrameRate()
-        post { if (capped) reconfigureSession(); encoder?.setBitrate(currentBitrate()) }
+        post { if (capped) rebuildForRate(); encoder?.setBitrate(currentBitrate()) }
+    }
+
+    /** The H.264 viewer came over Wi-Fi (true) or USB: on Auto that decides whether the bitrate follows the link. */
+    fun setViewerOnWifi(on: Boolean) {
+        if (on == viewerOnWifi) return
+        val was = dynamicOn
+        viewerOnWifi = on
+        if (was == dynamicOn) return
+        if (!cleanVideo) dynamic = null  // starts again from Auto's bitrate
+        android.util.Log.i(TAG, "Auto ${if (dynamicOn) "follows the Wi-Fi link" else "keeps its bitrate"}")
+        val capped = !dynamicOn && dropFrameRate()
+        post { if (capped) rebuildForRate(); encoder?.setBitrate(currentBitrate()) }
     }
 
     // Cleaner video on or off. Dynamic already running keeps what it learnt about the link; one starting begins at the default.
@@ -582,7 +785,7 @@ class CameraSessionController(
         if (!wasDynamic && dynamicOn) dynamic = null
         android.util.Log.i(TAG, "Cleaner video ${if (on) "on" else "off"}")
         val capped = !dynamicOn && dropFrameRate()
-        post { if (capped) reconfigureSession(); encoder?.setBitrate(currentBitrate()) }
+        post { if (capped) rebuildForRate(); encoder?.setBitrate(currentBitrate()) }
     }
 
     // Back to the rate asked for; true if Dynamic had stepped it down, so the session needs the rate again.
@@ -625,10 +828,16 @@ class CameraSessionController(
 
     private fun newFrameRate(camera: CameraEntry?): DynamicFrameRate {
         val ranges = camera?.aeFpsRanges?.map { it.lower to it.upper }
-        return DynamicFrameRate(currentPhoneFps, camera) { ranges == null || CameraRequestSelection.capsAt(ranges, it) }
+        return DynamicFrameRate(currentPhoneFps, camera) {
+            ranges == null || CameraRequestSelection.capsAt(ranges, it) ||
+                (overdrive.allowed && Overdrive.runs(camera.overdrive, streamWidth, streamHeight, it))
+        }
     }
 
     fun requestKeyFrame() { encoder?.requestKeyFrame() }
+
+    /** The computer that streams takes H.265 (its graphics card decodes it), or doesn't (any more). */
+    fun takesH265(on: Boolean) = h265.allow(on)
 
     // Exposure is by hand only with both halves set on a lens that takes them; one half alone leaves AE running
     private fun manualExposure(cam: CameraEntry?): Boolean =
@@ -643,9 +852,11 @@ class CameraSessionController(
         val cam = getCurrentCamera()
         aeHandoff.override {
             if (on && cam?.supportsAeLock == true) {
-                currentIso = null
-                currentShutterNs = null
-                currentPostRawBoost = null
+                if (!overdriveActive) {
+                    currentIso = null
+                    currentShutterNs = null
+                    currentPostRawBoost = null
+                }
                 currentAeLock = true
             } else {
                 currentAeLock = false
@@ -657,7 +868,7 @@ class CameraSessionController(
     // A off for exposure without a jump: AE locks, and the manual exposure comes from the first frame that reports it locked (see AeHandoff).
     // PENDING answers before that; handoffRunner's step says when it is in, or that AE was left running. A lens with no AE lock takes the current frame at once.
     fun holdExposure(): ExposureHold {
-        val cam = getCurrentCamera()
+        val cam = controlledLens()
         val frame = frameExposure?.held
         if (cam == null || !cam.supportsManualSensor || frame == null) return ExposureHold.FAILED
         if (!cam.supportsAeLock) {
@@ -718,6 +929,7 @@ class CameraSessionController(
     }
     // Freeze the measured gains and colour matrix from the same frame; false until a frame has reported both.
     fun holdWb(): Boolean {
+        if (overdriveActive) return false
         val measured = lastMeasuredWb ?: return false
         currentAwbLock = false
         currentWbGains = measured.gains
@@ -732,7 +944,7 @@ class CameraSessionController(
     fun setAwbLock(on: Boolean) {
         val cam = getCurrentCamera()
         if (on && cam?.supportsAwbLock == true) {
-            clearManualWb()
+            if (!overdriveActive) clearManualWb()
             currentAwbLock = true
         } else {
             currentAwbLock = false
@@ -745,7 +957,7 @@ class CameraSessionController(
         currentPhoneFps = fps
         forgetFrameRate()  // a new rate asked for: Dynamic starts from it
         // A new rate goes in the session's own setup too (see createSession), so the session is rebuilt for it
-        post { if (changed) reconfigureSession() else applyExposure(); encoder?.setBitrate(currentBitrate()) }
+        post { if (changed) rebuildForRate() else applyExposure(); encoder?.setBitrate(currentBitrate()) }
     }
     fun setFocusMode(mode: String) {
         val wasAfLock = currentAfLock
@@ -762,7 +974,7 @@ class CameraSessionController(
                 currentFocusMode = "continuous"
                 focusPoint = null
                 meterPoint = null
-            } else if (currentFocusMode == "manual") {
+            } else if (currentFocusMode == "manual" && !overdriveActive) {
                 currentFocusMode = "continuous"
             }
             currentAfLock = true
@@ -785,7 +997,7 @@ class CameraSessionController(
         if (cam.maxAfRegions <= 0 || CaptureRequest.CONTROL_AF_MODE_AUTO !in cam.afModes) return false
         currentAfLock = false
         focusPoint = floatArrayOf(x, y, size)
-        meterPoint = if (cam.maxAeRegions > 0 && !manualExposure(cam)) floatArrayOf(x, y, size) else null
+        meterPoint = if (cam.maxAeRegions > 0 && !manualExposure(controlledLens())) floatArrayOf(x, y, size) else null
         currentFocusMode = "point"
         post { triggerFocus() }
         return true
@@ -800,6 +1012,18 @@ class CameraSessionController(
         return true
     }
 
+    // Overdrive's session only takes the lists it makes from a request
+    private fun repeat(session: CameraCaptureSession, request: CaptureRequest) {
+        if (session is CameraConstrainedHighSpeedCaptureSession)
+            session.setRepeatingBurst(session.createHighSpeedRequestList(request), ccmCaptureCallback, handler)
+        else session.setRepeatingRequest(request, ccmCaptureCallback, handler)
+    }
+
+    private fun once(session: CameraCaptureSession, request: CaptureRequest) {
+        if (session is CameraConstrainedHighSpeedCaptureSession) session.captureBurst(session.createHighSpeedRequestList(request), null, handler)
+        else session.capture(request, null, handler)
+    }
+
     private fun sendAfTrigger(camera: CameraDevice, session: CameraCaptureSession, triggerMode: Int) {
         val trigger = newRequest(camera, requestTemplate()).apply {
             addTarget(outputSurface()!!)
@@ -807,14 +1031,14 @@ class CameraSessionController(
             applyControls(this, cameraFps())
             set(CaptureRequest.CONTROL_AF_TRIGGER, triggerMode)
         }.build()
-        session.capture(trigger, null, handler)
+        once(session, trigger)
     }
 
     private fun applyAfLock(lock: Boolean) {
         val s = captureSession ?: return
         val c = cameraDevice ?: return
         try {
-            s.setRepeatingRequest(buildRequest(c), ccmCaptureCallback, handler)
+            repeat(s, buildRequest(c))
             sendAfTrigger(
                 c,
                 s,
@@ -839,7 +1063,9 @@ class CameraSessionController(
 
     private fun sendFocusTrigger(c: CameraDevice, s: CameraCaptureSession) {
         try {
-            s.setRepeatingRequest(buildRequest(c), ccmCaptureCallback, handler)
+            repeat(s, buildRequest(c))
+            // Focus runs by itself in Overdrive and follows the region; a trigger would only stop it where it is
+            if (overdriveActive) return
             // Built from every current setting: this frame reaches the stream, so template exposure or white balance would flash it
             val trigger = newRequest(c, requestTemplate()).apply {
                 addTarget(outputSurface()!!)
@@ -847,7 +1073,7 @@ class CameraSessionController(
                 applyControls(this, cameraFps())
                 set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
             }.build()
-            s.capture(trigger, null, handler)
+            once(s, trigger)
         } catch (e: Exception) {
             onControlError("triggerFocus", e)
         }
@@ -858,7 +1084,8 @@ class CameraSessionController(
         val cam = currentCamera ?: return false
         val rect = meteringRect(point, cam) ?: return false
         setControl(builder, CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-        setControl(builder, CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
+        setControl(builder, CaptureRequest.CONTROL_AF_MODE,
+            if (overdriveActive) CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO else CaptureRequest.CONTROL_AF_MODE_AUTO)
         setControl(builder, CaptureRequest.CONTROL_AF_REGIONS, arrayOf(rect))
         return true
     }
@@ -881,8 +1108,8 @@ class CameraSessionController(
     fun setLowLight(on: Boolean) {
         if (on == currentLowLight) return
         currentLowLight = on
-        // The frame rate range is part of the session's setup (see createSession), so the session is rebuilt for it
-        post { reconfigureSession() }
+        // The frame rate range is part of the session's setup (see createSession), so the session is rebuilt for it; Overdrive has its own
+        post { if (!overdriveActive) reconfigureSession() }
     }
     fun setEdgeMode(m: Int)                 { currentEdgeMode = m;              post { applyExposure() } }
     fun setAeComp(v: Int)                   { currentAeComp = v;                post { applyExposure() } }
@@ -1179,6 +1406,7 @@ class CameraSessionController(
         stillRebuilding(StillRebuild.Cause.OFF)
         // Invalidate in-flight callbacks so they can't resurrect stale camera/session with dead surfaces
         cameraGeneration++
+        if (overdriveActive) onOverdriveTrial(false)
         try { captureSession?.stopRepeating() } catch (_: Exception) {}
         try { captureSession?.close()         } catch (_: Exception) {}
         try { cameraDevice?.close()           } catch (_: Exception) {}
@@ -1212,37 +1440,35 @@ class CameraSessionController(
     // Surface. An encoder that won't start falls back to JPEG and reports it.
     private fun buildOutputs() {
         fitToCodec()  // the codec may have changed since the size was worked out
+        adoptOverdrive()
         if (codec == H264Stream.CODEC_H264) {
             refreshCropClock()
             try {
-                lateinit var built: H264Encoder
-                // Queued behind a size change, a report from the old encoder must not count against the new one
-                built = H264Encoder(currentCamera?.id.orEmpty(), streamWidth, streamHeight, streamFps(), currentBitrate(),
-                    onFrameAllowed = { timestampNs, key ->
-                        val mono = System.nanoTime()
-                        val realtime = SystemClock.elapsedRealtimeNanos()
-                        val clock = PhoneStats.stampClock(timestampNs / 1000, mono, realtime, PhoneStats.shared.realtimeStamps)
-                        val sensorNs = when {
-                            PhoneStats.shared.realtimeStamps == true && clock == false -> timestampNs + realtime - mono
-                            PhoneStats.shared.realtimeStamps == true && clock == true -> timestampNs
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> timestampNs
-                            else -> null  // Older video outputs may use a different clock from SENSOR_TIMESTAMP.
-                        }
-                        val keep = previewRecovery.keep(sensorNs, key)
-                        if (!keep && previewRecovery.requestKeyframe(SystemClock.uptimeMillis())) built.requestKeyFrame()
-                        keep
-                    },
-                    tagFor = { ptsUs, waitMs -> CropLog.shared.takeTag(ptsUs, waitMs) },
-                    onPacket = onH264, onError = { e -> post { if (encoder === built) encoderFailed(e) } },
-                    onReorder = { post { if (encoder === built && codec == H264Stream.CODEC_H264) reopen("h264Reorders") } })
-                encoder = built
+                encoder = makeEncoder(LightFormat.H264, onH264)
+                overdriveProven = false
+                if (pictureSteps != null) addGate()
                 // An encoder known to ignore the cap gets a FrameGate straight away; Dynamic's step is then its job
-                if (encoderCapWorks == false && addGate() && frameRate?.cap != null) {
+                if (overdriveActive) {
+                    // One that is there for the effects thins out too, or it would draw pictures nobody gets
+                    if ((gate != null || overdriveNeedsGate) && streamFps() < Overdrive.CAMERA_FPS) {
+                        check(addGate()) { "can't thin out ${Overdrive.CAMERA_FPS} fps" }
+                        gate?.maxFps = streamFps()
+                    }
+                    onOverdriveTrial(true)
+                } else if (encoderCapWorks == false && addGate() && frameRate?.cap != null) {
                     gate?.maxFps = frameRate?.cap
                     capInEncoder = true
                 }
                 return
             } catch (e: Exception) {
+                if (overdriveActive) {
+                    // The encoder or the thinning out won't do it: the usual mode opens instead
+                    overdrive.failed(Overdrive.REFUSED)
+                    onControlError("overdrive.${Overdrive.REFUSED}", e)
+                    releaseOutputs()
+                    buildOutputs()
+                    return
+                }
                 codec = H264Stream.CODEC_MJPEG
                 wantedCodec = codec
                 forgetFrameRate()  // Dynamic's step was for H.264; JPEG goes back to the rate asked for
@@ -1255,11 +1481,171 @@ class CameraSessionController(
         imageReader = buildImageReader()
     }
 
+    private fun makeEncoder(format: LightFormat, onPacket: (ByteArray, Boolean, Boolean) -> Unit, surface: Surface? = null, fps: Int = streamFps()): H264Encoder {
+        lateinit var built: H264Encoder
+        // Queued behind a size change, a report from the old encoder must not count against the new one
+        built = H264Encoder(currentCamera?.id.orEmpty(), streamWidth, streamHeight, fps, currentBitrate(),
+            cameraFps = Overdrive.CAMERA_FPS.takeIf { overdriveActive },
+            onFrameAllowed = { timestampNs, key ->
+                val mono = System.nanoTime()
+                val realtime = SystemClock.elapsedRealtimeNanos()
+                val clock = PhoneStats.stampClock(timestampNs / 1000, mono, realtime, PhoneStats.shared.realtimeStamps)
+                val sensorNs = when {
+                    PhoneStats.shared.realtimeStamps == true && clock == false -> timestampNs + realtime - mono
+                    PhoneStats.shared.realtimeStamps == true && clock == true -> timestampNs
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> timestampNs
+                    else -> null  // Older video outputs may use a different clock from SENSOR_TIMESTAMP.
+                }
+                val keep = previewRecovery.keep(sensorNs, key)
+                if (!keep && previewRecovery.requestKeyframe(SystemClock.uptimeMillis())) built.requestKeyFrame()
+                keep
+            },
+            tagFor = { ptsUs, waitMs -> CropLog.shared.takeTag(ptsUs, waitMs) }, drewFor = drew::of,
+            onPacket = onPacket, onError = { e -> post { if (encoder === built) encoderFailed(e) } },
+            onReorder = { post { if (encoder === built && codec == H264Stream.CODEC_H264) reordered() } },
+            onEncoded = { delay ->
+                if (delay != null && PhoneStats.shared.active()) PhoneStats.shared.addEncode(delay)
+                if (!built.muted) h265.packet(IntervalClock.nowMs(), delay)
+            },
+            format = format, lastingSurface = surface)
+        return built
+    }
+
+    private fun reordered() {
+        if (h265.running) h265Failed(H265Choice.REORDERS, IllegalStateException("pictures out of order")) else reopen("h264Reorders")
+    }
+
+    // An encoder that takes the stream over: its first keyframe ends what the one before it still sends, and its setup waits for that.
+    // It's set up for the same rate, which a slow link may have stepped down since: the bits a frame gets go by it
+    private fun takeOverEncoder(format: LightFormat, surface: Surface, before: H264Encoder): H264Encoder {
+        var setup: ByteArray? = null
+        var has = false
+        return makeEncoder(format, { bytes, key, config ->
+            when {
+                has -> onH264(bytes, key, config)
+                config -> setup = bytes
+                key -> {
+                    has = true
+                    before.muted = true
+                    setup?.let { onH264(it, false, true) }
+                    onH264(bytes, true, false)
+                }
+            }
+        }, surface, before.fps)
+    }
+
+    // On every frame of the stream's session: whether the other format should have it
+    private fun considerH265() {
+        if (encoder == null || codec != H264Stream.CODEC_H264) return
+        // Overdrive keeps H.264: a change would make its session again, and it would get the blame for a phone that refuses that
+        if (overdriveActive) { h265.rest(); return }
+        val cap = frameRate?.cap?.takeIf { capInEncoder }
+        when (h265.cameraFrame(IntervalClock.nowMs(), streamWidth, streamHeight, coolFps(), currentBitrate(), cap, h265Taken())) {
+            H265Choice.Step.STAY -> {}
+            H265Choice.Step.TRY -> checkH265()
+            H265Choice.Step.BACK -> toH264()
+        }
+    }
+
+    // The encoder is tried on drawn pictures first, on a thread of its own, while H.264 carries on
+    private fun checkH265() {
+        if (checkingH265 || photoHold.busy || stillPaused) return
+        checkingH265 = true
+        val enc = encoder
+        val (w, h) = streamWidth to streamHeight
+        val (fps, bps) = (enc?.fps ?: streamFps()) to currentBitrate()
+        kotlin.concurrent.thread(name = "h265-check", isDaemon = true) {
+            val why = if (H265Choice.encoder(w, h, fps) == null) H265Choice.REFUSED else H265Check.run(w, h, fps, bps)
+            post {
+                checkingH265 = false
+                if (stopped || encoder !== enc || enc == null) return@post
+                if (why != null) h265Failed(why, IllegalStateException("H.265 check at ${w}x$h: $why")) else if (!photoHold.busy && !stillPaused) toH265(enc)
+            }
+        }
+    }
+
+    // The new encoder is set up beside the one that runs; the camera's session then moves to it, on a surface that H.264 can take back
+    private fun toH265(old: H264Encoder) {
+        lasting?.let { surface ->
+            // The camera has been moved before
+            if (swapEncoder(LightFormat.H265, surface, old)) h265.began(true)
+            return
+        }
+        val surface = try { android.media.MediaCodec.createPersistentInputSurface() } catch (e: Exception) { h265Failed(H265Choice.REFUSED, e); return }
+        val next = try { takeOverEncoder(LightFormat.H265, surface, old) } catch (e: Exception) {
+            surface.release()
+            h265Failed(H265Choice.REFUSED, e)
+            return
+        }
+        android.util.Log.i(TAG, "H.265 from here on, ${streamWidth}x$streamHeight at ${currentBitrate() / 1000} kbps")
+        val oldGate = gate
+        outgoing = { oldGate?.release(); old.release() }
+        lasting = surface
+        encoder = next
+        gate = null
+        if (oldGate != null) addGate(first = false)
+        capAgain()
+        h265.began(true)
+        reconfigureSession(onComplete = ::releaseOutgoing)
+    }
+
+    private fun toH264() {
+        val old = encoder ?: return
+        val surface = lasting ?: return
+        h265.began(false)
+        if (!swapEncoder(LightFormat.H264, surface, old)) return
+        android.util.Log.i(TAG, "H.264 again${h265.failure?.let { ": H.265 was $it" }.orEmpty()}")
+        watchForSilence()
+    }
+
+    // On the same surface, which one encoder at a time can have: the camera carries on and only the encoder behind it changes
+    private fun swapEncoder(to: LightFormat, surface: Surface, old: H264Encoder): Boolean {
+        old.muted = true
+        old.release()
+        encoder = try { takeOverEncoder(to, surface, old) } catch (e: Exception) {
+            if (to == LightFormat.H265) h265.failed(H265Choice.REFUSED)
+            onControlError("h265Swap", e)
+            reopen("h265Swap")
+            return false
+        }
+        capAgain()
+        return true
+    }
+
+    private fun h265Failed(why: String, e: Throwable) {
+        h265.failed(why)
+        onControlError("h265Encoder", e)
+        if (h265.running) toH264()
+    }
+
+    // Dynamic's step goes over to an encoder that took the stream
+    private fun capAgain() {
+        if (!capInEncoder) return
+        val cap = frameRate?.cap
+        gate?.let { it.maxFps = cap; return }
+        // One format's encoder dropping frames doesn't mean the other's does
+        val enc = encoder ?: return
+        if (enc.setMaxFps(cap, currentPhoneFps) && cap != null) checkEncoderCap(enc, cap)
+    }
+
+    private fun releaseOutgoing() {
+        outgoing?.invoke()
+        outgoing = null
+    }
+
     // code: a CodecFailure code; all but ENCODER_STOPPED mean it can't do this size or rate here (so trying again
     // won't help), rather than a crash.
     // reopenTries: after the camera itself failed, it can take a moment before it can be opened again.
     private fun encoderFailed(e: Throwable, code: String = CodecFailure.ENCODER_STOPPED, reopenTries: Int = 0) {
         if (codec != H264Stream.CODEC_H264) return
+        if (overdriveFailed(Overdrive.STOPPED, e, maxOf(reopenTries, REOPEN_TRIES))) return
+        if (h265.running) {
+            // H.264 did well here before: it has the stream back, in a fresh session when the camera is what failed
+            h265.failed(H265Choice.STOPPED)
+            onControlError("h265Encoder", e)
+            if (code == CodecFailure.ENCODER_STOPPED) toH264() else reopen("h265Failed", reopenTries)
+            return
+        }
         codec = H264Stream.CODEC_MJPEG
         wantedCodec = codec
         forgetFrameRate()  // Dynamic's step was for H.264, and it can't step back up on JPEG
@@ -1269,10 +1655,18 @@ class CameraSessionController(
         reopen("encoderFailed", reopenTries)
     }
 
+    // The camera gave up on what the stream asks of it, rather than being taken away; in Overdrive any failure may be that
+    private fun cantFeed(error: Int): Boolean = codec == H264Stream.CODEC_H264 &&
+        (error == CameraDevice.StateCallback.ERROR_CAMERA_DEVICE || (overdriveActive && CameraGone.ofError(error) == CameraGone.FAILED))
+
     private fun releaseOutputs() {
         try { imageReader?.close() } catch (_: Exception) {}
+        releaseOutgoing()
         gate?.release()
         encoder?.release()
+        lasting?.release()
+        lasting = null
+        h265.began(false)  // the next one is H.264 again
         imageReader = null; encoder = null; gate = null
         stillOutputs = emptyList()  // StillCapture makes its readers again for the new session
         stillPaused = false
@@ -1346,7 +1740,7 @@ class CameraSessionController(
                     if (myGeneration == cameraGeneration) {
                         cameraDevice = null
                         val e = RuntimeException("Camera2 error code $error")
-                        if (codec == H264Stream.CODEC_H264 && error == CameraDevice.StateCallback.ERROR_CAMERA_DEVICE) {
+                        if (cantFeed(error)) {
                             // Same as a reopen: a size or rate the camera can't feed the encoder is MJPEG, not the end
                             encoderFailed(e, CodecFailure.CAMERA_STOPPED, reopenTries = REOPEN_TRIES)
                             return
@@ -1379,6 +1773,8 @@ class CameraSessionController(
             reconfigureSession(onComplete)
             return true
         }
+        // A Preview that closed meanwhile isn't Overdrive's fault
+        if (previewSurface?.isValid != false && overdriveFailed(refusal(), e)) return false
         if (retryWithoutPreview(op, e, onComplete)) return true
         if (codec == H264Stream.CODEC_H264) {
             // The camera can't feed the encoder at this size: MJPEG instead, and codecFailure stops the desktop retrying
@@ -1423,7 +1819,7 @@ class CameraSessionController(
             usedStreamUseCase = false
             val outCfgs = sessionOutputs(physId, stillOutputs)
             camera.createCaptureSession(SessionConfiguration(
-                SessionConfiguration.SESSION_REGULAR, outCfgs, exec,
+                if (overdriveActive) SessionConfiguration.SESSION_HIGH_SPEED else SessionConfiguration.SESSION_REGULAR, outCfgs, exec,
                 object : CameraCaptureSession.StateCallback() {
                     override fun onConfigured(s: CameraCaptureSession) {
                         if (generation != cameraGeneration) { s.close(); onComplete?.invoke(); return }
@@ -1458,7 +1854,7 @@ class CameraSessionController(
         val video = encoder?.let { gate?.inputSurface ?: it.inputSurface }
         val preview = previewSurface
         // Some lenses feed only one of two video outputs, so Preview shares the encoder's stream
-        val shared = !previewUnshared && video != null && preview != null && video in targets && preview in targets
+        val shared = !previewUnshared && !overdriveActive && video != null && preview != null && video in targets && preview in targets
         return (if (shared) targets - preview!! else targets).map { surface ->
             OutputConfiguration(surface).also { cfg ->
                 if (shared && surface === video) { cfg.enableSurfaceSharing(); cfg.addSurface(preview!!) }
@@ -1467,7 +1863,7 @@ class CameraSessionController(
                     (surface === encoder?.inputSurface || surface === gate?.inputSurface)) {
                     // Encoder and gate frames need the sensor clock instead of video's default monotonic clock.
                     cfg.setTimestampBase(OutputConfiguration.TIMESTAMP_BASE_SENSOR)
-                    if (!streamUseCaseRefused) applyStreamUseCase(cfg)
+                    if (!streamUseCaseRefused && !overdriveActive) applyStreamUseCase(cfg)
                 }
             }
         } + stills.map { still -> StillCapture.outputConfig(still, physId) }
@@ -1569,7 +1965,7 @@ class CameraSessionController(
     private fun startRepeating(camera: CameraDevice, session: CameraCaptureSession) {
         torchSettle.reset()
         try {
-            session.setRepeatingRequest(buildRequest(camera), ccmCaptureCallback, handler)
+            repeat(session, buildRequest(camera))
             if (currentAfLock && currentCamera?.supportsAfLock == true) {
                 sendAfTrigger(camera, session, CaptureRequest.CONTROL_AF_TRIGGER_START)
             }
@@ -1586,7 +1982,7 @@ class CameraSessionController(
             onStateChanged(StreamState.Streaming, "startRepeating", null)
             watchForSilence()
         } catch (e: Exception) {  // also IllegalStateException for a session closed meanwhile
-            if (stopped) return
+            if (stopped || overdriveFailed(refusal(), e)) return
             fail("startRepeating", e)
         }
     }
@@ -1596,9 +1992,10 @@ class CameraSessionController(
     // takes over when none is left.
     private fun watchForSilence() {
         val enc = encoder ?: return
-        if (codec != H264Stream.CODEC_H264 || silenceWatched === enc) return
+        if (codec != H264Stream.CODEC_H264 || silenceWatched === enc || h265.running) return  // H265Choice watches its own
         silenceWatched = enc
         resultsSinceWatch = 0
+        if (overdriveActive) { watchOverdrive(enc, OverdriveWatch(usualFps(), streamFps())); return }
         handler?.postDelayed({ checkSilence(enc) }, ENCODER_SILENT_MS)
     }
 
@@ -1682,6 +2079,7 @@ class CameraSessionController(
         val stepped = (frameRate?.cap?.let { ", Dynamic stepped down to $it for the link" } ?: "") +
             (heatCap()?.let { ", $it for the heat (thermal status $thermalStatus)" } ?: "")
         val dark = if (currentLowLight) ", low light" else ""
+        if (overdrive.on) appendLine("Overdrive: ${if (overdriveActive) "camera at ${Overdrive.CAMERA_FPS} fps" else overdrive.error ?: "on, not needed"}")
         appendLine("FPS asked for: $currentPhoneFps$stepped (range $asked$dark, $template template, $codec$labels)")
         val durations = synchronized(frameDurations) { frameDurations.toList() }
         fun ms(ns: Long) = "%.1f".format(java.util.Locale.ROOT, ns / 1e6)
@@ -1754,9 +2152,11 @@ class CameraSessionController(
     }
 
     // Every setting the computer made: the stream's repeating request, and the photos taken from it
-    private fun applyControls(builder: CaptureRequest.Builder, fps: Int, wholePhoto: Boolean = false, requestZoom: ZoomRequest = zoom) {
+    // highSpeed: for Overdrive's own session. A photo has an ordinary one, with the stream's look
+    private fun applyControls(builder: CaptureRequest.Builder, fps: Int, wholePhoto: Boolean = false, requestZoom: ZoomRequest = zoom,
+                              highSpeed: Boolean = overdriveActive) {
         builder.apply {
-            val cam = currentCamera
+            val cam = currentCamera?.let { if (overdriveActive) Overdrive.lens(it) else it }
             if (cam != null) applyZoom(this, cam, requestZoom.forStill(wholePhoto))
 
             // Use CONTROL_MODE_AUTO even in manual AE so AF keeps running independently
@@ -1765,7 +2165,9 @@ class CameraSessionController(
             setControl(this, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
             // Set in manual exposure too, where AE ignores it: it's also what the session is set up for.
             // Unsupported ranges can fail on some devices; use advertised range
-            CameraRequestSelection.pickAeFpsRange(cam?.aeFpsRanges ?: emptyList(), fps, currentLowLight)?.let { range ->
+            val fpsRange = if (highSpeed) android.util.Range(fps, fps)
+                else CameraRequestSelection.pickAeFpsRange(cam?.aeFpsRanges ?: emptyList(), fps, currentLowLight)
+            fpsRange?.let { range ->
                 android.util.Log.d(TAG, "AE FPS range for ${cam?.id}: $range (target=$fps)")
                 setControl(this, CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range)
             }
@@ -1825,11 +2227,12 @@ class CameraSessionController(
                 else CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_OFF)
 
             // NR/edge modes set only if camera advertises them; omit otherwise.
-            val nr = if (currentLowLight) CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY else currentNrMode
+            val nr = if (overdriveActive) CaptureRequest.NOISE_REDUCTION_MODE_FAST else if (currentLowLight) CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY else currentNrMode
             CameraRequestSelection.pickNrMode(cam?.nrModes ?: emptySet(), nr)?.let {
                 setControl(this, CaptureRequest.NOISE_REDUCTION_MODE, it)
             }
-            CameraRequestSelection.pickEdgeMode(cam?.edgeModes ?: emptySet(), currentEdgeMode)?.let {
+            CameraRequestSelection.pickEdgeMode(cam?.edgeModes ?: emptySet(),
+                if (overdriveActive) CaptureRequest.EDGE_MODE_FAST else currentEdgeMode)?.let {
                 setControl(this, CaptureRequest.EDGE_MODE, it)
             }
 
@@ -1840,7 +2243,7 @@ class CameraSessionController(
                 setControl(this, CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, comp)
             }
 
-            setControl(this, CaptureRequest.BLACK_LEVEL_LOCK, currentBlackLevelLock)
+            setControl(this, CaptureRequest.BLACK_LEVEL_LOCK, currentBlackLevelLock && !overdriveActive)
 
             // Torch - only if this camera actually has a flash unit.
             setControl(this, CaptureRequest.FLASH_MODE,
@@ -1867,13 +2270,13 @@ class CameraSessionController(
     fun stillActiveLens(): String? = activeLens
     fun stillOpticalRatio(): Float = zoom.ratio
     // What decides whether photo outputs fit next to the stream: the lens, the stream's size and its codec
-    fun stillStreamKey(): String = "${currentCamera?.id}|${streamWidth}x$streamHeight|$codec"
+    fun stillStreamKey(): String = "${currentCamera?.id}|${streamWidth}x$streamHeight|$codec${if (overdriveActive) "|overdrive" else ""}"
 
     // What the stream exposes at: the exposure set by hand, or what auto exposure settled on lately
     fun streamExposure(): StillExposure? {
         val iso = currentIso
         val shutter = currentShutterNs
-        if (iso != null && shutter != null) return StillExposure(shutter, iso)
+        if (iso != null && shutter != null && !overdriveActive) return StillExposure(shutter, iso)
         val result = lastResult ?: return null
         val e = result.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: return null
         val s = result.get(CaptureResult.SENSOR_SENSITIVITY) ?: return null
@@ -1882,7 +2285,7 @@ class CameraSessionController(
 
     // The shutter the stream's requests set by hand, which a photo's shot without its own exposure keeps; 0 = auto
     fun manualShutterNs(): Long {
-        val cam = currentCamera ?: return 0L
+        val cam = controlledLens() ?: return 0L
         val shutter = currentShutterNs ?: return 0L
         if (currentIso == null || !cam.supportsManualSensor) return 0L
         return CameraRequestSelection.clamp(shutter, cam.shutterMinNs, cam.shutterMaxNs)
@@ -1895,11 +2298,12 @@ class CameraSessionController(
 
     // Whole photos retain the optical lens ratio and leave digital cropping to the desktop.
     fun stillRequest(device: CameraDevice, template: Int, wholePhoto: Boolean = false): CaptureRequest.Builder =
-        newRequest(device, template).also { applyControls(it, cameraFps(), wholePhoto) }
+        newRequest(device, template).also { applyControls(it, cameraFps(), wholePhoto, highSpeed = false) }
 
     // Whether the session takes these outputs next to the stream's; null when the phone can't say, so it's worth trying
     fun stillsFit(outputs: List<StillOutput>): Boolean? {
         val camera = cameraDevice ?: return false
+        if (overdriveActive) return false  // its session only takes video, so photos get one of their own
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         return try {
             val cfg = SessionConfiguration(SessionConfiguration.SESSION_REGULAR, sessionOutputs(stillPhysicalId(), outputs),
@@ -1990,7 +2394,7 @@ class CameraSessionController(
         if (captureSession !== session || stillPaused) return
         val c = cameraDevice ?: return
         try {
-            session.setRepeatingRequest(buildRequest(c), ccmCaptureCallback, handler)
+            repeat(session, buildRequest(c))
         } catch (e: Exception) {
             onControlError("stillRestartStream", e)
             reconfigureSession()
@@ -2011,6 +2415,7 @@ class CameraSessionController(
         ) {
             if (session !== captureSession) return
             resultsSinceWatch++
+            considerH265()
             torchSettle.frame(result.get(CaptureResult.FLASH_STATE))
             val ae = result.get(CaptureResult.CONTROL_AE_STATE)
             val ready = result.get(CaptureResult.CONTROL_AE_MODE) == CaptureRequest.CONTROL_AE_MODE_OFF ||
@@ -2066,7 +2471,7 @@ class CameraSessionController(
         val s = captureSession ?: return
         val c = cameraDevice  ?: return
         try {
-            s.setRepeatingRequest(buildRequest(c), ccmCaptureCallback, handler)
+            repeat(s, buildRequest(c))
         } catch (e: Exception) {
             // Non-fatal; stream continues on previous request but control change failed.
             onControlError("applyExposure", e)
@@ -2084,7 +2489,7 @@ class CameraSessionController(
         val resized = w != streamWidth || h != streamHeight
         streamWidth = w
         streamHeight = h
-        if (cameraOff || heatPaused) return  // the lens it opens with when the camera comes back on
+        if (cameraOff || heatPaused) { adoptOverdrive(); return }  // the lens it opens with when the camera comes back on
         if (!claimCamera("switchCameraTo")) return
         onStateChanged(StreamState.Recovering, "switchCameraTo", null)
         stillRebuilding(StillRebuild.Cause.LENS)
@@ -2093,7 +2498,8 @@ class CameraSessionController(
         try { captureSession?.close() } catch (_: Exception) {}
         try { cameraDevice?.close()   } catch (_: Exception) {}
         captureSession = null; cameraDevice = null
-        if (resized) releaseOutputs()  // onOpened builds them again at the new size
+        // onOpened builds them again at the new size, or for Overdrive on either side of the switch
+        if (resized || overdriveActive || overdriveRuns()) releaseOutputs()
         // The old lens's photo outputs wouldn't fit the new one: StillCapture makes them again for it
         stillOutputs = emptyList()
         stillPaused = false
@@ -2128,7 +2534,7 @@ class CameraSessionController(
                     if (myGeneration == cameraGeneration) {
                         cameraDevice = null
                         val e = RuntimeException("Camera2 error code $error")
-                        if (codec == H264Stream.CODEC_H264 && error == CameraDevice.StateCallback.ERROR_CAMERA_DEVICE) {
+                        if (cantFeed(error)) {
                             // As in openCamera: the new lens can't feed the encoder at this size or rate, so MJPEG
                             encoderFailed(e, CodecFailure.CAMERA_STOPPED, reopenTries = REOPEN_TRIES)
                             return
@@ -2165,7 +2571,7 @@ class CameraSessionController(
     // Same lens, new output (size or codec): the reader or encoder is rebuilt, which needs a reopen.
     // tries: how many more times to try, REOPEN_RETRY_MS apart, while the camera can't be opened yet.
     private fun reopen(op: String, tries: Int = 0) {
-        if (cameraOff || heatPaused) return  // a new size or codec is simply what it opens with later
+        if (cameraOff || heatPaused) { adoptOverdrive(); return }  // a new size or codec is simply what it opens with later
         if (!claimCamera(op)) return
         onStateChanged(StreamState.Recovering, op, null)
         stillRebuilding(StillRebuild.Cause.REOPEN)
@@ -2210,7 +2616,7 @@ class CameraSessionController(
                     if (myGeneration == cameraGeneration) {
                         cameraDevice = null
                         val e = RuntimeException("Camera2 error code $error")
-                        if (codec == H264Stream.CODEC_H264 && error == CameraDevice.StateCallback.ERROR_CAMERA_DEVICE) {
+                        if (cantFeed(error)) {
                             // The camera gave up feeding the encoder (a size or rate it can't): MJPEG, not the end.
                             // The camera service restarts it first, so opening it again waits a little.
                             encoderFailed(e, CodecFailure.CAMERA_STOPPED, reopenTries = REOPEN_TRIES)

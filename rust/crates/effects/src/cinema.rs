@@ -10,10 +10,12 @@ use telescope_core::controls::{choice, slider, switch, Controls};
 use telescope_core::event::Event;
 use telescope_core::host::Host;
 use telescope_core::i18n::{n_, tr, tr_ctx};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 
 pub const NAME: &str = "cinema";
 const TITLE: &str = n_("Cinema tools");
+/// What can be drawn on the preview.
+const TOOLS: &[&str] = &["peaking", "zebras", "false_colour", "level", "guides", "scope"];
 
 /// The timer that checks the preview still draws the level guide.
 const T_SEEN: &str = "seen";
@@ -231,6 +233,15 @@ impl Plugin for CinemaPlugin {
 
     fn card_controls(&self) -> Option<&Controls> {
         Some(&self.controls)
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        Some(self.controls.any_on(TOOLS))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        self.controls.set_any_on(host, TOOLS, on, was);
+        self.changed(host);
     }
 
     fn on_control(&mut self, host: &mut dyn Host, _key: &str) {

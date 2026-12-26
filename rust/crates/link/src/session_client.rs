@@ -574,4 +574,14 @@ mod tests {
         assert!(SessionClient::new(&server.base(false), PhoneAuth::new("tok", "")).unpair());
         assert_eq!(seen.lock().unwrap().as_slice(), ["{}"]);
     }
+
+    #[test]
+    fn hello_reads_the_shared_answer() {
+        let fixture: Value = serde_json::from_str(include_str!("../../../../docs/pairing.json")).unwrap();
+        let body = fixture["hello"].to_string().into_bytes();
+        let hello = phone(200, Box::leak(body.into_boxed_slice())).1.hello(REQUEST_TIMEOUT);
+        assert!(hello.ok());
+        assert_eq!((hello.phone_id.as_str(), hello.phone_name.as_str(), hello.protocol, hello.app_version.as_str(), hello.build),
+                   ("phone-1", "Phone", SESSION_PROTOCOL, "5.4.1", 60));
+    }
 }

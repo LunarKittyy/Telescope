@@ -14,6 +14,8 @@ PERMISSIONS = ["CAMERA", "RECORD_AUDIO", "POST_NOTIFICATIONS", "ACCESS_LOCAL_NET
 SERIAL = "emulator-5554"
 TONE = 220  # Hz, what the phone's microphone hears all the time
 
+SCREEN = ":77"  # a screen of the lab's own, which the emulator needs to draw with the graphics card
+
 AVD = """PlayStore.enabled=no
 abi.type=x86_64
 hw.cpu.arch=x86_64
@@ -36,8 +38,8 @@ tag.id=google_apis
 
 
 class Phone:
-    def __init__(self, lab: Lab, apk: Path, video: Path, image: str, memory: int):
-        self.lab, self.apk, self.video, self.image, self.memory = lab, apk, video, image, memory
+    def __init__(self, lab: Lab, apk: Path, video: Path, image: str, memory: int, gpu: str):
+        self.lab, self.apk, self.video, self.image, self.memory, self.gpu = lab, apk, video, image, memory, gpu
         self.address = ""
 
     def adb(self, *words, seconds: float = 30, **more) -> subprocess.CompletedProcess:
@@ -53,11 +55,14 @@ class Phone:
         (avds / "lab.avd" / "config.ini").write_text(AVD.format(memory=self.memory, image=self.image))
         # Before the emulator, which would start it otherwise and leave the network device open in it
         run("adb", "start-server", check=True)
+        if self.gpu == "host":
+            self.lab.start("xwayland", "Xwayland", SCREEN, "-rootless", "-nolisten", "tcp", env={"WAYLAND_DISPLAY": "lab-screen"})
+            wait("A screen for the emulator", Path(f"/tmp/.X11-unix/X{SCREEN[1:]}").exists, 10)
         # The emulated sound card's microphone goes dead after some minutes on a busy computer. Without a card Android makes up a steady tone
         self.lab.start("emulator", self.lab.sdk / "emulator" / "emulator", "-avd", "lab", "-no-window", "-no-snapshot", "-no-boot-anim", "-no-metrics",
-                       "-gpu", "swiftshader_indirect", "-memory", self.memory, "-port", SERIAL.rsplit("-", 1)[1],
+                       "-gpu", self.gpu, "-memory", self.memory, "-port", SERIAL.rsplit("-", 1)[1],
                        "-feature", "-WiFiPacketStream,-VirtioSndCard", "-wifi-tap", LINK, "-camera-back", f"videofile:{self.video}", "-camera-front", "emulated",
-                       env={"ANDROID_AVD_HOME": str(avds)})
+                       env={"ANDROID_AVD_HOME": str(avds), **({"DISPLAY": SCREEN} if self.gpu == "host" else {})})
 
         def booted():
             if self.lab.running["emulator"].poll() is not None:

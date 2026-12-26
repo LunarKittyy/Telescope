@@ -373,8 +373,8 @@ fn make_log_file(path: &Path) -> std::io::Result<File> {
                 _ => {}
             }
             // SAFETY: getuid has no preconditions and can't fail
-            if parent.metadata()?.uid() != unsafe { libc::getuid() } {
-                return Err(std::io::Error::other("someone else's folder in a shared /tmp"));
+            if fs::symlink_metadata(parent)?.uid() != unsafe { libc::getuid() } || parent.is_symlink() {
+                return Err(std::io::Error::other("not a folder of this user's in a shared /tmp"));
             }
         }
         #[cfg(not(unix))]

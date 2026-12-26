@@ -21,7 +21,7 @@ use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStep, PixelFormat
 use telescope_core::host::{Host, Poster, View};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::with_spares;
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::pose::{Person, BONES, SEEN};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
@@ -904,6 +904,15 @@ impl Plugin for FunPackPlugin {
         }
     }
 
+    fn switched_on(&self) -> Option<Switched> {
+        let at = self.effect_index();
+        Some(Switched::new(at != 0, &tr(EFFECTS[at].1)).set_to(json!(EFFECTS[at].0)))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        self.on_effect(host, if on { EFFECTS.iter().position(|e| was == e.0).unwrap_or(0) } else { 0 });
+    }
+
     fn card(&mut self) -> Option<CardSpec> {
         let props = with_props(FunPackPlugin::fixed_props(), self.all_props(None));
         Some(CardSpec { ui: UiSpec { source: SlintSource::Text(UI.into()), component: "FunPackCard".into(), props }, region: "right".into() })
@@ -1051,6 +1060,10 @@ impl Plugin for FunPackPlugin {
         let mut out = vec![SettingSpec::choice("effect", "Which fun effect is on", &effects, "off")];
         out.extend(SLIDERS.iter().map(|d| SettingSpec::number(d.key, d.tip, d.lo as f64, d.hi as f64, 0, d.default as f64)));
         out
+    }
+
+    fn preset_words(&self, saved: &Value) -> String {
+        tr(EFFECTS.iter().find(|(key, _)| saved["effect"] == *key).unwrap_or(&EFFECTS[0]).1)
     }
 
     fn get_config(&self) -> Value {

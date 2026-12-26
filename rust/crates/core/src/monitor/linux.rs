@@ -37,9 +37,9 @@ impl Reader {
     pub fn sample(&mut self) -> Sample {
         let mut sample = Sample { cpu: read_text("/proc/stat").as_deref().and_then(parse_proc_stat), ..Sample::default() };
         sample.own_ticks = read_text("/proc/self/stat").as_deref().and_then(parse_pid_stat).map(|s| s.ticks);
-        if let Some(mem) = read_text("/proc/meminfo").as_deref().and_then(parse_meminfo) {
-            sample.memory_total_mb = mem.total_kb / 1024;
-            sample.memory_available_mb = mem.available_kb.map(|kb| kb / 1024);
+        if let Some((total, available)) = memory_mb() {
+            sample.memory_total_mb = total;
+            sample.memory_available_mb = available;
         }
         sample.on_battery = crate::machine::on_battery();
         sample.power_saver = power_saver();
@@ -137,6 +137,12 @@ impl Reader {
         self.gpu_skip.retain(|pid, _| pids.binary_search(pid).is_ok());
         clients
     }
+}
+
+/// All the memory there is and what a program could still get.
+pub(super) fn memory_mb() -> Option<(u64, Option<u64>)> {
+    let mem = parse_meminfo(&read_text("/proc/meminfo")?)?;
+    Some((mem.total_kb / 1024, mem.available_kb.map(|kb| kb / 1024)))
 }
 
 fn read_text(path: &str) -> Option<String> {

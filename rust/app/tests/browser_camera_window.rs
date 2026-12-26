@@ -91,7 +91,7 @@ fn window(name: &str) -> (Rig, Browsers) {
 fn arrive(r: &Rig, b: &Browsers, camera: &str, device: &str) {
     let feed = b.hub.join(camera).expect("room for it");
     let gen = feed.connect();
-    feed.note_hello(gen, device, "");
+    feed.note_hello(gen, on(device), "");
     let on_change = b.server.on_change.lock().unwrap().clone().expect("the server runs");
     on_change();
     r.pump();
@@ -168,7 +168,8 @@ fn a_browser_that_joins_while_the_extra_cameras_are_set_up_streams_after() {
     r.until("the first browser streams", |r| r.streaming().len() == 1);
     r.cameras.held.store(true, Ordering::SeqCst);
     arrive(&r, &b, &second, "Firefox"); // sets up the extra cameras
-    r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(true)]).unwrap();
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(true)]).unwrap();
     r.until("the cameras are being set up", |r| !r.cameras.asked.lock().unwrap().is_empty());
     arrive(&r, &b, &third, "Safari"); // while that's under way
     r.cameras.held.store(false, Ordering::SeqCst);
@@ -186,7 +187,8 @@ fn a_camera_removed_while_the_extra_cameras_are_set_up_isnt_started_as_a_phone()
     arrive(&r, &b, &second, "Firefox"); // asks about the extra cameras
     r.emit(Event::ForgetSourceRequested { source_id: second.clone() });
     r.pump();
-    r.w.slots_question().expect("the question").invoke("answered", &[SValue::Bool(true)]).unwrap();
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(true)]).unwrap();
     r.until("the cameras are set up", |r| !r.cameras.asked.lock().unwrap().is_empty());
     r.pump();
     r.pump();
@@ -298,4 +300,10 @@ fn start_streams_from_the_source_without_waking_a_phone() {
     r.pump();
     assert!(!did(&r, "stop "), "no phone to stop");
     assert!(r.streaming().is_empty());
+}
+
+/// "Firefox on Android" as the page says it.
+fn on(device: &str) -> telescope_link::browser::feed::Device {
+    let (browser, system) = device.split_once(" on ").unwrap_or((device, ""));
+    telescope_link::browser::feed::Device { browser: browser.into(), system: system.into(), model: String::new() }
 }

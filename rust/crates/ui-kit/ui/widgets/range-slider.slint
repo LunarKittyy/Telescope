@@ -5,7 +5,7 @@
 
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { FocusRing, KeyFocus, TouchRing } from "basics.slint";
+import { FocusRing, KeyFocus, TouchRing, Answers } from "basics.slint";
 import { Tip } from "tip.slint";
 import { FineAxis } from "fine.slint";
 
@@ -40,6 +40,14 @@ export component RangeSlider inherits HorizontalLayout {
     out property <float> shown-high: touched ? local-high : high;
     changed low => { touched = false; }
     changed high => { touched = false; }
+    property <int> quiet: Answers.quiet;
+    changed quiet => { touched = false; }
+    // A drag was for the camera shown when it began
+    property <int> camera: Answers.camera;
+    changed camera => {
+        dragging = false;
+        touched = false;
+    }
     // Which handle a drag has hold of (0 low, 1 high), and whether one is down
     property <int> grip;
     property <bool> dragging;
@@ -141,6 +149,7 @@ export component RangeSlider inherits HorizontalLayout {
             border-width: Theme.stroke;
             border-color: !enabled ? Theme.dis : hue.mix(Theme.card, 0.75 + 0.25 * (on ? 1 : 0));
             accessible-role: slider;
+            accessible-enabled: root.enabled;
             accessible-label: root.label + ": " + (which == 0 ? root.low-text : root.high-text);
             accessible-value: which == 0 ? root.low-text : root.high-text;
             accessible-value-minimum: root.minimum;

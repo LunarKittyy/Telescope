@@ -34,11 +34,13 @@ const WB_FIRST: &str = n_("Set White balance to Manual to use this");
 const FOCUS_FIRST: &str = n_("Set Focus to Manual to use this");
 const AUTO_ONLY: &str = n_("Only used in Auto exposure.");
 const BLACK_LEVEL_LOCK_TIP: &str = n_("Keep the black level from changing as the light changes.");
-const TORCH_TIP: &str = n_("Keep the phone's flash on as a light.");
+const TORCH_TIP: &str = n_("Keep the camera's flash on as a light.");
 const NOISE_FAST_TIP: &str = n_("Reduce noise without lowering the frame rate.");
 const NOISE_HIGH_TIP: &str = n_("Reduce noise as much as possible, even if the frame rate drops.");
 const SHARPEN_FAST_TIP: &str = n_("Sharpen without lowering the frame rate.");
 const SHARPEN_HIGH_TIP: &str = n_("Sharpen as well as possible, even if the frame rate drops.");
+const OVERDRIVE_LOCKS_TIP: &str = n_("The phone sets this itself at this frame rate. Pick 30 fps to use your own setting.");
+const NOT_NOW: &str = n_("The camera can't use this right now.");
 const LOW_LIGHT_TIP: &str = n_("Brighten a dark room when exposure is automatic. The frame rate can drop as low as 10 fps.");
 const CAPABILITY_LABELS: [(&str, &str); 5] = [
     ("supportsManualSensor", n_("Manual exposure")),
@@ -662,6 +664,8 @@ pub struct CameraControl {
     ois: Tile,
     low_light: Tile,
     bll: Tile,
+    /// The phone runs its camera in slow motion mode for Overdrive, which leaves some controls to the phone. What was set stays saved.
+    overdriven: bool,
     torch: Tile,
     nr: usize,
     edge: usize,
@@ -714,9 +718,16 @@ pub struct CameraControl {
     halves: bool,
     /// It can set the white balance from a spot in the picture.
     wb_point: bool,
+    /// The card's settings as a start sent them, until the phone's first state: what differs by then was changed in between.
+    sent_at_start: Option<Value>,
     /// Modes only some phones have, "" until the phone or the person says one.
     stabilization: String,
     anti_flicker: String,
+    /// The f-numbers a camera's lens can be set to, none for a camera that says nothing about it, and the one it is at.
+    f_stops: Vec<f64>,
+    aperture: Option<f64>,
+    /// The controls of a camera that the card has no place for, as its state describes them.
+    own: Vec<Value>,
     /// Groups this card asked the phone to freeze, whose values it then says: those are the person's, so they are saved.
     freezing: Vec<&'static str>,
 }
@@ -766,6 +777,7 @@ impl CameraControl {
             ois: Tile { tip: tr(OIS_TIP), ..Tile::new(true) },
             low_light: Tile { tip: tr(LOW_LIGHT_TIP), visible: false, ..Tile::new(false) },
             bll: Tile { tip: tr(BLACK_LEVEL_LOCK_TIP), ..Tile::new(false) },
+            overdriven: false,
             torch: Tile { tip: tr(TORCH_TIP), ..Tile::new(false) },
             nr: 1,
             edge: 1,
@@ -792,6 +804,7 @@ impl CameraControl {
             revs: None,
             wb_holding: false,
             person: Value::Null,
+            sent_at_start: None,
             live: Value::Null,
             theirs: Default::default(),
             half: String::new(),
@@ -799,6 +812,9 @@ impl CameraControl {
             wb_point: false,
             stabilization: String::new(),
             anti_flicker: String::new(),
+            f_stops: Vec::new(),
+            aperture: None,
+            own: Vec::new(),
             freezing: Vec::new(),
         };
         card.person = card.config();
@@ -829,7 +845,17 @@ impl CameraControl {
 
     /// The source picked is a phone, or one that has told its controls and has some.
     fn has_controls(&self) -> bool {
-        self.source.is_empty() || self.theirs.contains_key(&self.source) && (self.zoom_steps().is_some() || CONTROLS.iter().any(|c| !self.lacks(c)))
+        self.source.is_empty() || self.theirs.contains_key(&self.source) && (self.zoom_steps().is_some() || self.needs_key() || CONTROLS.iter().any(|c| !self.lacks(c)))
+    }
+
+    /// The camera waits for its key, so the card has nothing else to show.
+    fn needs_key(&self) -> bool {
+        self.theirs.get(&self.source).is_some_and(|s| is_true(s, "needs_key"))
+    }
+
+    /// Whether a control the camera has can't be used right now.
+    fn is_off(&self, control: &str) -> bool {
+        self.theirs.get(&self.source).and_then(|s| s["disabled"].as_array()).is_some_and(|off| off.iter().any(|c| c == control))
     }
 
     fn lacks(&self, control: &str) -> bool {
@@ -846,6 +872,9 @@ impl CameraControl {
         let mut tile = self.torch.clone();
         if self.lacks("lens") {
             (tile.enabled, tile.why) = (self.stream.is_some(), String::new());
+        }
+        if self.is_off("torch") {
+            (tile.enabled, tile.why) = (false, tr(NOT_NOW));
         }
         tile
     }
@@ -991,9 +1020,32 @@ impl CameraControl {
     fn start(&mut self, url: &str) {
         self.stream = Some(url.to_string());
         self.revs = None;
+        self.end_overdrive();
         self.lenses.set_placeholder(tr("Loading lenses..."));
         self.push_settings_to_phone();
+        self.sent_at_start = Some(self.config());
         self.publish_focus_mode(true);
+    }
+
+    /// What was changed after a start sent the settings and before the phone's first state, which may be from before the change.
+    fn changed_since_start(&mut self) -> Vec<(String, Value)> {
+        let Some(Value::Object(sent)) = self.sent_at_start.take() else { return Vec::new() };
+        let Value::Object(now) = self.config() else { return Vec::new() };
+        now.into_iter().filter(|(key, value)| key != "lens" && sent.get(key) != Some(value)).collect()
+    }
+
+    /// Puts those changes back over the phone's state, and sends them again.
+    fn keep_changes(&mut self, changes: Vec<(String, Value)>) {
+        let mut cfg = self.config();
+        if changes.iter().all(|(key, value)| cfg.get(key) == Some(value)) {
+            return;
+        }
+        for (key, value) in changes {
+            cfg[key] = value;
+        }
+        let person = self.person.clone();
+        let _ = self.preset(&cfg);
+        self.person = person; // the phone's own values on the card aren't what the person set
     }
 
     /// Re-applies what the card holds to the phone (a new stream doesn't know the saved settings).
@@ -1028,13 +1080,20 @@ impl CameraControl {
                 self.send(json!({"action": action, "value": mode}));
             }
         }
+        if let Some(aperture) = self.aperture {
+            self.send(json!({"action": "aperture", "value": aperture}));
+        }
     }
 
     fn leave_stream(&mut self) {
         self.last_state = None;
+        self.sent_at_start = None;
         self.revs = None;
         self.wb_holding = false;
         self.freezing.clear();
+        self.f_stops.clear();
+        self.aperture = None;
+        self.own.clear();
         self.stream = None;
         self.session = None;
         self.own_zoom = 0;
@@ -1048,6 +1107,22 @@ impl CameraControl {
         self.info_text.clear();
         self.info_tip.clear();
         self.low_light.visible = false;
+        self.end_overdrive();
+    }
+
+    /// The card shows what Overdrive left of the settings: without a stream, and for the start that sends them, it's the person's own again.
+    fn end_overdrive(&mut self) {
+        if !std::mem::take(&mut self.overdriven) {
+            return;
+        }
+        (self.hold_exp, self.hold_wb, self.hold_focus) = (false, false, false);
+        (self.bll.enabled, self.low_light.enabled) = (true, true);
+        for tip in [&mut self.exp.tips[1], &mut self.wb.tips[1], &mut self.focus.tips[2], &mut self.bll.why] {
+            tip.clear();
+        }
+        let (person, saves, lens) = (self.person.clone(), self.out.saves, self.pending_lens.take());
+        let _ = self.load_config(&person);
+        (self.out.saves, self.pending_lens) = (saves, lens);
     }
 
     /// Whether a phone's state has a different exposure (automatic or manual, ISO, shutter) from the one the card last loaded.
@@ -1064,6 +1139,7 @@ impl CameraControl {
         self.last_state = Some(state.clone());
         self.halves = get_bool(state, "exposure_halves", false);
         self.wb_point = get_bool(state, "wb_point", false);
+        self.overdriven = get_bool(state, "overdrive_active", false);
         self.take_in_groups(state);
         self.lenses.load(&view.lenses);
         let cur = view.current_camera.clone();
@@ -1093,6 +1169,7 @@ impl CameraControl {
         self.set_torch(view.torch, true);
         self.torch_on = view.torch;
         self.take_modes(state);
+        self.take_extras(state);
 
         self.low_light.visible = !self.theirs();
         if self.low_light.visible {
@@ -1129,6 +1206,14 @@ impl CameraControl {
         let modes = (mode_of(state, "stabilization", &STABILIZATION_MODES), mode_of(state, "anti_flicker", &ANTI_FLICKER_MODES));
         let moved = modes != (self.stabilization.clone(), self.anti_flicker.clone());
         (self.stabilization, self.anti_flicker) = modes;
+        moved
+    }
+
+    /// The aperture and the controls only this camera has. True if the card had others.
+    fn take_extras(&mut self, state: &Value) -> bool {
+        let extras = extras_of(state);
+        let moved = extras != (self.f_stops.clone(), self.aperture, self.own.clone());
+        (self.f_stops, self.aperture, self.own) = extras;
         moved
     }
 
@@ -1224,12 +1309,16 @@ impl CameraControl {
         self.take_live(state);
         let moved = self.revs.as_ref().map(|before| phone_moved(before, state)).unwrap_or_default();
         let mut groups = moved.clone();
+        if self.take_overdrive(state) && !groups.contains(&"lens") {
+            groups.push("lens");
+        }
         // Something else on this computer set the exposure (3D's Match): no revision says the phone did it, but the state does
         let exposure = !groups.contains(&"exposure") && self.exposure_moved(state);
         // The torch has no revision either, and another program can switch it through the phone
         let mut torch = state.get("torch").and_then(Value::as_bool).filter(|on| *on != self.torch.checked);
         let mut modes = state.get(MISSING_CONTROLS).is_some()
-            && (mode_of(state, "stabilization", &STABILIZATION_MODES), mode_of(state, "anti_flicker", &ANTI_FLICKER_MODES)) != (self.stabilization.clone(), self.anti_flicker.clone());
+            && ((mode_of(state, "stabilization", &STABILIZATION_MODES), mode_of(state, "anti_flicker", &ANTI_FLICKER_MODES)) != (self.stabilization.clone(), self.anti_flicker.clone())
+                || extras_of(state) != (self.f_stops.clone(), self.aperture, self.own.clone()));
         if (exposure || torch.is_some() || modes) && self.edited_lately() {
             // The answer may be from before the person's own edit; asked for again once the quiet is over
             let left = self.last_edit.map_or(0, |at| POLL_QUIET.saturating_sub(at.elapsed()).as_millis() as u64);
@@ -1244,6 +1333,7 @@ impl CameraControl {
         }
         if modes {
             self.take_modes(state);
+            self.take_extras(state);
             self.live = self.config();
         }
         // Readings from before the hold are of whatever the phone showed then, so the card's guess at Manual is put right from the
@@ -1255,6 +1345,19 @@ impl CameraControl {
         }
         self.take_in_groups(state);
         !groups.is_empty() || torch.is_some() || modes || held
+    }
+
+    /// Whether Overdrive runs the camera now. True when what the card's lens can do has to be taken in again.
+    fn take_overdrive(&mut self, state: &Value) -> bool {
+        let Some(cams) = state.get("cameras").and_then(Value::as_array) else { return false };
+        let on = get_bool(state, "overdrive_active", false);
+        let shown = cams.iter().find(|c| c.get("current").is_some_and(truthy)).and_then(|c| c.get("id")).and_then(Value::as_str);
+        // Another lens says nothing about this one, and the card's lens may be picked from its usual entry
+        if shown.is_none() || shown != self.lens_id.as_deref() || on == self.overdriven && !(on && !(self.hold_exp && self.hold_wb && self.hold_focus)) {
+            return false;
+        }
+        self.overdriven = on;
+        true
     }
 
     /// The temperature the phone holds, once it says so. True when the card changed.
@@ -1327,7 +1430,8 @@ impl CameraControl {
         let raw = cam.get("hwLevel").and_then(Value::as_str).unwrap_or("");
         let hw_level = HW_LEVELS.iter().find(|(k, _)| *k == raw).map_or_else(|| tr(raw), |(_, l)| tr(l));
         let have: Vec<&str> = supported.iter().filter(|(_, ok)| *ok).map(|(l, _)| l.as_str()).collect();
-        let missing: Vec<&str> = supported.iter().filter(|(_, ok)| !*ok).map(|(l, _)| l.as_str()).collect();
+        // The first three are what Overdrive takes away for a while, which the lens can do otherwise
+        let missing: Vec<&str> = supported.iter().skip(if self.overdriven { 3 } else { 0 }).filter(|(_, ok)| !*ok).map(|(l, _)| l.as_str()).collect();
         let full = ["supportsManualSensor", "supportsManualWB", "supportsManualFocus"].iter().all(|k| cam.get(*k).is_some_and(truthy));
         self.info_text = if full { tr("Full manual control") } else { tr("Limited manual control") };
         let mut lines = Vec::new();
@@ -1339,6 +1443,9 @@ impl CameraControl {
         }
         if !missing.is_empty() {
             lines.push(tr("Not supported: {features}").field("features", missing.join(", ")));
+        }
+        if self.overdriven {
+            lines.push(tr("Automatic at this frame rate: exposure, white balance and focus"));
         }
         self.info_tip = lines.join("\n");
     }
@@ -1384,7 +1491,8 @@ impl CameraControl {
             self.set_manual_exp_widgets(false);
         }
         if self.hold_exp {
-            self.exp.tips[1] = tr("No manual exposure on this lens. Hold freezes the current exposure.");
+            self.exp.tips[1] = if self.overdriven { tr("No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure.") }
+                else { tr("No manual exposure on this lens. Hold freezes the current exposure.") };
         } else {
             self.exp.tips[1].clear();
         }
@@ -1394,7 +1502,8 @@ impl CameraControl {
             self.set_manual_wb_widgets(false);
         }
         if self.hold_wb {
-            self.wb.tips[1] = tr("No manual white balance on this lens. Hold freezes the current white balance.");
+            self.wb.tips[1] = if self.overdriven { tr("No manual white balance at this frame rate. Pick 30 fps for it. Hold freezes the current white balance.") }
+                else { tr("No manual white balance on this lens. Hold freezes the current white balance.") };
         } else {
             self.wb.tips[1].clear();
         }
@@ -1415,11 +1524,14 @@ impl CameraControl {
             self.focus_slider.enabled = false;
         }
         if self.hold_focus {
-            self.focus.tips[2] = tr("No manual focus on this lens. Hold freezes the current focus.");
+            self.focus.tips[2] = if self.overdriven { tr("No manual focus at this frame rate. Pick 30 fps for it. Hold freezes the current focus.") }
+                else { tr("No manual focus on this lens. Hold freezes the current focus.") };
         } else {
             self.focus.tips[2].clear();
         }
 
+        (self.bll.enabled, self.low_light.enabled) = (!self.overdriven, !self.overdriven);
+        self.bll.why = self.overdrive_why();
         self.torch.enabled = caps.flash;
         self.torch.why = if caps.flash { String::new() } else { tr("This lens has no flash to use as a torch") };
         // Greyed out but stays checked across lens switches
@@ -1581,6 +1693,30 @@ impl CameraControl {
             *held = mode.into();
             self.send(json!({"action": action, "value": mode}));
             self.out.saves += 1;
+        }
+    }
+
+    fn pick_aperture(&mut self, i: usize) {
+        let Some(stop) = self.f_stops.get(i).copied().filter(|stop| self.aperture != Some(*stop)) else { return };
+        self.aperture = Some(stop);
+        self.send(json!({"action": "aperture", "value": stop}));
+        self.out.saves += 1;
+    }
+
+    /// One of the camera's own controls moved to a place: 0 or 1 of a switch, an option of a list or a step of a slider. They aren't saved.
+    fn move_own(&mut self, name: &str, place: f64) {
+        let Some(control) = self.own.iter_mut().find(|c| c["name"] == name) else { return };
+        let value = match own_kind(control) {
+            "switch" => json!(place != 0.0),
+            "menu" => match control["options"].get(place as usize) {
+                Some(option) => option.clone(),
+                None => return,
+            },
+            _ => json!((get_f64(control, "min", 0.0) + place * get_f64(control, "step", 1.0)).min(get_f64(control, "max", 0.0))),
+        };
+        if control["value"] != value {
+            control["value"] = value.clone();
+            self.send(json!({"action": "own_control", "name": name, "value": value}));
         }
     }
 
@@ -1784,6 +1920,11 @@ impl CameraControl {
         self.set_low_light(get_bool(cfg, "low_light", false), false);
         self.stabilization = mode_of(cfg, "stabilization", &STABILIZATION_MODES);
         self.anti_flicker = mode_of(cfg, "anti_flicker", &ANTI_FLICKER_MODES);
+        // Another camera's preset may have one where this lens has none to set
+        let aperture = cfg.get("aperture").and_then(Value::as_f64).filter(|_| self.last_state.is_none() || !self.f_stops.is_empty());
+        if aperture.is_some() || self.stream.is_none() {
+            self.aperture = aperture;
+        }
         self.lens_id = cfg.get("lens").and_then(Value::as_str).map(str::to_string);
         self.pending_lens = None;
         self.person = self.config();
@@ -1814,6 +1955,9 @@ impl CameraControl {
             if !value.is_empty() {
                 config[key] = json!(value);
             }
+        }
+        if let Some(aperture) = self.aperture {
+            config["aperture"] = json!(aperture);
         }
         config
     }
@@ -1847,6 +1991,13 @@ impl CameraControl {
             self.lens_id = live_lens; // the preset's lens isn't on this phone (or is the live one)
         }
         self.push_settings_to_phone();
+        if self.overdriven {
+            // The phone keeps the preset's manual values for after Overdrive, and the card locks what can't work until then
+            if let Some(view) = self.last_state.as_ref().and_then(derive_camera_control_view) {
+                self.show_lens(&view);
+            }
+            self.live = self.config();
+        }
         loaded
     }
 
@@ -1855,7 +2006,15 @@ impl CameraControl {
 
     fn reset_shown(&self) -> bool {
         let modes = !matches!(self.stabilization.as_str(), "" | "standard") || !matches!(self.anti_flicker.as_str(), "" | "auto");
-        modes || off_default(&self.without_modes(), &CameraControl::new().config(), Self::RESET_KEPT)
+        let (mut now, mut usual) = (self.without_modes(), CameraControl::new().config());
+        if self.theirs.contains_key(&self.source) {
+            // What this camera hasn't got, or its automatic sets, is nothing to reset
+            for (_, setting) in [("stabilization", "ois"), ("brightness", "ae_comp"), ("iso", "iso"), ("shutter", "shutter_ns")].iter().filter(|(control, _)| self.lacks(control)) {
+                now[*setting] = usual[*setting].clone();
+            }
+            self.preset_compare(&mut now, &mut usual);
+        }
+        modes || off_default(&now, &usual, Self::RESET_KEPT)
     }
 
     /// The settings every phone has, for the Reset: the modes have their own defaults.
@@ -1864,6 +2023,7 @@ impl CameraControl {
         if let Value::Object(config) = &mut config {
             config.shift_remove("stabilization");
             config.shift_remove("anti_flicker");
+            config.shift_remove("aperture"); // no f-number is the usual one
         }
         config
     }
@@ -1896,10 +2056,15 @@ impl CameraControl {
 
     fn low_light_why(&self) -> String {
         if self.low_light.visible {
-            String::new()
+            self.overdrive_why()
         } else {
             tr("Start streaming to use low light")
         }
+    }
+
+    /// Why a control Overdrive takes over is greyed out, empty while it doesn't run.
+    fn overdrive_why(&self) -> String {
+        if self.overdriven { tr(OVERDRIVE_LOCKS_TIP) } else { String::new() }
     }
 
     /// Why a mode's values (ISO, temperature, focus distance) are greyed out: what the lens can't do, or the mode to pick first.
@@ -1938,6 +2103,9 @@ impl CameraControl {
             // A camera that isn't a phone has its torch only while it streams
             "camera.torch" if self.lacks("lens") && self.stream.is_none() => tr("Not streaming"),
             "camera.torch" => self.torch_tile().why,
+            "camera.black_level_lock" => self.bll.why.clone(),
+            "camera.noise_reduction" | "camera.sharpening" => self.overdrive_why(),
+            "camera.aperture" if self.is_off("aperture") => tr(NOT_NOW),
             _ => String::new(),
         }
     }
@@ -1995,11 +2163,24 @@ impl CameraControl {
         });
         // Apart from the rest: json! gives up on one this long
         props["ae-enabled"] = json!(self.ae.enabled);
-        for control in CONTROLS {
+        for control in CONTROLS.iter().filter(|c| **c != "lens_choice") {
             props[format!("has-{}", control.replace('_', "-"))] = json!(!self.lacks(control));
         }
+        props["has-lens"] = json!(!self.lacks("lens") && !self.lacks("lens_choice"));
+        props["resettable"] = json!(!self.lacks("lens"));
+        props["needs-key"] = json!(self.needs_key());
+        props["key-refused"] = json!(self.theirs.get(&self.source).is_some_and(|s| is_true(s, "key_refused")));
+        props["refused-text"] = json!(self.theirs.get(&self.source).map_or_else(String::new, |s| text_of(s, "refused_text")));
+        props["f-stops"] = self.f_stops.iter().map(|f| f_text(*f)).collect();
+        props["f-stop"] = json!(self.aperture.map_or(0, |now| self.nearest_f(now)));
+        props["f-label-from"] = json!(self.f_stops.iter().position(|f| is_full_f(*f)).unwrap_or(0));
+        props["aperture-enabled"] = json!(!self.is_off("aperture"));
+        // What moves is apart from the rows: a new row is built from scratch, which would break off a drag
+        props["own-rows"] = self.own.iter().map(own_row).collect();
+        props["own-places"] = self.own.iter().map(own_place).collect();
+        props["own-texts"] = self.own.iter().map(own_text).collect();
         if let Some(zoom) = self.zoom_steps() {
-            let tip = tr("Zoom in with the phone's own camera. The picture stays sharp.");
+            let tip = tr("Zoom in with the camera itself. The picture stays sharp.");
             props["zoom"] = json!({"min": zoom.min, "max": zoom.max, "value": self.own_zoom.clamp(zoom.min, zoom.max), "text": ZoomSteps::text(self.own_zoom), "tip": tip});
         }
         props["has-zoom"] = json!(self.zoom_steps().is_some());
@@ -2024,8 +2205,10 @@ impl CameraControl {
             props[format!("{key}-stops")] = json!(stops.iter().map(|s| s.name.as_str()).collect::<Vec<_>>());
         }
         // The words alone are the same on both rows, so each segment's tooltip says which row it is
-        props["noise-tip-details"] = json!(["".to_string(), tr(NOISE_FAST_TIP), tr(NOISE_HIGH_TIP)]);
-        props["sharpening-tip-details"] = json!(["".to_string(), tr(SHARPEN_FAST_TIP), tr(SHARPEN_HIGH_TIP)]);
+        let locked = self.overdriven.then(|| vec![tr(OVERDRIVE_LOCKS_TIP); 3]);
+        props["noise-tip-details"] = json!(locked.clone().unwrap_or_else(|| vec![String::new(), tr(NOISE_FAST_TIP), tr(NOISE_HIGH_TIP)]));
+        props["sharpening-tip-details"] = json!(locked.unwrap_or_else(|| vec![String::new(), tr(SHARPEN_FAST_TIP), tr(SHARPEN_HIGH_TIP)]));
+        props["clean-up-locked"] = json!(self.overdriven);
         props["exposure-tips"] = json!(self.exp.tips);
         props["wb-tips"] = json!(self.wb.tips);
         props["focus-tips"] = json!(self.focus.tips);
@@ -2046,7 +2229,7 @@ impl CameraControl {
                     person.insert(key.clone(), value.clone());
                 }
             }
-            for key in ["exp_half", "stabilization", "anti_flicker"] {
+            for key in ["exp_half", "stabilization", "anti_flicker", "aperture"] {
                 if live.contains_key(key) && !now.contains_key(key) {
                     person.shift_remove(key);
                 }
@@ -2093,10 +2276,15 @@ impl CameraControl {
         }
     }
 
+    fn nearest_f(&self, f: f64) -> usize {
+        let distance = |stop: &f64| (stop - f).abs();
+        self.f_stops.iter().enumerate().min_by(|a, b| distance(a.1).total_cmp(&distance(b.1))).map_or(0, |(i, _)| i)
+    }
+
     /// What the shortcut actions are made from, besides what never changes.
     fn actions_key(&self) -> String {
         let lenses: Vec<String> = self.lenses.cameras.iter().map(|c| format!("{}={}", lens_value(c), lens_name(&lens_label(c)))).collect();
-        format!("{} {} {} {} {} {} {} {} {lenses:?}", self.iso.v_min, self.iso.v_max, self.shutter.v_min, self.shutter.v_max, self.ae.min, self.ae.max, self.ae_step, self.offers_anti_flicker())
+        format!("{} {} {} {} {} {} {} {} {lenses:?} {:?}", self.iso.v_min, self.iso.v_max, self.shutter.v_min, self.shutter.v_max, self.ae.min, self.ae.max, self.ae_step, self.offers_anti_flicker(), self.f_stops)
     }
 
     // ── Shortcuts ──
@@ -2113,13 +2301,18 @@ impl CameraControl {
 
     /// The card has no such control for this source, so a shortcut to it does nothing.
     fn action_missing(&self, id: &str) -> bool {
-        self.lacks(match id {
-            "camera.exposure_mode" | "camera.iso" | "camera.shutter" => "exposure",
-            "camera.compensation" => "brightness",
-            "camera.wb_mode" | "camera.temperature" | "camera.tint" => "white_balance",
-            "camera.focus_mode" | "camera.focus" => "focus",
-            other => other.strip_prefix("camera.").unwrap_or(other),
-        })
+        let needs: &[&str] = match id {
+            "camera.lens" => &["lens", "lens_choice"],
+            "camera.exposure_mode" => &["exposure"],
+            "camera.iso" => &["exposure", "iso"],
+            "camera.shutter" => &["exposure", "shutter"],
+            "camera.compensation" => &["brightness"],
+            "camera.wb_mode" | "camera.temperature" => &["white_balance"],
+            "camera.tint" => &["white_balance", "tint"],
+            "camera.focus_mode" | "camera.focus" => &["focus"],
+            other => &[other.strip_prefix("camera.").unwrap_or(other)],
+        };
+        needs.iter().any(|control| self.lacks(control))
     }
 
     fn choose(&mut self, id: &str, params: &Value) -> Option<String> {
@@ -2139,6 +2332,8 @@ impl CameraControl {
                                  vec![tr("Auto"), tr("Manual")], Some(self.wb.index), self.wb.enabled.clone()),
             "camera.anti_flicker" => (tr("Anti-flicker"), ANTI_FLICKER_MODES.map(String::from).to_vec(), ANTI_FLICKER_NAMES.iter().map(|n| tr(n)).collect(),
                                       ANTI_FLICKER_MODES.iter().position(|m| *m == self.anti_flicker), vec![self.offers_anti_flicker(); 3]),
+            "camera.aperture" => (tr("Aperture"), self.f_stops.iter().map(f64::to_string).collect(), self.f_stops.iter().map(|f| f_text(*f)).collect(),
+                                  self.aperture.map(|f| self.nearest_f(f)), vec![!self.is_off("aperture"); self.f_stops.len()]),
             "camera.focus_mode" => (tr("Focus mode"), FOCUS_VALUES.map(String::from).to_vec(),
                                     vec![tr("Auto"), tr("Tap a point"), tr_ctx("focus", "Manual")], Some(self.focus.index),
                                     self.focus.enabled.clone()),
@@ -2174,6 +2369,7 @@ impl CameraControl {
             }
             "camera.focus_mode" => self.click_focus(i),
             "camera.noise_reduction" => self.set_nr(i, false),
+            "camera.aperture" => self.pick_aperture(i),
             "camera.anti_flicker" => self.pick_mode("anti_flicker", ANTI_FLICKER_MODES[i.min(2)]),
             _ => self.set_edge(i, false),
         }
@@ -2312,6 +2508,69 @@ impl Caps {
     }
 }
 
+/// The f-numbers, the one it is at and the controls only this camera has, from a source's state.
+fn extras_of(state: &Value) -> (Vec<f64>, Option<f64>, Vec<Value>) {
+    let list = |key: &str| state.get(key).and_then(Value::as_array).into_iter().flatten();
+    (list("aperture_stops").filter_map(Value::as_f64).collect(), state.get("aperture").and_then(Value::as_f64), list("own_controls").cloned().collect())
+}
+
+/// "f/2.8", "f/8".
+fn f_text(f: f64) -> String {
+    format!("f/{}", number(f, usize::from(f.fract() != 0.0), false))
+}
+
+/// A full stop of the usual scale: f/1.4, f/2, f/2.8 and so on.
+fn is_full_f(f: f64) -> bool {
+    let stops = 2.0 * f.max(0.01).log2();
+    (stops - stops.round()).abs() < 0.12
+}
+
+fn own_kind(control: &Value) -> &'static str {
+    if control.get("options").is_some() {
+        "menu"
+    } else if control["value"].is_boolean() {
+        "switch"
+    } else {
+        "slider"
+    }
+}
+
+/// What a row of the camera's own controls is, whatever it is set to.
+fn own_row(control: &Value) -> Value {
+    let options: Vec<String> = control["options"].as_array().into_iter().flatten().map(|o| own_value(o, 2, control)).collect();
+    let steps = ((get_f64(control, "max", 0.0) - get_f64(control, "min", 0.0)) / get_f64(control, "step", 1.0)).ceil();
+    json!({"name": control["name"], "label": control["label"], "kind": own_kind(control), "options": options, "steps": steps, "enabled": !is_true(control, "disabled")})
+}
+
+/// Where a row is: 0 or 1 of a switch, the place in a list (-1 for a value that isn't in it) or the step of a slider.
+fn own_place(control: &Value) -> Value {
+    let value = &control["value"];
+    match own_kind(control) {
+        "switch" => json!(i32::from(value == &Value::Bool(true))),
+        "menu" => {
+            let is_at = |o: &Value| o == value || o.as_f64().is_some_and(|o| value.as_f64() == Some(o));
+            json!(control["options"].as_array().into_iter().flatten().position(is_at).map_or(-1, |i| i as i64))
+        }
+        _ => json!(((value.as_f64().unwrap_or(0.0) - get_f64(control, "min", 0.0)) / get_f64(control, "step", 1.0)).round()),
+    }
+}
+
+fn own_text(control: &Value) -> String {
+    own_value(&control["value"], get_f64(control, "decimals", 2.0) as usize, control)
+}
+
+/// A value with its unit: "40%", "1.5 A".
+fn own_value(value: &Value, decimals: usize, control: &Value) -> String {
+    let unit = text_of(control, "unit");
+    let text = match value.as_f64() {
+        Some(v) if v.fract() == 0.0 => number(v, 0, false),
+        Some(v) => number(v, decimals, false),
+        None => value.as_str().unwrap_or("").to_string(),
+    };
+    let space = if unit.is_empty() || ["%", "\u{b0}"].contains(&unit.as_str()) { "" } else { " " };
+    format!("{text}{space}{unit}")
+}
+
 fn round4(v: f64) -> f64 {
     (v * 10_000.0).round() / 10_000.0
 }
@@ -2330,8 +2589,8 @@ impl Plugin for CameraControl {
         PluginInfo {
             name: "camera_control".into(),
             title: "Camera".into(),
-            about: "Exposure, white balance, focus, lenses and the phone camera's other settings.".into(),
-            when_off: n_("The phone uses its own automatic settings.").into(),
+            about: "Exposure, white balance, focus, lenses and the camera's other settings.".into(),
+            when_off: n_("The camera uses its own automatic settings.").into(),
             category: "camera".into(),
             icon: "camera".into(),
             in_presets: true,
@@ -2373,7 +2632,13 @@ impl Plugin for CameraControl {
                 }
                 return;
             }
-            Event::PhonePolled { source_id, session, state, .. } => self.keep_latest(source_id, Some(*session), state),
+            Event::PhonePolled { source_id, session, state, .. } => {
+                let asked = self.needs_key();
+                self.keep_latest(source_id, Some(*session), state);
+                if *source_id == self.source && (asked || self.needs_key()) {
+                    return self.refresh(host);
+                }
+            }
             _ => {}
         }
         match event {
@@ -2491,7 +2756,9 @@ impl Plugin for CameraControl {
     }
 
     fn on_phone_state(&mut self, host: &mut dyn Host, state: &Value) {
+        let changes = self.changed_since_start();
         self.phone_state(state);
+        self.keep_changes(changes);
         self.refresh(host);
     }
 
@@ -2502,6 +2769,7 @@ impl Plugin for CameraControl {
         let n = |i: usize| event.args.get(i).and_then(Value::as_f64).unwrap_or(0.0);
         let b = |i: usize| event.args.get(i).and_then(Value::as_bool).unwrap_or(false);
         match event.callback.as_str() {
+            "nr-picked" | "edge-picked" | "low-light-toggled" | "bll-toggled" if self.overdriven => return,
             "lens-picked" => self.on_ui_lens(n(0) as usize),
             "reset-clicked" => self.reset(),
             "exposure-picked" => {
@@ -2567,6 +2835,10 @@ impl Plugin for CameraControl {
                     }
                 }
             }
+            "aperture-picked" => self.pick_aperture(n(0) as usize),
+            "own-moved" => self.move_own(event.args.first().and_then(Value::as_str).unwrap_or(""), n(1)),
+            // Straight to the camera: the key isn't a setting of the card
+            "key-entered" => host.phone_control(None, &json!({"action": "camera_key", "value": event.args.first().and_then(Value::as_str).unwrap_or("")})),
             "ois-toggled" => self.set_ois(b(0)),
             "low-light-toggled" => self.set_low_light(b(0), false),
             "bll-toggled" => self.set_bll(b(0), false),
@@ -2628,15 +2900,20 @@ impl Plugin for CameraControl {
             let rates: Vec<(&str, String)> = ANTI_FLICKER_MODES.iter().zip(ANTI_FLICKER_NAMES).map(|(value, name)| (*value, tr(name))).collect();
             actions.push(actions::choice_action("camera.anti_flicker", &tr("Anti-flicker"), &g, &search("banding mains"), &rates));
         }
+        if !self.f_stops.is_empty() {
+            let values: Vec<(String, String)> = self.f_stops.iter().map(|f| (f.to_string(), f_text(*f))).collect();
+            let stops: Vec<(&str, String)> = values.iter().map(|(value, shown)| (value.as_str(), shown.clone())).collect();
+            actions.push(actions::choice_action("camera.aperture", &tr("Aperture"), &g, &search("f-number iris"), &stops));
+        }
         actions
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
-        if self.action_missing(id) {
+        if self.action_missing(id) || self.overdriven && matches!(id, "camera.noise_reduction" | "camera.sharpening") {
             return None;
         }
         let said = match id {
-            "camera.lens" | "camera.exposure_mode" | "camera.wb_mode" | "camera.focus_mode" | "camera.noise_reduction" | "camera.sharpening" | "camera.anti_flicker" => {
+            "camera.lens" | "camera.exposure_mode" | "camera.wb_mode" | "camera.focus_mode" | "camera.noise_reduction" | "camera.sharpening" | "camera.anti_flicker" | "camera.aperture" => {
                 self.choose(id, params)
             }
             "camera.stabilization" | "camera.black_level_lock" | "camera.low_light" | "camera.torch" => self.toggle(id, params),
@@ -2676,6 +2953,45 @@ impl Plugin for CameraControl {
             SettingSpec::switch("bll", "Whether the black level is kept from changing as the light changes", false),
             SettingSpec::switch("low_light", "Whether a dark room is brightened while exposure is automatic (the frame rate can drop to 10 fps)", false),
         ]
+    }
+
+    fn preset_words(&self, saved: &Value) -> String {
+        let on = |key: &str| saved[key] == true;
+        let mut words = Vec::new();
+        let lens = self.lenses.cameras.iter().find(|c| c["id"].is_string() && c["id"] == saved["lens"]);
+        if let Some(mm) = lens.and_then(|c| c["focalMm"].as_i64()).filter(|mm| *mm > 0) {
+            words.push(format!("{mm} mm"));
+        }
+        let iso = saved["iso"].as_i64().filter(|_| !self.lacks("iso")).map(|iso| format!("ISO {iso}"));
+        let shutter = saved["shutter_ns"].as_f64().filter(|ns| *ns > 0.0 && !self.lacks("shutter"));
+        let shutter = shutter.map(|ns| if ns < 1e9 { format!("1/{:.0} s", 1e9 / ns) } else { format!("{:.1} s", ns / 1e9) });
+        match [iso, shutter].into_iter().flatten().collect::<Vec<_>>() {
+            by_hand if on("exp_manual") && !by_hand.is_empty() => words.extend(by_hand),
+            _ => words.push(tr("auto exposure")),
+        }
+        words.extend(saved["aperture"].as_f64().map(f_text));
+        if let (true, Some(kelvin)) = (on("wb_manual"), saved["wb_kelvin"].as_i64()) {
+            words.push(format!("{kelvin} K"));
+        }
+        if on("focus_manual") {
+            words.push(tr("manual focus"));
+        }
+        words.join(", ")
+    }
+
+    /// A value the phone picks itself while its auto mode is on is no change.
+    fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        for (mode, values) in [("exp_manual", &["iso", "shutter_ns", "exp_half"][..]), ("wb_manual", &["wb_kelvin", "wb_tint"]), ("focus_manual", &["focus_diopters"])] {
+            if saved[mode] != true && now[mode] != true {
+                for map in [saved.as_object_mut(), now.as_object_mut()].into_iter().flatten() {
+                    map.retain(|key, _| !values.contains(&key.as_str()));
+                }
+            }
+        }
+        // A preset from before the lenses were known leaves the lens alone
+        if saved["lens"].is_null() {
+            now["lens"] = Value::Null;
+        }
     }
 
     fn get_config(&self) -> Value {

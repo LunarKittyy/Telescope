@@ -243,6 +243,10 @@ fn install_global_change_trackers(g: &Rc<GlobalInstance>, storage: &Rc<GlobalSto
             {
                 let cu = cu.clone();
                 move |(), _| {
+                    // Telescope patch
+                    if crate::hibernate::is_mute() {
+                        return;
+                    }
                     let Some(st) = weak_storage_set.upgrade() else { return };
                     let mut ctx = EvalContext::for_global(Rc::downgrade(&st), cu.clone());
                     eval_expression(&mut ctx, &notify_expr.get());

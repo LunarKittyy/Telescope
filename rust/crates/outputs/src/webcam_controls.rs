@@ -10,6 +10,7 @@ pub const AUTOS: [&str; 3] = ["exposure_auto", "white_balance_auto", "focus_auto
 
 pub const FLICKER_50: i64 = 1;
 pub const FLICKER_60: i64 = 2;
+pub const FLICKER_AUTO: i64 = 3;
 /// Where mains electricity runs at 60 Hz; everywhere else is 50 Hz.
 const MAINS_60: [&str; 34] = ["US", "CA", "MX", "BR", "CO", "VE", "EC", "PE", "BO", "GT", "HN", "SV", "NI", "CR", "PA", "CU", "DO",
                               "PR", "HT", "BS", "BZ", "TT", "JM", "BB", "GU", "KR", "TW", "PH", "SA", "LR", "SR", "GY", "AS", "VI"];
@@ -396,6 +397,12 @@ pub fn ds_controls(prop: &DsProp, r: &DsRead) -> Vec<Control> {
     out
 }
 
+/// Anti-flicker as V4L2 numbers it, which is the driver's own numbering. `auto`: the camera has been seen on Auto, which older ones don't have.
+pub fn flicker_control(value: i64, auto: bool) -> Control {
+    let last = if auto { FLICKER_AUTO } else { FLICKER_60 };
+    Control { menu: (0..=last).collect(), ..Control::new("anti_flicker", "menu", 0, last, 1, value, value) }
+}
+
 /// The property a control name belongs to, and whether the name is its auto switch.
 pub fn ds_target(name: &str) -> Option<(&'static DsProp, bool)> {
     DS_PROPS.iter().find_map(|p| if p.name == name { Some((p, false)) } else { (p.auto == Some(name)).then_some((p, true)) })
@@ -411,6 +418,8 @@ mod win {
     use super::*;
     use windows::core::Interface;
     use windows::Win32::Media::DirectShow::{IAMCameraControl, IAMVideoProcAmp};
+    use windows::Win32::Media::KernelStreaming::{IKsControl, KSIDENTIFIER_0_0, KSPROPERTY_TYPE_GET, KSPROPERTY_TYPE_SET, KSPROPERTY_VIDEOPROCAMP_FLAGS_MANUAL,
+                                                 KSPROPERTY_VIDEOPROCAMP_POWERLINE_FREQUENCY, KSPROPERTY_VIDEOPROCAMP_S, PROPSETID_VIDCAP_VIDEOPROCAMP};
 
     enum Iface {
         Proc(IAMVideoProcAmp),
@@ -450,11 +459,26 @@ mod win {
         }
     }
 
+    /// Reads the driver's anti-flicker, or sets it: IAMVideoProcAmp has no name for it.
+    fn flicker(ks: &IKsControl, set: Option<i64>) -> windows::core::Result<i64> {
+        let mut ask = KSPROPERTY_VIDEOPROCAMP_S { Value: set.unwrap_or(0) as i32, Flags: KSPROPERTY_VIDEOPROCAMP_FLAGS_MANUAL as u32, ..Default::default() };
+        ask.Property.Anonymous.Anonymous = KSIDENTIFIER_0_0 {
+            Set: PROPSETID_VIDCAP_VIDEOPROCAMP,
+            Id: KSPROPERTY_VIDEOPROCAMP_POWERLINE_FREQUENCY.0 as u32,
+            Flags: if set.is_some() { KSPROPERTY_TYPE_SET } else { KSPROPERTY_TYPE_GET },
+        };
+        let (mut answer, size, mut got) = (ask, size_of::<KSPROPERTY_VIDEOPROCAMP_S>() as u32, 0);
+        // SAFETY: both structs live through the call and `size` is the size of each
+        unsafe { ks.KsProperty((&raw const ask).cast(), size, (&raw mut answer).cast(), size, &mut got)? };
+        Ok(i64::from(answer.Value))
+    }
+
     /// A media source kept open with the two interfaces asked of it, so a slider drag doesn't open the camera for every step.
     struct Held {
         source: windows::Win32::Media::MediaFoundation::IMFMediaSource,
         proc: Option<Iface>,
         cam: Option<Iface>,
+        ks: Option<IKsControl>,
         /// What asking for the interfaces gave, for the log.
         note: String,
     }
@@ -476,13 +500,15 @@ mod win {
         name: String,
         logged: String,
         held: Option<Held>,
+        /// Anti-flicker has been on Auto, so the camera has it.
+        flicker_auto: bool,
     }
 
     type Listing = (Vec<Control>, Vec<String>, Vec<String>, String, bool);
 
     impl WinControls {
         pub fn new(link: &str, name: &str) -> WinControls {
-            WinControls { link: link.into(), name: name.into(), logged: String::new(), held: None }
+            WinControls { link: link.into(), name: name.into(), logged: String::new(), held: None, flicker_auto: false }
         }
 
         fn say(&mut self, line: String) {
@@ -503,10 +529,11 @@ mod win {
                 let source = crate::webcams_win::device_source(&self.link).map_err(|e| format!("couldn't open the camera: {e}"))?;
                 let proc = source.cast::<IAMVideoProcAmp>();
                 let cam = source.cast::<IAMCameraControl>();
+                let ks = source.cast::<IKsControl>().ok();
                 let note = format!("IAMVideoProcAmp {}, IAMCameraControl {}",
                                    proc.as_ref().map_or_else(Self::code, |_| "ok".into()),
                                    cam.as_ref().map_or_else(Self::code, |_| "ok".into()));
-                self.held = Some(Held { source, proc: proc.ok().map(Iface::Proc), cam: cam.ok().map(Iface::Cam), note });
+                self.held = Some(Held { source, proc: proc.ok().map(Iface::Proc), cam: cam.ok().map(Iface::Cam), ks, note });
             }
             self.held.as_ref().map(|h| (h, before)).ok_or_else(|| "no source".into())
         }
@@ -527,10 +554,24 @@ mod win {
                     Err(e) => missing.push(format!("{} {}", prop.name, Self::code(&e))),
                 }
             }
-            Ok((out, found, missing, held.note.clone(), before))
+            let (flicker, note) = (held.ks.as_ref().map(|ks| flicker(ks, None)), held.note.clone());
+            match flicker {
+                Some(Ok(now)) => {
+                    self.flicker_auto |= now == FLICKER_AUTO;
+                    found.push("anti_flicker".into());
+                    out.push(flicker_control(now, self.flicker_auto));
+                }
+                Some(Err(e)) => missing.push(format!("anti_flicker {}", Self::code(&e))),
+                None => missing.push("anti_flicker (no IKsControl)".into()),
+            }
+            Ok((out, found, missing, note, before))
         }
 
         fn write(&mut self, name: &str, value: i64) -> Result<(), String> {
+            if name == "anti_flicker" {
+                let ks = self.held()?.0.ks.as_ref().ok_or("the camera has no such control")?;
+                return flicker(ks, Some(value)).map(|_| ()).map_err(|e| e.to_string());
+            }
             let Some((prop, auto_switch)) = ds_target(name) else { return Err("no such control".into()) };
             let (held, _) = self.held()?;
             match if prop.camera { held.cam.as_ref() } else { held.proc.as_ref() } {
@@ -565,7 +606,7 @@ mod win {
         }
 
         fn set(&mut self, name: &str, value: i64) -> bool {
-            if ds_target(name).is_none() {
+            if name != "anti_flicker" && ds_target(name).is_none() {
                 return false;
             }
             let mut done = self.write(name, value);
@@ -717,7 +758,10 @@ pub(crate) mod tests {
         assert!(ds_controls(prop("zoom"), &read(100, 100, 1, 100, 2, 100, 2)).is_empty());
         assert_eq!(ds_target("exposure_auto").map(|(p, a)| (p.name, a)), Some(("exposure_time", true)));
         assert_eq!(ds_target("pan").map(|(p, a)| (p.id, a)), Some((0, false)));
+        // Anti-flicker isn't one of them and offers Auto only on a camera seen using it
         assert!(ds_target("anti_flicker").is_none());
+        let flicker = flicker_control(FLICKER_60, false);
+        assert_eq!((flicker.menu.as_slice(), flicker.value, flicker_control(FLICKER_AUTO, true).menu.len()), (&[0, 1, 2][..], 2, 4));
         assert_eq!((ds_flags(true, 1), ds_flags(true, 0), ds_flags(false, 5)), (DS_AUTO, DS_MANUAL, DS_MANUAL));
     }
 

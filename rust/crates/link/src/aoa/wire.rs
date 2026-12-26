@@ -155,4 +155,32 @@ mod tests {
         d.push(&bytes);
         assert_eq!(d.pull().unwrap().unwrap().kind, Kind::Pong);
     }
+
+    // docs/accessory.json is also read by the phone's AccessoryFixtureTest.kt
+    #[test]
+    fn frames_and_names_are_the_shared_ones() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!("../../../../../docs/accessory.json")).unwrap();
+        let hex = |v: &serde_json::Value| -> Vec<u8> {
+            let s = v.as_str().unwrap();
+            (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+        };
+        assert_eq!((fixture["batch"].as_u64(), fixture["header"].as_u64()), (Some(BATCH as u64), Some(HEADER as u64)));
+        for f in fixture["frames"].as_array().unwrap() {
+            let kind = Kind::from_code(f["kind"].as_u64().unwrap() as u8).unwrap();
+            let (stream, payload, bytes) = (f["stream"].as_u64().unwrap() as u16, hex(&f["payload"]), hex(&f["bytes"]));
+            assert_eq!(encode(kind, stream, &payload), bytes, "{}", f["name"]);
+            let mut d = Decoder::default();
+            d.push(&bytes);
+            assert_eq!(d.pull(), Ok(Some(Frame { kind, stream, payload })), "{}", f["name"]);
+        }
+        let full = encode(Kind::Data, 1, &vec![7; MAX_PAYLOAD]);
+        assert_eq!(full.len(), BATCH);
+        for (dev, model) in [(false, &fixture["model"]), (true, &fixture["dev_model"])] {
+            let names = crate::aoa::strings(dev, crate::aoa::Purpose::Pair);
+            assert_eq!(fixture["manufacturer"], names.manufacturer);
+            assert_eq!(*model, names.model);
+            assert_eq!(fixture["version"], names.version);
+            assert_eq!(fixture["pair_description"], names.description);
+        }
+    }
 }

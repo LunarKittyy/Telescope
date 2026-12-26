@@ -51,6 +51,15 @@
                 3.0
             ],
             "maxFps": 60,
+            "overdrive": [
+                {
+                    "width": 1920,
+                    "height": 1080,
+                    "rates": [
+                        120
+                    ]
+                }
+            ],
             "stills": {
                 "formats": [
                     "jpeg",
@@ -154,13 +163,18 @@
     "torch": true,
     "jpeg_quality": 90,
     "phone_fps": 30,
+    "overdrive": true,
+    "overdrive_active": true,
+    "overdrive_error_code": "refused",
     "camera_fps": 29.8,
     "codecs": [
         "mjpeg",
-        "h264"
+        "h264",
+        "h265"
     ],
     "codec": "h264",
     "bitrate": 8087040,
+    "auto_bitrate": 8000000,
     "dynamic_fps": 24,
     "heat_fps": 15,
     "heat_width": 1280,
@@ -168,6 +182,9 @@
     "heat_paused": true,
     "low_light": true,
     "clean_video": true,
+    "h265": true,
+    "h265_helps": true,
+    "h265_error": "late",
     "h264_profile": "high",
     "intra_refresh": true,
     "wifi_band": "5",

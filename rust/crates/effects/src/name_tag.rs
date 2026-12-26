@@ -10,7 +10,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep};
 use telescope_core::host::Host;
 use telescope_core::i18n::{n_, tr, tr_ctx};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::ui::{ActionSpec, CardSpec, SlintSource, UiEvent, UiSpec};
 
@@ -198,6 +198,14 @@ impl Plugin for NameTagPlugin {
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         self.catch_up(host);
         self.paired.hear(event);
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        Some(Switched::new(self.on, &self.spec.name))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
+        self.set_on(host, on);
     }
 
     fn card(&mut self) -> Option<CardSpec> {

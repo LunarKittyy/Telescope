@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "smoothness"))
+sys.path.append(str(HERE.parent / "smoothness"))  # last, it has a phone.py too
 from profiles import PROFILES  # noqa: E402
 
 COMPUTER, ROUTER = "10.99.0.1", "10.99.0.2"

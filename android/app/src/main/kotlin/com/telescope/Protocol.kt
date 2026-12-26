@@ -9,6 +9,9 @@ data class CameraSize(
 )
 
 @Serializable
+data class OverdriveMode(val width: Int, val height: Int, val rates: List<Int>)
+
+@Serializable
 data class CameraCapability(
     val id: String,
     val logicalId: String? = null,
@@ -44,6 +47,7 @@ data class CameraCapability(
     val cropTags: Boolean = false,  // each H.264 frame carries the crop its camera used, after its capture time
     val lensZooms: List<Float> = emptyList(),
     val maxFps: Int = 0,  // the fastest AE target FPS range this camera lists; 0 = none listed
+    val overdrive: List<OverdriveMode> = emptyList(),  // the sizes Overdrive has and the rates past maxFps it adds there; empty = no Overdrive on this lens
     val stills: StillCapability? = null,  // what POST /v1/still can take with this lens; null = no photos here
     val capabilities: List<String> = emptyList(),  // REQUEST_AVAILABLE_CAPABILITIES by name ("RAW", "BURST_CAPTURE", "DYNAMIC_RANGE_TEN_BIT"...)
     val focusCalibration: String = "",  // "uncalibrated", "approximate" or "calibrated": whether focus numbers are real distances; "" = not said
@@ -89,6 +93,7 @@ data class StillStatus(
     val paused: Boolean = false,  // the video gets no frames while it shoots (its own camera session, or a long exposure)
     val error: String? = null,  // English, for logs
     val code: String? = null,
+    val exposure_ms: Long = 0L,  // how long the sensor may be busy in all, which the desktop adds to its own time limits
     val rev: Int = 0,  // goes up with every change; sent back as rev, the next answer waits for a newer one
 )
 
@@ -155,10 +160,14 @@ data class V1State(
     val torch: Boolean,
     val jpeg_quality: Int,
     val phone_fps: Int,
+    val overdrive: Boolean = false,  // Overdrive's switch, as the computer last set it
+    val overdrive_active: Boolean = false,  // the camera runs in the slow motion mode for it now: the current lens then says it has no manual exposure, white balance or focus
+    val overdrive_error_code: String? = null,  // why it went back to the usual mode, until the switch is turned off: "refused", "stopped", "slow" or "preview"
     val camera_fps: Double = 0.0,  // frames the phone actually made per second lately; 0 = not known
     val codecs: List<String> = listOf("mjpeg"),
     val codec: String = "mjpeg",
     val bitrate: Int = 0,
+    val auto_bitrate: Int = 0,  // Auto's whole bitrate while it follows the link (over Wi-Fi), which bitrate can be under; 0 = it doesn't
     val dynamic_fps: Int = 0,  // the rate Dynamic stepped down to for a slow link; 0 = the rate asked for
     val heat_fps: Int = 0,  // the rate Android's thermal status capped the camera at; 0 = not capped
     val heat_width: Int = 0,  // the size Android's thermal status dropped the stream to, below stream_width; 0 = not
@@ -166,6 +175,9 @@ data class V1State(
     val heat_paused: Boolean = false,  // too hot: the camera is closed (the stream and mic carry on) until the phone has cooled
     val low_light: Boolean = false,  // auto exposure may slow the camera down in the dark (and noise reduction is high)
     val clean_video: Boolean = false,  // cleaner video is on: Dynamic up to the encoder's top
+    val h265: Boolean = false,  // the H.264 stream's pictures are H.265 right now (see H265Choice)
+    val h265_helps: Boolean = false,  // the bitrate is low enough that H.265 would show, whether it runs or not
+    val h265_error: String? = null,  // why H.265 was given up in this run, an H265Choice code
     val h264_profile: String? = null,  // "high", "baseline" or "auto" while H.264 runs
     val intra_refresh: Boolean = false,  // H.264 refreshes the picture over a second of frames instead of keyframes
     val wifi_band: String? = null,  // the phone's Wi-Fi: "2.4", "5" or "6" GHz, left out on mobile data or Android 9

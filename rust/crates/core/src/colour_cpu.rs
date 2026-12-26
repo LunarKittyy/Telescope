@@ -3,7 +3,7 @@
 
 use crate::colour::{Baked, LEVELS};
 use crate::frame::{CpuStep, Frame, FrameContext, PixelFormat};
-use crate::blocks::{byte, each_block_row, luma_of, on_planes, Planes};
+use crate::blocks::{byte, each_block_row_with, luma_of, on_planes, Planes};
 use crate::image::over_rows;
 use std::sync::Arc;
 
@@ -98,16 +98,21 @@ impl Graded {
     /// The planes graded by 2 x 2 blocks. Tables take each block's darkest and brightest pixel. The cube costs a lot more to look things up in, so a block with little
     /// between those is looked up once, in its middle, and its pixels follow how brightness goes there.
     fn planar(&self, planes: &mut Planes) {
-        each_block_row(planes, |_, blocks| {
+        struct Scratch {
+            r: Vec<u8>,
+            g: Vec<u8>,
+            b: Vec<u8>,
+            busy: Vec<usize>,
+            rise: Vec<i16>,
+        }
+        each_block_row_with(planes, |half| {
+            let room = 3 * half;
+            Scratch { r: vec![0; room], g: vec![0; room], b: vec![0; room], busy: Vec::with_capacity(half), rise: vec![0; room] }
+        }, |_, blocks, s| {
             let n = blocks.r.len();
             let half = n / 2;
-            // Room for a middle, a darkest and a brightest of every block
-            let room = n + half;
-            let mut bytes = vec![0u8; 3 * room];
-            let (r, rest) = bytes.split_at_mut(room);
-            let (g, b) = rest.split_at_mut(room);
             let Tables::Cube(cube) = &*self.tables else {
-                let (r, g, b) = (&mut r[..n], &mut g[..n], &mut b[..n]);
+                let (r, g, b) = (&mut s.r[..n], &mut s.g[..n], &mut s.b[..n]);
                 to_bytes(&blocks.r, r);
                 to_bytes(&blocks.g, g);
                 to_bytes(&blocks.b, b);
@@ -118,21 +123,28 @@ impl Graded {
                 return;
             };
             let (dark, bright) = blocks.level.split_at(half);
-            let busy: Vec<usize> = (0..half).filter(|i| bright[*i] - dark[*i] > ONE_LOOK).collect();
-            // The middles, then the darkest of the busy blocks, then their brightest
-            let looks = half + 2 * busy.len();
-            for (c, out) in [&blocks.r, &blocks.g, &blocks.b].into_iter().zip([&mut *r, &mut *g, &mut *b]) {
-                middles(&c[..half], &c[half..], &mut out[..half]);
-                for (k, i) in busy.iter().enumerate() {
-                    (out[half + k], out[half + busy.len() + k]) = (byte(c[*i] * 255.0), byte(c[half + *i] * 255.0));
+            s.busy.clear();
+            for i in 0..half {
+                if bright[i] - dark[i] > ONE_LOOK {
+                    s.busy.push(i);
                 }
             }
-            let mut rise = vec![0i16; looks];
-            cube_row(cube, &mut r[..looks], &mut g[..looks], &mut b[..looks], &mut rise);
-            for (c, seen) in [&mut blocks.r, &mut blocks.g, &mut blocks.b].into_iter().zip([&*r, &*g, &*b]) {
-                around_middles(&seen[..half], &rise[..half], &blocks.luma, c);
-                for (k, i) in busy.iter().enumerate() {
-                    (c[*i], c[half + *i]) = (seen[half + k] as f32 / 255.0, seen[half + busy.len() + k] as f32 / 255.0);
+            let nb = s.busy.len();
+            // The middles, then the darkest of the busy blocks, then their brightest
+            let looks = half + 2 * nb;
+            for (c, out) in [&blocks.r, &blocks.g, &blocks.b].into_iter().zip([&mut s.r, &mut s.g, &mut s.b]) {
+                middles(&c[..half], &c[half..], &mut out[..half]);
+                for (k, &i) in s.busy.iter().enumerate() {
+                    out[half + k] = byte(c[i] * 255.0);
+                    out[half + nb + k] = byte(c[half + i] * 255.0);
+                }
+            }
+            cube_row(cube, &mut s.r[..looks], &mut s.g[..looks], &mut s.b[..looks], &mut s.rise[..looks]);
+            for (c, seen) in [&mut blocks.r, &mut blocks.g, &mut blocks.b].into_iter().zip([&s.r, &s.g, &s.b]) {
+                around_middles(&seen[..half], &s.rise[..half], &blocks.luma, c);
+                for (k, &i) in s.busy.iter().enumerate() {
+                    c[i] = seen[half + k] as f32 * (1.0 / 255.0);
+                    c[half + i] = seen[half + nb + k] as f32 * (1.0 / 255.0);
                 }
             }
         });
@@ -213,31 +225,31 @@ fn cube_row_plain(cube: &Cube, r: &mut [u8], g: &mut [u8], b: &mut [u8], rise: &
     }
 }
 
-/// The same a third the price, which the compiler doesn't find by itself: four neighbours along red in one go, then a rounding multiply.
+/// The same with a pixel's four neighbour pairs along red in one go, then both along green, then a rounding multiply for all three colours.
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 fn cube_row_wide(cube: &Cube, r: &mut [u8], g: &mut [u8], b: &mut [u8], rise: &mut [i16]) {
     use std::arch::x86_64::*;
     let n = cube.size;
     let (dg, db) = (n, n * n);
-    let last = cube.points.len() - (db + dg + 2);
+    debug_assert!(cube.points.len() == n * n * n && cube.spots.iter().all(|s| s.low as usize + 2 <= n));
+    let to_byte = _mm_set1_epi16(255);
     for ((r, rise), (g, b)) in r.iter_mut().zip(rise).zip(g.iter_mut().zip(b.iter_mut())) {
         let (sr, sg, sb) = (cube.spots[*r as usize], cube.spots[*g as usize], cube.spots[*b as usize]);
-        let at = (sb.low as usize * db + sg.low as usize * dg + sr.low as usize).min(last);
-        // SAFETY: at is at most last, so each load's two points are inside points
+        let at = sb.low as usize * db + sg.low as usize * dg + sr.low as usize;
+        // SAFETY: Graded::new, which alone makes a cube, gives it size^3 points and keeps every low at size - 2 or less, so each load's two points are inside
         let pair = |i: usize| unsafe { _mm_loadu_si128(cube.points.as_ptr().add(i).cast()) };
-        let (near, high) = (_mm256_set_m128i(pair(at + dg), pair(at)), _mm256_set_m128i(pair(at + db + dg), pair(at + db)));
-        let weight = _mm256_set1_epi16(sr.weight);
-        let along_red = |v: __m256i| {
-            let (from, to) = (_mm256_unpacklo_epi64(v, v), _mm256_unpackhi_epi64(v, v));
-            _mm256_add_epi16(from, _mm256_mulhrs_epi16(_mm256_sub_epi16(to, from), weight))
-        };
-        let (near, high) = (along_red(near), along_red(high));
+        let (p0, p1, p2, p3) = (pair(at), pair(at + dg), pair(at + db), pair(at + db + dg));
+        let from = _mm256_set_m128i(_mm_unpacklo_epi64(p2, p3), _mm_unpacklo_epi64(p0, p1));
+        let to = _mm256_set_m128i(_mm_unpackhi_epi64(p2, p3), _mm_unpackhi_epi64(p0, p1));
+        let red = _mm256_add_epi16(from, _mm256_mulhrs_epi16(_mm256_sub_epi16(to, from), _mm256_set1_epi16(sr.weight)));
         let lerp = |from: __m128i, to: __m128i, weight: i16| _mm_add_epi16(from, _mm_mulhrs_epi16(_mm_sub_epi16(to, from), _mm_set1_epi16(weight)));
-        let near = lerp(_mm256_castsi256_si128(near), _mm256_extracti128_si256::<1>(near), sg.weight);
-        let high = lerp(_mm256_castsi256_si128(high), _mm256_extracti128_si256::<1>(high), sg.weight);
-        let out = _mm_cvtsi128_si64(lerp(near, high, sb.weight)) as u64;
-        (*r, *g, *b, *rise) = (down((out & 0xffff) as i32), down((out >> 16 & 0xffff) as i32), down((out >> 32 & 0xffff) as i32), (out >> 48) as i16);
+        let (near, high) = (_mm256_castsi256_si128(red), _mm256_extracti128_si256::<1>(red));
+        let green = lerp(_mm_unpacklo_epi64(near, high), _mm_unpackhi_epi64(near, high), sg.weight);
+        let out = lerp(green, _mm_unpackhi_epi64(green, green), sb.weight);
+        // The points are 0 to 32767 and so is all between two of them, where this multiply is `down`
+        let rgb = _mm_cvtsi128_si64(_mm_mulhrs_epi16(out, to_byte)) as u64;
+        (*r, *g, *b, *rise) = (rgb as u8, (rgb >> 16) as u8, (rgb >> 32) as u8, _mm_extract_epi16::<3>(out) as i16);
     }
 }
 
@@ -427,6 +439,35 @@ mod tests {
             cube_row_narrow(tables, &mut r2, &mut g2, &mut b2, &mut rise2);
         }
         assert!(r == r2 && g == g2 && b == b2 && rise == rise2);
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn a_cube_of_any_size_and_with_any_values_goes_the_same_ways() {
+        if !std::arch::is_x86_feature_detected!("avx2") {
+            return;
+        }
+        let wild = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -3.0, 0.0, 1.0, 40.0, f32::MIN_POSITIVE];
+        for size in [2usize, 3, 5, 16, 33, 65] {
+            let seeds = noise(size.pow(3) * 3);
+            for odd in [false, true] {
+                let rgb: Vec<f32> = seeds.iter().map(|v| if odd && *v < 32 { wild[*v as usize % wild.len()] } else { f32::from(*v) / 255.0 }).collect();
+                let graded = Graded::new(&Baked::Cube { size, rgb });
+                let Tables::Cube(cube) = &*graded.tables else { panic!("a cube of {size}") };
+                assert!(cube.spots.iter().all(|s| s.low as usize + 2 <= size) && cube.points.iter().all(|p| p[..3].iter().all(|v| *v >= 0)));
+                // All 256 levels of each colour, against each other
+                let mut wide: [Vec<u8>; 3] = [1usize, 7, 59].map(|by| (0..65_536usize).map(|i| (i * by + i / 256 * (by - 1)) as u8).collect());
+                let mut narrow = wide.clone();
+                let (mut rise, mut rise2) = (vec![0; 65_536], vec![0; 65_536]);
+                let ([r, g, b], [r2, g2, b2]) = (&mut wide, &mut narrow);
+                // SAFETY: AVX2 was asked above, which brings SSE4.1
+                unsafe {
+                    cube_row_wide(cube, r, g, b, &mut rise);
+                    cube_row_narrow(cube, r2, g2, b2, &mut rise2);
+                }
+                assert!(wide == narrow && rise == rise2, "size {size}");
+            }
+        }
     }
 
     #[test]

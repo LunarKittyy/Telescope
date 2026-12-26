@@ -17,6 +17,8 @@ object StreamPrefs {
     private const val KEY_APPLIED_SEQ = "applied_seq"
     private const val KEY_APPLIED_SESSION = "applied_session"
 
+    private const val KEY_OVERDRIVE_TRIAL = "overdrive_trial"
+
     val DEFAULT_SELECTION = Selection("0", "", 1920, 1080, true)
 
     // One remembered stream selection.
@@ -37,6 +39,15 @@ object StreamPrefs {
 
     fun setApplied(context: Context, session: String, seq: Long) {
         of(context).edit().putString(KEY_APPLIED_SESSION, session).putLong(KEY_APPLIED_SEQ, seq).apply()
+    }
+
+    // Still set at the next start when the app went away while Overdrive was being tried, so that isn't tried again by itself
+    fun overdriveTrial(context: Context): Boolean = of(context).getBoolean(KEY_OVERDRIVE_TRIAL, false)
+
+    @android.annotation.SuppressLint("ApplySharedPref")  // on disk before the camera opens, which may be what takes the app down
+    fun setOverdriveTrial(context: Context, trying: Boolean) {
+        val edit = of(context).edit().putBoolean(KEY_OVERDRIVE_TRIAL, trying)
+        if (trying) edit.commit() else edit.apply()
     }
 
     fun localOnly(context: Context): Boolean =

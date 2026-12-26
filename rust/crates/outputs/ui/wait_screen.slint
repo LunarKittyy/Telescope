@@ -2,7 +2,7 @@
 // apps see, the choice of another one and Mirror. The picture is set from Rust (Host::set_ui_image). Texts with blanks come
 // filled from Rust.
 
-import { Theme, Icons, Card, Button, SwitchRow, RailRow, Status, UnfoldGroup, Unfolding } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Card, Button, SwitchRow, RailRow, Status, UnfoldGroup, Unfolding, PictureTile, PictureWindow } from "@ui-kit/ui-kit.slint";
 
 export component WaitScreenSettings inherits Card {
     in property <image> preview;
@@ -15,6 +15,19 @@ export component WaitScreenSettings inherits Card {
     in property <string> picture-kind: "status_dim";
     in property <bool> default-enabled;
     in-out property <bool> mirror-checked;
+    // The window with the pictures to choose from
+    property <bool> choosing;
+    in property <[PictureTile]> pictures;
+    in property <string> pictures-picked;
+    in property <int> pictures-own;
+    callback picture-chosen(string);
+    callback picture-sought(string);
+    callback picture-removed(string);
+    callback pictures-opened;
+    callback pictures-closed;
+    in-out property <string> words;
+    in property <bool> takes-words: true;
+    callback words-typed(string);
     callback choose-clicked;
     callback default-clicked;
     callback mirror-toggled(bool);
@@ -41,7 +54,7 @@ export component WaitScreenSettings inherits Card {
     action-icon: Icons.image;
     action-text: @tr("Choose image");
     action-label: @tr("Choose image");
-    action => { root.choose-clicked(); }
+    action => { root.choosing = true; }
     has-reset: true;
     reset-lit: default-enabled;
     reset-label: @tr("Use default");
@@ -74,5 +87,26 @@ export component WaitScreenSettings inherits Card {
         hue: root.hue;
         checked <=> root.mirror-checked;
         toggled(on) => { root.mirror-toggled(on); }
+    }
+    PictureWindow {
+        open: root.choosing;
+        title: @tr("Wait screen");
+        hue: root.hue;
+        tiles: root.pictures;
+        picked: root.pictures-picked;
+        own: root.pictures-own;
+        shape: preview-width / preview-height;
+        has-words: true;
+        takes-words: root.takes-words;
+        problem: root.picture-kind == "status_err" ? root.picture-note : "";
+        problem-detail: root.picture-detail;
+        words <=> root.words;
+        worded(text) => { root.words-typed(text); }
+        add => { root.choose-clicked(); }
+        pick(id) => { root.picture-chosen(id); }
+        find(id) => { root.picture-sought(id); }
+        remove(id) => { root.picture-removed(id); }
+        opened => { root.pictures-opened(); }
+        closed => { root.choosing = false; root.pictures-closed(); }
     }
 }

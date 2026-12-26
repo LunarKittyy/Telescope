@@ -1,4 +1,4 @@
-// The Updates plugin: the green Update button in the header and the Telescope card on
+// The Updates plugin: the green Update button in the header bar and the Telescope card on
 // Updates & About. Texts with blanks come filled from Rust.
 
 import { Theme, Icons, Icon, Button, FocusRing, Card, RailRow, SwitchRow, ChoiceField, Status, UnfoldGroup, Unfolding, TopBar } from "@ui-kit/ui-kit.slint";
@@ -10,13 +10,14 @@ global StatusKind {
     }
 }
 
-// Green, not the accent blue: Start streaming stays the one primary button in the header
+// Green, not the accent blue: Start streaming stays the one primary button in the header bar
 export component UpdateButton inherits Rectangle {
     in property <bool> shown;
     in property <string> tip;
+    out property <bool> part-comes-up: true;
     callback clicked;
     visible: shown;
-    // The whole word, or in a narrow top bar the icon alone
+    // The whole word, or in a narrow header bar the icon alone
     property <length> full-w: 13px + 16px + 8px + word.preferred-width + 13px;
     out property <length> bar-collapse: shown ? full-w - 36px : 0px;
     out property <length> bar-saving: TopBar.icons ? self.bar-collapse : 0px;
@@ -119,6 +120,7 @@ export component UpdatesSettings inherits Card {
             label: @tr("This version");
             tip: @tr("Your phone needs the same version");
             named: true;
+            read-name: true;
             hue: root.hue;
             keywords: @tr("search" => "current build number");
             Text {
@@ -135,7 +137,7 @@ export component UpdatesSettings inherits Card {
             open: status-text != "";
             RailRow {
                 has-icon: false;
-                Status { text: held-status; live: status-text; kind: StatusKind.of(held-kind); horizontal: "end"; }
+                Status { text: held-status; live: status-text; kind: StatusKind.of(held-kind); horizontal: "end"; wraps: true; }
             }
         }
         Unfolding {

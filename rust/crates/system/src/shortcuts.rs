@@ -173,6 +173,8 @@ pub struct ShortcutsPlugin {
     bindings: Vec<Binding>,
     notify: bool,
     actions: Vec<(Option<String>, ActionSpec)>,
+    /// The plugins running now that have actions in PHONE_ACTIONS.
+    phone_plugins: std::collections::HashSet<&'static str>,
     backend: Option<Box<dyn HotkeyBackend>>,
     started: bool,
     /// Binding id: where it was pressed, while held.
@@ -210,7 +212,7 @@ impl ShortcutsPlugin {
 
     pub fn with_backend(remote: RemoteActions, factory: BackendFactory) -> ShortcutsPlugin {
         ShortcutsPlugin {
-            remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(),
+            remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(), phone_plugins: Default::default(),
             backend: None, started: false, held: HashMap::new(), held_scan: HashMap::new(), editing: false, last_global: None, recent: HashMap::new(),
             refused: None, missing: HashMap::new(), editor: None, removed: BTreeMap::new(), section_made: false, note_override: None, menu: None, from_menu: None, launch: Box::new(spawn_detached),
         }
@@ -221,7 +223,7 @@ impl ShortcutsPlugin {
             return;
         }
         self.started = true;
-        self.actions = all_actions(host);
+        self.sync_actions(host);
         if let (Some(factory), Some(poster)) = (self.factory.take(), self.poster.clone()) {
             self.backend = factory(Signals(poster));
         }
@@ -232,6 +234,7 @@ impl ShortcutsPlugin {
     fn sync_actions(&mut self, host: &dyn Host) {
         if self.started {
             self.actions = all_actions(host);
+            self.phone_plugins = PHONE_ACTIONS.iter().map(|a| a.plugin).filter(|p| host.has_plugin(p)).collect();
         }
     }
 
@@ -239,9 +242,9 @@ impl ShortcutsPlugin {
         self.actions.iter().find(|(_, a)| a.id == id)
     }
 
-    /// An action that comes and goes with the phone, while the plugin that lists it is there.
+    /// An action that comes and goes with the phone or camera, while the plugin that lists it is there.
     fn phone_action(&self, id: &str) -> Option<&'static PhoneAction> {
-        PHONE_ACTIONS.iter().find(|a| a.id == id && self.actions.iter().any(|(plugin, _)| plugin.as_deref() == Some(a.plugin)))
+        PHONE_ACTIONS.iter().find(|a| a.id == id && self.phone_plugins.contains(a.plugin))
     }
 
     /// Whether this version has the action, on the phone that's connected or on another.
@@ -332,7 +335,7 @@ impl ShortcutsPlugin {
         match backend.status(&binding.id) {
             None => (tr("Everywhere (setting up)"), true),
             // The keys are on the row already, so they are said again only when the desktop picked others
-            Some(st) if st.working && st.text.strip_prefix(&tr("Everywhere: {keys}").field("keys", "")).is_some_and(|k| keys::normalize_keys(k) == binding.keys) => (tr("Everywhere"), true),
+            Some(st) if st.working && st.text.strip_prefix(&tr("Everywhere: {keys}").field("keys", "")).is_some_and(|k| keys::normalize_desktop_keys(k) == binding.keys) => (tr("Everywhere"), true),
             Some(st) if st.working => (st.text, true),
             Some(st) if st.reaches_app => (tr("In Telescope: {status}").field("status", &st.text), false),
             Some(st) => (st.text, false),
@@ -983,19 +986,46 @@ impl ShortcutsPlugin {
     /// The saved shortcuts as a control's right-click lists them: "Ctrl+Alt+M: Mute".
     fn menu_entries(&self) -> Vec<ShortcutEntry> {
         self.bindings.iter().map(|b| ShortcutEntry {
-            id: b.id.clone(), action: b.action.clone(), text: format!("{}: {}", keys::native_keys(&b.keys), self.describe(b)),
+            id: b.id.clone(), action: b.action.clone(), text: format!("{}: {}", keys::native_keys(&b.keys), self.describe(b)), value: self.picks(b),
         }).collect()
     }
 
-    /// A right-click menu's item: a new shortcut for an action ("add") or a saved one ("edit"), in Settings' editor.
+    /// What a shortcut picks: the option it sets, else its first choice. "" for one that picks nothing certain.
+    fn picks(&self, b: &Binding) -> String {
+        let text = |name: &str| b.params.get(name).and_then(Value::as_str);
+        let picked = match text("op") {
+            Some(op) => text("option").filter(|_| op == "set"),
+            None => self.choice_of(&b.action).and_then(|name| b.params.get(&name)).and_then(Value::as_str),
+        };
+        picked.unwrap_or_default().into()
+    }
+
+    /// The name of an action's first choice.
+    fn choice_of(&self, action: &str) -> Option<String> {
+        let (_, action) = self.action(action)?;
+        action.params.iter().find(|p| p["kind"] == "choice")?["name"].as_str().map(String::from)
+    }
+
+    /// The shortcut for one choice of an action (a preset): the saved one, or a new one with the choice made.
+    fn for_choice(&self, action: &str, value: &str) -> Option<Binding> {
+        let name = self.choice_of(action)?;
+        let saved = self.bindings.iter().find(|b| b.action == action && b.params.get(&name).and_then(Value::as_str) == Some(value)).cloned();
+        Some(saved.unwrap_or_else(|| Binding { id: new_binding_id(), keys: String::new(), action: action.into(), params: Map::from_iter([(name, json!(value))]), global: true }))
+    }
+
+    /// A right-click menu's item: a new shortcut for an action, or for one option of it as "id=option" ("add"), or a saved one ("edit"), in
+    /// Settings' editor.
     fn on_menu(&mut self, host: &mut dyn Host, callback: &str, args: &[Value]) {
         self.sync_actions(host);
         let id = args.first().and_then(Value::as_str).unwrap_or_default();
+        let (action, option) = id.split_once('=').map_or((id, None), |(action, option)| (action, Some(option)));
         let binding = match callback {
-            "add" if self.action(id).is_some() => {
-                Some(Binding { id: new_binding_id(), keys: String::new(), action: id.into(), params: Map::new(), global: true })
+            "add" if self.action(action).is_some() => {
+                let params = option.map(|o| [("op".to_string(), json!("set")), ("option".to_string(), json!(o))]).into_iter().flatten().collect();
+                Some(Binding { id: new_binding_id(), keys: String::new(), action: action.into(), params, global: true })
             }
             "edit" => self.bindings.iter().find(|b| b.id == id).cloned(),
+            "open-for" => self.for_choice(id, args.get(1).and_then(Value::as_str).unwrap_or_default()),
             _ => None,
         };
         let Some(binding) = binding else { return };
@@ -1194,12 +1224,22 @@ impl ShortcutsPlugin {
                 }
                 let binding = Binding { id: e.id.clone(), keys: e.keys.clone(), action, params: e.params.clone(), global: e.global };
                 let mut bindings = self.bindings.clone();
-                match bindings.iter_mut().find(|b| b.id == binding.id) {
-                    Some(old) => *old = binding,
-                    None => bindings.push(binding),
-                }
+                let added = match bindings.iter_mut().find(|b| b.id == binding.id) {
+                    Some(old) => {
+                        *old = binding;
+                        None
+                    }
+                    None => {
+                        bindings.push(binding);
+                        bindings.last().map(|b| b.id.clone())
+                    }
+                };
                 self.close_editor(host);
                 self.set_bindings(host, bindings);
+                // It lands at the end of the list, which can be far below what's in sight
+                if let Some(row) = self.rows().iter().position(|(b, _)| Some(&b.id) == added.as_ref()) {
+                    host.set_ui_props(SECTION, &json!({"show-row": row}));
+                }
             }
             "cancel" => self.close_editor(host),
             // Settings was closed: what was removed is gone for good, and keys held for an open editor come back
@@ -1424,6 +1464,7 @@ mod tests {
         let mut plugin = ShortcutsPlugin::with_backend(RemoteActions::default(), factory);
         let mut host = FakeHost::default();
         host.actions = vec![("microphone".into(), mute()), ("camera_control".into(), torch()), ("transforms".into(), zoom())];
+        host.plugins = ["microphone", "camera_control", "transforms", "webcam"].map(String::from).to_vec();
         plugin.set_config(&json!({"bindings": bindings, "notify": notify})).unwrap();
         plugin.setup(&mut host);
         plugin.on_plugins_ready(&mut host);
@@ -1610,11 +1651,12 @@ mod tests {
             b("b", "Ctrl+Alt+G", "camera.anti_flicker", set, false),
             b("c", "Ctrl+Alt+H", "camera.from_the_future", json!({}), true),
             b("d", "Ctrl+Alt+I", "stream.phone_quality", json!({}), true),
+            b("e", "Ctrl+Alt+J", "webcam.gain", json!({}), true),
         ]), false, true);
         let handed = |seen: &Arc<Mutex<Seen>>| seen.lock().unwrap().applied.clone();
         let before = handed(&seen);
         let named: Vec<_> = before[0].iter().map(|h| (h.id.as_str(), h.description.as_str())).collect();
-        assert_eq!(named, [("a", "Anti-flicker")], "at the start, not the one of a plugin that's off or one nobody has");
+        assert_eq!(named, [("a", "Anti-flicker"), ("e", "Gain")], "at the start, not the one of a plugin that's off or one nobody has");
         assert_eq!(plugin.where_works(&plugin.bindings()[1]), ("In Telescope".into(), true));
         assert!(!plugin.on_key(&mut host, &key("g", true, true)), "without the phone the key does nothing");
         host.actions.push(("camera_control".into(), actions::choice_action("camera.anti_flicker", "Anti-flicker", "Camera", "", &[("50hz", "50 Hz".into())])));
@@ -1687,11 +1729,11 @@ mod tests {
         }
         ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
         let props = plugin.section_props();
-        assert_eq!((props["keys-text"].clone(), props["save-enabled"].clone()), (json!("Ctrl+T"), json!(true)));
+        assert_eq!((props["keys-text"].clone(), props["save-enabled"].clone()), (json!(keys::native_keys("Ctrl+T")), json!(true)));
         assert_eq!(props["problem"], json!("A modifier can't be a shortcut alone. Add a key to it."));
         ui(&mut plugin, &mut host, "key-pressed", json!(["k", true, false, false, false]));
         let props = plugin.section_props();
-        assert_eq!((props["keys-text"].clone(), props["problem"].clone()), (json!("Ctrl+K"), json!("")));
+        assert_eq!((props["keys-text"].clone(), props["problem"].clone()), (json!(keys::native_keys("Ctrl+K")), json!("")));
         ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
         ui(&mut plugin, &mut host, "key-cleared", json!([]));
         let props = plugin.section_props();
@@ -1710,7 +1752,7 @@ mod tests {
         assert_eq!((props["picked"].clone(), props["problem"].clone(), props["save-tip"].clone()), (json!(""), json!(""), json!("Pick a control.")), "nothing is picked and nothing is wrong yet");
         let mute = row_of(&plugin, "Microphone", "Mute");
         ui(&mut plugin, &mut host, "control-picked", json!([mute]));
-        let meta = if cfg!(windows) { "Win" } else { "Meta" };
+        let meta = keys::META_NAME;
         let props = plugin.section_props();
         assert_eq!((props["problem"].clone(), props["save-tip"].clone()), (json!(""), json!(format!("Press a key, optionally with Ctrl, Alt, Shift or {meta}."))));
         ui(&mut plugin, &mut host, "param-picked", json!([0, 3]));
@@ -1721,7 +1763,7 @@ mod tests {
         assert_eq!((props["problem"].clone(), props["save-enabled"].clone()), (json!("A modifier can't be a shortcut alone. Add a key to it."), json!(false)));
         ui(&mut plugin, &mut host, "key-pressed", json!([" ", true, false, false, false]));
         let props = plugin.section_props();
-        assert_eq!((props["keys-text"].clone(), props["problem"].clone(), props["save-enabled"].clone()), (json!("Ctrl+Space"), json!(""), json!(true)));
+        assert_eq!((props["keys-text"].clone(), props["problem"].clone(), props["save-enabled"].clone()), (json!(keys::native_keys("Ctrl+Space")), json!(""), json!(true)));
         ui(&mut plugin, &mut host, "save", json!([]));
         let b = &plugin.bindings()[0];
         assert_eq!((b.keys.as_str(), b.action.as_str(), b.global), ("Ctrl+Space", "microphone.mute", true));
@@ -1737,7 +1779,7 @@ mod tests {
         add_for(&mut plugin, &mut host, "Camera", "Torch");
         ui(&mut plugin, &mut host, "key-pressed", json!(["t", true, false, false, false]));
         let props = plugin.section_props();
-        assert_eq!(props["problem"], json!("Ctrl+T already does \"Torch: switch on or off\". Pick another key."));
+        assert_eq!(props["problem"], json!(keys::native_keys("Ctrl+T already does \"Torch: switch on or off\". Pick another key.")));
         assert_eq!(props["save-enabled"], json!(false));
         ui(&mut plugin, &mut host, "key-pressed", json!(["z", false, false, false, false]));
         let props = plugin.section_props();
@@ -1781,6 +1823,27 @@ mod tests {
         assert_eq!(params[0]["current"], json!(1));
         ui(&mut plugin, &mut host, "save", json!([]));
         assert_eq!(plugin.bindings()[0].params["name"], json!("Gone"));
+    }
+
+    #[test]
+    fn a_presets_own_shortcut_opens_or_starts_with_it_picked() {
+        let preset = ActionSpec {
+            id: "presets.apply".into(), label: "Apply a preset".into(), group: "Presets".into(),
+            params: vec![json!({"name": "name", "label": "Preset", "kind": "choice", "default": "", "choices": [["Desk", "Desk"], ["Night", "Night"]], "dynamic": true})],
+            repeats: false, on_release: false, current: None, keywords: String::new(),
+        };
+        let (mut plugin, mut host, _) = make(json!([]), false, true);
+        host.actions.push(("presets".into(), preset));
+        plugin.set_bindings(&mut host, clean_bindings(&json!([b("a", "F5", "presets.apply", json!({"name": "Desk"}), false)])));
+        let menu = plugin.menu.clone().unwrap();
+        assert_eq!((menu[0].value.as_str(), menu[0].id.as_str()), ("Desk", "a"));
+        for (name, keys) in [("Desk", "F5"), ("Night", "")] {
+            plugin.on_ui(&mut host, &UiEvent { ui: "shortcut-menu".into(), callback: "open-for".into(), args: vec![json!("presets.apply"), json!(name)] });
+            plugin.on_event(&mut host, &Event::TimerFired { owner: "shortcuts".into(), token: FROM_MENU.into() });
+            let props = plugin.section_props();
+            assert_eq!((props["editor-open"].clone(), props["keys-text"].clone()), (json!(true), json!(keys)), "{name}");
+            assert_eq!(props["params"][0]["items"][props["params"][0]["current"].as_u64().unwrap() as usize], json!(name));
+        }
     }
 
     #[test]
@@ -1880,6 +1943,8 @@ mod tests {
         assert_eq!((rows[0]["where"].clone(), rows[1]["where"].clone()), (json!("Everywhere: Meta+M"), json!("In Telescope")));
         seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(true, "Everywhere: CTRL+ALT+m".into()));
         assert_eq!(plugin.section_props()["rows"][0]["where"], json!("Everywhere"), "the keys that were asked for are said once");
+        seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(true, "Everywhere: Strg+Alt+M".into()));
+        assert_eq!(plugin.section_props()["rows"][0]["where"], json!("Everywhere"), "in the desktop's language too");
         ui(&mut plugin, &mut host, "remove", json!([1]));
         assert_eq!(plugin.bindings().iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), ["a"]);
         let rows = plugin.section_props()["rows"].clone();
@@ -1891,7 +1956,7 @@ mod tests {
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({"mode": "hold"}), true),
                                                     b("b", "Ctrl+T", "camera.torch", json!({}), false)]), false, false);
         let props = plugin.section_props();
-        assert_eq!(props["rows"][0]["keys"], json!("Ctrl+Alt+M"));
+        assert_eq!(props["rows"][0]["keys"], json!(keys::native_keys("Ctrl+Alt+M")));
         assert_eq!(props["rows"][0]["does"], json!("Mute: switch while held, back on release"));
         assert_eq!(props["rows"][0]["copy-ok"], json!(false));
         assert_eq!(props["rows"][1]["where"], json!("In Telescope"));
@@ -2281,6 +2346,10 @@ mod tests {
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "start"}}))["text"], json!("Already streaming"));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop"}))["text"], json!("Streaming: stopped"));
         assert_eq!(host.calls.last().unwrap(), "stop_all_streams");
+        (host.streaming, host.starting) = (false, false);
+        host.calls.clear();
+        assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": "stop"}}))["text"], json!("Not streaming"));
+        assert_eq!(host.calls, ["stop_all_streams"], "for what only waits to start");
         host.can_turn_off = Some((true, String::new()));
         assert_eq!(handle_remote(&mut host, &json!({"action": "streaming.camera", "params": {"mode": "off"}}))["text"], json!("Phone camera: off"));
         assert!(host.camera_off);
@@ -2442,7 +2511,7 @@ mod tests {
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+M", "microphone.mute", json!({}), true)]), false, true);
         let menu = plugin.menu.clone().unwrap();
         assert_eq!((menu[0].id.as_str(), menu[0].action.as_str()), ("a", "microphone.mute"));
-        assert!(menu[0].text.starts_with("Ctrl+M: "), "{}", menu[0].text);
+        assert!(menu[0].text.starts_with(&keys::native_keys("Ctrl+M: ")), "{}", menu[0].text);
         plugin.settings_sections();
         let event = |callback: &str, id: &str| UiEvent { ui: "shortcut-menu".into(), callback: callback.into(), args: vec![json!(id)] };
         plugin.on_ui(&mut host, &event("add", "camera.torch"));
@@ -2456,7 +2525,7 @@ mod tests {
         // A saved one opens as it is; an action that isn't there does nothing
         plugin.on_ui(&mut host, &event("edit", "a"));
         plugin.on_event(&mut host, &Event::TimerFired { owner: "shortcuts".into(), token: FROM_MENU.into() });
-        assert_eq!(plugin.section_props()["keys-text"], json!("Ctrl+M"));
+        assert_eq!(plugin.section_props()["keys-text"], json!(keys::native_keys("Ctrl+M")));
         host.calls.clear();
         plugin.on_ui(&mut host, &event("add", "nothing.here"));
         assert!(host.calls.is_empty());
@@ -2485,7 +2554,7 @@ mod tests {
         let (plugin, _host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
         let entries = plugin.menu_entries();
         assert_eq!(entries.len(), 1);
-        assert_eq!((entries[0].action.as_str(), entries[0].text.as_str()), ("camera.torch", "Ctrl+T: Torch: switch on or off"));
+        assert_eq!((entries[0].action.as_str(), entries[0].text.clone()), ("camera.torch", keys::native_keys("Ctrl+T: Torch: switch on or off")));
     }
 
     #[test]

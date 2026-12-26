@@ -26,6 +26,9 @@ const resumeBtn = document.getElementById("resume");
 const stopBtn = document.getElementById("stop");
 const darkBtn = document.getElementById("dark");
 const lightBtn = document.getElementById("light");
+const zoomRow = document.getElementById("zoom-row");
+const zoomSlider = document.getElementById("zoom");
+const zoomText = document.getElementById("zoom-text");
 const screenLight = document.getElementById("screen-light");
 const black = document.getElementById("black");
 const wakeHint = document.getElementById("wake-hint");
@@ -38,6 +41,9 @@ let cameraProblem = "";  // why the camera didn't open again, until one does
 let mic = null;  // the audio track, kept apart from the camera's so a Flip or a restart never cuts it
 let wantMic = false;  // the mic was allowed, so it's opened again after the browser takes it away
 let torchOn = false;
+let askZoom = true;  // Chrome only offers a camera's zoom to a page that asked for it as it opened the camera
+let zoomAt = null;  // the zoom picked here, in the camera's own numbers, null until there is one
+let zooming = false;  // the camera is still taking the last one
 let mediaGen = 0;  // bumped by each open and by Stop, so a camera that opens late knows it's no longer wanted
 let micError = "";
 let ws = null;
@@ -94,13 +100,22 @@ function show(text, kind) {
   noteEl.textContent = kind === "ok" ? "Keep this page open." : LONG_NOTE;
 }
 
-function deviceName() {
+// Which browser and system this is, for the name the computer gives this camera
+function whoami() {
   const ua = navigator.userAgent;
-  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android"
-    : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
-  const browser = /EdgA?\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox"
-    : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "a browser";
-  return os ? `${browser} on ${os}` : browser;
+  const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;  // an iPad asks for desktop pages
+  const system = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || touchMac ? "iPad" : /Android/.test(ua) ? "Android"
+    : /CrOS/.test(ua) ? "ChromeOS" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
+  const browser = /Edg(A|iOS)?\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /OPR\/|OPT\/|OPiOS/.test(ua) ? "Opera"
+    : /Vivaldi/.test(ua) ? "Vivaldi" : /DuckDuckGo|Ddg\//.test(ua) ? "DuckDuckGo" : navigator.brave ? "Brave" : /Firefox|FxiOS/.test(ua) ? "Firefox"
+    : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "";
+  return { browser, system, model };
+}
+
+// Chrome and its relatives say which phone this is when asked. It's here long before Start is tapped
+let model = "";
+if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+  navigator.userAgentData.getHighEntropyValues(["model"]).then((told) => { model = told.model || ""; }, () => {});
 }
 
 // ── Camera and mic ─────────────────────────────────────────────────────────
@@ -110,19 +125,38 @@ function videoConstraints() {
            frameRate: { ideal: config.fps }, resizeMode: "crop-and-scale" };
 }
 
+// Asking for the zoom can make the browser prefer the other camera or refuse, so it's left out when it did
+function openConstraints() {
+  return askZoom ? Object.assign(videoConstraints(), { zoom: true }) : videoConstraints();
+}
+
+async function zoomAllowed() {
+  try {
+    return (await navigator.permissions.query({ name: "camera", panTiltZoom: true })).state !== "denied";
+  } catch (_) {
+    return false;
+  }
+}
+
+function wrongSide(track) {
+  const side = track.getSettings ? track.getSettings().facingMode : "";
+  return askZoom && (side === "user" || side === "environment") && side !== facing;
+}
+
 // The first open: camera and mic in one go, so the browser asks once. Returns false when Stop or a newer open took over.
 async function openMedia() {
   stopMedia();
   const gen = ++mediaGen;
   let got;
   try {
-    got = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: MIC });
+    got = await navigator.mediaDevices.getUserMedia({ video: openConstraints(), audio: MIC });
     micError = "";
   } catch (err) {
     if (gen !== mediaGen) return false;
     if (err.name === "NotAllowedError" || err.name === "NotFoundError" || err.name === "NotReadableError") {
-      // Maybe it's only the mic that's refused or missing: the camera alone still works.
-      got = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: false });
+      // Maybe it's only the mic or the zoom that's refused or missing: the camera alone still works.
+      askZoom = askZoom && await zoomAllowed();
+      got = await navigator.mediaDevices.getUserMedia({ video: openConstraints(), audio: false });
       micError = "The browser didn't allow the microphone.";
     } else {
       throw err;
@@ -135,6 +169,11 @@ async function openMedia() {
   const audio = got.getAudioTracks()[0];
   wantMic = !!audio;
   if (audio) useMic(audio);
+  if (wrongSide(got.getVideoTracks()[0])) {
+    got.getVideoTracks()[0].stop();
+    askZoom = false;
+    return openCamera();
+  }
   useCamera(got.getVideoTracks()[0]);
   return true;
 }
@@ -143,10 +182,15 @@ async function openMedia() {
 async function openCamera() {
   stopCamera();
   const gen = ++mediaGen;
-  const got = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(), audio: false });
+  const got = await navigator.mediaDevices.getUserMedia({ video: openConstraints(), audio: false });
   if (gen !== mediaGen) {
     for (const track of got.getTracks()) track.stop();
     return false;
+  }
+  if (wrongSide(got.getVideoTracks()[0])) {
+    got.getVideoTracks()[0].stop();
+    askZoom = false;
+    return openCamera();
   }
   useCamera(got.getVideoTracks()[0]);
   return true;
@@ -186,6 +230,8 @@ function useCamera(track) {
   torchOn = false;  // a camera opened again starts with its flash off
   if (!frontCamera()) screenLight.hidden = true;
   showLight();
+  showZoom();
+  if (zoomAt !== null) applyZoom();
   if (videoSender) videoSender.replaceTrack(track).then(applyLimits, () => {});
   syncCapture();
 }
@@ -226,7 +272,55 @@ function frontCamera() {
 
 // What the camera is asked for, flash included: applyConstraints replaces everything asked before, but leaving the flash out doesn't turn it off
 function cameraConstraints() {
-  return hasTorch() ? Object.assign(videoConstraints(), { advanced: [{ torch: torchOn }] }) : videoConstraints();
+  const extra = {};
+  if (hasTorch()) extra.torch = torchOn;
+  if (zoomAt !== null && zoomRange()) extra.zoom = zoomAt;
+  return Object.keys(extra).length ? Object.assign(videoConstraints(), { advanced: [extra] }) : videoConstraints();
+}
+
+function zoomRange() {
+  try {
+    const z = camera && camera.getCapabilities && camera.getCapabilities().zoom;
+    return z && z.min > 0 && z.max > z.min ? z : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+// The slider goes in even steps of magnification, 0 to 100
+function showZoom() {
+  const range = running && zoomRange();
+  zoomRow.hidden = !range;
+  if (!range) return;
+  const now = Math.min(range.max, Math.max(range.min, zoomAt ?? (camera.getSettings().zoom || range.min)));
+  zoomSlider.value = Math.round(100 * Math.log(now / range.min) / Math.log(range.max / range.min));
+  // A phone counts from 1×, a webcam from a number like 100
+  zoomText.textContent = `${(range.min >= 10 ? now / range.min : now).toFixed(1)}×`;
+  zoomSlider.setAttribute("aria-valuetext", zoomText.textContent);
+}
+
+function onZoom() {
+  const range = zoomRange();
+  if (!range) return;
+  zoomAt = range.min * Math.pow(range.max / range.min, zoomSlider.value / 100);
+  showZoom();
+  applyZoom();
+}
+
+// One at a time: a drag asks for far more than a camera takes, and only the newest counts
+async function applyZoom() {
+  if (zooming) return;
+  zooming = true;
+  try {
+    for (let sent = null; zoomAt !== null && camera && sent !== zoomAt;) {
+      sent = zoomAt;
+      await camera.applyConstraints(cameraConstraints());
+    }
+  } catch (_) {
+    zoomAt = null;  // refused: the slider goes back to where the camera is
+    showZoom();
+  }
+  zooming = false;
 }
 
 function showLight() {
@@ -325,7 +419,7 @@ function closed(socket, code) {
   closePeer();
   if (!running) return;
   const why = { 4000: "This camera was opened in another tab or on another device.",
-                4001: "All of your computer's virtual cameras are in use. Stop one there, then tap Start.",
+                4001: "Nine cameras are streaming to your computer already. Stop one there, then tap Start.",
                 4002: "This link was replaced on the computer. Copy or scan the new one to stream again." }[code];
   if (why) {
     stop();
@@ -364,7 +458,7 @@ async function explainOffline(attempt) {
 }
 
 function sendHello() {
-  send({ type: "hello", device: deviceName(), mic_error: micError });
+  send({ type: "hello", ...whoami(), mic_error: micError });
 }
 
 function send(msg) {
@@ -745,6 +839,7 @@ async function start() {
   stopBtn.hidden = darkBtn.hidden = false;
   showFlip();
   showLight();
+  showZoom();
   keepAwake();
   show("Connecting…");
   connect();
@@ -769,7 +864,9 @@ function stop() {
   flipBtn.hidden = stopBtn.hidden = darkBtn.hidden = resumeBtn.hidden = true;
   torchOn = false;
   screenLight.hidden = true;
+  zoomAt = null;
   showLight();
+  showZoom();
   wake();
   if (blackVideo) blackVideo.pause();
   show("Stopped. Tap Start to use this camera again.");
@@ -777,6 +874,7 @@ function stop() {
 
 startBtn.addEventListener("click", start);
 lightBtn.addEventListener("click", () => { if (!justWoke()) toggleLight(); });
+zoomSlider.addEventListener("input", onZoom);
 screenLight.addEventListener("click", () => {
   screenLight.hidden = true;
   showLight();
@@ -792,6 +890,7 @@ darkBtn.addEventListener("click", () => { if (!justWoke()) goDark(); });
 flipBtn.addEventListener("click", async () => {
   if (justWoke()) return;
   facing = facing === "user" ? "environment" : "user";
+  zoomAt = null;  // the other camera has a zoom of its own
   flipBtn.disabled = true;
   await restartCamera();
   flipBtn.disabled = false;

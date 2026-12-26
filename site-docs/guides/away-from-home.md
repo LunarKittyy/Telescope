@@ -1,6 +1,6 @@
 +++
 title = "Use a phone camera from far away: Telescope"
-description = "Use a phone that isn't at home as a camera, through Tailscale."
+description = "Use a phone in another house or on another network as a webcam or OBS camera through Tailscale, with no server and no open ports."
 weight = 15
 
 [extra]
@@ -8,7 +8,7 @@ nav = "Use a phone from far away"
 group = "More cameras"
 hint = "Over Tailscale, without opening ports"
 h1 = "Use a phone from far away"
-lede = "A phone at a friend's place or at the cottage can be your camera. Tailscale joins your devices into one private network. Telescope uses it without any setting."
+lede = "A phone in another house or on mobile data can be your camera. Tailscale joins your devices into one private network. There's no server to set up and no port to open."
 next = ["guides/keep-the-phone-streaming.md", "reference/connection.md", "guides/several-cameras.md", "guides/things-to-try.md"]
 covers = ["rust/crates/link/src/net.rs", "rust/crates/link/src/pairing.rs"]
 checked = "48c6c1683"
@@ -19,7 +19,14 @@ checked = "48c6c1683"
 
 - [Tailscale](https://tailscale.com) on the computer and the phone, signed into the same account (your tailnet)
 - Telescope on both, the same version
+- About 3.6 GB of data per hour at 1080p and 30 fps, if the phone is on mobile data
 {% </needs> %}
+
+{% <first> %}
+## Don't open ports on your router {#no-open-ports}
+
+Other camera apps sometimes need a forwarded port. Don't do that for Telescope. Anyone on the internet could then try to connect to your phone or computer. Tailscale works without it and only lets in devices you've added.
+{% </first> %}
 
 ## Connect both to Tailscale {#tailscale .step}
 
@@ -38,16 +45,34 @@ Open Telescope on both. On the computer click **Add a source**{{ <button_icon na
 {{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}
 {% </pictures> %}
 
-The code has all your computer's addresses in it, the Tailscale one too. The phone doesn't have to be at home to pair.
+The code has all your computer's addresses in it, the Tailscale one too. Pairing works from anywhere. For a phone you're taking somewhere, do it before you leave with Tailscale connected on both.
 
 {% <trouble> %}
 It can't connect
-: Check that Tailscale is connected on both. Its default rules let Telescope through. With your own access rules, allow 7479 to the computer, 7480 and 8080 to the phone and UDP 7483 both ways. See [ports](@/reference/connection.md#ports).
+: Check that Tailscale is connected on both. Android only runs one VPN at a time and another VPN app switches it off.
+
+Pairing from another network fails on Windows
+: The **Allow** button under the code only lets in your own network. Pair at home, or [allow Telescope in Windows' firewall](@/reference/connection.md#firewall).
+
+You have your own access rules in Tailscale
+: Allow 7479 to the computer, 7480 and 8080 to the phone and UDP 7483 both ways. See [ports](@/reference/connection.md#ports).
 {% </trouble> %}
 
 ## Start streaming {#start .step}
 
-Click **Start streaming**{{ <button_icon name="play" /> }}.
+Click **Start streaming**{{ <button_icon name="play" /> }}. Telescope has to be open on the phone's screen for that. To start the camera with nobody there, turn on **Wait for my computer** in the phone app before you leave and plug the phone into power.
+
+{% <pictures> %}
+{{ <picture src="steps/wait-for-computer.webp" alt="The phone app with the Wait for my computer switch outlined" /> }}
+{% </pictures> %}
+
+{% <trouble> %}
+"Can't reach the phone"
+: Tailscale has to be connected on the phone. Android can stop it to save battery. Set its battery use to unrestricted in Android's app settings, and see [keeping the phone streaming](@/guides/keep-the-phone-streaming.md) for Telescope's own.
+
+The picture lags or drops
+: Set **Bitrate** on the **Stream output** card to **Dynamic**, then try a lower **Resolution**. The next step shows whether the connection is slow because of a relay.
+{% </trouble> %}
 
 ## Check the path {#path .step}
 
@@ -69,5 +94,4 @@ Look at several answers. The first few can be relayed while Tailscale is looking
 ## Things to do with it {#ideas}
 
 - **A friend as a guest.** Their phone becomes a camera in your OBS and looks sharper than a captured video call. Share your computer with them in Tailscale and have them share the phone with you. None of your other devices are shared that way. The pairing code works like a password. Only show it to the person who should scan it.
-- **A phone at the cottage.** Plug it into power and turn on **Wait for my computer**, then start the camera from your desk.
 - **Showing someone something.** Pair your phone with their Telescope and use your camera.

@@ -80,10 +80,7 @@ impl Stage {
         r.start();
         r.worker(0).says("ok", "Streaming");
         r.pump();
-        let s = Stage { r };
-        assert!(s.r.w.call_ui("preview", "card", "smooth-clicked"));
-        s.r.pump();
-        s
+        Stage { r }
     }
 
     fn prefix(&self) -> String {
@@ -275,16 +272,14 @@ fn what_the_thumbnails_cost() {
         std::thread::sleep(std::time::Duration::from_millis(300));
         r.pump();
         let mut hash = 0xcbf29ce484222325u64;
-        let tiles = match r.w.ui.get_property("tiles") {
+        let pictures = match r.w.ui.get_property("tile-thumbs") {
             Ok(SValue::Model(m)) => m,
-            other => panic!("tiles are {other:?}"),
+            other => panic!("the tiles' pictures are {other:?}"),
         };
         use slint::Model;
-        for row in 0..tiles.row_count() {
-            if let Some(SValue::Struct(tile)) = tiles.row_data(row) {
-                if let Some(SValue::Image(image)) = tile.get_field("thumb") {
-                    image_hash(&mut hash, image);
-                }
+        for picture in pictures.iter() {
+            if let SValue::Image(image) = picture {
+                image_hash(&mut hash, &image);
             }
         }
         println!("THUMBS {}x{} streams {streams}  mean {:7.2} ms  best {:7.2} ms  hash {hash:016x}", frame.0, frame.1, t.mean, t.best);

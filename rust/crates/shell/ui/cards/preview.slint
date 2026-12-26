@@ -1,6 +1,6 @@
-// The video stage: the letterboxed picture and the toolbar under it, no card chrome.
+// The video stage: the letterboxed picture and the preview bar under it, no card chrome.
 
-import { Theme, Icons, Icon, IconButton, ToggleTile, Arrival, FineAxis, KeyPointer } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, IconButton, ToggleTile, Arrival, FineAxis, KeyPointer, StartStage, StartArt, ButtonSlot, EditRoom } from "@ui-kit/ui-kit.slint";
 import { PreviewMarks, PreviewPick, PreviewMessage, LensOutline, SkeletonLine } from "../../shell/preview.slint";
 
 // A shape a plugin draws on the preview (add_preview_layer), in px of the picture's rect
@@ -22,6 +22,10 @@ export component PreviewCard inherits Rectangle {
     // What the stage says without a frame, and whether it's the camera-off note with its icon
     in property <string> stage-text;
     in property <bool> camera-off;
+    // What the stage draws until there's a picture (StartStage): which look, how far a start has come (0 none, 1 to 3, -1 failed) and what it waits for
+    in property <int> start-step;
+    in property <string> start-text;
+    property <bool> art: StartArt.look != "" && showing && !camera-off;
     in property <bool> showing: true;
     in property <string> toggle-text;
     in property <bool> camera-on: true;
@@ -66,8 +70,7 @@ export component PreviewCard inherits Rectangle {
     in property <bool> lenses-on;
     in property <bool> skeleton-shown;
     in property <bool> skeleton-on;
-    in property <bool> smooth-on;
-    /// One frame in how many is painted here while the stream is too much for the computer, 0 for the usual (window.rs).
+    /// One frame in how many is shown while the computer is behind, 0 for every one (window.rs).
     in property <int> sparse;
     in property <bool> reset-shown;
     // Clicks and drags on the picture (FrameLabel): what the mouse would do here, and the square where it last focused
@@ -85,7 +88,6 @@ export component PreviewCard inherits Rectangle {
     callback popout-closed;
     callback lenses-clicked;
     callback skeleton-clicked;
-    callback smooth-clicked;
     callback reset-clicked;
 
     visible: visible-card;
@@ -106,7 +108,7 @@ export component PreviewCard inherits Rectangle {
             if has-frame: Rectangle {
                 width: parent.width;
                 height: parent.height;
-                opacity: arrival.solid;
+                opacity: art ? 1 : arrival.solid;
                 arrival := Arrival { }
                 Image {
                     width: parent.width;
@@ -160,7 +162,7 @@ export component PreviewCard inherits Rectangle {
                 held-out: Theme.warn;
                 font: Theme.font;
             }
-            if !has-frame: VerticalLayout {
+            if !has-frame && !art: VerticalLayout {
                 alignment: center;
                 spacing: Theme.u(6);
                 if camera-off: HorizontalLayout {
@@ -174,6 +176,17 @@ export component PreviewCard inherits Rectangle {
                     font-size: camera-off ? Theme.u(7.5) : Theme.u(6.5);
                     color: camera-off ? Theme.ink2 : Theme.faint;
                 }
+            }
+            if art: StartStage {
+                width: parent.width;
+                height: parent.height;
+                ground: Theme.stage;
+                look: StartArt.look;
+                step: start-step;
+                text: start-text;
+                says: stage-text;
+                live: has-frame;
+                last: frame;
             }
             // What a click or a drag on the picture does (the focus point, the pan), from the keyboard
             if has-frame && stage-cursor != "": KeyPointer {
@@ -257,96 +270,123 @@ export component PreviewCard inherits Rectangle {
             }
         }
         Rectangle {
+            // The picture above changes all the time, this hardly ever does
+            cache-rendering-hint: true;
             background: Theme.card;
-            // Every control is an icon with its word in the tooltip (Smooth is the one that also shows its word). Actions are plain icon buttons, the ones that stay on are tiles with the outline
+            EditRoom { bar: "bar:preview"; }
+            // Every control is an icon with its word in the tooltip. Actions are plain icon buttons, the ones that stay on are tiles with the outline
             HorizontalLayout {
                 padding-left: Theme.pad;
                 padding-right: Theme.pad;
                 padding-top: Theme.u(4);
                 padding-bottom: Theme.u(4);
-                spacing: Theme.gap;
-                IconButton {
-                    raised: true;
-                    icon: showing ? Icons.eye-off : Icons.eye;
-                    label: toggle-text;
-                    tip: showing ? @tr("Hide preview") : @tr("Show preview");
-                    tip-detail: showing ? @tr("Stop drawing the preview without changing the camera output.") : @tr("Draw the picture here again. Other apps get it either way.");
+                ButtonSlot {
+                    part: "preview.show";
+                    name: @tr("Hide preview");
                     shortcut: "show_hide";
-                    enabled: !popout;
-                    clicked => { root.toggle(); }
+                    speaks: !showing;
+                    returns: @tr("Still shows while the preview is hidden.");
+                    after: Theme.gap;
+                    IconButton {
+                        raised: true;
+                        icon: showing ? Icons.monitor : Icons.monitor-off;
+                        label: toggle-text;
+                        tip: showing ? @tr("Hide preview") : @tr("Show preview");
+                        tip-detail: showing ? @tr("Stop drawing the preview without changing the camera output.") : @tr("Draw the picture here again. Other apps get it either way.");
+                        shortcut: "show_hide";
+                        enabled: !popout;
+                        clicked => { root.toggle(); }
+                    }
                 }
-                ToggleTile {
-                    width: Theme.row;
-                    height: Theme.row;
-                    horizontal-stretch: 0;
-                    icon: camera-on ? Icons.camera : Icons.camera-off;
+                ButtonSlot {
+                    part: "preview.camera";
                     name: @tr("Device camera");
-                    hue: Theme.plugin-hue("preview");
-                    checked: camera-on;
-                    enabled: camera-enabled;
-                    tip: camera-on ? @tr("Camera on") : @tr("Camera off");
-                    tip-detail: camera-tip;
                     shortcut: "streaming.camera";
-                    toggled(on) => { root.camera-clicked(); }
+                    speaks: !camera-on;
+                    returns: @tr("Still shows while the camera is off.");
+                    ToggleTile {
+                        width: Theme.row;
+                        height: Theme.row;
+                        horizontal-stretch: 0;
+                        icon: camera-on ? Icons.camera : Icons.camera-off;
+                        name: @tr("Device camera");
+                        hue: Theme.plugin-hue("preview");
+                        checked: camera-on;
+                        enabled: camera-enabled;
+                        tip: camera-on ? @tr("Camera on") : @tr("Camera off");
+                        tip-detail: camera-tip;
+                        shortcut: "streaming.camera";
+                        toggled(on) => { root.camera-clicked(); }
+                    }
                 }
                 Rectangle { horizontal-stretch: 1; }
-                if skeleton-shown: ToggleTile {
-                    width: Theme.row;
-                    height: Theme.row;
-                    horizontal-stretch: 0;
-                    icon: Icons.skeleton;
+                if skeleton-shown: ButtonSlot {
+                    part: "preview.skeleton";
                     name: @tr("Skeleton");
-                    hue: Theme.plugin-hue("preview");
-                    checked: skeleton-on;
-                    tip: @tr("Skeleton");
-                    tip-detail: @tr("Draw the skeleton MediaPipe finds on the preview only.");
                     shortcut: "skeleton";
-                    toggled(on) => { root.skeleton-clicked(); }
+                    before: Theme.gap;
+                    ToggleTile {
+                        width: Theme.row;
+                        height: Theme.row;
+                        horizontal-stretch: 0;
+                        icon: Icons.skeleton;
+                        name: @tr("Skeleton");
+                        hue: Theme.plugin-hue("preview");
+                        checked: skeleton-on;
+                        tip: @tr("Skeleton");
+                        tip-detail: @tr("Draw the skeleton MediaPipe finds on the preview only.");
+                        shortcut: "skeleton";
+                        toggled(on) => { root.skeleton-clicked(); }
+                    }
                 }
-                ToggleTile {
-                    width: Theme.row;
-                    height: Theme.row;
-                    horizontal-stretch: 0;
-                    icon: Icons.v-lenses;
+                ButtonSlot {
+                    part: "preview.lenses";
                     name: @tr("Lens outlines");
-                    hue: Theme.plugin-hue("preview");
-                    checked: lenses-on;
-                    enabled: lenses-enabled;
-                    tip: @tr("Lens outlines");
-                    tip-detail: @tr("Always outline what the phone's longer lenses see, on the preview only.");
                     shortcut: "lens_outlines";
-                    toggled(on) => { root.lenses-clicked(); }
+                    before: Theme.gap;
+                    ToggleTile {
+                        width: Theme.row;
+                        height: Theme.row;
+                        horizontal-stretch: 0;
+                        icon: Icons.v-lenses;
+                        name: @tr("Lens outlines");
+                        hue: Theme.plugin-hue("preview");
+                        checked: lenses-on;
+                        enabled: lenses-enabled;
+                        tip: @tr("Lens outlines");
+                        tip-detail: @tr("Always outline what the phone's longer lenses see, on the preview only.");
+                        shortcut: "lens_outlines";
+                        toggled(on) => { root.lenses-clicked(); }
+                    }
                 }
-                // The one tile that says its word: people look for it by name, so its label is always shown and never cut
-                ToggleTile {
-                    height: Theme.row;
-                    natural: true;
-                    icon: Icons.film;
-                    text: @tr("Smooth");
-                    hue: Theme.plugin-hue("preview");
-                    checked: smooth-on;
-                    enabled: !popout;
-                    tip: @tr("Smooth");
-                    tip-detail: @tr("Show every frame in the preview at the cost of a bit more CPU.");
-                    toggled(on) => { root.smooth-clicked(); }
-                }
-                IconButton {
-                    raised: true;
-                    icon: Icons.pop-out;
-                    label: @tr("Pop out");
-                    tip: @tr("Pop out");
-                    tip-detail: @tr("Open the preview in a separate window.");
+                ButtonSlot {
+                    part: "preview.pop_out";
+                    name: @tr("Pop out");
                     shortcut: "pop_out";
-                    clicked => { root.pop-out(); }
+                    before: Theme.gap;
+                    IconButton {
+                        raised: true;
+                        icon: Icons.pop-out;
+                        label: @tr("Pop out");
+                        tip: @tr("Pop out");
+                        tip-detail: @tr("Open the preview in a separate window.");
+                        shortcut: "pop_out";
+                        clicked => { root.pop-out(); }
+                    }
                 }
-                IconButton {
-                    raised: true;
-                    icon: Icons.reset;
-                    label: @tr("Reset");
-                    tip: @tr("Reset");
-                    tip-detail: @tr("Switches the lens outlines and skeleton off and stops smoothing.");
-                    enabled: reset-shown;
-                    clicked => { root.reset-clicked(); }
+                ButtonSlot {
+                    part: "preview.reset";
+                    name: @tr("Reset");
+                    before: Theme.gap;
+                    IconButton {
+                        raised: true;
+                        icon: Icons.reset;
+                        label: @tr("Reset");
+                        tip: @tr("Reset");
+                        tip-detail: @tr("Switches the lens outlines and skeleton off.");
+                        enabled: reset-shown;
+                        clicked => { root.reset-clicked(); }
+                    }
                 }
             }
         }

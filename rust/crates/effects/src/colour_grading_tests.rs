@@ -279,6 +279,17 @@ fn a_preset_brings_its_lut_back_from_the_file() {
 }
 
 #[test]
+fn the_saved_grade_is_on_the_card_from_the_start() {
+    let mut rig = Rig { plugin: ColourGradingPlugin::new(), host: FakeHost::new() };
+    rig.plugin.setup(&mut rig.host);
+    rig.plugin.set_config(&json!({"vibrance": 25.0})).unwrap();
+    rig.plugin.on_plugins_ready(&mut rig.host);
+    rig.event(Event::PhonesChanged { count: 1 });
+    let i = SLIDERS.iter().position(|d| d.key == "vibrance").unwrap();
+    assert_eq!(rig.shown("slider-text")[i], json!("+25"));
+}
+
+#[test]
 fn switching_phones_publishes_the_lut_once_and_reads_the_file_once() {
     let mut r = Rig::new();
     let dir = scratch_dir("lut-switch");
@@ -341,6 +352,21 @@ fn export_writes_the_grade_at_the_size_picked() {
         assert!(worst < 1e-5, "{worst}");
         assert_eq!(r.shown("export-note"), json!("Saved My look.cube."));
     }
+}
+
+#[test]
+fn export_writes_the_grade_of_the_camera_it_was_asked_for() {
+    let mut r = Rig::new();
+    let other = r.plugin.get_config();
+    r.slider("saturation", 1.4);
+    let mut want = lattice(33);
+    r.plugin.grade().apply(&mut want);
+    let dir = scratch_dir("export-other");
+    r.ui("export-clicked", vec![]);
+    r.plugin.set_config(&other).unwrap(); // the panels go to another camera
+    r.answer(true, json!({"path": dir.join("My look.cube").display().to_string(), "filter": "33-point LUT (*.cube)"}));
+    let back = read_cube(&dir.join("My look.cube")).unwrap().cube.unwrap();
+    assert!(back.iter().zip(&want).all(|(a, b)| (a - b).abs() < 1e-5));
 }
 
 #[test]
@@ -643,4 +669,33 @@ fn a_lut_read_that_lands_after_the_effect_went_off_again_is_dropped() {
     r.plugin.set_on(&mut r.host, true);
     r.settle();
     assert!(r.plugin.grade().lut.is_some());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_saved_lut_on_a_drive_that_doesnt_answer_holds_nothing_up() {
+    let mut r = Rig::new();
+    let dir = scratch_dir("colour_away_lut");
+    let (path, real) = (dir.join("away.cube"), dir.join("real.cube"));
+    write_lut(&real, invert(5), 5);
+    // Reading a pipe waits until somebody writes to it
+    assert!(std::process::Command::new("mkfifo").arg(&path).status().unwrap().success());
+    let (from, to) = (real.clone(), path.clone());
+    let drive = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(4));
+        std::fs::write(to, std::fs::read(from).unwrap()).unwrap();
+    });
+    // The camera before this one has a grade
+    r.plugin.apply_preset(&mut r.host, &json!({"on": true, "contrast": 1.5})).unwrap();
+    r.settle();
+    assert_eq!(r.published(), Some(true));
+    let began = std::time::Instant::now();
+    r.plugin.apply_preset(&mut r.host, &json!({"on": true, "lut": path.to_string_lossy()})).unwrap();
+    assert!(began.elapsed() < Duration::from_secs(3), "waited {:?}", began.elapsed());
+    assert!(r.plugin.grade().lut.is_none() && r.plugin.lut_problem.is_empty(), "nothing is known yet");
+    assert!(r.host.colour_stages.last().unwrap().1.is_none(), "not the last camera's grade");
+    drive.join().unwrap();
+    r.settle();
+    assert!(r.plugin.grade().lut.is_some());
+    assert_eq!(r.published(), Some(true));
 }

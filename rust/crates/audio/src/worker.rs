@@ -508,7 +508,7 @@ fn hand_to(s: &Shared, device: &dyn MicDevice, filler: &Arc<Mutex<Filler>>, make
         let on = tend(&s.controls, filler, make);
         let wakes = s.wakes.lock().unwrap_or_else(|e| e.into_inner());
         if !s.stopped() && s.controls.noise_reduction() == on {
-            drop(s.signal.wait_timeout(wakes, Duration::from_secs(1)));
+            drop(s.signal.wait_timeout(wakes, Duration::from_secs(1).min(s.retry)));
         }
     }
     let gone = !device.alive();

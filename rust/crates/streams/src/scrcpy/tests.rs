@@ -78,16 +78,22 @@ fn video_the_decoder_shouldnt_see_ends_the_open() {
     // A Baseline sequence parameter set for 4096x2320, in a stream that says it's 1280x720
     let big = [&[0, 0, 0, 1, 0x67, 0x42, 0, 0x1f, 0xf4, 0, 0x80, 0, 0x91, 0xc8], &CONFIG[13..]].concat();
     let start = || packet(1 << 62, CONFIG);
-    for (sent, why) in [
+    let cases = [
         (packet(1 << 62, &big), "4096x2320"),
         ([start(), packet(1 << 61, &[&big, KEY].concat())].concat(), "4096x2320"),
         (packet(1 << 62, &CONFIG[..8]), "sequence parameter set"),
         ([start(), packet(1 << 61, &[0, 0, 0, 8, 0x65])].concat(), "Annex B"),
         ([start(), packet(1 << 61, &[0, 0, 0, 1, 0xe5, 0x88])].concat(), "NAL header"),
-    ] {
-        let error = open_on(sent).unwrap_err();
-        assert!(error.contains(why), "{error}, not {why}");
-    }
+    ];
+    // Each waits a second for what the server has to say about it, so they go side by side
+    std::thread::scope(|scope| {
+        for (sent, why) in cases {
+            scope.spawn(move || {
+                let error = open_on(sent).unwrap_err();
+                assert!(error.contains(why), "{error}, not {why}");
+            });
+        }
+    });
 }
 
 #[test]
@@ -487,6 +493,26 @@ fn a_phone_is_picked_by_the_list_the_card_shows() {
     let pick = UiEvent { ui: "card".into(), callback: "device-picked".into(), args: vec![json!(1)] };
     plugin.on_ui(&mut telescope_core::testing::FakeHost::new(), &pick);
     assert_eq!((shown, plugin.shared.state().device.clone()), (2, Some("two".into())));
+}
+
+#[cfg(unix)]
+#[test]
+fn the_source_goes_by_the_picked_phone_whatever_else_is_plugged_in() {
+    let (adb, folder) = fake_adb!("scrcpy-named", "'devices -l') echo;;");
+    let mut plugin = ScrcpyPlugin::new(adb, folder.clone());
+    let mut host = telescope_core::testing::FakeHost::new();
+    let device = |serial: &str, model: &str| Device { serial: serial.into(), state: "device".into(), model: model.into(), ..Device::default() };
+    let name = |plugin: &ScrcpyPlugin| ScrcpySource(plugin.shared.clone()).name();
+    plugin.shared.state().set_devices(vec![device("one", "Slab 4"), device("two", "Tablo 9")]);
+    plugin.card();
+    assert_eq!(name(&plugin), "Android through scrcpy", "nobody picked one yet");
+    plugin.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: "device-picked".into(), args: vec![json!(1)] });
+    assert_eq!(name(&plugin), "Tablo 9 through scrcpy");
+    assert_eq!(host.calls.iter().filter(|c| c.starts_with("add_stream_source")).count(), 1, "{:?}", host.calls);
+    plugin.shared.state().set_devices(vec![device("one", "Slab 4")]);
+    let mut again = ScrcpyPlugin::new(adb, folder);
+    again.set_config(&plugin.get_config()).unwrap();
+    assert_eq!((name(&plugin), name(&again)), ("Tablo 9 through scrcpy".into(), "Tablo 9 through scrcpy".into()));
 }
 
 /// What the sound only server sends after the dummy byte: the device name, the codec, then blocks of stereo.

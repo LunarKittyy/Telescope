@@ -1,0 +1,13 @@
+[package]
+name = "telescope-person-net"
+description = "The person model that finds you in the picture, with its weights: a picture in, a mask out"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[features]
+# Lets a test of another crate run functions with an AVX2 build on their plain loops (see cpu::scalar_switch)
+scalar-switch = []
+
+[lints]
+workspace = true

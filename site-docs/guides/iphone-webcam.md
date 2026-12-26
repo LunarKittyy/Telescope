@@ -121,6 +121,10 @@ Light
 Flip camera
 : Switches between the front and back camera.
 
+{% <upcoming version="5.5.0"> %}
+**Zoom.** A slider under the picture, if the browser lets the page zoom that camera.
+{% </upcoming> %}
+
 ### What you don't get {#limits}
 
 You can't change the lens, exposure, focus or zoom from the computer. Resolution (480p to 1080p) and frame rate (15 to 30) are on the **Browser camera** card. The phone's mic works with the **Microphone** card.

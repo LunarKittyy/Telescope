@@ -158,7 +158,7 @@ class PreviewActivity : LookActivity() {
     private var lastBufferSize: Size? = null
 
     // Standalone (service not streaming) camera state
-    private var cameras = listOf<CameraInfo>()
+    private var cameras = listOf<CameraEntry>()
     private var currentCameraId: String? = null
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
@@ -517,7 +517,7 @@ class PreviewActivity : LookActivity() {
 
     private fun startStandalone(surface: Surface) {
         val manager = getSystemService(CAMERA_SERVICE) as CameraManager
-        cameras = CameraCatalog.enumerate(manager)
+        cameras = CameraWarmup.cameras(manager)
         if (cameras.isEmpty()) {
             Toast.makeText(this, getString(R.string.preview_no_cameras), Toast.LENGTH_SHORT).show()
             return
@@ -525,8 +525,8 @@ class PreviewActivity : LookActivity() {
 
         standalone = this
 
-        buildLensPills(cameras.map { LensTile(it.id, LensLabel.tile(strings(), it.facing, it.focalMm, it.hasOis, it.kind),
-            LensLabel.local(strings(), it.facing, it.focalMm, it.hasOis, it.kind)) }) { id -> switchStandaloneCamera(id, surface) }
+        buildLensPills(cameras.map { LensTile(it.id, LensLabel.tile(strings(), it.facing, it.focalMm, it.hasOis, it.lensKind),
+            LensLabel.local(strings(), it.facing, it.focalMm, it.hasOis, it.lensKind)) }) { id -> switchStandaloneCamera(id, surface) }
         // A stream just stopped can still be closing its camera: open once it has
         val first = Runnable { if (!tornDown && currentCameraId == null) switchStandaloneCamera(cameras.first().id, surface) }
         LiveCameras.stream.whenSettled { handler.post(first) }
@@ -541,7 +541,7 @@ class PreviewActivity : LookActivity() {
         openStandaloneCamera(cam, surface)
     }
 
-    private fun openStandaloneCamera(cam: CameraInfo, surface: Surface) {
+    private fun openStandaloneCamera(cam: CameraEntry, surface: Surface) {
         val size = cam.supportedSizes.firstOrNull { it.width <= 1920 } ?: cam.supportedSizes.firstOrNull()
             ?: run { finish(); return }
         textureView.surfaceTexture?.setDefaultBufferSize(size.width, size.height)

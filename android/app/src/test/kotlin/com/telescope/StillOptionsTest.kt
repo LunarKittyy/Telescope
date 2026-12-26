@@ -281,6 +281,9 @@ class StillOptionsTest {
         val parsed = StillOptions.parse(params, full, base, videoShutterNs = 10_000_000_000L)
         val req = (parsed as StillOptions.Parsed.Ok).request
         assertEquals(10_000L, req.longestExposureMs)
+        // The request names no exposure, so the desktop hears it from here, twice over for a second go
+        assertEquals(20_000L, StillTiming.exposureBudgetMs(req))
+        assertEquals(40_000L, StillTiming.exposureBudgetMs(req.copy(nrHq = true)))
         assertFalse(StillTiming.stalled(StillTiming.STALL_MS + 10_000L, 0L, req))
         assertEquals(StillTiming.SETUP_MS + 20_000L + 2 * StillTiming.SHOT_MS, StillTiming.limitMs(req))
         // The video keeps its frames: they're its own exposure

@@ -11,6 +11,8 @@ use std::ops::ControlFlow;
 
 /// Tab never needs more presses than this to come round.
 const MOST_STOPS: usize = 1500;
+/// How often a window is gone round again because a control in it was switched on or off meanwhile.
+const MOST_ROUNDS: usize = 5;
 
 /// What walking through a window found.
 #[derive(Default, Debug)]
@@ -129,7 +131,7 @@ fn names(all: &[ItemRc]) -> Vec<String> {
         }
         if label.is_empty() {
             wrong("no name");
-        } else if only_a_value(&label) {
+        } else if only_a_value(&label) && role != AccessibleRole::ListItem {
             wrong("the name is only a value");
         } else if label.starts_with(':') {
             wrong("its group has no name");
@@ -178,8 +180,121 @@ pub fn focused(ui: &ComponentInstance) -> Option<ItemRc> {
     Some(row.unwrap_or(item))
 }
 
+/// place_of in the window itself, also for what is in a popup that covers a part of it.
+fn on_screen(item: &ItemRc) -> (f32, f32, f32, f32) {
+    let at = item.map_to_native_window(item.geometry().origin);
+    (at.x, at.y, item.geometry().size.width, item.geometry().size.height)
+}
+
+/// The middle of an item, when it can be seen there: inside the window and everything around it that scrolls or clips.
+fn seen(ui: &ComponentInstance, item: &ItemRc) -> Option<(f32, f32)> {
+    use i_slint_core::items::{Clip, Flickable};
+    let (x, y, w, h) = on_screen(item);
+    let middle = (x + w / 2.0, y + h / 2.0);
+    let inside = |(x, y, w, h): (f32, f32, f32, f32)| (x..x + w).contains(&middle.0) && (y..y + h).contains(&middle.1);
+    let window = ui.window().size().to_logical(ui.window().scale_factor());
+    let clips = |i: &ItemRc| i.downcast::<Flickable>().is_some() || i.downcast::<Clip>().is_some_and(|c| c.as_pin_ref().clip());
+    (inside((0.0, 0.0, window.width, window.height)) && parents(item).filter(clips).all(|p| inside(on_screen(&p)))).then_some(middle)
+}
+
+/// The first thing in the window, or the popup open over it, with this in its name, in sight or not. A search result goes before the page hidden behind it.
+fn named(ui: &ComponentInstance, text: &str) -> Option<ItemRc> {
+    let mut found = Vec::new();
+    top(ui).visit_descendants(|item| {
+        if item.is_accessible() && says(item, Says::Label).contains(text) && item.geometry().size.height >= 1.0 {
+            found.push(item.clone());
+        }
+        ControlFlow::<()>::Continue(())
+    });
+    found.iter().find(|i| by_arrows(i)).or(found.first()).cloned()
+}
+
+/// Whether there is something with this in its name, in sight or not.
+pub fn has(ui: &ComponentInstance, text: &str) -> bool {
+    named(ui, text).is_some()
+}
+
+/// Turns the wheel over the list something is in (or the middle of the window) until it is in sight; false when it never is.
+pub fn wheel_to(ui: &ComponentInstance, text: &str) -> bool {
+    let Some(item) = named(ui, text) else { return false };
+    let list = parents(&item).filter(|p| p.downcast::<i_slint_core::items::Flickable>().is_some()).find_map(|p| seen(ui, &p));
+    let size = ui.window().size().to_logical(ui.window().scale_factor());
+    // Over what is looked for: the columns of a page scroll on their own
+    let (left, _, width, _) = on_screen(&item);
+    let (x, y) = ((left + width / 2.0).clamp(0.0, size.width), list.map_or(size.height / 2.0, |(_, y)| y));
+    let in_sight = || named(ui, text).is_some_and(|i| seen(ui, &i).is_some());
+    (0..MOST_STOPS).any(|_| in_sight() || {
+        wheel(ui, (x, y), -120.0);
+        false
+    })
+}
+
+/// One turn of the wheel and a pause, after which a list at its end lets the page around it go on.
+fn wheel(ui: &ComponentInstance, (x, y): (f32, f32), delta_y: f32) {
+    ui.window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: slint::LogicalPosition::new(x, y), delta_x: 0.0, delta_y });
+    crate::offscreen::skip(std::time::Duration::from_millis(700));
+}
+
+/// What is wrong with getting to a list's last entry (the one whose name has `end` in it), with the wheel and then from the keyboard: the
+/// arrow keys in a menu or a dropdown, Tab on a page.
+pub fn reach(ui: &ComponentInstance, end: &str) -> Vec<String> {
+    use slint::platform::Key;
+    if named(ui, end).is_none() {
+        return vec![format!("{end} isn't in the list")];
+    }
+    let mut wrong = Vec::new();
+    if !wheel_to(ui, end) {
+        wrong.push(format!("the wheel never gets to {end}"));
+    }
+    // Back at the top, so the keys have to bring it into sight themselves
+    if let Some(at) = named(ui, end).and_then(|i| seen(ui, &i)) {
+        (0..3).for_each(|_| wheel(ui, at, 1e5));
+    }
+    let inner = WindowInner::from_pub(ui.window());
+    let arrows = !inner.active_popups().is_empty() || named(ui, end).is_some_and(|i| by_arrows(&i));
+    let (key, keys) = if arrows { (Key::DownArrow, "arrow keys") } else { (Key::Tab, "Tab stops") };
+    // A row's buttons are in it, or are called after it
+    let there = |at: &ItemRc| std::iter::once(at.clone()).chain(parents(at)).any(|i| says(&i, Says::Label).contains(end));
+    let at = (0..MOST_STOPS).find_map(|_| {
+        press(ui, key);
+        // Picked from a search box, the focus stays in the box
+        focused(ui).filter(there).or_else(|| named(ui, end).filter(|i| says(i, Says::ItemSelected) == "true"))
+    });
+    crate::offscreen::skip(std::time::Duration::from_millis(400));
+    match at {
+        None => wrong.push(format!("the {keys} never get to {end}")),
+        Some(i) if seen(ui, &i).is_none() => wrong.push(format!("the {keys} get to {end} without scrolling to it")),
+        Some(_) => {}
+    }
+    // The walk after this one starts from the top again
+    let at = inner.focus_item.borrow().upgrade();
+    if let (false, Some(at)) = (arrows, at) {
+        inner.set_focus_item(&at, false, i_slint_core::input::FocusReason::Programmatic);
+    }
+    wrong
+}
+
 /// Goes round the window, or the popup open over it, with Tab, and says what is wrong for eyes shut and for no mouse.
 pub fn walk(ui: &ComponentInstance) -> Walk {
+    let inner = WindowInner::from_pub(ui.window());
+    for _ in 0..MOST_ROUNDS {
+        let (found, moved_on) = round(ui);
+        // A dialog or a menu has the focus from opening, which can't be done over
+        if !moved_on || !inner.active_popups().is_empty() {
+            return found;
+        }
+        // The next round starts from the top again
+        let at = inner.focus_item.borrow().upgrade();
+        if let Some(at) = at {
+            inner.set_focus_item(&at, false, i_slint_core::input::FocusReason::Programmatic);
+        }
+    }
+    round(ui).0
+}
+
+/// One round of walk, and whether a control was switched on or off during it: a check in the background that ends after Tab went past a
+/// control says nothing about getting there.
+fn round(ui: &ComponentInstance) -> (Walk, bool) {
     let top = top(ui);
     let in_there = |item: &ItemRc| parents(item).last().unwrap_or_else(|| item.clone()) == top;
     let mut all = heard(&top);
@@ -188,6 +303,7 @@ pub fn walk(ui: &ComponentInstance) -> Walk {
     if let Some(dialog) = &dialog {
         all.retain(|i| i == dialog || parents(i).any(|p| p == *dialog));
     }
+    let were_off: Vec<bool> = all.iter().map(off).collect();
     let mut found = Walk { troubles: names(&all), stops: Vec::new() };
     let mut stops: Vec<ItemRc> = Vec::new();
     // A menu has the focus as it opens, and Tab leaves it
@@ -222,5 +338,6 @@ pub fn walk(ui: &ComponentInstance) -> Walk {
     }
     found.troubles.sort();
     found.troubles.dedup();
-    found
+    let moved_on = all.iter().map(off).ne(were_off);
+    (found, moved_on)
 }

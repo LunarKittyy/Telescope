@@ -62,8 +62,8 @@ data class CameraEntry(
     val cropZoomMax: Float = 1f,      // SCALER_CROP_REGION's max zoom; 1 = the crop can't be set on this camera
     val freeformCrop: Boolean = false, // the crop can sit off-centre
     val lensZooms: List<Float> = emptyList(), // a multi-lens camera's zoom ratios where another lens takes over
-    // Constrained high-speed (slow-motion) modes, for diagnostics only: "1920x1080, 1280x720 at 30-120 120-120"
-    val highSpeed: List<String> = emptyList(),
+    val highSpeed: List<HighSpeedMode> = emptyList(),  // constrained high speed (slow motion) modes, as the lens lists them
+    val overdrive: List<OverdriveSize> = emptyList(),  // what Overdrive adds with them; empty = nothing past the usual rates
     val facing: String = "",  // LensLabel.BACK, FRONT or EXTERNAL
     val focalMm: Int = 0,      // 35 mm equivalent; 0 = not known
     val lensKind: String = "", // LensLabel.PHYSICAL for one lens of a multi-lens camera, AUTO for the camera itself
@@ -266,6 +266,7 @@ class CameraStreamService : Service() {
         const val EXTRA_HEIGHT     = "height"
         const val EXTRA_OIS        = "ois"
         const val EXTRA_FPS        = "fps"
+        const val EXTRA_OVERDRIVE  = "overdrive"
         const val EXTRA_LOCAL_ONLY = "local_only"
         const val EXTRA_REMOTE     = "remote"
         // Start with the camera off: the stream is just the mic until the computer turns the camera on.
@@ -381,7 +382,10 @@ class CameraStreamService : Service() {
                 appendLine()
                 DiagnosticsExtras.sizesLine(c.supportedSizes.map { it.width to it.height }, c.videoSizes.map { it.width to it.height })
                     ?.let { appendLine("      $it") }
-                if (c.highSpeed.isNotEmpty()) appendLine("      high-speed only: ${c.highSpeed.joinToString("; ")}")
+                // Sizes that share their rates go together, so the report stays a line per camera plus this one
+                if (c.highSpeed.isNotEmpty()) appendLine("      high-speed only: " + c.highSpeed.groupBy { it.ranges }.entries.joinToString("; ") { (ranges, modes) ->
+                    "${modes.joinToString { "${it.width}x${it.height}" }} at ${ranges.joinToString(" ") { "${it.first}-${it.second}" }}"
+                })
             }
             if (encoders != null) appendLine(DiagnosticsExtras.encoderLine(encoders))
         }
@@ -485,19 +489,20 @@ class CameraStreamService : Service() {
                     ?: listOf(android.util.Size(1920, 1080), android.util.Size(1280, 720))
                 val videoSizes = runCatching { streamMap?.getOutputSizes(android.media.MediaCodec::class.java) }.getOrNull()
                     ?.sortedByDescending { it.width * it.height }.orEmpty()
-                // Sizes that share their rates go on one entry, so the report stays a line per camera plus this one
                 // Its own try: a camera that trips over this is still listed, just without it
                 val highSpeed = if (streamMap != null && caps?.contains(
                         CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_CONSTRAINED_HIGH_SPEED_VIDEO) == true)
                     runCatching {
                         streamMap.highSpeedVideoSizes
                             .sortedByDescending { it.width * it.height }
-                            .groupBy { size ->
-                                streamMap.getHighSpeedVideoFpsRangesFor(size).joinToString(" ") { "${it.lower}-${it.upper}" }
-                            }
-                            .map { (rates, sizes) -> "${sizes.joinToString { "${it.width}x${it.height}" }} at $rates" }
+                            .map { size -> HighSpeedMode(size.width, size.height, streamMap.getHighSpeedVideoFpsRangesFor(size).map { it.lower to it.upper }) }
                     }.getOrDefault(emptyList())
                 else emptyList()
+                // Not for one lens of a multi-lens camera: its session is the whole camera's, whose modes these aren't
+                val overdrive = if (logicalParent != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.P || !H264Encoder.isAvailable()) emptyList()
+                    else Overdrive.offered(highSpeed, aeFpsRanges.maxOfOrNull { it.upper } ?: 0) { w, h, fps ->
+                        H264Encoder.supportsSize(w, h) && H264Encoder.supportsRate(w, h, fps)
+                    }
 
                 val hwLevel = when (chars.get(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)) {
                     CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY   -> "LEGACY"
@@ -517,7 +522,7 @@ class CameraStreamService : Service() {
                             aeFpsRanges, afModes, nrModes, edgeModes, supportedSizes, videoSizes,
                             maxAfRegions, maxAeRegions, activeArray,
                             zoomRatioMax.coerceAtLeast(1f), cropZoomMax.coerceAtLeast(1f), freeformCrop, lensZooms,
-                            highSpeed = highSpeed, facing = facing, focalMm = focalEq, lensKind = kind,
+                            highSpeed = highSpeed, overdrive = overdrive, facing = facing, focalMm = focalEq, lensKind = kind,
                             sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0,
                             capabilities = caps?.sorted()?.map(::cameraCapabilityName).orEmpty(),
                             focusCalibration = when (chars.get(CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION)) {
@@ -652,8 +657,6 @@ class CameraStreamService : Service() {
     @Volatile private var phoneControls: PhoneControls? = null
     // The controller Preview's surface was attached to, until it is detached
     @Volatile private var previewOwner: CameraSessionController? = null
-    // Watches the gravity/accelerometer sensor while streaming for /v1/state and /v1/changes orientation.
-    private var orientationWatcher: OrientationWatcher? = null
     // Controls API for PreviewActivity and future phone UI; null when no stream is active.
     val controls: PhoneControls? get() = phoneControls
     // Takes a stream nobody else has for caller; false when another computer has it.
@@ -864,8 +867,7 @@ class CameraStreamService : Service() {
         phoneControls?.close()
         phoneControls = PhoneControls(ServiceControlTarget(),
             appliedBefore = StreamPrefs.applied(this), onApplied = { session, seq -> StreamPrefs.setApplied(this, session, seq) })
-        orientationWatcher?.stop()
-        orientationWatcher = OrientationWatcher(this) { deg -> phoneControls?.setOrientation(deg) }.also { it.start() }
+        sensors.watchDirection { deg -> phoneControls?.setOrientation(deg) }
         val startOff  = intent?.getBooleanExtra(EXTRA_CAMERA_OFF, false) ?: false
         covered = (intent?.getBooleanExtra(EXTRA_COVERED, false) ?: false) && WaitingService.covering
 
@@ -897,8 +899,7 @@ class CameraStreamService : Service() {
             startServer()
         } catch (e: Exception) {
             // A start failure is e.g. EADDRINUSE if a just-stopped instance's port hasn't been released yet.
-            orientationWatcher?.stop()
-            orientationWatcher = null
+            sensors.stopAll()
             phoneControls?.close()
             phoneControls = null
             setState(StreamState.Failed, failedOp, e)
@@ -950,7 +951,12 @@ class CameraStreamService : Service() {
             onControlError = { op, error -> recordControlError(op, error) },
             onH264         = { bytes, key, config -> server?.sendH264(bytes, key, config) },
             onCodecFailed  = { server?.closeH264Clients() },
+            overdriveDied      = StreamPrefs.overdriveTrial(this),
+            onOverdriveTrial   = { trying -> StreamPrefs.setOverdriveTrial(this, trying) },
+            onOverdriveChanged = { if (controller === ctrl) phoneControls?.lensChanged() },
+            h265Taken      = { server?.h265Taken() ?: false },
         )
+        if (intent?.getBooleanExtra(EXTRA_OVERDRIVE, false) == true) ctrl.presetOverdrive()
         controller = ctrl
         ctrl.handoffRunner = { step -> phoneControls.takeIf { controller === ctrl }?.settleExposure(step) ?: step() }
         controllerGate.begin(ctrl)
@@ -1093,6 +1099,10 @@ class CameraStreamService : Service() {
             mainHandler.post { showStreamNotification() }
         }
         if (codec == H264Stream.CODEC_H264 && !h264Available) return  // the reader sees no data and gives up
+        if (codec == H264Stream.CODEC_H264) {
+            ctrl.setViewerOnWifi(!usb)
+            server?.dynamicH264 = ctrl.dynamicOn
+        }
         // Failed once this stream: stay on MJPEG rather than reopen, fail and reopen as the reader reconnects.
         if (codec == H264Stream.CODEC_H264 && ctrl.snapshot().codecFailure != null) return
         if (ctrl.wantedCodec == codec) return
@@ -1175,6 +1185,7 @@ class CameraStreamService : Service() {
                 zoomRatioMax = e.zoomRatioMax, cropZoomMax = e.cropZoomMax, freeformCrop = e.freeformCrop, cropTags = true,
                 lensZooms = e.lensZooms,
                 maxFps = e.aeFpsRanges.maxOfOrNull { it.upper } ?: 0,
+                overdrive = e.overdrive.map { OverdriveMode(it.width, it.height, it.rates) },
                 capabilities = e.capabilities, focusCalibration = e.focusCalibration, hyperfocal = e.hyperfocal,
             )
         }
@@ -1188,7 +1199,15 @@ class CameraStreamService : Service() {
         var applied: Pair<String, Long>? = null
         val (snap, changes) = if (pc != null) pc.consistent { applied = pc.applied(); controller?.snapshot() to pc.changesSnapshot() }
             else controller?.snapshot() to null
-        val cams = staticCapabilities().map { it.copy(current = it.id == snap?.currentCamera?.id, stills = stillCaps[it.id]?.capability()) }
+        val cams = staticCapabilities().map {
+            val current = it.id == snap?.currentCamera?.id
+            // What can be set on the open lens right now, which Overdrive takes some away from
+            val now = if (current) snap?.currentCamera else null
+            it.copy(current = current, stills = stillCaps[it.id]?.capability(),
+                supportsManualSensor = now?.supportsManualSensor ?: it.supportsManualSensor,
+                supportsManualWB = now?.supportsManualWB ?: it.supportsManualWB,
+                supportsManualFocus = now?.supportsManualFocus ?: it.supportsManualFocus)
+        }
         val (battLevel, battCharging, battTempC) = getBatteryInfo()
         // The size the computer asked for, even while the heat streams a smaller one (heat_width), so it keeps its pick
         val liveSize = controller?.getAskedSize() ?: android.util.Size(streamWidth, streamHeight)
@@ -1230,13 +1249,20 @@ class CameraStreamService : Service() {
             torch = snap?.torch ?: false,
             jpeg_quality = snap?.jpegQuality ?: 85,
             phone_fps = snap?.phoneFps ?: 30,
+            overdrive = controller?.overdriveOn ?: false,
+            overdrive_active = controller?.overdriveActive ?: false,
+            overdrive_error_code = controller?.overdriveError,
             camera_fps = server?.frameRate?.fps() ?: 0.0,
-            codecs = if (h264Available) listOf(H264Stream.CODEC_MJPEG, H264Stream.CODEC_H264)
-                     else listOf(H264Stream.CODEC_MJPEG),
+            codecs = listOfNotNull(H264Stream.CODEC_MJPEG, H264Stream.CODEC_H264.takeIf { h264Available },
+                H264Stream.CODEC_H265.takeIf { h264Available && H265Choice.available }),
             codec = snap?.codec ?: H264Stream.CODEC_MJPEG,
             bitrate = snap?.bitrate ?: 0,
+            auto_bitrate = snap?.autoBitrate ?: 0,
             dynamic_fps = snap?.dynamicFps ?: 0,
             low_light = snap?.lowLight ?: false,
+            h265 = controller?.h265?.running ?: false,
+            h265_helps = H265Choice.available && controller?.h265?.helps == true,
+            h265_error = controller?.h265?.failure,
             h264_profile = snap?.h264Profile,
             intra_refresh = snap?.intraRefresh == true,
             wifi_band = wifi?.band, wifi_rssi = wifi?.rssi, wifi_mbps = wifi?.mbps,
@@ -1312,6 +1338,7 @@ class CameraStreamService : Service() {
                 focusPoint = snap?.focusPoint,
                 zoom = snap?.zoom ?: ZoomRequest(),
                 torch = snap?.torch ?: false,
+                overdrive = controller?.overdriveActive ?: false,
             )
         }
 
@@ -1347,16 +1374,20 @@ class CameraStreamService : Service() {
         }
         override fun setJpegQuality(quality: Int) { requireCtrl().setJpegQuality(quality) }
         override fun setFpsTarget(fps: Int) { requireCtrl().setFpsTarget(fps) }
+        override fun setOverdrive(on: Boolean, fps: Int?, size: Pair<Int, Int>?) { requireCtrl().setOverdrive(on, fps, size) }
         override fun setBitrate(bps: Int) {
             val ctrl = requireCtrl()
             ctrl.setBitrate(bps)
             server?.dynamicH264 = ctrl.dynamicOn
         }
+        override fun setPictureSteps(list: StepList?) = requireCtrl().setPictureSteps(list)
+
         override fun setCleanVideo(on: Boolean) {
             val ctrl = requireCtrl()
             ctrl.setCleanVideo(on)
             server?.dynamicH264 = ctrl.dynamicOn
         }
+        override fun takesH265(on: Boolean) { requireCtrl().takesH265(on) }
         override fun setNrMode(mode: Int) { requireCtrl().setNrMode(mode) }
         override fun setEdgeMode(mode: Int) { requireCtrl().setEdgeMode(mode) }
         override fun setBlackLevelLock(on: Boolean) { requireCtrl().setBlackLevelLock(on) }
@@ -1410,7 +1441,7 @@ class CameraStreamService : Service() {
             is StillOptions.Parsed.Ok -> parsed.request
         }
         val id = params["id"]?.takeIf(StillJobs::isId) ?: stillJobs.newId()
-        when (stillJobs.start(id, owner, request.shots.size, request.timerMs, StillTiming.backstopMs(request), request.roughBytes(caps))) {
+        when (stillJobs.start(id, owner, request.shots.size, request.timerMs, StillTiming.backstopMs(request), request.roughBytes(caps), StillTiming.exposureBudgetMs(request))) {
             StillJobs.Start.BUSY -> return refuse("busy", "The phone is already taking a photo")
             StillJobs.Start.FULL -> return refuse("full", "The phone has no room for the photo")
             StillJobs.Start.CANCELLED -> return refuse("interrupted", "The computer cancelled the photo")
@@ -1436,8 +1467,6 @@ class CameraStreamService : Service() {
         val leaseToRelease = takeOwnershipLease()
         stills?.stop()
         stills = null
-        orientationWatcher?.stop()
-        orientationWatcher = null
         phoneControls?.close()
         phoneControls = null
         server?.stop()

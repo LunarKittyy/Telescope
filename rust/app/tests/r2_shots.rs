@@ -207,7 +207,7 @@ fn connection_dialog_shots() {
 #[test]
 fn top_bar_shots() {
     let Some(dir) = out() else { return };
-    // The whole window, whose top is the top bar: the first 80 px are cut out afterwards
+    // The whole window, whose top is the header bar: the first 80 px are cut out afterwards
     let scenes = vec![telescope_shell::scenes::Scene::new("window-top", || telescope_shell::scenes::Setup::window(None, json!({}), 1300.0, 900.0))];
     let (n, failed) = telescope_shell::scenes::render(&scenes, &[1.0], &dir).expect("rendered");
     assert!(failed.is_empty(), "{failed:?} {n}");

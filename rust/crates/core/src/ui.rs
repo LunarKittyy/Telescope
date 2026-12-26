@@ -124,6 +124,19 @@ pub struct ShortcutEntry {
     pub action: String,
     /// Its keys and what it does: "Ctrl+Alt+M: Mute".
     pub text: String,
+    /// What it picks, for an action with a choice (a preset's or a layout's name), "" for one that picks nothing.
+    #[serde(default)]
+    pub value: String,
+}
+
+impl ShortcutEntry {
+    /// Whether it belongs on a control for `action`: several ids with spaces between, or one with what the control picks ("id=option").
+    pub fn is_for(&self, action: &str) -> bool {
+        match action.split_once('=') {
+            Some((id, option)) => id == self.action && option == self.value,
+            None => action.split(' ').any(|a| a == self.action),
+        }
+    }
 }
 
 /// A key event in one of Telescope's windows, as Slint gives it (KeyEvent): text is the key's text, special keys as

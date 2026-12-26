@@ -187,13 +187,13 @@ fn a_webhook_arrives_as_built_and_a_failure_says_what_went_wrong_without_the_add
     let refused = send_webhook(&webhook_request(&format!("http://127.0.0.1:{port}/api/webhook/SECRET"), "POST", "", true));
     assert_eq!(refused, if cfg!(windows) { "No connection could be made because the target machine actively refused it" } else { "Connection refused" });
 
-    // A hub that takes it and never answers is given WEBHOOK_TIMEOUT_S
+    // A hub that takes it and never answers is given that long
     assert_eq!(WEBHOOK_TIMEOUT, Duration::from_secs(5));
     let silent = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = silent.local_addr().unwrap().port();
     let started = Instant::now();
-    assert_eq!(send_webhook(&webhook_request(&format!("http://127.0.0.1:{port}/x"), "POST", "", true)), "TimeoutError");
-    assert!(started.elapsed().as_secs_f64() >= 4.5, "{:?}", started.elapsed());
+    assert_eq!(sent_within(port, Duration::from_millis(300)), "TimeoutError");
+    assert!((0.25..3.0).contains(&started.elapsed().as_secs_f64()), "{:?}", started.elapsed());
 }
 
 #[test]
@@ -272,14 +272,18 @@ fn odd_hub(reply: &'static [u8], then: fn(&mut TcpStream)) -> u16 {
 }
 
 fn sent_to(port: u16) -> String {
-    send_webhook_within(&webhook_request(&format!("http://127.0.0.1:{port}/x"), "POST", "", true), Duration::from_secs(1))
+    sent_within(port, Duration::from_secs(1))
+}
+
+fn sent_within(port: u16, limit: Duration) -> String {
+    send_webhook_within(&webhook_request(&format!("http://127.0.0.1:{port}/x"), "POST", "", true), limit)
 }
 
 // Python (urllib, read(4096), timeout 1 s) said: TimeoutError, IncompleteRead, and "" for a body cut short.
 #[test]
 fn a_body_that_stalls_or_is_garbled_is_a_failed_send() {
     let stall = odd_hub(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nok", |_| std::thread::sleep(Duration::from_secs(3)));
-    assert_eq!(sent_to(stall), "TimeoutError");
+    assert_eq!(sent_within(stall, Duration::from_millis(300)), "TimeoutError");
     let bad_chunk = odd_hub(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nok\r\n", |conn| {
         std::thread::sleep(Duration::from_millis(200));
         let _ = conn.shutdown(std::net::Shutdown::Write);
@@ -571,9 +575,11 @@ fn a_new_link_ends_the_wait_and_refuses_the_old_one() {
     let waiting = std::thread::spawn(move || get(&page, &seen, "/state?after=1", Some(&token)));
     std::thread::sleep(Duration::from_millis(300));
     sign.set_token(&"c".repeat(24));
+    let changed = Instant::now();
     waiting.join().unwrap();
+    assert!(changed.elapsed() < Duration::from_secs(3), "{:?}", changed.elapsed());
     assert_eq!(get(&sign, &stats, "/state?after=1", Some(&old)).status, 403);
-    assert_eq!(get(&sign, &stats, "/state?after=1", Some(&"c".repeat(24))).status, 200);
+    assert_eq!(get(&sign, &stats, "/state?after=0", Some(&"c".repeat(24))).status, 200);
 }
 
 #[test]

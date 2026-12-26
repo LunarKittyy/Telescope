@@ -23,6 +23,7 @@ class DynamicFrameRateTest {
 
     @Test
     fun `steps down through the usual rates and never under 15`() {
+        assertEquals(listOf(120, 60, 30, 24, 20, 15), DynamicFrameRate(120).rungs)
         assertEquals(listOf(60, 30, 24, 20, 15), DynamicFrameRate(60).rungs)
         assertEquals(listOf(30, 24, 20, 15), DynamicFrameRate(30).rungs)
         assertEquals(listOf(24, 20, 15), DynamicFrameRate(24).rungs)

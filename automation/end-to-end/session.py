@@ -56,7 +56,7 @@ class Session:
         video.start()
         self.lab.open()
         self.camera = CameraDevice(self.args.camera) if self.args.camera else CameraFile(work)
-        self.phone = Phone(self.lab, self.args.apk.resolve(), work / "camera.mp4", self.args.image, self.args.memory)
+        self.phone = Phone(self.lab, self.args.apk.resolve(), work / "camera.mp4", self.args.image, self.args.memory, self.args.gpu)
         self.desktop = Desktop(self.lab, self.args.desktop.resolve(), self.camera)
         video.join()
         if not self.args.no_phone:

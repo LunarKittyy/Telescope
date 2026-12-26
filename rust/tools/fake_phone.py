@@ -9,13 +9,14 @@ the network for a while (drop()) and be plugged in over USB (plug()), which fake
 
   python fake_phone.py [CLIP.h264] [--host 127.0.0.2] [--fps 30] [--token TOKEN] [--record FILE]
                        [--video-file ANY_VIDEO] [--res 1080|4k] [--clip-seconds 10] [--heavy [--jpegs DIR]]
-                       [--audio speech|FILE] [--phones N] [--name NAME] [--session-port 7480] [--stream-port 8080]
+                       [--audio speech|FILE] [--overdrive works|refused|stopped|slow|preview] [--phones N] [--name NAME] [--session-port 7480] [--stream-port 8080]
 
 Without a clip it makes a short test pattern with ffmpeg.
 For measuring, --video-file serves any video scaled and cropped to --res (cached under ~/.cache/telescope-scratch/stock/derived),
 --heavy sends it as MJPEG on /v1/video instead of H.264, --audio adds /v1/audio (a generated speech-like signal, or any
 audio file as 48 kHz mono s16le) and --phones N starts N phones in one process on 127.0.0.2, .3, ... (one entry line each,
 so a desktop can pair them all). Nothing is downloaded.
+--overdrive gives its first lens a slow motion mode at 720p, which works or fails with one of the phone's reasons.
 It takes photos too (/v1/still, JPEG only: the picture in fake_phone_still.jpg), so Photos can be tried without a phone.
 Encode the clip with an access unit delimiter per frame and SPS/PPS on every keyframe, like the phone sends, e.g.
   ffmpeg -f lavfi -i "testsrc2=size=1920x1080:rate=30,noise=alls=12:allf=t" -t 60 -c:v libx264 -profile:v high
@@ -263,6 +264,8 @@ def make_cert(folder: Path) -> tuple:
 ULTRA_WIDE = {"id": "3", "label": "Back ~13mm [phys]", "focalMm": 13, "current": False, "hasOis": False,
               "isoMax": 1600, "shutterMaxNs": 500000000, "supportsManualFocus": False, "minFocusDistance": 0.0,
               "supportsFlash": False, "supportsFocusPoint": False, "zoomRatioMax": 4.0, "lensZooms": [], "maxFps": 30}
+# What Overdrive takes away from a lens while it runs
+BY_HAND = ("supportsManualSensor", "supportsManualWB", "supportsManualFocus")
 
 
 def pairing_proof(token: str, nonce: str, phone_id: str, cert_sha256: str) -> str:
@@ -536,7 +539,7 @@ class Phone:
         # The protocol's own full example (docs/state.json), streaming H.264 at 1080p30
         self.state = json.loads((Path(__file__).resolve().parents[2] / "docs" / "state.json").read_text())
         # Fields that report trouble (a failed codec, heat, a taken camera, notes) stay out, as on a phone with none
-        for key in [k for k in self.state if k.startswith(("codec_error", "camera_error", "camera_gone", "heat_", "notes", "dynamic_fps"))]:
+        for key in [k for k in self.state if k.startswith(("codec_error", "camera_error", "camera_gone", "heat_", "notes", "dynamic_fps", "overdrive"))]:
             del self.state[key]
         for key in ("codec_unsupported", "camera_off", "low_light"):
             self.state[key] = False
@@ -553,8 +556,45 @@ class Phone:
         # Photos are plain JPEGs at the size of the picture in fake_phone_still.jpg
         for cam in self.state["cameras"]:
             cam["stills"] = {"formats": ["jpeg"], "width": 160, "height": 120, "burstMax": Stills.MAX_SHOTS}
+        for cam in self.state["cameras"]:
+            cam.pop("overdrive", None)
+        self.overdrive = None  # "works" or why it fails once offer_overdrive() was called
+        self.kept = {}  # what was set by hand, while Overdrive runs
         if jpegs:
             self.state.update({"codec": "mjpeg"})
+
+    def offer_overdrive(self, how: str = "works"):
+        """The first lens gets a slow motion mode and stops at 30 fps without it."""
+        self.overdrive = how
+        self.state["cameras"][0].update({"maxFps": 30, "overdrive": [{"width": 1280, "height": 720, "rates": [60, 120]}]})
+        self.state.update({"overdrive": False, "overdrive_active": False})
+
+    def settle_overdrive(self):
+        """Overdrive runs for a rate the lens hasn't got otherwise, and the lens then has nothing to set by hand."""
+        if not self.overdrive:
+            return
+        lens = self.state["cameras"][0]
+        wanted = (self.state["overdrive"] and "overdrive_error_code" not in self.state and lens["current"] and self.state["phone_fps"] > 30
+                  and (self.state["stream_width"], self.state["stream_height"]) == (1280, 720))
+        if wanted and self.overdrive != "works":
+            self.state["overdrive_error_code"] = self.overdrive
+            wanted = False
+        if wanted == self.state["overdrive_active"]:
+            return
+        self.state["overdrive_active"] = wanted
+        if wanted:
+            self.kept = {k: self.state[k] for k in ("auto", "wb_manual", "wb_mode", "wb_kelvin", "wb_tint", "focus_mode")}
+            self.state.update({"auto": True, "wb_manual": False, "wb_mode": "auto", "wb_kelvin": None, "wb_tint": None, "focus_mode": "continuous"})
+        else:
+            self.state.update(self.kept)
+        for key in BY_HAND:
+            lens[key] = not wanted
+        for group in ("exposure", "wb", "focus"):
+            self.touch(group, "phone")
+
+    def rate(self) -> float:
+        """Frames a second to send: the clip's own, or what Overdrive runs at."""
+        return self.state["phone_fps"] if self.state.get("overdrive_active") else self.fps
 
     @property
     def down(self) -> bool:
@@ -655,6 +695,17 @@ class Phone:
             self.state.update({"wb_manual": True, "wb_mode": "hold", "wb_kelvin": None, "wb_tint": None})
         elif action == "zoom":
             self.state.update({"zoom_ratio": body.get("ratio"), "zoom_crop": body.get("crop"), "zoom_x": body.get("x"), "zoom_y": body.get("y")})
+        elif self.overdrive and action in ("overdrive", "fps_target", "resolution"):
+            if action == "overdrive":
+                self.state["overdrive"] = str(value) == "1"
+                if not self.state["overdrive"]:
+                    self.state.pop("overdrive_error_code", None)
+            fps = value if action == "fps_target" else body.get("fps")
+            if fps:
+                self.state["phone_fps"] = int(fps)
+            if body.get("width") and body.get("height"):
+                self.state.update({"stream_width": int(body["width"]), "stream_height": int(body["height"])})
+        self.settle_overdrive()
         if group:
             self.touch(group, "computer")
         return {"ok": True}
@@ -800,6 +851,8 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
                 return self._json({"error": "Upgrade Required"}, 426)
             if path == "/v1/session":
                 phone.streaming = body.get("action") == "start"
+                if phone.streaming and phone.overdrive:
+                    phone.control({**body, "action": "overdrive", "value": body.get("overdrive", "0")})
                 return self._json({"ok": True})
             if path == "/v1/still" and self._port() == self.server.stream_port:
                 return self._json(self._take(body))
@@ -852,14 +905,15 @@ def handler_for(phone: Phone, port: int = None, via: str = "wifi"):
             self.end_headers()
             self.close_connection = True
             # Start at a keyframe (the first unit carries SPS/PPS), then keep the clip's rate, looping it
-            period, start, n = 1.0 / phone.fps, time.monotonic(), 0
+            due, n = time.monotonic(), 0
             try:
                 while phone.streaming and not phone.gone(via):
                     zoom = tuple(float(phone.state[key]) for key in ("zoom_ratio", "zoom_crop", "zoom_x", "zoom_y"))
                     self.wfile.write(marked(phone.units[n % len(phone.units)], time.clock_gettime_ns(time.CLOCK_BOOTTIME), zoom))
                     self.wfile.flush()
                     n += 1
-                    wait = start + n * period - time.monotonic()
+                    due += 1.0 / phone.rate()
+                    wait = due - time.monotonic()
                     if wait > 0:
                         time.sleep(wait)
             except OSError:
@@ -980,6 +1034,7 @@ def main():
     parser.add_argument("--jpegs", type=Path, help="with --heavy: a folder of .jpg frames to loop instead of encoding a video")
     parser.add_argument("--audio", metavar="speech|FILE", help="serve /v1/audio: a generated speech-like signal, or this file")
     parser.add_argument("--phones", type=int, default=1, help="how many phones to start (127.0.0.2, 127.0.0.3, ...)")
+    parser.add_argument("--overdrive", choices=["works", "refused", "stopped", "slow", "preview"], help="give the first lens Overdrive, and how it goes")
     parser.add_argument("--name", default=PHONE_NAME)
     parser.add_argument("--session-port", type=int, default=7480)
     parser.add_argument("--stream-port", type=int, default=8080)
@@ -1008,6 +1063,8 @@ def main():
         phone, entry, _stop = serve(clip, host, args.fps, args.token if n == 0 else "", recorder, None, phone_id, name, audio, jpegs,
                                     SIZES[res] if res else None, not args.no_presence, args.block_presence,
                                     (args.session_port, args.stream_port))
+        if args.overdrive:
+            phone.offer_overdrive(args.overdrive)
         print(json.dumps(entry), flush=True)
         hosts.append(host)
     extras = (" heavy" if jpegs else "") + (" audio" if audio else "")

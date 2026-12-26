@@ -189,10 +189,17 @@ impl SpoutDecoder {
 // ── What the plugin and its streams share ───────────────────────────────
 
 /// What the streams' threads read: the senders as there are now and what's picked for each.
-#[derive(Default)]
 struct Shared {
     senders: Mutex<HashMap<String, Sender>>,
     fps: Mutex<HashMap<String, u32>>,
+    /// An idle sender's last picture goes out again after this long.
+    keep_alive: Mutex<Duration>,
+}
+
+impl Default for Shared {
+    fn default() -> Self {
+        Self { senders: Mutex::default(), fps: Mutex::default(), keep_alive: Mutex::new(KEEP_ALIVE) }
+    }
 }
 
 impl Shared {
@@ -251,7 +258,7 @@ impl StreamSource for SpoutSource {
         self.name.lock().unwrap().clone()
     }
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("monitor", sharing_text())
+        SourceAbout::found("monitor", sharing_text()).from_system("program")
     }
     fn url(&self) -> String {
         SOURCE_PREFIX.into()
@@ -416,7 +423,7 @@ impl VideoFeed for SpoutFeed {
                     }
                     return Ok(self.send(picture));
                 }
-                Ok(None) if self.last_sent.elapsed() >= KEEP_ALIVE => {
+                Ok(None) if self.last_sent.elapsed() >= *self.shared.keep_alive.lock().unwrap() => {
                     if let Some((data, _)) = self.last.clone() {
                         return Ok(self.packet(data));
                     }
@@ -757,6 +764,16 @@ impl Plugin for SpoutPlugin {
             (Some(_), None) => format!("{found} found"),
         };
         vec![(here("PipeWire programs", "Spout senders").to_string(), text)]
+    }
+
+    fn preset_words(&self, saved: &Value) -> String {
+        saved["senders"].get(&self.selected_key).and_then(|s| s["fps"].as_u64()).map(|fps| format!("{fps} fps")).unwrap_or_default()
+    }
+
+    /// A preset only touches the sender picked now.
+    fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        *now = saved["senders"].get(&self.selected_key).and_then(|_| now["senders"].get(&self.selected_key)).cloned().unwrap_or_else(|| json!({}));
+        *saved = saved["senders"].get(&self.selected_key).cloned().unwrap_or_else(|| json!({}));
     }
 
     fn get_config(&self) -> Value {

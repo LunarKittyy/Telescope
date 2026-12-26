@@ -22,12 +22,24 @@ $env:TELESCOPE_BUILD = $Build
 $env:TELESCOPE_CHANNEL = $Channel
 $env:TELESCOPE_COMMIT = $Commit
 # The C runtime goes into the program, as with the camera's DLL: a clean Windows may not have the VC++ redistributable
-$env:RUSTFLAGS = '-C target-feature=+crt-static'
+$flags = @('-Ctarget-feature=+crt-static')
 # Only a stable release waits for the slowest, most optimised build (Cargo.toml's nightly profile)
 $cargoProfile = if ($Channel -eq 'stable') { 'release' } else { 'nightly' }
-cargo build --profile $cargoProfile --locked -p telescope-app --features ffmpeg-windows
+$triple = @()
+$built = "$target\$cargoProfile"
+if ($cargoProfile -eq 'nightly') {
+    # A nightly is optimised across crates by Rust's own linker, which keeps the parts that didn't change for the next build.
+    # The flags break crates that run inside the compiler, and naming the target leaves those without them
+    $kept = if ($env:TELESCOPE_LTO_CACHE) { $env:TELESCOPE_LTO_CACHE } else { "$target\lto-cache" }
+    $flags += '-Clinker=rust-lld', '-Clinker-plugin-lto', "-Clink-arg=/lldltocache:$kept", '-Clink-arg=/opt:lldlto=3', '-Clink-arg=/opt:lldltojobs=all'
+    $triple = '--target', 'x86_64-pc-windows-msvc'
+    $built = "$target\x86_64-pc-windows-msvc\$cargoProfile"
+}
+# Separated the way Cargo needs it for a path with a space
+$env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]0x1f
+cargo build --profile $cargoProfile --locked @triple -p telescope-app --features ffmpeg-windows
 if ($LASTEXITCODE) { throw 'cargo build failed' }
-$exe = "$target\$cargoProfile\telescope-rs.exe"
+$exe = "$built\telescope-rs.exe"
 
 # The Windows 11 camera, with the wait screen this program draws built into it. It's a window program, so PowerShell has to be told to wait
 $work = "$target\virtualcamera"

@@ -5,7 +5,7 @@
 use serde_json::{json, Map, Value};
 
 /// As many as Telescope runs streams.
-pub const MAX_TILES: usize = 4;
+pub const MAX_TILES: usize = telescope_core::output::MAX_STREAMS as usize;
 pub const MAX_LAYOUTS: usize = 30;
 pub const MAX_NAME: usize = 40;
 pub const REFERENCE_HEIGHT: f64 = 1080.0;
@@ -66,9 +66,20 @@ impl Tile {
         }
     }
 
+    /// How many live tiles it counts as: a layout goes out with two of them, and one that is cut out is enough.
+    pub fn counts(&self) -> usize {
+        1 + usize::from(self.cut_out)
+    }
+
     /// Tile(source_id, name, x, y, w, h).
     pub fn boxed(source_id: &str, name: &str, x: f64, y: f64, w: f64, h: f64) -> Tile {
         Tile { name: name.into(), x, y, w, h, ..Tile::new(source_id) }
+    }
+
+    /// How big the stream's whole picture is drawn, 1 for as wide or as tall as the finished one: what the box, a crop and the zoom make of it.
+    pub fn share(&self) -> f32 {
+        let of = |size: f64, cut: f64| size / (1.0 - cut).max(MIN_SHOWN);
+        (of(self.w, self.crop_l + self.crop_r).max(of(self.h, self.crop_t + self.crop_b)) * self.zoom).min(1.0) as f32
     }
 
     fn with_box(&self, (x, y, w, h): (f64, f64, f64, f64)) -> Tile {
@@ -320,8 +331,11 @@ pub fn side_by_side_gap(streams: &[Stream], canvas_aspect: f64, gap: f64) -> Vec
     }).collect()
 }
 
+/// How many small ones Big and small puts above each other.
+const SMALL_ROWS: usize = 4;
+
 /// The first stream filling the picture and the others small in the bottom corner, the newest on top. Upright phones in a
-/// short picture are made smaller so the stack still fits.
+/// short picture are made smaller so the stack still fits, and a full stack is followed by another to its left.
 pub fn big_and_small(streams: &[Stream], canvas_aspect: f64) -> Vec<Tile> {
     let Some((sid, name, _)) = streams.first() else { return Vec::new() };
     let mut tiles = vec![Tile::boxed(sid, name, 0.0, 0.0, 1.0, 1.0)];
@@ -329,32 +343,44 @@ pub fn big_and_small(streams: &[Stream], canvas_aspect: f64) -> Vec<Tile> {
     // the same gap up and down as across, in fractions of the height
     let gap = margin * canvas_aspect;
     let rest: Vec<&Stream> = streams.iter().skip(1).take(MAX_TILES - 1).collect();
-    let sizes: Vec<f64> = rest.iter().map(|(_, _, aspect)| {
-        let h = width * canvas_aspect / aspect;
-        if h > 0.45 { 0.45 } else { h }
-    }).collect();
-    let room = 1.0 - gap * (sizes.len() as f64 + 1.0);
-    let shrink = if sizes.is_empty() { 1.0 } else { 1.0f64.min(room / sizes.iter().sum::<f64>()) };
-    let mut bottom = 1.0 - gap;
-    for ((sid, name, aspect), h) in rest.into_iter().zip(sizes) {
-        let h = h * shrink;
-        let w = h * aspect / canvas_aspect;
-        let y = bottom - h;
-        tiles.push(Tile { border: 4, radius: 24, ..Tile::boxed(sid, name, 1.0 - margin - w, 0.0f64.max(y), w, h) });
-        bottom = y - gap;
+    let mut right = 1.0 - margin;
+    for stack in rest.chunks(SMALL_ROWS) {
+        let sizes: Vec<f64> = stack.iter().map(|(_, _, aspect)| {
+            let h = width * canvas_aspect / aspect;
+            if h > 0.45 { 0.45 } else { h }
+        }).collect();
+        let room = 1.0 - gap * (sizes.len() as f64 + 1.0);
+        let shrink = if sizes.is_empty() { 1.0 } else { 1.0f64.min(room / sizes.iter().sum::<f64>()) };
+        let mut bottom = 1.0 - gap;
+        let mut widest: f64 = 0.0;
+        for ((sid, name, aspect), h) in stack.iter().zip(sizes) {
+            let h = h * shrink;
+            let w = h * aspect / canvas_aspect;
+            let y = bottom - h;
+            tiles.push(Tile { border: 4, radius: 24, ..Tile::boxed(sid, name, 0.0f64.max(right - w), 0.0f64.max(y), w, h) });
+            bottom = y - gap;
+            widest = widest.max(w);
+        }
+        right -= widest + margin;
     }
     tiles
 }
 
-/// Two by two (or two side by side for two streams), each as big as its shape allows in its cell.
+/// As many columns as rows or one more, each stream as big as its shape allows in its cell. Two are side by side.
 pub fn grid(streams: &[Stream], canvas_aspect: f64) -> Vec<Tile> {
     if streams.len() <= 2 {
         return side_by_side(streams, canvas_aspect);
     }
     let gap = 0.015;
-    let (cell_w, cell_h) = ((1.0 - 3.0 * gap) / 2.0, (1.0 - 3.0 * gap) / 2.0);
-    streams.iter().take(MAX_TILES).enumerate().map(|(i, (sid, name, aspect))| {
-        let cell = (gap + (i % 2) as f64 * (cell_w + gap), gap + (i / 2) as f64 * (cell_h + gap), cell_w, cell_h);
+    let streams = &streams[..streams.len().min(MAX_TILES)];
+    let columns = (2..).find(|n| n * n >= streams.len()).unwrap_or(2);
+    let rows = streams.len().div_ceil(columns).max(2);
+    let share = |n: usize| (1.0 - (n as f64 + 1.0) * gap) / n as f64;
+    let (cell_w, cell_h) = (share(columns), share(rows));
+    streams.iter().enumerate().map(|(i, (sid, name, aspect))| {
+        // A last row that isn't full sits in the middle, except the one of three, which has always been on the left
+        let empty = if streams.len() > 4 { columns.saturating_sub(streams.len() - i / columns * columns) } else { 0 };
+        let cell = (gap + ((i % columns) as f64 + empty as f64 / 2.0) * (cell_w + gap), gap + (i / columns) as f64 * (cell_h + gap), cell_w, cell_h);
         let b = fit_box(*aspect, cell, canvas_aspect);
         Tile { radius: 12, ..Tile::boxed(sid, name, b.0, b.1, b.2, b.3) }
     }).collect()

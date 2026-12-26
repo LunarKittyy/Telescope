@@ -136,6 +136,8 @@ fn virtual_cameras_are_told_apart_by_name() {
 fn a_card_name_with_its_cut_off_repeat_is_tidied() {
     assert_eq!(tidy_name("HP 320 FHD Webcam: HP 320 FHD W"), "HP 320 FHD Webcam");
     assert_eq!(tidy_name("Integrated Camera: Integrated C"), "Integrated Camera");
+    assert_eq!(tidy_name("Integrated Camera: Integrated I"), "Integrated Camera", "cut off inside another word");
+    assert_eq!(tidy_name("USB Video: USB Video"), "USB Video");
     assert_eq!(tidy_name("HD Pro Webcam C920"), "HD Pro Webcam C920");
     assert_eq!(tidy_name("Cam Link 4K: Video"), "Cam Link 4K: Video");
 }
@@ -145,9 +147,47 @@ fn dev(key: &str, name: &str, loc: &str) -> Device {
 }
 
 #[test]
-fn two_cameras_of_one_model_are_numbered() {
-    let out = tell_apart(vec![dev("a", "C270", "/dev/video0"), dev("b", "C270", "/dev/video2"), dev("c", "Brio", "/dev/video4")]);
-    assert_eq!(out.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["C270", "C270 (2)", "Brio"]);
+fn an_infrared_camera_says_so_by_its_usb_name_or_its_grey_pictures() {
+    let (grey, colour) = ([Mode::new("GREY", 640, 360, &[15.0])], webcam().1);
+    let usb = |interface: &str| UsbTexts { product: "Integrated Camera".into(), interface: interface.into(), ..UsbTexts::default() };
+    let cut = "Integrated Camera: Integrated I";
+    assert_eq!(camera_name(cut, &usb("Integrated IR Camera"), &colour), "Integrated Camera (infrared)");
+    assert_eq!(camera_name(cut, &UsbTexts::default(), &grey), "Integrated Camera (infrared)");
+    assert_eq!(camera_name("Integrated Camera: Integrated C", &usb("Integrated Camera"), &colour), "Integrated Camera");
+    assert_eq!(camera_name(cut, &UsbTexts::default(), &colour), "Integrated Camera", "the cut off name alone is no sign");
+    assert_eq!(camera_name("Integrated IR Camera", &UsbTexts::default(), &grey), "Integrated IR Camera");
+    assert_eq!(camera_name("Sirius Webcam: Third", &UsbTexts { interface: "FIRST".into(), ..UsbTexts::default() }, &colour), "Sirius Webcam: Third");
+}
+
+#[test]
+fn a_name_that_says_nothing_is_swapped_for_what_usb_knows() {
+    let usb = |vendor: &str, product: &str, listed: &str| UsbTexts { vendor: vendor.into(), product: product.into(), listed: listed.into(), interface: String::new() };
+    let colour = webcam().1;
+    assert_eq!(camera_name("UVC Camera (046d:0825)", &usb("046d", "", "Webcam C270"), &colour), "Webcam C270");
+    assert_eq!(camera_name("UVC Camera (046d:0825)", &usb("046d", "", ""), &colour), "UVC Camera (046d:0825)");
+    assert_eq!(camera_name("USB Video: USB Video", &usb("534d", "USB Video", ""), &colour), "Capture card");
+    assert_eq!(camera_name("USB Video: USB Video", &usb("1234", "USB Video", ""), &colour), "USB Video");
+    assert_eq!(camera_name("A Webcam With A Very Long Name ", &usb("1234", "A Webcam With A Very Long Name Indeed", ""), &colour), "A Webcam With A Very Long Name");
+    assert_eq!(camera_name("A Webcam With A Very Long Name I", &usb("1234", "A Webcam With A Very Long Name Indeed", ""), &colour), "A Webcam With A Very Long Name Indeed");
+}
+
+#[test]
+fn cameras_of_one_model_keep_their_numbers_whatever_order_they_come_in() {
+    let (a, b, c) = (|| dev("a", "C270", "/dev/video0"), || dev("b", "C270", "/dev/video2"), || dev("c", "Brio", "/dev/video4"));
+    let mut numbers = HashMap::new();
+    let named = |mut devices: Vec<Device>, numbers: &mut HashMap<String, u32>| {
+        let news = tell_apart(&mut devices, numbers);
+        (devices.iter().map(|d| d.key.clone() + " " + &d.name).collect::<Vec<_>>(), news)
+    };
+    let list = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    // b was there alone first, so it stays the plain one
+    assert_eq!(named(vec![b(), c()], &mut numbers), (list(&["b C270", "c Brio"]), false));
+    assert_eq!(named(vec![a(), b(), c()], &mut numbers), (list(&["a C270 (2)", "b C270", "c Brio"]), true));
+    assert_eq!(named(vec![c(), b(), a()], &mut numbers), (list(&["c Brio", "b C270", "a C270 (2)"]), false));
+    assert_eq!(named(vec![a()], &mut numbers), (list(&["a C270 (2)"]), false), "alone it's still called what it was");
+    // The next start knows only the saved numbers
+    let mut saved = HashMap::from([("a".to_string(), 2)]);
+    assert_eq!(named(vec![a(), b()], &mut saved).0, ["a C270 (2)", "b C270"]);
 }
 
 #[test]
@@ -344,6 +384,25 @@ fn usb_webcams_are_keyed_from_sysfs_without_waiting_for_udev() {
 
 #[cfg(unix)]
 #[test]
+fn a_webcam_is_named_from_sysfs_without_being_opened_again() {
+    let root = sysfs();
+    usb(root.parent().unwrap(), &root, "video0", "8-4", "ABC123");
+    let port = root.parent().unwrap().join("devices/pci0000:00/8-4");
+    std::fs::write(port.join("dev"), "189:5\n").unwrap();
+    std::fs::write(port.join("8-4:1.0/interface"), "Integrated IR Camera\n").unwrap();
+    let (mut s, rig) = scanner(&root, false);
+    s.udev = root.parent().unwrap().join("udev");
+    rig.answers.lock().unwrap().insert("video0".into(), answer("uvcvideo", "Integrated Camera: Integrated I", true, webcam().1));
+    assert_eq!((s.scan()[0].name.as_str(), s.scan()[0].name.as_str()), ("Integrated Camera (infrared)", "Integrated Camera (infrared)"));
+    assert_eq!(rig.opened.lock().unwrap().len(), 1);
+
+    std::fs::create_dir_all(&s.udev).unwrap();
+    std::fs::write(s.udev.join("c189:5"), "I:1\nE:ID_MODEL_FROM_DATABASE=Webcam C270\n").unwrap();
+    assert_eq!(UsbTexts::of(&root.join("video0"), &s.udev).listed, "Webcam C270");
+}
+
+#[cfg(unix)]
+#[test]
 fn identical_webcams_without_a_serial_are_told_apart_by_their_port() {
     let root = sysfs();
     usb(root.parent().unwrap(), &root, "video0", "8-4", "");
@@ -401,6 +460,59 @@ fn other_loopback_cameras_can_be_let_in_for_testing_but_never_virtual_ones() {
 
 #[cfg(unix)]
 #[test]
+fn obss_camera_is_listed_only_while_obs_sends_to_it() {
+    let root = sysfs();
+    let (obs, own) = (node(&root, "video10", "OBS Virtual Camera", true), node(&root, "video11", "Telescope", true));
+    let (mut s, rig) = scanner(&root, false);
+    let sending = |modes: Vec<Mode>| answer("v4l2 loopback", "OBS Virtual Camera", true, modes);
+    rig.answers.lock().unwrap().insert("video10".into(), sending(vec![Mode::new("YUYV", 1920, 1080, &[60.0])]));
+    let set = |folder: &Path, state: &str, format: &str| {
+        std::fs::write(folder.join("state"), state).unwrap();
+        std::fs::write(folder.join("format"), format).unwrap();
+    };
+    set(&obs, "output\n", "");
+    set(&own, "capture\n", "YUYV:1920x1080@30\n");
+    assert!(s.scan().is_empty() && rig.opened.lock().unwrap().is_empty());
+    set(&obs, "capture\n", "YUYV:1920x1080@60\n");
+    let listed = [dev(OBS_KEY, "OBS Virtual Camera", "/dev/video10")];
+    assert_eq!(s.scan(), listed);
+    assert_eq!(s.scan(), listed);
+    assert_eq!(*rig.opened.lock().unwrap(), ["video10"], "asked once, and Telescope's own never");
+    // OBS came back with another size
+    set(&obs, "capture\n", "YUYV:1280x720@30\n");
+    rig.answers.lock().unwrap().insert("video10".into(), sending(vec![Mode::new("YUYV", 1280, 720, &[30.0])]));
+    assert_eq!(s.scan()[0].modes, [Mode::new("YUYV", 1280, 720, &[30.0])]);
+    // Another program reads the node and nothing sends to it
+    set(&obs, "output\n", "YUYV:1280x720@30\n");
+    assert!(s.scan().is_empty());
+    // An older v4l2loopback has no state
+    std::fs::remove_file(obs.join("state")).unwrap();
+    assert_eq!(s.scan().len(), 1);
+    std::fs::write(obs.join("format"), "").unwrap();
+    assert!(s.scan().is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_loopback_camera_is_there_only_while_something_sends_to_it() {
+    let root = sysfs();
+    let folder = node(&root, "video10", "OBS Virtual Camera", true);
+    node(&root, "video0", "HD Webcam", false);
+    let dev = root.join("dev");
+    std::fs::create_dir_all(&dev).unwrap();
+    let path = |name: &str| dev.join(name).to_string_lossy().to_string();
+    for name in ["video0", "video10"] {
+        std::fs::write(path(name), "").unwrap();
+    }
+    std::fs::write(folder.join("state"), "output\n").unwrap();
+    assert!(node_there(&root, &path("video0")) && !node_there(&root, &path("video10")) && !node_there(&root, &path("video1")));
+    std::fs::write(folder.join("state"), "capture\n").unwrap();
+    assert!(node_there(&root, &path("video10")));
+    assert!(is_loopback(&root, &path("video10")) && !is_loopback(&root, &path("video0")));
+}
+
+#[cfg(unix)]
+#[test]
 fn who_uses_finds_the_program_holding_the_device() {
     // The temp folder is a link on macOS, and who_uses follows links
     let dir = std::fs::canonicalize(telescope_core::testing::scratch_dir("proc")).unwrap();
@@ -450,7 +562,7 @@ fn a_dslr_is_a_webcam_with_one_mjpeg_mode() {
     let found: Vec<Detected> = parse_auto_detect(DETECTED).into_iter().map(|(model, port)| Detected { model, port, identity: String::new() }).collect();
     let devices = gphoto_devices(&found);
     let nikon = devices.iter().find(|d| d.name.starts_with("Nikon")).unwrap();
-    assert_eq!(nikon.name, "Nikon DSC D5100 (PTP mode)");
+    assert_eq!(nikon.name, "Nikon D5100");
     assert_eq!(nikon.key, "gphoto2-Nikon DSC D5100 (PTP mode)");
     assert_eq!(nikon.location, "gphoto2:usb:001,004");
     assert!(is_gphoto(&nikon.location) && !is_gphoto("/dev/video0"));
@@ -493,7 +605,11 @@ fn a_dslr_keeps_its_key_when_a_second_one_of_its_model_comes_and_goes() {
     assert_eq!(first(&one), "gphoto2-usb-port-1-2");
     // The order gphoto2 lists them in doesn't move the "(2)"
     let flipped = seen(&root, &["usb:001,009", "usb:001,004"]);
-    let name_of = |d: &[Device], loc: &str| d.iter().find(|d| d.location == loc).unwrap().name.clone();
+    let name_of = |d: &[Device], loc: &str| {
+        let mut d = d.to_vec();
+        tell_apart(&mut d, &mut HashMap::new());
+        d.iter().find(|d| d.location == loc).unwrap().name.clone()
+    };
     assert_eq!(name_of(&two, "gphoto2:usb:001,009"), name_of(&flipped, "gphoto2:usb:001,009"));
     let _ = std::fs::remove_dir_all(&root);
 }

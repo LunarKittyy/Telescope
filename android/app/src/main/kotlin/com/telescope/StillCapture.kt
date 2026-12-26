@@ -299,14 +299,12 @@ class StillCapture(
         val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: return unsupported()
         val full = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION) else null
-        fun largest(map: android.hardware.camera2.params.StreamConfigurationMap?, format: Int): Pair<Int, Int>? =
-            map?.getOutputSizes(format)?.maxByOrNull { it.width.toLong() * it.height }?.let { it.width to it.height }
         val physical = r.caps.copy(
-            jpeg = largest(map, ImageFormat.JPEG) ?: return unsupported(),
-            heic = largest(map, ImageFormat.HEIC),
-            ultraHdr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) largest(map, ImageFormat.JPEG_R) else null,
-            raw = largest(map, ImageFormat.RAW_SENSOR),
-            maxResJpeg = largest(full, ImageFormat.JPEG), maxResRaw = largest(full, ImageFormat.RAW_SENSOR),
+            jpeg = StillCatalog.largest(map, ImageFormat.JPEG) ?: return unsupported(),
+            heic = StillCatalog.largest(map, ImageFormat.HEIC),
+            ultraHdr = StillCatalog.largest(map, ImageFormat.JPEG_R),
+            raw = StillCatalog.largest(map, ImageFormat.RAW_SENSOR),
+            maxResJpeg = StillCatalog.largest(full, ImageFormat.JPEG), maxResRaw = StillCatalog.largest(full, ImageFormat.RAW_SENSOR),
         )
         val req = r.request
         if (req.raw && (if (req.maxRes) physical.maxResRaw else physical.raw) == null ||

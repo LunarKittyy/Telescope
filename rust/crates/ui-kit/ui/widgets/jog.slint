@@ -4,7 +4,7 @@
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { FocusRing, KeyFocus } from "basics.slint";
+import { FocusRing, KeyFocus, Answers } from "basics.slint";
 import { Tip } from "tip.slint";
 import { Settle } from "motion.slint";
 import { FineAxis, Grip, Hold } from "fine.slint";
@@ -69,6 +69,9 @@ export component Jog inherits Rectangle {
     accessible-description: Spoken.more(label, tip, tip-detail, @tr("Left and right arrows move it a step."));
     accessible-action-increment => { if (enabled) { tapped(1); } }
     accessible-action-decrement => { if (enabled) { tapped(-1); } }
+    // A hand on it was moving the camera shown then
+    property <int> camera: Answers.camera;
+    changed camera => { if (dragging) { let-go(); } }
     changed enabled => {
         if (!enabled) {
             focus.clear-focus();

@@ -1,0 +1,11 @@
+mdns-sd 0.22.0 from crates.io with these changes (search for "Telescope patch" in src/dns_cache.rs and src/service_daemon.rs), and without its tests/, examples/ and changelog:
+
+- The cache has a fixed size and drops what ran out. For the kind of service somebody searches for there are 400 names. A search that starts gets two events for each, and the event channel holds 1000.
+- What a search leads to stays: its names, their SRV, TXT and NSEC records and the addresses of their hosts. When another type of record is full, the records no search leads to make room for the new one.
+- When there's no room for a new name of the kind searched for, everybody of that kind is asked again, at most every 30 s. Who doesn't answer in 5 s is dropped, and then all are asked once more for the ones that had no room.
+- The list of timers has a fixed size too, and a name that is gone also leaves the list of resolved names.
+- Timers and commands get their turn after 200 messages, also when more are waiting.
+
+Why: after a busy moment on the network the search for phones ended and found nothing new until the app was restarted. crates/core/src/lan.rs starts a search that ended again, and these changes let it find who is there.
+
+The tests are in crates/core/src/lan.rs. For an update, copy the new version here and make the same changes again. Drop the folder and its line under [patch.crates-io] in rust/Cargo.toml when the tests pass without it.

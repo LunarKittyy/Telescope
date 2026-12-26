@@ -8,19 +8,19 @@ use std::cell::RefCell;
 /// A function whose plain row loops are built three times, for AVX2, for SSE4.1 and as they are, and picked by what the processor has.
 #[macro_export]
 macro_rules! avx2_too {
-    ($(#[$doc:meta])* $vis:vis fn $name:ident($($arg:ident: $ty:ty),* $(,)?) $(-> $ret:ty)? $body:block) => {
+    ($(#[$doc:meta])* $vis:vis fn $name:ident $(<const $n:ident: usize>)? ($($arg:ident: $ty:ty),* $(,)?) $(-> $ret:ty)? $body:block) => {
         $(#[$doc])*
-        $vis fn $name($($arg: $ty),*) $(-> $ret)? {
+        $vis fn $name $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? {
             #[inline(always)]
-            fn plain($($arg: $ty),*) $(-> $ret)? $body
+            fn plain $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? $body
             #[cfg(target_arch = "x86_64")]
             #[target_feature(enable = "avx2")]
-            fn wide($($arg: $ty),*) $(-> $ret)? {
+            fn wide $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? {
                 plain($($arg),*)
             }
             #[cfg(target_arch = "x86_64")]
             #[target_feature(enable = "sse4.1")]
-            fn mid($($arg: $ty),*) $(-> $ret)? {
+            fn mid $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? {
                 plain($($arg),*)
             }
             #[cfg(target_arch = "x86_64")]
@@ -38,59 +38,13 @@ macro_rules! avx2_too {
     };
 }
 
-/// Whether the AVX2 build of a function should run: the processor has it, and a test hasn't asked for the plain loops.
+/// Which build of an avx2_too function runs here.
 #[cfg(target_arch = "x86_64")]
 #[doc(hidden)]
-#[inline(always)]
-pub fn avx2_wanted() -> bool {
-    #[cfg(any(test, feature = "scalar-switch"))]
-    if scalar_switch::on() {
-        return false;
-    }
-    std::arch::is_x86_feature_detected!("avx2")
-}
-
-/// Whether the SSE4.1 build of a function should run, when AVX2 isn't there: the processor has it, and a test hasn't asked for the plain loops.
-#[cfg(target_arch = "x86_64")]
-#[doc(hidden)]
-#[inline(always)]
-pub fn sse41_wanted() -> bool {
-    #[cfg(any(test, feature = "scalar-switch"))]
-    if scalar_switch::on() {
-        return false;
-    }
-    std::arch::is_x86_feature_detected!("sse4.1")
-}
-
-/// Lets a test run code on the plain loops of every avx2_too function, to compare them with the AVX2 ones.
+pub use telescope_person_net::cpu::{avx2_wanted, sse41_wanted};
 #[cfg(any(test, feature = "scalar-switch"))]
 #[doc(hidden)]
-pub mod scalar_switch {
-    use std::cell::Cell;
-
-    thread_local! {
-        static PLAIN: Cell<bool> = const { Cell::new(false) };
-    }
-
-    struct Reset(bool);
-
-    impl Drop for Reset {
-        fn drop(&mut self) {
-            PLAIN.set(self.0);
-        }
-    }
-
-    pub(crate) fn on() -> bool {
-        PLAIN.get()
-    }
-
-    /// f with every avx2_too function (and halve_2x2) on its plain loops. Only for this thread, which also takes every part of the work
-    /// it would have spread over the workers, so tests running beside it keep their AVX2.
-    pub fn plain<R>(f: impl FnOnce() -> R) -> R {
-        let _reset = Reset(PLAIN.replace(true));
-        f()
-    }
-}
+pub use telescope_person_net::cpu::scalar_switch;
 
 /// Rounds to a byte. The cast saturates, so this clamps too, and x86-64's baseline has no round instruction: f32::round is a call
 /// to libm for every colour of every pixel, which alone used up a 1080p frame's time.
@@ -161,15 +115,18 @@ pub fn with_spares<R>(held: &mut Vec<Vec<u8>>, work: impl FnOnce() -> R) -> R {
 #[derive(Default)]
 pub struct SparePool {
     held: Vec<Vec<u8>>,
+    /// Whether any work asked for a buffer since `take_asked`.
+    asked: bool,
 }
 
 impl SparePool {
     /// Runs one step's work drawing on this pool (with_spares inside it joins in), keeping at most `cap` bytes of buffers afterwards.
     pub fn scope<R>(&mut self, cap: usize, work: impl FnOnce() -> R) -> R {
-        struct Back<'a>(&'a mut Vec<Vec<u8>>, usize);
+        struct Back<'a>(&'a mut Vec<Vec<u8>>, usize, &'a mut bool);
         impl Drop for Back<'_> {
             fn drop(&mut self) {
                 let Some(mut lent) = SPARES.with_borrow_mut(Option::take) else { return };
+                *self.2 |= lent.asked > 0;
                 lent.held.sort_by_key(|b| std::cmp::Reverse(b.capacity()));
                 let mut total = 0;
                 lent.held.retain(|b| {
@@ -187,8 +144,18 @@ impl SparePool {
             return work();
         }
         SPARES.with_borrow_mut(|s| *s = Some(Lent { held: std::mem::take(&mut self.held), asked: 0, cap: Some(cap) }));
-        let _back = Back(&mut self.held, cap);
+        let _back = Back(&mut self.held, cap, &mut self.asked);
         work()
+    }
+
+    /// Whether any work asked for a buffer since the last call.
+    pub fn take_asked(&mut self) -> bool {
+        std::mem::take(&mut self.asked)
+    }
+
+    /// Lets go of every buffer; whether there were any.
+    pub fn clear(&mut self) -> bool {
+        !std::mem::take(&mut self.held).is_empty()
     }
 
     /// Bytes held between steps.
@@ -517,6 +484,39 @@ pub fn drop_alpha(rgba: &[u8], w: usize, rgb: &mut [u8]) {
     over_rows(rgb, w * 3, |y, line| drop_alpha_row(&rgba[y * w * 4..][..w * 4], line));
 }
 
+/// Drops alpha from strided RGBA rows (`stride` bytes apart, `w` pixels per row) into tightly packed RGB24 `rgb`.
+pub fn drop_alpha_strided(rgba: &[u8], w: usize, stride: usize, rgb: &mut [u8]) {
+    for (y, line) in rgb.chunks_exact_mut(w * 3).enumerate() {
+        drop_alpha_row(&rgba[y * stride..][..w * 4], line);
+    }
+}
+
+/// Interleaves equal-length U and V planes into NV12 UV bytes (`out.len() >= 2 * u.len()`).
+pub fn interleave_uv(u: &[u8], v: &[u8], out: &mut [u8]) {
+    let n = u.len().min(v.len()).min(out.len() / 2);
+    #[cfg(target_arch = "x86_64")]
+    let i = {
+        use std::arch::x86_64::*;
+        let mut i = 0;
+        // SAFETY: SSE2 is baseline on x86_64; bounds checked by i + 16 <= n
+        unsafe {
+            while i + 16 <= n {
+                let uu = _mm_loadu_si128(u.as_ptr().add(i).cast());
+                let vv = _mm_loadu_si128(v.as_ptr().add(i).cast());
+                _mm_storeu_si128(out.as_mut_ptr().add(2 * i).cast(), _mm_unpacklo_epi8(uu, vv));
+                _mm_storeu_si128(out.as_mut_ptr().add(2 * i + 16).cast(), _mm_unpackhi_epi8(uu, vv));
+                i += 16;
+            }
+        }
+        i
+    };
+    #[cfg(not(target_arch = "x86_64"))]
+    let i = 0;
+    for (dst, (&a, &b)) in out[2 * i..2 * n].as_chunks_mut::<2>().0.iter_mut().zip(u[i..n].iter().zip(&v[i..n])) {
+        *dst = [a, b];
+    }
+}
+
 /// R, G, B rows `w` pixels wide as RGBA with alpha 255 into `rgba`.
 pub fn add_alpha(rgb: &[u8], w: usize, rgba: &mut [u8]) {
     over_rows(rgba, w * 4, |y, line| add_alpha_row(&rgb[y * w * 3..][..w * 3], line));
@@ -684,6 +684,17 @@ pub fn planes_up_to_420(planes: &[Vec<u8>; 3], (sw, sh): (usize, usize), out: &m
     resize_linear_into(&planes[2], sw, sh, 1, v, cw, (0, 0, cw, ch));
 }
 
+/// The frame as a w x h I420 one of nothing but a few soft patches, in which nobody can be recognised; None for an empty one.
+pub fn soft_patches(frame: &Frame, w: u32, h: u32) -> Option<Frame> {
+    // At most sixteen a side, and never as many as the frame has pixels
+    let patches = |side: u32| (side as usize / 16).clamp(1, 16);
+    let small = (patches(frame.width), patches(frame.height));
+    let planes = small_yuv(frame, small.0, small.1)?;
+    let mut out = vec![0; PixelFormat::I420.size(w, h)];
+    planes_up_to_420(&planes, small, &mut out, (w as usize, h as usize));
+    Some(Frame::new(w, h, PixelFormat::I420, out))
+}
+
 /// The frame as grey (what grey_of makes of its R, G, B) shrunk by area to w x h, from the luma plane alone when the frame is YUV.
 pub fn small_grey(frame: &Frame, w: usize, h: usize) -> Option<Vec<u8>> {
     let (fw, fh) = (frame.width as usize, frame.height as usize);
@@ -777,11 +788,72 @@ fn blend_across_rgb(row: &[u8], xs: &[Across], into: &mut [i16]) {
     blend_across(row, xs, 3, into);
 }
 
+/// Where each pixel of a one-channel row comes from, in lists of their own so eight go at once. Its places are inside a row `w` long by the way it's made.
+struct Columns {
+    w: usize,
+    first: Vec<u32>,
+    second: Vec<u32>,
+    p: Vec<i16>,
+    q: Vec<i16>,
+}
+
+impl Columns {
+    fn new(taps: &[Tap], w: usize) -> Columns {
+        let at = |i: usize| i.min(w.saturating_sub(1)) as u32;
+        Columns {
+            w,
+            first: taps.iter().map(|t| at(t.0)).collect(),
+            second: taps.iter().map(|t| at(t.1)).collect(),
+            p: taps.iter().map(|t| t.2 as i16).collect(),
+            q: taps.iter().map(|t| t.3 as i16).collect(),
+        }
+    }
+
+    /// blend_across for one channel, with the same results.
+    fn blend(&self, row: &[u8], into: &mut [i16]) {
+        assert!(self.w > 0 && row.len() == self.w && into.len() == self.p.len());
+        let done = self.blend_eights(row, into);
+        for (k, o) in into.iter_mut().enumerate().skip(done) {
+            let (a, b) = (row[self.first[k] as usize] as i32, row[self.second[k] as usize] as i32);
+            *o = ((a * self.p[k] as i32 + b * self.q[k] as i32) >> 4) as i16;
+        }
+    }
+
+    /// The whole eights of `blend`, and how many pixels that was.
+    #[cfg(target_arch = "x86_64")]
+    fn blend_eights(&self, row: &[u8], into: &mut [i16]) -> usize {
+        use std::arch::x86_64::*;
+        let eights = into.as_chunks_mut::<8>().0.iter_mut().zip(self.first.as_chunks::<8>().0.iter().zip(self.second.as_chunks::<8>().0))
+            .zip(self.p.as_chunks::<8>().0.iter().zip(self.q.as_chunks::<8>().0));
+        let done = eights.len() * 8;
+        for ((out, (first, second)), (p, q)) in eights {
+            // SAFETY: `new` kept every place under w, which `blend` checked is the row's length
+            let picked = |at: &[u32; 8]| at.iter().enumerate().fold(0u64, |all, (k, i)| all | u64::from(unsafe { *row.get_unchecked(*i as usize) }) << (k * 8));
+            let (a, b) = (picked(first), picked(second));
+            // SAFETY: SSE2 is part of x86-64, and each load and store is of an array of eight
+            unsafe {
+                let zero = _mm_setzero_si128();
+                let (a, b) = (_mm_unpacklo_epi8(_mm_cvtsi64_si128(a as i64), zero), _mm_unpacklo_epi8(_mm_cvtsi64_si128(b as i64), zero));
+                let (p, q) = (_mm_loadu_si128(p.as_ptr().cast()), _mm_loadu_si128(q.as_ptr().cast()));
+                let low = _mm_srai_epi32::<4>(_mm_madd_epi16(_mm_unpacklo_epi16(a, b), _mm_unpacklo_epi16(p, q)));
+                let high = _mm_srai_epi32::<4>(_mm_madd_epi16(_mm_unpackhi_epi16(a, b), _mm_unpackhi_epi16(p, q)));
+                _mm_storeu_si128(out.as_mut_ptr().cast(), _mm_packs_epi32(low, high));
+            }
+        }
+        done
+    }
+
+    #[cfg(not(target_arch = "x86_64"))]
+    fn blend_eights(&self, _row: &[u8], _into: &mut [i16]) -> usize {
+        0
+    }
+}
+
 /// A small plane shown at another size a piece at a time, scaled as resize_linear_into scales it, for a picture that isn't needed everywhere.
 pub struct Enlarged<'a> {
     src: &'a [u8],
     w: usize,
-    xs: Vec<Across>,
+    xs: Columns,
     ys: Vec<Tap>,
 }
 
@@ -796,12 +868,11 @@ pub struct EnlargedRows<'a> {
 impl<'a> Enlarged<'a> {
     pub fn new(src: &'a [u8], (w, h): (usize, usize), (w2, h2): (usize, usize)) -> Enlarged<'a> {
         assert!(w > 0 && h > 0 && src.len() >= w * h);
-        let xs = linear_taps(w, w2, false).iter().map(|t| Across { first: t.0 as u32, second: t.1 as u32, p: t.2 as i16, q: t.3 as i16 }).collect();
-        Enlarged { src, w, xs, ys: linear_taps(h, h2, true) }
+        Enlarged { src, w, xs: Columns::new(&linear_taps(w, w2, false), w), ys: linear_taps(h, h2, true) }
     }
 
     pub fn rows(&'a self) -> EnlargedRows<'a> {
-        let none = || (usize::MAX, vec![0; self.xs.len()]);
+        let none = || (usize::MAX, vec![0; self.xs.p.len()]);
         EnlargedRows { of: self, top: none(), bottom: none(), weights: (0, 0) }
     }
 }
@@ -816,7 +887,7 @@ impl EnlargedRows<'_> {
         }
         for (row, y) in [(&mut self.top, y0), (&mut self.bottom, y1)] {
             if row.0 != y {
-                blend_across(&self.of.src[y * self.of.w..][..self.of.w], &self.of.xs, 1, &mut row.1);
+                self.of.xs.blend(&self.of.src[y * self.of.w..][..self.of.w], &mut row.1);
                 row.0 = y;
             }
         }
@@ -857,23 +928,29 @@ fn exact_tail(src: &[u8], pitch: usize, ch: usize, xs: &[Across], (y0, y1, p, q)
 /// and start `left` elements in. Rows stop at the end of ys or dst, whichever comes first; a band keeps the two rows it has blended.
 /// Source rows are `pitch` bytes apart (more than w * ch for a part of a bigger picture); `tail` rounds each row's last bytes as exact_tail. A tap past the picture takes its edge pixel.
 fn blended(src: &[u8], (w, h, ch, pitch): (usize, usize, usize, usize), xs: &[Tap], ys: &[Tap], dst: &mut [u8], stride: usize, left: usize, tail: bool) {
+    if w == 0 || h == 0 || xs.is_empty() {
+        return;
+    }
     let rowlen = xs.len() * ch;
-    let last = w.saturating_sub(1);
-    let xs: Vec<Across> = xs.iter().map(|t| Across { first: t.0.min(last) as u32, second: t.1.min(last) as u32, p: t.2 as i16, q: t.3 as i16 }).collect();
+    let last = w - 1;
+    let alone = (ch == 1).then(|| Columns::new(xs, w));
+    let xs: Vec<Across> = if ch == 1 && !tail { Vec::new() } else {
+        xs.iter().map(|t| Across { first: t.0.min(last) as u32, second: t.1.min(last) as u32, p: t.2 as i16, q: t.3 as i16 }).collect()
+    };
     let xs = &xs[..];
     let across = |y: usize, into: &mut [i16]| {
         let row = &src[y * pitch..][..w * ch];
-        match ch {
-            1 => blend_across(row, xs, 1, into),
-            3 => blend_across_rgb(row, xs, into),
-            _ => blend_across(row, xs, ch, into),
+        match &alone {
+            Some(xs) => xs.blend(row, into),
+            None if ch == 3 => blend_across_rgb(row, xs, into),
+            None => blend_across(row, xs, ch, into),
         }
     };
     over_bands_work(dst, stride, src.len().max(dst.len()), |first, part| {
         let (mut top, mut bottom) = (vec![0i16; rowlen], vec![0i16; rowlen]);
         let (mut have_top, mut have_bottom) = (usize::MAX, usize::MAX);
         for (line, &(y0, y1, p, q)) in part.chunks_exact_mut(stride).zip(&ys[first.min(ys.len())..]) {
-            let (y0, y1) = (y0.min(h.saturating_sub(1)), y1.min(h.saturating_sub(1)));
+            let (y0, y1) = (y0.min(h - 1), y1.min(h - 1));
             if have_bottom == y0 {
                 std::mem::swap(&mut top, &mut bottom);
                 std::mem::swap(&mut have_top, &mut have_bottom);
@@ -1005,6 +1082,14 @@ pub fn resize_area(src: &[u8], w: usize, h: usize, ch: usize, w2: usize, h2: usi
     if sx >= 1.0 && sy >= 1.0 {
         let (kx, ky) = (sx.round_ties_even() as usize, sy.round_ties_even() as usize);
         if (sx - kx as f64).abs() < f64::EPSILON && (sy - ky as f64).abs() < f64::EPSILON && w == w2 * kx && h == h2 * ky {
+            if ch == 1 && kx == 2 && ky == 2 {
+                halve_2x2_into(src, w, 1, (0, 0, w, h), &mut out, (w2, 0));
+                return out;
+            }
+            if ch == 1 && kx == 4 && ky == 4 {
+                quarter_4x4_into(src, w, &mut out);
+                return out;
+            }
             // whole blocks: integer sums, and a table so the rounding isn't a call per byte
             let table = block_table(kx, ky);
             let rowlen = w2 * ch;
@@ -1170,6 +1255,7 @@ pub fn fit_frame(frame: &Frame, width: u32, height: u32) -> Frame {
     fitted.capture_ns = frame.capture_ns;
     fitted.phone_share = frame.phone_share;
     fitted.phone_lens = frame.phone_lens.clone();
+    fitted.phone_drew = frame.phone_drew;
     fitted
 }
 
@@ -1272,6 +1358,28 @@ pub fn halve_2x2(src: &[u8], pitch: usize, ch: usize, (x0, y0, w, h): (usize, us
     out
 }
 
+avx2_too! {
+    /// A row of 4 x 4 blocks' means, a tie going to the even one as in block_table(4, 4).
+    fn quarter_row(rows: [&[u8]; 4], out: &mut [u8]) {
+        let rows = rows.map(|r| &r.as_chunks::<4>().0[..out.len()]);
+        for (x, o) in out.iter_mut().enumerate() {
+            let sum: u32 = rows.iter().map(|r| r[x].iter().map(|v| u32::from(*v)).sum::<u32>()).sum();
+            *o = ((sum + 7 + ((sum >> 4) & 1)) >> 4) as u8;
+        }
+    }
+}
+
+/// resize_area of one channel to exactly a quarter of either side.
+fn quarter_4x4_into(src: &[u8], w: usize, out: &mut [u8]) {
+    let w2 = w / 4;
+    let work = src.len();
+    over_bands_work(out, w2, work, |first, part| {
+        for (i, line) in part.chunks_exact_mut(w2).enumerate() {
+            quarter_row([0, 1, 2, 3].map(|k| &src[(4 * (first + i) + k) * w..][..w]), line);
+        }
+    });
+}
+
 /// halve_2x2 into complete destination rows of (stride, left) bytes, leaving the rest of each row alone.
 pub fn halve_2x2_into(src: &[u8], pitch: usize, ch: usize, (x0, y0, w, h): (usize, usize, usize, usize), out: &mut [u8], (stride, left): (usize, usize)) {
     let rowlen = w / 2 * ch;
@@ -1331,6 +1439,19 @@ mod tests {
             assert_ne!(at, libc::MAP_FAILED);
             assert_eq!(libc::mprotect(at.byte_add(page), page, libc::PROT_NONE), 0);
             std::slice::from_raw_parts_mut(at.cast::<u8>().add(page - len), len)
+        }
+    }
+
+    #[test]
+    fn soft_patches_leave_the_colours_and_no_edge_at_any_size_and_format() {
+        for (w, h) in [(1280u32, 720u32), (722, 1281), (3840, 2160), (40, 20), (2, 2)] {
+            let stripes: Vec<u8> = (0..w * h).flat_map(|i| if i % w < w / 2 { [200, 40, 40, 255] } else { [40, 40, 200, 255] }).collect();
+            let rgb = Frame::new(w, h, PixelFormat::Rgba, stripes);
+            let out = soft_patches(&rgb, 640, 360).unwrap();
+            assert_eq!((out.width, out.height, out.format), (640, 360, PixelFormat::I420));
+            let row = &out.data[..640];
+            assert!(row.windows(2).all(|y| y[0].abs_diff(y[1]) < 4), "{w}x{h}");
+            assert!(out.data[..640 * 360].iter().all(|y| *y > 40), "{w}x{h} went dark");
         }
     }
 
@@ -1494,10 +1615,10 @@ mod tests {
 
     #[test]
     fn halving_is_the_rounded_mean_of_each_block_in_any_box_and_size() {
-        // odd sizes and edges, boxes inside bigger pictures, one-byte, three and four-byte pixels, and two big enough to be banded
-        let sizes = [(2, 2), (3, 3), (5, 4), (17, 9), (31, 33), (64, 2), (100, 51), (127, 130), (3600, 600), (1800, 600)];
+        // odd sizes and edges, boxes inside bigger pictures, one-byte, three and four-byte pixels, and one big enough to be banded
+        let sizes = [(2, 2), (3, 3), (5, 4), (17, 9), (31, 33), (64, 2), (100, 51), (127, 130)];
         for ch in [1usize, 2, 3, 4] {
-            for (i, &(w, h)) in sizes.iter().enumerate() {
+            for (i, (w, h)) in sizes.into_iter().chain([(if ch == 1 { 3600 } else { 1800 }, 600)]).enumerate() {
                 let (pitch, x0, y0) = (w + 5, 3, 1);
                 let data = pseudo((pitch + 1) * (h + 3) * ch, (i * 7 + ch) as u64);
                 let got = halve_2x2(&data, pitch, ch, (x0, y0, w, h));
@@ -1913,6 +2034,63 @@ mod tests {
             data.resize(PixelFormat::I420.size(w, h), 128);
             let small = fit_frame(&Frame::new(w, h, PixelFormat::I420, data), 640, 360);
             assert!(small.data[..640 * 360].iter().all(|&y| y == 100), "bright column {at}: {:?}", &small.data[..4]);
+        }
+    }
+
+    #[test]
+    fn halving_one_channel_rounds_every_sum_as_the_table_does() {
+        let table = block_table(2, 2);
+        // Every sum of four bytes, one block each
+        let blocks: Vec<[u8; 4]> = (0..=255 * 4u32).map(|sum| std::array::from_fn(|k| ((sum + k as u32) / 4) as u8)).collect();
+        let (w2, h2) = (blocks.len(), 2);
+        let row = |pair: usize| blocks.iter().flat_map(move |b| [b[pair], b[pair + 1]]);
+        let src: Vec<u8> = row(0).chain(row(2)).chain(row(2)).chain(row(0)).collect();
+        for got in [resize_area(&src, w2 * 2, h2 * 2, 1, w2, h2), scalar_switch::plain(|| resize_area(&src, w2 * 2, h2 * 2, 1, w2, h2))] {
+            for (i, v) in got.iter().enumerate() {
+                assert_eq!(*v, table[i % w2], "sum {}", i % w2);
+            }
+        }
+    }
+
+    #[test]
+    fn one_channel_columns_blend_as_the_plain_loop_does() {
+        for (w, w2) in [(1usize, 9usize), (7, 40), (256, 1920), (144, 1081), (33, 8)] {
+            let row: Vec<u8> = (0..w).map(|i| (i * 7919 % 256) as u8).collect();
+            // The last places lie past the row, as a mirrored or cut picture's can
+            let mut taps = linear_taps(w, w2, false);
+            taps.extend([(w, w + 5, 2048, 0), (w + 1, 0, 1, 2047)]);
+            let xs: Vec<Across> = taps.iter().map(|t| Across { first: t.0.min(w - 1) as u32, second: t.1.min(w - 1) as u32, p: t.2 as i16, q: t.3 as i16 }).collect();
+            let (mut fast, mut plain) = (vec![0i16; taps.len()], vec![0i16; taps.len()]);
+            Columns::new(&taps, w).blend(&row, &mut fast);
+            blend_across(&row, &xs, 1, &mut plain);
+            assert_eq!(fast, plain, "{w} to {w2}");
+        }
+    }
+
+    #[test]
+    fn quarter_4x4_matches_block_table_for_every_sum_and_width() {
+        let table = block_table(4, 4);
+        for sum in 0..=255u32 * 16 {
+            let fast = ((sum + 7 + ((sum >> 4) & 1)) >> 4) as u8;
+            assert_eq!(fast, table[sum as usize], "sum {sum}");
+        }
+        for (w2, h2) in [(1usize, 1usize), (15, 3), (16, 4), (37, 5), (480, 270)] {
+            let (w, h) = (w2 * 4, h2 * 4);
+            let src: Vec<u8> = (0..w * h).map(|i| ((i * 7919 + i / w * 131 + 17) % 256) as u8).collect();
+            let got = resize_area(&src, w, h, 1, w2, h2);
+            let plain = scalar_switch::plain(|| resize_area(&src, w, h, 1, w2, h2));
+            assert_eq!(got, plain, "avx2 vs plain {w2}x{h2}");
+            for y in 0..h2 {
+                for x in 0..w2 {
+                    let mut sum = 0usize;
+                    for dy in 0..4 {
+                        for dx in 0..4 {
+                            sum += src[(y * 4 + dy) * w + x * 4 + dx] as usize;
+                        }
+                    }
+                    assert_eq!(got[y * w2 + x], table[sum], "({x},{y}) in {w2}x{h2}");
+                }
+            }
         }
     }
 }

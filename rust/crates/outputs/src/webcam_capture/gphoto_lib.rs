@@ -51,15 +51,6 @@ const MAX_QUEUED: usize = 4;
 const PER_FRAME: usize = 2;
 /// How long ending a stream waits for the camera's thread before leaving it to finish and let go by itself.
 const END_WAIT: Duration = Duration::from_secs(6);
-/// How long the camera's settings are left before they are read again. This is how a change the camera made on its own reaches the
-/// cards: a turn of the zoom ring (which changes the aperture and the apertures on offer), the mode dial, the camera's own buttons.
-/// Those are expected input, not an accident of polling. A read after each of the card's own requests (below) covers those, and
-/// camera events (gp_camera_wait_for_event) are not used instead because the D5100's live view isn't known to send them, a changed
-/// list isn't in them and a camera that does send them still needs this read as the fallback.
-const REFRESH: Duration = Duration::from_millis(1500);
-/// How long the card's aperture (or another setting that needs live view started again) has to stay unchanged before live view is
-/// cycled, so several clicks cost one restart.
-const RESTART_AFTER: Duration = Duration::from_millis(800);
 
 pub enum Kind {
     Toggle,
@@ -92,7 +83,7 @@ pub trait Rig: Send {
     fn capture(&mut self, _expect: usize, _stop: &dyn Fn() -> bool) -> Result<Vec<Shot>, Incomplete> {
         Err("this camera can't take photos".into())
     }
-    /// A flag that is set when the camera's thread is asked to end, which a photo being waited for ends its wait for.
+    /// A flag that is set when the camera's thread is asked to end: live view doesn't start again after that. A photo under way still comes.
     fn set_stop(&mut self, _stop: Arc<AtomicBool>) {}
     /// Live view off and the camera let go.
     fn close(&mut self);
@@ -515,11 +506,11 @@ fn run(mut connect: Connect, port: &str, model: &str, timing: Timing, stop: &Arc
                 }
             };
             if done_it.is_ok() && quirks::needs_live_view_restart(model, &name) {
-                restart_at = Some(Instant::now() + RESTART_AFTER);
+                restart_at = Some(Instant::now() + timing.cycle);
             }
             done += 1;
         }
-        if done > 0 || refreshed.elapsed() >= REFRESH {
+        if done > 0 || refreshed.elapsed() >= timing.refresh {
             *shared.lock().unwrap() = read_controls(r.as_mut());
             if stills.set_caps(Some(read_photo_caps(r.as_mut()))) {
                 notify_changed(port);
@@ -536,7 +527,7 @@ fn run(mut connect: Connect, port: &str, model: &str, timing: Timing, stop: &Arc
             restart_at = None;
             log::debug!("live view is cycled for the setting just changed");
             r.restart_live_view();
-            refreshed = Instant::now().checked_sub(REFRESH).unwrap_or_else(Instant::now);
+            refreshed = Instant::now().checked_sub(timing.refresh).unwrap_or_else(Instant::now);
         }
         match r.preview() {
             Ok(frame) => {
@@ -714,7 +705,7 @@ mod tests {
     }
 
     fn fast() -> Timing {
-        Timing { restart: Duration::from_millis(5), restart_max: Duration::from_millis(20), give_up_runs: 5, silent: Duration::from_secs(5), grace: Duration::from_secs(1) }
+        Timing { restart: Duration::from_millis(5), restart_max: Duration::from_millis(20), give_up_runs: 5, silent: Duration::from_secs(5), grace: Duration::from_secs(1), refresh: Duration::from_millis(200), cycle: Duration::from_millis(300) }
     }
 
     fn connecting(state: &Arc<Mutex<State>>) -> Connect {
@@ -1012,7 +1003,7 @@ mod tests {
     fn click_aperture(controls: &mut GphotoControls, picks: &[i64]) {
         for pick in picks {
             assert!(controls.set(APERTURE, *pick));
-            std::thread::sleep(Duration::from_millis(60));
+            std::thread::sleep(Duration::from_millis(20));
         }
     }
 
@@ -1025,7 +1016,7 @@ mod tests {
         click_aperture(&mut controls, &[0, 1, 2, 1, 0]);
         wait_for("live view to be cycled", || state.lock().unwrap().live_view_restarts == 1);
         assert_eq!(state.lock().unwrap().settings["f-number"].2, "f/3,5");
-        std::thread::sleep(RESTART_AFTER + Duration::from_millis(500));
+        std::thread::sleep(2 * fast().cycle);
         assert_eq!(state.lock().unwrap().live_view_restarts, 1, "five clicks, one cycle");
         // The frames carry on after it
         let before = state.lock().unwrap().previews;
@@ -1044,7 +1035,7 @@ mod tests {
         let mut controls = GphotoControls::new("gphoto2:usb:Q2");
         assert!(controls.set(EXPOSURE_COMP, 2) && controls.set(WHITE_BALANCE, 1));
         wait_for("both applied", || state.lock().unwrap().settings["whitebalance"].2 == "Daylight" && state.lock().unwrap().settings["exposurecompensation"].2 == "1");
-        std::thread::sleep(RESTART_AFTER + Duration::from_millis(500));
+        std::thread::sleep(2 * fast().cycle);
         assert_eq!(state.lock().unwrap().live_view_restarts, 0);
         drop(cap);
         // Aperture on another model, a Nikon too, and on a camera whose model isn't known
@@ -1056,7 +1047,7 @@ mod tests {
             let mut controls = GphotoControls::new(&location);
             click_aperture(&mut controls, &[0, 2]);
             wait_for("applied", || state.lock().unwrap().settings["f-number"].2 == "f/5,6");
-            std::thread::sleep(RESTART_AFTER + Duration::from_millis(500));
+            std::thread::sleep(2 * fast().cycle);
             assert_eq!(state.lock().unwrap().live_view_restarts, 0, "{model:?}");
         }
     }

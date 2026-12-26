@@ -1,4 +1,4 @@
-//! The Composite plugin's editor tests. The window reports the pointer in px of a picture this big.
+//! The Composite plugin's editor tests. The editor reports the pointer in px of a picture this big.
 
 use super::*;
 use crate::composite::{DEFAULT_MAX_ZOOM, MAX_NAME};
@@ -9,7 +9,7 @@ fn open() -> Rig {
     let mut r = rig();
     r.two_streams(0.0);
     r.plugin.shared.hub().main_frame = Some((solid([255, 0, 0], (90, 160)).into(), monotonic_ns() + 3600 * SECOND));
-    r.plugin.open_editor(&mut r.host);
+    r.ui("shown", json!([]));
     r
 }
 
@@ -35,7 +35,7 @@ impl Rig {
     }
 
     fn tile(&self, i: usize) -> Tile {
-        self.plugin.layout().tiles[i].clone()
+        self.plugin.edited().tiles[i].clone()
     }
 
     fn props(&self) -> Value {
@@ -43,7 +43,7 @@ impl Rig {
     }
 
     fn sources(&self) -> Vec<String> {
-        self.plugin.layout().tiles.iter().map(|t| t.source_id.clone()).collect()
+        self.plugin.edited().tiles.iter().map(|t| t.source_id.clone()).collect()
     }
 
     /// A name in the prompt the button opened.
@@ -69,16 +69,180 @@ fn a_closed_editor_is_freed() {
     assert!(r.plugin.editor_open());
     r.ui("closed", json!([]));
     assert!(!r.plugin.editor_open());
-    assert!(r.host.calls.iter().any(|c| c.starts_with("open_window editor")));
 }
 
 #[test]
-fn the_card_opens_the_editor_and_the_close_button_closes_it() {
+fn a_tile_stops_saying_its_stream_is_gone_once_a_picture_comes() {
+    let mut r = open();
+    let of_a = r.plugin.shared.hub().main_frame.take();
+    r.ui("shown", json!([]));
+    assert_eq!(r.props()["tiles"][0]["missing"], true, "its own picture hasn't been through yet");
+    r.plugin.editor_timer(&mut r.host);
+    r.plugin.shared.hub().main_frame = of_a;
+    let before = r.host.calls.len();
+    r.plugin.editor_timer(&mut r.host);
+    assert!(r.host.calls[before..].iter().any(|c| c.starts_with("set_ui_props editor") && c.contains(r#""missing":false,"name":"Phone A""#)), "{:?}", &r.host.calls[before..]);
+}
+
+#[test]
+fn the_card_only_opens_the_place_where_the_picture_is_made() {
     let mut r = rig();
     r.plugin.on_ui(&mut r.host, &UiEvent { ui: "card".into(), callback: "edit-clicked".into(), args: vec![] });
-    assert!(r.plugin.editor_open());
-    r.ui("close-clicked", json!([]));
-    assert!(r.host.calls.iter().any(|c| c == "close_window editor"));
+    assert!(r.host.calls.iter().any(|c| c == "open_picture"));
+    assert!(!r.plugin.editor_open(), "the window says when it's up");
+}
+
+/// Two saved layouts, "One" on Telescope, with the editor open.
+fn with_two() -> Rig {
+    let mut r = open();
+    r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0), Tile::boxed("b", "", 0.6, 0.6, 0.3, 0.3)]);
+    r.plugin.save_layout(&mut r.host, "Two");
+    r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 0.5, 1.0), Tile::boxed("b", "", 0.5, 0.0, 0.5, 1.0)]);
+    r.plugin.save_layout(&mut r.host, "One");
+    r.plugin.move_layout(&mut r.host, 1, 0);
+    r
+}
+
+fn rows(r: &Rig) -> Vec<(String, bool, bool)> {
+    r.props()["layouts"].as_array().unwrap().iter().map(|l| (l["name"].as_str().unwrap().into(), l["picked"] == true, l["on-now"] == true)).collect()
+}
+
+fn unseen(r: &Rig) -> bool {
+    r.host.picture.as_ref().unwrap().unseen
+}
+
+#[test]
+fn a_layout_clicked_in_the_editor_only_opens_until_it_is_put_on() {
+    let mut r = with_two();
+    assert!(!unseen(&r));
+    r.ui("layout-clicked", json!([1]));
+    assert_eq!(rows(&r), [("One".into(), false, true), ("Two".into(), true, false)]);
+    assert!(unseen(&r) && r.plugin.layout().name == "One");
+    // Changes to it stay in here too, and are kept when the editor is shut
+    r.plugin.select(1);
+    r.ui("radius-moved", json!([30.0]));
+    assert_eq!((r.tile(1).radius, r.plugin.layout().tiles[1].radius), (30, 0));
+    r.ui("closed", json!([]));
+    let saved = r.plugin.get_config();
+    assert_eq!(saved["draft"]["tiles"][1]["radius"], 30);
+    let mut later = rig();
+    later.plugin.set_config(&saved).unwrap();
+    assert_eq!((later.plugin.edited().tiles[1].radius, later.plugin.layout().name.as_str()), (30, "One"));
+    r.ui("shown", json!([]));
+    r.ui("put-on", json!([]));
+    assert_eq!((r.plugin.layout().name.as_str(), r.plugin.layout().tiles[1].radius), ("Two", 30));
+    assert!(!unseen(&r) && r.plugin.get_config().get("draft").is_none());
+}
+
+#[test]
+fn the_layout_that_goes_out_is_edited_as_it_is() {
+    let mut r = with_two();
+    r.plugin.select(1);
+    r.ui("radius-moved", json!([30.0]));
+    assert_eq!(r.plugin.layout().tiles[1].radius, 30, "people see it at once");
+    r.ui("layout-clicked", json!([1]));
+    r.ui("layout-clicked", json!([0]));
+    assert!(!unseen(&r) && r.tile(1).radius == 30, "back on it as it was left");
+    assert_eq!(r.props()["layouts"][0]["changed"], true);
+    r.ui("layout-clicked", json!([0]));
+    assert_eq!((r.tile(1).radius, r.props()["changed"].clone()), (0, json!(false)), "clicked again it's the saved one");
+}
+
+#[test]
+fn a_clicked_layout_goes_out_right_away_when_the_setting_says_so() {
+    let mut r = with_two();
+    r.ui("pick-shows-toggled", json!([true]));
+    r.ui("layout-clicked", json!([1]));
+    assert_eq!((r.plugin.layout().name.as_str(), unseen(&r)), ("Two", false));
+    assert_eq!(r.plugin.get_config()["pick_shows"], true);
+    assert!(r.plugin.preset_config().get("pick_shows").is_none(), "a preset leaves it alone");
+}
+
+#[test]
+fn shortcuts_and_the_main_window_switch_right_away_and_leave_the_editor_alone() {
+    let mut r = with_two();
+    r.ui("start-from", json!([2]));
+    let draft = r.plugin.edited().clone();
+    r.plugin.run_action(&mut r.host, "composite.layout", &json!({"op": "set", "option": "Two"}));
+    assert_eq!(r.plugin.layout().name, "Two");
+    r.ui("layout-picked", json!(["One"]));
+    assert_eq!(r.plugin.layout().name, "One");
+    assert_eq!(*r.plugin.edited(), draft);
+}
+
+#[test]
+fn while_the_picture_is_off_nobody_sees_any_of_it() {
+    let mut r = with_two();
+    r.ui("take-off", json!([]));
+    assert!(unseen(&r) && !r.host.picture.as_ref().unwrap().on);
+    r.ui("layout-clicked", json!([1]));
+    assert_eq!(rows(&r), [("One".into(), false, false), ("Two".into(), true, false)]);
+    r.ui("put-on", json!([]));
+    assert!(r.host.picture.as_ref().unwrap().on && r.plugin.layout().name == "Two");
+}
+
+#[test]
+fn a_deleted_layout_comes_back_where_it_was() {
+    let mut r = with_two();
+    r.ui("delete-clicked", json!([]));
+    assert_eq!((r.plugin.names(), r.props()["lost-name"].clone(), r.props()["lost-at"].clone()), (vec!["Two".to_string()], json!("One"), json!(0)));
+    r.ui("undo-clicked", json!([]));
+    assert_eq!((r.plugin.names(), r.props()["lost-shown"].clone()), (vec!["One".to_string(), "Two".to_string()], json!(false)));
+    // Its name taken again meanwhile, there's nothing to bring back
+    r.ui("delete-clicked", json!([]));
+    r.plugin.save_layout(&mut r.host, "One");
+    assert_eq!(r.props()["lost-shown"], false);
+}
+
+#[test]
+fn a_copy_goes_under_its_original_and_is_the_one_edited() {
+    let mut r = with_two();
+    r.ui("copy-clicked", json!([]));
+    assert_eq!(r.plugin.names(), ["One", "One 2", "Two"]);
+    assert_eq!(r.plugin.edited().name, "One 2");
+    r.ui("layout-moved", json!([1, 2]));
+    assert_eq!(r.plugin.names(), ["One", "Two", "One 2"]);
+}
+
+fn camera(id: &str, place: &str, used: bool) -> CameraInfo {
+    CameraInfo { placed: !place.is_empty(), id: id.into(), name: format!("Camera {id}"), look: telescope_core::joined::SourceLook { icon: "phone".into(), system: "android".into(), ..Default::default() }, place: place.into(), used, running: used, there: true }
+}
+
+#[test]
+fn a_camera_is_added_taken_out_and_started_for_the_layout_that_needs_it() {
+    let mut r = with_two();
+    r.host.all_cameras = vec![camera("a", "", true), camera("b", "Telescope #2", true), camera("c", "", false)];
+    r.plugin.on_event(&mut r.host, &Event::Custom { name: CAMERAS_CHANGED.into(), data: Value::Null });
+    let props = r.props();
+    let words: Vec<&str> = props["streams"].as_array().unwrap().iter().map(|s| s["word"].as_str().unwrap()).collect();
+    assert_eq!(words, ["Telescope #2", "Only here"]);
+    assert_eq!(props["add-items"], json!(["Camera c", "Add a source"]));
+    r.ui("add-camera", json!([0]));
+    assert!(r.host.calls.iter().any(|c| c == "use_in_picture c true"));
+    assert_eq!(r.sources(), ["a", "b", "c"]);
+    r.ui("add-camera", json!([1]));
+    assert!(r.host.calls.iter().any(|c| c == "use_in_picture a new source true"));
+    // The eye off, a camera that is only here can leave
+    r.ui("stream-toggled", json!([2, false]));
+    r.ui("take-out", json!([2]));
+    assert!(r.host.calls.iter().any(|c| c == "use_in_picture a false"), "{:?}", r.host.calls);
+    // A layout with a camera nobody uses starts it when it's put on
+    r.host.calls.clear();
+    r.ui("put-on", json!([]));
+    assert!(r.host.calls.iter().any(|c| c == "use_in_picture c true"));
+}
+
+#[test]
+fn the_first_time_it_starts_from_the_camera_on_telescope() {
+    let mut r = rig();
+    r.two_streams(0.0);
+    r.plugin.set_layout(&mut r.host, Layout::default());
+    r.ui("take-off", json!([]));
+    r.ui("shown", json!([]));
+    r.ui("picked", json!([]));
+    assert_eq!(r.sources(), ["a"]);
+    let now = r.host.picture.clone().unwrap();
+    assert!(!now.on && !now.can_show, "one camera isn't a picture of several");
 }
 
 #[test]
@@ -270,7 +434,7 @@ fn a_locked_stream_takes_no_change_and_the_list_picks_and_drags_layers() {
     r.picture(vec![Tile::boxed("a", "", 0.0, 0.0, 1.0, 1.0), Tile::boxed("b", "", 0.6, 0.6, 0.3, 0.3)]);
     // rows: b (front) then a
     let rows = r.props()["streams"].clone();
-    assert_eq!((rows[0]["layer"].clone(), rows[0]["locked"].clone(), rows[1]["layer"].clone()), (json!(true), json!(false), json!(true)));
+    assert_eq!((rows[0]["on"].clone(), rows[0]["locked"].clone(), rows[1]["on"].clone()), (json!(true), json!(false), json!(true)));
     r.ui("stream-picked", json!([0]));
     assert_eq!(r.props()["selected"], json!(1));
     // dragging row 0 (b) to row 1 puts it behind a
@@ -316,7 +480,7 @@ fn big_and_small_makes_the_stream_that_started_first_the_big_one() {
         stream("z-camera", "Z", numbered(solid([0, 0, 0], (90, 160)), 1, now)),
         stream("a-camera", "A", numbered(solid([0, 255, 0], (90, 160)), 2, now)),
     ];
-    r.plugin.open_editor(&mut r.host);
+    r.ui("shown", json!([]));
     assert_eq!(r.plugin.streams().iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["z-camera", "a-camera"]);
     r.ui("start-from", json!([1]));
     assert_eq!(r.sources()[0], "z-camera");
@@ -327,11 +491,11 @@ fn big_and_small_makes_the_stream_that_started_first_the_big_one() {
 fn starting_from_a_layout_and_saving_it() {
     let mut r = open();
     r.ui("start-from", json!([0])); // side by side
-    let middles: Vec<f64> = r.plugin.layout().tiles.iter().map(|t| ((t.y + t.h / 2.0) * 1000.0).round() / 1000.0).collect();
+    let middles: Vec<f64> = r.plugin.edited().tiles.iter().map(|t| ((t.y + t.h / 2.0) * 1000.0).round() / 1000.0).collect();
     assert_eq!(middles, [0.5, 0.5]);
     r.name("save-clicked", "Talk");
     assert_eq!(r.plugin.names(), ["Talk"]);
-    assert_eq!((r.props()["layout-current"].clone(), r.props()["saved"].clone()), (json!(0), json!(true)));
+    assert_eq!((r.props()["layouts"][0]["picked"].clone(), r.props()["saved"].clone(), r.props()["changed"].clone()), (json!(true), json!(true), json!(false)));
 }
 
 #[test]
@@ -402,6 +566,20 @@ fn the_preview_draws_while_the_window_is_open() {
     r.ui("closed", json!([]));
     r.plugin.on_event(&mut r.host, &Event::TimerFired { owner: NAME.into(), token: CompositePlugin::EDITOR_TIMER.into() });
     assert!(r.host.scheduled.is_empty(), "no more after it closes");
+}
+
+#[test]
+fn the_preview_stands_still_while_telescope_is_in_the_tray() {
+    let mut r = open();
+    let timer = Event::TimerFired { owner: NAME.into(), token: CompositePlugin::EDITOR_TIMER.into() };
+    r.plugin.on_event(&mut r.host, &Event::WindowShown { shown: false });
+    r.host.scheduled.clear();
+    r.plugin.on_event(&mut r.host, &timer);
+    assert!(r.host.images.is_empty() && !r.host.is_scheduled(CompositePlugin::EDITOR_TIMER));
+    r.plugin.on_event(&mut r.host, &Event::WindowShown { shown: true });
+    assert!(r.host.is_scheduled(CompositePlugin::EDITOR_TIMER));
+    r.plugin.on_event(&mut r.host, &timer);
+    assert!(!r.host.images.is_empty());
 }
 
 #[test]
@@ -541,4 +719,126 @@ fn saving_one_layout_too_many_keeps_the_prompt_open_and_says_why() {
     // One of them can still be saved over, and the next prompt starts clean
     r.name("save-clicked", &format!("Layout {}", MAX_LAYOUTS - 1));
     assert_eq!((r.props()["asking-name"].clone(), r.props()["ask-problem"].clone()), (json!(false), json!("")));
+}
+
+/// What Undo in the list is for: (it's there, for a deleted layout, whose, in which row).
+fn lost(r: &Rig) -> (bool, bool, String, i64) {
+    let p = r.props();
+    (p["lost-shown"] == true, p["lost-deleted"] == true, p["lost-name"].as_str().unwrap().into(), p["lost-at"].as_i64().unwrap())
+}
+
+#[test]
+fn a_layout_is_on_now_only_while_something_streams_to_the_camera() {
+    let mut r = with_two();
+    assert_eq!(rows(&r)[0], ("One".into(), true, true));
+    r.host.cameras.clear();
+    r.plugin.on_event(&mut r.host, &Event::StreamsChanged { count: 0 });
+    assert_eq!(rows(&r)[0], ("One".into(), true, false));
+}
+
+#[test]
+fn changes_left_behind_for_another_layout_come_back() {
+    let mut r = with_two();
+    r.ui("layout-clicked", json!([1]));
+    assert!(!lost(&r).0, "there was nothing to lose");
+    r.plugin.select(1);
+    r.ui("radius-moved", json!([30.0]));
+    r.ui("layout-clicked", json!([0]));
+    assert_eq!(lost(&r), (true, false, "Two".into(), 2), "under the one they were made in");
+    r.ui("undo-clicked", json!([]));
+    assert_eq!((r.plugin.edited().name.as_str(), r.plugin.edited().tiles[1].radius, lost(&r).0), ("Two", 30, false));
+    assert!(unseen(&r) && r.plugin.layout().name == "One", "and nobody sees them yet");
+    // Clicked once more it's the saved one
+    r.ui("layout-clicked", json!([1]));
+    assert_eq!((r.plugin.edited().tiles[1].radius, lost(&r).0), (0, true));
+    // A deleted one is another Undo, before that one
+    r.ui("delete-clicked", json!([]));
+    assert_eq!(lost(&r), (true, true, "Two".into(), 1));
+    r.ui("undo-clicked", json!([]));
+    r.ui("undo-clicked", json!([]));
+    assert_eq!((r.plugin.names().len(), r.plugin.edited().tiles[1].radius, lost(&r).0), (2, 30, false));
+    r.ui("layout-clicked", json!([1]));
+    r.ui("closed", json!([]));
+    r.ui("shown", json!([]));
+    assert!(!lost(&r).0);
+}
+
+#[test]
+fn changes_to_the_layout_people_see_come_back_there() {
+    let mut r = with_two();
+    r.plugin.select(1);
+    r.ui("radius-moved", json!([30.0]));
+    r.ui("layout-clicked", json!([1]));
+    assert!(!lost(&r).0, "it goes out as it is");
+    r.ui("layout-clicked", json!([0]));
+    r.ui("layout-clicked", json!([0]));
+    assert_eq!(lost(&r), (true, false, "One".into(), 1));
+    r.ui("undo-clicked", json!([]));
+    assert_eq!((r.plugin.layout().tiles[1].radius, unseen(&r)), (30, false));
+    // With a click showing a layout right away they're lost to that too
+    r.ui("pick-shows-toggled", json!([true]));
+    r.ui("layout-clicked", json!([1]));
+    assert_eq!(lost(&r).2, "One");
+    r.ui("undo-clicked", json!([]));
+    assert_eq!((r.plugin.layout().name.as_str(), r.plugin.layout().tiles[1].radius), ("One", 30));
+}
+
+/// What was asked of the window for the picture's cameras since the last time.
+fn asked(r: &mut Rig) -> Vec<String> {
+    std::mem::take(&mut r.host.calls).into_iter().filter(|c| c.starts_with("use_in_picture")).collect()
+}
+
+#[test]
+fn a_preset_a_shortcut_and_a_picked_layout_bring_their_cameras_and_an_undo_gives_them_back() {
+    let mut r = with_two();
+    r.host.all_cameras = vec![camera("a", "", true), camera("b", "", false), camera("c", "", false)];
+    let on = r.plugin.preset_config();
+    assert!(on["on"] == true && on.get("layouts").is_none());
+    r.plugin.run_action(&mut r.host, "composite.on", &json!({"op": "off"}));
+    let off = r.plugin.get_config();
+    assert!(asked(&mut r).is_empty());
+    // Twice before the window got to it, the first undo leaves the first preset's cameras alone
+    r.plugin.apply_preset(&mut r.host, &on).unwrap();
+    let once = r.plugin.get_config();
+    r.plugin.apply_preset(&mut r.host, &on).unwrap();
+    assert!(asked(&mut r).iter().all(|c| c == "use_in_picture b true"));
+    r.plugin.put_back(&mut r.host, &once).unwrap();
+    assert!(asked(&mut r).is_empty());
+    r.plugin.put_back(&mut r.host, &off).unwrap();
+    assert_eq!(asked(&mut r), ["use_in_picture b false"]);
+    r.plugin.put_back(&mut r.host, &off).unwrap();
+    assert!(asked(&mut r).is_empty(), "given back once");
+    // One without a layout, or that has the picture off, brings none
+    let mut bare = on.clone();
+    bare.as_object_mut().unwrap().shift_remove("layout");
+    r.plugin.apply_preset(&mut r.host, &bare).unwrap();
+    r.plugin.apply_preset(&mut r.host, &off).unwrap();
+    assert!(asked(&mut r).is_empty());
+    // The shortcut, also held down for a moment
+    r.plugin.run_action(&mut r.host, "composite.on", &json!({"op": "on"}));
+    assert_eq!(asked(&mut r), ["use_in_picture b true"]);
+    // A tool that changes how long a switch takes hands back everything else with it
+    let mut slower = r.plugin.get_config();
+    slower["transition"]["ms"] = json!(900);
+    r.plugin.apply_preset(&mut r.host, &slower).unwrap();
+    assert!(asked(&mut r).is_empty());
+    r.plugin.pick(&mut r.host, "Two");
+    assert!(asked(&mut r).iter().all(|c| c.ends_with("true")));
+}
+
+#[test]
+fn a_background_picked_for_one_layout_never_lands_on_the_next() {
+    let mut r = open();
+    r.name("save-clicked", "Talk");
+    let answer = |r: &mut Rig, request| r.plugin.on_event(&mut r.host, &Event::RequestDone { request, ok: true, message: String::new(), data: json!({"path": "/p/sea.png"}) });
+    let asked = |r: &Rig| r.plugin.editor.as_ref().unwrap().picture_asked.as_ref().unwrap().0;
+    r.ui("picture-clicked", json!([]));
+    let request = asked(&r);
+    r.plugin.set_layout(&mut r.host, Layout::named("Desk", Vec::new())); // a shortcut or a scene
+    answer(&mut r, request);
+    assert_eq!(r.plugin.edited().picture, "");
+    r.ui("picture-clicked", json!([]));
+    let request = asked(&r);
+    answer(&mut r, request);
+    assert_eq!(r.plugin.edited().picture, "/p/sea.png");
 }

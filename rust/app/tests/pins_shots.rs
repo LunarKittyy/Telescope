@@ -1,4 +1,4 @@
-// Pictures of the Stats card and the bottom bar with its pins, new look only, for a look by eye:
+// Pictures of the Stats card and the status bar with its pins, new look only, for a look by eye:
 // PIN_SHOTS=dir cargo nextest run -p telescope-app pins_shots::, each as NAME.png at 2x.
 use crate::rig;
 
@@ -122,7 +122,7 @@ fn rig() -> Rig {
 fn bar_shot(r: &Rig, dir: &Path, name: &str, width: f32, tall: f32) {
     r.w.ui.window().set_size(slint::LogicalSize::new(width, 700.0));
     for _ in 0..20 {
-        r.skip(50);
+        r.tick(50);
         offscreen::redraw(r.w.ui.window());
         r.w.process();
     }
@@ -170,7 +170,7 @@ fn bar_drag_shot() {
     use slint::platform::{PointerEventButton, WindowEvent};
     let r = rig();
     for _ in 0..10 {
-        r.skip(50);
+        r.tick(50);
         r.w.process();
     }
     let rows = r.rows("bar-pins");
@@ -189,7 +189,7 @@ fn bar_drag_shot() {
         r.w.process();
     }
     for _ in 0..8 {
-        r.skip(50);
+        r.tick(50);
     }
     bar_shot(&r, &dir, "bar-drag-midway", 1100.0, 40.0);
 }

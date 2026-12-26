@@ -9,7 +9,7 @@
 use telescope_core::i18n::Fields;
 use crate::webcam_capture::{self, ReaderDeps};
 use crate::webcam_controls::{jog_value, FAR, NEAR};
-use crate::webcam_controls::{apply_order, auto_of, choice_text, default_of, local_flicker, shown_value, stops_apart, Control, Controls, AUTOS};
+use crate::webcam_controls::{apply_order, auto_of, choice_text, default_of, local_flicker, shown_value, stops_apart, Control, Controls, AUTOS, AUTO_OF};
 use crate::webcam_hold::{jog_level, JogHold, JogTick};
 use telescope_core::hold::{self, Hold, Tick, TICK_MS};
 use crate::webcams::{self, Choice, Device};
@@ -23,7 +23,9 @@ use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, Decoder, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::source::{ControlClient, SourceAbout, SourceStills, StreamSource};
-use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
+use telescope_core::ui::{ActionSpec, CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
+
+mod actions;
 
 pub const NAME: &str = "webcam";
 pub const SOURCE_PREFIX: &str = "webcam:";
@@ -40,6 +42,7 @@ const T_HOLD: &str = "hold";
 const T_JOG: &str = "jog";
 const P_REPORTED: &str = "reported";
 const P_UNPLUGGED: &str = "unplugged";
+const P_OBS_OFF: &str = "obs-off";
 const P_DSLRS: &str = "dslrs";
 
 /// The card's picture settings, by section, in the order they're shown: (section, icon, [(name, label)]).
@@ -113,6 +116,15 @@ fn flicker_label(v: i64) -> Option<String> {
         3 => tr("Auto"),
         _ => return None,
     })
+}
+
+/// A menu's entry as the card shows it.
+fn menu_text(c: &Control, entry: i64) -> String {
+    if c.name == "anti_flicker" && c.labels.is_empty() { flicker_label(entry).unwrap_or(entry.to_string()) } else { choice_text(c, entry as usize) }
+}
+
+fn is_switch(c: &Control) -> bool {
+    c.kind == "bool" || (c.kind == "int" && (c.minimum, c.maximum) == (0, 1))
 }
 
 /// One camera's saved settings: its size (None for Auto), fps and picture settings.
@@ -223,8 +235,9 @@ impl Default for System {
                     webcam_capture::v4l2::open(&d.location, c)
                 }
             }),
-            users: Arc::new(|p: &str| if webcams::is_gphoto(p) { String::new() } else { webcams::who_uses(p, "/proc") }),
-            exists: Arc::new(|p: &str| if webcams::is_gphoto(p) { webcams::gphoto_present(p, "/dev/bus/usb") } else { std::path::Path::new(p).exists() }),
+            // Whoever has a loopback camera open besides Telescope is the one sending to it
+            users: Arc::new(|p: &str| if webcams::is_gphoto(p) || webcams::is_loopback(std::path::Path::new(webcams::SYSFS), p) { String::new() } else { webcams::who_uses(p, "/proc") }),
+            exists: Arc::new(|p: &str| if webcams::is_gphoto(p) { webcams::gphoto_present(p, "/dev/bus/usb") } else { webcams::node_there(std::path::Path::new(webcams::SYSFS), p) }),
         };
         #[cfg(windows)]
         return System {
@@ -262,6 +275,10 @@ pub struct WebcamSource {
 }
 
 impl WebcamSource {
+    fn is_obs(&self) -> bool {
+        self.key == webcams::OBS_KEY
+    }
+
     fn deps(&self) -> ReaderDeps {
         let (s1, s2, k1, k2) = (self.shared.clone(), self.shared.clone(), self.key.clone(), self.key.clone());
         let poster = self.poster.clone();
@@ -280,6 +297,7 @@ impl WebcamSource {
             opener: self.system.opener.clone(),
             users: self.system.users.clone(),
             exists: self.system.exists.clone(),
+            gone: if self.is_obs() { webcam_capture::OBS_OFF_TEXT } else { webcam_capture::GONE_TEXT },
         }
     }
 }
@@ -306,7 +324,10 @@ impl StreamSource for WebcamSource {
         self.name.lock().unwrap().clone()
     }
     fn about(&self) -> SourceAbout {
-        SourceAbout::found("video", if self.key.starts_with(webcams::GPHOTO_KEY) { tr("Camera") } else { tr("Webcam") })
+        if self.is_obs() {
+            return SourceAbout::found("video", tr("Another program")).from_system("program");
+        }
+        SourceAbout::found("video", if self.key.starts_with(webcams::GPHOTO_KEY) { tr("Camera") } else { tr("Webcam") }).from_system("webcam")
     }
     fn url(&self) -> String {
         SOURCE_PREFIX.into()
@@ -317,7 +338,7 @@ impl StreamSource for WebcamSource {
             return true;
         }
         if let Some(p) = &self.poster {
-            p.post(P_UNPLUGGED, json!([self.id(), self.name()]));
+            p.post(if self.is_obs() { P_OBS_OFF } else { P_UNPLUGGED }, json!([self.id(), self.name()]));
         }
         false
     }
@@ -331,7 +352,7 @@ impl StreamSource for WebcamSource {
     }
     fn decoder(&self) -> Option<Box<dyn Decoder>> {
         let choice = self.last.lock().unwrap().clone()?;
-        (!choice.compressed()).then(|| Box::new(webcam_capture::RawDecoder { fourcc: choice.fourcc, width: choice.width, height: choice.height }) as Box<dyn Decoder>)
+        (!choice.compressed()).then(|| Box::new(webcam_capture::RawDecoder { fourcc: choice.fourcc, width: choice.width, height: choice.height, bt709: self.is_obs() }) as Box<dyn Decoder>)
     }
     fn control_client(&self) -> Option<Box<dyn ControlClient>> {
         Some(Box::new(NoControl))
@@ -344,7 +365,7 @@ impl StreamSource for WebcamSource {
         }
     }
     fn lost_hint(&self) -> String {
-        tr("Check that the webcam is plugged in.")
+        if self.is_obs() { tr("Start the virtual camera in OBS.") } else { tr("Check that the webcam is plugged in.") }
     }
     fn waiting_text(&self) -> String {
         self.waiting.lock().unwrap().clone()
@@ -378,6 +399,8 @@ pub struct WebcamPlugin {
     states: HashMap<String, (String, String)>,
     modes: HashMap<String, String>,
     selected_key: String,
+    /// Which of several cameras of one name each is, by key (tell_apart).
+    numbers: HashMap<String, u32>,
     stopped: bool,
     pace: crate::scan_pace::ScanPace,
     /// The rows the card holds now, so an unchanged list is never sent again (a new list rebuilds every slider and breaks off a drag)
@@ -388,6 +411,12 @@ pub struct WebcamPlugin {
     held: Option<Hold>,
     /// The focus jog's handle while it's held out, if it is
     jogged: Option<JogHold>,
+    /// Where each switch was when a held key began.
+    switched: HashMap<String, Option<bool>>,
+    /// The last action got as far as the camera, which didn't take it.
+    refused: bool,
+    /// What the shortcut actions were made from.
+    actions_made_from: String,
     /// Where the DSLR look's thread reaches this plugin from, once there is a poster.
     dslr_poster: Arc<Mutex<Option<Arc<dyn Poster>>>>,
 }
@@ -411,7 +440,8 @@ impl WebcamPlugin {
     pub fn new(scan: Scanner, controls_for: ControlsFor, system: System) -> WebcamPlugin {
         WebcamPlugin {
             scan, controls_for, system, shared: Arc::default(), poster: None, controls: HashMap::new(), backends: HashMap::new(),
-            sources: HashMap::new(), states: HashMap::new(), modes: HashMap::new(), selected_key: String::new(), stopped: false, pace: Default::default(), shown_rows: None, shown_tiles: None, held: None, jogged: None, dslr_poster: Arc::default(),
+            sources: HashMap::new(), states: HashMap::new(), modes: HashMap::new(), selected_key: String::new(), numbers: HashMap::new(), stopped: false, pace: Default::default(), shown_rows: None, shown_tiles: None, held: None, jogged: None,
+            switched: HashMap::new(), refused: false, actions_made_from: String::new(), dslr_poster: Arc::default(),
         }
     }
 
@@ -448,13 +478,16 @@ impl WebcamPlugin {
     }
 
     pub fn rescan(&mut self, host: &mut dyn Host) {
-        let found = match (self.scan)() {
+        let mut found = match (self.scan)() {
             Ok(f) => f,
             Err(e) => {
                 log::error!("Couldn't look for webcams: {e}");
                 return;
             }
         };
+        if webcams::tell_apart(&mut found, &mut self.numbers) {
+            host.schedule_save();
+        }
         let gone: Vec<String> = self.shared.devices.lock().unwrap().keys().filter(|k| !found.iter().any(|d| &d.key == *k)).cloned().collect();
         for key in gone {
             self.backends.remove(&key); // its handle on the camera is dead; a replugged one gets a fresh one
@@ -571,6 +604,9 @@ impl WebcamPlugin {
 
     /// What reads and sets this webcam's controls, kept while it's plugged in as it is.
     fn backend(&mut self, key: &str) -> Option<&mut Box<dyn Controls>> {
+        if key == webcams::OBS_KEY {
+            return None; // it has none, and a handle kept on it would count as one of its openers
+        }
         let device = self.shared.device(key)?;
         if self.backends.get(key).is_none_or(|(d, _)| *d != device) {
             self.backends.remove(key);
@@ -789,7 +825,31 @@ impl WebcamPlugin {
         self.shown_rows = Some(rows);
         self.shown_tiles = Some(tiles);
         host.set_ui_props("card", &props);
+        self.follow_actions(host);
         new_rows || new_tiles
+    }
+
+    /// These picture settings back to the camera's defaults, as last read.
+    fn reset_some(&mut self, key: &str, names: &[String]) {
+        let have = self.controls(key);
+        for name in apply_order(names) {
+            let Some(control) = have.get(&name) else { continue };
+            if control.transient {
+                continue;
+            }
+            if auto_of(&name).and_then(|a| have.get(a)).is_some_and(|a| if names.contains(&a.name) { a.default != 0 } else { a.value != 0 }) {
+                continue; // auto: the manual value can't be set and doesn't matter
+            }
+            if control.value != default_of(control) {
+                let d = default_of(control);
+                if let Some(b) = self.backend(key) {
+                    b.set(&name, d);
+                }
+            }
+        }
+        if !names.is_empty() {
+            self.read_controls(key);
+        }
     }
 
     /// Every picture setting back to the camera's default (anti-flicker to the local mains).
@@ -798,28 +858,12 @@ impl WebcamPlugin {
         if self.backend(&key).is_none() {
             return;
         }
-        let have = self.read_controls(&key);
-        let names: Vec<String> = have.keys().cloned().collect();
-        for name in apply_order(&names) {
-            let control = &have[&name];
-            if control.transient {
-                continue;
-            }
-            if auto_of(&name).and_then(|a| have.get(a)).is_some_and(|a| a.default != 0) {
-                continue; // auto by default: the manual value can't be set and doesn't matter
-            }
-            if control.value != default_of(control) {
-                let d = default_of(control);
-                if let Some(b) = self.backend(&key) {
-                    b.set(&name, d);
-                }
-            }
-        }
+        let names: Vec<String> = self.read_controls(&key).into_keys().collect();
+        self.reset_some(&key, &names);
         let removed = self.shared.settings.lock().unwrap().get_mut(&key).and_then(|c| c.controls.take()).is_some();
         if removed {
             host.schedule_save();
         }
-        self.read_controls(&key);
     }
 
     // ── The card ──────────────────────────────────────────────────────────
@@ -916,22 +960,13 @@ impl WebcamPlugin {
                 } else if c.kind == "buttons" {
                     row["kind"] = json!("jog");
                     row["options"] = json!([tr("Near"), tr("Focus"), tr("Far")]);
-                } else if c.kind == "bool" || (c.kind == "int" && (c.minimum, c.maximum) == (0, 1)) {
+                } else if is_switch(c) {
                     row["kind"] = json!("switch");
                     row["checked"] = json!(c.value != 0);
                     row["icon"] = json!(if *name == "frame_rate_drop" { "moon" } else { "sun" });
                 } else if c.kind == "menu" {
                     row["kind"] = json!("menu");
-                    let options: Vec<String> = c.menu.iter().map(|v| {
-                        if c.labels.get(*v as usize).is_some() {
-                            choice_text(c, *v as usize)
-                        } else if *name == "anti_flicker" {
-                            flicker_label(*v).unwrap_or(v.to_string())
-                        } else {
-                            v.to_string()
-                        }
-                    }).collect();
-                    row["options"] = json!(options);
+                    row["options"] = json!(c.menu.iter().map(|v| menu_text(c, *v)).collect::<Vec<_>>());
                     row["index"] = json!(c.menu.iter().position(|v| *v == c.value).unwrap_or(0));
                 } else {
                     row["kind"] = json!("slider");
@@ -982,7 +1017,7 @@ impl WebcamPlugin {
         let (kind, text) = if key.is_empty() {
             ("status_dim", String::new())
         } else if state == "gone" || self.shared.device(key).is_none() {
-            ("status_warn", tr("Not plugged in"))
+            ("status_warn", if key == webcams::OBS_KEY { tr("Not sending anything") } else { tr("Not plugged in") })
         } else if state == "denied" {
             ("status_err", tr("Blocked by Windows or security software"))
         } else if state == "busy" {
@@ -1033,6 +1068,7 @@ impl WebcamPlugin {
             self.shown_tiles = Some(tiles);
         }
         host.set_ui_props("card", &props);
+        self.follow_actions(host);
     }
 }
 
@@ -1100,6 +1136,10 @@ impl Plugin for WebcamPlugin {
                     if !self.stopped {
                         host.schedule(0, T_SCAN);
                     }
+                } else if token == P_OBS_OFF {
+                    let id = data.get(0).and_then(Value::as_str).unwrap_or("");
+                    host.show_issue("start", Issue { title: tr("OBS isn't sending a picture"), text: tr("Start the virtual camera in OBS or pick another camera."),
+                                                     actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::CameraConnects(id.into()));
                 } else if token == P_UNPLUGGED {
                     let text = |i: usize| data.get(i).and_then(Value::as_str).unwrap_or("");
                     let (id, name) = (text(0), text(1));
@@ -1112,6 +1152,7 @@ impl Plugin for WebcamPlugin {
                 let key = source_id.strip_prefix(SOURCE_PREFIX).unwrap_or("").to_string();
                 if key != self.selected_key {
                     self.release_hold(host);
+                    self.release_switches(host);
                     self.selected_key = key.clone();
                     if self.shared.device(&key).is_some() {
                         self.read_controls(&key);
@@ -1189,6 +1230,26 @@ impl Plugin for WebcamPlugin {
         self.render(host);
     }
 
+    fn actions(&mut self) -> Vec<ActionSpec> {
+        self.action_list()
+    }
+
+    fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
+        self.act(host, id.strip_prefix("webcam.")?, params)
+    }
+
+    fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) {
+        let Some(name) = id.strip_prefix("webcam.") else { return };
+        if let Some(back) = self.switched.get_mut(name).and_then(|held| telescope_core::actions::hold_released(params, held)) {
+            self.set_control(host, name, i64::from(back));
+            self.render(host);
+        }
+    }
+
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+        self.why(id.strip_prefix("webcam.")?)
+    }
+
     fn diagnostics(&self) -> Vec<(String, String)> {
         let devices = self.shared.devices.lock().unwrap();
         let found: Vec<String> = devices.values().map(|d| format!("{} ({} modes)", d.name, d.modes.len())).collect();
@@ -1203,11 +1264,40 @@ impl Plugin for WebcamPlugin {
         out
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        let Some(cam) = saved["cameras"].get(&self.selected_key).and_then(Value::as_object).map(CamCfg::from_json) else { return String::new() };
+        let size = cam.size.map_or_else(|| tr("Auto"), |(w, h)| format!("{w} × {h}"));
+        std::iter::once(size).chain(cam.fps.map(|fps| format!("{fps} fps"))).collect::<Vec<_>>().join(", ")
+    }
+
+    /// Only the camera picked now counts, and a manual value does nothing while its auto setting is on.
+    fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        let entry = |cfg: &Value| cfg["cameras"].get(&self.selected_key).cloned();
+        let Some(was) = entry(saved) else {
+            (*saved, *now) = (json!({}), json!({}));
+            return;
+        };
+        (*saved, *now) = (was, entry(now).unwrap_or_else(|| json!({})));
+        let on = |cfg: &Value, auto: &str| cfg["controls"][auto].as_i64().is_some_and(|v| v != 0);
+        for (manual, _) in AUTO_OF.iter().filter(|(_, auto)| on(saved, auto) && on(now, auto)).collect::<Vec<_>>() {
+            for cfg in [&mut *saved, &mut *now] {
+                if let Some(controls) = cfg["controls"].as_object_mut() {
+                    controls.remove(*manual);
+                }
+            }
+        }
+    }
+
     fn get_config(&self) -> Value {
         let s = self.shared.settings.lock().unwrap();
         let mut keys: Vec<&String> = s.keys().collect();
         keys.sort();
-        json!({"cameras": keys.into_iter().map(|k| (k.clone(), s[k].to_json())).collect::<Map<String, Value>>()})
+        let mut out = json!({"cameras": keys.into_iter().map(|k| (k.clone(), s[k].to_json())).collect::<Map<String, Value>>()});
+        let numbers: std::collections::BTreeMap<&String, &u32> = self.numbers.iter().filter(|(_, n)| **n > 1).collect();
+        if !numbers.is_empty() {
+            out["numbers"] = json!(numbers);
+        }
+        out
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
@@ -1219,17 +1309,21 @@ impl Plugin for WebcamPlugin {
             }
         }
         *self.shared.settings.lock().unwrap() = settings;
+        self.numbers = cfg.get("numbers").and_then(Value::as_object).into_iter().flatten()
+            .filter_map(|(key, n)| Some((key.clone(), u32::try_from(n.as_u64()?).ok().filter(|n| (2..100).contains(n))?))).collect();
         Ok(())
     }
 
     /// A preset brings back the size, rate and picture settings of the webcam picked now, from the entry the preset holds for it. Only what the
     /// entry says is changed: the other cameras, and what it leaves out, keep what they have. The settings are kept even when the camera isn't
     /// there, and go onto it when it opens. A key that is null puts the size or rate back to Auto or the default; a key that is missing
-    /// (which is how Auto and the default are saved) leaves it as it is.
+    /// (which is how Auto and the default are saved) leaves it as it is. A picture setting that is null goes back to the camera's default.
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
         let key = self.selected_key.clone();
         let Some(entry) = cfg.get("cameras").and_then(|c| c.get(&key)).and_then(Value::as_object) else { return Ok(()) };
         let wanted = CamCfg::from_json(entry);
+        let forgotten: Vec<String> = entry.get("controls").and_then(Value::as_object).into_iter().flatten()
+            .filter(|(_, v)| v.is_null()).map(|(n, _)| n.clone()).collect();
         let changed = {
             let mut s = self.shared.settings.lock().unwrap();
             let have = s.entry(key.clone()).or_default();
@@ -1240,6 +1334,7 @@ impl Plugin for WebcamPlugin {
             if entry.contains_key("fps") {
                 have.fps = wanted.fps;
             }
+            have.controls = have.controls.take().map(|list| list.into_iter().filter(|(n, _)| !forgotten.contains(n)).collect::<Vec<_>>()).filter(|l| !l.is_empty());
             // Kept now, whether or not the camera can take them at the moment
             for (name, value) in wanted.controls.iter().flatten() {
                 let list = have.controls.get_or_insert_with(Vec::new);
@@ -1250,6 +1345,7 @@ impl Plugin for WebcamPlugin {
             }
             before != (have.size, have.fps)
         };
+        self.reset_some(&key, &forgotten);
         if let Some(controls) = &wanted.controls {
             let names: Vec<String> = controls.iter().map(|(n, _)| n.clone()).collect();
             for name in apply_order(&names) {

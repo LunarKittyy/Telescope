@@ -96,7 +96,9 @@ Blur now
 With several cameras it watches the one shown in the window, and blurs the others while that one is covered.
 
 {% <upcoming version="5.5.0"> %}
-A camera that starts while Privacy blur is on is blurred until people have been looked for in its picture once. That usually takes less than a second.
+A camera that starts while Privacy blur is on is blurred until people have been looked for in its first pictures. That usually takes less than a second.
+
+With several cameras it counts the people on each one separately. A camera with more than one person in it is blurred even if it isn't the one shown in the window. While the shown one is covered all the others are blurred too.
 
 **Blur now** is still on after you close Telescope and open it again.
 {% </upcoming> %}
@@ -104,6 +106,8 @@ A camera that starts while Privacy blur is on is blurred until people have been 
 ## Chroma key {#chroma-key}
 
 Swaps a green or blue screen for a colour or a picture. No download, sharper edges than Background and much less work for the computer. It's under **Look**.
+
+A picture in **Background** covers the screen too. Set Background to **Off** or **Blur** to see the one from Chroma key.
 
 Screen{{ <button_icon name="monitor" /> }}
 : **Green**, **Blue** or **Picked**, where you click the screen in the preview.
@@ -132,8 +136,8 @@ Writing{{ <button_icon name="contrast" /> }}
 Shape{{ <button_icon name="corners" /> }}
 : **Auto** works out the real shape from the corners. **A4**, **Letter** and **Square** force one. **Fill** stretches it over the whole frame.
 
-Width and height pad
-: Drag it if the page still looks squashed, from 50% to 200%. Double-click to reset.
+Width and Height
+: Move these sliders if the page still looks squashed, from 50% to 200%. Double-click one to reset it.
 
 The sheet is shown in its real proportions with bars beside it. Clicks, **Tap a point** and scroll zoom still land where you click.
 

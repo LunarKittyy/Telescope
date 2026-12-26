@@ -12,7 +12,7 @@ use telescope_core::event::Event;
 use telescope_core::host::Host;
 use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::json::{dumps, Style};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::py::truthy;
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::text::{py_lines, py_space, py_strip};
@@ -604,6 +604,14 @@ impl Plugin for NotesPlugin {
             }
             _ => {}
         }
+    }
+
+    fn switched_on(&self) -> Option<Switched> {
+        Some(self.is_sent().into())
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
+        if on { self.send(host) } else { self.clear(host) }
     }
 
     fn card(&mut self) -> Option<CardSpec> {

@@ -376,6 +376,7 @@ fn settings_with(label: &str, list: Vec<PluginInfo>, setup: impl FnOnce(&Path, &
         commit: || "",
         release_memory: || {},
         release_memory_soon: || {},
+        frames_are_coming: |_| {},
         relaunch: |argv| {
             RELAUNCHED.lock().unwrap().push(argv.to_vec());
             Ok(())

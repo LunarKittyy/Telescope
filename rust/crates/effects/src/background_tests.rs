@@ -75,10 +75,29 @@ impl Rig {
 
     fn event(&mut self, e: Event) {
         self.plugin.on_event(&mut self.host, &e);
+        self.settle();
+    }
+
+    /// Waits for the files being read and looked for, and hands the plugin what their threads post. A room being drawn is left for hears().
+    fn settle(&mut self) {
+        loop {
+            // The thread keeps its share of the list until it has posted
+            let busy = Arc::strong_count(&self.plugin.read) > 1 || self.plugin.missing.is_looking();
+            let (files, others): (Vec<_>, Vec<_>) = self.host.take_posted().into_iter().partition(|(token, _)| [PICTURE_READ, LOOKED].contains(&token.as_str()));
+            self.host.posted.lock().unwrap().extend(others);
+            if !busy && files.is_empty() {
+                return;
+            }
+            for (token, data) in files {
+                self.plugin.on_event(&mut self.host, &Event::Posted { owner: NAME.into(), token, data });
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
     }
 
     fn ui(&mut self, callback: &str, args: Vec<Value>) {
         self.plugin.on_ui(&mut self.host, &UiEvent { ui: "card".into(), callback: callback.into(), args });
+        self.settle();
     }
 
     fn set_mode(&mut self, mode: &str) {
@@ -296,6 +315,203 @@ fn choosing_a_picture_opens_at_home_and_a_bad_one_keeps_the_mode() {
     assert_eq!(rig.shown("picture-text"), json!("beach.png"));
 }
 
+impl Rig {
+    /// The dialog that is open gives this file, or nothing.
+    fn answer(&mut self, path: Option<&str>) {
+        let request = self.plugin.asked.expect("a dialog open");
+        self.event(Event::RequestDone { request, ok: path.is_some(), message: String::new(), data: path.map_or(Value::Null, |p| json!({"path": p})) });
+    }
+
+    fn open(&mut self, path: &str) {
+        self.ui("picture-clicked", vec![]);
+        self.answer(Some(path));
+    }
+
+    /// The files of the window's own tiles.
+    fn tiles(&self) -> Vec<String> {
+        self.shown("pictures").as_array().unwrap().iter().filter_map(|t| path_of(t["id"].as_str().unwrap()).map(String::from)).collect()
+    }
+}
+
+#[test]
+fn an_opened_picture_stays_on_the_list_until_its_cross() {
+    let mut rig = Rig::with(BackgroundPlugin::with_reader(reader_of([1, 2, 3])), None, vision::READY);
+    rig.open("/a/beach.png");
+    rig.open("/b/beach.png");
+    assert_eq!(rig.tiles(), ["/b/beach.png", "/a/beach.png"]);
+    rig.open("/b/nope.png");
+    assert_eq!(rig.tiles(), ["/b/beach.png", "/a/beach.png"], "one that can't be read isn't listed");
+    rig.ui("picture-chosen", vec![json!("file:/a/beach.png")]);
+    assert_eq!((rig.shown("pictures-picked"), rig.shown("picture-problem")), (json!("file:/a/beach.png"), json!("")));
+    assert_eq!(rig.tiles(), ["/b/beach.png", "/a/beach.png"], "a tile stays under the pointer");
+    rig.ui("picture-removed", vec![json!("file:/a/beach.png")]);
+    assert_eq!(rig.tiles(), ["/b/beach.png"]);
+    assert_eq!(rig.plugin.get_config()["picture"], json!("/a/beach.png"), "it stays in use until another is picked");
+}
+
+#[test]
+fn a_full_list_says_so_and_keeps_every_picture() {
+    let mut rig = Rig::with(BackgroundPlugin::with_reader(reader_of([1, 2, 3])), None, vision::READY);
+    for i in 0..15 {
+        rig.open(&format!("/{i}/beach.png"));
+    }
+    let before = rig.tiles();
+    rig.open("/new/beach.png");
+    assert_eq!((rig.tiles(), rig.shown("pictures-own")), (before, json!(15)));
+    assert_eq!(rig.shown("picture-problem"), json!("15 pictures is the most. Remove one to add another."));
+    assert_eq!(rig.plugin.get_config()["picture"], json!("/14/beach.png"));
+    rig.ui("picture-removed", vec![json!("file:/3/beach.png")]);
+    assert_eq!(rig.shown("picture-problem"), json!(""));
+    rig.open("/new/beach.png");
+    assert_eq!(rig.tiles()[0], "/new/beach.png");
+}
+
+/// A drive that is off: it answers once `off` ends.
+fn off_drive(off: &Arc<std::sync::atomic::AtomicBool>) -> impl Fn() + Send + Sync + 'static {
+    let off = off.clone();
+    move || while off.load(std::sync::atomic::Ordering::SeqCst) {
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn a_drive_that_is_off_never_holds_up_the_window() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let off = Arc::new(AtomicBool::new(true));
+    let (waits, reads, read) = (off_drive(&off), off_drive(&off), reader_of([1, 2, 3]));
+    let looked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let looks = looked.clone();
+    let file = telescope_core::testing::scratch_dir("background-pictures-off").join("list.json");
+    std::fs::write(&file, json!((0..15).map(|i| format!("/{i}/beach.png")).collect::<Vec<_>>()).to_string()).unwrap();
+    let reader: PictureReader = Arc::new(move |path| {
+        reads();
+        read(path)
+    });
+    let there: Lookup = Arc::new(move |path| {
+        looks.fetch_add(1, Ordering::SeqCst);
+        waits();
+        !path.starts_with("/3")
+    });
+    let mut plugin = BackgroundPlugin::with_reader(reader).remembering_in(&file).looking_with(there);
+    let mut host = FakeHost::new();
+    let began = std::time::Instant::now();
+    plugin.setup(&mut host);
+    plugin.on_plugins_ready(&mut host);
+    assert_eq!(looked.load(Ordering::SeqCst), 0, "nothing is looked for before the window opens");
+    let mut ui = |callback: &str, args| plugin.on_ui(&mut host, &UiEvent { ui: "card".into(), callback: callback.into(), args });
+    ui("pictures-opened", vec![]);
+    ui("picture-chosen", vec![json!("file:/2/beach.png")]);
+    ui("picture-removed", vec![json!("file:/5/beach.png")]);
+    ui("pictures-closed", vec![]);
+    ui("pictures-opened", vec![]);
+    assert!(began.elapsed() < std::time::Duration::from_secs(1), "{:?}", began.elapsed());
+    off.store(false, Ordering::SeqCst);
+    let mut rig = Rig { plugin, host, ctx: Ctx(None, Default::default()) };
+    rig.settle();
+    let missing: Vec<Value> = rig.shown("pictures").as_array().unwrap().iter().filter(|t| t["missing"] == true).map(|t| t["id"].clone()).collect();
+    assert_eq!((missing, rig.tiles().len()), (vec![json!("file:/3/beach.png")], 14));
+    assert_eq!(rig.shown("pictures-picked"), json!("file:/2/beach.png"));
+}
+
+#[test]
+fn a_missing_picture_can_be_found_again() {
+    let mut rig = Rig::with(BackgroundPlugin::with_reader(reader_of([1, 2, 3])), None, vision::READY);
+    rig.open("/a/beach.png");
+    rig.open("/b/beach.png");
+    rig.ui("picture-sought", vec![json!("file:/a/beach.png")]);
+    rig.answer(None);
+    rig.open("/c/beach.png");
+    assert_eq!(rig.tiles(), ["/c/beach.png", "/b/beach.png", "/a/beach.png"], "a search given up on is over");
+    rig.ui("picture-sought", vec![json!("file:/b/beach.png")]);
+    rig.answer(Some("/d/beach.png"));
+    assert_eq!(rig.tiles(), ["/c/beach.png", "/d/beach.png", "/a/beach.png"]);
+    assert_eq!(rig.shown("pictures-picked"), json!("file:/d/beach.png"));
+}
+
+#[test]
+fn the_list_is_one_for_every_camera_and_starts_with_what_they_have() {
+    let file = telescope_core::testing::scratch_dir("background-pictures").join("list.json");
+    let plugin = || BackgroundPlugin::with_reader(reader_of([1, 2, 3])).remembering_in(&file);
+    let mut rig = Rig::with(plugin(), None, vision::READY);
+    for (id, path) in [("desk", "/desk/beach.png"), ("phone", "/phone/beach.png")] {
+        rig.host.device_configs.insert((id.into(), NAME.into()), json!({"picture": path}));
+    }
+    rig.plugin.on_plugins_ready(&mut rig.host);
+    assert_eq!(rig.tiles(), ["/phone/beach.png", "/desk/beach.png"]);
+    rig.ui("picture-removed", vec![json!("file:/desk/beach.png")]);
+    // Another camera's settings, a preset and Reset leave the list alone
+    rig.plugin.set_config(&json!({"mode": "picture", "picture": "/desk/beach.png"})).unwrap();
+    rig.event(Event::StreamStopped);
+    assert_eq!((rig.tiles(), rig.shown("pictures-picked")), (vec!["/phone/beach.png".to_string()], json!("file:/desk/beach.png")));
+    rig.ui("reset-clicked", vec![]);
+    assert_eq!(rig.tiles(), ["/phone/beach.png"]);
+    let mut later = Rig::with(plugin(), None, vision::READY);
+    later.host.device_configs = rig.host.device_configs.clone();
+    later.plugin.on_plugins_ready(&mut later.host);
+    assert_eq!(later.tiles(), ["/phone/beach.png"], "what was removed stays off");
+}
+
+impl Rig {
+    /// Hears that the picture of ours is drawn.
+    fn hears(&mut self) {
+        let mut posted = Vec::new();
+        for _ in 0..1000 {
+            posted = self.host.take_posted();
+            if !posted.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(!posted.is_empty(), "nothing was drawn");
+        for (token, data) in posted {
+            self.event(Event::Posted { owner: NAME.into(), token, data });
+        }
+    }
+}
+
+#[test]
+fn one_of_ours_goes_behind_the_person_once_it_is_drawn() {
+    let mut rig = Rig::with(BackgroundPlugin::with_reader(reader_of([0, 0, 255])), Some(half_mask(64, 36)), vision::READY);
+    rig.open("/a/beach.png");
+    rig.ui("edges-moved", vec![json!(0)]);
+    let grey = Rgb::filled(64, 36, [200, 200, 200]);
+    let mut step = rig.plugin.frame_step();
+    rig.ui("picture-chosen", vec![json!("room:lilac")]);
+    assert_eq!((rig.shown("picture-text"), rig.shown("has-picture"), rig.shown("pictures-picked")), (json!("Lilac paper"), json!(true), json!("room:lilac")));
+    assert_eq!((rig.tiles().len(), rig.plugin.get_config()["picture"].clone()), (1, json!("room:lilac")));
+    let blue = |out: &Rgb| column(out, 40, 64).as_chunks::<3>().0.iter().all(|p| *p == [0, 0, 255]);
+    let before = rig.process(&grey);
+    rig.hears();
+    let after = rig.process(&grey);
+    assert!(blue(&before) || before == after, "the picture before it stays until then, without a blur or black");
+    assert!(!blue(&after) && column(&after, 40, 64).as_chunks::<3>().0.iter().all(|p| p[2] > p[1] && p[1] > 60), "lilac");
+    drop(step.take());
+    // A tall frame gets a drawing of its own shape
+    let ours = rig.plugin.room.clone().unwrap();
+    for _ in 0..1000 {
+        if ours.get(true).is_some_and(|p| p.h > p.w) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(ours.get(true).is_some_and(|p| (p.w, p.h) == (1080, 1920)) && ours.get(false).is_some_and(|p| p.w == 1920));
+}
+
+#[test]
+fn one_of_ours_comes_back_with_the_settings_and_is_only_drawn_when_shown() {
+    let mut rig = Rig::with(BackgroundPlugin::new(), None, vision::READY);
+    rig.plugin.set_config(&json!({"mode": "off", "picture": "room:books"})).unwrap();
+    rig.event(Event::StreamStopped);
+    assert_eq!((rig.shown("picture-text"), rig.shown("picture-problem"), rig.shown("has-picture")), (json!("Books"), json!(""), json!(true)));
+    assert!(rig.plugin.picture.is_none() && rig.host.take_posted().is_empty());
+    rig.set_mode("picture");
+    rig.hears();
+    assert!(rig.plugin.picture.is_some());
+    rig.plugin.set_config(&json!({"mode": "picture", "picture": "room:gone"})).unwrap();
+    rig.event(Event::StreamStopped);
+    assert_eq!(rig.shown("picture-problem"), json!("Can't open that picture"));
+}
+
 /// The test pattern both sides make: every channel different, with fine and coarse detail.
 pub(crate) fn pattern(w: usize, h: usize) -> Rgb {
     let mut data = Vec::with_capacity(w * h * 3);
@@ -494,7 +710,7 @@ impl FrameContext for Held {
 
 fn step_in(mode: &str, blur: i64, edges: i64) -> Step {
     let mode = MODES.iter().position(|(k, _)| *k == mode).unwrap();
-    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, high_quality: true }, finder: None, finders: Finders::default(), wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None }
+    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, room: None, high_quality: true }, finder: None, finders: Finders::default(), wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None, on_card: 0 }
 }
 
 fn varied_mask(w: usize, h: usize, seed: usize) -> Gray {
@@ -1651,4 +1867,46 @@ fn disabling_either_cut_out_consumer_keeps_background_until_both_release() {
         assert_eq!(rig.plugin.mode_name(), "off");
         assert!(!rig.plugin.wanted.any());
     }
+}
+
+#[test]
+fn what_only_the_processor_s_way_uses_is_let_go_after_a_while_on_the_card() {
+    let (scene, _) = crate::peek::sample_scene(320, 180);
+    let mut data = vec![0; PixelFormat::I420.size(320, 180)];
+    telescope_core::image::rgb_to_420(&scene.data, 320, 180, &mut data, false);
+    let picture = Frame::new(320, 180, PixelFormat::I420, data);
+    let nobody_asked = Held(Arc::new(half_mask(320, 180).data.clone()).into());
+    let mut step = step_in("blur", 4, 3);
+    step.settings.high_quality = false;
+    step.process(&mut picture.clone(), &nobody_asked);
+    (1..CARD_FOR_A_WHILE).for_each(|_| assert!(step.card_person(&picture, &nobody_asked).is_some()));
+    assert!(step.finder.is_some(), "kept for a card that is only free for a moment");
+    step.card_person(&picture, &nobody_asked);
+    assert!(step.finder.is_none() && step.quarter.is_none() && step.spares.is_empty());
+}
+
+#[test]
+fn a_saved_picture_on_a_drive_that_doesnt_answer_holds_nothing_up() {
+    let answers = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let drive = answers.clone();
+    let reader: PictureReader = Arc::new(move |_| {
+        while !drive.load(std::sync::atomic::Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        Ok(Frame::new(4, 4, PixelFormat::Rgba, [200, 0, 0, 255].repeat(16)))
+    });
+    let mut r = Rig::with(BackgroundPlugin::with_reader(reader), None, vision::READY);
+    let late = answers.clone();
+    let gives_up = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(4));
+        late.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    let began = std::time::Instant::now();
+    r.plugin.set_config(&json!({"mode": "blur", "picture": "/away/beach.png"})).unwrap();
+    assert!(began.elapsed() < std::time::Duration::from_secs(3), "waited {:?}", began.elapsed());
+    assert!(r.plugin.picture.is_none() && r.plugin.picture_problem.is_empty(), "nothing is known yet");
+    gives_up.join().unwrap();
+    r.settle();
+    assert!(r.plugin.picture.is_some());
+    assert_eq!(r.plugin.mode_name(), "blur", "the settings' picture changes nothing else");
 }

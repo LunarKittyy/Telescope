@@ -366,7 +366,27 @@ fn painter_on(factory: &GpuPainterFactory, opened: Result<(wgpu::Device, wgpu::Q
 /// default renderer (no painter, TELESCOPE_NO_GPU set, or no card wgpu can use).
 pub(crate) fn select_wgpu_backend() -> Option<Box<dyn Painter>> {
     let factory = wgpu_wanted()?;
-    let opened = open_wgpu(&mut |config| crate::parent::selector().require_wgpu_30(config).select().map_err(|e| e.to_string()));
+    let opened = open_wgpu(&mut |config| crate::parent::selector().require_wgpu_30(lend(config)).select().map_err(|e| e.to_string()));
+    painter_on(factory, opened)
+}
+
+/// Slint borrows the card for as long as a window needs it, so a hidden one can let go of it. No stream sends the card work while a window sets itself up on it.
+fn lend(config: slint::wgpu_30::WGPUConfiguration) -> slint::wgpu_30::WGPUConfiguration {
+    i_slint_core::graphics::wgpu_30::telescope_set_card(Some(config));
+    i_slint_core::graphics::wgpu_30::telescope_around_setup(telescope_core::busy::alone_on_card);
+    slint::wgpu_30::WGPUConfiguration::Automatic(Default::default())
+}
+
+/// The card again after it was let go of: windows shown from now on use it, and so does the painter.
+pub(crate) fn reopen_wgpu(early: Option<EarlyCard>) -> Option<Box<dyn Painter>> {
+    let factory = wgpu_wanted()?;
+    let opened = match early.map(|card| card.0.join()) {
+        Some(Ok(opened)) => opened.map(|(device, queue, config)| {
+            config.into_iter().for_each(|config| drop(lend(config)));
+            (device, queue)
+        }),
+        _ => open_wgpu(&mut |config| { lend(config); Ok(()) }),
+    };
     painter_on(factory, opened)
 }
 
@@ -397,7 +417,7 @@ pub(crate) fn finish_wgpu_backend(early: Option<EarlyCard>) -> Option<Box<dyn Pa
     };
     let factory = wgpu_wanted()?;
     match done {
-        Ok((device, queue, Some(config))) => match crate::parent::selector().require_wgpu_30(config).select() {
+        Ok((device, queue, Some(config))) => match crate::parent::selector().require_wgpu_30(lend(config)).select() {
             Ok(()) => painter_on(factory, Ok((device, queue))),
             // Slint refused the card: the blocking way goes through the other cards the way it always did
             Err(e) => {
@@ -427,8 +447,8 @@ pub struct CpuPainter(pub Box<dyn Scaler>);
 
 impl Painter for CpuPainter {
     fn paint(&mut self, frame: &Frame, width: u32, height: u32) -> Option<slint::Image> {
-        let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(width, height);
-        self.0.rgb_into(frame, width, height, buffer.make_mut_bytes()).then(|| slint::Image::from_rgb8(buffer))
+        let mut buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(width, height);
+        self.0.rgba_into(frame, width, height, buffer.make_mut_bytes()).then(|| slint::Image::from_rgba8_premultiplied(buffer))
     }
 }
 
@@ -441,7 +461,7 @@ struct PaintJob {
     epoch: u64,
 }
 
-type Made = (PaintKey, slint::SharedPixelBuffer<slint::Rgb8Pixel>);
+type Made = (PaintKey, slint::SharedPixelBuffer<slint::Rgba8Pixel>);
 
 /// The CPU fallback off the window's thread: the scaler (which may wait on a graphics card's readback) runs on a thread of its own, and the
 /// window gets the picture when it's made (`wake` asks it to paint again). The newest picture made for the stream at the size asked for is
@@ -478,8 +498,8 @@ impl ThreadedPainter {
             let (made, wake, epoch) = (self.made.clone(), self.wake.clone(), self.epoch.clone());
             self.worker = Some(crate::preview_passes::Worker::start("preview-paint", move |job: PaintJob| {
                 let (width, height) = (job.key.1, job.key.2);
-                let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(width, height);
-                if scaler.rgb_into(&job.frame, width, height, buffer.make_mut_bytes()) {
+                let mut buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(width, height);
+                if scaler.rgba_into(&job.frame, width, height, buffer.make_mut_bytes()) {
                     let mut slot = made.lock().unwrap_or_else(|e| e.into_inner());
                     if job.epoch == epoch.load(std::sync::atomic::Ordering::SeqCst) {
                         *slot = Some((job.key, buffer));
@@ -522,7 +542,7 @@ impl Painter for ThreadedPainter {
                 // An older frame's picture goes up while the newest is made
                 self.ask(frame, key);
             }
-            return Some(slint::Image::from_rgb8(buffer));
+            return Some(slint::Image::from_rgba8_premultiplied(buffer));
         }
         if self.asked != Some(key) {
             self.ask(frame, key);
@@ -540,7 +560,7 @@ impl Painter for ThreadedPainter {
         if self.asked == Some(key) {
             self.asked = None;
         }
-        Some(slint::Image::from_rgb8(buffer))
+        Some(slint::Image::from_rgba8_premultiplied(buffer))
     }
 
     fn ready(&self) -> bool {
@@ -657,12 +677,12 @@ pub fn wants_frames(popout_seen: bool, card: bool, window_seen: bool) -> bool {
     popout_seen || (card && window_seen)
 }
 
-/// One frame in how many the card paints while the stream is too much for the computer: never less than ten a second.
+/// One frame in how many the preview shows while the stream is too much for the computer: never less than ten a second.
 pub fn sparse(fps: u32) -> u32 {
     (fps / 10).max(1)
 }
 
-/// Which of a stream's new frames the window's card paints: one in every few, counted in frames so the gaps stay even at any rate.
+/// Which of a stream's new frames the preview shows: every one, or one in every few, counted in frames so the gaps stay even at any rate.
 #[derive(Default)]
 pub struct Cadence {
     seen: u64,
@@ -693,7 +713,7 @@ mod tests {
     }
 
     #[test]
-    fn the_card_paints_every_second_frame_however_often_it_looks() {
+    fn half_the_frames_is_every_second_one_however_often_it_looks() {
         let mut c = Cadence::default();
         assert!(c.due(1, 2, true), "a new stream's first frame shows at once");
         assert_eq!(painted(&mut c, 2..10, 2), [3, 5, 7, 9]);
@@ -708,7 +728,7 @@ mod tests {
     }
 
     #[test]
-    fn smooth_paints_every_frame_and_going_back_keeps_the_gaps_even() {
+    fn every_frame_is_painted_and_going_back_to_half_keeps_the_gaps_even() {
         let mut c = Cadence::default();
         assert_eq!(painted(&mut c, 1..5, 1), [1, 2, 3, 4]);
         assert_eq!(painted(&mut c, 5..9, 2), [6, 8]);
@@ -869,12 +889,12 @@ mod tests {
         steps.finish();
         assert!(painter.ready());
         let image = painter.paint(&frame, 2, 2).expect("the picture for the frame that asked");
-        assert_eq!(image.to_rgb8().unwrap().as_slice()[0].r, 90);
+        assert_eq!(image.to_rgba8_premultiplied().unwrap().as_slice()[0].r, 90);
         assert!(!painter.ready());
         // The same frame at another size is made afresh
         assert!(painter.paint(&frame, 4, 2).is_none());
         steps.finish();
-        assert_eq!(painter.paint(&frame, 4, 2).unwrap().to_rgb8().unwrap().width(), 4);
+        assert_eq!(painter.paint(&frame, 4, 2).unwrap().to_rgba8_premultiplied().unwrap().width(), 4);
     }
 
     #[test]
@@ -884,7 +904,7 @@ mod tests {
         // A frame a tick and a scaler that takes four ticks: a picture is never for the newest frame
         for tick in 1..=40u64 {
             if let Some(image) = painter.paint(&grey(tick as u8, tick), 2, 2) {
-                shown.push(image.to_rgb8().unwrap().as_slice()[0].r as u64);
+                shown.push(image.to_rgba8_premultiplied().unwrap().as_slice()[0].r as u64);
                 at.push(tick);
             }
             if tick == 1 {
@@ -937,7 +957,7 @@ mod tests {
         assert!(!painter.ready());
         assert!(painter.paint(&grey(200, 7), 2, 2).is_none());
         until(|| woke.load(std::sync::atomic::Ordering::SeqCst) == 2);
-        assert_eq!(painter.paint(&grey(200, 7), 2, 2).unwrap().to_rgb8().unwrap().as_slice()[0].r, 200);
+        assert_eq!(painter.paint(&grey(200, 7), 2, 2).unwrap().to_rgba8_premultiplied().unwrap().as_slice()[0].r, 200);
     }
 
     #[test]
@@ -954,11 +974,11 @@ mod tests {
         painter.derived_from(paint_tag(0, 10));
         assert!(painter.paint(&grey(60, 3), 2, 2).is_none());
         until(|| woke.load(std::sync::atomic::Ordering::SeqCst) == 1);
-        assert_eq!(painter.paint(&grey(60, 3), 2, 2).unwrap().to_rgb8().unwrap().as_slice()[0].r, 60);
+        assert_eq!(painter.paint(&grey(60, 3), 2, 2).unwrap().to_rgba8_premultiplied().unwrap().as_slice()[0].r, 60);
         painter.derived_from(paint_tag(0, 11));
         assert!(painter.paint(&grey(200, 3), 2, 2).is_none());
         until(|| woke.load(std::sync::atomic::Ordering::SeqCst) == 2);
-        assert_eq!(painter.paint(&grey(200, 3), 2, 2).unwrap().to_rgb8().unwrap().as_slice()[0].r, 200);
+        assert_eq!(painter.paint(&grey(200, 3), 2, 2).unwrap().to_rgba8_premultiplied().unwrap().as_slice()[0].r, 200);
         assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 
@@ -1015,6 +1035,25 @@ mod tests {
         drop(painter);
         assert_eq!(steps.runs.load(std::sync::atomic::Ordering::SeqCst), 1, "the scaler was still running when the painter went");
         release.join().unwrap();
+    }
+
+    #[test]
+    fn a_window_sets_itself_up_once_nobody_sends_the_card_work() {
+        use slint::ComponentHandle;
+        crate::offscreen::install();
+        lend(slint::wgpu_30::WGPUConfiguration::Automatic(Default::default()));
+        let ui = crate::compile::compile("setup.slint", "export component T inherits Window { }", Vec::new(), "T").unwrap().create().unwrap();
+        let (begun, sent) = (std::sync::Barrier::new(2), std::sync::atomic::AtomicBool::new(false));
+        std::thread::scope(|s| {
+            s.spawn(|| telescope_core::busy::sending_to_card(|| {
+                begun.wait();
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                sent.store(true, std::sync::atomic::Ordering::SeqCst);
+            }));
+            begun.wait();
+            ui.window().dispatch_event(slint::platform::WindowEvent::Resized { size: slint::LogicalSize::new(200.0, 100.0) });
+            assert!(sent.load(std::sync::atomic::Ordering::SeqCst));
+        });
     }
 
     #[test]

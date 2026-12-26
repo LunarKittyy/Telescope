@@ -120,6 +120,7 @@ export component VirtualCameraSettings inherits Card {
             tip: @tr("The Linux part that provides the virtual camera");
             tip-detail: @tr("Only needed when the status isn't Ready.");
             named: true;
+            read-name: true;
             hue: root.hue;
             keywords: @tr("search" => "v4l2loopback linux virtual camera driver load unload check status not ready /dev/video missing fix modprobe");
             if !own-line: ModuleButtons { load-tip: root.load-tip; check-clicked => { root.check-clicked(); } load-clicked => { root.load-clicked(); } unload-clicked => { root.unload-clicked(); } }
@@ -192,6 +193,7 @@ export component VirtualCameraSettings inherits Card {
             label: @tr("Driver");
             tip: @tr("The Windows part that provides the virtual camera");
             named: true;
+            read-name: true;
             hue: root.hue;
             keywords: @tr("search" => "unitycapture unity video capture windows virtual camera install reinstall rename register missing not showing obs zoom");
             Button { text: uc-button; tip: uc-tip != "" ? @tr("Driver") : ""; tip-detail: uc-tip; role: uc-primary ? "primary" : ""; hue: root.hue; enabled: uc-enabled; clicked => { root.uc-clicked(); } }
@@ -206,6 +208,7 @@ export component VirtualCameraSettings inherits Card {
             tip: @tr("Android's tool for talking to a phone over USB");
             tip-detail: @tr("Google's licence doesn't allow bundling adb. Download it or pick a copy you already have.");
             named: true;
+            read-name: true;
             hue: root.hue;
             keywords: @tr("search" => "adb android debug bridge usb pairing download get platform-tools google own cable");
             HorizontalLayout {
@@ -271,7 +274,10 @@ export component VideoSettings inherits Card {
     in property <string> apply-tip;
     in property <string> canvas-command;
     callback hw-toggled(bool);
+    in property <[string]> format-items;
+    in-out property <int> format-current;
     callback gpu-picked(int, string);
+    callback format-picked(int);
     callback mode-picked(int);
     callback restart-clicked;
     callback saving-toggled(bool);
@@ -307,6 +313,25 @@ export component VideoSettings inherits Card {
             toggled(on) => { root.hw-toggled(on); }
         }
         StatusRow { text: hw-line; kind: "status_dim"; detail: hw-line; }
+    }
+    RailRow {
+        icon: Icons.gauge;
+        label: @tr("Light format");
+        tip: @tr("Which video format Light uses");
+        tip-detail: @tr("Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use.");
+        named: true;
+        hue: root.hue;
+        keywords: @tr("search" => "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light");
+        ChoiceField {
+            preferred-width: Theme.control-w;
+            min-width: Theme.control-min;
+            max-width: Theme.control-w;
+            compact: true;
+            name: @tr("Light format");
+            items: root.format-items;
+            current <=> root.format-current;
+            picked(i) => { root.format-current = i; root.format-picked(i); }
+        }
     }
     UnfoldGroup {
         RailRow {
@@ -465,6 +490,25 @@ export component VideoSettings inherits Card {
     }
 }
 
+// On the Streaming tab: which frame rates Stream output may offer
+export component FrameRateSettings inherits Card {
+    in-out property <bool> overdrive;
+    callback overdrive-toggled(bool);
+    title: @tr("Frame rate");
+    icon: Icons.film;
+    hue: Theme.plugin-hue("streaming");
+    SwitchRow {
+        icon: Icons.timer;
+        label: @tr("Overdrive");
+        tip: @tr("60 or 120 fps on phones that only give apps 30");
+        tip-detail: @tr("Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light.");
+        keywords: @tr("search" => "overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth");
+        hue: root.hue;
+        checked <=> root.overdrive;
+        toggled(on) => { root.overdrive-toggled(on); }
+    }
+}
+
 // Microphone, on Audio: the Gain slider's reach and the limiter
 export component MicrophoneLimits inherits Card {
     in property <bool> reset-shown;
@@ -543,6 +587,7 @@ export component PhoneAppSettings inherits Card {
             label: "Telescope.apk";
             tip: @tr("The phone app that streams the camera to this computer");
             named: true;
+            read-name: true;
             hue: root.hue;
             keywords: @tr("search" => "phone app install usb android reinstall newer version sideload cable");
             Button {
@@ -602,8 +647,15 @@ export component LookSettings inherits Card {
     in-out property <int> corners-current;
     in-out property <int> text-current;
     in-out property <int> density-current;
-    in-out property <bool> contrast-checked;
+    in-out property <int> contrast-current;
     in-out property <int> motion-current;
+    in property <[string]> start-ids;
+    in property <[string]> start-items;
+    in property <[string]> start-details;
+    // The entry that goes with the wait screen, and the picture that is
+    in property <int> start-waits;
+    in property <string> start-wait-picture;
+    in-out property <int> start-current;
     in property <float> tip-delay;
     in property <string> tip-delay-text;
     in-out property <bool> tip-warm-checked;
@@ -616,8 +668,9 @@ export component LookSettings inherits Card {
     callback corners-picked(int);
     callback text-picked(int);
     callback density-picked(int);
-    callback contrast-toggled(bool);
+    callback contrast-picked(int);
     callback motion-picked(int);
+    callback start-picked(int);
     callback tip-delay-moved(float);
     callback tip-warm-toggled(bool);
     callback lang-picked(int);
@@ -671,15 +724,24 @@ export component LookSettings inherits Card {
             picked(i) => { root.hues-current = i; root.hues-picked(i); }
         }
     }
-    SwitchRow {
+    RailRow {
         icon: Icons.contrast;
         label: @tr("Higher contrast");
         tip: @tr("Higher contrast");
-        tip-detail: @tr("Use full colours with brighter text and lines.");
+        tip-detail: @tr("Use full colours with brighter text and lines. System follows your desktop's contrast setting.");
+        named: true;
         keywords: @tr("search" => "contrast accessibility vision bright text lines outline colours");
         hue: root.hue;
-        checked <=> root.contrast-checked;
-        toggled(on) => { root.contrast-checked = on; root.contrast-toggled(on); }
+        ChoiceField {
+            preferred-width: Theme.control-w;
+            min-width: Theme.control-min;
+            max-width: Theme.control-w;
+            compact: true;
+            name: @tr("Higher contrast");
+            items: [@tr("System"), @tr("On"), @tr("Off")];
+            current <=> root.contrast-current;
+            picked(i) => { root.contrast-current = i; root.contrast-picked(i); }
+        }
     }
     RailRow {
         icon: Icons.radius;
@@ -752,6 +814,48 @@ export component LookSettings inherits Card {
             items: [@tr("System"), @tr("Full"), @tr("Reduced"), @tr("Off")];
             current <=> root.motion-current;
             picked(i) => { root.motion-current = i; root.motion-picked(i); }
+        }
+    }
+    RailRow {
+        icon: Icons.sparkle;
+        label: @tr("Start animation");
+        tip: @tr("Start animation");
+        tip-detail: @tr("Choose what plays in the preview and in apps that show your camera while it starts.");
+        named: true;
+        icon-on-first-line: true;
+        hue: root.hue;
+        keywords: @tr("search" => "start animation loading intro warp stars space iris constellation opening transition call");
+        starts := PictureSegmented {
+            preferred-width: Theme.control-w;
+            min-width: Theme.control-min;
+            max-width: Theme.control-w;
+            hue: root.hue;
+            label: @tr("Start animation");
+            items: root.start-items;
+            tip-details: root.start-details;
+            columns: 3;
+            show-names: true;
+            art-size: (self.cell-width - 2 * Theme.u(2)) * 9 / 16;
+            tile-height: self.art-size + Theme.u(12);
+            current <=> root.start-current;
+            picked(i) => { root.start-current = i; root.start-picked(i); }
+            for id[i] in root.start-ids: StartTile {
+                x: starts.x-of(i) + Theme.u(2);
+                y: starts.y-of(i);
+                width: starts.cell-width - 2 * Theme.u(2);
+                height: starts.art-height;
+                look: id;
+                plays: starts.hovered == i;
+            }
+            Image {
+                x: starts.x-of(root.start-waits) + Theme.u(2);
+                y: starts.y-of(root.start-waits);
+                width: starts.cell-width - 2 * Theme.u(2);
+                height: starts.art-height;
+                visible: starts.hovered != root.start-waits;
+                source: PictureArt.tile(root.start-wait-picture, self.width / 1px, self.height / 1px, (Theme.r-ctl - 1px) / 1px, 0, "", PictureArt.arrived);
+                accessible-role: none;
+            }
         }
     }
     RailRow {
@@ -903,6 +1007,7 @@ export component AboutSettings inherits Card {
         tip: @tr("Info about your setup to include in a bug report");
         tip-detail: @tr("Pairing tokens, addresses and file paths are left out.");
         named: true;
+        read-name: true;
         hue: root.hue;
         keywords: @tr("search" => "copy diagnostics info system details");
         Button {
@@ -917,6 +1022,7 @@ export component AboutSettings inherits Card {
         label: @tr("Bug reports");
         tip: @tr("Report a problem on GitHub");
         named: true;
+        read-name: true;
         hue: root.hue;
         keywords: @tr("search" => "bug report diagnostics logs debug support problem issue help copy log file");
         Button { text: @tr("Report a bug"); tip: @tr("Report a bug"); tip-detail: @tr("Copy the diagnostics and open the bug form on GitHub."); clicked => { root.bug-clicked(); } }
@@ -926,6 +1032,7 @@ export component AboutSettings inherits Card {
         label: @tr("Need help?");
         tip: @tr("Fixes for the common problems");
         named: true;
+        read-name: true;
         hue: root.hue;
         keywords: @tr("search" => "help support troubleshooting question faq problem not working stuck ask");
         Button { text: @tr("Troubleshooting"); clicked => { root.help-clicked(); } }

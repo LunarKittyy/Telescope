@@ -8,6 +8,7 @@ use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Decoded, Decoder, FeedEnd, Packet};
 
 pub const GONE_TEXT: &str = n_("The webcam isn't plugged in. Plug the webcam back in to continue.");
+pub const OBS_OFF_TEXT: &str = n_("OBS isn't sending a picture. Start its virtual camera to continue.");
 pub const BUSY_TEXT: &str = n_("Another app is using the webcam. Close the webcam in that app, then start streaming here.");
 pub const DENIED_TEXT: &str = n_("Windows or your security software is blocking Telescope from the webcam. Allow it there, then start the webcam again.");
 pub const CLAIMED_TEXT: &str = n_("Something else has the camera mounted as a drive. Unmount it in your file manager, then start the webcam again.");
@@ -55,6 +56,8 @@ pub struct ReaderDeps {
     pub users: std::sync::Arc<dyn Fn(&str) -> String + Send + Sync>,
     /// Whether a node is still there (Linux checks the /dev node).
     pub exists: std::sync::Arc<dyn Fn(&str) -> bool + Send + Sync>,
+    /// What to say when it isn't.
+    pub gone: &'static str,
 }
 
 /// A feed of one webcam: the first frame the opening checked comes out first.
@@ -78,7 +81,7 @@ pub fn open_stoppable(deps: &ReaderDeps, waiting: &std::sync::Arc<std::sync::Mut
         (deps.report)(state, detail);
         Err(tr(text))
     };
-    let Some(device) = (deps.locate)() else { return say(GONE_TEXT, "gone", "") };
+    let Some(device) = (deps.locate)() else { return say(deps.gone, "gone", "") };
     let Some(choice) = (deps.want)(&device) else { return say(NO_FRAMES_TEXT, "silent", "") };
     let opened = (deps.opener)(&device, &choice).and_then(|mut cap| {
         // Before the wait, so a stop in the middle of it reaches the camera (a DSLR can take seconds to send its first frame)
@@ -100,7 +103,7 @@ pub fn open_stoppable(deps: &ReaderDeps, waiting: &std::sync::Arc<std::sync::Mut
             log::info!("{} gave nothing: {why}", device.name);
             // Gone, held by another program, or opened but silent
             if (deps.locate)().is_none() || !(deps.exists)(&device.location) || why == REPLACED {
-                return say(GONE_TEXT, "gone", "");
+                return say(deps.gone, "gone", "");
             }
             #[cfg(target_os = "linux")]
             if gphoto::is_claim_error(&why) {
@@ -130,7 +133,7 @@ impl telescope_core::media::VideoFeed for WebcamFeed {
                     let claimed = gphoto::is_claim_error(&why);
                     #[cfg(not(target_os = "linux"))]
                     let claimed = false;
-                    let (text, state) = if gone { (GONE_TEXT, "gone") } else if claimed { (CLAIMED_TEXT, "claimed") } else { (NO_FRAMES_TEXT, "silent") };
+                    let (text, state) = if gone { (self.deps.gone, "gone") } else if claimed { (CLAIMED_TEXT, "claimed") } else { (NO_FRAMES_TEXT, "silent") };
                     *self.waiting.lock().unwrap() = tr(text);
                     (self.deps.report)(state, "");
                     return Err(FeedEnd::Error(why));
@@ -150,12 +153,14 @@ pub struct RawDecoder {
     pub fourcc: String,
     pub width: u32,
     pub height: u32,
+    /// The camera sends BT.709, which OBS does whatever its colour settings are.
+    pub bt709: bool,
 }
 
 impl Decoder for RawDecoder {
     fn decode(&mut self, packet: &Packet) -> Decoded {
         match raw_to_i420(&self.fourcc, self.width, self.height, &packet.data) {
-            Some(frame) => Decoded { newest: Some(frame), count: 1 },
+            Some(frame) => Decoded { newest: Some(if self.bt709 { crate::bt709::to_601(&frame) } else { frame }), count: 1 },
             None => Decoded::default(),
         }
     }
@@ -361,7 +366,7 @@ pub mod v4l2 {
     pub(super) const VIDIOC_STREAMOFF: u32 = 0x4004_5613;
     pub(super) const VIDIOC_S_PARM: u32 = 0xc0cc_5616;
     /// How long a read waits for a frame before the camera counts as silent.
-    const READ_TIMEOUT_MS: i32 = 3000;
+    const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 
     pub struct V4l2Capture {
         file: File,
@@ -369,6 +374,8 @@ pub mod v4l2 {
         stride: u32,
         maps: Vec<(*mut libc::c_void, usize)>,
         stop: Arc<AtomicBool>,
+        /// How long a read waits for a frame.
+        patience: std::time::Duration,
     }
 
     // SAFETY: the mappings belong to this capture alone and are only touched from the thread reading it
@@ -429,7 +436,7 @@ pub mod v4l2 {
         if !io.call(VIDIOC_REQBUFS, &mut req) {
             return Err((false, "no buffers (another app has the camera?)".into()));
         }
-        let mut cap = V4l2Capture { file, format, stride, maps: Vec::new(), stop: Arc::default() };
+        let mut cap = V4l2Capture { file, format, stride, maps: Vec::new(), stop: Arc::default(), patience: READ_TIMEOUT };
         for i in 0..u32_at(&req, 0) {
             let io = super::Fd(&cap.file);
             let mut b = buffer(i);
@@ -457,7 +464,7 @@ pub mod v4l2 {
 
     impl Capture for V4l2Capture {
         fn read(&mut self) -> Result<Vec<u8>, String> {
-            let deadline = std::time::Instant::now() + std::time::Duration::from_millis(READ_TIMEOUT_MS as u64);
+            let deadline = std::time::Instant::now() + self.patience;
             loop {
                 if self.stop.load(Ordering::SeqCst) {
                     return Err("stopped".into());
@@ -472,7 +479,7 @@ pub mod v4l2 {
                     break;
                 }
                 if std::time::Instant::now() > deadline {
-                    return Err("no frame within 3 s".into());
+                    return Err(format!("no frame within {} s", self.patience.as_secs_f32()));
                 }
             }
             let io = super::Fd(&self.file);
@@ -535,11 +542,12 @@ pub mod v4l2 {
                 assert_eq!(libc::pipe(ends.as_mut_ptr()), 0);
                 (File::from_raw_fd(ends[0]), File::from_raw_fd(ends[1]))
             };
-            let mut capture = V4l2Capture { file: silent, format: Choice { fourcc: "MJPG".into(), width: 640, height: 480, fps: 30.0 }, stride: 0, maps: Vec::new(), stop: Arc::default() };
+            let mut capture = V4l2Capture { file: silent, format: Choice { fourcc: "MJPG".into(), width: 640, height: 480, fps: 30.0 }, stride: 0, maps: Vec::new(), stop: Arc::default(), patience: std::time::Duration::from_millis(300) };
+            assert_eq!(READ_TIMEOUT.as_secs(), 3);
             let started = std::time::Instant::now();
-            assert_eq!(capture.read().unwrap_err(), "no frame within 3 s");
+            assert_eq!(capture.read().unwrap_err(), "no frame within 0.3 s");
             let waited = started.elapsed().as_secs_f64();
-            assert!((3.0..4.0).contains(&waited), "{waited}");
+            assert!((0.3..1.3).contains(&waited), "{waited}");
         }
     }
 }
@@ -587,6 +595,7 @@ mod tests {
             opener: open,
             users: Arc::new(move |_| user.into()),
             exists: Arc::new(|_| true),
+            gone: GONE_TEXT,
         };
         Rig { deps, reports, located }
     }
@@ -618,7 +627,7 @@ mod tests {
     #[test]
     fn mjpeg_goes_to_the_streams_decoders_and_raw_to_our_own() {
         assert!(is_jpeg(&Choice { fourcc: "MJPG".into(), width: 2, height: 2, fps: 30.0 }));
-        let mut d = RawDecoder { fourcc: "YUYV".into(), width: 2, height: 2 };
+        let mut d = RawDecoder { fourcc: "YUYV".into(), width: 2, height: 2, bt709: false };
         let out = d.decode(&Packet { data: vec![10, 100, 20, 200, 30, 101, 40, 201], time_ns: 0 }).newest.unwrap();
         assert_eq!(&out.data[..], &[10, 20, 30, 40, 100, 200]);
         assert!(d.decode(&Packet { data: vec![1, 2], time_ns: 0 }).newest.is_none());

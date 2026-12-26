@@ -22,7 +22,7 @@ Tried Telescope on a phone that isn't here? [Tell me how it went](https://github
 
 - **Lenses Telescope can use** are the ones that show up in the lens picker. Phone makers decide which lenses other apps get. A lens the phone has but Telescope can't use is marked ⚠️ with a note
 - **Auto zoom** is whether zooming in on the Auto lens moves to the telephoto for a sharper picture
-- **Frame rate** is the highest rate the phone offers Telescope on the main lens (Telescope goes up to 60)
+- **Frame rate** is the highest rate the phone offers Telescope on the main lens (Telescope goes up to 60, or 120 on a lens with Overdrive)
 - **Manual control** is manual exposure (ISO and shutter), white balance and focus on the main lens. Front cameras often have no focus to set
 - **Light (H.264)** is whether the phone's video encoder works for the Light format. Without it Telescope streams Heavy (MJPEG), which needs more bandwidth
 - **Photos** is the size of a normal photo from the main lens with the [Photos](https://telescope.webcam/reference/photos/#photos) card and whether the phone offers RAW. Full resolution mode can go bigger on some phones
@@ -32,8 +32,8 @@ Tried Telescope on a phone that isn't here? [Tell me how it went](https://github
 
 - **Samsung Galaxy S10+:** Auto can't switch to the 2x telephoto because the phone doesn't give it to other apps. Only the main, ultrawide and both front lenses show up and all four work
 - **Samsung Galaxy S25 Ultra:** Auto covers the main camera plus both telephotos (they kick in at about 3x and 5x). The ultrawide and both front cameras show up as their own lenses
-- **Xiaomi Poco M6 Pro:** the ultrawide and macro lenses don't show up because the phone only gives other apps the main back camera and the front camera. Xiaomi's own camera app records 1080p at 60 fps but other apps get 30 at most, since the phone offers 60 fps and up only as 720p slow-motion mode, which Telescope doesn't use
-- **OnePlus 7:** filled in from its diagnostics only, it hasn't streamed yet. Like on the Poco, the 60 fps and up modes are slow-motion only (1080p up to 240 fps), which Telescope doesn't use
+- **Xiaomi Poco M6 Pro:** the ultrawide and macro lenses don't show up because the phone only gives other apps the main back camera and the front camera. Xiaomi's own camera app records 1080p at 60 fps but other apps get 30 at most, since the phone offers 60 fps and up only as 720p slow-motion mode, which Telescope only uses with Overdrive on (not tried on this phone yet)
+- **OnePlus 7:** filled in from its diagnostics only, it hasn't streamed yet. Like on the Poco, the 60 fps and up modes are slow-motion only (1080p up to 240 fps), which Telescope only uses with Overdrive on
 - **Xiaomi 15T Pro:** advertises ultrawide, main, 5x telephoto and front lenses, up to 60 fps on main, H.264 and 4096×3072 RAW. A Linux test on `5.2.1-nightly.4978` reported slow lens response, rough playback and broken Auto zoom and manual controls, which haven't been tried again since later fixes. A follow-up log showed the computer not keeping up with the video and the microphone switched off on the desktop. The mic hasn't been tested with it on (#908)
 - Some phone makers close apps in the background more eagerly than others. It isn't in the table because it changes with the phone's settings and how long it's been idle as much as with the model. What helps is under "The stream stops after a while with the phone's screen off" in [Troubleshooting](https://telescope.webcam/troubleshooting/stream-stops/#screen-off)
 
