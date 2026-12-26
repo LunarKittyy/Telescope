@@ -22,10 +22,10 @@ export component Notice inherits Window {
     min-width: 360px;
     // Asked for at the width it opens at: the layout alone counts the words as one line, which put OK on the edge
     preferred-height: frame.preferred-height;
-    // OK is all there is to do here, so Enter does it wherever the focus is
+    // OK is all there is to do here, so Enter does it wherever the focus is. Heard before the frame, which keeps Escape to itself
     FocusScope {
         focus-on-tab-navigation: false;
-        key-pressed(e) => {
+        capture-key-pressed(e) => {
             if (e.text == Key.Return || e.text == Key.Escape) { close(); return accept; }
             reject
         }
