@@ -849,6 +849,7 @@ impl StreamFlow {
         self.sessions.restart_later.remove(source_id);
         self.sessions.start_later.retain(|id| id != source_id);
         self.after_setup.retain(|id| id != source_id);
+        self.without_slot.retain(|id| id != source_id);
         if let Some(all) = &mut self.all {
             all.left.retain(|id| id != source_id);
         }
@@ -868,9 +869,13 @@ impl StreamFlow {
     /// _on_slots_ready: the extra cameras are there, so what waited for them starts, one at a time.
     pub fn slots_ready(&mut self, host: &mut dyn FlowHost, waiting: Vec<String>) {
         self.announce_idle_outputs(host, &[]);
-        std::mem::take(&mut self.without_slot).iter().for_each(|id| host.slot_came(id));
+        let mut without = std::mem::take(&mut self.without_slot);
+        without.iter().for_each(|id| host.slot_came(id));
         self.sessions.start_later.extend(std::mem::take(&mut self.after_setup));
+        // Try again names one camera, but every one of that Start failed for want of these
+        without.retain(|id| !waiting.is_empty() && !waiting.contains(id) && self.grid.borrow().holds(id));
         self.sessions.start_later.extend(waiting);
+        without.iter().for_each(|id| self.start_soon(id));
         self.after_start(host);
     }
 
@@ -1380,6 +1385,7 @@ impl StreamFlow {
             self.drop_pending(host);
         }
         self.end_waiting(host);
+        self.without_slot.clear();
         let shown = self.active_source(host);
         let main = self.sessions.main.clone();
         let mut others: Vec<SourceRef> = self.sessions.streams.iter().filter(|s| !Rc::ptr_eq(s, &shown)).cloned().collect();
@@ -2833,6 +2839,30 @@ mod tests {
         assert!(host.slots_asked.is_empty(), "f went to a place with nothing to show it");
         set_up(&mut flow, &mut host);
         assert_eq!(slots(&flow), [("a", 0), ("e", 4), ("c", 2), ("d", 3)]);
+    }
+
+    #[test]
+    fn trying_one_camera_again_after_a_start_without_enough_virtual_cameras_starts_them_all() {
+        let (mut flow, mut host) = setup();
+        ["c", "d"].iter().for_each(|id| stand(&mut host, id));
+        fill(&flow, &[("a", 0), ("b", 1), ("c", 2), ("d", 3)]);
+        host.cameras = 1;
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        assert_eq!((slots(&flow), host.failed.clone()), (vec![("a", 0)], vec!["b".to_string(), "c".into(), "d".into()]));
+        flow.forget_queued(&mut host, "c");
+        flow.start_next_to(&mut host, "d");
+        assert_eq!(host.slots_asked, ["d"]);
+        set_up(&mut flow, &mut host);
+        assert_eq!(slots(&flow), [("a", 0), ("d", 3), ("b", 1)], "c is gone for good");
+
+        // After a stop nothing is owed
+        host.cameras = 1;
+        flow.stop_all(&mut host, true);
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        flow.stop_all(&mut host, true);
+        assert!(flow.without_slot.is_empty());
     }
 
     #[test]
