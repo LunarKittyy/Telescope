@@ -9933,6 +9933,10 @@ msgstr "휴대폰이 케이블로 연결되어 있어요. Telescope는 USB를 �
 msgid "Your phone needs the same version"
 msgstr ""
 
+#, python-brace-format
+msgid "Your phones and settings are back as soon as Telescope can read {folder}. What you change until then isn't kept."
+msgstr ""
+
 msgid "Your picture"
 msgstr ""
 

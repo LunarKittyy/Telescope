@@ -9951,6 +9951,10 @@ msgstr "Seu celular está no cabo. O Telescope pode usar o USB direto, com menos
 msgid "Your phone needs the same version"
 msgstr ""
 
+#, python-brace-format
+msgid "Your phones and settings are back as soon as Telescope can read {folder}. What you change until then isn't kept."
+msgstr ""
+
 msgid "Your picture"
 msgstr ""
 
