@@ -84,6 +84,8 @@ This downloads the AppImage to `~/Applications` and starts it.
 ```sh
 curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/install.sh | bash
 ```
+
+To remove it again, see [Uninstall on Linux](@/download.md#uninstall-linux).
 {% </fold> %}
 
 {% <trouble> %}
