@@ -355,10 +355,12 @@ impl i_slint_core::item_tree::ItemTree for Instance {
 
     fn item_element_infos(self: Pin<&Self>, item_index: u32, result: &mut SharedString) -> bool {
         let this = self.get_ref();
-        let Some(entry) = this.item_table.get(item_index as usize).and_then(Option::as_ref) else {
-            return false;
-        };
         let cu = &this.root_sub_component.compilation_unit;
+        // Telescope patch: an item the compiler made up has none of its own, which is an empty answer. `false` says that the whole window lacks them (see PATCH.txt)
+        let known = cu.has_debug_info;
+        let Some(entry) = this.item_table.get(item_index as usize).and_then(Option::as_ref) else {
+            return known;
+        };
         // The compiler stores `element_infos` per sub-component, keyed by
         // the element's tree index *within that sub-component*. Walk the
         // sub_component_path from the root, translating the flat index
@@ -391,7 +393,7 @@ impl i_slint_core::item_tree::ItemTree for Instance {
             *result = infos.as_str().into();
             true
         } else {
-            false
+            known
         }
     }
 

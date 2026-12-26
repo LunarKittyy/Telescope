@@ -534,7 +534,7 @@ saved_enum!(TopLevelComponentType { Window, SystemTrayIcon });
 saved_struct!(PublicComponent { public_properties, private_properties, item_tree, name, top_level_type });
 saved_struct!(TypeExport { exported_name, internal_name, deprecated });
 saved_struct!(CompilationUnit {
-    public_components, sub_components, used_sub_components, globals, popup_menu, type_exports | has_debug_info: false,
+    public_components, sub_components, used_sub_components, globals, popup_menu, type_exports | has_debug_info: true,
 });
 
 /// The document as bytes.
