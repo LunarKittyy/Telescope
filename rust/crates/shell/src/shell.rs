@@ -1452,6 +1452,16 @@ impl State {
         *self.grid.borrow_mut() = crate::grid::Grid::load(&window.cameras, self.selected.as_deref());
     }
 
+    /// Host::refresh_actions: asks plugin for its actions again, and says so when they're others now.
+    pub fn list_actions_again(&mut self, plugin: &str) {
+        let Some(i) = self.index(plugin) else { return };
+        let Some(actions) = self.call(i, |p, _| p.actions()) else { return };
+        if self.slots[i].actions != actions {
+            self.slots[i].actions = actions;
+            self.bus.emit(Event::Custom { name: telescope_core::event::ACTIONS_CHANGED.into(), data: json!({"plugin": plugin}) });
+        }
+    }
+
     fn with_plugin(&mut self, i: usize, f: impl FnOnce(&mut dyn Plugin)) {
         if self.slots[i].stopped.is_some() {
             return;

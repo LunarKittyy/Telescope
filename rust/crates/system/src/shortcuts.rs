@@ -1376,6 +1376,8 @@ impl Plugin for ShortcutsPlugin {
             match name.as_str() {
                 telescope_core::event::PRESET_RENAMED => self.follow_rename(host, ("presets.apply", "name"), data),
                 telescope_core::event::LAYOUT_RENAMED => self.follow_rename(host, ("composite.layout", "option"), data),
+                // Only what Telescope shows: the system would have to be handed them all again
+                telescope_core::event::ACTIONS_CHANGED => self.refresh(host),
                 telescope_core::event::SOURCE_MOVED => self.follow_rename(host, ("phone.pick", "option"), data),
                 _ => {}
             }
