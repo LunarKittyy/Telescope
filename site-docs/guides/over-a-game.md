@@ -43,7 +43,7 @@ Start the stream. On the **Spout send** card on the right, turn on **Share this 
 {{ <picture src="steps/spout-transparent.webp" alt="The Spout send card with Transparent background switched on and outlined" /> }}
 {% </pictures> %}
 
-Telescope's own preview shows a blurred room now. The room is only see-through in OBS.
+Telescope's own preview shows a blurred room now. Only OBS gets the see-through picture.
 
 With a green screen, [Chroma key](@/guides/background.md#chroma-key) in place of Background gives sharper edges.
 
@@ -65,7 +65,7 @@ Pick **Spout2 Capture**. Choose the sender called **Telescope** with your camera
 
 {% <trouble> %}
 My room is still there
-: On Windows, check **Composite mode**. Then check that the source isn't the **Telescope** webcam, and that **Background** is on in Plugins. Colour effects are fine, but a [layout with several cameras](@/guides/several-cameras.md) fills the background in.
+: On Windows, check **Composite mode**. Then check that the source isn't the **Telescope** webcam and that **Background** is on in Plugins. Colour effects are fine. A [layout with several cameras](@/guides/several-cameras.md) fills the background in.
 
 Telescope isn't listed in OBS
 : It's only there while the stream runs with **Share this stream** on. If you use the Flatpak on Linux, see [OBS as a Flatpak](@/reference/linux.md#flatpak).

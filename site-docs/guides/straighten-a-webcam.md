@@ -39,7 +39,7 @@ There are black bars left and right
 
 ## Crooked or looking from the side {#straighten}
 
-**Desk mode** is made for paper, but it straightens anything you put its four corners around.
+**Desk mode** is made for paper. It also straightens anything else you put its four corners around.
 
 1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Desk and document mode** under **Camera**, then press **Restart now** at the bottom.
 2. Start the stream. On the **Desk mode** card on the left, press **Mark the sheet**{{ <button_icon name="corners" /> }}.
