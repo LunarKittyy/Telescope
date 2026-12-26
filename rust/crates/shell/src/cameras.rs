@@ -29,7 +29,7 @@ const SENDS: &str = "spout_send";
 pub(crate) const PICTURE_ID: &str = "\u{1}picture";
 
 /// Why the picture doesn't go out while others stream: it goes out in place of a camera that isn't needed anywhere else.
-const NO_CARRIER: &str = n_("All its cameras go to a virtual camera of their own. Take one of them out there.");
+pub(crate) const NO_CARRIER: &str = n_("All its cameras go to a virtual camera of their own. Take one of them out there.");
 
 #[derive(Default)]
 pub(crate) struct Cameras {

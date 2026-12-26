@@ -567,7 +567,7 @@ component StreamTile inherits TileFrame {
     property <bool> has-thumb: root.thumb.width > 0;
     width: lay.preferred-width;
     tip: root.data.joined ? @tr("Edit picture") : root.data.focused ? "" : @tr("Show settings");
-    tip-detail: root.data.focused ? "" : root.data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Show this stream's settings in the cards.");
+    tip-detail: root.data.focused ? "" : root.data.joined && root.data.state != "" ? root.data.state : root.data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Show this stream's settings in the cards.");
     lay := HorizontalLayout {
         padding-left: Theme.u(4);
         padding-right: Theme.u(3);
@@ -595,7 +595,7 @@ component StreamTile inherits TileFrame {
                 }
                 Text { text: root.data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
             }
-            Text { text: root.data.output; accessible-role: none; font-family: Theme.font; font-size: Theme.tiny; color: Theme.ink2; }
+            Text { text: root.data.output; accessible-role: none; font-family: Theme.font; font-size: Theme.tiny; color: root.data.joined && root.data.state != "" ? StatusColors.of(root.data.kind) : Theme.ink2; }
             if root.data.joined && root.data.layouts.length > 0: ChoiceField {
                 width: Theme.u(68);
                 compact: true;

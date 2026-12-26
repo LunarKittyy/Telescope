@@ -10416,6 +10416,10 @@ msgstr "선택된 화면 없음"
 msgid "noise reduction"
 msgstr "노이즈 감소"
 
+#. under the joined picture's tile, when no virtual camera shows it
+msgid "not going out"
+msgstr ""
+
 msgid "not in this layout"
 msgstr ""
 

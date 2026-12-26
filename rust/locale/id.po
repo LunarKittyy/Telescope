@@ -10416,6 +10416,10 @@ msgstr "tidak ada gambar yang dipilih"
 msgid "noise reduction"
 msgstr "pengurangan noise"
 
+#. under the joined picture's tile, when no virtual camera shows it
+msgid "not going out"
+msgstr ""
+
 msgid "not in this layout"
 msgstr ""
 
