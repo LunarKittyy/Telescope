@@ -17,3 +17,23 @@ fn a_notice_shows_its_words_and_ok_closes_it() {
     assert!(!ui.window().is_visible());
     assert_eq!(ui.get_property("heading").unwrap(), Value::String("Telescope can't start".into()));
 }
+
+#[test]
+fn it_opens_tall_enough_for_the_ok_button() {
+    use i_slint_core::{item_tree::ItemTreeRc, items::Orientation, lengths::LogicalLength, window::WindowInner};
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = telescope_shell::notice::build("Telescope is already running", "Telescope is already running for another user on this computer. Close it there, then open it again here.").unwrap();
+    // How winit finds the size it opens at
+    let inner = WindowInner::from_pub(ui.window());
+    let component = inner.try_component().unwrap();
+    let tree = ItemTreeRc::borrow_pin(&component);
+    let item = inner.window_item().unwrap();
+    let width = tree.as_ref().layout_info(Orientation::Horizontal).preferred_bounded();
+    item.width.set(LogicalLength::new(width));
+    let height = tree.as_ref().layout_info(Orientation::Vertical).preferred_bounded();
+    ui.window().set_size(slint::LogicalSize::new(width, height));
+    ui.show().unwrap();
+    let ok = ElementHandle::find_by_accessible_label(&ui, "OK").next().expect("an OK button");
+    let below = height - ok.absolute_position().y - ok.size().height;
+    assert!(below >= 16.0, "OK has {below} px under it in a window {height} px tall");
+}
