@@ -568,10 +568,10 @@ fn a_drive_that_doesnt_answer_puts_a_save_off_and_is_asked_once() {
     f.answers().expect("a drive that is there");
     let (back, waits) = mpsc::channel::<()>();
     let started = std::time::Instant::now();
-    let gone = f.answers_to(move |_| { let _ = waits.recv(); }, Duration::from_millis(50));
+    let gone = f.in_time(move |_| { let _ = waits.recv(); }, Duration::from_millis(50));
     assert_eq!(gone.unwrap_err().kind(), io::ErrorKind::TimedOut);
     assert_eq!(f.load_strict().unwrap_err().kind(), io::ErrorKind::TimedOut, "the first one still waits");
-    f.answers_to(|_| panic!("asked again"), Duration::ZERO).unwrap_err();
+    f.in_time::<()>(|_| panic!("asked again"), Duration::ZERO).unwrap_err();
     assert!(!f.update(|_| panic!("nothing to change")) && started.elapsed() < Duration::from_secs(20));
     drop(back);
     let until = std::time::Instant::now() + Duration::from_secs(20);
@@ -586,6 +586,7 @@ fn asking_whether_the_drive_answers_leaves_the_file_alone() {
     let (dir, f) = file_with(b"kept");
     f.answers().unwrap();
     assert_eq!(fs::read(f.path()).unwrap(), b"kept");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "and nothing beside it");
     let missing = file_in(&dir.join("none"));
     missing.answers().unwrap();
     assert!(!missing.path().exists());
@@ -597,7 +598,7 @@ fn while_the_drive_doesnt_answer_a_look_at_the_settings_gets_the_last_ones() {
     let k = |cfg: Value| cfg["plugin_configs"]["a"]["k"].clone();
     f.load_at_start();
     let (back, waits) = mpsc::channel::<()>();
-    f.answers_to(move |_| { let _ = waits.recv(); }, Duration::ZERO).unwrap_err();
+    f.in_time(move |_| { let _ = waits.recv(); }, Duration::ZERO).unwrap_err();
     // Another program's change, which only a read of the file itself would find
     fs::write(f.path(), br#"{"version": 3, "plugin_configs": {"a": {"k": 2}}}"#).unwrap();
     assert_eq!(k(f.load()), json!(1), "the file was read though the drive doesn't answer");

@@ -143,8 +143,8 @@ struct SetAside {
     refusing: bool,
     /// Kept from the start's read on, only in the app that holds the settings.
     seen: Option<Seen>,
-    /// The last look at whether the drive answers, while that still waits.
-    asking: Option<mpsc::Receiver<()>>,
+    /// The last look at the drive that got no answer in time.
+    asking: Option<std::thread::JoinHandle<()>>,
 }
 
 /// What a start with an unusable file has to say.
@@ -162,6 +162,26 @@ enum Mode {
     Strict,
     Lenient,
     Start,
+}
+
+/// Opens something only the drive itself can answer. Windows opens a file it had open lately from memory, with the server long gone, so
+/// there it's a new file that goes when it's closed.
+#[cfg(windows)]
+fn ask_drive(path: &Path) -> io::Result<fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const DELETE: u32 = 0x0001_0000;
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x0400_0000;
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".ask");
+    let mut new = fs::OpenOptions::new();
+    new.write(true).create(true).access_mode(GENERIC_WRITE | DELETE).custom_flags(FILE_FLAG_DELETE_ON_CLOSE);
+    new.open(path.with_file_name(name))
+}
+
+#[cfg(not(windows))]
+fn ask_drive(path: &Path) -> io::Result<fs::File> {
+    fs::OpenOptions::new().write(true).open(path)
 }
 
 /// How long the drive may take to answer before a save is put off.
@@ -185,14 +205,16 @@ impl ConfigFile {
 
     /// load_config(): the settings, or a fresh start when the file is missing, unreadable or unusable (set aside first).
     pub fn load(&self) -> Value {
-        // The window reads the file often, so while the drive doesn't answer it gets what this app last read or wrote
-        let held = with_set_aside(&self.path, |s| s.seen.is_some());
-        if held && self.answers().is_err() {
-            let bytes = with_set_aside(&self.path, |s| s.seen.as_ref().and_then(|seen| seen.bytes.clone()));
-            let last = move |_: &Path| bytes.clone().ok_or_else(|| io::ErrorKind::NotFound.into());
-            return self.read_with(Mode::Lenient, &last, &std::thread::sleep).unwrap_or_else(|_| empty());
+        if !with_set_aside(&self.path, |s| s.seen.is_some()) {
+            return self.read(Mode::Lenient).unwrap_or_else(|_| empty());
         }
-        self.read(Mode::Lenient).unwrap_or_else(|_| empty())
+        // The window reads the file often, so while the drive doesn't answer it gets what this app last read or wrote
+        let first = self.read_in_time().unwrap_or_else(|_| {
+            with_set_aside(&self.path, |s| s.seen.as_ref().and_then(|seen| seen.bytes.clone())).ok_or_else(|| io::ErrorKind::NotFound.into())
+        });
+        let first = std::cell::Cell::new(Some(first));
+        let read = |path: &Path| first.take().unwrap_or_else(|| read_if_there(path, &|root| root.exists()));
+        self.read_with(Mode::Lenient, &read, &std::thread::sleep).unwrap_or_else(|_| empty())
     }
 
     /// load() for the start, when what the app holds comes from this read: a file that can't be read then isn't saved over later.
@@ -242,7 +264,7 @@ impl ConfigFile {
     /// After a start that couldn't read the file: None if it did read it, else the file read again, for the app to take in instead of
     /// saving its defaults over it. Saving is open again once this has read it.
     pub fn reread_after_unread_start(&self) -> Option<io::Result<Value>> {
-        if let Err(e) = self.answers() {
+        if let Err(e) = self.read_in_time() {
             return Some(Err(e));
         }
         self.notice_other_settings();
@@ -259,33 +281,27 @@ impl ConfigFile {
 
     /// An error when the drive doesn't answer: on a server that went away each call waits up to a minute, and saves come from the window's thread.
     fn answers(&self) -> io::Result<()> {
-        // Opened to write and left alone, as Windows can answer a read from memory with the server long gone
-        self.answers_to(|path| drop(fs::OpenOptions::new().write(true).open(path)), ANSWERS_WITHIN)
+        self.in_time(|path| ask_drive(&fs::canonicalize(path).unwrap_or_else(|_| path.into())), ANSWERS_WITHIN).map(drop)
     }
 
-    fn answers_to(&self, ask: impl FnOnce(&Path) + Send + 'static, within: Duration) -> io::Result<()> {
+    /// What reading the file gave, or an error when the drive doesn't answer.
+    fn read_in_time(&self) -> io::Result<io::Result<Vec<u8>>> {
+        self.in_time(|path| read_if_there(path, &|root| root.exists()), ANSWERS_WITHIN)
+    }
+
+    /// Does `ask` on its own thread and gives up on it after `within`. Until that thread is through, every later call fails at once.
+    fn in_time<T: Send + 'static>(&self, ask: impl FnOnce(&Path) -> T + Send + 'static, within: Duration) -> io::Result<T> {
         let late = || io::Error::new(io::ErrorKind::TimedOut, "the drive it is on doesn't answer");
-        let earlier = with_set_aside(&self.path, |s| {
-            let still = s.asking.as_ref().is_some_and(|asked| asked.try_recv() == Err(mpsc::TryRecvError::Empty));
-            if !still {
-                s.asking = None;
-            }
-            still
-        });
-        if earlier {
+        if with_set_aside(&self.path, |s| s.asking.as_ref().is_some_and(|asking| !asking.is_finished())) {
             return Err(late());
         }
-        let (tell, asked) = mpsc::channel();
+        let (tell, told) = mpsc::channel();
         let path = self.path.clone();
-        let spawned = std::thread::Builder::new().name("settings-drive".into()).spawn(move || {
-            ask(&path);
-            let _ = tell.send(());
-        });
-        if spawned.is_ok() && asked.recv_timeout(within) == Err(mpsc::RecvTimeoutError::Timeout) {
-            with_set_aside(&self.path, |s| s.asking = Some(asked));
-            return Err(late());
-        }
-        Ok(())
+        let asking = std::thread::Builder::new().name("settings-drive".into()).spawn(move || drop(tell.send(ask(&path))))?;
+        told.recv_timeout(within).map_err(|_| {
+            with_set_aside(&self.path, |s| s.asking = Some(asking));
+            late()
+        })
     }
 
     fn read(&self, mode: Mode) -> io::Result<Value> {
