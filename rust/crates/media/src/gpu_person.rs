@@ -3,7 +3,7 @@
 use super::{chroma, Gpu};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use telescope_core::frame::PersonCut;
 use telescope_core::person_cut::{Area, Closer, View, WayUp, ROUNDS};
 use telescope_core::person_net::{padding, Act, At, Kind, Layer, Net, Runner, HEIGHT, SHAPES, WIDTH};
@@ -97,6 +97,8 @@ pub(super) struct PersonState {
     second: SecondLook,
     /// What the second look gets, on its way down.
     shown: Option<Shown>,
+    /// The buffer it comes down in, while no look has it. Made with the rest: a busy card can take many pictures' time for a new one.
+    way_down: Arc<Mutex<Option<wgpu::Buffer>>>,
     /// When it was last noted what stands still, in seconds after the first picture.
     stood: f32,
 }
@@ -108,19 +110,26 @@ struct Shown {
     way: u8,
     cells: (usize, usize),
     buffer: wgpu::Buffer,
+    way_down: Arc<Mutex<Option<wgpu::Buffer>>>,
     asked: bool,
     here: Arc<AtomicBool>,
 }
 
 impl Shown {
+    /// The view's small picture, which may be less than all of its part, then the cells.
+    fn buffer(gpu: &Gpu, cells: (usize, usize)) -> wgpu::Buffer {
+        let size = ((PIXELS + cells.0 * cells.1) * 16) as u64;
+        gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("person shown"), size, usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false })
+    }
+
     fn new(gpu: &Gpu, enc: &mut wgpu::CommandEncoder, state: &PersonState, turn: Turn, cells: (usize, usize)) -> Shown {
-        let (view, stands) = (state.view, (cells.0 * cells.1 * 16) as u64);
-        let small = (view.grid.0 * view.grid.1 * 16) as u64;
-        // Only there for as long as the look takes
-        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("person shown"), size: small + stands, usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
-        enc.copy_buffer_to_buffer(&state.kept, u64::from(state.turn) * (PIXELS * 16) as u64, &buffer, 0, small);
-        enc.copy_buffer_to_buffer(&state.kept, STANDS + 16, &buffer, small, stands);
-        Shown { turn, view, way: state.way_up.way(), cells, buffer, asked: false, here: Arc::default() }
+        let (view, way_down) = (state.view, state.way_down.clone());
+        // A look of the stream before this one may still have it
+        let buffer = way_down.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_else(|| Shown::buffer(gpu, cells));
+        let pixels = (PIXELS * 16) as u64;
+        enc.copy_buffer_to_buffer(&state.kept, u64::from(state.turn) * pixels, &buffer, 0, (view.grid.0 * view.grid.1 * 16) as u64);
+        enc.copy_buffer_to_buffer(&state.kept, STANDS + 16, &buffer, pixels, (cells.0 * cells.1 * 16) as u64);
+        Shown { turn, view, way: state.way_up.way(), cells, buffer, way_down, asked: false, here: Arc::default() }
     }
 
     /// Whether it's here. Asked for once its commands are on their way, and never waited for.
@@ -137,15 +146,19 @@ impl Shown {
         let bytes = self.buffer.slice(..).get_mapped_range().ok()?;
         let all = bytes.as_chunks::<16>().0;
         let number = |four: &[u8; 16], k: usize| f32::from_le_bytes(four.as_chunks::<4>().0[k]);
-        let (small, stands) = all.split_at_checked(self.view.grid.0 * self.view.grid.1)?;
-        Some(Look {
+        let (small, stands) = (all.get(..self.view.grid.0 * self.view.grid.1)?, all.get(PIXELS..)?);
+        let look = Look {
             view: self.view,
             way: self.way,
             colours: [0, 1, 2].map(|k| small.iter().map(|px| (number(px, k) * 255.0 + 0.5) as u8).collect()),
             mine: small.iter().map(|px| number(px, 3)).collect(),
             moved: stands.iter().map(|cell| number(cell, 3)).collect(),
             cells: self.cells,
-        })
+        };
+        drop(bytes);
+        self.buffer.unmap();
+        *self.way_down.lock().unwrap_or_else(|e| e.into_inner()) = Some(self.buffer);
+        Some(look)
     }
 }
 
@@ -480,6 +493,7 @@ impl PersonKit {
             runs: 0,
             second: SecondLook::default(),
             shown: None,
+            way_down: Arc::new(Mutex::new(Some(Shown::buffer(gpu, cells)))),
             stood: 0.0,
         }
     }
