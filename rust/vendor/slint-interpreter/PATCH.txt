@@ -168,6 +168,8 @@ window calls what the program gave to when_wanted, which wakes it. Without that 
 Rows are followed while their elements are gone, so each gets back what was its own wherever it is by then. The `changed` handlers (bindings.rs and globals.rs ask is_mute) do
 nothing while the elements are put back, and then the ones whose property isn't what they last saw run once. The item with the keyboard gets it back.
 
+The Slot is in an Arc, not an Rc: slint::Weak goes to other threads, which clone and drop it there, and an Rc's count breaks under that. Upstream's VWeak counts atomically too.
+
 On a Slint update: `native_state` in hibernate.rs lists the properties of built-in elements a person changes (scrolling, typed text, the cursor). Check it against the new
 version's elements.
 

@@ -1558,7 +1558,7 @@ pub fn print_diagnostics(diagnostics: &[Diagnostic]) {
 ///
 /// An instance can be put on screen with the [`ComponentInstance::run`] function.
 pub struct ComponentInstance {
-    pub(crate) inner: Rc<crate::hibernate::Slot>,
+    pub(crate) inner: std::sync::Arc<crate::hibernate::Slot>,
 }
 
 impl ComponentInstance {
@@ -1847,7 +1847,8 @@ impl ComponentInstance {
 }
 
 impl StrongHandle for ComponentInstance {
-    type WeakInner = std::rc::Weak<crate::hibernate::Slot>;
+    // Telescope patch: never an Rc's, whose count other threads would break
+    type WeakInner = std::sync::Weak<crate::hibernate::Slot>;
 
     fn upgrade_from_weak_inner(inner: &Self::WeakInner) -> Option<Self> {
         Some(Self { inner: inner.upgrade()? })
@@ -1859,7 +1860,7 @@ impl ComponentHandle for ComponentInstance {
     where
         Self: Sized,
     {
-        Weak::new(Rc::downgrade(&self.inner))
+        Weak::new(std::sync::Arc::downgrade(&self.inner))
     }
 
     fn clone_strong(&self) -> Self {

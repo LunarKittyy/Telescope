@@ -19,6 +19,7 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::pin::Pin;
 use std::rc::Rc;
+use std::sync::Arc;
 use vtable::VRc;
 
 type Handler = Rc<dyn Fn(&[Value]) -> Value>;
@@ -220,8 +221,10 @@ fn key(global: &str, name: &str) -> Key {
 }
 
 impl Slot {
-    pub(crate) fn new(inner: ComponentInstanceInner) -> Rc<Slot> {
-        Rc::new(Slot { live: RefCell::new(Some(inner)), adapter: OnceCell::new(), callbacks: RefCell::default(), asleep: RefCell::default(), types: OnceCell::new(), waking: Cell::new(false), wanted: RefCell::default() })
+    /// Counted atomically: slint::Weak is cloned and dropped on other threads, and only its own thread gets at what is inside.
+    #[allow(clippy::arc_with_non_send_sync)]
+    pub(crate) fn new(inner: ComponentInstanceInner) -> Arc<Slot> {
+        Arc::new(Slot { live: RefCell::new(Some(inner)), adapter: OnceCell::new(), callbacks: RefCell::default(), asleep: RefCell::default(), types: OnceCell::new(), waking: Cell::new(false), wanted: RefCell::default() })
     }
 
     /// The tree, None while asleep.
@@ -272,7 +275,7 @@ impl Slot {
         }
     }
 
-    pub(crate) fn set_callback(self: &Rc<Self>, global: &str, name: &str, handler: Handler) -> Result<(), ()> {
+    pub(crate) fn set_callback(&self, global: &str, name: &str, handler: Handler) -> Result<(), ()> {
         if let Some(l) = self.live() {
             Self::install(&l, global, name, handler.clone())?;
         }
@@ -386,7 +389,7 @@ impl Slot {
     }
 
     /// Builds the tree again as it was. `definition` is needed when sleep() didn't keep it.
-    pub(crate) fn wake(self: &Rc<Self>, definition: Option<ComponentDefinitionInner>) -> Result<WakeTimes, String> {
+    pub(crate) fn wake(&self, definition: Option<ComponentDefinitionInner>) -> Result<WakeTimes, String> {
         let mut times = WakeTimes::default();
         if !self.is_asleep() || self.waking.get() {
             return Ok(times);
