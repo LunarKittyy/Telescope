@@ -429,6 +429,10 @@ msgstr ""
 msgid "Another app already uses this key"
 msgstr "Эта клавиша уже используется другим приложением"
 
+#, python-brace-format
+msgid "Another app is already sending its picture to {device}. Close that app or stop its camera."
+msgstr ""
+
 msgid "Another app is using it"
 msgstr "Камеру использует другое приложение"
 
@@ -9907,6 +9911,10 @@ msgid "You can undo it until this window is closed."
 msgstr ""
 
 msgid "You can undo it until you close this window."
+msgstr ""
+
+#, python-brace-format
+msgid "You don't have permission to use {device}. Run {command} in a terminal, then restart the computer."
 msgstr ""
 
 msgid "You find its cameras and layouts again when you pick it the next time."
