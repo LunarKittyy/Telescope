@@ -5,7 +5,7 @@ use crate::cpu::Rgb;
 use crate::imgops::{blur_quick, compose, Gray};
 use crate::peek;
 use crate::room_picture::{self, RoomPicture};
-use crate::shared::{no_pictures, thumb_of, with_props, Paired, PictureReader, Wanted};
+use crate::shared::{no_pictures, read_soon, thumb_of, with_props, Paired, PictureReader, Wanted, FILE_WAIT};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ use telescope_core::actions::{self, Choice, SliderSpec};
 use telescope_core::config::clamped_int;
 use telescope_core::event::Event;
 use telescope_core::frame::{Alpha, CpuStep, Frame, FrameContext, FrameStage, FrameStep, PersonCut, PixelFormat, ShaderStep, Touch};
-use telescope_core::host::{FileDialog, FileDialogKind, Host, RequestId};
+use telescope_core::host::{FileDialog, FileDialogKind, Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::{over_rows, planes_up_to_420, resize_linear_fixed, rgb_planes, rgb_to_420, small_rgb, spare_bytes, with_spares, Enlarged};
 use telescope_core::own_pictures::{full_text, id_of, path_of, Lookup, Missing, OwnPictures};
@@ -782,6 +782,7 @@ pub struct BackgroundPlugin {
     /// What the reading threads have finished, and the number of the last pick.
     read: Arc<Mutex<Vec<PictureRead>>>,
     picks: u64,
+    poster: Option<Arc<dyn Poster>>,
     /// set_config has no host: the card hears the settings with the next hook that has one.
     pending: bool,
     /// The Blur bubble is up: the sample is blurred again whenever the strength moves.
@@ -811,6 +812,8 @@ struct PictureRead {
     /// It came from the dialog and goes on the list, for the missing one if that was looked for. None for a tile.
     opened: Option<Option<String>>,
     picture: Option<Arc<Rgb>>,
+    /// The settings named it, so it changes nothing else.
+    saved: bool,
 }
 
 fn read_with(reader: &PictureReader, path: &str) -> Option<Arc<Rgb>> {
@@ -856,6 +859,7 @@ impl BackgroundPlugin {
             finding: None,
             read: Arc::default(),
             picks: 0,
+            poster: None,
             pending: true,
             peeking: false,
             told_hiding: None,
@@ -1032,7 +1036,7 @@ impl BackgroundPlugin {
         let work = move || {
             // A decoder that panics on a broken file is one that can't read it
             let picture = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_with(&reader, &path))).unwrap_or_default();
-            read.lock().unwrap_or_else(|e| e.into_inner()).push(PictureRead { number, path, opened, picture });
+            read.lock().unwrap_or_else(|e| e.into_inner()).push(PictureRead { number, path, opened, picture, saved: false });
             poster.iter().for_each(|p| p.post(PICTURE_READ, Value::Null));
         };
         if let Err(e) = std::thread::Builder::new().name("background-read".into()).spawn(work) {
@@ -1055,7 +1059,12 @@ impl BackgroundPlugin {
         }
         (self.picture_path, self.room) = (read.path, None);
         self.put_picture(read.picture);
-        self.picture_loaded(host);
+        if read.saved {
+            self.show(host);
+            host.refresh_frame_step();
+        } else {
+            self.picture_loaded(host);
+        }
         self.look_for_own(host);
     }
 
@@ -1120,8 +1129,22 @@ impl BackgroundPlugin {
             self.picture_problem.clear();
             return;
         }
-        let picture = if path.is_empty() { None } else { read_with(&self.reader, path) };
-        self.put_picture(picture);
+        let Some(poster) = self.poster.clone().filter(|_| !path.is_empty()) else {
+            let picture = if path.is_empty() { None } else { read_with(&self.reader, path) };
+            return self.put_picture(picture);
+        };
+        let (number, reader, done, file, late) = (self.picks, self.reader.clone(), self.read.clone(), path.to_string(), path.to_string());
+        let later = move |picture| {
+            done.lock().unwrap_or_else(|e| e.into_inner()).push(PictureRead { number, path: late, opened: None, picture, saved: true });
+            poster.post(PICTURE_READ, Value::Null);
+        };
+        match read_soon("background-read", FILE_WAIT, move || read_with(&reader, &file), later) {
+            Some(picture) => self.put_picture(picture),
+            None => {
+                self.put_picture(None);
+                self.picture_problem.clear();
+            }
+        }
     }
 
     fn put_picture(&mut self, picture: Option<Arc<Rgb>>) {
@@ -1151,6 +1174,7 @@ impl Plugin for BackgroundPlugin {
     }
 
     fn setup(&mut self, host: &mut dyn Host) {
+        self.poster = host.poster();
         host.set_ui_props("card", &BackgroundPlugin::fixed_props());
         self.show(host);
     }

@@ -6,7 +6,7 @@
 
 use crate::chroma_matte;
 use crate::cpu::{rgb_at, Rgb};
-use crate::shared::{hex, hsv_to_rgb, no_pictures, parse_hex, rgb_to_hsv, with_props, Paired, PictureReader, Wanted};
+use crate::shared::{hex, hsv_to_rgb, no_pictures, parse_hex, read_soon, rgb_to_hsv, with_props, Paired, PictureReader, Wanted, FILE_WAIT};
 use serde_json::{json, Map, Value};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -237,6 +237,8 @@ pub struct ChromaKeyPlugin {
     /// Which read counts: the newest one started, and whether it's still out.
     read_gen: u64,
     reading: bool,
+    /// The read that's out is the first look at a saved picture, which is taken to be there until it says otherwise.
+    looking: bool,
     /// The picture couldn't be read when it was wanted; no more tries until the path changes or the key goes off and on.
     read_failed: bool,
     landed: Arc<Mutex<Vec<Landed>>>,
@@ -290,6 +292,7 @@ impl ChromaKeyPlugin {
             poster: None,
             read_gen: 0,
             reading: false,
+            looking: false,
             read_failed: false,
             landed: Arc::new(Mutex::new(Vec::new())),
             asked: None,
@@ -518,15 +521,44 @@ impl ChromaKeyPlugin {
     /// Reads the picture for the card (its thumb and whether it opens); settle_picture decides whether it stays in full.
     fn load_picture(&mut self, path: &str) {
         self.picture_path = path.to_string();
-        self.picture = self.read_picture();
+        let picture = self.read_picture();
+        self.take_picture(picture);
+    }
+
+    /// The same for the settings' picture, on a thread that is only waited for a moment: the rest comes with picture_landed.
+    fn load_saved_picture(&mut self, path: &str) {
+        let Some(poster) = self.poster.clone().filter(|_| !path.is_empty()) else { return self.load_picture(path) };
+        self.picture_path = path.to_string();
+        self.take_picture(None);
+        let (gen, reader, landed, file, late) = (self.read_gen, self.reader.clone(), self.landed.clone(), path.to_string(), path.to_string());
+        let read = move || reader(&file).ok().filter(|f| f.width > 0 && f.height > 0);
+        let later = move |frame| {
+            landed.lock().unwrap().push((gen, late, frame));
+            poster.post(POST_PICTURE, json!({"gen": gen}));
+        };
+        match read_soon("chroma-key-picture", FILE_WAIT, read, later) {
+            Some(frame) => self.take_picture(frame),
+            None => {
+                self.has_picture = true;
+                self.picture_problem = String::new();
+                self.reading = true;
+                self.looking = true;
+            }
+        }
+    }
+
+    /// What reading picture_path gave.
+    fn take_picture(&mut self, picture: Option<Frame>) {
+        self.picture = picture;
         self.has_picture = self.picture.is_some();
         self.thumb = self.picture.as_ref().map(|p| crate::shared::picture_thumb(p, 96));
         self.thumb_sent = false;
-        self.picture_problem = if !path.is_empty() && !self.has_picture { tr("Can't open that picture") } else { String::new() };
+        self.picture_problem = if !self.picture_path.is_empty() && !self.has_picture { tr("Can't open that picture") } else { String::new() };
         self.read_failed = false;
         // a read still out was for the old path
         self.read_gen += 1;
         self.reading = false;
+        self.looking = false;
     }
 
     /// Reads the picture for the stream on a thread; false when there's nowhere to post the result.
@@ -547,6 +579,13 @@ impl ChromaKeyPlugin {
     fn picture_landed(&mut self, host: &mut dyn Host) {
         let done: Vec<Landed> = std::mem::take(&mut *self.landed.lock().unwrap());
         let Some((_, _, frame)) = done.into_iter().find(|(gen, path, _)| *gen == self.read_gen && *path == self.picture_path) else { return };
+        if self.looking {
+            self.take_picture(frame);
+            self.settle_picture();
+            self.show(host);
+            host.refresh_frame_step();
+            return;
+        }
         if !std::mem::take(&mut self.reading) || !self.has_picture || !(self.on && self.background == "picture") {
             return;
         }
@@ -567,7 +606,7 @@ impl ChromaKeyPlugin {
 
     /// The full picture is held only while the key is on with a picture behind you, and read again when it's wanted.
     fn settle_picture(&mut self) {
-        if !self.has_picture {
+        if !self.has_picture || self.looking {
             return;
         }
         if !(self.on && self.background == "picture") {
@@ -897,7 +936,7 @@ impl Plugin for ChromaKeyPlugin {
         let picture = cfg.get("picture").and_then(Value::as_str).unwrap_or("").to_string();
         self.background = cfg.get("background").and_then(Value::as_str).and_then(|b| BACKGROUNDS.iter().find(|(k, _)| *k == b)).map_or("colour", |(k, _)| *k);
         self.on = cfg.get("on") == Some(&Value::Bool(true));
-        self.load_picture(&picture);
+        self.load_saved_picture(&picture);
         self.settle_picture();
         for (i, (name, default)) in SLIDERS.iter().enumerate() {
             self.sliders[i] = clamped_int(cfg.get(*name).unwrap_or(&Value::Null), *default, 0, 100);

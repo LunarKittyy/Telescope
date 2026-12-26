@@ -1884,3 +1884,29 @@ fn what_only_the_processor_s_way_uses_is_let_go_after_a_while_on_the_card() {
     step.card_person(&picture, &nobody_asked);
     assert!(step.finder.is_none() && step.quarter.is_none() && step.spares.is_empty());
 }
+
+#[test]
+fn a_saved_picture_on_a_drive_that_doesnt_answer_holds_nothing_up() {
+    let answers = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let drive = answers.clone();
+    let reader: PictureReader = Arc::new(move |_| {
+        while !drive.load(std::sync::atomic::Ordering::SeqCst) {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        Ok(Frame::new(4, 4, PixelFormat::Rgba, [200, 0, 0, 255].repeat(16)))
+    });
+    let mut r = Rig::with(BackgroundPlugin::with_reader(reader), None, vision::READY);
+    let late = answers.clone();
+    let gives_up = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(4));
+        late.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+    let began = std::time::Instant::now();
+    r.plugin.set_config(&json!({"mode": "blur", "picture": "/away/beach.png"})).unwrap();
+    assert!(began.elapsed() < std::time::Duration::from_secs(3), "waited {:?}", began.elapsed());
+    assert!(r.plugin.picture.is_none() && r.plugin.picture_problem.is_empty(), "nothing is known yet");
+    gives_up.join().unwrap();
+    r.settle();
+    assert!(r.plugin.picture.is_some());
+    assert_eq!(r.plugin.mode_name(), "blur", "the settings' picture changes nothing else");
+}

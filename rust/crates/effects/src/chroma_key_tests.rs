@@ -1015,3 +1015,41 @@ fn a_key_made_again_never_darkens_the_frame_sent_again_and_a_changed_key_does_no
     p.set_config(&json!({"on": true, "screen": "green", "background": "colour", "colour": [10, 20, 30]})).unwrap();
     assert!(Arc::ptr_eq(&key_of(&first), &key_of(&shader(&mut p))), "a backdrop change doesn't make the key again");
 }
+
+#[test]
+fn a_saved_picture_on_a_drive_that_doesnt_answer_holds_nothing_up() {
+    let mut r = Reading::new();
+    let settings = |on: bool| json!({"on": on, "background": "picture", "picture": "/away/red.png"});
+    *r.gate.lock().unwrap() = false;
+    let (began, reads) = (std::time::Instant::now(), r.reads());
+    let gate = r.gate.clone();
+    // The drive gives up at last, which the settings mustn't wait for
+    let drive = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(4));
+        *gate.lock().unwrap() = true;
+    });
+    r.plugin.set_config(&settings(true)).unwrap();
+    assert!(began.elapsed() < std::time::Duration::from_secs(3), "waited {:?}", began.elapsed());
+    assert_eq!(shader(&mut r.plugin).uniforms["backdrop"][3], json!(0.0), "the colour until it's there");
+    assert_eq!(r.plugin.get_config()["picture"], json!("/away/red.png"));
+    drive.join().unwrap();
+    r.land();
+    assert_eq!(shader(&mut r.plugin).uniforms["backdrop"][3], json!(1.0));
+    assert!(r.plugin.thumb.is_some());
+    assert_eq!(r.reads(), reads + 1);
+}
+
+#[test]
+fn a_slow_drive_without_the_saved_picture_says_so_when_it_answers() {
+    let mut r = Reading::new();
+    *r.gate.lock().unwrap() = false;
+    *r.works.lock().unwrap() = false;
+    r.plugin.set_config(&json!({"on": true, "background": "picture", "picture": "/away/red.png"})).unwrap();
+    assert!(r.plugin.picture_problem.is_empty(), "nothing is known yet");
+    // Off and on again meanwhile starts no second read
+    r.switch(false);
+    r.switch(true);
+    *r.gate.lock().unwrap() = true;
+    r.land();
+    assert_eq!((r.plugin.picture_problem.clone(), r.plugin.has_picture), (tr("Can't open that picture"), false));
+}
