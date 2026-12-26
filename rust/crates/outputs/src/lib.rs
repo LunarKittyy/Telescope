@@ -260,6 +260,7 @@ fn open_error(device: &str, e: &std::io::Error) -> String {
         // The desktop gives the cameras only to whoever is signed in at the computer itself, the group works from anywhere
         Some(libc::EACCES) => telescope_core::i18n::tr("You don't have permission to use {device}. Run {command} in a terminal, then restart the computer.")
             .field("device", device).field("command", "sudo usermod -aG video $USER"),
+        Some(libc::EBUSY) => telescope_core::i18n::tr("Another app is already sending its picture to {device}. Close that app or stop its camera.").field("device", device),
         Some(_) => format!("{device}: {e}"),
         None => e.to_string(),
     }
@@ -720,10 +721,11 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn a_camera_without_permission_says_what_to_do() {
+    fn a_camera_that_is_taken_or_not_allowed_says_what_to_do() {
         let says = |code: i32| open_error("/dev/video11", &std::io::Error::from_raw_os_error(code));
         assert_eq!(says(libc::EACCES), "You don't have permission to use /dev/video11. Run sudo usermod -aG video $USER in a terminal, then restart the computer.");
-        assert!(says(libc::EBUSY).starts_with("/dev/video11: "), "{}", says(libc::EBUSY));
+        assert_eq!(says(libc::EBUSY), "Another app is already sending its picture to /dev/video11. Close that app or stop its camera.");
+        assert!(says(libc::ENODEV).starts_with("/dev/video11: "), "{}", says(libc::ENODEV));
     }
 
     #[cfg(target_os = "linux")]
