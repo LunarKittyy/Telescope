@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/link/src/https.rs rust/crates/shell/src/parent.rs rust/crates/link/src/adb.rs rust/crates/core/src/gpu_pick.rs; checked: 532e11545 -->
+<!-- covers: rust/crates/link/src/https.rs rust/crates/shell/src/parent.rs rust/crates/shell/src/covered.js rust/crates/link/src/adb.rs rust/crates/core/src/gpu_pick.rs; checked: 532e11545 -->
 # Upstream bugs
 
 Bugs in Android, adb, winit or other dependencies that Telescope works around. Every line of a workaround carries the bug ID in a comment to let `git grep <ID>` find all of it even after the line numbers below drift.
@@ -23,6 +23,16 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Workaround:** Windows owns the window when it's made. X11 sets `WM_TRANSIENT_FOR` through Xlib. Wayland sends `xdg_toplevel.set_parent` and `xdg_activation` for the keyboard, on a second connection to winit's own display, with winit's toplevel and surface pointers wrapped. Nothing in winit is patched.
 - **Code:** [`rust/crates/shell/src/parent.rs`](../../rust/crates/shell/src/parent.rs)
 - **Fixed when:** a winit release has a parent and an activation call for Wayland and X11. Then `parent.rs` can be a few lines.
+
+## Slint
+
+### Slint asks for more than the compositor gave
+
+- **Bug:** a window's first `show()` creates it at its preferred size, which winit cuts to the bounds a Wayland compositor sends. Slint then requests the preferred size again, and winit doesn't cut that one. Seen in i-slint-backend-winit 1.18.1.
+- **Symptom:** on Plasma the main window's status bar was under the panel on every screen with less than about 970 logical pixels of height, such as 1080p at 125 %. GNOME cuts the window itself.
+- **Workaround:** the script Telescope gives KWin cuts a window that opens too big for the screen.
+- **Code:** `fit` in [`rust/crates/shell/src/covered.js`](../../rust/crates/shell/src/covered.js)
+- **Fixed when:** without `fit`, the main window on a 1440x900 Plasma screen ends above the panel.
 
 ## accesskit
 
