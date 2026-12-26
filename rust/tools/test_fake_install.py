@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/install.sh --install with a pretend download, in a home folder of its own."""
+"""tools/install.sh --install and --uninstall with a pretend download, in a home folder of its own."""
 import os
 import shutil
 import subprocess
@@ -45,6 +45,26 @@ class InstallTest(unittest.TestCase):
     def test_a_start_that_keeps_running_says_nothing_more(self):
         code, said = self.install("exec /bin/sleep 3 >/dev/null 2>&1\n")
         self.assertEqual((code, said.splitlines()[-1]), (0, "Telescope installed. Launching..."))
+
+
+class UninstallTest(unittest.TestCase):
+    def test_a_copy_under_another_name_is_named_and_kept(self):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home, True)
+        (home / "bin").mkdir()
+        # Nothing here may ask for a password or touch this computer's own system files
+        for name in ("pkexec", "sudo"):
+            (home / "bin" / name).write_text("#!/bin/sh\n")
+            (home / "bin" / name).chmod(0o755)
+        (home / "Applications").mkdir()
+        other = home / "Applications" / "Telescope-5.0.AppImage"
+        other.write_text("")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
+        env.update(HOME=str(home), PATH=f"{home / 'bin'}:{env['PATH']}")
+        said = subprocess.run(["bash", str(SCRIPT), "--uninstall"], capture_output=True, text=True, timeout=30, env=env)
+        self.assertEqual(said.returncode, 0, said.stdout + said.stderr)
+        self.assertIn(f"  {other}", said.stdout)
+        self.assertTrue(other.exists())
 
 
 if __name__ == "__main__":
