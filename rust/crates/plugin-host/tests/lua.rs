@@ -80,6 +80,29 @@ fn timed(name: &str, body: &str) -> (Result<Value, String>, std::time::Duration)
     (answer, started.elapsed())
 }
 
+/// The pattern functions with a fifth of the steps, so what runs into the limit takes a fifth of the time.
+fn with_fewer_steps() -> mlua::Lua {
+    use mlua::{Lua, LuaOptions, StdLib};
+    use telescope_plugin_host::lua_pattern::{install_with, STEP_BUDGET};
+    let lua = Lua::new_with(StdLib::STRING | StdLib::TABLE | StdLib::MATH, LuaOptions::default()).unwrap();
+    lua.set_memory_limit(telescope_plugin_host::lua::MEMORY_LIMIT).unwrap();
+    install_with(&lua, &lua.globals().get("string").unwrap(), STEP_BUDGET / 5).unwrap();
+    lua
+}
+
+/// What `work` gives on a thread of its own, within a fifth of the 5 s a plugin's pattern may take. A busy computer gets a second and a third go.
+fn within_a_second<T: Send + 'static>(what: &str, work: impl Fn(&mlua::Lua) -> T + Send + Sync + 'static) -> T {
+    let work = std::sync::Arc::new(work);
+    (0..3).find_map(|_| {
+        let (work, (tx, rx)) = (work.clone(), std::sync::mpsc::channel());
+        std::thread::spawn(move || {
+            let lua = with_fewer_steps();
+            let _ = tx.send(work(&lua));
+        });
+        rx.recv_timeout(std::time::Duration::from_secs(1)).ok()
+    }).unwrap_or_else(|| panic!("ran for over a second: {what}"))
+}
+
 #[test]
 fn patterns_that_would_run_for_ages_are_stopped_with_an_error() {
     // Lua's own matcher runs each of these for seconds to hours without a Lua instruction in between, so the deadline hook never gets a turn
@@ -100,11 +123,8 @@ fn patterns_that_would_run_for_ages_are_stopped_with_an_error() {
         ("gmatch", r#"for _ in string.gmatch(string.rep("a", 3000), "a*a*a*b") do end"#),
     ];
     for (name, body) in attacks {
-        let (answer, took) = timed(name, body);
-        let err = answer.unwrap_err();
+        let err = within_a_second(name, move |lua| lua.load(body).exec().unwrap_err().to_string());
         assert!(err.contains("too many steps") && err.contains("simpler pattern"), "{name}: {err}");
-        eprintln!("{name}: {took:?}");
-        assert!(took < std::time::Duration::from_secs(5), "{name} took {took:?}"); // about 0.3 s here, 1.4 s on a CI runner
     }
 }
 
@@ -162,7 +182,7 @@ fn stress_case(pick: &mut impl FnMut(usize) -> usize) -> (Vec<u8>, Vec<u8>, usiz
 
 #[test]
 fn no_pattern_shape_runs_for_long_whatever_the_text() {
-    use mlua::{Lua, LuaOptions, MultiValue, StdLib, Value};
+    use mlua::{MultiValue, Value};
     let mut state = 0x2545_f491_4f6c_dd1du64;
     let mut pick = |n: usize| {
         state ^= state << 13;
@@ -177,31 +197,21 @@ fn no_pattern_shape_runs_for_long_whatever_the_text() {
         elseif mode == 2 then return pcall(function() local n = 0 for _ in string.gmatch(subject, pattern) do n = n + 1 if n >= 3 then break end end return n end)
         else return pcall(string.gsub, subject, pattern, repl, 50) end
     "#;
-    let (mut slowest, mut stopped) = (std::time::Duration::ZERO, 0);
+    let mut stopped = 0;
     for round in 0..120 {
         let (subject, pattern, mode, repl) = stress_case(&mut pick);
         let shown = format!("round {round}: mode {mode}, {} byte subject starting {:?}, pattern {:?}", subject.len(), String::from_utf8_lossy(&subject[..subject.len().min(6)]),
                             String::from_utf8_lossy(&pattern[..pattern.len().min(60)]));
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let lua = Lua::new_with(StdLib::STRING | StdLib::TABLE | StdLib::MATH, LuaOptions::default()).unwrap();
-            lua.set_memory_limit(telescope_plugin_host::lua::MEMORY_LIMIT).unwrap();
-            let string: mlua::Table = lua.globals().get("string").unwrap();
-            telescope_plugin_host::lua_pattern::install(&lua, &string).unwrap();
+        let ok = within_a_second(&shown, move |lua| {
             let args = MultiValue::from_vec(vec![Value::String(lua.create_string(&subject).unwrap()), Value::String(lua.create_string(&pattern).unwrap()),
                                                  Value::Integer(mode as i64), Value::String(lua.create_string(&repl).unwrap())]);
-            let started = std::time::Instant::now();
             let answer: MultiValue = lua.load(RUNNER).call(args).unwrap();
-            let ok = matches!(answer.front(), Some(Value::Boolean(true)));
-            let _ = tx.send((started.elapsed(), ok));
+            matches!(answer.front(), Some(Value::Boolean(true)))
         });
-        let (took, ok) = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap_or_else(|_| panic!("ran for over 5 s: {shown}"));
-        if !ok {
-            stopped += 1;
-        }
-        slowest = slowest.max(took);
+        stopped += i32::from(!ok);
     }
-    eprintln!("120 stress calls, {stopped} stopped by an error, the slowest took {slowest:?}");
+    eprintln!("120 stress calls, {stopped} stopped by an error");
+    assert!(stopped > 0, "none came near the limit");
 }
 
 #[test]
@@ -667,9 +677,10 @@ fn a_plugin_emits_its_own_events_and_hears_them() {
 #[test]
 fn a_metamethod_on_the_plugin_table_cant_hang_hook_lookup() {
     let folder = plugin("sly", r#"return setmetatable({ real = function() return 1 end }, { __index = function() while true do end end })"#, json!({}));
-    let mut t = PluginTest::open(&folder).unwrap();
+    let mut t = PluginTest::open_limited(&folder, std::time::Duration::from_millis(200)).unwrap();
     assert_eq!(t.call("real", vec![]).unwrap(), json!(1));
-    assert!(t.call("missing", vec![]).is_err());
+    let began = std::time::Instant::now();
+    assert!(t.call("missing", vec![]).is_err() && began.elapsed().as_secs() < 2);
 }
 
 #[test]
@@ -691,10 +702,12 @@ fn a_plugin_that_inherits_its_hooks_and_handlers_from_a_base_module_still_has_th
 #[test]
 fn a_looping_inherited_lookup_is_stopped_for_hooks_and_events_alike() {
     let folder = plugin("loopy", r#"return setmetatable({}, { __index = function() while true do end end })"#, json!({}));
-    let mut t = PluginTest::open(&folder).unwrap();
+    let mut t = PluginTest::open_limited(&folder, std::time::Duration::from_millis(200)).unwrap();
+    let began = std::time::Instant::now();
     // A lookup that never ends is a hook that fails, not one that isn't there, so the plugin's answer isn't taken for an empty one
     assert!(t.call("anything", vec![]).unwrap_err().contains("took too long"));
     t.event(Event::StreamStopped);
+    assert!(began.elapsed().as_secs() < 3, "stopped after {:?}", began.elapsed());
 }
 
 #[test]
@@ -986,7 +999,7 @@ fn current_api() -> String {
     let point = [0.5f32, 0.5];
     let pick = Pick { kind: PickKind::Point, shown: vec![point], full: vec![point], in_picture: vec![point], picture: None };
     let view = View { rotation: Some(90), ..View::default() };
-    let about = SourceAbout { icon: "x".into(), description: "x".into(), added: false };
+    let about = SourceAbout { icon: "x".into(), description: "x".into(), added: false, system: "x".into() };
     let samples = [
         ("LensBox", to_value(LensBox { label: "x".into(), x0: 0.0, y0: 0.0, x1: 1.0, y1: 1.0 })),
         ("SourceName", to_value(SourceName { id: "x".into(), name: "x".into(), about })),

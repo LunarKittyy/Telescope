@@ -9,7 +9,7 @@
 
 use crate::https::{self, Error, PhoneAuth, Request};
 use crate::phones::UsbTunnels;
-use crate::session_client::SESSION_PROTOCOL;
+use crate::session_client::{PING_PORT, SESSION_PROTOCOL};
 use crate::util;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -18,8 +18,6 @@ use telescope_core::i18n::{tr, Fields};
 use telescope_core::link::{FoundPhone, NetworkPairing, PairAnswer, PairRefused, UsbHello};
 use telescope_core::source::PairedPhone;
 
-/// The phone's session port, where it takes pair requests.
-const PORT: u16 = 7480;
 const STEP_TIMEOUT: Duration = Duration::from_secs(5);
 /// The phone holds a wait open for up to 15 s.
 const WAIT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -71,14 +69,14 @@ pub struct CableForward {
 
 impl CableForward {
     pub fn open(tunnels: Arc<UsbTunnels>, serial: &str) -> Option<CableForward> {
-        let local = tunnels.acquire(serial, PORT)?;
+        let local = tunnels.acquire(serial, PING_PORT)?;
         Some(CableForward { tunnels, serial: serial.to_string(), local })
     }
 }
 
 impl Drop for CableForward {
     fn drop(&mut self) {
-        self.tunnels.release(&self.serial, PORT);
+        self.tunnels.release(&self.serial, PING_PORT);
     }
 }
 
@@ -167,13 +165,20 @@ fn refused_by(e: &Error) -> PairRefused {
     }
 }
 
-/// Asks the phone at this address to pair: hello, request, reveal. The request ends here when anything doesn't add up.
-pub fn ask(phone: &FoundPhone, computer_id: &str, computer_name: &str, addresses: &[String]) -> Result<Asked, PairRefused> {
-    let wire = HttpsWire { base: format!("https://{}:{PORT}", phone.address), pin: std::sync::Mutex::default() };
-    ask_over(Box::new(wire), phone, computer_id, computer_name, addresses)
+/// This computer as it introduces itself, with the token it has from a pairing before.
+pub struct Us<'a> {
+    pub id: &'a str,
+    pub name: &'a str,
+    pub saved_token: Option<String>,
 }
 
-pub fn ask_over(wire: Box<dyn PairWire>, phone: &FoundPhone, computer_id: &str, computer_name: &str, addresses: &[String]) -> Result<Asked, PairRefused> {
+/// Asks the phone at this address to pair: hello, request, reveal. The request ends here when anything doesn't add up.
+pub fn ask(phone: &FoundPhone, us: &Us, addresses: &[String]) -> Result<Asked, PairRefused> {
+    let wire = HttpsWire { base: format!("https://{}:{PING_PORT}", phone.address), pin: std::sync::Mutex::default() };
+    ask_over(Box::new(wire), phone, us, addresses)
+}
+
+pub fn ask_over(wire: Box<dyn PairWire>, phone: &FoundPhone, us: &Us, addresses: &[String]) -> Result<Asked, PairRefused> {
     let (hello, cert) = wire.hello().map_err(|e| refused_by(&e))?;
     // Another phone at that address now: the announcement was stale
     if hello["phoneId"].as_str() != Some(phone.id.as_str()) {
@@ -190,8 +195,11 @@ pub fn ask_over(wire: Box<dyn PairWire>, phone: &FoundPhone, computer_id: &str, 
     let listed: Vec<&str> = addresses.iter().map(String::as_str).filter(|a| crate::net::valid_ipv4(a)).take(4).collect();
     // Only the token's hash goes now: the token itself waits for Codes match
     let token_sha256 = util::sha256_hex(token.as_bytes());
-    let request = json!({"computer_id": computer_id, "computer_name": computer_name, "token_sha256": token_sha256,
-                         "addresses": listed.join(","), "commit": commit(&ours)});
+    let mut request = json!({"computer_id": us.id, "computer_name": us.name, "token_sha256": token_sha256,
+                             "addresses": listed.join(","), "commit": commit(&ours)});
+    if let Some(old) = &us.saved_token {
+        request["proof"] = json!(util::same_pairing_proof(old, &phone.id, &cert, us.id, &token_sha256));
+    }
     let opened = wire.post("/v1/pair/request", &request, STEP_TIMEOUT).map_err(|e| refused_by(&e))?;
     if opened["ok"].as_bool() != Some(true) {
         return Err(match opened["error"].as_str().unwrap_or_default() {
@@ -210,24 +218,24 @@ pub fn ask_over(wire: Box<dyn PairWire>, phone: &FoundPhone, computer_id: &str, 
     if revealed["ok"].as_bool() != Some(true) {
         return Err(PairRefused::Unreachable);
     }
-    let code = code(&cert, &phone.id, computer_id, &token_sha256, &ours, &theirs);
+    let code = code(&cert, &phone.id, us.id, &token_sha256, &ours, &theirs);
     let phone = PairedPhone { id: phone.id.clone(), name: if name.is_empty() { phone.name.clone() } else { name }, token,
                               ips: vec![phone.address.clone()], active_ip: Some(phone.address.clone()), cert_sha256: cert };
     Ok(Asked { wire, session, code, phone, there: None })
 }
 
 /// The same for the phone at the other end of the direct cable link, which said this hello. It's saved without an address.
-pub fn ask_over_cable(forward: CableForward, hello: &UsbHello, computer_id: &str, computer_name: &str, there: Box<dyn Fn() -> bool + Send + Sync>)
+pub fn ask_over_cable(forward: CableForward, hello: &UsbHello, us: &Us, there: Box<dyn Fn() -> bool + Send + Sync>)
                       -> Result<Asked, PairRefused> {
     let wire = CableWire { https: HttpsWire { base: format!("https://127.0.0.1:{}", forward.local), pin: std::sync::Mutex::default() }, _forward: forward };
     let addresses: Vec<String> = crate::net::pairing_addresses().into_iter().map(|a| a.ip).collect();
-    over_cable(Box::new(wire), hello, computer_id, computer_name, &addresses, there)
+    over_cable(Box::new(wire), hello, us, &addresses, there)
 }
 
-fn over_cable(wire: Box<dyn PairWire>, hello: &UsbHello, computer_id: &str, computer_name: &str, addresses: &[String],
+fn over_cable(wire: Box<dyn PairWire>, hello: &UsbHello, us: &Us, addresses: &[String],
               there: Box<dyn Fn() -> bool + Send + Sync>) -> Result<Asked, PairRefused> {
     let phone = FoundPhone { id: hello.phone_id.clone(), name: hello.name.clone(), address: String::new() };
-    let mut asked = ask_over(wire, &phone, computer_id, computer_name, addresses)?;
+    let mut asked = ask_over(wire, &phone, us, addresses)?;
     if asked.phone.cert_sha256 != hello.cert_sha256 {
         asked.cancel();
         return Err(PairRefused::Unreachable);
@@ -446,10 +454,29 @@ mod tests {
         FoundPhone { id: "phone-1".into(), name: "Pixel".into(), address: "192.168.1.40".into() }
     }
 
+    fn us(saved_token: Option<&str>) -> Us<'static> {
+        Us { id: "computer-1", name: "Desk", saved_token: saved_token.map(str::to_string) }
+    }
+
+    #[test]
+    fn a_phone_saved_already_gets_a_proof_made_with_its_token() {
+        let request_with = |saved| {
+            let phone = fake("phone-1", None);
+            ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), &us(saved), &[]).unwrap();
+            let sent = phone.sent.lock().unwrap();
+            sent[0].1.clone()
+        };
+        let request = request_with(Some("old-token"));
+        let new = request["token_sha256"].as_str().unwrap();
+        assert_eq!(request["proof"], util::same_pairing_proof("old-token", "phone-1", CERT, "computer-1", new));
+        assert!(!request.to_string().contains("old-token"));
+        assert!(request_with(None).get("proof").is_none());
+    }
+
     #[test]
     fn both_screens_show_the_same_code_and_accept_gives_the_pinned_phone() {
         let phone = fake("phone-1", None);
-        let asked = ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), "computer-1", "Desk", &["192.168.1.2".into(), "bogus".into()]).unwrap();
+        let asked = ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), &us(None), &["192.168.1.2".into(), "bogus".into()]).unwrap();
         assert_eq!(Some(asked.code()), *phone.phone_code.lock().unwrap());
         let sent = phone.sent.lock().unwrap().clone();
         assert_eq!(sent.iter().map(|(p, _)| p.as_str()).collect::<Vec<_>>(), ["/v1/pair/request", "/v1/pair/reveal"]);
@@ -472,7 +499,7 @@ mod tests {
         let phone = fake("phone-1", None);
         let there = Arc::new(std::sync::atomic::AtomicBool::new(true));
         let plugged = there.clone();
-        let asked = over_cable(Box::new(Wire(phone.clone(), CERT.into())), &hello, "computer-1", "Desk", &[],
+        let asked = over_cable(Box::new(Wire(phone.clone(), CERT.into())), &hello, &us(None), &[],
                                Box::new(move || plugged.load(std::sync::atomic::Ordering::SeqCst))).unwrap();
         assert!(asked.confirm());
         *phone.answers.lock().unwrap() = ["accepted"].into();
@@ -480,7 +507,7 @@ mod tests {
         assert_eq!((paired.ips.len(), paired.active_ip, paired.cert_sha256.as_str()), (0, None, CERT));
         // Another phone took its place on the link between the hello and the request
         let swapped = fake("phone-1", None);
-        let other = over_cable(Box::new(Wire(swapped.clone(), "cd".repeat(32))), &hello, "computer-1", "Desk", &[], Box::new(|| true));
+        let other = over_cable(Box::new(Wire(swapped.clone(), "cd".repeat(32))), &hello, &us(None), &[], Box::new(|| true));
         assert_eq!(other.err(), Some(PairRefused::Unreachable));
         assert_eq!(swapped.sent.lock().unwrap().last().unwrap().0, "/v1/pair/cancel");
     }
@@ -508,7 +535,7 @@ mod tests {
     fn a_machine_in_the_middle_shows_another_code() {
         // It passes everything on but has to show this computer its own certificate
         let phone = fake("phone-1", None);
-        let asked = ask_over(Box::new(Wire(phone.clone(), "cd".repeat(32))), &found(), "computer-1", "Desk", &[]).unwrap();
+        let asked = ask_over(Box::new(Wire(phone.clone(), "cd".repeat(32))), &found(), &us(None), &[]).unwrap();
         assert_ne!(Some(asked.code()), *phone.phone_code.lock().unwrap());
     }
 
@@ -516,7 +543,7 @@ mod tests {
     fn a_refusal_says_why_and_reveals_nothing() {
         for (error, why) in [("unavailable", PairRefused::Unavailable), ("wait", PairRefused::Wait(7)), ("odd", PairRefused::Unreachable)] {
             let phone = fake("phone-1", Some(error));
-            assert_eq!(ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), "c", "Desk", &[]).err(), Some(why));
+            assert_eq!(ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), &us(None), &[]).err(), Some(why));
             assert_eq!(phone.sent.lock().unwrap().len(), 1);
         }
     }
@@ -525,7 +552,7 @@ mod tests {
     fn a_phone_on_another_version_is_not_asked_and_says_which_side_to_update() {
         for (protocol, why, says) in [(SESSION_PROTOCOL - 1, PairRefused::Outdated, "Update the Telescope app on"), (SESSION_PROTOCOL + 1, PairRefused::Newer, "Update Telescope on this computer")] {
             let phone = Arc::new(FakePhone { protocol, ..Arc::into_inner(fake("phone-1", None)).unwrap() });
-            assert_eq!(ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), "c", "Desk", &[]).err(), Some(why.clone()));
+            assert_eq!(ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), &us(None), &[]).err(), Some(why.clone()));
             assert!(phone.sent.lock().unwrap().is_empty());
             let mut flow = Flow::new(found(), 1);
             flow.asked(1, Err(why), 0.0);
@@ -536,7 +563,7 @@ mod tests {
     #[test]
     fn another_phone_at_the_address_is_not_asked() {
         let phone = fake("someone-else", None);
-        assert_eq!(ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), "c", "Desk", &[]).err(), Some(PairRefused::Unreachable));
+        assert_eq!(ask_over(Box::new(Wire(phone.clone(), CERT.into())), &found(), &us(None), &[]).err(), Some(PairRefused::Unreachable));
         assert!(phone.sent.lock().unwrap().is_empty());
     }
 
@@ -573,7 +600,7 @@ mod tests {
     #[test]
     fn a_machine_in_the_middle_never_gets_the_token_without_codes_match() {
         let phone = fake("phone-1", None);
-        let asked = ask_over(Box::new(Wire(phone.clone(), "cd".repeat(32))), &found(), "computer-1", "Desk", &[]).unwrap();
+        let asked = ask_over(Box::new(Wire(phone.clone(), "cd".repeat(32))), &found(), &us(None), &[]).unwrap();
         let sent = phone.sent.lock().unwrap().clone();
         assert!(sent.iter().all(|(_, body)| !body.to_string().contains(&asked.phone.token)), "only its hash went out");
     }

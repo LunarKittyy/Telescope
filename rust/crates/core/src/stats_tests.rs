@@ -262,13 +262,30 @@ fn a_stream_that_ends_leaves_the_snapshot_and_the_panel_hears_it_once() {
 fn the_hub_sends_snapshots_to_the_bus_while_a_stream_runs() {
     let bus = crate::EventBus::new();
     let hub = Arc::new(Hub::new());
-    hub.start(bus.sender());
+    assert_eq!(EVERY_MS, 1000);
+    hub.start_every(bus.sender(), std::time::Duration::from_millis(50));
+    std::thread::sleep(std::time::Duration::from_millis(120));
     assert!(bus.is_empty(), "nothing to say before a stream");
     let stats = hub.register("phone", 0);
     stats.received(1, 1000);
-    std::thread::sleep(std::time::Duration::from_millis(EVERY_MS + 600));
-    let Some(Event::StatsUpdated { snapshot }) = bus.next() else { panic!("no snapshot after a second") };
-    assert_eq!(snapshot.sources[0].totals.received, 1);
+    // The first may be from between those two
+    let received = next_of(&bus, |event| match event {
+        Event::StatsUpdated { snapshot } => Some(snapshot.sources[0].totals.received).filter(|n| *n > 0),
+        _ => None,
+    });
+    assert_eq!(received, 1);
+}
+
+/// What `of` gives for the first event it wants, which has a few seconds to come.
+fn next_of<T>(bus: &crate::EventBus, of: impl Fn(Event) -> Option<T>) -> T {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        assert!(std::time::Instant::now() < until, "it never came");
+        match bus.next().and_then(&of) {
+            Some(wanted) => return wanted,
+            None => std::thread::sleep(std::time::Duration::from_millis(5)),
+        }
+    }
 }
 
 #[test]
@@ -352,10 +369,10 @@ fn the_hub_tells_the_bus_when_the_effects_level_changed_even_with_no_stream() {
     let bus = crate::EventBus::new();
     let effort = Arc::new(Effort::free());
     let hub = Arc::new(Hub::with_parts(Arc::new(Balance::free()), effort.clone()));
-    hub.start(bus.sender());
+    hub.start_every(bus.sender(), std::time::Duration::from_millis(50));
     effort.set_floor(2);
-    std::thread::sleep(std::time::Duration::from_millis(EVERY_MS + 600));
-    assert_eq!(bus.next(), Some(Event::EffortChanged { level: 2 }));
+    assert_eq!(next_of(&bus, Some), Event::EffortChanged { level: 2 });
+    std::thread::sleep(std::time::Duration::from_millis(150));
     assert!(bus.is_empty(), "once per change");
 }
 
@@ -405,6 +422,14 @@ fn a_decoder_that_cant_keep_up_makes_the_computer_the_slow_part() {
 }
 
 #[test]
+fn a_decoder_is_full_before_it_falls_behind_but_not_for_one_late_picture() {
+    let nearly = decoding(&[(30, 900); 3]);
+    assert_eq!((nearly.decoder_is_full(), nearly.decoder_is_slow()), (true, false));
+    assert!(!decoding(&[(30, 900); 2]).decoder_is_full(), "too early to say");
+    assert!(!decoding(&[(30, 150), (22, 950), (30, 900)]).decoder_is_full());
+}
+
+#[test]
 fn a_slow_network_and_a_late_picture_are_not_a_slow_decoder() {
     assert!(!decoding(&[(11, 60); 4]).computer_is_slow(), "the decoder waits for the network most of the time");
     assert!(!decoding(&[(30, 150), (30, 150), (22, 950), (30, 150)]).computer_is_slow(), "one picture took most of a second");
@@ -451,6 +476,18 @@ fn each_stream_says_where_its_own_steps_run() {
     let on = |id: &str| snap.sources.iter().find(|s| s.source_id == id).unwrap().steps_on_card;
     assert_eq!((on("a"), on("b")), (Some(false), Some(true)));
     assert_eq!(hub.register("c", 2).steps_on.load(Ordering::Relaxed), STEPS_UNKNOWN, "nothing said yet");
+}
+
+#[test]
+fn each_stream_says_whether_its_camera_is_read_where_that_can_be_told() {
+    let hub = Hub::new();
+    let streams = [("a", Some(true)), ("b", Some(false)), ("c", None)].map(|(id, read)| {
+        let stats = hub.register(id, 0);
+        stats.set_camera_read(read);
+        (stats, read)
+    });
+    let snap = hub.snapshot_at(crate::time::monotonic_ns() + SECOND, None, None);
+    assert!(snap.sources.iter().zip(&streams).all(|(s, (_, read))| s.camera_read == *read));
 }
 
 fn power_hub() -> (Hub, Arc<Effort>) {

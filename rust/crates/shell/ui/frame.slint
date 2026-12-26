@@ -1,7 +1,7 @@
 // The window around the cards. The window
 // itself is written by the shell at startup (doc.rs), which places every plugin's card between these.
 
-import { Theme, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Gone, Glow, MenuSurface, MenuItem, FlickBar, BarPin, PinReadout, PinChip } from "@ui-kit/ui-kit.slint";
+import { Theme, SourceIcon, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, ChoiceField, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Glow, MenuSurface, FlickBar, BarPin, PinReadout, PinChip, WhatsOn, OnEntry, EditRoom, ButtonEdit } from "@ui-kit/ui-kit.slint";
 
 export struct BannerData {
     key: string,
@@ -22,6 +22,10 @@ export struct BannerData {
 export struct TileData {
     id: string,
     name: string,
+    // Its icon as a SourceIcon takes it
+    icon: string,
+    system: string,
+    colour: string,
     // "to Telescope", already in the person's language (texts with named blanks are filled in by the shell)
     output: string,
     stop-label: string,
@@ -29,8 +33,10 @@ export struct TileData {
     // "status_ok", "status_warn", "status_err" or "status_dim"
     kind: string,
     focused: bool,
-    thumb: image,
-    has-thumb: bool,
+    // The tile of the joined picture: the layouts to switch between (-1 for one that isn't saved)
+    joined: bool,
+    layouts: [string],
+    layout: int,
 }
 
 export global StatusColors {
@@ -41,30 +47,15 @@ export global StatusColors {
 }
 
 // The header's controls are one size, a little bigger than a card's: the bar's height less its padding
-// The header's icon button: the kit's, a little bigger.
-export component HeaderIconButton inherits Rectangle {
-    in property <image> icon;
-    in property <length> icon-size: Theme.icon;
-    in property <string> label;
-    in property <string> tip;
-    in property <string> tip-detail;
-    in property <bool> enabled: true;
-    callback clicked;
-    width: Theme.u(18);
+// The header's Settings, Plugins and Cameras: an icon with its word, the same button as Presets.
+export component HeaderIconButton inherits Button {
     height: Theme.u(18);
-    accessible-role: none;
-    IconButton {
-        width: parent.width;
-        height: parent.height;
-        raised: true;
-        icon: root.icon;
-        icon-size: root.icon-size;
-        label: root.label;
-        tip: root.tip;
-        tip-detail: root.tip-detail;
-        enabled: root.enabled;
-        clicked => { root.clicked(); }
-    }
+    has-icon: true;
+    collapsed-icon-size: Theme.icon;
+    tip: self.text;
+    // Never cut short: the window makes it its icon instead
+    min-width: self.preferred-width;
+    max-width: self.preferred-width;
 }
 
 // Start streaming: the one white button in the window (violet in Classic), black with a white outline while streaming (red in Classic).
@@ -89,7 +80,7 @@ export component StartButton inherits Rectangle {
     property <length> long-w: around + long.preferred-width;
     property <length> short-w: around + short.preferred-width;
     property <bool> shortened: narrow || self.width < long-w - 0.5px;
-    // For the window: the width beyond its full label, the first thing a narrow top bar takes, and how much narrower than that it is now
+    // For the window: the width beyond its full label, the first thing a narrow header bar takes, and how much narrower than that it is now
     property <length> full-size: max(long-w, Theme.u(88));
     out property <length> bar-give: full-size - long-w;
     out property <length> bar-saving: full-size - self.preferred-width;
@@ -137,11 +128,11 @@ component FoldedPin inherits Rectangle {
         spacing: Theme.u(3);
         if pin.icon != "": Icon { y: (parent.height - self.height) / 2; source: Icons.named(pin.icon); tint: Theme.faint; width: Theme.icon-small; height: Theme.icon-small; }
         Text { text: pin.name; accessible-role: none; horizontal-stretch: 1; min-width: 0px; overflow: elide; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; }
-        Text { text: pin.value; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: pin.tone == "err" ? Theme.err : pin.tone == "warn" ? Theme.warn : Theme.ink; vertical-alignment: center; horizontal-alignment: right; }
+        Text { text: pin.value; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: pin.tone == "err" ? Theme.err-menu : pin.tone == "warn" ? Theme.warn : Theme.ink; vertical-alignment: center; horizontal-alignment: right; }
     }
 }
 
-// The bar under the window, the top bar's colour. The pins are the readouts people pinned from the Stats card (the camera, the frame rate
+// The status bar, in the header bar's colour. The pins are the readouts people pinned from the Stats card (the camera, the frame rate
 // and the throughput to begin with), each side stacking from its own edge and folding the innermost ones into "+N" when they do not
 // fit. Not streaming (or while the stream says something else), the status is a dim word on the left. No dot, no badge.
 export component Footer inherits Rectangle {
@@ -169,13 +160,50 @@ export component Footer inherits Rectangle {
     // An arrow key on a pin: one place to the right, or to the left
     callback pin-nudged(string, bool);
     callback unpin(string);
+    // What is on (WhatsOn)
+    in property <[OnEntry]> on-chips;
+    in property <[OnEntry]> on-rows;
+    in property <string> on-count;
+    in property <string> on-camera;
+    in property <int> on-split;
+    callback on-opening;
+    callback on-switched(string, bool);
+    callback on-picked(string);
+    callback on-hidden;
+    // What the pins have to leave: the whole status text and the active cards' button. A pin folds before the text is cut
+    out property <length> least: (word > 0px ? held-word + 1px : 0px) + (word > 0px && whats-on.least > 0px ? Theme.u(8) : 0px) + whats-on.least;
+    // The status text doesn't fit, for a test
+    out property <bool> word-cut: word > word-room;
+    public function open-whats-on() { whats-on.open(); }
+    // The word on the left, as wide as it wants to be
+    property <length> word: said != "" ? shown-said.preferred-width : status-shown && status != "" ? shown-status.preferred-width : 0px;
+    // The same for what comes after it, which stays where it is while only the dots after a word come and go
+    property <length> held-word;
+    init => { held-word = word; }
+    changed word => { if (word > held-word || word < held-word - Theme.u(6)) { held-word = word; } }
+    property <length> word-room: max(0px, on-chips.length > 0 || ButtonEdit.on ? min(status-room, whats-on.x - Theme.u(8) - status-x) : status-room);
     height: Theme.u(20);
     background: Theme.chrome;
+    EditRoom { bar: "bar:status"; }
+    whats-on := WhatsOn {
+        chips: on-chips;
+        rows: on-rows;
+        count: on-count;
+        camera: on-camera;
+        split: on-split;
+        from: status-x + (word > 0px ? held-word + Theme.u(8) : 0px);
+        to: status-x + status-room;
+        headroom: root.absolute-position.y - Theme.u(6);
+        opening => { root.on-opening(); }
+        switched(id, on) => { root.on-switched(id, on); }
+        picked(id) => { root.on-picked(id); }
+        hidden => { root.on-hidden(); }
+    }
     status-fade := Fade { shown: status-shown && status != "" && said == ""; }
     said-fade := Fade { shown: said != ""; }
     shown-status := Text {
         x: status-x;
-        width: max(0px, status-room);
+        width: word-room;
         height: parent.height;
         text: status;
         overflow: elide;
@@ -190,7 +218,7 @@ export component Footer inherits Rectangle {
     }
     shown-said := Text {
         x: status-x;
-        width: max(0px, status-room);
+        width: word-room;
         height: parent.height;
         text: last-said;
         overflow: elide;
@@ -211,14 +239,7 @@ export component Footer inherits Rectangle {
         drag-moved(cx) => { root.drag-moved(pin.id, cx); }
         drag-ended => { root.drag-ended(pin.id); }
         nudged(right) => { root.pin-nudged(pin.id, right); }
-        menu-asked(x) => {
-            root.menu-pin = pin.id;
-            root.menu-locked = pin.locked;
-            root.menu-x = x;
-            root.menu-current = KeyFocus.keyboard ? 0 : -1;
-            root.leaving = false;
-            menu.show();
-        }
+        unpin => { root.unpin(pin.id); }
     }
     PinChip {
         count: left-folded;
@@ -233,72 +254,14 @@ export component Footer inherits Rectangle {
         clicked => { root.open-folded(1, self.x); }
     }
 
-    // The right-click menu of a pin, and the folded pins' list, are pop-ups above the bar that ease out before they go
-    property <string> menu-pin;
-    property <bool> menu-locked;
-    property <length> menu-x;
-    property <int> menu-current: -1;
-    property <bool> leaving;
     property <int> folded-side: -1;
     property <length> folded-x;
-    function leave() { leaving = true; }
     // How tall the folded pins' list is, for a test
     out property <length> list-height: min(root.folded-count * Theme.u(13) + Theme.u(5), max(Theme.u(18), root.absolute-position.y - Theme.u(6)));
     public function open-folded(side: int, x: length) {
         root.folded-side = side;
         root.folded-x = x;
-        root.leaving = false;
         list.show();
-    }
-    Gone {
-        leaving: root.leaving;
-        done => {
-            root.leaving = false;
-            menu.close();
-            list.close();
-        }
-    }
-    menu := PopupWindow {
-        x: clamp(root.menu-x - Theme.u(4), 0px, max(0px, root.width - Theme.u(60)));
-        y: -(Theme.u(18) + Theme.u(3));
-        width: Theme.u(60);
-        height: Theme.u(18);
-        close-policy: close-on-click-outside;
-        MenuSurface {
-            width: parent.width;
-            height: parent.height;
-            leaving: root.leaving;
-            FocusScope {
-                init => { self.focus(); }
-                accessible-role: AccessibleRole.list;
-                accessible-delegate-focus: root.menu-current;
-                key-pressed(e) => {
-                    if (root.leaving || (e.repeat && (e.text == " " || e.text == "\n"))) { return accept; }
-                    if (e.text == Key.Escape || e.text == Key.Tab) { root.leave(); return accept; }
-                    if (e.text == Key.UpArrow || e.text == Key.DownArrow) { root.menu-current = 0; return accept; }
-                    if ((e.text == " " || e.text == "\n") && root.menu-current == 0 && !root.menu-locked) {
-                        root.unpin(root.menu-pin);
-                        root.leave();
-                        return accept;
-                    }
-                    reject
-                }
-                VerticalLayout {
-                    padding: Theme.u(2.5);
-                    MenuItem {
-                        title: @tr("Unpin");
-                        enabled: !root.menu-locked;
-                        current: root.menu-current == 0;
-                        hovered => { root.menu-current = 0; }
-                        left => { root.menu-current = -1; }
-                        activate => {
-                            root.unpin(root.menu-pin);
-                            root.leave();
-                        }
-                    }
-            }
-            }
-        }
     }
     list := PopupWindow {
         x: clamp(root.folded-x, 0px, max(0px, root.width - Theme.u(120)));
@@ -310,7 +273,6 @@ export component Footer inherits Rectangle {
         MenuSurface {
             width: parent.width;
             height: parent.height;
-            leaving: root.leaving;
             Flickable {
                 viewport-width: self.width;
                 viewport-height: rows.preferred-height;
@@ -402,7 +364,7 @@ component BannerBody inherits HorizontalLayout {
     Rectangle { width: root.dismiss-room; }
 }
 
-// A strip under the top bar. It grows open from nothing (the strip first, its words fade up as it opens) and shuts the same way back, on
+// A strip under the header bar. It grows open from nothing (the strip first, its words fade up as it opens) and shuts the same way back, on
 // the pace of the Name tag's position move, and everything under it follows because its height is what the BannerArea adds up. A message
 // that changes under the same banner (a new `rev`) cross-fades the words and the height moves with them, so it is no close and open.
 // A banner that is going keeps what it said until it has shut and then says `closed`: its row is removed after the motion, never before.
@@ -545,7 +507,7 @@ export component BannerArea inherits Rectangle {
                 data: b;
                 open: b.open;
                 rev: b.rev;
-                // The first strip sits Theme.u(6) under the top bar, the rest Theme.u(4) from the one above
+                // The first strip sits Theme.u(6) under the header bar, the rest Theme.u(4) from the one above
                 lead: i == 0 ? Theme.u(6) : Theme.u(4);
                 action(n) => { root.action(b.key, n); }
                 dismissed => { root.dismissed(b.key); }
@@ -568,19 +530,24 @@ export component BannerArea inherits Rectangle {
     }
 }
 
-component StreamTile inherits Rectangle {
+// What the two sizes of a stream's tile share: the box that shows the stream when it's clicked
+component TileFrame inherits Rectangle {
     in property <TileData> data;
+    // Apart from the data, so a new picture doesn't lay the tile out again
+    in property <image> thumb;
+    in property <string> tip;
+    in property <string> tip-detail;
     callback focus-requested;
     callback stop-requested;
-    width: lay.preferred-width;
+    callback layout-picked(int);
     border-radius: Theme.r-card;
     border-width: data.focused ? Theme.stroke : touch.has-hover ? Theme.outline-w-over : Theme.card-outline-w;
     background: touch.has-hover ? Theme.hover : Theme.card;
     border-color: data.focused ? Theme.accent : touch.has-hover ? Theme.outline-hover : Theme.card-outline;
     accessible-role: button;
     accessible-label: data.name;
-    accessible-description: data.output + ". " + data.state;
-    accessible-checkable: true;
+    accessible-description: data.state == "" ? data.output : data.output + ". " + data.state;
+    accessible-checkable: !data.joined;
     accessible-checked: data.focused;
     accessible-action-default => { focus-requested(); }
     forward-focus: focus;
@@ -592,7 +559,15 @@ component StreamTile inherits Rectangle {
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-card; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.focus-requested(); } }
-    Tip { says: data.focused ? "" : @tr("Show settings"); detail: data.focused ? "" : @tr("Show this stream's settings in the cards."); hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    @children
+}
+
+component StreamTile inherits TileFrame {
+    property <bool> has-thumb: root.thumb.width > 0;
+    width: lay.preferred-width;
+    tip: root.data.joined ? @tr("Edit picture") : root.data.focused ? "" : @tr("Show settings");
+    tip-detail: root.data.focused ? "" : root.data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Show this stream's settings in the cards.");
     lay := HorizontalLayout {
         padding-left: Theme.u(4);
         padding-right: Theme.u(3);
@@ -605,45 +580,165 @@ component StreamTile inherits Rectangle {
             background: Theme.stage;
             rim: Theme.dis-outline;
             clip: true;
-            if data.has-thumb: Image { source: data.thumb; width: parent.width; height: parent.height; image-fit: contain; }
-            if !data.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
+            if root.has-thumb: Image { source: root.thumb; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
+            if !root.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
         }
         VerticalLayout {
             spacing: Theme.u(1);
             alignment: start;
-            Text { text: data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
-            Text { text: data.output; accessible-role: none; font-family: Theme.font; font-size: Theme.tiny; color: Theme.ink2; }
-            Text { text: data.state; accessible-role: none; font-family: Theme.font; font-size: Theme.body; color: StatusColors.of(data.kind); }
+            HorizontalLayout {
+                spacing: Theme.u(3);
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    SourceIcon { named: root.data.icon; system: root.data.system; colour: root.data.colour; width: Theme.icon-small; height: self.width; }
+                }
+                Text { text: root.data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
+            }
+            Text { text: root.data.output; accessible-role: none; font-family: Theme.font; font-size: Theme.tiny; color: Theme.ink2; }
+            if root.data.joined && root.data.layouts.length > 0: ChoiceField {
+                width: Theme.u(68);
+                compact: true;
+                caption: @tr("Layout");
+                placeholder: @tr("Not saved");
+                items: root.data.layouts;
+                current: root.data.layout;
+                tip: @tr("Layout");
+                tip-detail: @tr("Another one goes out right away.");
+                shortcut: "composite.layout";
+                picked(i) => { root.layout-picked(i); }
+            }
+            if !root.data.joined: Text { text: root.data.state; accessible-role: none; font-family: Theme.font; font-size: Theme.body; color: StatusColors.of(root.data.kind); }
         }
         VerticalLayout {
             alignment: start;
             IconButton { raised: true;
-                icon: Icons.v-close;
-                icon-size: Theme.icon-small;
-                label: data.stop-label;
-                tip: data.stop-label;
-                clicked => { root.stop-requested(); }
+                icon: root.data.joined ? Icons.pencil : Icons.v-close;
+                icon-size: root.data.joined ? Theme.icon : Theme.icon-small;
+                label: root.data.joined ? @tr("Edit picture") : root.data.stop-label;
+                tip: self.label;
+                tip-detail: root.data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Only this one stops.");
+                clicked => { if (root.data.joined) { root.focus-requested(); } else { root.stop-requested(); } }
             }
         }
     }
 }
 
-export component StreamTiles inherits HorizontalLayout {
+// A tile while more than four stream: about half as high, with where it goes or else what is wrong with it under the name
+component SmallTile inherits TileFrame {
+    property <bool> has-thumb: root.thumb.width > 0;
+    property <bool> tight: self.width < Theme.u(100);
+    property <bool> fine: root.data.state == "" || root.data.kind == "ok" || root.data.kind == "status_ok";
+    property <bool> picks: root.data.joined && root.data.layouts.length > 0;
+    tip: root.data.name;
+    tip-detail: root.data.state == "" ? root.data.output : root.data.output + ". " + root.data.state;
+    HorizontalLayout {
+        padding: Theme.u(3);
+        spacing: root.tight ? Theme.u(3) : Theme.u(4);
+        VerticalLayout {
+            alignment: center;
+            Well {
+                width: root.tight ? Theme.u(24) : Theme.u(32);
+                height: self.width * 9 / 16;
+                background: Theme.stage;
+                rim: Theme.dis-outline;
+                clip: true;
+                if root.has-thumb: Image { source: root.thumb; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
+                if !root.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: Theme.u(0.5);
+            if root.picks: ChoiceField {
+                compact: true;
+                name: @tr("Layout");
+                placeholder: @tr("Not saved");
+                items: root.data.layouts;
+                current: root.data.layout;
+                tip: root.data.name;
+                tip-detail: @tr("Another one goes out right away.");
+                shortcut: "composite.layout";
+                picked(i) => { root.layout-picked(i); }
+            }
+            if !root.picks: Text { text: root.data.name; min-width: 0px; overflow: elide; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
+            if !root.picks: Text {
+                text: root.fine ? root.data.output : root.data.state;
+                min-width: 0px;
+                overflow: elide;
+                accessible-role: none;
+                font-family: Theme.font;
+                font-size: Theme.tiny;
+                color: root.fine ? Theme.ink2 : StatusColors.of(root.data.kind);
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                raised: true;
+                icon: root.data.joined ? Icons.pencil : Icons.v-close;
+                icon-size: root.data.joined ? Theme.icon : Theme.icon-small;
+                label: root.data.joined ? @tr("Edit picture") : root.data.stop-label;
+                tip: self.label;
+                tip-detail: root.data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Only this one stops.");
+                clicked => { if (root.data.joined) { root.focus-requested(); } else { root.stop-requested(); } }
+            }
+        }
+    }
+}
+
+export component StreamTiles inherits Rectangle {
     in property <[TileData]> tiles;
+    in property <[image]> thumbs;
     callback focus-requested(string);
     callback stop-requested(string);
+    callback layout-picked(int);
     in property <length> margin-left: Theme.u(8);
-    padding-left: margin-left;
-    padding-right: Theme.u(8);
-    padding-top: tiles.length > 1 ? Theme.u(6) : 0px;
-    spacing: Theme.u(5);
-    alignment: start;
-    if tiles.length > 1: HorizontalLayout {
-        spacing: Theme.u(5);
-        for t in tiles: StreamTile {
+    property <length> above: tiles.length > 1 ? Theme.u(6) : 0px;
+    // Where the last tile ends: those that don't fit go on a second line, which the layout's own preferred height leaves out
+    property <length> ends;
+    preferred-height: small ? rows * small-h + (rows - 1) * Theme.u(3) + above : tiles.length > 1 ? max(line.preferred-height, ends) + above : 0px;
+    // Past four they get small ones in even columns: two rows of them, or more in a window too narrow for that
+    property <bool> small: tiles.length > 5 || (tiles.length == 5 && !tiles[0].joined);
+    property <length> room: root.width - margin-left - Theme.u(8);
+    property <length> small-h: Theme.u(24);
+    property <int> columns: max(1, min(Math.ceil(tiles.length / 2), Math.floor((room + Theme.u(3)) / Theme.u(81))));
+    property <int> rows: Math.ceil(tiles.length / columns);
+    property <length> small-w: (room - (columns - 1) * Theme.u(3)) / columns;
+    if small: Rectangle {
+        x: margin-left;
+        y: above;
+        width: root.room;
+        height: parent.height - above;
+        for t[i] in tiles: SmallTile {
+            x: Math.mod(i, root.columns) * (root.small-w + Theme.u(3));
+            y: Math.floor(i / root.columns) * (root.small-h + Theme.u(3));
+            width: root.small-w;
+            height: root.small-h;
             data: t;
+            thumb: thumbs[i];
             focus-requested => { root.focus-requested(t.id); }
             stop-requested => { root.stop-requested(t.id); }
+            layout-picked(i) => { root.layout-picked(i); }
+        }
+    }
+    line := FlexboxLayout {
+        x: margin-left;
+        y: above;
+        width: root.width - margin-left - Theme.u(8);
+        spacing: Theme.u(5);
+        for t[i] in tiles.length > 1 && !small ? tiles : []: StreamTile {
+            property <length> bottom: self.y + self.height;
+            property <bool> last: i == tiles.length - 1;
+            init => { if (last) { root.ends = bottom; } }
+            changed bottom => { if (last) { root.ends = bottom; } }
+            data: t;
+            thumb: thumbs[i];
+            focus-requested => { root.focus-requested(t.id); }
+            stop-requested => { root.stop-requested(t.id); }
+            layout-picked(i) => { root.layout-picked(i); }
         }
     }
 }

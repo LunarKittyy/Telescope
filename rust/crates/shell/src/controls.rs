@@ -76,14 +76,28 @@ fn read(item: &ItemRc, layer: usize) -> Option<Control> {
     })
 }
 
+/// The window and the popups open over it, from the bottom up.
+fn trees(window: &slint::Window) -> Vec<ItemRc> {
+    let inner = WindowInner::from_pub(window);
+    std::iter::once(inner.component()).chain(inner.active_popups().iter().map(|p| p.component.clone())).map(ItemRc::new_root).collect()
+}
+
+/// Works out where everything is, as reading the controls or drawing does.
+pub(crate) fn lay_out(window: &slint::Window) {
+    for tree in trees(window) {
+        tree.visit_descendants(|item| {
+            item.geometry();
+            ControlFlow::<()>::Continue(())
+        });
+    }
+}
+
 /// Every control and area whose middle is in the window, in the order the window has them, then those of its open popups.
 pub fn of(window: &slint::Window) -> Vec<Control> {
-    let inner = WindowInner::from_pub(window);
-    let trees: Vec<_> = std::iter::once(inner.component()).chain(inner.active_popups().iter().map(|p| p.component.clone())).collect();
     let size = window.size().to_logical(window.scale_factor());
     let mut found = Vec::new();
-    for (layer, tree) in trees.into_iter().enumerate() {
-        ItemRc::new_root(tree).visit_descendants(|item| {
+    for (layer, tree) in trees(window).into_iter().enumerate() {
+        tree.visit_descendants(|item| {
             if item.is_visible() {
                 found.extend(read(item, layer));
             }

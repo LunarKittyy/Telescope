@@ -26,6 +26,16 @@ export component BackgroundCard inherits Card {
     in property <string> quality-tip;
     in property <string> cutout-text;
     in property <bool> cutout-download;
+    // The window with the pictures to choose from
+    property <bool> choosing;
+    in property <[PictureTile]> pictures;
+    in property <string> pictures-picked;
+    in property <int> pictures-own;
+    callback picture-chosen(string);
+    callback picture-sought(string);
+    callback picture-removed(string);
+    callback pictures-opened;
+    callback pictures-closed;
     callback mode-picked(int);
     callback blur-moved(float);
     callback blur-peek-open(bool);
@@ -108,7 +118,7 @@ export component BackgroundCard inherits Card {
                 hue: root.hue;
                 tip: @tr("Choose picture");
                 tip-detail: picture-choose-tip;
-                clicked => { root.picture-clicked(); }
+                clicked => { root.choosing = true; }
             }
         }
         }
@@ -171,4 +181,19 @@ export component BackgroundCard inherits Card {
     }
     // Nothing to touch until a phone is paired
     blocked: !active;
+    PictureWindow {
+        open: root.choosing;
+        title: @tr("Background picture");
+        hue: root.hue;
+        tiles: root.pictures;
+        picked: root.pictures-picked;
+        own: root.pictures-own;
+        problem: root.picture-problem;
+        add => { root.picture-clicked(); }
+        pick(id) => { root.picture-chosen(id); }
+        find(id) => { root.picture-sought(id); }
+        remove(id) => { root.picture-removed(id); }
+        opened => { root.pictures-opened(); }
+        closed => { root.choosing = false; root.pictures-closed(); }
+    }
 }

@@ -27,6 +27,11 @@ pub fn power_saver() -> Option<bool> {
     os::power_saver()
 }
 
+/// The memory a program could get now without the system pushing something else out, in MB; None where it can't tell. One small read.
+pub fn memory_available_mb() -> Option<u64> {
+    os::memory_mb()?.1
+}
+
 /// How many busy programs a reading names.
 const TOP: usize = 3;
 /// One program using more than this much of the whole computer is the likely reason for a slow stream.

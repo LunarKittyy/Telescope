@@ -3,7 +3,7 @@
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { FocusRing, TouchRing, KeyFocus } from "basics.slint";
+import { FocusRing, TouchRing, Answers, KeyFocus } from "basics.slint";
 import { Tip } from "tip.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
 import { Motion, Settle, Tone, Fade, Flick } from "motion.slint";
@@ -35,6 +35,8 @@ export component Dial inherits Rectangle {
     out property <float> shown-place: shown + shown-between;
     changed current => { touched = false; }
     changed between => { touched = false; }
+    property <int> quiet: Answers.quiet;
+    changed quiet => { touched = false; }
     // What it is called, small in its top left corner and to a screen reader ("ISO")
     in property <string> label;
     in property <color> hue: Theme.accent;
@@ -131,10 +133,21 @@ export component Dial inherits Rectangle {
     property <length> big: round(Theme.body * 17 / 13 / 1px) * 1px;
     // Typing over the value
     property <bool> is-typing;
+    property <int> camera: Answers.camera;
+    property <int> typed-for;
+    changed camera => {
+        dragging = false;
+        touched = false;
+        if (is-typing) {
+            is-typing = false;
+            KeyFocus.given-back += 1;
+        }
+    }
     property <bool> typing-by-key;
     function start-typing(by-key: bool) {
         if (enabled && free && stops.length > 0) {
             typing-by-key = by-key;
+            typed-for = Answers.camera;
             is-typing = true;
         }
     }
@@ -148,6 +161,7 @@ export component Dial inherits Rectangle {
     function typing-done(text: string, apply: bool) {
         if (is-typing) {
             is-typing = false;
+            if (typed-for != Answers.camera) { return; }
             if (typing-by-key) { focus.focus(); } else { KeyFocus.given-back += 1; }
             if (apply && enabled && text != "") { touched = false; typed(text); }
         }

@@ -298,7 +298,7 @@ fn a_camera_that_wont_come_back_on_stays_off_and_says_why() {
     assert!(!r.host_says_camera_on());
     assert!(r.source("pixel").session().unwrap().worker.is_none() && r.worker(1).stops());
     assert_eq!(changes(&r), ["false", "true", "false"]);
-    assert!(r.banner("camera").is_some());
+    assert!(r.banner("camera:pixel").is_some());
 }
 
 #[test]
@@ -379,12 +379,12 @@ fn the_banners_try_again_turns_the_camera_back_on() {
         Some(json!({"camera_off": true, "camera_error_code": "camera_in_use"}))));
     r.pump();
     assert!(!r.host_says_camera_on());
-    r.w.ui.invoke("banner-action", &[SValue::String("camera".into()), SValue::Number(0.0)]).unwrap();
+    r.w.ui.invoke("banner-action", &[SValue::String("camera:pixel".into()), SValue::Number(0.0)]).unwrap();
     r.pump();
     assert!(r.host_says_camera_on());
     assert_eq!(sent(&r).last(), Some(&json!(1)));
     assert_eq!(r.workers_made(), 3);
-    assert!(r.banner("camera").is_none());
+    assert!(r.banner("camera:pixel").is_none());
 }
 
 #[test]
@@ -556,7 +556,7 @@ impl Held for Screen {
 }
 
 impl WaitScreen for Screen {
-    fn show(&self, _width: u32, _height: u32, _path: Option<&str>, _mirror: bool) {
+    fn show(&self, _width: u32, _height: u32, _what: &telescope_core::output::Shown, _mirror: bool) {
         self.shown.lock().unwrap().push(self.slot);
     }
     fn set_watched(&self, _watched: bool) {}

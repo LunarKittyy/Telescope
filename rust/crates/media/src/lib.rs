@@ -8,6 +8,8 @@ mod netfeed;
 #[cfg(ffmpeg)]
 mod rtmp;
 mod decode_card;
+#[cfg(ffmpeg)]
+mod card_wait;
 mod cut;
 pub mod frames;
 pub mod gpu;
@@ -21,6 +23,7 @@ pub mod sound;
 #[cfg(ffmpeg)]
 pub mod vp8;
 pub mod packets;
+mod phone_draw;
 pub mod picture;
 pub mod pipeline;
 pub mod plain_jpeg;
@@ -62,6 +65,14 @@ use telescope_core::frame::Frame;
 use telescope_core::frame::PixelFormat;
 use telescope_core::media::*;
 
+/// Whether a graphics card's driver has a thread that is held for good, which a normal exit would wait for.
+pub fn driver_stopped() -> bool {
+    #[cfg(all(target_os = "linux", ffmpeg))]
+    return card_wait::driver_stopped();
+    #[cfg(not(all(target_os = "linux", ffmpeg)))]
+    false
+}
+
 /// H.264 made with this build's encoder for tests in other crates (None where it has none): a grey square moving over a picture
 /// that changes every 6 frames, as raw packets with no delimiters.
 #[doc(hidden)]
@@ -84,6 +95,18 @@ pub fn test_h264(values: &[u8], w: u32, h: u32, gop: u32, noisy: bool) -> Option
     #[cfg(not(ffmpeg))]
     {
         let _ = (values, w, h, gop, noisy);
+        None
+    }
+}
+
+/// test_h264 without noise, in H.265.
+#[doc(hidden)]
+pub fn test_h265(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>>> {
+    #[cfg(ffmpeg)]
+    return testenc::greys(telescope_core::h264::Standard::H265, values, w, h, gop);
+    #[cfg(not(ffmpeg))]
+    {
+        let _ = (values, w, h, gop);
         None
     }
 }
@@ -124,6 +147,22 @@ fn decoder_missing(what: &str, why: Option<&str>) -> String {
         }
         Some(why) => format!("{what} decoding needs FFmpeg, which couldn't be loaded: {why}"),
         None => format!("{what} decoding isn't in this build"),
+    }
+}
+
+/// Held by a test that opens network streams, so they're closed before it is over. With the libsrt of an FFmpeg other than ours (tools/build_ffmpeg.sh)
+/// a Windows program that ends while it still has a stream open never does.
+pub struct TestStreams;
+
+impl Drop for TestStreams {
+    fn drop(&mut self) {
+        #[cfg(ffmpeg)]
+        if !netfeed::wait_until_closed(std::time::Duration::from_secs(30)) {
+            eprintln!("a network stream is still open");
+            // The normal way out would hang there and say nothing
+            #[cfg(windows)]
+            std::process::abort();
+        }
     }
 }
 
@@ -172,8 +211,10 @@ fn make_decoder(codec: Codec, options: &DecodeOptions, tap: Arc<dyn PacketTap>, 
     if ffmpeg {
         // Only our own taps hand out steps; someone else's PacketTap can't be fed from here
         let tap = arc_tap(&tap);
+        use telescope_core::h264::Standard;
         match codec {
-            Codec::H264 => return Ok(Box::new(h264::H264::new(options.hardware, tap)?)),
+            Codec::H264 => return Ok(Box::new(h264::H264::new(Standard::H264, options.hardware, tap)?)),
+            Codec::H265 => return Ok(Box::new(h264::H264::new(Standard::H265, options.hardware, tap)?)),
             Codec::Mjpeg => return Ok(Box::new(mjpeg::Mjpeg::new()?)),
             Codec::Vp8 => return Ok(Box::new(vp8::Vp8::new()?)),
             _ => {}
@@ -203,13 +244,18 @@ fn read_picture(bytes: &[u8], ffmpeg: bool) -> Result<Frame, String> {
 #[derive(Default)]
 pub struct FfmpegMedia;
 
-/// The preview on the graphics card, scaled and converted there; on the processor when there's no card.
+/// The preview on the graphics card, scaled and converted there; on the processor when there's no card or it is drawn in software.
 struct PreviewScaler {
     // Opened on the first preview frame: a stream with no window never loads the graphics driver
     gpu: Option<Option<Arc<gpu::Gpu>>>,
     // Only made where FFmpeg can be called, since dropping one calls it
     #[cfg(ffmpeg)]
     cpu: Option<ffmpeg::CpuScaler>,
+}
+
+/// The card, unless it is the processor drawing in software: a picture took 0.7 s on Windows' one, on the window's thread too.
+fn worth_scaling_on(gpu: Option<Arc<gpu::Gpu>>) -> Option<Arc<gpu::Gpu>> {
+    gpu.filter(|gpu| !gpu.is_software())
 }
 
 impl PreviewScaler {
@@ -227,8 +273,21 @@ impl PreviewScaler {
 impl PreviewScaler {
     /// The picture as RGBA straight off the graphics card; None when there's no card or it failed (the processor takes over).
     fn card_rgba(&mut self, frame: &Frame, width: u32, height: u32) -> Option<Vec<u8>> {
-        let gpu = self.gpu.get_or_insert_with(gpu::Gpu::shared).clone()?;
+        let gpu = self.gpu.get_or_insert_with(|| worth_scaling_on(gpu::Gpu::shared())).clone()?;
         match gpu.rgba(frame, width, height) {
+            Ok(rgba) => Some(rgba),
+            Err(why) => {
+                log::warn!("The preview can't be drawn on the graphics card ({why}); drawing it on the processor");
+                self.gpu = Some(None);
+                None
+            }
+        }
+    }
+
+    /// The picture as RGBA straight off the graphics card when it already lives there; None when not on the card or it failed.
+    fn card_rgba_picture(&mut self, frame: &telescope_core::media::PipelineFrame, width: u32, height: u32) -> Option<Vec<u8>> {
+        let gpu = self.gpu.get_or_insert_with(|| worth_scaling_on(gpu::Gpu::shared())).clone()?;
+        match gpu.rgba_picture(frame, width, height)? {
             Ok(rgba) => Some(rgba),
             Err(why) => {
                 log::warn!("The preview can't be drawn on the graphics card ({why}); drawing it on the processor");
@@ -265,6 +324,14 @@ impl Scaler for PreviewScaler {
         if let Some(rgba) = self.card_rgba(frame, width, height) {
             return rgba;
         }
+        #[cfg(ffmpeg)]
+        if let (Some(cpu), PixelFormat::I420) = (&mut self.cpu, frame.format) {
+            let mut rgba = vec![0; width as usize * height as usize * 4];
+            if cpu.rgba_into(frame, width, height, &mut rgba) {
+                return rgba;
+            }
+            return Vec::new();
+        }
         let rgb = self.processor_rgb(frame, width, height);
         if rgb.len() != width as usize * height as usize * 3 {
             return Vec::new();
@@ -275,19 +342,62 @@ impl Scaler for PreviewScaler {
     }
 
     fn rgb_into(&mut self, frame: &Frame, width: u32, height: u32, out: &mut [u8]) -> bool {
-        let rgb = match self.card_rgba(frame, width, height) {
-            Some(rgba) if out.len() == width as usize * height as usize * 3 && rgba.len() == out.len() / 3 * 4 => {
+        if let Some(rgba) = self.card_rgba(frame, width, height) {
+            let fits = out.len() == rgba.len() / 4 * 3;
+            if fits {
                 telescope_core::image::drop_alpha(&rgba, width as usize, out);
-                return true;
             }
-            Some(rgba) => rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect(),
-            None => self.processor_rgb(frame, width, height),
-        };
+            return fits;
+        }
+        #[cfg(ffmpeg)]
+        if let (Some(cpu), PixelFormat::I420) = (&mut self.cpu, frame.format) {
+            return cpu.rgb_into(frame, width, height, out);
+        }
+        let rgb = plain_scale::rgb(frame, width, height);
         let fits = rgb.len() == out.len();
         if fits {
             out.copy_from_slice(&rgb);
         }
         fits
+    }
+
+    fn rgba_into(&mut self, frame: &Frame, width: u32, height: u32, out: &mut [u8]) -> bool {
+        let need = width as usize * height as usize * 4;
+        if out.len() != need || need == 0 {
+            return false;
+        }
+        if let Some(rgba) = self.card_rgba(frame, width, height) {
+            if rgba.len() == need {
+                out.copy_from_slice(&rgba);
+                return true;
+            }
+            return false;
+        }
+        #[cfg(ffmpeg)]
+        if let (Some(cpu), PixelFormat::I420) = (&mut self.cpu, frame.format) {
+            return cpu.rgba_into(frame, width, height, out);
+        }
+        let rgb = plain_scale::rgb(frame, width, height);
+        if rgb.len() != width as usize * height as usize * 3 {
+            return false;
+        }
+        telescope_core::image::add_alpha(&rgb, width as usize, out);
+        true
+    }
+
+    fn rgba_picture_into(&mut self, frame: &telescope_core::media::PipelineFrame, width: u32, height: u32, out: &mut [u8]) -> bool {
+        let need = width as usize * height as usize * 4;
+        if out.len() != need || need == 0 {
+            return false;
+        }
+        if let Some(rgba) = self.card_rgba_picture(frame, width, height) {
+            if rgba.len() == need {
+                out.copy_from_slice(&rgba);
+                return true;
+            }
+            return false;
+        }
+        self.rgba_into(&frame.land(), width, height, out)
     }
 }
 
@@ -343,6 +453,19 @@ impl Media for FfmpegMedia {
         Some(frames())
     }
 
+    fn h265_on_card(&self) -> telescope_core::media::H265Card {
+        #[cfg(ffmpeg)]
+        if ffmpeg_available() {
+            return h264::h265_on_card();
+        }
+        Default::default()
+    }
+
+    fn h265_again(&self) {
+        #[cfg(ffmpeg)]
+        h264::h265_again();
+    }
+
     fn decoding_status(&self) -> DecodingStatus {
         #[cfg(ffmpeg)]
         if ffmpeg_available() {
@@ -355,10 +478,20 @@ impl Media for FfmpegMedia {
         read_picture(bytes, ffmpeg_available())
     }
 
-    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<Box<dyn VideoFeed>, NetworkError> {
+    fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         #[cfg(ffmpeg)]
         if ffmpeg_available() {
-            return Ok(Box::new(netfeed::open(stream, open, notes)?));
+            let feed = netfeed::open(stream, open, notes)?;
+            return Ok((feed.codec(), Box::new(feed)));
+        }
+        let _ = (stream, open, notes);
+        Err(NetworkError::Failed(decoder_missing("Network stream", FFMPEG_WHY.get().map(String::as_str))))
+    }
+
+    fn open_byte_stream(&self, stream: ByteStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
+        #[cfg(ffmpeg)]
+        if ffmpeg_available() {
+            return netfeed::open_bytes(stream, open, notes);
         }
         let _ = (stream, open, notes);
         Err(NetworkError::Failed(decoder_missing("Network stream", FFMPEG_WHY.get().map(String::as_str))))
@@ -439,6 +572,13 @@ mod tests {
             assert_eq!(into, rgb);
             assert!(!scaler.rgb_into(&frame, 32, 24, &mut [0; 30]));
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_card_drawn_in_software_scales_no_preview() {
+        let Ok(gpu) = gpu::Gpu::open() else { return eprintln!("no graphics card; skipped") };
+        assert!(worth_scaling_on(Some(Arc::new(gpu.pretend_software()))).is_none());
     }
 
     #[test]

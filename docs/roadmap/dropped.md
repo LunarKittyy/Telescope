@@ -8,6 +8,8 @@ A stream that an OBS Browser Source or a second Telescope could open would let a
 
 ## More than four cameras (October 2026)
 
+Partly back in 5.5: nine cameras can stream with the same four virtual cameras. The ones past that go out in One picture or through PipeWire output and Spout send. More virtual cameras are still dropped for the reasons below.
+
 The limit itself is a few constants (`vcam.MAX_SLOTS`, `composite.MAX_TILES` and `kSlots` in the Windows camera DLL). The work is in adding virtual cameras for people who already have four set up (root on Linux, a rebuilt and re-registered camera on Windows) and in laptops that can't keep up once every extra stream gets decoded and run through effects.
 
 ## The decoder in a child process (November 2026)
@@ -17,6 +19,10 @@ The idea was to run the video decoder in a separate process so hardware decoding
 ## Overlapping Spout's copy and conversion (November 2026)
 
 The idea was to copy the next Spout frame while the last one is converted. Capture already does that, since a reader thread fetches the next picture while a decoder thread converts the last. A benchmark that showed a gain had compared against a version that ran the two one after the other.
+
+## Stills as raw YUV (December 2026)
+
+A burst of stills could have come as raw YUV and skipped JPEG. The phone it was tried on delivers full-size YUV no faster than JPEG, and a JPEG at quality 100 showed no visible difference.
 
 ## One working frame and effects on the YUV planes (November 2026)
 
@@ -61,10 +67,6 @@ The idea was to hand a Spout sender's GPU buffer straight to the picture work. T
 ## Undo across the app (November 2026)
 
 One undo and redo covering every change, from Ctrl+Z or a button in the header. Each card's Reset and presets cover most of what people would use it for. It would also have needed a rule for what counts as one step in every plugin.
-
-## The front of the chain on the phone (November 2026)
-
-Doing the first effect steps on the phone to take load off the desktop. The phone is where heat already limits the app.
 
 ## Sound from capture cards and webcams
 

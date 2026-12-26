@@ -136,7 +136,8 @@ fn a_log_that_cant_be_rotated_keeps_being_written() {
 #[test]
 fn report_is_bounded() {
     let events = EventLog::with_file(&scratch_dir("diag").join("telescope.log"), MAX_BYTES);
-    for i in 0..2000 {
+    // More than the log file holds
+    for i in 0..600 {
         events.note(&format!("event {} {}", letters(i), "x".repeat(1000)));
         events.note(&format!("event {} different {}", letters(i), "y".repeat(1000)));
     }
@@ -370,15 +371,20 @@ fn sanitize_gives_what_python_recorded() {
 #[test]
 fn word_digit_and_space_characters_are_the_ones_python_names() {
     let fixture = recorded();
-    let listed = |key: &str| -> Vec<(u32, u32)> {
-        fixture[key].as_array().unwrap().iter().map(|r| (r[0].as_u64().unwrap() as u32, r[1].as_u64().unwrap() as u32)).collect()
+    // One yes or no for each character, since going through the ranges for all of them takes a while
+    let listed = |key: &str| -> Vec<bool> {
+        let mut has = vec![false; char::MAX as usize + 1];
+        for range in fixture[key].as_array().unwrap() {
+            has[range[0].as_u64().unwrap() as usize..=range[1].as_u64().unwrap() as usize].fill(true);
+        }
+        has
     };
     let (word, digit, space) = (listed("word"), listed("digit"), listed("space"));
-    let has = |ranges: &[(u32, u32)], c: char| ranges.iter().any(|(lo, hi)| (*lo..=*hi).contains(&(c as u32)));
     let mut wrong = Vec::new();
     for c in (0..=char::MAX as u32).filter_map(char::from_u32) {
         let is_space = matches!(project(c, View::Letters), b'\t' | b'\n' | 0x0b | 0x0c | b'\r' | b' ');
-        if is_word(c) != has(&word, c) || is_digit(c) != has(&digit, c) || is_space != has(&space, c) {
+        let c_at = c as usize;
+        if is_word(c) != word[c_at] || is_digit(c) != digit[c_at] || is_space != space[c_at] {
             wrong.push(format!("U+{:04X}", c as u32));
         }
     }

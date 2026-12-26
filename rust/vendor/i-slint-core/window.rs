@@ -1232,6 +1232,14 @@ impl WindowInner {
         aggregate
     }
 
+    /// Telescope patch: the item that takes what the pointer does now.
+    pub fn item_under_pointer(&self) -> Option<ItemRc> {
+        let state = self.mouse_input_state.take();
+        let item = state.top_item_including_delayed();
+        self.mouse_input_state.set(state);
+        item
+    }
+
     /// Called by the input code's internal timer to send an event that was delayed
     pub(crate) fn process_delayed_event(&self) {
         self.mouse_input_state.set(crate::input::process_delayed_event(

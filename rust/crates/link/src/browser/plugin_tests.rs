@@ -641,9 +641,9 @@ fn no_room_means_no_feed() {
     let mut r = Rig::new();
     r.select(SOURCE_ID);
     let second = r.add();
-    r.host.streams = vec!["phone-1".into(), "phone-2".into(), "phone-3".into()];
+    r.host.streams = (1..9).map(|n| format!("phone-{n}")).collect();
     r.changed();
-    assert!(r.plugin.hub.join(SOURCE_ID).is_some()); // the last virtual camera
+    assert!(r.plugin.hub.join(SOURCE_ID).is_some()); // the last of nine
     assert!(r.plugin.hub.join(&second).is_none());
 }
 
@@ -1036,23 +1036,23 @@ fn falling_behind_points_at_its_own_resolution_and_frame_rate() {
 fn a_camera_stopped_here_leaves_room_for_another() {
     let mut r = Rig::new();
     r.select(SOURCE_ID);
-    let cameras: Vec<String> = [SOURCE_ID.to_string()].into_iter().chain((0..4).map(|_| r.add())).collect();
-    for id in &cameras[..4] {
+    let cameras: Vec<String> = [SOURCE_ID.to_string()].into_iter().chain((0..9).map(|_| r.add())).collect();
+    for id in &cameras[..9] {
         r.arrive(id, "");
     }
     r.changed();
-    assert_eq!(r.host.stream_count(), 4);
-    assert!(r.plugin.hub.join(&cameras[4]).is_none());
+    assert_eq!(r.host.stream_count(), 9);
+    assert!(r.plugin.hub.join(&cameras[9]).is_none());
     r.host.stop_stream(SOURCE_ID);
     r.changed();
-    assert!(r.plugin.hub.join(&cameras[4]).is_some());
+    assert!(r.plugin.hub.join(&cameras[9]).is_some());
 }
 
 #[test]
 fn browsers_let_in_during_a_start_dont_outnumber_the_cameras() {
     let mut r = Rig::new();
-    r.host.streams = vec!["phone-a".into(), "phone-b".into()];
-    r.host.starting = true; // a third phone waking takes the third camera
+    r.host.streams = (0..7).map(|n| format!("phone-{n}")).collect();
+    r.host.starting = true; // an eighth phone waking takes the eighth place
     r.select(SOURCE_ID);
     let second = r.add();
     r.arrive(SOURCE_ID, ""); // the last camera

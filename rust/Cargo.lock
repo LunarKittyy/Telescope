@@ -3406,10 +3406,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "59dbb09ed53f8e4f314e353dc6c1853ae5b4c480a668a422657804a544ea9f65"
 
 [[package]]
+name = "md-5"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98"
+dependencies = [
+ "cfg-if",
+ "digest",
+]
+
+[[package]]
 name = "mdns-sd"
 version = "0.22.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9aaf7ecb589a3bb5e9642c3e5f79e1e54a8ea8c1c48bc9975c39d77fa640764c"
 dependencies = [
  "fastrand",
  "flume",
@@ -5879,7 +5887,6 @@ dependencies = [
  "telescope-core",
  "telescope-ui-kit",
  "ureq",
- "zip",
 ]
 
 [[package]]
@@ -5895,6 +5902,7 @@ dependencies = [
  "libc",
  "libjpeg-turbo-rs",
  "log",
+ "mdns-sd",
  "nix",
  "objc2-foundation 0.3.2",
  "polling",
@@ -5904,6 +5912,8 @@ dependencies = [
  "serde_json",
  "skrifa",
  "socket2",
+ "telescope-person-net",
+ "telescope-start",
  "tiny-skia 0.12.0",
  "unicode-bidi",
  "unicode-joining-type",
@@ -5972,12 +5982,15 @@ name = "telescope-media"
 version = "0.1.0"
 dependencies = [
  "ash",
+ "base64",
  "bytemuck",
  "ffmpeg-sys-next",
+ "flate2",
  "image",
  "libc",
  "libloading 0.9.1",
  "log",
+ "naga",
  "pollster",
  "serde_json",
  "socket2",
@@ -5992,6 +6005,7 @@ dependencies = [
 name = "telescope-outputs"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "i-slint-backend-testing",
  "image",
  "libc",
@@ -6007,6 +6021,10 @@ dependencies = [
  "ureq",
  "windows",
 ]
+
+[[package]]
+name = "telescope-person-net"
+version = "0.1.0"
 
 [[package]]
 name = "telescope-plugin-host"
@@ -6069,19 +6087,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "telescope-start"
+version = "0.1.0"
+dependencies = [
+ "tiny-skia 0.12.0",
+]
+
+[[package]]
 name = "telescope-streams"
 version = "0.1.0"
 dependencies = [
  "base64",
+ "md-5",
  "mdns-sd",
  "ring",
  "roxmltree",
  "serde",
  "serde_json",
+ "sha2",
  "telescope-audio",
  "telescope-core",
  "telescope-media",
  "ureq",
+ "url",
 ]
 
 [[package]]

@@ -664,15 +664,15 @@ fn the_admin_setup_keeps_the_mode_and_folder_and_restarts_telescope() {
     assert!(!args.contains("/SUPPRESSMSGBOXES"), "nothing else is left to say that the update failed: {args}");
 }
 
-/// What update_as_admin did: the program and arguments it started.
-fn admin_update(answer: Result<(), i32>, streaming: bool) -> (Result<InstallResult, UpdateError>, Vec<(PathBuf, String)>) {
+/// What update_as_admin did: the program it started, the hash that has to have and its arguments.
+fn admin_update(answer: Result<(), NotStarted>, streaming: bool) -> (Result<InstallResult, UpdateError>, Vec<(PathBuf, String, String)>) {
     let started = RefCell::new(Vec::new());
-    let start = |program: &Path, args: &str| {
-        started.borrow_mut().push((program.to_path_buf(), args.to_string()));
+    let start = |setup: &Download| {
+        started.borrow_mut().push((setup.file.to_path_buf(), setup.sha256.to_string(), setup.args.to_string()));
         answer
     };
     let is_streaming = || streaming;
-    let result = update_as_admin(Path::new("Setup.exe"), Path::new(r"C:\Program Files\Telescope Desktop"), &AdminEnv { start: &start, streaming: &is_streaming });
+    let result = update_as_admin(Path::new("Setup.exe"), "ab12", Path::new(r"C:\Program Files\Telescope Desktop"), &AdminEnv { start: &start, streaming: &is_streaming });
     (result, started.into_inner())
 }
 
@@ -680,14 +680,15 @@ fn admin_update(answer: Result<(), i32>, streaming: bool) -> (Result<InstallResu
 fn an_accepted_prompt_starts_the_setup_and_leaves_the_restart_to_it() {
     let (result, started) = admin_update(Ok(()), false);
     assert_eq!(result.unwrap(), InstallResult { relaunch: Vec::new(), skipped: Vec::new() });
-    assert_eq!(started, [(PathBuf::from("Setup.exe"), admin_setup_args(Path::new(r"C:\Program Files\Telescope Desktop")))]);
+    assert_eq!(started, [(PathBuf::from("Setup.exe"), "ab12".to_string(), admin_setup_args(Path::new(r"C:\Program Files\Telescope Desktop")))]);
 }
 
 #[test]
 fn a_no_at_the_prompt_says_so_and_another_failure_is_a_message_too() {
-    assert_eq!(admin_update(Err(1223), false).0.unwrap_err().0, declined_text());
-    assert_eq!(admin_update(Err(-268435457), false).0.unwrap_err().0, not_started_text());
-    assert_eq!(admin_update(Err(2), false).0.unwrap_err().0, not_started_text());
+    assert_eq!(admin_update(Err(NotStarted::Refused), false).0.unwrap_err().0, declined_text());
+    for why in [NotStarted::Changed, NotStarted::Failed(2)] {
+        assert_eq!(admin_update(Err(why), false).0.unwrap_err().0, not_started_text());
+    }
 }
 
 #[test]

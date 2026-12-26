@@ -47,6 +47,155 @@ class UdpLinkTest {
     }
 
     @Test
+    fun `what went missing in an outage isn't loss on the link that's back`() {
+        val link = UdpLink()
+        link.report(report(0, 0), 0)
+        link.take(0, 0)
+        link.report(report(10, 500, gaveUp = 3), UdpLink.GAP_MS)
+        assertEquals(0.0, link.take(600, 0)!!.loss, 1e-9)
+    }
+
+    @Test
+    fun `a frame that was sent again in part only looks like a queue on the way when the loss can't explain it`() {
+        fun queue(tripMs: Long, holes: List<Int>): Long {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            link.take(0, 0)
+            for ((frame, trip) in listOf(1 to 5L, 2 to tripMs)) {
+                link.sent(frame, frame * 1000L, frame * 1000L)
+                if (frame == 2) link.repaired(2, holes, 10, 2_010)
+                link.report(report(10L * frame, 10L * frame, clockMs = frame * 1000L + trip, frame = frame), frame * 1000L + trip)
+                if (frame == 1) link.take(1_250, 0)
+            }
+            return link.take(2_400, 0)!!.queueMs
+        }
+        assertEquals(0L, queue(100, listOf(3)))
+        assertEquals(200L, queue(205, listOf(3)))
+        assertEquals(0L, queue(205, listOf(1, 2, 3, 4)))  // that many holes start the spare data: the link is a lossy one
+    }
+
+    @Test
+    fun `a link that just filled up gets no spare data for a while, since that would fill it again`() {
+        val link = UdpLink()
+        link.report(report(0, 0), 0)
+        link.take(0, 0)
+        fun lossAt(ms: Long, waitingMs: Long): Double {
+            val n = (ms / 100).toInt()
+            link.sent(n, ms - 10, ms - 10)
+            link.report(report(80L * n, 100L * n, frame = n), ms)
+            link.take(ms, waitingMs)
+            return link.spareShare(ms)
+        }
+        assertEquals(0.0, lossAt(100, waitingMs = DynamicBitrate.CONGESTED_MS))
+        for (ms in 200L..5_000L step 100) assertEquals(0.0, lossAt(ms, waitingMs = 0))
+        assertTrue(lossAt(5_200, waitingMs = 0) > 0)
+    }
+
+    @Test
+    fun `a link that loses most of it is full and gets no spare data either`() {
+        fun share(lost: Double): Double {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            link.take(0, 0)
+            for (n in 1..20) {
+                link.sent(n, n * 100L - 10, n * 100L - 10)
+                link.report(report((100 * n * (1 - lost)).toLong(), 100L * n, frame = n), n * 100L)
+                link.take(n * 100L, 0)
+            }
+            return link.spareShare(2_000)
+        }
+        assertEquals(1.0, share(0.5))
+        assertEquals(0.0, share(0.7))
+    }
+
+    @Test
+    fun `spare data goes along while datagrams get lost on a link with room, and not on a full or a good one`() {
+        fun share(lost: Long, waitingMs: Long): Double {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            link.take(0, 0)
+            link.sent(1, 90, 90)
+            link.report(report(1000 - lost, 1000, frame = 1), 100)
+            link.take(250, waitingMs)
+            return link.spareShare(300)
+        }
+        assertEquals(0.0, share(lost = 1, waitingMs = 0))
+        assertEquals(UdpLink.SPARE_LEAST, share(lost = 20, waitingMs = 0))
+        assertEquals(1.0, share(lost = 400, waitingMs = 0))
+        assertEquals(0.0, share(lost = 400, waitingMs = UdpLink.SPARE_QUEUE_MS))
+    }
+
+    @Test
+    fun `with no frame whole on its own spare data starts too, unless there was a queue on the way before`() {
+        fun share(tripMs: Long): Double {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            link.take(0, 0)
+            for ((n, trip) in listOf(1 to 10L, 2 to tripMs)) {
+                link.sent(n, n * 100L, n * 100L)
+                link.report(report(100L * n, 100L * n, clockMs = n * 100L + trip, frame = n), n * 100L + trip)
+            }
+            link.take(250, 0)
+            link.report(report(260, 300, clockMs = 350, frame = 3), 350)  // sent again in part
+            link.take(500, 0)
+            return link.spareShare(500)
+        }
+        assertTrue(share(tripMs = 12) > 0)
+        assertEquals(0.0, share(tripMs = 10 + UdpLink.SPARE_QUEUE_MS))
+    }
+
+    @Test
+    fun `a frame with many holes starts the spare data at once`() {
+        fun share(missing: List<Int>, tripMs: Long = 10, laterMs: Long = 0): Double {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            for ((n, trip) in listOf(1 to 10L, 2 to tripMs)) {
+                link.sent(n, n * 100L, n * 100L)
+                link.report(report(10L * n, 10L * n, clockMs = n * 100L + trip, frame = n), n * 100L + trip)
+            }
+            link.repaired(3, missing, 10, 300)
+            return link.spareShare(300 + laterMs)
+        }
+        assertEquals(1.0, share(listOf(2, 3, 4, 8, 9)))
+        assertEquals(0.0, share(listOf(2, 3)))
+        assertEquals(0.0, share(listOf(5, 6, 7, 8, 9)))  // those may be on their way
+        assertEquals(0.0, share(emptyList()))
+        assertEquals(0.0, share(listOf(2, 3, 4), tripMs = 10 + UdpLink.SPARE_QUEUE_MS))
+        assertEquals(0.0, share(listOf(2, 3, 4), laterMs = UdpLink.SPARE_START_MS))  // no report says that anything got lost
+    }
+
+    @Test
+    fun `an older report with nothing new in it doesn't turn the clock back`() {
+        val link = UdpLink()
+        link.report(report(0, 0, clockMs = 1_000), 0)
+        link.take(0, 0)
+        link.report(report(100, 100, bytes = 100_000, clockMs = 1_250), 250)
+        link.report(report(100, 100, bytes = 100_000, clockMs = 1_150), 251)  // overtaken on the way
+        assertEquals(100_000, link.take(250, 0)!!.sentBytes)
+    }
+
+    @Test
+    fun `a long queue on the way that loses a lot means starting over, and not again right away`() {
+        fun overruns(tripMs: Long, lost: Double): List<Long> {
+            val link = UdpLink()
+            link.report(report(0, 0), 0)
+            link.take(0, 0)
+            val at = ArrayList<Long>()
+            for (n in 1..16) {
+                val trip = if (n <= 4) 5L else tripMs
+                val got = (1..n).sumOf { if (it <= 4) 100.0 else 100 * (1 - lost) }.toLong()
+                link.sent(n, n * 250L - trip, n * 250L - trip)
+                link.report(report(got, 100L * n, clockMs = n * 250L, frame = n), n * 250L)
+                if (link.take(n * 250L, 0)!!.overrun) at.add(n * 250L)
+            }
+            return at
+        }
+        assertEquals(listOf(1_250L, 2_250L, 3_250L), overruns(tripMs = 200, lost = 0.5))
+        assertEquals(emptyList<Long>(), overruns(tripMs = 5, lost = 0.5))    // a microwave oven
+        assertEquals(emptyList<Long>(), overruns(tripMs = 200, lost = 0.05)) // it still gets through, only late
+    }
+
+    @Test
     fun `a frame given up on counts as loss even when the counters say little`() {
         val link = UdpLink()
         link.report(report(0, 0), 0)
@@ -69,19 +218,30 @@ class UdpLinkTest {
     fun `a trip longer than the quickest lately is a queue on the way`() {
         val link = UdpLink()
         link.sent(1, 0, 0)
-        link.report(report(10, 10, frame = 1, sinceMs = 5), 25)  // 20 ms there and back: the quickest so far
+        link.report(report(10, 10, clockMs = 9_025, frame = 1, sinceMs = 5), 25)  // 20 ms: the quickest so far
         link.take(25, 0)
         link.sent(2, 30, 33)
-        link.report(report(20, 20, frame = 2, sinceMs = 10), 133)  // 90 ms
+        link.report(report(20, 20, clockMs = 9_133, frame = 2, sinceMs = 10), 133)  // 90 ms
         assertEquals(70L, link.take(250, 0)!!.queueMs)
         link.sent(3, 300, 300)
-        link.report(report(30, 30, frame = 3), 400)
+        link.report(report(30, 30, clockMs = 9_400, frame = 3), 400)
         link.sent(4, 400, 400)
-        link.report(report(40, 40, frame = 4), 425)  // the shortest in a sample counts, like H264ClientQueue's
+        link.report(report(40, 40, clockMs = 9_425, frame = 4), 425)  // the shortest in a sample counts, like H264ClientQueue's
         assertEquals(5L, link.take(500, 0)!!.queueMs)
         link.sent(5, 20_000, 20_000)
-        link.report(report(50, 50, frame = 5), 20_050)  // the quick trips were too long ago: this is the usual now
+        link.report(report(50, 50, clockMs = 29_050, frame = 5), 20_050)  // the quick trips were too long ago: this is the usual now
         assertEquals(0L, link.take(20_100, 0)!!.queueMs)
+    }
+
+    @Test
+    fun `a report that took long to get here isn't a queue of video`() {
+        val link = UdpLink()
+        link.sent(1, 0, 0)
+        link.report(report(10, 10, clockMs = 0xFFFFFFFFL, frame = 1), 20)
+        link.take(25, 0)
+        link.sent(2, 100, 100)
+        link.report(report(20, 20, clockMs = 99, frame = 2), 600)  // made 100 ms after the other (the clock wrapped), here 480 ms late
+        assertEquals(0L, link.take(600, 0)!!.queueMs)
     }
 
     @Test

@@ -1183,6 +1183,19 @@ impl Plugin for TransformsPlugin {
         ]
     }
 
+    fn preset_words(&self, saved: &Value) -> String {
+        let mut words = vec![number(saved["zoom"].as_f64().unwrap_or(1.0), 1, false) + "×"];
+        if saved["flip_h"] == true {
+            words.push(tr("mirrored"));
+        }
+        if saved["flip_v"] == true {
+            words.push(tr("upside down"));
+        }
+        let turned = saved["rotation"].as_str().and_then(|name| ROTATION_SEGMENTS.iter().skip(1).find(|(n, _)| *n == name));
+        words.extend(turned.map(|(_, degrees)| degrees.to_string()));
+        words.join(", ")
+    }
+
     fn get_config(&self) -> Value {
         let (zoom, family) = self.person_zoom.unwrap_or_else(|| self.config_zoom());
         let (pan_x, pan_y) = self.person_pan.map_or((self.pan_x, self.pan_y), |(x, y, _)| (x, y));

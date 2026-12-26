@@ -35,12 +35,6 @@ jobs:
     runs-on: ubuntu-latest
     container: ubuntu:22.04
     steps:
-      - name: Install what it builds with
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends build-essential cmake curl ca-certificates xz-utils nasm patchelf pkg-config \
-            libva-dev libdrm-dev zlib1g-dev gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 libz-mingw-w64-dev
-
       - uses: actions/checkout@v7
 
       - id: cached
@@ -48,6 +42,13 @@ jobs:
         with:
           path: ffmpeg
           key: ffmpeg-${{ matrix.target }}-${{ hashFiles('rust/tools/build_ffmpeg.sh') }}
+
+      - name: Install what it builds with
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential cmake curl ca-certificates xz-utils nasm patchelf pkg-config \
+            libva-dev libdrm-dev zlib1g-dev gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 libz-mingw-w64-dev
 
       - name: Build FFmpeg
         if: steps.cached.outputs.cache-hit != 'true'
@@ -89,10 +90,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-          key: ${{ inputs.channel == 'stable' && 'stable' || 'nightly' }}
+          key: ${{ inputs.channel == 'stable' && 'stable' || 'nightly-2' }}
+          # What the linker keeps of a nightly (package_linux.sh, build_windows.ps1)
+          cache-directories: rust/target-lto
+          # Nothing else can read what a pull request saves, and two of them push master's out of GitHub's 10 GB
+          save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Build the package
-        run: rust/tools/package_linux.sh --ffmpeg ffmpeg --out bundle --channel "${{ inputs.channel || 'dev' }}" --build "${{ inputs.build || '0' }}" --commit "$GITHUB_SHA"
+        run: TELESCOPE_LTO_CACHE=$PWD/rust/target-lto rust/tools/package_linux.sh --ffmpeg ffmpeg --out bundle --channel "${{ inputs.channel || 'dev' }}" --build "${{ inputs.build || '0' }}" --commit "$GITHUB_SHA"
 
       - name: Check the package
         run: |
@@ -119,6 +124,7 @@ jobs:
     runs-on: windows-latest
     env:
       RUST_MIN_STACK: 8388608
+      TELESCOPE_LTO_CACHE: ${{ github.workspace }}\rust\target-lto
     steps:
       - uses: actions/checkout@v7
 
@@ -131,18 +137,41 @@ jobs:
           name: ffmpeg-windows
           path: ffmpeg
 
-      # Stable and nightly build with different Cargo profiles (package_linux.sh, build_windows.ps1), so each keeps its own cache
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust
-          key: ${{ inputs.channel == 'stable' && 'stable' || 'nightly' }}
+      # Every outside crate, also our changed copies in rust/vendor. rust-cache leaves those out, and Slint was built again after them each time.
+      # Stable and nightly build with different Cargo profiles. The month is in the name because old versions would pile up otherwise
+      - name: Name the kept crates
+        id: name
+        shell: bash
+        run: echo "name=package-windows-${{ inputs.channel == 'stable' && 'stable' || 'nightly' }}-$(rustc -vV | sha256sum | cut -c1-16)-$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
 
-      - name: Build the package
+      - uses: actions/cache/restore@v6
+        id: kept
+        with:
+          path: &kept |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+            rust/target-lto
+          key: ${{ steps.name.outputs.name }}-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/vendor/**', 'rust/tools/build_windows.ps1', 'rust/tools/build_ffmpeg.sh') }}
+          restore-keys: ${{ steps.name.outputs.name }}-
+
+      # Of rust/vendor only what changed since is built again
+      - name: Tell Cargo what is unchanged
+        shell: bash
+        run: rust/.config/build_dates.sh apply
+
+      # Only crates that aren't kept from the last merge assemble with it
+      - name: Install NASM
+        if: steps.kept.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           choco install nasm -y --no-progress
           if ($LASTEXITCODE) { throw 'choco install nasm failed' }
-          $env:PATH += ';C:\Program Files\NASM'
+          'C:\Program Files\NASM' >> $env:GITHUB_PATH
+
+      - name: Build the package
+        shell: pwsh
+        run: |
           $env:FFMPEG_DIR = (Resolve-Path ffmpeg).Path
           $env:LIBCLANG_PATH = 'C:\Program Files\LLVM\bin'
           ./rust/tools/build_windows.ps1 -Out bundle -Channel "${{ inputs.channel || 'dev' }}" -Build "${{ inputs.build || '0' }}" -Commit "$env:GITHUB_SHA"
@@ -172,3 +201,23 @@ jobs:
           name: windows-bundle
           path: bundle/
           retention-days: 7
+
+      # Our own crates change with nearly every merge and would only make it bigger. Nothing else can read what a pull request saves
+      - name: Leave our own crates out of what is kept
+        if: github.ref == 'refs/heads/master' && steps.kept.outputs.cache-hit != 'true'
+        working-directory: rust
+        shell: bash
+        run: |
+          ours=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | "-p", .name' | tr -d '\r')
+          for profile in nightly release; do
+            cargo clean --profile $profile $ours
+            cargo clean --profile $profile --target x86_64-pc-windows-msvc $ours
+          done
+          rm -rf target/virtualcamera
+          .config/build_dates.sh note
+
+      - uses: actions/cache/save@v6
+        if: github.ref == 'refs/heads/master' && steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: *kept
+          key: ${{ steps.kept.outputs.cache-primary-key }}

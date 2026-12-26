@@ -17,10 +17,6 @@ use std::time::{Duration, Instant};
 pub const MAX_REPLY_BYTES: usize = 256 * 1024;
 /// How often a blocked read looks whether it was aborted (Windows doesn't wake a read on shutdown).
 const ABORT_CHECK: Duration = Duration::from_millis(100);
-/// The least a whole handshake gets: the phone's own limit for one (HttpWire.REQUEST_DEADLINE_MS).
-const MIN_HANDSHAKE: Duration = Duration::from_secs(5);
-/// The least a whole reply gets to come in, since a slow Wi-Fi can bring it in pieces.
-const MIN_REPLY: Duration = Duration::from_secs(10);
 /// Longest status or header line taken from whoever answers.
 const MAX_HEAD_LINE: usize = 16 * 1024;
 /// Most bytes of status and headers together, over any number of interim 100 answers.
@@ -308,6 +304,7 @@ pub struct Response {
     body: Body,
     aborter: Aborter,
     timeout: Duration,
+    min_reply: Duration,
     deadline: Deadline,
     /// The SHA-256 of the certificate a TLS answer came with.
     pub peer_sha256: Option<String>,
@@ -357,7 +354,7 @@ impl Response {
     /// The body, or Bad when it's over limit. All of it has to be in within a time limit, not only each piece.
     pub fn read_capped(&mut self, limit: usize) -> Result<Vec<u8>, Error> {
         let mut raw = Vec::new();
-        set_deadline(&self.deadline, Some(Instant::now() + (self.timeout * 2).max(MIN_REPLY)));
+        set_deadline(&self.deadline, Some(Instant::now() + (self.timeout * 2).max(self.min_reply)));
         self.take((limit + 1) as u64).read_to_end(&mut raw)?;
         if raw.len() > limit {
             return Err(Error::Bad(format!("reply over {limit} bytes")));
@@ -473,16 +470,32 @@ fn desktop_metadata() -> String {
     format!("X-Telescope-Version: {version}\r\nX-Telescope-Addresses: {addresses}\r\n")
 }
 
+/// The least time a phone gets, however short a request's own limit is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Patience {
+    /// For a whole handshake: the phone's own limit for one (HttpWire.REQUEST_DEADLINE_MS).
+    handshake: Duration,
+    /// For a whole reply to come in, since a slow Wi-Fi can bring it in pieces.
+    reply: Duration,
+}
+
+impl Default for Patience {
+    fn default() -> Patience {
+        Patience { handshake: Duration::from_secs(5), reply: Duration::from_secs(10) }
+    }
+}
+
 /// A paired phone's bearer token plus its certificate pin; opens authenticated requests to it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PhoneAuth {
     pub token: String,
     pub pin: String,
+    patience: Patience,
 }
 
 impl PhoneAuth {
     pub fn new(token: &str, pin: &str) -> PhoneAuth {
-        PhoneAuth { token: token.to_string(), pin: pin.to_string() }
+        PhoneAuth { token: token.to_string(), pin: pin.to_string(), patience: Patience::default() }
     }
 
     /// Like urlopen: a 2xx response with its body unread, else the error. https needs the pin; plain http only goes
@@ -522,7 +535,7 @@ impl PhoneAuth {
         }
         let addr = (url.host.as_str(), url.port).to_socket_addrs()?.next()
             .ok_or_else(|| Error::Bad(format!("no address for {}", url.host)))?;
-        let deadline: Deadline = Arc::new(Mutex::new(Some(Instant::now() + req.timeout + req.timeout.max(MIN_HANDSHAKE))));
+        let deadline: Deadline = Arc::new(Mutex::new(Some(Instant::now() + req.timeout + req.timeout.max(self.patience.handshake))));
         let tcp = TcpStream::connect_timeout(&addr, req.timeout)?;
         tcp.set_read_timeout(Some(req.timeout.min(ABORT_CHECK)))?;
         tcp.set_write_timeout(Some(req.timeout))?;
@@ -601,7 +614,7 @@ impl PhoneAuth {
         };
         set_deadline(&deadline, None);
         let exchange_ns = (sent_ns, telescope_core::time::monotonic_ns());
-        Ok(Response { status, headers, exchange_ns, reader, body, aborter, timeout: req.timeout, deadline, peer_sha256, _socket: shared })
+        Ok(Response { status, headers, exchange_ns, reader, body, aborter, timeout: req.timeout, min_reply: self.patience.reply, deadline, peer_sha256, _socket: shared })
     }
 
     /// A GET or POST whose answer is a capped JSON body.
@@ -991,9 +1004,10 @@ mod tests {
 
     #[test]
     fn connecting_to_a_phone_and_reading_its_answer_always_end_in_time() {
-        let short = Duration::from_millis(300);
+        // The least a phone gets is more than twice the request's own limit, so it shows which of the two counts
+        let (short, patience) = (Duration::from_millis(100), Patience { handshake: Duration::from_millis(500), reply: Duration::from_millis(400) });
         let timed_out = |e: &Error| matches!(e, Error::Io(e) if e.kind() == io::ErrorKind::TimedOut);
-        let phone = PhoneAuth::new("t", &pin_of("phone"));
+        let phone = PhoneAuth { patience, ..PhoneAuth::new("t", &pin_of("phone")) };
         // The start of a TLS record of 16 KB, whose rest takes its time
         let port = odd_peer(|conn| {
             let _ = conn.write_all(&[22, 3, 3, 0x40, 0]);
@@ -1002,7 +1016,7 @@ mod tests {
         let started = Instant::now();
         let err = phone.open(Request::get(&format!("https://127.0.0.1:{port}/"), short)).err().unwrap();
         assert!(timed_out(&err), "{err}");
-        assert!(started.elapsed() < short + MIN_HANDSHAKE + Duration::from_secs(3));
+        assert!((patience.handshake..short + patience.handshake + Duration::from_secs(3)).contains(&started.elapsed()));
 
         let port = odd_peer(|conn| {
             let _ = conn.write_all(b"HTTP/1.1 200 OK\r\nX: ");
@@ -1017,18 +1031,18 @@ mod tests {
             let _ = conn.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
             dribble(conn, b'a');
         });
-        let mut resp = PhoneAuth::new("t", "").open(Request::get(&format!("http://127.0.0.1:{port}/"), short)).unwrap();
+        let mut resp = PhoneAuth { patience, ..PhoneAuth::new("t", "") }.open(Request::get(&format!("http://127.0.0.1:{port}/"), short)).unwrap();
         let started = Instant::now();
         let err = resp.read_capped(1 << 20).err().unwrap();
         assert!(timed_out(&err), "{err}");
-        assert!(started.elapsed() < MIN_REPLY + Duration::from_secs(3));
+        assert!((patience.reply..patience.reply + Duration::from_secs(3)).contains(&started.elapsed()));
     }
 
     #[test]
     fn a_slow_phone_still_gets_through() {
         use std::net::TcpListener;
         // Between this computer and the phone: what the phone says first comes in small pieces, over longer than one read may take
-        let limit = Duration::from_secs(2);
+        let limit = Duration::from_millis(700);
         let server = serve(Some("phone"), ok_or_redirect());
         let relay = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = relay.local_addr().unwrap().port();

@@ -11,6 +11,8 @@ use std::ops::ControlFlow;
 
 /// Tab never needs more presses than this to come round.
 const MOST_STOPS: usize = 1500;
+/// How often a window is gone round again because a control in it was switched on or off meanwhile.
+const MOST_ROUNDS: usize = 5;
 
 /// What walking through a window found.
 #[derive(Default, Debug)]
@@ -217,7 +219,9 @@ pub fn wheel_to(ui: &ComponentInstance, text: &str) -> bool {
     let Some(item) = named(ui, text) else { return false };
     let list = parents(&item).filter(|p| p.downcast::<i_slint_core::items::Flickable>().is_some()).find_map(|p| seen(ui, &p));
     let size = ui.window().size().to_logical(ui.window().scale_factor());
-    let (x, y) = list.unwrap_or((size.width / 2.0, size.height / 2.0));
+    // Over what is looked for: the columns of a page scroll on their own
+    let (left, _, width, _) = on_screen(&item);
+    let (x, y) = ((left + width / 2.0).clamp(0.0, size.width), list.map_or(size.height / 2.0, |(_, y)| y));
     let in_sight = || named(ui, text).is_some_and(|i| seen(ui, &i).is_some());
     (0..MOST_STOPS).any(|_| in_sight() || {
         wheel(ui, (x, y), -120.0);
@@ -272,6 +276,25 @@ pub fn reach(ui: &ComponentInstance, end: &str) -> Vec<String> {
 
 /// Goes round the window, or the popup open over it, with Tab, and says what is wrong for eyes shut and for no mouse.
 pub fn walk(ui: &ComponentInstance) -> Walk {
+    let inner = WindowInner::from_pub(ui.window());
+    for _ in 0..MOST_ROUNDS {
+        let (found, moved_on) = round(ui);
+        // A dialog or a menu has the focus from opening, which can't be done over
+        if !moved_on || !inner.active_popups().is_empty() {
+            return found;
+        }
+        // The next round starts from the top again
+        let at = inner.focus_item.borrow().upgrade();
+        if let Some(at) = at {
+            inner.set_focus_item(&at, false, i_slint_core::input::FocusReason::Programmatic);
+        }
+    }
+    round(ui).0
+}
+
+/// One round of walk, and whether a control was switched on or off during it: a check in the background that ends after Tab went past a
+/// control says nothing about getting there.
+fn round(ui: &ComponentInstance) -> (Walk, bool) {
     let top = top(ui);
     let in_there = |item: &ItemRc| parents(item).last().unwrap_or_else(|| item.clone()) == top;
     let mut all = heard(&top);
@@ -280,6 +303,7 @@ pub fn walk(ui: &ComponentInstance) -> Walk {
     if let Some(dialog) = &dialog {
         all.retain(|i| i == dialog || parents(i).any(|p| p == *dialog));
     }
+    let were_off: Vec<bool> = all.iter().map(off).collect();
     let mut found = Walk { troubles: names(&all), stops: Vec::new() };
     let mut stops: Vec<ItemRc> = Vec::new();
     // A menu has the focus as it opens, and Tab leaves it
@@ -314,5 +338,6 @@ pub fn walk(ui: &ComponentInstance) -> Walk {
     }
     found.troubles.sort();
     found.troubles.dedup();
-    found
+    let moved_on = all.iter().map(off).ne(were_off);
+    (found, moved_on)
 }

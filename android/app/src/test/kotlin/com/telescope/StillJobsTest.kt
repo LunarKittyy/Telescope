@@ -113,6 +113,14 @@ class StillJobsTest {
     }
 
     @Test
+    fun `the status says how long the sensor may be busy`() {
+        val jobs = jobs()
+        val id = jobs.newId()
+        jobs.start(id, "pc", 2, 0, exposureMs = 20_000L)
+        assertEquals(20_000L, jobs.status(id, "pc")!!.exposure_ms)
+    }
+
+    @Test
     fun `files are named after when the request started, without the id`() {
         val jobs = jobs()
         val id = jobs.start(2, 0)!!
@@ -356,6 +364,28 @@ class StillJobsTest {
         assertEquals(emptyList<String>(), jobs.waiting(KeptPhotos.owner("a")).map { it.id })
         assertEquals(listOf(taken[1]), jobs.waiting(KeptPhotos.owner("b")).map { it.id })
         assertEquals(listOf(KeptPhotos.owner("b")), dir.list()!!.toList())
+    }
+
+    @Test
+    fun `photos wait for the computer they were taken for`() {
+        val jobs = jobs()
+        val cert = "ab".repeat(32)
+        var paired = PairedComputerList(listOf(PairedComputer("pc", "Desk", "t1", 0)))
+        fun pair(token: String, old: String) {
+            val before = paired
+            val hash = PairCode.tokenHash(token)
+            val claim = PairClaim("pc", hash, samePairingProof(old, "phone", cert, "pc", hash))
+            paired = before.withPaired(PairedComputer("id of $token", "Desk", token, 0, sentId = "pc"), before.provenBy(claim, "phone", cert))
+            KeptPhotos.forget(jobs, before, paired)
+        }
+        fun waitingFor(token: String) = jobs.waiting(KeptPhotos.owner(paired.matchToken(token)!!.id)).map { it.id }
+        val photo = jobs.start(1, 0, owner = KeptPhotos.owner("pc"))!!.also { writeFile(jobs, it, "jpg", 4); jobs.finish(it) }
+        pair("t2", old = "not its token")
+        assertEquals(listOf(photo), waitingFor("t1"))
+        assertEquals(emptyList<String>(), waitingFor("t2"))
+        pair("t3", old = "t1")
+        assertEquals(listOf(photo), waitingFor("t3"))
+        assertNull(paired.matchToken("t1"))
     }
 
     @Test

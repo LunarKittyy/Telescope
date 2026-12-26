@@ -58,6 +58,9 @@ pub struct OnlyPhone {
     pub cert_sha256: String,
 }
 
+/// The token a phone id is saved with, None for a phone that isn't.
+pub type SavedToken = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
 /// The phone that paired.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PairingResult {
@@ -88,17 +91,36 @@ pub fn pairing_proof(token: &str, nonce: &str, phone_id: &str, cert_sha256: &str
 struct Shared {
     nonce: String,
     token: String,
+    computer_id: String,
     limits: Limits,
     open: Mutex<HashMap<String, usize>>,
     /// One offer pairs one phone; a second (two plugged in, both sent the USB offer) is refused.
-    claimed: Mutex<Option<String>>,
+    claimed: Mutex<Option<Claimed>>,
+    /// What shows a phone paired before that this is the same computer.
+    saved: Mutex<Option<SavedToken>>,
     on_paired: Box<dyn Fn(PairingResult) + Send + Sync>,
     stop: AtomicBool,
     /// Set for an offer to one plugged-in phone: only that phone pairs, and only through adb reverse.
     only: Mutex<Option<OnlyPhone>>,
 }
 
+/// The phone that took the offer and what it was answered. It hears the same again: its saved token is another one by then.
+struct Claimed {
+    phone_id: String,
+    answer: String,
+}
+
 impl Shared {
+    /// The body of a 200, with the proof for a phone that's saved here already.
+    fn answer_to(&self, phone: &PairingResult) -> String {
+        let old = self.saved.lock().unwrap().as_ref().and_then(|token_of| token_of(&phone.phone_id));
+        match old {
+            Some(old) => json!({"ok": true, "proof": util::same_pairing_proof(&old, &phone.phone_id, &phone.cert_sha256, &self.computer_id,
+                                                                            &util::sha256_hex(self.token.as_bytes()))}).to_string(),
+            None => json!({"ok": true}).to_string(),
+        }
+    }
+
     /// Whether this result may pair: any phone with the offer, or for one plugged-in phone only that phone through the tunnel.
     fn takes(&self, result: &PairingResult) -> bool {
         match self.only.lock().unwrap().as_ref() {
@@ -183,20 +205,26 @@ impl PairingServer {
         usb_payload["automatic"] = json!(automatic);
         let offer = PairingOffer { payload: util::python_json(&payload_for(&candidates)), usb_payload: util::python_json(&usb_payload), port, nonce: nonce.clone(),
                                    token: token.clone(), candidates };
-        let shared = Arc::new(Shared { nonce, token, limits, open: Mutex::default(), claimed: Mutex::default(), on_paired: Box::new(on_paired),
+        let shared = Arc::new(Shared { nonce, token, computer_id: computer_id.to_string(), limits, open: Mutex::default(), claimed: Mutex::default(),
+                                          saved: Mutex::default(), on_paired: Box::new(on_paired),
                                           stop: AtomicBool::new(false), only: Mutex::default() });
         let serving = shared.clone();
         std::thread::Builder::new().name("pairing-server".into()).spawn(move || serve(listener, serving))?;
         Ok(PairingServer { offer, shared })
     }
 
-    /// Refuses every request from now on, ones on a connection already open too (idempotent); the port closes within a
-    /// moment.
+    /// Tells phones that are saved already that it's the same computer. Set before the offer goes out.
+    pub fn knows(&self, saved: SavedToken) {
+        *self.shared.saved.lock().unwrap() = Some(saved);
+    }
+
     /// Makes this an offer for one plugged-in phone. Set before the offer goes out.
     pub fn only_for(&self, phone: OnlyPhone) {
         *self.shared.only.lock().unwrap() = Some(phone);
     }
 
+    /// Refuses every request from now on, ones on a connection already open too (idempotent); the port closes within a
+    /// moment.
     pub fn stop(&self) {
         self.shared.halt();
     }
@@ -339,19 +367,19 @@ fn handle(conn: &TcpStream, source_ip: &str, shared: &Shared) -> std::io::Result
         return respond(conn, "403 Forbidden", b"");
     }
     // Checked and queued under one lock with stop(), so a 200 always has its result waiting for the one who revoked
-    let status = {
+    let (status, answer) = {
         let mut claimed = shared.claimed.lock().unwrap();
         if shared.stop.load(Ordering::SeqCst) {
-            "404 Not Found"
-        } else if claimed.as_deref().is_some_and(|id| id != result.phone_id) {
-            "409 Conflict"
+            ("404 Not Found", String::new())
+        } else if claimed.as_ref().is_some_and(|c| c.phone_id != result.phone_id) {
+            ("409 Conflict", String::new())
         } else {
-            *claimed = Some(result.phone_id.clone());
+            let answer = claimed.get_or_insert_with(|| Claimed { phone_id: result.phone_id.clone(), answer: shared.answer_to(&result) }).answer.clone();
             (shared.on_paired)(result);
-            "200 OK"
+            ("200 OK", answer)
         }
     };
-    respond(conn, status, if status == "200 OK" { b"OK" } else { b"" })
+    respond(conn, status, answer.as_bytes())
 }
 
 /// str(value) as Python would write it, for the few fields the server reads with str().
@@ -761,5 +789,30 @@ mod tests {
         assert_eq!(result.phone().active_ip.as_deref(), Some("192.168.1.5"));
         let usb = PairingResult { source_ip: "127.0.0.1".into(), ..result };
         assert_eq!(usb.phone().active_ip, None);
+    }
+
+    // docs/pairing.json is also read by the phone's PairingFixtureTest.kt
+    #[test]
+    fn the_offer_ports_and_names_are_the_shared_ones() {
+        let fixture: Value = serde_json::from_str(include_str!("../../../../docs/pairing.json")).unwrap();
+        for (name, ours) in [("pairing_protocol", u64::from(PAIRING_PROTOCOL_VERSION)), ("pairing_port", PAIRING_PORT.into()),
+                             ("session_port", crate::session_client::PING_PORT.into()),
+                             ("old_session_port", crate::session_client::OLD_PING_PORT.into()),
+                             ("session_protocol", crate::session_client::SESSION_PROTOCOL as u64)] {
+            assert_eq!(fixture[name].as_u64(), Some(ours), "{name}");
+        }
+        assert_eq!(format!("{}.local.", fixture["mdns"]["service"].as_str().unwrap()), crate::discovery::SERVICE_TYPE);
+        assert_eq!(fixture["mdns"]["id_key"], crate::discovery::TXT_ID);
+
+        let candidates = vec![PairingAddress { ip: "192.168.1.5".into(), interface: "eth0".into(), kind: "lan" },
+                              PairingAddress { ip: "100.64.0.2".into(), interface: "tailscale0".into(), kind: "tailscale" }];
+        let server = PairingServer::start_on(0, "pc-1", "Desk", Some(candidates), Limits::default(), |_| {}).unwrap();
+        let mut sent: Value = serde_json::from_str(&server.offer.payload).unwrap();
+        // What changes per offer, and the port a test server doesn't listen on
+        for key in ["nonce", "token", "port"] {
+            assert!(!sent[key].is_null(), "{key}");
+            sent[key] = fixture["offer"][key].clone();
+        }
+        assert_eq!(sent, fixture["offer"]);
     }
 }

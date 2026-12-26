@@ -953,11 +953,17 @@ const scenarios = {
 };
 
 (async () => {
-  const name = process.argv[2];
-  if (name === "--list") {
+  const names = process.argv.slice(2);
+  if (names[0] === "--list") {
     console.log(Object.keys(scenarios).join("\n"));
     return;
   }
-  if (!scenarios[name]) throw new Error(`no scenario called ${name}`);
-  await scenarios[name]();
-})().then(() => process.exit(0), (err) => { console.error(err && err.stack || err); process.exit(1); });
+  // Prints each one that ended, so one that never does is missed
+  for (const name of names) {
+    if (!scenarios[name]) throw new Error(`no scenario called ${name}`);
+    await scenarios[name]().catch((err) => {
+      console.error(`${name}: ${err && err.stack || err}`);
+      process.exitCode = 1;
+    }).then(() => console.log(`ended ${name}`));
+  }
+})().then(() => process.exit(), (err) => { console.error(err && err.stack || err); process.exit(1); });

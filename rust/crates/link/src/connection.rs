@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 use telescope_core::i18n::tr;
 use telescope_core::link::{CablePhone, PhoneStatus, Resolution, RoutePreference, UsbNote};
-use telescope_core::source::{PairedPhone, RouteSpec, is_phone_id, BROWSER_SOURCE};
+use telescope_core::source::{PairedPhone, RouteSpec, is_phone_id, BROWSER_SOURCE, SOURCE_COLOURS};
 
 /// Idle re-check of the selected phone, only while the window is on screen.
 pub const STATUS_POLL: Duration = Duration::from_secs(3);
@@ -82,7 +82,7 @@ pub use telescope_core::link::StreamFormat;
 pub fn stream_format(cfg: Option<&Value>, h264_available: bool) -> StreamFormat {
     let cfg = cfg.and_then(Value::as_object);
     let h264 = cfg.and_then(|c| c.get("format")).and_then(Value::as_str) == Some("h264") && h264_available;
-    StreamFormat { h264 }
+    StreamFormat { h264, fixed: cfg.and_then(|c| c.get("bitrate_mbps")).and_then(Value::as_f64).is_some_and(|b| b > 0.0) }
 }
 
 pub const VIDEO_MJPEG: &str = "/v1/video";
@@ -170,8 +170,10 @@ pub struct Connection {
     pub computer_id: String,
     pub computer_name: String,
     pub route_pref: RoutePreference,
-    /// Experimental H.264 over UDP on Wi-Fi.
+    /// UDP on Wi-Fi was switched on by hand: used whatever the phone's bitrate does.
     pub udp: bool,
+    /// It was switched off by hand. With neither, it's used where the phone keeps the video within what the link carries.
+    pub udp_off: bool,
     pub phones: Vec<PairedPhone>,
     /// The sources besides phones the person has added (the Browser camera to begin with, which they can remove).
     pub added_sources: Vec<String>,
@@ -179,6 +181,8 @@ pub struct Connection {
     pub hidden_sources: Vec<String>,
     /// The names people gave sources that aren't phones, by id.
     pub source_names: BTreeMap<String, String>,
+    /// The colours people gave phones and sources, by id (names of source::SOURCE_COLOURS).
+    pub source_colours: BTreeMap<String, String>,
     /// The names phones came with, by id, for the ones that go by another here.
     pub phone_names: BTreeMap<String, String>,
     /// Linux: the serial number each phone has on a USB port, by phone id. Only these are asked for the direct cable link by themselves.
@@ -242,8 +246,8 @@ pub fn default_sources() -> Vec<String> {
 impl Connection {
     pub fn new(computer_id: String, computer_name: String, tunnels: std::sync::Arc<dyn Tunnels>) -> Connection {
         Connection {
-            computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, phones: Vec::new(), added_sources: default_sources(), hidden_sources: Vec::new(),
-            source_names: BTreeMap::new(), phone_names: BTreeMap::new(), usb_serials: BTreeMap::new(), usb_asked: Vec::new(), selected_id: None, pending_pick: None,
+            computer_id, computer_name, route_pref: RoutePreference::Auto, udp: false, udp_off: false, phones: Vec::new(), added_sources: default_sources(), hidden_sources: Vec::new(),
+            source_names: BTreeMap::new(), source_colours: BTreeMap::new(), phone_names: BTreeMap::new(), usb_serials: BTreeMap::new(), usb_asked: Vec::new(), selected_id: None, pending_pick: None,
             resolution: None, check_id: 0, running_check: None, check_started: 0.0, unreachable_checks: 0, holds: HashMap::new(),
             paths: HashMap::new(), prepared: HashMap::new(), usb_sat_out: -1e9, streaming: false, connected: false, lost: false,
             transport_udp: false, pending_route: None, route_probe_id: 0, watch_id: 0, usb_probing: false, usb_watch_active: false,
@@ -319,6 +323,10 @@ impl Connection {
         });
         // Only what isn't the default, so a file that never touched Sources stays as the last release wrote it
         let map = out.as_object_mut().expect("an object");
+        if self.udp_off {
+            // "udp": false alone is what every file had while UDP was off unless asked for
+            map.insert("udp_off".into(), Value::Bool(true));
+        }
         if self.added_sources != default_sources() {
             map.insert("added_sources".into(), json!(self.added_sources));
         }
@@ -327,6 +335,9 @@ impl Connection {
         }
         if !self.source_names.is_empty() {
             map.insert("source_names".into(), json!(self.source_names));
+        }
+        if !self.source_colours.is_empty() {
+            map.insert("source_colours".into(), json!(self.source_colours));
         }
         if !self.phone_names.is_empty() {
             map.insert("phone_names".into(), json!(self.phone_names));
@@ -352,6 +363,7 @@ impl Connection {
         }
         self.route_pref = get("route").and_then(Value::as_str).and_then(RoutePreference::parse).unwrap_or_default();
         self.udp = get("udp") == Some(&Value::Bool(true));
+        self.udp_off = !self.udp && get("udp_off") == Some(&Value::Bool(true));
         self.phones = get("phones").and_then(Value::as_array).into_iter().flatten().filter_map(|raw| match phone_from_value(raw) {
             Ok(p) => Some(p),
             Err(_) => {
@@ -367,6 +379,8 @@ impl Connection {
         self.hidden_sources = get("hidden_sources").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
         self.source_names = get("source_names").and_then(Value::as_object).into_iter().flatten()
             .filter_map(|(k, v)| v.as_str().map(clean_name).filter(|n| !n.is_empty()).map(|n| (k.clone(), n))).collect();
+        self.source_colours = get("source_colours").and_then(Value::as_object).into_iter().flatten()
+            .filter_map(|(k, v)| v.as_str().filter(|c| SOURCE_COLOURS.contains(c)).map(|c| (k.clone(), c.to_string()))).collect();
         self.phone_names = get("phone_names").and_then(Value::as_object).into_iter().flatten()
             .filter_map(|(id, v)| v.as_str().map(clean_name).filter(|n| !n.is_empty() && self.phone(Some(id)).is_some()).map(|n| (id.clone(), n))).collect();
         self.usb_serials = get("usb_serials").and_then(Value::as_object).into_iter().flatten()
@@ -549,22 +563,23 @@ impl Connection {
         if format.h264 { VIDEO_H264 } else { VIDEO_MJPEG }
     }
 
-    /// The H.264 path over UDP where it applies: Wi-Fi and switched on.
-    pub fn path_for(&self, route: &RouteSpec, path: &str) -> String {
-        if path == VIDEO_H264 && !is_usb(route) && self.udp {
+    /// The H.264 path over UDP where it applies: Wi-Fi, and not switched off. Left alone, only with a bitrate that follows what the link carries,
+    /// since UDP loses what doesn't fit.
+    pub fn path_for(&self, route: &RouteSpec, path: &str, format: StreamFormat) -> String {
+        if path == VIDEO_H264 && !is_usb(route) && (self.udp || !(self.udp_off || format.fixed)) {
             return VIDEO_UDP.to_string();
         }
         path.to_string()
     }
 
-    fn url_on(&self, route: &RouteSpec, path: &str) -> Option<(String, Option<String>)> {
+    fn url_on(&self, route: &RouteSpec, path: &str, format: StreamFormat) -> Option<(String, Option<String>)> {
         match route {
             RouteSpec::Usb { serial } => {
                 // The window waits for the model to draw, so a forward is only joined here: whoever needs one opens it before (Shared::pin)
                 let local = self.tunnels.acquire_now(serial, STREAM_PORT)?;
                 Some((format!("https://127.0.0.1:{local}{path}"), Some(serial.clone())))
             }
-            RouteSpec::Network { address } => Some((format!("https://{address}:{STREAM_PORT}{}", self.path_for(route, path)), None)),
+            RouteSpec::Network { address } => Some((format!("https://{address}:{STREAM_PORT}{}", self.path_for(route, path, format)), None)),
         }
     }
 
@@ -576,11 +591,19 @@ impl Connection {
         let path = if pid == self.selected_id { Connection::video_path(format).to_string() }
                    else { self.paths.get(&key(pid.as_deref())).cloned().unwrap_or_else(|| Connection::video_path(format).to_string()) };
         self.release_stream(pid.as_deref(), true);
-        let (url, forward) = self.url_on(route, &path)?;
+        let (url, forward) = self.url_on(route, &path, format)?;
         let k = key(pid.as_deref());
         self.holds.insert(k.clone(), (Some(route.clone()), forward));
         self.paths.insert(k, path);
         Some(url)
+    }
+
+    /// The Wi-Fi streams whose phone is at another address by now (as `now` knows it), and their route there.
+    pub fn moved_streams(&self, now: impl Fn(&str) -> Option<String>) -> Vec<(String, RouteSpec)> {
+        self.holds.iter().filter_map(|(pid, (route, _))| match route {
+            Some(RouteSpec::Network { address }) => Some((pid.clone(), RouteSpec::Network { address: now(address).filter(|a| a != address)? })),
+            _ => None,
+        }).collect()
     }
 
     /// pid's stream is over (or moving onto another route): let go of its route and forward.
@@ -618,7 +641,7 @@ impl Connection {
             return None; // already there
         }
         let path = self.paths.get(pid).cloned().unwrap_or_else(|| Connection::video_path(format).to_string());
-        let (url, forward) = self.url_on(route, &path)?;
+        let (url, forward) = self.url_on(route, &path, format)?;
         self.prepared.insert(pid.to_string(), (route.clone(), forward, path));
         Some(url)
     }
@@ -668,7 +691,7 @@ impl Connection {
         if !self.streaming || is_usb(&route) || Connection::video_path(format) != VIDEO_H264 {
             return false;
         }
-        let wants_udp = self.path_for(&route, VIDEO_H264) == VIDEO_UDP;
+        let wants_udp = self.path_for(&route, VIDEO_H264, format) == VIDEO_UDP;
         wants_udp != self.transport_udp
     }
 
@@ -852,6 +875,9 @@ impl Connection {
         if let Some(slot) = self.phones.iter_mut().find(|p| p.id == old_id) {
             *slot = new;
         }
+        if let Some(colour) = self.source_colours.remove(old_id) {
+            self.source_colours.entry(new_id.to_string()).or_insert(colour);
+        }
         self.usb_serials.remove(old_id);
         self.hidden_sources.retain(|h| h != old_id);
         self.hide_names();
@@ -913,6 +939,7 @@ impl Connection {
         self.phones.retain(|p| p.id != pid);
         self.phone_names.remove(pid);
         self.hidden_sources.retain(|h| h != pid);
+        self.source_colours.remove(pid);
         self.usb_serials.remove(pid);
         self.hide_names();
         let reselect = (Some(pid) == self.selected_id.as_deref()).then(|| self.phones.first().map(|p| p.id.clone()));
@@ -939,12 +966,13 @@ impl Connection {
         }
     }
 
-    /// Takes an added source off the list with its name and its eye; the id to pick instead when it was picked.
+    /// Takes an added source off the list with its name, its colour and its eye; the id to pick instead when it was picked.
     pub fn remove_source(&mut self, id: &str) -> Option<Option<String>> {
         let had = self.added_sources.iter().any(|a| a == id);
         self.added_sources.retain(|a| a != id);
         self.hidden_sources.retain(|h| h != id);
         self.source_names.remove(id);
+        self.source_colours.remove(id);
         (had && self.selected_id.as_deref() == Some(id)).then(|| self.phones.first().map(|p| p.id.clone()))
     }
 
@@ -955,6 +983,15 @@ impl Connection {
             self.source_names.remove(id);
         } else {
             self.source_names.insert(id.to_string(), cleaned);
+        }
+    }
+
+    /// Gives a phone or source a colour of its own; "" (or a colour there isn't) goes back to its kind's.
+    pub fn colour_source(&mut self, id: &str, colour: &str) {
+        if SOURCE_COLOURS.contains(&colour) {
+            self.source_colours.insert(id.to_string(), colour.to_string());
+        } else {
+            self.source_colours.remove(id);
         }
     }
 
@@ -1204,9 +1241,9 @@ pub fn with_session<R>(auth: Option<&PhoneAuth>, route: Option<&RouteSpec>, tunn
     }
 }
 
-/// Starts the phone's camera if it isn't running (at opening's size and rate) and waits until it streams. Blocking.
+/// Starts the phone's camera if it isn't running (at opening's size and rate) and waits until it streams. progress hears what to say and whether the phone is opening its camera. Blocking.
 pub fn ensure_streaming(client: Option<&dyn SessionCtl>, opening: Option<&Map<String, Value>>, after_stop: bool,
-                        progress: &dyn Fn(&str), pace: &dyn Pace) -> Result<(), String> {
+                        progress: &dyn Fn(&str, bool), pace: &dyn Pace) -> Result<(), String> {
     let Some(client) = client else { return Err(tr("Lost the connection to the phone. Try again.")) };
     let mut ping = client.ping();
     if after_stop {
@@ -1226,12 +1263,12 @@ pub fn ensure_streaming(client: Option<&dyn SessionCtl>, opening: Option<&Map<St
     // A mic only start opens no camera, so what it says while it waits doesn't speak of one
     let mic_only = opening.is_some_and(|o| o.get("camera").is_some_and(|c| c == "off"));
     if !ping.busy {
-        progress(&if mic_only { tr("Starting the phone's mic…") } else { tr("Starting the phone's camera...") });
+        progress(&if mic_only { tr("Starting the phone's mic…") } else { tr("Starting the phone's camera...") }, false);
         let mut result = client.start(opening);
         // A phone that has just paired is asking its owner about the camera right now
         let deadline = pace.now() + ALLOW_CAMERA_S;
         while result.error.as_deref() == Some("no_camera_permission") && pace.now() < deadline {
-            progress(&tr("Allow the camera on the phone"));
+            progress(&tr("Allow the camera on the phone"), false);
             pace.sleep(START_POLL_INTERVAL);
             result = client.start(opening);
         }
@@ -1253,7 +1290,7 @@ fn await_stopped(client: &dyn SessionCtl, mut ping: Ping, pace: &dyn Pace) -> Pi
 }
 
 /// Polls until the phone reports a live stream (the start request returns before the camera is up).
-fn await_streaming(client: &dyn SessionCtl, mic_only: bool, progress: &dyn Fn(&str), pace: &dyn Pace) -> Result<(), String> {
+fn await_streaming(client: &dyn SessionCtl, mic_only: bool, progress: &dyn Fn(&str, bool), pace: &dyn Pace) -> Result<(), String> {
     let wait_start = pace.now();
     let deadline = wait_start + START_TIMEOUT.as_secs_f64();
     let mut started = false;
@@ -1279,7 +1316,7 @@ fn await_streaming(client: &dyn SessionCtl, mic_only: bool, progress: &dyn Fn(&s
             if unreachable_streak >= UNREACHABLE_STREAK_LIMIT {
                 return Err(tr("Lost contact with the phone while its camera was starting."));
             }
-            progress(&tr("No answer from the phone for a moment, still waiting... ({seconds}s)").field("seconds", &seconds));
+            progress(&tr("No answer from the phone for a moment, still waiting... ({seconds}s)").field("seconds", &seconds), started);
             continue;
         }
         unreachable_streak = 0;
@@ -1289,11 +1326,11 @@ fn await_streaming(client: &dyn SessionCtl, mic_only: bool, progress: &dyn Fn(&s
             return Err(tr("The phone's camera stopped before it finished starting.\n\nCheck the phone for a permission prompt or an error."));
         }
         if mic_only {
-            progress(&tr("Starting the phone's mic…"));
+            progress(&tr("Starting the phone's mic…"), false);
             continue;
         }
         let text = if started { tr("Phone's camera is opening... ({seconds}s)") } else { tr("Waiting for the phone's camera... ({seconds}s)") };
-        progress(&text.field("seconds", &seconds));
+        progress(&text.field("seconds", &seconds), started);
     }
     Err(tr("The phone's camera didn't finish starting in time.\n\nTry again. If the camera repeatedly fails to start, open Telescope on the phone."))
 }
@@ -1383,7 +1420,7 @@ mod tests {
     }
 
     fn h264() -> StreamFormat {
-        StreamFormat { h264: true }
+        StreamFormat { h264: true, fixed: false }
     }
 
     #[test]
@@ -1553,6 +1590,18 @@ mod tests {
         c.set_visible("id-a", false);
         c.forget_phone("id-a");
         assert!(c.hidden_sources.is_empty(), "a forgotten phone's eye goes with it");
+    }
+
+    #[test]
+    fn colours_survive_a_save_a_colour_there_isnt_is_dropped_and_they_go_with_the_source() {
+        let (mut c, _) = model();
+        c.set_config(&json!({"phones": [{"id": "id-a", "name": "A", "token": "t"}], "source_colours": {"id-a": "rose", "webcam:x": "aqua", "bad": "mauve", "worse": 3}}), |_| false);
+        assert_eq!(c.get_config()["source_colours"], json!({"id-a": "rose", "webcam:x": "aqua"}));
+        c.colour_source("webcam:x", "");
+        c.colour_source("network:1", "green");
+        c.remove_source("network:1");
+        c.forget_phone("id-a");
+        assert!(c.get_config().get("source_colours").is_none());
     }
 
     #[test]
@@ -1993,7 +2042,7 @@ mod tests {
         let (mut c, _) = model();
         add(&mut c, "id-a");
         let cfg = json!({"format": "h264"});
-        assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), true)).unwrap().ends_with("/v1/video.h264"));
+        assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), true)).unwrap().ends_with("/v1/video.udp"));
         assert!(c.hold_stream_route(&wifi(), None, stream_format(Some(&cfg), false)).unwrap().ends_with("/v1/video"));
     }
 
@@ -2160,7 +2209,7 @@ mod tests {
         add(&mut c, "id-a");
         streaming_over(&mut c, usb(), h264());
         c.selected_id = Some("id-b".into()); // the panels moved to another phone, on Heavy
-        assert_eq!(c.adopt_stream_route(&wifi(), Some("id-a"), StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video.h264"));
+        assert_eq!(c.adopt_stream_route(&wifi(), Some("id-a"), StreamFormat::default()).as_deref(), Some("https://10.0.0.5:8080/v1/video.udp"));
     }
 
     #[test]
@@ -2281,7 +2330,7 @@ mod tests {
     }
 
     fn ensure(script: &Script, after_stop: bool, pace: &FakePace) -> Result<(), String> {
-        ensure_streaming(Some(script), None, after_stop, &|_| {}, pace)
+        ensure_streaming(Some(script), None, after_stop, &|_, _| {}, pace)
     }
 
     #[test]
@@ -2295,7 +2344,7 @@ mod tests {
     fn ensure_streaming_starts_then_waits_for_the_camera() {
         let s = Script::new(vec![ping(false, false), ping(false, true), ping(true, false)]);
         let progress = RefCell::new(Vec::new());
-        assert_eq!(ensure_streaming(Some(&s), None, false, &|p| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()));
+        assert_eq!(ensure_streaming(Some(&s), None, false, &|p, _| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()));
         assert_eq!(*s.calls.borrow(), ["ping", "start", "ping", "ping"]);
         assert_eq!(progress.borrow()[0], "Starting the phone's camera...");
     }
@@ -2306,7 +2355,7 @@ mod tests {
         let progress = RefCell::new(Vec::new());
         let mut opening = opening_of(1280, 720, 30);
         opening.insert("camera".into(), "off".into());
-        assert_eq!(ensure_streaming(Some(&s), Some(&opening), false, &|p| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()));
+        assert_eq!(ensure_streaming(Some(&s), Some(&opening), false, &|p, _| progress.borrow_mut().push(p.to_string()), &FakePace::new(0.0)), Ok(()));
         assert_eq!(*progress.borrow(), ["Starting the phone's mic…"; 3]);
     }
 
@@ -2328,7 +2377,7 @@ mod tests {
     fn ensure_streaming_asks_the_phone_to_open_at_the_size_picked() {
         let s = Script::new(vec![ping(false, false), ping(true, false)]);
         let opening = opening_of(1280, 720, 60);
-        assert_eq!(ensure_streaming(Some(&s), Some(&opening), false, &|_| {}, &FakePace::new(0.0)), Ok(()));
+        assert_eq!(ensure_streaming(Some(&s), Some(&opening), false, &|_, _| {}, &FakePace::new(0.0)), Ok(()));
         assert_eq!(s.opening.borrow().as_ref(), Some(&opening));
     }
 
@@ -2342,7 +2391,7 @@ mod tests {
     fn ensure_streaming_gives_the_person_time_to_allow_the_camera() {
         let s = Script::refusing(vec![ping(false, false)], "no_camera_permission", None);
         let said = RefCell::new(Vec::new());
-        assert!(ensure_streaming(Some(&s), None, false, &|t| said.borrow_mut().push(t.to_string()), &FakePace::new(1.0)).is_err());
+        assert!(ensure_streaming(Some(&s), None, false, &|t, _| said.borrow_mut().push(t.to_string()), &FakePace::new(1.0)).is_err());
         assert!(s.calls.borrow().iter().filter(|c| **c == "start").count() > 5);
         assert!(said.borrow().iter().any(|t| t == "Allow the camera on the phone"));
     }
@@ -2404,7 +2453,7 @@ mod tests {
     fn ensure_streaming_explains_unreachable_and_unpaired() {
         assert!(ensure(&Script::new(vec![Ping::status(PingStatus::Unreachable)]), false, &FakePace::new(0.0)).unwrap_err().contains("Couldn't reach"));
         assert!(ensure(&Script::new(vec![Ping::status(PingStatus::NotPaired)]), false, &FakePace::new(0.0)).unwrap_err().contains("Add a source"));
-        assert!(ensure_streaming(None, None, false, &|_| {}, &FakePace::new(0.0)).unwrap_err().contains("Lost the connection"));
+        assert!(ensure_streaming(None, None, false, &|_, _| {}, &FakePace::new(0.0)).unwrap_err().contains("Lost the connection"));
     }
 
     #[test]
@@ -2423,10 +2472,12 @@ mod tests {
         let (mut c, _) = model();
         add(&mut c, "id-a");
         let new = phone("id-new", "Pixel", &[]);
+        c.colour_source("id-a", "rose");
         c.on_phone_paired(new.clone(), |_| false);
         assert_eq!(c.earlier_install(&new, |_| false, |_| Some(PhoneStatus::NotPaired)).map(|p| p.id), Some("id-a".into()));
         assert!(c.take_over("id-a", "id-new"));
         assert_eq!(c.phones, [new]);
+        assert_eq!(c.source_colours, BTreeMap::from([("id-new".into(), "rose".into())]), "the same phone keeps its colour");
         assert!(!c.take_over("id-a", "id-new"), "the old one is gone already");
         assert_eq!(c.phones.len(), 1);
     }
@@ -2453,17 +2504,26 @@ mod tests {
     }
 
     #[test]
-    fn udp_is_used_on_wifi_only_when_switched_on() {
+    fn udp_is_used_on_wifi_unless_switched_off_or_the_bitrate_stays_put() {
         let (mut c, _) = model();
         add(&mut c, "id-a");
+        c.set_config(&c.get_config(), |_| false); // "udp": false, as every file has it
         streaming_over(&mut c, usb(), h264());
-        assert!(c.adopt_stream_route(&wifi(), Some("id-a"), h264()).unwrap().ends_with("/v1/video.h264")); // off by default
-        c.udp = true;
-        assert_eq!(c.adopt_stream_route(&wifi(), Some("id-a"), h264()).as_deref(), Some("https://10.0.0.5:8080/v1/video.udp"));
+        let opens = |c: &mut Connection, format| c.adopt_stream_route(&wifi(), Some("id-a"), format).unwrap().ends_with("/v1/video.udp");
+        let fixed = StreamFormat { fixed: true, ..h264() };
+        assert!(opens(&mut c, h264()));
+        assert!(!opens(&mut c, fixed));
         assert!(c.adopt_stream_route(&usb(), Some("id-a"), h264()).unwrap().ends_with("/v1/video.h264")); // a cable: TCP
         c.set_hold("id-a", Some(wifi()), None);
         assert!(c.prepare_stream_route(&usb(), "id-a", h264()).unwrap().ends_with("/v1/video.h264"));
-        c.drop_stream_route(Some("id-a"), false, 0.0);
+        c.udp_off = true;
+        assert!(!opens(&mut c, h264()));
+        let saved = c.get_config();
+        c.udp_off = false;
+        c.set_config(&saved, |_| false);
+        assert!(c.udp_off, "off by hand survives a restart");
+        (c.udp, c.udp_off) = (true, false);
+        assert!(opens(&mut c, fixed), "on by hand means every bitrate");
     }
 
     #[test]

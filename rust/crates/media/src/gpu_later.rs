@@ -49,7 +49,7 @@ impl LaterFrame {
 
     /// The decoder's picture while nothing has been made of it yet.
     #[cfg(all(target_os = "linux", ffmpeg))]
-    pub(super) fn waiting(&self) -> Option<Frame> {
+    pub(crate) fn waiting(&self) -> Option<Frame> {
         if self.card.get().is_some() {
             return None;
         }

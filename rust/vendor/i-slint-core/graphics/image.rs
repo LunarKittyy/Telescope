@@ -450,6 +450,14 @@ pub enum ImageInner {
 }
 
 impl ImageInner {
+    /// Telescope patch: whether this is a texture on a graphics card, which keeps the card open (see PATCH.txt)
+    pub fn telescope_is_on_card(&self) -> bool {
+        #[cfg(any(feature = "unstable-wgpu-29", feature = "unstable-wgpu-30"))]
+        return matches!(self, ImageInner::WGPUTexture(_));
+        #[cfg(not(any(feature = "unstable-wgpu-29", feature = "unstable-wgpu-30")))]
+        false
+    }
+
     /// Return or render the image into a buffer
     ///
     /// `target_size_for_scalable_source` is the size to use if the image is scalable.

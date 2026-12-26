@@ -156,6 +156,21 @@ impl<J: Job> Held<J> {
         }
     }
 
+    /// Lets the job go on by itself: nothing starts it again, and it ends when it likes.
+    pub fn leave(&self) {
+        self.inner.state.lock().unwrap().wanted = false;
+    }
+
+    /// Takes a `leave` back while its thread still runs, whether it does. One that is ending just now runs again.
+    pub fn stay(&self) -> bool {
+        let mut st = self.inner.state.lock().unwrap();
+        let runs = alive(&st);
+        if runs && !st.wanted {
+            (st.wanted, st.restart) = (true, true);
+        }
+        runs
+    }
+
     pub fn running(&self) -> bool {
         alive(&self.inner.state.lock().unwrap())
     }

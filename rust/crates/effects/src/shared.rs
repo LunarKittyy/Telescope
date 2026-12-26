@@ -3,7 +3,8 @@
 
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
 use telescope_core::frame::{Frame, FrameContext};
 use telescope_core::host::Host;
 use telescope_core::media::Media;
@@ -70,6 +71,32 @@ pub type PictureReader = Arc<dyn Fn(&str) -> Result<Frame, String> + Send + Sync
 /// pictures.read_picture: a file's picture through this Media, or why not.
 pub fn picture_reader(media: Arc<dyn Media>) -> PictureReader {
     Arc::new(move |path| media.decode_picture(&std::fs::read(path).map_err(|e| e.to_string())?))
+}
+
+/// How long settings wait for a file they name. Windows takes 20 s to give up on a network drive that's away, and the window waits with it.
+pub(crate) const FILE_WAIT: Duration = Duration::from_millis(300);
+
+/// What `read` gives, on a thread that is waited for this long at most. None when it takes longer, and `later` then gets it there. One that panics or has no thread gives the default.
+pub(crate) fn read_soon<T: Default + Send + 'static>(name: &str, wait: Duration, read: impl FnOnce() -> T + Send + 'static, later: impl FnOnce(T) + Send + 'static) -> Option<T> {
+    // Nothing is kept in the channel, so what comes too late for it isn't lost
+    let (hand, taken) = mpsc::sync_channel(0);
+    let spawned = std::thread::Builder::new().name(name.into()).spawn(move || {
+        let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).unwrap_or_default();
+        if let Err(mpsc::SendError(got)) = hand.send(got) {
+            later(got);
+        }
+    });
+    if let Err(e) = spawned {
+        log::warn!("Couldn't start reading a saved file: {e}");
+    }
+    if wait.is_zero() {
+        return None;
+    }
+    match taken.recv_timeout(wait) {
+        Ok(got) => Some(got),
+        Err(mpsc::RecvTimeoutError::Timeout) => None,
+        Err(mpsc::RecvTimeoutError::Disconnected) => Some(T::default()),
+    }
 }
 
 /// A reader for a plugin made without a Media: every picture fails to open.

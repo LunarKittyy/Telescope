@@ -3,7 +3,7 @@
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
 import { Reveal } from "folds.slint";
-import { Icon, FocusRing, KeyFocus, TouchRing } from "basics.slint";
+import { Icon, FocusRing, KeyFocus, TouchRing, Answers } from "basics.slint";
 import { Tip } from "tip.slint";
 import { Peek } from "peek.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
@@ -26,6 +26,8 @@ export component Slider inherits HorizontalLayout {
     out property <float> shown: touched ? local : value;
     // A click on the track that is still waiting out the double-click interval is dropped when anything else sets the value
     changed value => { touched = false; pend.cancel(); }
+    property <int> quiet: Answers.quiet;
+    changed quiet => { touched = false; }
     // A disabled slider drops a waiting click and an open typed box, which would otherwise still commit
     changed enabled => {
         if (!enabled) {
@@ -128,6 +130,19 @@ export component Slider inherits HorizontalLayout {
     // The id of the setting it is ("colour_grading.contrast"), which a caller outside the window outlines it by when it reads or changes it
     in property <string> setting;
     property <bool> is-typing;
+    property <int> camera: Answers.camera;
+    property <int> typed-for;
+    property <int> leaving: Answers.leaving;
+    changed leaving => { pend.finish(); }
+    changed camera => {
+        pend.cancel();
+        dragging = false;
+        touched = false;
+        if (is-typing) {
+            is-typing = false;
+            KeyFocus.given-back += 1;
+        }
+    }
     // The button that is down on the groove is the left one: a right-click opens the shortcut menu and leaves the value
     property <bool> dragging;
     // The pointer is on the readout when it takes typing
@@ -168,13 +183,14 @@ export component Slider inherits HorizontalLayout {
     function start-typing(by-key: bool) {
         if (can-type) {
             typing-by-key = by-key;
+            typed-for = Answers.camera;
             is-typing = true;
         }
     }
     function typing-done(text: string) {
         if (is-typing) {
             is-typing = false;
-            if (!enabled) { return; }
+            if (!enabled || typed-for != Answers.camera) { return; }
             if (typing-by-key) { slider-focus.focus(); } else { KeyFocus.given-back += 1; }
             if (typing != "") {
                 if (text != typing) { typed(text); }

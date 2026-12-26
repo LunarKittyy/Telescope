@@ -72,9 +72,54 @@ jobs:
       channel: ${{ needs.meta.outputs.channel }}
     secrets: inherit
 
-  # The desktop app's tests on Linux and Windows. Nothing publishes unless they pass
+  # Did a green pull request run test exactly these files in the last day? rust.yml leaves a mark named after them when every test passed.
+  # Any doubt or error means no. Tags and manual runs never ask
+  tested:
+    runs-on: ubuntu-latest
+    outputs:
+      tested: ${{ steps.mark.outputs.tested }}
+      run: ${{ steps.mark.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: mark
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        # Without a token: anyone can read these in a public repository, and this job's token may not
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          ask() { curl -fsS --max-time 20 --retry 2 "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/$1"; }
+          # A fork can leave a mark of any name, so the run behind it has to be from this repository
+          for run in $(ask "artifacts?name=tested-$tree" | jq '.artifacts[] | select(.expired | not) | .workflow_run.id'); do
+            if ask "runs/$run" | jq -e --arg repo "$GITHUB_REPOSITORY" '.path == ".github/workflows/rust.yml" and .event == "pull_request"
+              and .conclusion == "success" and .head_repository.full_name == $repo' > /dev/null; then
+              echo "tested=true" >> "$GITHUB_OUTPUT"
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              echo "Already tested: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "No green run has tested $tree yet"
+
+  # The desktop app's tests on Linux and Windows. Nothing publishes unless they pass, here or on the pull request
   tests:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' }}
+    # To read what the tests leave for the next runs
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/rust.yml
+
+  # Pull requests start from the build the tests leave behind, so it's made without them too. Publishing doesn't wait for it
+  kept-build:
+    needs: tested
+    if: ${{ needs.tested.outputs.tested == 'true' }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/rust.yml
+    with:
+      tested_run: ${{ needs.tested.outputs.run }}
 
   # Both desktop bundles, with FFmpeg and the package checks
   packages:
@@ -144,7 +189,12 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: [meta, tests, apk, packages, windows-setup, vision]
+    needs: [meta, tested, tests, apk, packages, windows-setup, vision]
+    # Everything passed. Only the tests may be skipped, and only when they passed on the same files before
+    if: >-
+      ${{ !cancelled() && needs.meta.result == 'success' && needs.apk.result == 'success' && needs.packages.result == 'success'
+      && needs.windows-setup.result == 'success' && needs.vision.result == 'success'
+      && (needs.tests.result == 'success' || needs.tests.result == 'skipped' && needs.tested.outputs.tested == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -9,12 +9,15 @@ Works from any OS (pip downloads the other platform's wheels). The pack's folder
 """
 import argparse
 import hashlib
+import http.client
 import json
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -77,13 +80,26 @@ def pins() -> list:
     return [ln.strip() for ln in lines if ln.strip() and not ln.startswith("#")]
 
 
+def download(url: str) -> bytes:
+    """What's at url. A server that is busy or doesn't answer is asked up to four times, over 35 seconds."""
+    for wait in (5, 10, 20, None):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:
+                return r.read()
+        except (OSError, http.client.IncompleteRead) as e:
+            # A missing file (404) stays missing
+            if wait is None or (isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code != 429):
+                raise
+            print(f"  {url}: {e}, trying again in {wait} s")
+            time.sleep(wait)
+
+
 def fetch_models(folder: Path, cache: Path):
     folder.mkdir(parents=True)
     for name, (url, sha256) in MODELS.items():
         cached = cache / name
         if not cached.is_file() or hashlib.sha256(cached.read_bytes()).hexdigest() != sha256:
-            with urllib.request.urlopen(url, timeout=60) as r:
-                cached.write_bytes(r.read())
+            cached.write_bytes(download(url))
         data = cached.read_bytes()
         if hashlib.sha256(data).hexdigest() != sha256:
             sys.exit(f"{name} from {url} doesn't match its pinned sha256")

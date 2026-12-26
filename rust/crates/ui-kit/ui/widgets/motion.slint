@@ -386,13 +386,17 @@ export component ClickWait {
     callback elapsed();
     public function start() { waiting = true; }
     public function cancel() { waiting = false; }
+    // The wait is over early: the click counts now
+    public function finish() {
+        if (waiting) {
+            waiting = false;
+            root.elapsed();
+        }
+    }
     Timer {
         interval: Motion.double-click;
         running: root.waiting;
-        triggered => {
-            root.waiting = false;
-            root.elapsed();
-        }
+        triggered => { root.finish(); }
     }
 }
 

@@ -30,8 +30,16 @@ pub fn is_fingerprint(value: &str) -> bool {
 
 /// The HMAC the phone sends as `proof` when it pairs.
 pub fn pairing_proof(token: &str, nonce: &str, phone_id: &str, cert_sha256: &str) -> String {
+    hmac_hex(token, &format!("telescope-pair-v4\n{nonce}\n{phone_id}\n{cert_sha256}"))
+}
+
+/// What this computer sends a phone it's saved with when they pair again: made with the token it has, which the phone knows too.
+pub fn same_pairing_proof(old_token: &str, phone_id: &str, cert_sha256: &str, computer_id: &str, new_token_sha256: &str) -> String {
+    hmac_hex(old_token, &format!("telescope-same-computer-v1\n{phone_id}\n{cert_sha256}\n{computer_id}\n{new_token_sha256}"))
+}
+
+fn hmac_hex(token: &str, message: &str) -> String {
     let key = ring::hmac::Key::new(ring::hmac::HMAC_SHA256, token.as_bytes());
-    let message = format!("telescope-pair-v4\n{nonce}\n{phone_id}\n{cert_sha256}");
     hex(ring::hmac::sign(&key, message.as_bytes()).as_ref())
 }
 
@@ -102,6 +110,13 @@ pub fn python_json_utf8(value: &serde_json::Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_proof_of_an_earlier_pairing_is_the_one_the_phone_works_out() {
+        // The vector PairingTest.kt checks too
+        assert_eq!(same_pairing_proof("old-token", "phone-1", &"ab".repeat(32), "computer-1", &sha256_hex(b"token-0123456789abcdef")),
+                   "13cf9aad605eecafbc897c6cefb0de1bce65f232dff5d93cbd9157150623a846");
+    }
 
     #[test]
     fn proof_matches_python() {

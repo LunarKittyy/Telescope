@@ -18,7 +18,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
 use telescope_core::host::{Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx, trn, Fields};
-use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
+use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::stack::{sharpness, Lucky, Plane, StackMode, Stacker};
 use telescope_core::system::free_space;
@@ -1785,6 +1785,11 @@ impl StargazerPlugin {
         }
     }
 
+    /// Whether the camera shows the stack instead of the picture.
+    fn on_camera(&self) -> bool {
+        self.camera && self.shared.result.lock().unwrap().is_some()
+    }
+
     fn set_camera(&mut self, host: &mut dyn Host, on: bool) {
         self.camera = on;
         self.shared.camera.store(on, Ordering::SeqCst);
@@ -1933,6 +1938,27 @@ impl Plugin for StargazerPlugin {
         self.sync_clean_video(host);
     }
 
+    fn switched_on(&self) -> Option<Switched> {
+        let (runs, shown) = (self.phase == Phase::Collecting, self.on_camera());
+        Some(Switched::from(runs || shown).set_to(json!({"runs": runs, "on_camera": shown})))
+    }
+
+    fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, was: &Value) {
+        if on {
+            if was["on_camera"] == true {
+                self.set_camera(host, true);
+            }
+            if was["runs"] == true {
+                self.start(host);
+            }
+        } else {
+            self.stop(host);
+            if self.on_camera() {
+                self.set_camera(host, false);
+            }
+        }
+    }
+
     fn card(&mut self) -> Option<CardSpec> {
         let mut props = Self::fixed_props();
         if let (Value::Object(a), Value::Object(s)) = (&mut props, json!({
@@ -1997,6 +2023,23 @@ impl Plugin for StargazerPlugin {
     fn frame_step(&mut self) -> Option<FrameStep> {
         let feed = self.feed()?;
         Some(FrameStep::Cpu(Box::new(Handoff { shared: self.shared.clone(), feed })))
+    }
+
+    fn preset_words(&self, saved: &Value) -> String {
+        match Mode::ALL.iter().find(|m| saved["mode"] == m.key()).unwrap_or(&Mode::Lucky) {
+            Mode::Lucky => tr("Lucky imaging"),
+            Mode::Live => tr("Live stack"),
+            Mode::Trails => tr("Star trails"),
+        }
+    }
+
+    /// The first shot is made up when photos are picked, which is no change.
+    fn preset_compare(&self, saved: &mut Value, now: &mut Value) {
+        for map in [saved.as_object_mut(), now.as_object_mut()].into_iter().flatten() {
+            if map.shift_remove("shot_default") == Some(json!(true)) {
+                map.shift_remove("shot");
+            }
+        }
     }
 
     /// A run isn't saved, so a restart never begins stacking.

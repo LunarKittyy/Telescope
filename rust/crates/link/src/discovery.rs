@@ -2,12 +2,15 @@
 //! is the phone id; the address is only a hint, since every connection still checks the pin. The name
 //! ("Telescope <phone name>") is what Found on your network shows for a phone not paired yet.
 
-use mdns_sd::{ServiceDaemon, ServiceEvent};
+use mdns_sd::ServiceEvent;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use telescope_core::lan::{self, Listening};
 use telescope_core::link::FoundPhone;
 
-const SERVICE_TYPE: &str = "_telescope._tcp.local.";
+pub(crate) const SERVICE_TYPE: &str = "_telescope._tcp.local.";
+/// The TXT record that holds the phone id.
+pub(crate) const TXT_ID: &str = "id";
 /// How many phones and how many addresses per phone are kept, so a busy network can't bloat the list or slow connecting.
 const MAX_PHONES: usize = 64;
 const MAX_ADDRESSES: usize = 4;
@@ -18,47 +21,43 @@ type Phones = HashMap<String, (String, Vec<String>)>;
 #[derive(Default)]
 pub struct LanDiscovery {
     by_id: Arc<Mutex<Phones>>,
-    daemon: Mutex<Option<ServiceDaemon>>,
+    listening: Mutex<Option<Listening>>,
 }
 
 impl LanDiscovery {
     pub fn start() -> LanDiscovery {
         let me = LanDiscovery::default();
-        let Ok(daemon) = ServiceDaemon::new() else {
-            log::warn!("LAN discovery unavailable");
-            return me;
-        };
-        let Ok(events) = daemon.browse(SERVICE_TYPE) else { return me };
         let by_id = me.by_id.clone();
         let mut by_name: HashMap<String, String> = HashMap::new();
-        std::thread::spawn(move || {
-            while let Ok(event) = events.recv() {
-                match event {
-                    ServiceEvent::ServiceResolved(info) => {
-                        let Some(id) = info.get_property_val_str("id").map(str::to_string) else { continue };
-                        let ips: Vec<String> = info.get_addresses_v4().iter().take(MAX_ADDRESSES).map(|a| a.to_string()).collect();
-                        let name = phone_name(info.get_fullname());
-                        if remember(&mut by_id.lock().unwrap(), id.clone(), name, ips) {
-                            by_name.insert(info.get_fullname().to_string(), id);
-                        }
-                    }
-                    ServiceEvent::ServiceRemoved(_, name) => {
-                        if let Some(id) = by_name.remove(&name) {
-                            by_id.lock().unwrap().remove(&id);
-                        }
-                    }
-                    _ => {}
+        let listening = lan::listen(SERVICE_TYPE, move |event| match event {
+            Some(ServiceEvent::ServiceResolved(info)) => {
+                let Some(id) = info.get_property_val_str(TXT_ID).map(str::to_string) else { return };
+                let ips: Vec<String> = info.get_addresses_v4().iter().take(MAX_ADDRESSES).map(|a| a.to_string()).collect();
+                let name = phone_name(info.get_fullname());
+                if remember(&mut by_id.lock().unwrap(), id.clone(), name, ips) {
+                    by_name.insert(info.get_fullname().to_string(), id);
                 }
             }
+            Some(ServiceEvent::ServiceRemoved(_, name)) => {
+                if let Some(id) = by_name.remove(&name) {
+                    by_id.lock().unwrap().remove(&id);
+                }
+            }
+            Some(_) => {}
+            None => {
+                by_name.clear();
+                by_id.lock().unwrap().clear();
+            }
         });
-        *me.daemon.lock().unwrap() = Some(daemon);
+        if listening.is_none() {
+            log::warn!("LAN discovery unavailable");
+        }
+        *me.listening.lock().unwrap() = listening;
         me
     }
 
     pub fn stop(&self) {
-        if let Some(d) = self.daemon.lock().unwrap().take() {
-            let _ = d.shutdown();
-        }
+        self.listening.lock().unwrap().take();
     }
 
     pub fn lookup(&self, phone_id: &str) -> Vec<String> {
@@ -72,12 +71,6 @@ impl LanDiscovery {
             .collect();
         found.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
         found
-    }
-}
-
-impl Drop for LanDiscovery {
-    fn drop(&mut self) {
-        self.stop();
     }
 }
 

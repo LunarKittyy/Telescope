@@ -2075,3 +2075,200 @@ fn a_phone_with_another_app_gets_the_controls_it_has() {
     c.refresh(&mut h);
     assert_eq!((c.get_config()["exp_manual"].clone(), c.get_config().get("exp_half")), (json!(false), None));
 }
+
+/// The phone with a back lens that does everything, in its usual mode or with Overdrive running it; `auto` is what it shows of the exposure.
+fn overdrive_phone(on: bool, auto: bool, revs: i64) -> Value {
+    json!({"cameras": [{"id": "0", "current": true, "supportsManualSensor": !on, "supportsManualWB": !on, "supportsManualFocus": !on,
+                        "supportsAeLock": true, "supportsAwbLock": true, "supportsAfLock": true, "minFocusDistance": 10.0, "isoMin": 50, "isoMax": 3200,
+                        "shutterMinNs": 100_000, "shutterMaxNs": 1_000_000_000}],
+           "overdrive_active": on, "auto": auto, "iso": 400, "shutter_ns": 10_000_000, "wb_manual": false, "wb_mode": "auto", "focus_mode": "continuous",
+           "nr_mode": 2, "low_light_toggle": true, "revs": {"exposure": revs, "wb": revs, "focus": revs, "zoom": 0, "lens": 0},
+           "origin": {"exposure": "phone", "wb": "phone", "focus": "phone", "zoom": "computer", "lens": "computer"}})
+}
+
+fn overdriven_rig() -> Rig {
+    let mut r = Rig::new();
+    r.cam.load_config(&json!({"exp_manual": true, "iso": 400, "shutter_ns": 10_000_000, "nr_mode": 2, "lens": "0"})).unwrap();
+    r.start();
+    r.state(overdrive_phone(false, false, 0));
+    r.event(poll_of(overdrive_phone(true, true, 1)));
+    r
+}
+
+fn poll_of(state: Value) -> Event {
+    Event::PhonePolled { source_id: String::new(), session: 0, shown: true, state }
+}
+
+#[test]
+fn overdrive_locks_what_it_takes_over_and_says_so_and_gives_the_old_values_back() {
+    let mut r = overdriven_rig();
+    let shown = r.props();
+    assert_eq!((&shown["exposure-mode"], &shown["exposure-hold"], &shown["wb-hold"], &shown["focus-hold"]), (&json!(0), &json!(true), &json!(true), &json!(true)));
+    assert_eq!(shown["exposure-tips"][1], "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure.");
+    assert_eq!((&shown["clean-up-locked"], &shown["noise-reduction"], &shown["noise-tip-details"][0]), (&json!(true), &json!(2), &json!(OVERDRIVE_LOCKS_TIP)));
+    assert_eq!((&shown["black-level-lock"]["enabled"], &shown["low-light"]["enabled"], &shown["low-light"]["tip"]), (&json!(false), &json!(false), &json!(OVERDRIVE_LOCKS_TIP)));
+    assert_eq!((&shown["ae-enabled"], &shown["ois"]["enabled"]), (&json!(true), &json!(true)));
+    let saved = r.cam.get_config();
+    assert_eq!((&saved["exp_manual"], saved["iso"].as_f64().unwrap().round(), &saved["nr_mode"]), (&json!(true), 400.0, &json!(2)), "what was set by hand stays saved");
+    r.clear();
+    r.ui("nr-picked", vec![json!(0)]);
+    r.ui("low-light-toggled", vec![json!(true)]);
+    r.cam.run_action(&mut r.host, "camera.noise_reduction", &json!({"op": "next"}));
+    assert_eq!(r.sent(), Vec::<Value>::new());
+    // Hold and letting go never clear what the phone keeps for later
+    r.ui("exposure-picked", vec![json!(1)]);
+    r.ui("exposure-picked", vec![json!(0)]);
+    assert_eq!(r.sent(), [json!({"action": "ae_lock", "value": "1"}), json!({"action": "ae_lock", "value": "0"})]);
+    r.event(poll_of(overdrive_phone(false, false, 2)));
+    let shown = r.props();
+    assert_eq!((&shown["show-manual-exposure"], &shown["wb-hold"], &shown["clean-up-locked"], &shown["low-light"]["enabled"]), (&json!(true), &json!(false), &json!(false), &json!(true)));
+}
+
+#[test]
+fn a_preset_with_manual_exposure_waits_for_overdrive_to_end() {
+    let mut r = overdriven_rig();
+    r.clear();
+    let mut host = std::mem::replace(&mut r.host, FakeHost::new());
+    r.cam.apply_preset(&mut host, &json!({"exp_manual": true, "iso": 800, "shutter_ns": 5_000_000, "lens": "0"})).unwrap();
+    r.host = host;
+    assert!(r.actions_sent().contains(&"exposure".to_string()), "the phone keeps it: {:?}", r.sent());
+    assert_eq!((r.props()["exposure-mode"].clone(), r.props()["exposure-hold"].clone()), (json!(0), json!(true)));
+    let saved = r.cam.get_config();
+    assert!(saved["exp_manual"] == true && (saved["iso"].as_f64().unwrap() - 800.0).abs() < 2.0, "{saved}");
+}
+
+#[test]
+fn a_reconnect_under_overdrive_sends_the_manual_values_again() {
+    let mut r = overdriven_rig();
+    r.clear();
+    r.start();
+    assert!(r.sent().contains(&json!({"action": "exposure", "iso": 400, "shutter": 10_000_000})), "{:?}", r.sent());
+}
+
+#[test]
+fn a_stopped_stream_leaves_nothing_locked_by_overdrive() {
+    let mut r = overdriven_rig();
+    assert_eq!(r.cam.why("camera.noise_reduction", &json!({})), OVERDRIVE_LOCKS_TIP);
+    assert_eq!(r.cam.why("camera.low_light", &json!({})), OVERDRIVE_LOCKS_TIP);
+    assert_eq!(r.cam.why("camera.iso", &json!({})), "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure.");
+    assert!(!r.cam.info_tip.contains("Not supported: Manual exposure"), "the lens can, only not now: {}", r.cam.info_tip);
+    r.clear();
+    r.cam.on_stream_stop(&mut r.host);
+    let shown = r.props();
+    assert_eq!((&shown["clean-up-locked"], &shown["exposure-hold"], &shown["black-level-lock"]["enabled"]), (&json!(false), &json!(false), &json!(true)));
+    assert_eq!((&shown["exposure-tips"][1], &shown["show-manual-exposure"]), (&json!(""), &json!(true)), "what was set by hand is back on the card");
+    assert_eq!(r.sent(), Vec::<Value>::new());
+    assert_eq!(r.cam.get_config()["exp_manual"], true);
+}
+
+/// A camera with Telescope's camera API, as its source tells it: an aperture, a torch and two controls of its own.
+fn api_camera(aperture: f64, night_light: i64) -> Value {
+    let mut state = other_app();
+    for (key, value) in [
+        ("missing_controls", json!(["lens_choice", "stabilization", "anti_flicker", "low_light", "black_level_lock", "noise_reduction", "sharpening", "tint", "iso"])),
+        ("exposure_halves", json!(false)), ("aperture_stops", json!([1.8, 2.8, 4.0])), ("aperture", json!(aperture)), ("disabled", json!([])), ("refused_text", json!("")),
+        ("own_controls", json!([{"name": "nightLight", "label": "Night light", "unit": "%", "disabled": false, "value": night_light, "min": 0, "max": 100, "step": 5, "decimals": 0},
+                                {"name": "mode", "label": "Mode", "unit": "", "disabled": true, "value": "day", "options": ["night", "day"]}])),
+    ] {
+        state[key] = value;
+    }
+    state
+}
+
+fn api_polled(state: Value) -> Event {
+    Event::PhonePolled { source_id: "network:1".into(), session: 1, shown: true, state }
+}
+
+#[test]
+fn a_cameras_aperture_is_a_setting_like_the_others_and_its_own_controls_are_only_live() {
+    let mut r = Rig { cam: CameraControl::new(), host: FakeHost::new() };
+    r.event(Event::SourceSelected { source_id: "network:1".into() });
+    r.cam.on_stream_start(&mut r.host, &StreamInfo { source_id: "network:1".into(), url: "http://camera".into(), session: 1 });
+    assert!(r.cam.actions().iter().all(|a| a.id != "camera.aperture"), "nothing says there is one yet");
+    r.event(Event::StreamState { source_id: "network:1".into(), state: api_camera(2.8, 40) });
+    r.state(api_camera(2.8, 40));
+    r.clear();
+    let props = r.props();
+    for (prop, value) in [("has-lens", false), ("has-iso", false), ("has-shutter", true), ("has-tint", false), ("needs-key", false), ("aperture-enabled", true)] {
+        assert_eq!(props[prop], value, "{prop}");
+    }
+    assert_eq!((props["f-stops"].clone(), props["f-stop"].clone()), (json!(["f/1.8", "f/2.8", "f/4"]), json!(1)));
+    assert_eq!(props["f-label-from"], 1, "f/2.8 is the first full stop");
+    assert_eq!((props["own-places"].clone(), props["own-texts"].clone()), (json!([8.0, 1]), json!(["40%", "day"])));
+    assert_eq!((props["own-rows"][0]["steps"].clone(), props["own-rows"][1]["enabled"].clone()), (json!(20.0), json!(false)));
+    assert!(r.cam.get_config().get("aperture").is_none(), "what the camera is at isn't what the person set");
+    assert_eq!(props["reset-shown"], false, "nobody changed anything");
+
+    // From the card, a shortcut (which is how the MCP server gets there too) and a preset
+    let ui = |callback: &str, args: Vec<Value>| UiEvent { ui: "card".into(), callback: callback.into(), args };
+    r.cam.on_ui(&mut r.host, &ui("aperture-picked", vec![json!(0)]));
+    assert_eq!(r.cam.run_action(&mut r.host, "camera.aperture", &json!({"op": "set", "option": "4"})).as_deref(), Some("Aperture: f/4"));
+    assert_eq!(r.sent(), [json!({"action": "aperture", "value": 1.8}), json!({"action": "aperture", "value": 4.0})]);
+    let saved = r.cam.get_config();
+    assert_eq!(saved["aperture"], 4.0);
+    r.clear();
+    let mut preset = saved.clone();
+    preset["aperture"] = json!(1.8);
+    r.cam.apply_preset(&mut r.host, &preset).unwrap();
+    assert!(r.sent().contains(&json!({"action": "aperture", "value": 1.8})), "{:?}", r.sent());
+    (preset["exp_manual"], preset["iso"], preset["shutter_ns"]) = (json!(true), json!(400), json!(20_000_000));
+    assert_eq!(r.cam.preset_words(&preset), "1/50 s, f/1.8", "this camera has no ISO");
+
+    // A drag keeps its place against answers from before it, and nothing of the camera's own is saved
+    r.clear();
+    r.cam.on_ui(&mut r.host, &ui("own-moved", vec![json!("nightLight"), json!(12)]));
+    r.cam.on_ui(&mut r.host, &ui("own-moved", vec![json!("gone"), json!(1)]));
+    assert_eq!(r.sent(), [json!({"action": "own_control", "name": "nightLight", "value": 60.0})]);
+    r.event(api_polled(api_camera(1.8, 40)));
+    assert_eq!(r.props()["own-texts"][0], "60%");
+    r.cam.last_edit = None;
+    r.event(api_polled(api_camera(2.8, 15)));
+    assert_eq!((r.props()["own-texts"][0].clone(), r.props()["f-stop"].clone()), (json!("15%"), json!(1)));
+    assert!(!r.cam.get_config().to_string().contains("nightLight"));
+
+    // The key goes to the camera alone
+    r.clear();
+    r.event(api_polled(json!({"missing_controls": CONTROLS, "needs_key": true, "key_refused": true})));
+    let props = r.props();
+    assert_eq!((props["needs-key"].clone(), props["key-refused"].clone(), props["phone-only-hidden"].clone(), props["has-exposure"].clone()), (json!(true), json!(true), json!(false), json!(false)));
+    r.cam.on_ui(&mut r.host, &ui("key-entered", vec![json!("sesame")]));
+    assert_eq!(r.sent(), [json!({"action": "camera_key", "value": "sesame"})]);
+    assert!(!r.cam.get_config().to_string().contains("sesame"));
+}
+
+#[test]
+fn a_camera_offers_only_what_it_has_to_shortcuts_and_presets() {
+    let mut r = Rig { cam: CameraControl::new(), host: FakeHost::new() };
+    r.event(Event::SourceSelected { source_id: "network:1".into() });
+    r.cam.on_stream_start(&mut r.host, &StreamInfo { source_id: "network:1".into(), url: "http://camera".into(), session: 1 });
+    let mut state = api_camera(2.8, 40);
+    (state["disabled"], state["auto"]) = (json!(["torch", "aperture"]), json!(false));
+    r.event(Event::StreamState { source_id: "network:1".into(), state: state.clone() });
+    r.state(state.clone());
+    r.clear();
+    for id in ["camera.lens", "camera.iso", "camera.tint"] {
+        assert_eq!(r.cam.why_not(&mut r.host, id, &json!({})).as_deref(), Some("This camera doesn't have this control"), "{id}");
+        assert_eq!(r.cam.run_action(&mut r.host, id, &json!({"op": "set", "value": 100})), None, "{id}");
+    }
+    assert_eq!(r.cam.why_not(&mut r.host, "camera.shutter", &json!({})), None);
+    for id in ["camera.torch", "camera.aperture"] {
+        assert_eq!(r.cam.why_not(&mut r.host, id, &json!({})).as_deref(), Some(NOT_NOW), "{id}");
+    }
+    assert_eq!((r.props()["torch"]["enabled"].clone(), r.props()["torch"]["tip"].clone()), (json!(false), json!(NOT_NOW)));
+    assert_eq!(r.sent(), Vec::<Value>::new());
+
+    // A preset from a camera with an aperture leaves no trace on one without
+    let mut preset = r.cam.get_config();
+    preset["aperture"] = json!(1.8);
+    state.as_object_mut().unwrap().retain(|key, _| !key.starts_with("aperture"));
+    r.event(Event::StreamState { source_id: "network:1".into(), state: state.clone() });
+    r.state(state);
+    r.clear();
+    r.cam.apply_preset(&mut r.host, &preset).unwrap();
+    assert!(r.sent().iter().all(|body| body["action"] != "aperture"), "{:?}", r.sent());
+    assert!(r.cam.get_config().get("aperture").is_none());
+
+    // One with nothing to control has no card
+    r.event(Event::StreamState { source_id: "network:1".into(), state: json!({"missing_controls": CONTROLS}) });
+    assert_eq!(r.props()["phone-only-hidden"], true);
+}

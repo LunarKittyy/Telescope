@@ -3,10 +3,12 @@
 use ffmpeg_sys_next as ff;
 use std::ffi::c_int;
 use std::ptr;
+use crate::card_wait;
 use crate::picture::{exif_orientation, kind, oriented, Kind};
 use crate::transfers;
 use crate::yuv;
 use telescope_core::frame::{Frame, PixelFormat};
+use telescope_core::h264::Standard;
 use telescope_core::time::{monotonic_ns, span};
 
 /// The decoder kind whose pictures can stay on the card, and the module that shares them with the frame steps' device.
@@ -80,6 +82,8 @@ pub enum Forced {
     Blank,
     /// Packets go in and nothing comes out.
     Silent,
+    /// The card doesn't finish a picture.
+    Stuck,
 }
 
 impl Forced {
@@ -98,11 +102,15 @@ impl Forced {
             "empty" => Forced::Empty,
             "blank" => Forced::Blank,
             "silent" => Forced::Silent,
+            "stuck" => Forced::Stuck,
             _ => return None,
         };
         Some((kind, after.parse().ok()?))
     }
 }
+
+/// What the log says when the card doesn't finish a picture.
+const STUCK: &str = "the card's decoder got stuck";
 
 /// Why decoding a piece of the stream went wrong.
 #[derive(Debug, PartialEq, Eq)]
@@ -155,10 +163,10 @@ pub(crate) struct Threads {
     pub whole_frames: bool,
 }
 
-/// Slice threads for software H.264: a stream of several slices a picture decodes up to this many times faster (4K in 4 slices: 13 ms
+/// Slice threads for software H.264 and H.265 (measured with H.264): a stream of several slices a picture decodes up to this many times faster (4K in 4 slices: 13 ms
 /// with one thread, 8.5 with 2, 6.8 with 4, no better with 8), one slice goes the same speed with any. Whole-picture threads would
 /// decode single-slice streams faster too, but each one holds back a picture, so they stay off.
-fn software_h264_threads() -> Threads {
+fn software_threads() -> Threads {
     let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
     Threads { count: cores.clamp(1, 4) as i32, whole_frames: false }
 }
@@ -210,7 +218,7 @@ unsafe fn copy_uncached(to: *mut ff::AVFrame, from: *const ff::AVFrame) -> i32 {
     0
 }
 
-/// One libavcodec decoder with its parser (for H.264) and buffers.
+/// One libavcodec decoder with its parser (for H.264 and H.265) and buffers.
 pub struct Codec {
     ctx: *mut ff::AVCodecContext,
     parser: *mut ff::AVCodecParserContext,
@@ -244,6 +252,9 @@ pub struct Codec {
     /// Tests: how long each decode call and each copy off the card seem to take on the speed check's clock.
     #[cfg(test)]
     pub delays: (std::time::Duration, std::time::Duration),
+    /// The last picture the card was given that nobody took.
+    #[cfg(target_os = "linux")]
+    unseen: Option<card_wait::Picture>,
     // A JPEG decoder: JFIF pictures are always full range BT.601, whatever the frame says (OpenCV decodes them so)
     jpeg: bool,
     converter: yuv::Converter,
@@ -291,7 +302,23 @@ unsafe impl Send for Codec {}
 impl Codec {
     /// H.264 with low delay, in software (two slice threads) or on hw with no software fallback.
     pub fn h264(hw: Option<Hw>) -> Result<Codec, String> {
-        Codec::open(ff::AVCodecID::AV_CODEC_ID_H264, hw, true)
+        Codec::video(Standard::H264, hw)
+    }
+
+    /// H.264 or H.265, as h264() has it.
+    pub fn video(standard: Standard, hw: Option<Hw>) -> Result<Codec, String> {
+        let id = match standard {
+            Standard::H264 => ff::AVCodecID::AV_CODEC_ID_H264,
+            Standard::H265 => ff::AVCodecID::AV_CODEC_ID_HEVC,
+        };
+        Codec::open(id, hw, true)
+    }
+
+    /// Which of the two video() opened it for.
+    pub fn standard(&self) -> Standard {
+        // SAFETY: the context is live, and the id is read as C's int
+        let id = unsafe { ptr::addr_of!((*self.ctx).codec_id).cast::<c_int>().read() };
+        if id == ff::AVCodecID::AV_CODEC_ID_HEVC as c_int { Standard::H265 } else { Standard::H264 }
     }
 
     /// Tests: copy pictures off the card the way FFmpeg does.
@@ -343,7 +370,7 @@ impl Codec {
     }
 
     fn open(id: ff::AVCodecID, hw: Option<Hw>, parse: bool) -> Result<Codec, String> {
-        Codec::open_threaded(id, hw, parse, software_h264_threads())
+        Codec::open_threaded(id, hw, parse, software_threads())
     }
 
     /// Software H.264 as a bench or test wants it: this many threads, slice threading (low delay) or whole-frame threading.
@@ -375,6 +402,8 @@ impl Codec {
                 mapping: false,
                 tags: None,
                 damaged: false,
+                #[cfg(target_os = "linux")]
+                unseen: None,
                 #[cfg(test)]
                 copy_ns: None,
                 #[cfg(test)]
@@ -414,6 +443,13 @@ impl Codec {
             }
             match hw {
                 Some(h) => {
+                    if card_wait::lost() {
+                        return Err(STUCK.into());
+                    }
+                    #[cfg(target_os = "linux")]
+                    if h == Hw::Vaapi {
+                        card_wait::keep_running();
+                    }
                     // On Windows D3D11VA opens the card the frame steps picked (by its DXGI adapter number), not Windows' default one
                     #[cfg(all(windows, ffmpeg))]
                     let (chosen, found) = if h == Hw::D3d11va {
@@ -480,7 +516,7 @@ impl Codec {
         }
     }
 
-    /// Splits stream bytes into access units (H.264), calling unit for each one the parser finishes.
+    /// Splits stream bytes into access units (H.264 or H.265), calling unit for each one the parser finishes.
     pub fn parse(&mut self, data: &[u8], mut unit: impl FnMut(&mut Codec, &[u8])) {
         // Only a codec opened with a parser can split anything; the others have none to call
         if self.parser.is_null() {
@@ -558,7 +594,30 @@ impl Codec {
     /// Lets go of the picture decode_newest kept.
     pub fn drop_newest(&mut self) {
         // SAFETY: held is this codec's own frame
-        unsafe { ff::av_frame_unref(self.held) }
+        unsafe {
+            #[cfg(target_os = "linux")]
+            if !(*self.held).buf[0].is_null() && Hw::from_pixel_format((*self.held).format) == Some(Hw::Vaapi) {
+                self.unseen = Some(card_wait::Picture::of(&*self.held));
+            }
+            ff::av_frame_unref(self.held)
+        }
+    }
+
+    /// Waits until the card is done with a picture. One that is stuck on it is given up on.
+    ///
+    /// # Safety
+    /// picture is a live decoded frame.
+    unsafe fn finish(&self, picture: *const ff::AVFrame) -> Result<(), Fault> {
+        if self.forced_now() == Some(Forced::Stuck) {
+            card_wait::set_lost();
+            return Err(Fault::Broken(STUCK.into()));
+        }
+        #[cfg(target_os = "linux")]
+        if Hw::from_pixel_format((*picture).format) == Some(Hw::Vaapi) && card_wait::Picture::of(&*picture).finished() == Some(false) {
+            return Err(Fault::Broken(STUCK.into()));
+        }
+        let _ = picture;
+        Ok(())
     }
 
     fn feed(&mut self, unit: &[u8], pts: Option<i64>, mut done: Option<&mut dyn FnMut(Frame)>) -> Result<u32, Fault> {
@@ -572,6 +631,14 @@ impl Codec {
             Some(Forced::Broken) => return Err(Fault::Broken("forced by TELESCOPE_HW_FAULT".into())),
             Some(Forced::Silent) => return Ok(0),
             _ => {}
+        }
+        // One nobody waited for is long done by now, unless the card is stuck on it
+        #[cfg(target_os = "linux")]
+        if let Some(picture) = self.unseen.take() {
+            picture.finished();
+        }
+        if self.hw.is_some() && card_wait::lost() {
+            return Err(Fault::Broken(STUCK.into()));
         }
         #[cfg(test)]
         crate::slow::advance(self.delays.0);
@@ -804,6 +871,7 @@ impl Codec {
     /// self.frame holds a decoded picture.
     unsafe fn take_frame(&mut self) -> Result<(Frame, Option<i64>), Fault> {
         let began = monotonic_ns();
+        self.finish(self.frame)?;
         let spared = self.could_leave_on_card();
         let (frame, pts) = self.take_picture()?;
         let copied = spared && frame.surface().is_none();
@@ -1087,6 +1155,14 @@ unsafe fn unwritten(f: *const ff::AVFrame) -> bool {
 
 impl Drop for Codec {
     fn drop(&mut self) {
+        // Closing a decoder asks something of the card too
+        #[cfg(target_os = "linux")]
+        if let Some(picture) = self.unseen.take() {
+            picture.finished();
+        }
+        if self.hw.is_some() && card_wait::lost() {
+            return;
+        }
         // SAFETY: each was allocated in open() and is freed exactly once here (the free functions take null)
         unsafe {
             if !self.parser.is_null() {
@@ -1254,28 +1330,78 @@ impl Default for CpuScaler {
 impl CpuScaler {
     pub fn rgb(&mut self, frame: &Frame, out_w: u32, out_h: u32) -> Vec<u8> {
         let mut rgb = vec![0u8; (out_w * out_h * 3) as usize];
-        let Some(planes) = frame.i420_planes() else { return rgb };
-        let (w, h) = (frame.width as i32, frame.height as i32);
-        let (row, stride) = ((out_w * 3) as usize, padded_stride((out_w * 3) as usize));
-        // swscale runs on padded copies of both sides, then the picture is copied out tight
-        let (src, src_stride) = self.src.load_i420(w as usize, h as usize, planes);
-        let out = self.dst.reserve(stride * out_h as usize);
-        // SAFETY: src and out are padded buffers laid out as the strides say, with swscale's SIMD tail behind them
+        self.rgb_into(frame, out_w, out_h, &mut rgb);
+        rgb
+    }
+
+    /// Scales an I420 frame into `self.dst` as strided RGBA (alpha 255) using swscale's SIMD RGBA path, returning the row stride in bytes.
+    fn scale_rgba(&mut self, frame: &Frame, out_w: u32, out_h: u32) -> Option<usize> {
+        if out_w == 0 || out_h == 0 {
+            return None;
+        }
+        let planes = frame.i420_planes()?;
+        let (w, h) = (frame.width as usize, frame.height as usize);
+        let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
+        // When Y and U are 64-byte-stride aligned and followed by >= SIMD_TAIL readable bytes (U and V in the same I420 buffer),
+        // only V needs copying into the padded tail buffer (saves ~2.6 MB memcpy per 1080p frame).
+        let (src, src_stride) = if w.is_multiple_of(SIMD_ALIGN)
+            && cw.is_multiple_of(SIMD_ALIGN)
+            && cw * ch >= SIMD_TAIL
+            && planes.0.as_ptr().wrapping_add(w * h) == planes.1.as_ptr()
+            && planes.1.as_ptr().wrapping_add(cw * ch) == planes.2.as_ptr()
+        {
+            let v_dst = self.src.reserve(cw * ch);
+            // SAFETY: v_dst has cw * ch + SIMD_TAIL bytes allocated and planes.2 has cw * ch bytes
+            unsafe { ptr::copy_nonoverlapping(planes.2.as_ptr(), v_dst, cw * ch) };
+            ([planes.0.as_ptr(), planes.1.as_ptr(), v_dst as *const u8, ptr::null()], [w as i32, cw as i32, cw as i32, 0])
+        } else {
+            self.src.load_i420(w, h, planes)
+        };
+        let rgba_stride = padded_stride((out_w * 4) as usize);
+        let out = self.dst.reserve(rgba_stride * out_h as usize);
+        // SAFETY: src and out have padded strides and SIMD_TAIL behind them
         unsafe {
-            self.sws = ff::sws_getCachedContext(self.sws, w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, out_w as i32, out_h as i32,
-                                                ff::AVPixelFormat::AV_PIX_FMT_RGB24, ff::SwsFlags::SWS_BILINEAR as i32,
+            self.sws = ff::sws_getCachedContext(self.sws, w as i32, h as i32, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, out_w as i32, out_h as i32,
+                                                ff::AVPixelFormat::AV_PIX_FMT_RGBA, ff::SwsFlags::SWS_BILINEAR as i32,
                                                 ptr::null_mut(), ptr::null_mut(), ptr::null());
             if self.sws.is_null() {
-                return rgb;
+                return None;
             }
             let dst = [out, ptr::null_mut(), ptr::null_mut(), ptr::null_mut()];
-            let dst_stride = [stride as i32, 0, 0, 0];
-            ff::sws_scale(self.sws, src.as_ptr(), src_stride.as_ptr(), 0, h, dst.as_ptr(), dst_stride.as_ptr());
+            let dst_stride = [rgba_stride as i32, 0, 0, 0];
+            ff::sws_scale(self.sws, src.as_ptr(), src_stride.as_ptr(), 0, h as i32, dst.as_ptr(), dst_stride.as_ptr());
         }
-        for (i, line) in rgb.chunks_exact_mut(row).enumerate() {
-            line.copy_from_slice(self.dst.bytes(i * stride, row));
+        Some(rgba_stride)
+    }
+
+    /// Scales an I420 frame directly into tightly packed RGB24 `out` using swscale's SIMD RGBA path
+    /// (avoiding scalar `yuv2rgb24_X_c`) and zero-copy Y/U planes when row widths are SIMD-aligned.
+    pub fn rgb_into(&mut self, frame: &Frame, out_w: u32, out_h: u32, out_rgb: &mut [u8]) -> bool {
+        let need = (out_w * out_h * 3) as usize;
+        if out_rgb.len() != need {
+            return false;
         }
-        rgb
+        let Some(rgba_stride) = self.scale_rgba(frame, out_w, out_h) else { return false };
+        telescope_core::image::drop_alpha_strided(self.dst.bytes(0, rgba_stride * out_h as usize), out_w as usize, rgba_stride, out_rgb);
+        true
+    }
+
+    /// Scales an I420 frame directly into tightly packed opaque RGBA `out`, avoiding alpha stripping and UI-thread re-expansion.
+    pub fn rgba_into(&mut self, frame: &Frame, out_w: u32, out_h: u32, out_rgba: &mut [u8]) -> bool {
+        let row_bytes = (out_w * 4) as usize;
+        if out_rgba.len() != row_bytes * out_h as usize {
+            return false;
+        }
+        let Some(rgba_stride) = self.scale_rgba(frame, out_w, out_h) else { return false };
+        let src = self.dst.bytes(0, rgba_stride * out_h as usize);
+        if rgba_stride == row_bytes {
+            out_rgba.copy_from_slice(src);
+        } else {
+            for (dst_row, src_row) in out_rgba.chunks_exact_mut(row_bytes).zip(src.chunks_exact(rgba_stride)) {
+                dst_row.copy_from_slice(&src_row[..row_bytes]);
+            }
+        }
+        true
     }
 }
 
@@ -1297,6 +1423,27 @@ mod tests {
         assert_eq!(out.len(), 3 + ff::AV_INPUT_BUFFER_PADDING_SIZE as usize);
         assert_eq!(&out[..3], &[1, 2, 3]);
         assert!(out[3..].iter().all(|&b| b == 0));
+    }
+
+    #[test]
+    fn cpu_scaler_rgba_into_matches_rgb_into_with_opaque_alpha() {
+        let (w, h) = (128u32, 64u32);
+        let mut data = vec![0u8; PixelFormat::I420.size(w, h)];
+        for (i, b) in data.iter_mut().enumerate() {
+            *b = ((i * 37 + 19) % 240) as u8;
+        }
+        let frame = Frame::new(w, h, PixelFormat::I420, data);
+        let mut scaler = CpuScaler::default();
+        for (ow, oh) in [(64, 32), (50, 28)] {
+            let mut rgb = vec![0u8; (ow * oh * 3) as usize];
+            let mut rgba = vec![0u8; (ow * oh * 4) as usize];
+            assert!(scaler.rgb_into(&frame, ow, oh, &mut rgb));
+            assert!(scaler.rgba_into(&frame, ow, oh, &mut rgba));
+            for (c3, c4) in rgb.as_chunks::<3>().0.iter().zip(rgba.as_chunks::<4>().0) {
+                assert_eq!(&c4[..3], c3);
+                assert_eq!(c4[3], 255);
+            }
+        }
     }
 }
 

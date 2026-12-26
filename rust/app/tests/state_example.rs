@@ -25,6 +25,9 @@ fn the_desktop_reads_the_phones_state() {
     assert_eq!((state.auto, state.wb_manual, state.ois, state.focus_mode.as_str(), state.focus_distance), (false, true, false, "manual", 2.5));
     assert_eq!((state.ae_comp, state.nr_mode, state.edge_mode, state.black_level_lock, state.torch), (-3, 2, 2, true, true));
     assert_eq!((state.charging, state.battery_temp_c), (Some(true), Some(32.5)));
+    let overdrive = (raw["overdrive"].as_bool(), raw["overdrive_active"].as_bool(), raw["overdrive_error_code"].as_str());
+    assert_eq!(overdrive, (Some(true), Some(true), Some("refused")));
+    assert_eq!(raw["cameras"][0]["overdrive"][0], serde_json::json!({"width": 1920, "height": 1080, "rates": [120]}));
     assert_eq!(raw["lens_focus"].as_f64(), Some(2.5), "the photo cards' focus mark reads where the lens is");
     assert_eq!((raw["frame_iso"].as_i64(), raw["af_state"].as_str()), (Some(400), Some("focused")));
     let first = &raw["cameras"][0];
@@ -84,6 +87,21 @@ const NOT_FIELDS: [&str; 5] = ["jpeg", "manual", "point", "continuous", "state"]
 /// Fields only another camera app's state has: our phone app sends none of them, and the card does without.
 const FROM_OTHER_APPS: [&str; 11] = ["exposure_half", "exposure_halves", "stabilization", "anti_flicker", "wb_point", "own_format", "frame_rates", "stream_fps",
                                      "phone_quality", "mics", "mic"];
+
+/// Fields only a network camera with the camera API has (docs/development/camera-api.md).
+const FROM_CAMERA_API: [&str; 1] = ["aperture"];
+
+#[test]
+fn fields_from_the_camera_api_are_ones_it_tells_and_our_phone_does_not() {
+    let source = std::fs::read_to_string(root().join("rust/crates/streams/src/network/camera_api.rs")).unwrap();
+    let body = body_of(&source, "pub fn to_state(");
+    let mut ours = Vec::new();
+    every_key(&example(), &mut ours);
+    for name in FROM_CAMERA_API {
+        assert!(body.contains(&format!("state[\"{name}\"]")), "a network camera's state has no {name:?}");
+        assert!(!ours.iter().any(|k| k == name), "our phone sends {name:?} now: take it off the list");
+    }
+}
 
 #[test]
 fn fields_from_other_apps_are_ones_lenslink_sends_and_our_phone_does_not() {
@@ -177,7 +195,7 @@ fn every_state_field_the_desktop_asks_for_is_one_the_phone_sends() {
         let text = std::fs::read_to_string(&file).unwrap();
         for name in asked(&text) {
             total += 1;
-            if !sent.contains_key(&name) && !FROM_OTHER_APPS.contains(&name.as_str()) {
+            if !sent.contains_key(&name) && !FROM_OTHER_APPS.contains(&name.as_str()) && !FROM_CAMERA_API.contains(&name.as_str()) {
                 unknown.push(format!("{}: {name}", file.strip_prefix(root()).unwrap_or(&file).display()));
             }
         }

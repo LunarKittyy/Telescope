@@ -1,0 +1,12 @@
+[package]
+name = "telescope-start"
+description = "What Telescope draws itself: the start animations, the wait screens and the pictures for Background"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+tiny-skia = "0.12"
+
+[lints]
+workspace = true

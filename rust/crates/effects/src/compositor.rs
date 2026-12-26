@@ -1228,9 +1228,9 @@ impl Compositor {
         self.plan.as_ref().map(|p| (p.size.0 as u32, p.size.1 as u32))
     }
 
-    /// How many of the layout's tiles frames has a picture for.
+    /// How many of the layout's tiles frames has a picture for, each as many times as it counts.
     pub fn live_tiles<T>(&self, frames: &BTreeMap<String, T>) -> usize {
-        self.plan.as_ref().map_or(0, |p| p.layout.tiles.iter().filter(|t| frames.contains_key(&t.source_id)).count())
+        self.plan.as_ref().map_or(0, |p| p.layout.tiles.iter().filter(|t| frames.contains_key(&t.source_id)).map(Tile::counts).sum())
     }
 
     /// The scaled picture kept for the tile at index, for the tests.

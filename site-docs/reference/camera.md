@@ -99,6 +99,16 @@ A preset only changes the source it was saved for.
 {% </fold> %}
 
 {% <upcoming version="5.5.0"> %}
+The button has the name of the preset in use, with **changed** next to it when something was changed since. What Auto framing and automatic exposure do on their own doesn't count. The menu has:
+
+Update
+: Saves how everything is set now in the preset in use. Cards the preset leaves alone stay out of it.
+
+Edit presets
+: Opens a window with every preset. Drag them into another order (or Alt and an arrow key), rename, copy or delete them, or give one a keyboard shortcut. **Undo update** and **Undo delete** work until you close the window. On the right is what the preset saved, with a switch for each card. A card that is switched off stays the way it is when you pick the preset.
+
+Cards under **All cameras**, like Several cameras in one picture, are off in a new preset, since they change more than its own camera. Switch them on to have the preset bring them back too. This replaces the choice in the Save box.
+
 Privacy blur isn't part of a preset. Applying one leaves it as it is, on or off.
 {% </upcoming> %}
 
@@ -109,6 +119,14 @@ Resolution{{ <button_icon name="grid" /> }}
 
 FPS{{ <button_icon name="film" /> }}
 : 15 to 60, for the phone and the virtual camera together. Some phones offer 60 and still give other apps 30.
+
+{% <upcoming version="5.5.0"> %}
+Many phones only give apps 30 fps although their own camera app does more. **Overdrive**, in Settings under **Streaming**{{ <button_icon name="bolt" /> }}, adds the rates of the phone's slow motion mode to this list as **60 fps (Overdrive)** and **120 fps (Overdrive)**, on lenses that have them. It's off by default because those rates take more power, warm the phone up and look grainier in dim light. The switch itself doesn't change the picture. Only picking one of those rates does.
+
+They usually come at 720p or 1080p only. Android doesn't let apps control everything in that mode. Manual exposure, white balance and focus, noise reduction, sharpening, Low light and black level lock are locked until you pick 30 fps. Then your old values are used again. Hold, brightness, zoom, focus points, the torch and stabilisation still work. It needs **Light** and streams in H.264, not H.265. Taking a photo pauses the video for a moment.
+
+If the phone can't do it after all, the stream continues at the usual frame rate with a message. When the phone gets too hot it also runs at the usual rate, until about five minutes after it has cooled down.
+{% </upcoming> %}
 
 Canvas size
 : The size of the picture other apps get, under Video in Settings. 720p, 1080p, 4K, portrait, 4:3 or your own (with even numbers).
@@ -140,6 +158,10 @@ A phone that can't do Light switches to Heavy.
 Bitrate{{ <button_icon name="gauge" /> }}
 : For Light. **Auto**, a fixed 1 to 100 Mbps, or **Dynamic**, which sends as much as the connection can carry and backs off before the video starts to lag. If that isn't enough it lowers the frame rate too, down to 15.
 
+{% <upcoming version="5.5.0"> %}
+Over Wi-Fi **Auto** backs off in the same way and rises again once the connection allows it. It never goes higher than it did before.
+{% </upcoming> %}
+
 JPEG quality{{ <button_icon name="gem" /> }}
 : For Heavy. Lower it if the picture lags.
 
@@ -149,6 +171,13 @@ Hardware acceleration
   {% <fold title="What it runs on"> %}
   Any graphics card on Windows. VA-API or NVIDIA's CUDA on Linux. It's on by default on Linux with VA-API and off everywhere else. If the card falls behind, Telescope decodes on the processor for a few minutes and then tries the card again.
   {% </fold> %}
+
+{% <upcoming version="5.5.0"> %}
+Light format
+: **Automatic** starts every stream in H.264 and changes to H.265 when the bitrate is low for the size: on slow Wi-Fi, at 4K and 60 fps, or with a low bitrate you picked. The picture is sharper at the same bitrate then. **Always H.264** turns it off.
+
+  The phone needs Android 10 or newer and an H.265 encoder. The computer needs a graphics card that decodes H.265, with **Hardware acceleration** on. If H.265 fails or runs late, the stream returns to H.264. That phone gets H.265 again a day later, after another failure a week later, then once a month. **Try again** under **Adjusting** in the header bar skips the wait.
+{% </upcoming> %}
 
 Graphics card
 : Picks which card Telescope uses, after a restart. **Automatic** follows the system.
@@ -163,6 +192,10 @@ Graphics card
 
 UDP on Wi-Fi
 : Experimental, in Settings on the Streaming tab. Worth a try if Light keeps freezing on Wi-Fi. It's encrypted, falls back to the usual connection if a firewall blocks it and isn't used over USB or for Heavy.
+
+{% <upcoming version="5.5.0"> %}
+**UDP on Wi-Fi** is on by default with the bitrate on Auto or Dynamic. It's no longer experimental.
+{% </upcoming> %}
 
 {% <pictures> %}
 {{ <picture src="steps/udp-switch.webp" alt="The Streaming settings with the UDP on Wi-Fi switch outlined" /> }}

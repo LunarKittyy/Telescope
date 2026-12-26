@@ -14,13 +14,14 @@ use std::path::Path;
 use std::sync::Arc;
 use telescope_core::canvas;
 use telescope_core::event::Event;
-use telescope_core::host::{Appearance, Corners, Density, FileDialog, FileDialogKind, Host, Look, MotionChoice, Poster, RequestId, TextSize, TIP_DELAY_MAX_MS};
+use telescope_core::host::{Appearance, ContrastChoice, Corners, Density, FileDialog, FileDialogKind, Host, Look, MotionChoice, Poster, RequestId, TextSize, TIP_DELAY_MAX_MS};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::link::{CableAccess, Link};
 use telescope_core::media::Media;
 use telescope_core::output::{Outputs, SetupAction, SetupResult};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
+use telescope_core::start;
 use telescope_core::ui::{Issue, IssueAction, IssueDoes, SettingsSection, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "setup";
@@ -117,6 +118,9 @@ impl Line {
 
 /// The banner offering the USB link's Set up.
 const USB_OFFER: &str = "usb_offer";
+/// The setup guide, and what tells it to look for the virtual camera again.
+const GUIDE: &str = "onboarding";
+const CAMERA_CHANGED: &str = "camera_changed";
 
 /// What decides whether that banner shows.
 #[derive(Default)]
@@ -299,11 +303,19 @@ pub struct SetupPlugin {
     gpu_card_name: String,
     /// How Windows drives the graphics card, as the person left it: `processor`, `memory`, or empty until they pick (then the computer's memory decides).
     pub graphics_mode: String,
+    /// Light stays in H.264 even where H.265 would look better.
+    pub h265_never: bool,
+    /// Overdrive: frame rates that need a phone's slow motion mode can be picked.
+    pub overdrive: bool,
     pub plugin_hues: bool,
     /// The look of the windows (Appearance)
     pub look: Look,
     /// Corners, text size, density, contrast, motion and tooltip timing (Appearance)
     pub appearance: Appearance,
+    /// The start animation that goes with the wait screen now.
+    wait_screens_start: &'static str,
+    /// Its picture, as PictureArt.tile takes it.
+    wait_screens_picture: String,
     pub language: String,
     /// set_config has no host: the others hear the loaded values with the next hook that has one.
     pending: bool,
@@ -340,12 +352,16 @@ impl SetupPlugin {
             hw_choice: None,
             hw_device: None,
             power_saving: false,
+            h265_never: false,
+            overdrive: false,
             gpu_card: String::new(),
             gpu_card_name: String::new(),
             graphics_mode: String::new(),
             plugin_hues: true,
             look: Look::Dark,
             appearance: Appearance::default(),
+            wait_screens_start: start::LOOKS[0].id,
+            wait_screens_picture: "wait:telescope".into(),
             language: String::new(),
             pending: true,
             panel: Panel::new(apk_bundled),
@@ -395,9 +411,15 @@ impl SetupPlugin {
             host.emit(Event::LimiterChanged { on: self.limiter });
             host.set_plugin_hues(self.plugin_hues);
             host.set_look(self.look);
-            host.set_appearance(self.appearance);
+            self.pass_on_appearance(host);
             host.set_power_saving(self.power_saving);
+            self.share_overdrive(host);
         }
+    }
+
+    /// Stream output lists the rates by it, for every phone.
+    fn share_overdrive(&self, host: &mut dyn Host) {
+        let _ = host.share(NAME, "overdrive", self.overdrive.then(|| json!(true)));
     }
 
     /// Runs job on its own thread; what it returns comes back as a post with this token.
@@ -526,6 +548,7 @@ impl SetupPlugin {
             "gpu-items": gpu_items, "gpu-current": gpu_current, "gpu-restart": self.gpu_restart_needed(), "gpu-line": self.gpu_line(),
             "mode-shown": !self.linux && !self.mac, "mode-items": [tr("Vulkan first"), tr("DirectX 12 first")],
             "mode-current": usize::from(self.dx12_first() && !self.graphics_mode_locked()), "mode-locked": self.graphics_mode_locked(),
+            "format-items": [tr("Automatic"), tr("Always H.264")], "format-current": usize::from(self.h265_never),
             "saving-checked": self.power_saving,
             "zoom-text": format!("{}×", self.max_zoom),
             "canvas-items": self.canvas_items(), "canvas-current": p.canvas_current,
@@ -565,8 +588,17 @@ impl SetupPlugin {
             "corners-current": self.appearance.corners as usize,
             "text-current": self.appearance.text as usize,
             "density-current": self.appearance.density as usize,
-            "contrast-checked": self.appearance.contrast,
+            "contrast-current": self.appearance.contrast as usize,
             "motion-current": self.appearance.motion as usize,
+            "start-ids": start::choices().map(|id| if id == start::WITH_WAIT_SCREEN { self.wait_screens_start } else { id }).collect::<Vec<_>>(),
+            "start-items": start::choices().map(|id| match start::look(id) {
+                Some(look) => tr(look.name),
+                None if id == start::WITH_WAIT_SCREEN => tr("Wait screen"),
+                None => tr("Off"),
+            }).collect::<Vec<_>>(),
+            "start-details": start::choices().map(|id| if id == start::WITH_WAIT_SCREEN { tr("The animation that belongs to the wait screen you use. Simple if it has none.") } else { String::new() }).collect::<Vec<_>>(),
+            "start-waits": start::choices().position(|id| id == start::WITH_WAIT_SCREEN), "start-wait-picture": self.wait_screens_picture,
+            "start-current": start::choices().position(|id| id == self.appearance.start),
             "tip-delay": self.appearance.tip_delay_ms,
             "tip-delay-text": self.tip_delay_text(),
             "tip-warm-checked": self.appearance.tip_warm,
@@ -1155,9 +1187,9 @@ impl SetupPlugin {
     /// What each section's Reset leaves alone: every setting the other sections own. Video also keeps the canvas that is applied, since only Apply changes it.
     fn reset_kept(section: &str) -> &'static [&'static str] {
         match section {
-            "video" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_gain", "limiter", "look", "appearance", "plugin_hues", "language", "usb_offer_dismissed"],
-            "microphone" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "look", "appearance", "plugin_hues", "language", "usb_offer_dismissed"],
-            _ => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "max_gain", "limiter", "usb_offer_dismissed"],
+            "video" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_gain", "limiter", "look", "appearance", "plugin_hues", "language", "overdrive", "usb_offer_dismissed"],
+            "microphone" => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "h265", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "look", "appearance", "plugin_hues", "language", "overdrive", "usb_offer_dismissed"],
+            _ => &["canvas_preset", "custom_canvas_w", "custom_canvas_h", "max_zoom", "hw_decode", "hw_decode_chosen", "h265", "gpu_card", "gpu_card_name", "graphics_mode", "power_saving", "max_gain", "limiter", "overdrive", "usb_offer_dismissed"],
         }
     }
 
@@ -1237,6 +1269,12 @@ impl SetupPlugin {
         host.schedule_save();
     }
 
+    /// What Light comes in: index 0 is Automatic, 1 is always H.264. A stream that runs follows once it's saved.
+    pub fn on_light_format(&mut self, host: &mut dyn Host, index: usize) {
+        self.h265_never = index == 1;
+        host.schedule_save();
+    }
+
     pub fn on_power_saving(&mut self, host: &mut dyn Host, on: bool) {
         self.power_saving = on;
         host.set_power_saving(on);
@@ -1252,8 +1290,16 @@ impl SetupPlugin {
     /// Any of the Appearance options changed: the windows take the new set and it is saved.
     pub fn on_appearance(&mut self, host: &mut dyn Host, change: impl FnOnce(&mut Appearance)) {
         change(&mut self.appearance);
-        host.set_appearance(self.appearance);
+        self.pass_on_appearance(host);
         host.schedule_save();
+    }
+
+    /// The windows get the look that goes with the wait screen by its own name.
+    fn pass_on_appearance(&mut self, host: &mut dyn Host) {
+        let own = host.shared("wait_screen.start").and_then(|look| look.as_str().and_then(start::look)).map_or(start::LOOKS[0].id, |look| look.id);
+        self.wait_screens_start = own;
+        self.wait_screens_picture = host.shared("wait_screen.picture").and_then(|p| p.as_str().map(String::from)).unwrap_or_else(|| "wait:telescope".into());
+        host.set_appearance(Appearance { start: if self.appearance.start == start::WITH_WAIT_SCREEN { own } else { self.appearance.start }, ..self.appearance });
     }
 
     pub fn on_plugin_hues(&mut self, host: &mut dyn Host, on: bool) {
@@ -1297,7 +1343,7 @@ impl SetupPlugin {
             };
         }
         let mut text = status.backends.iter()
-            .map(|b| if b == "processor" { "processor".to_string() } else { format!("graphics card ({b})") })
+            .map(|b| if b == "processor" { if status.h265_on_processor { "processor (H.265)" } else { "processor" }.to_string() } else { format!("graphics card ({b})") })
             .collect::<Vec<_>>().join(", ");
         if hw_decode != status.backends.iter().any(|b| b != "processor") {
             text += &if hw_decode && status.hardware_failed {
@@ -1487,6 +1533,7 @@ impl Plugin for SetupPlugin {
         vec![
             section("virtual-camera", "devices", "VirtualCameraSettings", 0, self.camera_props()),
             section("video", "video", "VideoSettings", 0, self.video_props()),
+            section("frame-rate", "streaming", "FrameRateSettings", 5, json!({"overdrive": self.overdrive})),
             section("microphone", "audio", "MicrophoneLimits", 0, self.mic_props()),
             section("phone-app", "devices", "PhoneAppSettings", 10, self.apk_props()),
             section("look", "general", "LookSettings", 10, self.look_props()),
@@ -1506,6 +1553,10 @@ impl Plugin for SetupPlugin {
                     self.update_usb_offer(host);
                 }
             }
+            Event::SharedChanged { key } if key == "wait_screen.start" || key == "wait_screen.picture" => {
+                self.pass_on_appearance(host);
+                self.refresh(host, &["look"]);
+            }
             Event::SetupNeeded { showing } => {
                 self.usb_offer.checklist = *showing;
                 self.update_usb_offer(host);
@@ -1514,6 +1565,9 @@ impl Plugin for SetupPlugin {
             Event::StreamStopped => self.update_usb_offer(host),
             Event::Posted { owner, token, data } if owner == NAME => {
                 let sections = self.on_posted(host, token, data);
+                if matches!(token.as_str(), "uc-done" | "v4l-loaded" | "v4l-unloaded" | "persisted" | "removed-all") {
+                    host.emit(Event::Posted { owner: GUIDE.into(), token: CAMERA_CHANGED.into(), data: Value::Null });
+                }
                 self.refresh(host, &sections);
             }
             Event::TimerFired { owner, token } if owner == NAME && token == "copied" => {
@@ -1600,7 +1654,13 @@ impl Plugin for SetupPlugin {
             ("video", "gpu-picked") => self.on_gpu_card(host, index.max(0) as usize, event.args.get(1).and_then(Value::as_str).unwrap_or("")),
             ("video", "restart-clicked") => { host.restart_app(); }
             ("video", "mode-picked") => self.on_graphics_mode(host, index.max(0) as usize),
+            ("video", "format-picked") => self.on_light_format(host, index.max(0) as usize),
             ("video", "saving-toggled") => self.on_power_saving(host, on),
+            ("frame-rate", "overdrive-toggled") => {
+                self.overdrive = on;
+                self.share_overdrive(host);
+                host.schedule_save();
+            }
             ("video", "zoom-committed") => {
                 if let Some(v) = zoom_number(&text) {
                     self.on_max_zoom(host, v);
@@ -1647,8 +1707,9 @@ impl Plugin for SetupPlugin {
             ("look", "corners-picked") => self.on_appearance(host, |a| a.corners = [Corners::Sharp, Corners::Normal, Corners::Round][index.clamp(0, 2) as usize]),
             ("look", "text-picked") => self.on_appearance(host, |a| a.text = [TextSize::Small, TextSize::Normal, TextSize::Large][index.clamp(0, 2) as usize]),
             ("look", "density-picked") => self.on_appearance(host, |a| a.density = [Density::Compact, Density::Normal, Density::Comfortable][index.clamp(0, 2) as usize]),
-            ("look", "contrast-toggled") => self.on_appearance(host, |a| a.contrast = on),
+            ("look", "contrast-picked") => self.on_appearance(host, |a| a.contrast = [ContrastChoice::System, ContrastChoice::On, ContrastChoice::Off][index.clamp(0, 2) as usize]),
             ("look", "motion-picked") => self.on_appearance(host, |a| a.motion = [MotionChoice::System, MotionChoice::Full, MotionChoice::Reduced, MotionChoice::Off][index.clamp(0, 3) as usize]),
+            ("look", "start-picked") => self.on_appearance(host, |a| a.start = start::choices().nth(index.max(0) as usize).unwrap_or(start::OFF)),
             ("look", "tip-delay-moved") => {
                 let ms = event.args.first().and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, f64::from(TIP_DELAY_MAX_MS));
                 self.on_appearance(host, |a| a.tip_delay_ms = ((ms / 100.0).round() * 100.0) as u32);
@@ -1711,6 +1772,12 @@ impl Plugin for SetupPlugin {
             cfg["usb_offer_dismissed"] = json!(true);
         }
         // Written only once chosen
+        if self.h265_never {
+            cfg["h265"] = json!("never");
+        }
+        if self.overdrive {
+            cfg["overdrive"] = json!(true);
+        }
         if !self.gpu_card.trim().is_empty() {
             cfg["gpu_card"] = json!(self.gpu_card.trim());
             cfg["gpu_card_name"] = json!(self.gpu_card_name);
@@ -1742,6 +1809,8 @@ impl Plugin for SetupPlugin {
         self.limiter = cfg.get("limiter") != Some(&Value::Bool(false)); // only an explicit off turns it off
         self.hw_choice = telescope_core::media::hardware_decode_choice(Some(cfg));
         self.power_saving = cfg.get("power_saving") == Some(&Value::Bool(true));
+        self.h265_never = cfg.get("h265").and_then(Value::as_str) == Some("never");
+        self.overdrive = cfg.get("overdrive") == Some(&json!(true));
         self.gpu_card = cfg.get("gpu_card").and_then(Value::as_str).unwrap_or("").trim().to_ascii_lowercase();
         self.gpu_card_name = cfg.get("gpu_card_name").and_then(Value::as_str).unwrap_or("").to_string();
         self.graphics_mode = cfg.get("graphics_mode").and_then(Value::as_str).filter(|m| matches!(*m, "dx12" | "vulkan")).unwrap_or("").to_string();

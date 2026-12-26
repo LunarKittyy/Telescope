@@ -675,17 +675,22 @@ fn each_tile_shows_its_own_streams_picture() {
     r.add("oneplus");
     r.until("the second stream", |r| r.workers_made() == 2);
     r.pump();
-    let shown = |id: &str| r.tile(id).unwrap()["has-thumb"].clone();
+    let shown = |id: &str| r.tile_pictured(id);
     r.w.update_thumbnails();
-    assert_eq!(shown("pixel"), "false", "nothing to show yet");
+    assert!(!shown("pixel"), "nothing to show yet");
     r.worker(0).slot().publish(rig::frame());
     r.worker(1).slot().publish(rig::frame());
     r.w.update_thumbnails();
     // Their own thread scales them and wakes the window when they're ready
-    r.until("both tiles have their pictures", |_| shown("pixel") == "true" && shown("oneplus") == "true");
-    assert_eq!((shown("pixel"), shown("oneplus")), ("true".to_string(), "true".to_string()), "the stream the panels don't show has one too");
+    r.until("both tiles have their pictures", |_| shown("pixel") && shown("oneplus"));
     r.w.refresh_tiles();
-    assert_eq!(shown("pixel"), "true", "a tile that's written again keeps its picture");
+    assert!(shown("pixel"), "a tile that's written again keeps its picture");
+    r.w.with_flow(|flow, host| flow.stop_stream(host, Some("oneplus")));
+    r.pump();
+    r.add("oneplus");
+    r.until("it streams again", |r| r.workers_made() == 3);
+    r.pump();
+    assert!(shown("pixel") && !shown("oneplus"), "a stream started again doesn't come with its old picture");
 }
 
 #[test]
@@ -801,6 +806,29 @@ fn stopping_a_stream_forgets_what_moved_on_it() {
     assert_eq!(motion.moving("pixel", "watcher"), [0], "something moved");
     r.stop(Some("pixel"));
     r.until("what moved is forgotten", |_| motion.moving("pixel", "watcher").is_empty());
+}
+
+#[test]
+fn a_stream_that_ended_leaves_no_picture_for_the_compare() {
+    let r = Rig::new("compare-forgot");
+    r.start();
+    r.add("oneplus");
+    r.worker(0).says("ok", "Streaming");
+    r.worker(1).says("ok", "Streaming");
+    r.pump();
+    let warm = telescope_core::host::ColourStage::new(2, Arc::new(telescope_core::colour::lattice(2).iter().map(|v| v * 0.5).collect()), None);
+    r.w.state.borrow_mut().colour.set_stage("grade", Some(warm), 0, None);
+    r.w.state.borrow_mut().colour.set_split("grade", Some(0.5));
+    for id in ["pixel", "oneplus"] {
+        r.w.state.borrow_mut().pipeline_steps(Some(id));
+    }
+    assert!(r.w.state.borrow().colour.settle(std::time::Duration::from_secs(5)), "the grade is ready");
+    let before = r.w.state.borrow().colour_before.clone();
+    let frame = telescope_core::Frame::new(2, 1, telescope_core::PixelFormat::Rgba, vec![9; 8]);
+    before.lock().unwrap().extend(["pixel", "oneplus"].map(|id| (id.to_string(), frame.clone())));
+    r.stop(Some("pixel"));
+    r.until("its picture is gone", |_| !before.lock().unwrap().contains_key("pixel"));
+    assert!(before.lock().unwrap().contains_key("oneplus"), "the other one goes on");
 }
 
 #[test]

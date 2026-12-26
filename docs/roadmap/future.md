@@ -91,9 +91,9 @@ For 5.5:
 
 - [x] **Sound** from network streams on the **Microphone** card, in time with the picture (AAC, Opus and the G.711 many IP cameras use)
 - [x] **Sound from Moblin over USB** on the **Microphone** card, in time with the picture (AAC and Opus)
-- [ ] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. Moblin's new streams start on it. The bundled FFmpeg needs its H.265 decoder switched on
+- [x] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. 8-bit only
 - [ ] **Zoom and torch** for Android through scrcpy. Its server can do both. Exposure and focus aren't in there
-- [ ] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP. MJPEG first, which IP Webcam, ESP32-CAM boards, OctoPrint and older IP cameras send, then H.264 in MPEG-TS or FLV
+- [x] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP: MJPEG, HLS, MPEG-TS, FLV, MP4 and Matroska
 - [ ] **RTSP over UDP** when a camera refuses TCP
 - [ ] **Changing a network stream's address** without removing it
 - [x] **Keyboard shortcuts and the MCP server** for a webcam's controls
@@ -126,7 +126,7 @@ A hardware-decoded picture reaches the effects on the card without a copy throug
 
 ### The window's weight and start time
 
-Compiling the cards of hidden tabs only when they open would save more memory. Later starts read the compiled window from a file. What's still slow is the first start after an update with other cards than a fresh start's, and after switching a card while an added plugin is on (600 to 1500 ms of compiling). Reusing the Vulkan instance would save 24 ms.
+Compiling the cards of hidden tabs only when they open would save more memory. Later starts read the compiled window from a file. What's still slow is the first start after a hand-made or package manager's update with other cards than a fresh start's, and after switching a card while an added plugin is on (600 to 1500 ms of compiling). Reusing the Vulkan instance would save 24 ms.
 
 ## Carried over from the desktop notes
 

@@ -8,6 +8,56 @@ use telescope_core::testing::FakeHost;
 
 const SECOND: u64 = 1_000_000_000;
 
+/// What one camera and its computer show, for the rows they make together.
+#[derive(Clone, Debug, Default)]
+struct Seen {
+    effort: EffortSnapshot,
+    balance: BalanceSnapshot,
+    busiest_gpu: Option<String>,
+    phone: Phone,
+    dynamic_in_use: bool,
+    decoding_slow: bool,
+    trimmed: Option<Sent>,
+}
+
+fn computer(seen: &Seen) -> Computer {
+    Computer { effort: seen.effort.clone(), balance: seen.balance.clone(), busiest_gpu: seen.busiest_gpu.clone(), decoding_slow: seen.decoding_slow }
+}
+
+fn items(seen: &Seen) -> Vec<Item> {
+    super::items(&computer(seen), &[("phone".into(), Camera { phone: seen.phone, dynamic_in_use: seen.dynamic_in_use, trimmed: seen.trimmed, h265_rests: None })], true)
+}
+
+/// The plugin as it is after readings like these from the one camera.
+fn put(p: &mut AdjustmentsPlugin, host: &mut FakeHost, seen: &Seen) {
+    p.sync_cameras(host);
+    p.computer = computer(seen);
+    let camera = p.cameras.get_mut("phone").unwrap();
+    (camera.phone, camera.trimmed, camera.measured) = (seen.phone, seen.trimmed, true);
+    host.plugin_configs.insert("stream_output".into(), json!({"bitrate_mbps": if seen.dynamic_in_use { -1 } else { 0 }}));
+    p.refresh(host);
+}
+
+/// A click on a row's button, by the row's place in the list.
+fn click(p: &mut AdjustmentsPlugin, host: &mut FakeHost, row: usize, which: u64) {
+    let key = p.rows[row].key();
+    p.on_ui(host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(key), json!(which)] });
+}
+
+/// The same with the effects on the graphics card, as they come.
+fn on_card(mut snap: Snapshot) -> Snapshot {
+    snap.app.balance.on_card = true;
+    snap
+}
+
+fn held(source_id: &str, pick: &str, on: bool) -> Event {
+    Event::CameraPickHeld { source_id: source_id.into(), pick: pick.into(), on }
+}
+
+fn trimmed(source_id: &str, to: (u32, u32, u32), picked: (u32, u32, u32), slow: bool) -> Event {
+    Event::CameraSizeTrimmed { source_id: source_id.into(), trimmed: to != picked, width: to.0, height: to.1, fps: to.2, picked_width: picked.0, picked_height: picked.1, picked_fps: picked.2, slow, for_main: false }
+}
+
 fn quiet() -> Seen {
     Seen { balance: BalanceSnapshot { on_card: true, ..Default::default() }, ..Default::default() }
 }
@@ -134,12 +184,11 @@ fn the_computers_power_saving_has_a_saved_switch_that_the_list_and_settings_both
     assert_eq!((p.rows.len(), &p.rows[0].reason), (1, &Reason::ComputerSavesPower));
     // Full quality for this run: the host is told to hold it
     host.calls.clear();
-    let click = |p: &mut AdjustmentsPlugin, host: &mut FakeHost, b: u64| p.on_ui(host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(0), json!(b)] });
-    click(&mut p, &mut host, 0);
+    click(&mut p, &mut host, 0, 0);
     assert!(host.calls.contains(&"hold_effects_full true".to_string()));
     assert_eq!(p.get_config()["power"], true, "that one isn't saved");
     // Turn off is the saved switch, and leaves the lighter-effects-while-late switch alone
-    click(&mut p, &mut host, 1);
+    click(&mut p, &mut host, 0, 1);
     assert_eq!((p.get_config()["power"].clone(), p.get_config()["effects"].clone()), (json!(false), json!(true)));
     assert!(host.calls.contains(&"set_effects_follow_power false".to_string()) && host.calls.contains(&"schedule_save".to_string()));
     // Settings moves it back
@@ -166,8 +215,29 @@ fn the_balancer_only_counts_when_it_moved_frames_and_nothing_pins_them() {
 }
 
 #[test]
+fn auto_that_follows_the_connection_is_listed_once_it_sends_less_and_not_when_only_the_size_shrank() {
+    let mut host = FakeHost::new();
+    host.running = vec![camera("a", "Desk")];
+    host.focused = Some("a".into());
+    host.plugin_configs.insert("stream_output".into(), json!({"bitrate_mbps": 0}));
+    let mut p = AdjustmentsPlugin::new(Arc::new(NoMedia));
+    p.on_stats_at(&mut host, &streams(&[("a", 0)]), 0);
+    let mut listed = |state: Value| {
+        says(&mut p, &mut host, "a", state);
+        p.on_stats_at(&mut host, &streams(&[("a", 0)]), 0);
+        p.rows.iter().map(|r| r.kind).collect::<Vec<_>>()
+    };
+    // Over USB it keeps to its bitrate, which goes with the size
+    assert_eq!(listed(json!({"bitrate": 8e6})), []);
+    assert_eq!(listed(json!({"bitrate": 2e6})), []);
+    assert_eq!(listed(json!({"bitrate": 8e6, "auto_bitrate": 8e6})), []);
+    assert_eq!(listed(json!({"bitrate": 3.6e6, "auto_bitrate": 3.6e6})), [], "a smaller size");
+    assert_eq!(listed(json!({"bitrate": 1e6, "auto_bitrate": 3.6e6, "dynamic_fps": 15})), [Kind::Bitrate, Kind::FrameRate]);
+}
+
+#[test]
 fn dynamic_shows_a_lowered_bitrate_and_frame_rate_the_phones_heat_has_no_override() {
-    let phone = |bitrate: f64, dynamic: Option<i64>, heat: Option<i64>| Phone { bitrate_bps: Some(bitrate), peak_bps: 8e6, dynamic_fps: dynamic, heat_fps: heat };
+    let phone = |bitrate: f64, dynamic: Option<i64>, heat: Option<i64>| Phone { bitrate_bps: Some(bitrate), peak_bps: 8e6, dynamic_fps: dynamic, heat_fps: heat, h265_helps: false, auto_follows: false };
     let steady = Seen { dynamic_in_use: true, phone: phone(7.5e6, None, None), ..quiet() };
     assert!(items(&steady).is_empty(), "a little under the peak isn't lowered");
     let lowered = Seen { dynamic_in_use: true, phone: phone(3e6, Some(24), None), ..quiet() };
@@ -188,12 +258,14 @@ fn decoding_on_the_processor_offers_the_video_settings() {
 
 #[test]
 fn a_trimmed_stream_size_offers_the_pick_back_or_switching_it_off() {
-    let seen = Seen { trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false }), ..quiet() };
+    let seen = Seen { trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false, for_main: false }), ..quiet() };
     let all = items(&seen);
     assert_eq!(kinds(&seen), [Kind::StreamSize]);
     assert_eq!(all[0].overrides, [Override::KeepPickedSize, Override::TurnOff]);
-    let why = why_of(&all[0].reason);
-    assert!(why.contains("1920 × 1080") && why.contains("3840 × 2160"), "{why}");
+    let row = row_json(&all[0], None);
+    assert_eq!(row["why"], "Frames ran late: 1920 × 1080", "short enough for its row");
+    let tip = row["tip"].as_str().unwrap();
+    assert!(tip.contains("can't use more than 1920 × 1080, picked 3840 × 2160") && tip.contains(&row_tip_of(Kind::StreamSize)), "the tooltip has all of it: {tip}");
 }
 
 #[test]
@@ -202,20 +274,20 @@ fn every_item_has_a_name_a_reason_and_a_tooltip_for_each_button() {
         effort: EffortSnapshot { heads: true, ..lighter() },
         balance: BalanceSnapshot { on_card: false, ..Default::default() },
         dynamic_in_use: true,
-        phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, dynamic_fps: Some(20), heat_fps: None },
+        phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, dynamic_fps: Some(20), heat_fps: None, h265_helps: false, auto_follows: false },
         decoding_slow: true,
-        trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false }),
+        trimmed: Some(Sent { size: (1920, 1080), fps: 30, picked: (3840, 2160), picked_fps: 30, slow: false, for_main: false }),
         ..Default::default()
     };
     for item in items(&seen) {
-        let row = row_json(&item);
+        let row = row_json(&item, None);
         for key in ["name", "why", "tip"] {
             assert!(!row[key].as_str().unwrap().is_empty(), "{:?} {key}", item.kind);
         }
         for (side, at) in [("a", 0), ("b", 1)] {
             let has = item.overrides.get(at).is_some();
             for part in ["icon", "label", "tip"] {
-                assert_eq!(!row[format!("{side}-{part}")].as_str().unwrap().is_empty(), has, "{:?} {side}-{part}", item.kind);
+                assert_eq!(row[format!("{side}-{part}")].as_str().is_some_and(|t| !t.is_empty()), has, "{:?} {side}-{part}", item.kind);
             }
         }
     }
@@ -249,7 +321,7 @@ fn the_banner_stays_off_for_a_stream_that_keeps_up_and_clears_when_frames_do() {
 
 #[test]
 fn the_banner_names_the_cause_and_what_helps() {
-    let say = |cause: Option<Cause>, effect: Option<&str>| behind_issue(SlowPart::Effects, cause.as_ref(), effect);
+    let say = |cause: Option<Cause>, effect: Option<&str>| behind_issue(SlowPart::Effects, cause.as_ref(), effect, &[]);
     let busy = say(Some(Cause::OtherApp { name: "Renderer".into(), cpu_percent: 80.0 }), None);
     assert_eq!((busy.title.as_str(), busy.kind.as_str()), ("Telescope is falling behind", "warn"));
     assert_eq!(busy.text, "Renderer is using most of the processor. Closing it will help the most.");
@@ -268,8 +340,8 @@ fn costs_name_each_running_effect_dearest_first_and_skip_the_nearly_free() {
     let mut snap = stream(0);
     let timing = |name: &str, ms: f32| NamedTiming { name: name.into(), timing: telescope_core::stats::Timing { mean_ms: ms, max_ms: ms, count: 30 } };
     snap.sources[0].plugins = vec![timing("background", 6.0), timing("filters", 0.1), timing("framing", 2.5)];
-    let looks = vec![PluginLook { name: "background".into(), title: "Background".into(), icon: String::new() }];
-    let list = costs(&snap.sources[0], &[timing("people", 9.0)], &looks);
+    let looks = vec![PluginLook { name: "background".into(), title: "Background".into(), ..Default::default() }];
+    let list = costs(&[&snap.sources[0]], &[timing("people", 9.0)], &looks);
     let got: Vec<(&str, f32)> = list.iter().map(|c| (c.name.as_str(), c.ms)).collect();
     assert_eq!(got, [("People tracking", 9.0), ("Background", 6.0), ("Framing", 2.5)]);
 }
@@ -285,27 +357,29 @@ fn the_status_says_whether_it_keeps_up_at_what_rate() {
 
 #[test]
 fn the_chip_is_there_only_while_something_is_adjusted_and_counts_them() {
-    let (mut p, _) = plugin();
-    let none = p.header_props(None, &[]);
+    let (mut p, mut host) = plugin();
+    let none = p.header_props();
     assert_eq!((none["shown"].as_bool(), none["rows"].as_array().map(Vec::len)), (Some(false), Some(0)));
-    p.rows = items(&Seen { effort: lighter(), decoding_slow: true, ..quiet() });
-    let two = p.header_props(Some(("Smooth at 30 fps".into(), "ok")), &[]);
-    assert_eq!((two["shown"].as_bool(), two["text"].as_str(), two["short-text"].as_str()), (Some(true), Some("Adjusting · 2"), Some("2")));
+    let mut snap = stream(0);
+    snap.app.effort = lighter();
+    snap.app.balance.on_card = false;
+    p.on_stats_at(&mut host, &snap, 0);
+    let two = p.header_props();
+    assert_eq!((two["shown"].as_bool(), two["text"].as_str(), two["short-text"].as_str(), two["status"].as_str()), (Some(true), Some("Adjusting · 2"), Some("2"), Some("Smooth at 30 fps")));
+    assert!(two["rows"].as_array().unwrap().iter().all(|line| line["heading"].is_null()), "one camera has no headings");
 }
 
 #[test]
 fn the_overrides_reach_the_host_through_its_methods_and_an_event() {
     let (mut p, mut host) = plugin();
-    p.rows = items(&Seen { effort: lighter(), balance: BalanceSnapshot { on_card: false, ..Default::default() }, dynamic_in_use: true, phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, ..Default::default() }, ..Default::default() });
-    let click = |p: &mut AdjustmentsPlugin, host: &mut FakeHost, row: u64, which: u64| {
-        p.on_ui(host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(row), json!(which)] });
-    };
+    put(&mut p, &mut host, &Seen { effort: lighter(), balance: BalanceSnapshot { on_card: false, ..Default::default() }, dynamic_in_use: true, phone: Phone { bitrate_bps: Some(2e6), peak_bps: 8e6, ..Default::default() }, ..Default::default() });
     click(&mut p, &mut host, 0, 0);
     assert!(host.calls.contains(&"hold_effects_full true".to_string()));
     click(&mut p, &mut host, 1, 0);
     assert!(host.calls.contains(&"keep_steps_on_card true".to_string()));
     click(&mut p, &mut host, 2, 0);
-    assert_eq!(host.events, [Event::FixedBitrateRequested { on: true }]);
+    assert_eq!(host.events, [held("phone", PICK_BITRATE, true)]);
+    assert_eq!(p.rows.len(), 2, "its row goes at once");
     // Turn off is the saved switch
     host.calls.clear();
     click(&mut p, &mut host, 0, 1);
@@ -316,24 +390,85 @@ fn the_overrides_reach_the_host_through_its_methods_and_an_event() {
 #[test]
 fn keeping_the_picked_size_asks_stream_output_and_turn_off_is_the_saved_switch() {
     let (mut p, mut host) = plugin();
-    p.on_event(&mut host, &Event::StreamSizeTrimmed { trimmed: true, width: 1920, height: 1080, picked_width: 3840, picked_height: 2160, fps: 30, picked_fps: 30, slow: false });
-    assert_eq!(p.trimmed.map(|s| (s.size, s.picked)), Some(((1920, 1080), (3840, 2160))));
-    p.rows = items(&Seen { trimmed: p.trimmed, ..quiet() });
-    let click = |p: &mut AdjustmentsPlugin, host: &mut FakeHost, which: u64| {
-        p.on_ui(host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(0), json!(which)] });
-    };
-    click(&mut p, &mut host, 0);
-    assert_eq!(host.events, [Event::StreamSizeHeld { on: true }]);
-    click(&mut p, &mut host, 1);
+    p.on_event(&mut host, &trimmed("phone", (1920, 1080, 30), (3840, 2160, 30), false));
+    p.on_stats_at(&mut host, &on_card(stream(0)), 0);
+    assert_eq!(p.rows.iter().map(|row| row.kind).collect::<Vec<_>>(), [Kind::StreamSize]);
+    click(&mut p, &mut host, 0, 0);
+    click(&mut p, &mut host, 0, 0);
+    assert_eq!(host.events, [held("phone", PICK_SIZE, true)], "asked once");
+    click(&mut p, &mut host, 0, 1);
     assert_eq!(p.get_config()["stream_size"], false);
     p.on_event(&mut host, &Event::StreamStopped);
-    assert_eq!(p.trimmed, None, "a new stream starts untrimmed");
+    p.on_stats_at(&mut host, &on_card(stream(0)), SECOND);
+    assert!(p.rows.is_empty(), "a new stream starts untrimmed");
+}
+
+#[test]
+fn a_phone_kept_off_h265_is_listed_only_where_it_would_help_and_can_try_again() {
+    let (mut p, mut host) = plugin();
+    let polled = |helps: bool| Event::PhonePolled { source_id: "phone".into(), session: 1, shown: true, state: json!({"h265_helps": helps}) };
+    p.on_event(&mut host, &Event::H265Rests { source_id: "phone".into(), why: "late".into() });
+    p.on_event(&mut host, &polled(false));
+    p.on_stats(&mut host, &stream(0));
+    assert!(p.rows.iter().all(|r| r.kind != Kind::Format), "with plenty of bits nothing is missed");
+    p.on_event(&mut host, &polled(true));
+    p.on_stats(&mut host, &stream(0));
+    let row = p.rows.iter().find(|r| r.kind == Kind::Format).expect("listed");
+    assert_eq!(why_of(&row.reason), "The phone's H.265 encoder was too slow");
+    let key = row.key();
+    p.on_ui(&mut host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(key), json!(0)] });
+    assert_eq!(host.events, [Event::H265Again { source_id: "phone".into() }]);
+    // Another phone's trouble isn't this one's, and Always H.264 misses nothing
+    p.on_event(&mut host, &Event::H265Rests { source_id: "phone".into(), why: String::new() });
+    p.on_event(&mut host, &Event::H265Rests { source_id: "tablet".into(), why: "card".into() });
+    p.on_stats(&mut host, &stream(0));
+    assert!(p.rows.iter().all(|r| r.kind != Kind::Format));
+    p.on_event(&mut host, &Event::H265Rests { source_id: "phone".into(), why: "card".into() });
+    host.plugin_configs.insert("setup".into(), json!({"h265": "never"}));
+    p.on_stats(&mut host, &stream(0));
+    assert!(p.rows.iter().all(|r| r.kind != Kind::Format));
+}
+
+#[test]
+fn auto_on_slow_wifi_lists_its_lower_bitrate_in_both_formats_beside_a_failed_h265() {
+    let mut host = FakeHost::new();
+    host.running = vec![camera("a", "Desk")];
+    host.focused = Some("a".into());
+    host.plugin_configs.insert("stream_output".into(), json!({"bitrate_mbps": 0}));
+    let mut p = AdjustmentsPlugin::new(Arc::new(NoMedia));
+    p.on_stats_at(&mut host, &streams(&[("a", 0)]), 0);
+    // Light is "h264" whichever of its formats runs
+    let mut listed = |h265: bool| {
+        says(&mut p, &mut host, "a", json!({"codec": "h264", "h265": h265, "h265_helps": true, "bitrate": 2e6, "auto_bitrate": 8e6}));
+        p.on_event(&mut host, &Event::H265Rests { source_id: "a".into(), why: if h265 { String::new() } else { "late".into() } });
+        p.on_stats_at(&mut host, &streams(&[("a", 0)]), 0);
+        p.rows.iter().map(|r| r.kind).collect::<Vec<_>>()
+    };
+    assert_eq!(listed(true), [Kind::Bitrate]);
+    assert_eq!(listed(false), [Kind::Bitrate, Kind::Format]);
+}
+
+#[test]
+fn each_phone_kept_off_h265_tries_again_from_its_own_row() {
+    let (mut p, mut host) = three();
+    p.on_stats_at(&mut host, &calm(), 0);
+    for id in ["b", "c"] {
+        p.on_event(&mut host, &Event::H265Rests { source_id: id.into(), why: "late".into() });
+        says(&mut p, &mut host, id, json!({"h265_helps": id == "b"}));
+    }
+    p.on_stats_at(&mut host, &calm(), SECOND);
+    let rows: Vec<_> = p.rows.iter().filter(|r| r.kind == Kind::Format).map(|r| r.camera.clone()).collect();
+    assert_eq!(rows, [Some("b".to_string())], "not the shown one, and not the one with plenty of bits");
+    let key = p.rows.iter().find(|r| r.kind == Kind::Format).unwrap().key();
+    host.events.clear();
+    p.on_ui(&mut host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(key), json!(0)] });
+    assert_eq!(host.events, [Event::H265Again { source_id: "b".into() }]);
 }
 
 #[test]
 fn a_lighter_stream_is_told_once_and_the_button_goes_back_to_the_pick() {
     let (mut p, mut host) = plugin();
-    let lighter = |height: u32, slow: bool| Event::StreamSizeTrimmed { trimmed: slow, width: height * 16 / 9, height, picked_width: 1920, picked_height: 1080, fps: 30, picked_fps: 60, slow };
+    let lighter = |height: u32, slow: bool| trimmed("phone", (height * 16 / 9, height, if slow { 30 } else { 60 }), (1920, 1080, 60), slow);
     behind_with(&mut p, &mut host, 6, None, telescope_core::time::monotonic_ns());
     assert_eq!(host.issues[0].0, BANNER);
     p.on_event(&mut host, &lighter(720, true));
@@ -348,14 +483,17 @@ fn a_lighter_stream_is_told_once_and_the_button_goes_back_to_the_pick() {
     assert!(issue.text.contains("1920 × 1080 at 60 fps"), "{}", issue.text);
     p.on_issue_action(&mut host, LIGHTER, "dismiss");
     assert!(host.issues.iter().all(|(key, _)| key != LIGHTER));
+    p.on_issue_action(&mut host, LIGHTER, A_PICKED);
+    assert!(host.events.is_empty(), "a button of a banner that is gone does nothing");
     p.on_event(&mut host, &lighter(540, true));
     p.on_event(&mut host, &lighter(1080, false));
     p.on_event(&mut host, &lighter(720, true));
     assert!(host.issues.iter().all(|(key, _)| key != LIGHTER), "once a stream");
-    p.rows = items(&Seen { trimmed: p.trimmed, ..quiet() });
-    assert_eq!(p.rows[0].kind, Kind::Lighter);
+    // The next stream says it again
+    p.on_event(&mut host, &Event::StreamStopped);
+    p.on_event(&mut host, &lighter(720, true));
     p.on_issue_action(&mut host, LIGHTER, A_PICKED);
-    assert_eq!(host.events, [Event::StreamSizeHeld { on: true }]);
+    assert_eq!(host.events, [held("phone", PICK_SIZE, true)]);
 }
 
 #[test]
@@ -489,7 +627,7 @@ fn a_closed_banner_is_forgotten_after_a_long_quiet_spell() {
 
 #[test]
 fn the_banner_asks_to_hear_about_its_dismissal() {
-    assert!(behind_issue(SlowPart::Effects, None, None).tell_dismiss && behind_issue(SlowPart::Decoder { card_off: true }, None, None).tell_dismiss);
+    assert!(behind_issue(SlowPart::Effects, None, None, &[]).tell_dismiss && behind_issue(SlowPart::Decoder { card_off: true, h265: false }, None, None, &[]).tell_dismiss);
 }
 
 #[test]
@@ -510,15 +648,12 @@ fn following_faces_can_be_kept_off_for_this_run_or_switched_off() {
     let (mut p, mut host) = plugin();
     p.on_plugins_ready(&mut host);
     assert!(host.calls.contains(&"allow_heads true".to_string()));
-    p.rows = items(&Seen { effort: EffortSnapshot { level: 1, floor: 1, auto: true, heads: true, ..Default::default() }, ..quiet() });
-    let click = |p: &mut AdjustmentsPlugin, host: &mut FakeHost, which: u64| {
-        p.on_ui(host, &UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(1), json!(which)] });
-    };
+    put(&mut p, &mut host, &Seen { effort: EffortSnapshot { level: 1, floor: 1, auto: true, heads: true, ..Default::default() }, ..quiet() });
     host.calls.clear();
-    click(&mut p, &mut host, 0);
-    assert_eq!(host.calls, ["allow_heads false"]);
+    click(&mut p, &mut host, 1, 0);
+    assert_eq!(host.calls.iter().filter(|c| !c.starts_with("set_ui_props")).collect::<Vec<_>>(), ["allow_heads false"]);
     assert_eq!(p.get_config()["heads"], true, "only for this run");
-    click(&mut p, &mut host, 1);
+    click(&mut p, &mut host, 1, 1);
     assert_eq!(p.get_config()["heads"], false);
     assert!(host.calls.contains(&"schedule_save".to_string()));
     // Without the plugin nothing keeps it off
@@ -553,11 +688,14 @@ fn polls_during_a_stream_update_the_phones_readings() {
     let (mut p, mut host) = plugin();
     p.on_event(&mut host, &Event::PhonePolled { source_id: "phone".into(), session: 1, shown: true, state: json!({"bitrate": 8e6}) });
     p.on_event(&mut host, &Event::PhonePolled { source_id: "phone".into(), session: 1, shown: true, state: json!({"bitrate": 3e6, "dynamic_fps": 24}) });
-    assert_eq!(p.phone.bitrate_bps, Some(3e6));
-    assert_eq!(p.phone.peak_bps, 8e6);
-    assert_eq!(p.phone.dynamic_fps, Some(24));
+    let phone = p.cameras["phone"].phone;
+    assert_eq!((phone.bitrate_bps, phone.peak_bps, phone.dynamic_fps), (Some(3e6), 8e6, Some(24)));
     p.on_event(&mut host, &Event::PhonePolled { source_id: "other".into(), session: 1, shown: false, state: json!({"bitrate": 1e6}) });
-    assert_eq!(p.phone.bitrate_bps, Some(3e6), "a phone that isn't shown is left alone");
+    assert_eq!(p.cameras["phone"].phone, phone, "another phone's readings aren't this one's");
+    assert!(!p.cameras.contains_key("other"), "one that doesn't stream has none");
+    // A stream that began again has its own highest bitrate
+    p.on_event(&mut host, &Event::PhonePolled { source_id: "phone".into(), session: 2, shown: true, state: json!({"bitrate": 3e6}) });
+    assert_eq!(p.cameras["phone"].phone.peak_bps, 3e6);
 }
 
 #[test]
@@ -595,6 +733,15 @@ fn slow_decoder_on(status: DecodingStatus, setup: Value) -> (AdjustmentsPlugin, 
     (p, host)
 }
 
+/// The same with this camera's video in H.265, which the processor decodes.
+fn slow_h265_on(setup: Value) -> FakeHost {
+    let (mut p, mut host) = slow_decoder_on(on_processor(), setup);
+    let mut snap = slow_decoder();
+    snap.sources[0].h265_on_processor = true;
+    p.on_stats_at(&mut host, &snap, SECOND);
+    host
+}
+
 fn on_processor() -> DecodingStatus {
     DecodingStatus { hardware_device: Some("d3d11va".into()), backends: vec!["processor".into()], ..Default::default() }
 }
@@ -608,7 +755,7 @@ fn a_slow_decoder_offers_hardware_acceleration_and_the_button_switches_it_on() {
     p.on_issue_action(&mut host, BANNER, id);
     assert_eq!(hardware_decode_choice(host.plugin_configs.get("setup")), Some(true));
     assert_eq!(host.plugin_configs["setup"]["max_zoom"], 8, "the other settings stay");
-    assert!(host.calls.iter().any(|c| c == "schedule_save") && host.calls.iter().any(|c| c.starts_with("reconnect_stream")), "{:?}", host.calls);
+    assert!(host.calls.iter().any(|c| c == "schedule_save") && host.calls.iter().any(|c| c.starts_with("reconnect_source phone")), "{:?}", host.calls);
 }
 
 #[test]
@@ -655,8 +802,262 @@ fn a_slow_decoder_without_a_card_to_switch_to_suggests_a_smaller_picture() {
 }
 
 #[test]
+fn a_processor_too_slow_for_h265_suggests_h264_once_the_card_cant_help() {
+    let host = slow_h265_on(json!({"hw_decode": true}));
+    let issue = &host.issues.last().unwrap().1;
+    assert!(issue.text.contains("H.264") && issue.actions.is_empty(), "{}", issue.text);
+    let host = slow_h265_on(json!({"hw_decode": false}));
+    assert_eq!(host.issues.last().unwrap().1.actions.len(), 1, "the card first");
+}
+
+#[test]
 fn a_card_another_program_keeps_busy_is_not_offered() {
     let game = Cause::GpuBusy { name: Some("Game".into()) };
-    let issue = behind_issue(SlowPart::Decoder { card_off: true }, Some(&game), None);
+    let issue = behind_issue(SlowPart::Decoder { card_off: true, h265: false }, Some(&game), None, &[]);
     assert!(issue.actions.is_empty() && issue.text.starts_with("Game is keeping the graphics card busy."), "{}", issue.text);
+}
+
+// ── Several cameras ─────────────────────────────────────────────────────────
+
+fn camera(id: &str, name: &str) -> RunningCamera {
+    RunningCamera { source_id: id.into(), name: name.into(), icon: "phone".into(), system: "android".into(), colour: String::new() }
+}
+
+/// Three cameras with Dynamic on, the first one shown.
+fn three() -> (AdjustmentsPlugin, FakeHost) {
+    let mut host = FakeHost::new();
+    host.running = vec![camera("a", "Desk"), camera("b", "Tripod"), camera("c", "Door")];
+    host.focused = Some("a".into());
+    host.plugin_configs.insert("stream_output".into(), json!({"bitrate_mbps": -1}));
+    for id in ["a", "b", "c"] {
+        host.device_configs.insert((id.into(), "stream_output".into()), json!({"bitrate_mbps": -1}));
+    }
+    (AdjustmentsPlugin::new(Arc::new(NoMedia)), host)
+}
+
+/// One snapshot with each of these cameras shedding so many of its 30 frames.
+fn streams(shed: &[(&str, u64)]) -> Snapshot {
+    let mut all = on_card(stream(0));
+    all.sources = shed.iter().map(|(id, shed)| SourceSnapshot { source_id: (*id).into(), ..stream(*shed).sources.remove(0) }).collect();
+    all
+}
+
+fn calm() -> Snapshot {
+    streams(&[("a", 0), ("b", 0), ("c", 0)])
+}
+
+fn says(p: &mut AdjustmentsPlugin, host: &mut FakeHost, id: &str, state: Value) {
+    let shown = host.focused.as_deref() == Some(id);
+    p.on_event(host, &Event::PhonePolled { source_id: id.into(), session: 1, shown, state });
+}
+
+/// The list as it reads: a heading as "# Name", a row as its name, and one folding away in brackets.
+fn listed(p: &AdjustmentsPlugin) -> Vec<String> {
+    p.lines.iter().map(|(line, _)| {
+        let name = format!("{}{}", if line["heading"] == true { "# " } else { "" }, line["name"].as_str().unwrap());
+        if line["here"] == true { name } else { format!("({name})") }
+    }).collect()
+}
+
+/// Tripod is hot and Door is on a slow link, which only their own phones say.
+fn busy() -> (AdjustmentsPlugin, FakeHost) {
+    let (mut p, mut host) = three();
+    p.on_stats_at(&mut host, &calm(), 0);
+    says(&mut p, &mut host, "b", json!({"bitrate": 8e6, "heat_fps": 20}));
+    says(&mut p, &mut host, "c", json!({"bitrate": 8e6}));
+    says(&mut p, &mut host, "c", json!({"bitrate": 2e6, "dynamic_fps": 24}));
+    let mut snap = calm();
+    snap.app.effort = lighter();
+    p.on_stats_at(&mut host, &snap, SECOND);
+    (p, host)
+}
+
+#[test]
+fn each_cameras_rows_stand_under_its_name_and_the_computers_under_all_cameras() {
+    let (mut p, mut host) = busy();
+    assert_eq!(listed(&p), ["# Tripod", "Lower frame rate", "# Door", "Lower bitrate", "Lower frame rate", "# All cameras", "Lighter effects"]);
+    // An icon in the colour a person gave the camera, at the next reading after they pick one
+    let look = |p: &AdjustmentsPlugin| ["icon", "system", "colour"].map(|key| p.lines[0].0[key].as_str().unwrap().to_string());
+    assert_eq!(look(&p), ["phone", "android", ""]);
+    host.running[1].colour = "rose".into();
+    p.on_stats_at(&mut host, &{ let mut snap = calm(); snap.app.effort = lighter(); snap }, 2 * SECOND);
+    assert_eq!(look(&p), ["phone", "android", "rose"]);
+    let props = p.header_props();
+    assert_eq!((props["text"].as_str(), props["status"].as_str()), (Some("Adjusting · 4"), Some("")), "headings aren't counted and each has its own status");
+    assert_eq!(p.lines[0].0["why"], "Smooth at 30 fps");
+    assert!(props["tip-detail"].as_str().unwrap().contains("Tripod and Door"), "{}", props["tip-detail"]);
+    // The shown one comes first
+    host.focused = Some("c".into());
+    p.on_event(&mut host, &Event::DeviceChanged { source_id: "c".into() });
+    assert_eq!(listed(&p)[..4], ["# Door", "Lower bitrate", "Lower frame rate", "# Tripod"], "and what is known of each stays through a switch");
+}
+
+#[test]
+fn an_undo_reaches_the_camera_of_its_row_and_stays_through_switches_and_stops() {
+    let (mut p, mut host) = busy();
+    let door = p.rows.iter().position(|row| row.kind == Kind::Bitrate).unwrap();
+    click(&mut p, &mut host, door, 0);
+    assert_eq!(host.events, [held("c", PICK_BITRATE, true)]);
+    assert_eq!(listed(&p), ["# Tripod", "Lower frame rate", "# All cameras", "Lighter effects"]);
+    // Desk slows down too, which Door's pick says nothing about
+    says(&mut p, &mut host, "a", json!({"bitrate": 8e6}));
+    says(&mut p, &mut host, "a", json!({"bitrate": 2e6}));
+    p.on_stats_at(&mut host, &calm(), 2 * SECOND);
+    assert_eq!(listed(&p)[..2], ["# Desk", "Lower bitrate"]);
+    // Door is shown, stops, and comes back
+    host.focused = Some("c".into());
+    p.on_event(&mut host, &Event::DeviceChanged { source_id: "c".into() });
+    let gone = host.running.pop().unwrap();
+    p.on_event(&mut host, &Event::StreamsChanged { count: 2 });
+    host.running.push(gone);
+    p.on_event(&mut host, &Event::StreamsChanged { count: 3 });
+    says(&mut p, &mut host, "c", json!({"bitrate": 8e6}));
+    says(&mut p, &mut host, "c", json!({"bitrate": 2e6, "dynamic_fps": 24}));
+    p.on_stats_at(&mut host, &calm(), 3 * SECOND);
+    assert!(p.rows.iter().all(|row| row.camera.as_deref() != Some("c")), "{:?}", p.rows);
+    p.shutdown(&mut host);
+    assert_eq!(host.events.last(), Some(&held("c", PICK_BITRATE, false)), "nothing stays held without the plugin");
+}
+
+#[test]
+fn a_camera_that_stops_while_the_list_is_open_folds_away_and_a_late_undo_does_nothing() {
+    let (mut p, mut host) = busy();
+    p.on_ui(&mut host, &UiEvent { ui: "header".into(), callback: "opened".into(), args: vec![] });
+    let door = p.rows.iter().find(|row| row.kind == Kind::Bitrate).unwrap().key();
+    host.running.pop();
+    let late = UiEvent { ui: "header".into(), callback: "override-clicked".into(), args: vec![json!(door), json!(0)] };
+    p.on_ui(&mut host, &late);
+    assert!(host.events.is_empty(), "{:?}", host.events);
+    assert_eq!(listed(&p), ["# Tripod", "Lower frame rate", "(# Door)", "(Lower bitrate)", "(Lower frame rate)", "# All cameras", "Lighter effects"]);
+    p.on_event(&mut host, &Event::StreamsChanged { count: 2 });
+    p.on_ui(&mut host, &late);
+    assert!(host.events.is_empty());
+    // Numbers that come meanwhile leave them be, and what is over goes with one timer
+    assert_eq!(host.scheduled, [(FOLDS_MS, FOLDED.to_string())]);
+    host.scheduled.clear();
+    p.refresh(&mut host);
+    assert!(listed(&p).contains(&"(# Door)".to_string()) && host.scheduled.is_empty(), "{:?}", listed(&p));
+    let folded = Event::TimerFired { owner: NAME.into(), token: FOLDED.into() };
+    p.on_event(&mut host, &folded);
+    assert_eq!(listed(&p), ["# Tripod", "Lower frame rate", "# All cameras", "Lighter effects"]);
+    // Down to one camera the headings go too
+    host.running.retain(|c| c.source_id == "b");
+    host.focused = Some("b".into());
+    p.on_event(&mut host, &Event::StreamsChanged { count: 1 });
+    p.on_event(&mut host, &folded);
+    assert_eq!(listed(&p), ["Lighter effects", "Lower frame rate"]);
+}
+
+#[test]
+fn a_camera_that_drops_out_has_no_rows_until_it_is_back_and_a_new_name_shows() {
+    let (mut p, mut host) = busy();
+    p.on_event(&mut host, &Event::StreamLost { source_id: "b".into() });
+    assert_eq!(listed(&p)[0], "# Door");
+    host.running[1].name = "Window".into();
+    p.on_event(&mut host, &Event::StreamConnected { source_id: "b".into() });
+    assert_eq!(listed(&p)[..2], ["# Window", "Lower frame rate"]);
+}
+
+#[test]
+fn one_banner_names_every_camera_that_falls_behind() {
+    let (mut p, mut host) = three();
+    let mut snap = streams(&[("a", 0), ("b", 6), ("c", 6)]);
+    snap.app.effort = lightest();
+    p.on_stats_at(&mut host, &snap, 0);
+    assert_eq!(host.issues.len(), 1);
+    assert_eq!(host.issues[0].1.title, "Telescope is falling behind on Tripod and Door");
+    dismiss(&mut p, &mut host);
+    let mut all = streams(&[("a", 6), ("b", 6), ("c", 6)]);
+    all.app.effort = lightest();
+    p.on_stats_at(&mut host, &all, SECOND);
+    assert!(host.issues.is_empty(), "one more camera isn't a new cause");
+}
+
+#[test]
+fn cameras_made_lighter_share_one_banner_and_its_button_is_about_all_of_them() {
+    let (mut p, mut host) = three();
+    p.on_stats_at(&mut host, &calm(), 0);
+    p.on_event(&mut host, &trimmed("b", (1280, 720, 30), (1920, 1080, 30), true));
+    assert_eq!(host.issues[0].1.title, "Smaller picture from Tripod for now: 1280 × 720 at 30 fps");
+    p.on_event(&mut host, &trimmed("c", (1920, 1080, 30), (1920, 1080, 60), true));
+    assert_eq!((host.issues.len(), host.issues[0].1.title.as_str()), (1, "Lighter streams for now: Tripod and Door"));
+    // Tripod is back at its pick
+    p.on_event(&mut host, &trimmed("b", (1920, 1080, 30), (1920, 1080, 30), false));
+    assert_eq!(host.issues[0].1.title, "Lower frame rate from Door for now: 1920 × 1080 at 30 fps");
+    p.on_issue_action(&mut host, LIGHTER, A_PICKED);
+    assert_eq!(host.events, [held("c", PICK_SIZE, true)]);
+    assert!(host.issues.is_empty());
+}
+
+#[test]
+fn a_camera_that_is_lighter_for_the_main_one_has_its_own_row_and_no_banner() {
+    let (mut p, mut host) = three();
+    p.on_stats_at(&mut host, &calm(), 0);
+    let mut sent = trimmed("c", (640, 360, 15), (1920, 1080, 30), true);
+    if let Event::CameraSizeTrimmed { for_main, .. } = &mut sent { *for_main = true }
+    p.on_event(&mut host, &sent);
+    p.on_stats_at(&mut host, &calm(), SECOND);
+    assert_eq!(listed(&p), ["# Door", "Lighter stream"]);
+    assert_eq!(p.lines[1].0["why"], "640 × 360 at 15 fps, for the main camera");
+    assert!(host.issues.is_empty(), "the main camera is as it was");
+    click(&mut p, &mut host, 0, 0);
+    assert_eq!(host.events, [held("c", PICK_SIZE, true)]);
+}
+
+#[test]
+fn hardware_acceleration_reconnects_the_cameras_that_need_it() {
+    let (_, mut host) = three();
+    host.plugins.push("setup".into());
+    host.plugin_configs.insert("setup".into(), json!({"hw_decode": false}));
+    let mut p = AdjustmentsPlugin::new(Arc::new(CardMedia(on_processor())));
+    let mut snap = calm();
+    snap.sources[1] = SourceSnapshot { source_id: "b".into(), ..slow_decoder().sources.remove(0) };
+    p.on_stats_at(&mut host, &snap, 0);
+    assert!(host.issues[0].1.title.ends_with(" on Tripod"), "{}", host.issues[0].1.title);
+    p.on_issue_action(&mut host, BANNER, A_CARD);
+    assert_eq!(host.calls.iter().filter(|c| c.starts_with("reconnect")).collect::<Vec<_>>(), ["reconnect_source b"]);
+}
+
+#[test]
+fn h264_is_suggested_only_when_every_slow_camera_sends_h265() {
+    let behind = |cameras: &[(&str, bool, bool)]| {
+        let (mut p, mut host) = three();
+        let mut snap = calm();
+        for &(id, slow, h265) in cameras {
+            let source = snap.sources.iter_mut().find(|s| s.source_id == id).unwrap();
+            *source = SourceSnapshot { source_id: id.into(), h265_on_processor: h265, ..if slow { slow_decoder().sources.remove(0) } else { source.clone() } };
+        }
+        p.on_stats_at(&mut host, &snap, 0);
+        let issue = host.issues.remove(0).1;
+        (issue.title, issue.text.contains("H.264"))
+    };
+    let title = |names: &str| format!("Telescope is falling behind on {names}");
+    assert_eq!(behind(&[("b", true, false), ("c", false, true)]), (title("Tripod"), false), "Door's H.265 is no trouble");
+    assert_eq!(behind(&[("b", true, false), ("c", true, true)]), (title("Tripod and Door"), false), "Tripod sends H.264 already");
+    assert_eq!(behind(&[("b", true, true), ("c", true, true)]), (title("Tripod and Door"), true));
+}
+
+#[test]
+fn phones_nobody_asks_are_asked_only_while_the_window_shows() {
+    let (mut p, mut host) = three();
+    let asked = |host: &mut FakeHost| std::mem::take(&mut host.calls).iter().filter(|c| c.starts_with("request_phone_state")).count();
+    p.on_stats_at(&mut host, &calm(), 0);
+    assert_eq!(asked(&mut host), 0, "they were just heard");
+    let now = monotonic_ns() + ASK_AFTER_NS;
+    p.on_event(&mut host, &Event::WindowShown { shown: false });
+    p.on_stats_at(&mut host, &calm(), now);
+    assert_eq!(asked(&mut host), 0, "nobody looks");
+    p.on_event(&mut host, &Event::WindowShown { shown: true });
+    p.on_stats_at(&mut host, &calm(), now);
+    assert_eq!(asked(&mut host), 3);
+    p.on_stats_at(&mut host, &calm(), now + SECOND);
+    assert_eq!(asked(&mut host), 0, "once, until the next time");
+}
+
+#[test]
+fn switching_a_thing_off_for_good_says_it_counts_for_every_camera() {
+    let (p, _) = busy();
+    let row = &p.lines.iter().find(|(line, _)| line["name"] == "Lower bitrate").unwrap().0;
+    assert_eq!(row["a-says"], "Use a fixed bitrate, Door");
+    assert!(row["b-tip"].as_str().unwrap().ends_with("This counts for every camera."));
 }

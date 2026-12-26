@@ -96,6 +96,7 @@ pub struct OnAirPlugin {
     /// set_config has no host: the section hears the settings, and a token made fresh is saved, with the next hook that has one.
     pending: bool,
     save_token: bool,
+    quit_wait: Duration,
 }
 
 /// What the sign card's Reset leaves alone: everything but what puts the sign on air.
@@ -136,6 +137,7 @@ impl OnAirPlugin {
             qr_url: String::new(),
             pending: false,
             save_token: false,
+            quit_wait: QUIT_WAIT,
         }
     }
 
@@ -322,7 +324,7 @@ impl OnAirPlugin {
 
     fn start_server(&mut self) {
         self.problem.clear();
-        self.fill_address();
+        self.address = self.address_now();
         let folder = self.cert_folder.clone().or_else(|| telescope_core::config::config_path().parent().map(PathBuf::from)).unwrap_or_default();
         let started = self.web.certificate(&folder, &self.addresses()).and_then(|certificate| {
             let sign = Arc::new(Sign::new(&self.token));
@@ -352,20 +354,11 @@ impl OnAirPlugin {
         }
     }
 
-    fn fill_address(&mut self) {
-        let candidates = self.addresses();
-        if !candidates.contains(&self.address) {
-            self.address = candidates.first().cloned().unwrap_or_default();
-        }
-    }
-
-    /// The network may have changed since the server started: the link points at an address this computer has.
-    fn refresh_address(&mut self, host: &mut dyn Host) {
-        let before = self.address.clone();
-        self.fill_address();
-        if self.address != before {
-            host.schedule_save();
-        }
+    /// The address the link points at: the picked one while this computer has it, else the first (none without a network).
+    fn address_now(&self) -> String {
+        let mut candidates = self.addresses();
+        let at = candidates.iter().position(|a| *a == self.address).unwrap_or(0);
+        if candidates.is_empty() { String::new() } else { candidates.swap_remove(at) }
     }
 
     pub fn addresses(&self) -> Vec<String> {
@@ -373,10 +366,9 @@ impl OnAirPlugin {
     }
 
     pub fn url(&self) -> String {
-        match &self.server {
-            Some(server) if !self.address.is_empty() => format!("https://{}:{}/#{}", self.address, server.port(), self.token),
-            _ => String::new(),
-        }
+        let Some(server) = &self.server else { return String::new() };
+        let address = self.address_now();
+        if address.is_empty() { address } else { format!("https://{address}:{}/#{}", server.port(), self.token) }
     }
 
     pub fn token(&self) -> &str {
@@ -626,16 +618,16 @@ impl Plugin for OnAirPlugin {
         host.cancel_schedule(T_RETRY);
         host.cancel_schedule(T_URL);
         if self.leave_old_light() && !self.webhook_ready() {
-            self.sender.as_ref().inspect(|sender| { sender.wait_idle(QUIT_WAIT); });
+            self.sender.as_ref().inspect(|sender| { sender.wait_idle(self.quit_wait); });
         }
         let unfinished = self.sender.as_ref().is_some_and(|sender| sender.slot_busy("state"));
         if let Some(sender) = self.sender.as_ref().filter(|_| self.webhook_ready()) {
-            let deadline = Instant::now() + QUIT_WAIT;
+            let deadline = Instant::now() + self.quit_wait;
             if self.on() || retrying || self.last_sent == Some(true) {
                 // Behind anything still going out, so a late "on" can't land after it; quitting waits only so long
                 sender.send(self.request(false), "quit", Some("state"));
-                sender.wait_idle(QUIT_WAIT);
-            } else if unfinished && sender.wait_idle(QUIT_WAIT) && sender.last_error("state").is_some_and(|e| !e.is_empty()) {
+                sender.wait_idle(self.quit_wait);
+            } else if unfinished && sender.wait_idle(self.quit_wait) && sender.last_error("state").is_some_and(|e| !e.is_empty()) {
                 // An "off" that was already going out is waited for, and sent again only if it failed
                 sender.send(self.request(false), "quit", Some("state"));
                 sender.wait_idle(deadline.saturating_duration_since(Instant::now()));
@@ -712,7 +704,11 @@ impl Plugin for OnAirPlugin {
         match event.callback.as_str() {
             // The window shows it: the network may have changed since the server started
             "shown" => {
-                self.refresh_address(host);
+                let now = self.address_now();
+                if now != self.address {
+                    self.address = now;
+                    host.schedule_save();
+                }
                 self.refresh(host);
             }
             "trigger-picked" => {

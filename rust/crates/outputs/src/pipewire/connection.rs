@@ -280,26 +280,47 @@ impl Connection {
 
     /// A connection of its own to the default daemon (PIPEWIRE_REMOTE or pipewire-0).
     pub fn connect() -> Result<Arc<Connection>, String> {
+        Connection::connect_to(&[])
+    }
+
+    /// A connection to the daemon with this socket.
+    #[cfg(test)]
+    pub(crate) fn connect_at(socket: &std::path::Path) -> Result<Arc<Connection>, String> {
+        Connection::connect_to(&[("remote.name", &socket.to_string_lossy())])
+    }
+
+    /// A connection to the daemon these properties name.
+    fn connect_to(remote: &[(&str, &str)]) -> Result<Arc<Connection>, String> {
+        /// The loop and context of the last try that found no daemon: some of PipeWire's modules leave memory behind with every context.
+        static SPARE: Mutex<Option<(usize, usize)>> = Mutex::new(None);
         let lib = ffi::lib()?;
-        // SAFETY: the loop is made, started and used through libpipewire's own calls, in the order its documentation gives
+        let spare = SPARE.lock().unwrap_or_else(|e| e.into_inner()).take();
+        // SAFETY: the loop is made, started and used through libpipewire's own calls, in the order its documentation gives; a spare one was never started
         unsafe {
-            let thread_loop = (lib.thread_loop_new)(c"telescope-pipewire".as_ptr(), std::ptr::null());
-            if thread_loop.is_null() {
-                return Err("PipeWire's loop couldn't be made".into());
-            }
-            (lib.thread_loop_lock)(thread_loop);
-            let context = (lib.context_new)((lib.thread_loop_get_loop)(thread_loop), std::ptr::null_mut(), 0);
-            let core = if context.is_null() {
-                std::ptr::null_mut()
-            } else {
-                (lib.context_connect)(context, std::ptr::null_mut(), 0)
-            };
-            if core.is_null() {
-                if !context.is_null() {
-                    (lib.context_destroy)(context);
+            let (thread_loop, context) = match spare {
+                Some((thread_loop, context)) => (thread_loop as *mut c_void, context as *mut c_void),
+                None => {
+                    let thread_loop = (lib.thread_loop_new)(c"telescope-pipewire".as_ptr(), std::ptr::null());
+                    if thread_loop.is_null() {
+                        return Err("PipeWire's loop couldn't be made".into());
+                    }
+                    let context = (lib.context_new)((lib.thread_loop_get_loop)(thread_loop), std::ptr::null_mut(), 0);
+                    if context.is_null() {
+                        (lib.thread_loop_destroy)(thread_loop);
+                        return Err("PipeWire isn't running".into());
+                    }
+                    (thread_loop, context)
                 }
+            };
+            (lib.thread_loop_lock)(thread_loop);
+            let core = (lib.context_connect)(context, if remote.is_empty() { std::ptr::null_mut() } else { ffi::properties(lib, remote) }, 0);
+            if core.is_null() {
                 (lib.thread_loop_unlock)(thread_loop);
-                (lib.thread_loop_destroy)(thread_loop);
+                let before = SPARE.lock().unwrap_or_else(|e| e.into_inner()).replace((thread_loop as usize, context as usize));
+                if let Some((thread_loop, context)) = before {
+                    (lib.context_destroy)(context as *mut c_void);
+                    (lib.thread_loop_destroy)(thread_loop as *mut c_void);
+                }
                 return Err("PipeWire isn't running".into());
             }
             let registry = ffi::core_get_registry(core);
@@ -410,6 +431,22 @@ mod tests {
     use super::super::test_source::{FakeSource, Memory, SourceSpec};
     use super::super::VideoFormat;
     use super::*;
+
+    #[cfg(target_env = "gnu")]
+    #[test]
+    fn looking_for_a_daemon_that_isnt_there_leaves_nothing_behind() {
+        let runs = Connection::connect().is_ok();
+        let look = || Connection::connect_to(&[("remote.name", "telescope-no-such-daemon")]).err();
+        if look().as_deref() != Some("PipeWire isn't running") {
+            return eprintln!("skipped: PipeWire's library isn't there");
+        }
+        // SAFETY: only reads the allocator's own numbers
+        let held = || unsafe { libc::mallinfo2() }.uordblks;
+        // The least of three rounds, as another test can allocate meanwhile
+        let grown = (0..3).map(|_| { let before = held(); (0..100).for_each(|_| assert!(look().is_some())); held().saturating_sub(before) }).min().unwrap();
+        assert!(grown < 10_000, "100 tries left {grown} bytes behind");
+        assert_eq!(Connection::connect().is_ok(), runs, "one that starts later is found");
+    }
 
     #[test]
     fn a_panicking_wait_leaves_the_connection_listing_new_nodes() {
