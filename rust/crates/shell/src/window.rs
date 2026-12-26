@@ -435,6 +435,9 @@ pub fn with_window(f: impl FnOnce(&Rc<Window>)) {
 /// How long the status bar says why a key did nothing.
 const SAID_FOR: Duration = Duration::from_secs(6);
 
+/// How long quitting waits for a server that doesn't answer before the last changes are given up, long enough for its disk to spin up.
+const LAST_SAVE_WAITS: Duration = Duration::from_secs(15);
+
 /// How long the compiled code of a window stays unpacked without running (Unit::unpack in the vendored interpreter).
 const TIDY_EVERY: Duration = Duration::from_secs(10);
 
@@ -1569,6 +1572,10 @@ impl Window {
         let now = std::time::Instant::now();
         if now.duration_since(self.tidied.get()) >= TIDY_EVERY {
             self.tidied.set(now);
+            // A change made outside save_now(), like a plugin's switch, while the settings' server was away
+            if !self.save_timer.running() && self.state.borrow().file.holds_changes() {
+                self.schedule_save();
+            }
             // A window that was just built or opened leaves thousands; the few of an ordinary while aren't worth going through the heap for
             if slint_interpreter::let_go_of_idle_code() > 500 {
                 (app_hooks().release_memory_soon)();
@@ -2762,8 +2769,10 @@ impl Window {
     pub fn shut_down(self: &Rc<Self>) {
         crate::next_start::stop();
         self.stop_streams_for_quit();
-        if self.save_timer.running() {
+        let file = self.state.borrow().file.clone();
+        if self.save_timer.running() || file.holds_changes() {
             self.save_timer.stop();
+            file.wait_for_drive(LAST_SAVE_WAITS, &mut std::thread::sleep);
             self.state.borrow_mut().save_now();
         }
         self.state.borrow_mut().shut_down_plugins();

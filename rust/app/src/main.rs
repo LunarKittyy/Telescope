@@ -458,7 +458,7 @@ fn run_action(words: Option<Vec<String>>) -> i32 {
 fn take_lock(wait: bool, remote: &telescope_system::shortcuts::RemoteActions, splash: &Option<Splash>) -> Option<()> {
     use telescope_system::single_instance as si;
     let address = si::Address::current();
-    let acquired = si::acquire(&address, std::time::Duration::from_secs(if wait { 15 } else { 0 }));
+    let acquired = si::acquire(&address, std::time::Duration::from_secs(if wait { 30 } else { 0 }));
     let si::Acquired::Lock(lock) = acquired else {
         close_splash(splash);
         if let Some((title, text)) = si::notice(&acquired, &address) {

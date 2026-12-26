@@ -12,6 +12,7 @@ mod collapse_window;
 mod column_wheel;
 mod download_banner;
 mod footer_list;
+mod held_changes;
 mod interpreter_cache;
 mod kit_cards_b;
 mod kit_controls;
