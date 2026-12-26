@@ -8,6 +8,7 @@ use telescope_core::frame::PersonCut;
 use telescope_core::person_cut::{Area, Closer, View, WayUp, ROUNDS};
 use telescope_core::person_net::{padding, Act, At, Kind, Layer, Net, Runner, HEIGHT, SHAPES, WIDTH};
 use telescope_core::person_room::room_size;
+use telescope_core::second_look::{cells, settles, Look, SecondLook, Turn};
 
 const SHADER: &str = include_str!("shaders/person.wgsl");
 const PIXELS: usize = WIDTH * HEIGHT;
@@ -16,8 +17,12 @@ const WORD_AT: u64 = (2 * PIXELS * 16) as u64;
 const WORD: u64 = 32;
 /// What it keeps after the words: how the light changed, and the room at up to four pictures' size.
 const ROOM: u64 = (4 + 4 * PIXELS as u64) * 16;
+/// Where it keeps what the second look goes by: how the light changed with whether nobody is there, the cells, and a bit for each pixel to let go of.
+const STANDS: u64 = WORD_AT + 2 * WORD + ROOM;
+/// How many of those bits are in one of the shader's numbers.
+const BITS: usize = 16;
 /// The size of person.wgsl's Frame.
-const SETTINGS: u64 = 128;
+const SETTINGS: u64 = 160;
 /// Pictures' worth of room the shader works in after the layers' own.
 const WORK: usize = 8;
 /// The layers of what the composite reads, as person.wgsl's lines_down and carry fill them.
@@ -46,6 +51,10 @@ pub(super) struct PersonKit {
     answer: (wgpu::ComputePipeline, u32),
     /// The room's own, and which of them go over the picture at the room's size.
     learn: [(wgpu::ComputePipeline, Over); 5],
+    /// How long each place stood still, and whether nobody is there.
+    stand: [(wgpu::ComputePipeline, Over); 4],
+    /// What a second look lets go of: of the room, and of the last answer.
+    let_go: [(wgpu::ComputePipeline, Over); 2],
     certain: wgpu::ComputePipeline,
     /// What happens to the mask after the model, in order, each with where its settings start.
     after: Vec<(wgpu::ComputePipeline, u32)>,
@@ -61,6 +70,8 @@ pub(super) struct PersonKit {
 #[derive(Clone, Copy)]
 enum Over {
     Room,
+    Cells,
+    View,
     Once,
 }
 
@@ -83,6 +94,59 @@ pub(super) struct PersonState {
     way_up: WayUp,
     word: Word,
     runs: u32,
+    second: SecondLook,
+    /// What the second look gets, on its way down.
+    shown: Option<Shown>,
+    /// When it was last noted what stands still, in seconds after the first picture.
+    stood: f32,
+}
+
+/// A picture on its way to the second look: the view's small one with its answer, and since when each cell stood still.
+struct Shown {
+    turn: Turn,
+    view: View,
+    way: u8,
+    cells: (usize, usize),
+    buffer: wgpu::Buffer,
+    asked: bool,
+    here: Arc<AtomicBool>,
+}
+
+impl Shown {
+    fn new(gpu: &Gpu, enc: &mut wgpu::CommandEncoder, state: &PersonState, turn: Turn, cells: (usize, usize)) -> Shown {
+        let (view, stands) = (state.view, (cells.0 * cells.1 * 16) as u64);
+        let small = (view.grid.0 * view.grid.1 * 16) as u64;
+        // Only there for as long as the look takes
+        let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("person shown"), size: small + stands, usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        enc.copy_buffer_to_buffer(&state.kept, u64::from(state.turn) * (PIXELS * 16) as u64, &buffer, 0, small);
+        enc.copy_buffer_to_buffer(&state.kept, STANDS + 16, &buffer, small, stands);
+        Shown { turn, view, way: state.way_up.way(), cells, buffer, asked: false, here: Arc::default() }
+    }
+
+    /// Whether it's here. Asked for once its commands are on their way, and never waited for.
+    fn came(&mut self) -> bool {
+        if !std::mem::replace(&mut self.asked, true) {
+            let here = self.here.clone();
+            self.buffer.slice(..).map_async(wgpu::MapMode::Read, move |_| here.store(true, Ordering::SeqCst));
+            return false;
+        }
+        self.here.load(Ordering::SeqCst)
+    }
+
+    fn look(self) -> Option<Look> {
+        let bytes = self.buffer.slice(..).get_mapped_range().ok()?;
+        let all = bytes.as_chunks::<16>().0;
+        let number = |four: &[u8; 16], k: usize| f32::from_le_bytes(four.as_chunks::<4>().0[k]);
+        let (small, stands) = all.split_at_checked(self.view.grid.0 * self.view.grid.1)?;
+        Some(Look {
+            view: self.view,
+            way: self.way,
+            colours: [0, 1, 2].map(|k| small.iter().map(|px| (number(px, k) * 255.0 + 0.5) as u8).collect()),
+            mine: small.iter().map(|px| number(px, 3)).collect(),
+            moved: stands.iter().map(|cell| number(cell, 3)).collect(),
+            cells: self.cells,
+        })
+    }
 }
 
 /// The way down for how certain the model was, a few pictures later and never waited for.
@@ -148,6 +212,10 @@ struct Settings {
     was: View,
     word: u32,
     aware: bool,
+    now: f32,
+    settles: f32,
+    /// What the second look found (0 for nothing new, 1 for nobody, 2 for somebody), and when it looked.
+    found: (u32, f32),
 }
 
 impl Settings {
@@ -162,6 +230,8 @@ impl Settings {
         out.extend(bytes(&[grid.0 as u32, grid.1 as u32, u32::from(self.way), self.number]));
         out.extend([at, self.was.at].iter().flat_map(|a| [a.x, a.y, a.w, a.h]).flat_map(|v| v.to_le_bytes()));
         out.extend(bytes(&[self.was.grid.0 as u32, self.was.grid.1 as u32, whole.0 as u32, whole.1 as u32, self.word, u32::from(self.aware), room.0 as u32, room.1 as u32]));
+        let cells = cells(self.planes);
+        out.extend(bytes(&[cells.0 as u32, cells.1 as u32, self.now.to_bits(), self.settles.to_bits(), self.found.0, self.found.1.to_bits(), 0, 0]));
         out
     }
 }
@@ -247,6 +317,16 @@ fn bytes(values: &[u32]) -> Vec<u8> {
     values.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
+/// How many bytes the bits of what to let go of take for so many cells, each four pixels.
+fn let_go_bytes(cells: (usize, usize)) -> usize {
+    (cells.0 * cells.1 * 4).div_ceil(BITS).next_multiple_of(4) * 4
+}
+
+/// Ones and zeros as the shader reads them: BITS to a number, which a float holds exactly.
+fn bits(of: &[u8]) -> Vec<u8> {
+    of.chunks(BITS).flat_map(|some| (some.iter().enumerate().map(|(k, v)| u32::from(*v) << k).sum::<u32>() as f32).to_le_bytes()).collect()
+}
+
 /// Whether the device was opened with what the shader needs.
 fn able(limits: &wgpu::Limits, net: &Net) -> bool {
     limits.max_storage_buffers_per_shader_stage >= 3 && limits.max_storage_textures_per_shader_stage >= 2 && limits.max_compute_invocations_per_workgroup >= 64
@@ -255,7 +335,7 @@ fn able(limits: &wgpu::Limits, net: &Net) -> bool {
 }
 
 /// Every entry of person.wgsl, the ones that take longest to compile first.
-const ENTRIES: [&str; 22] = ["squeeze", "carry", "deep", "answer", "first", "lines", "look", "last", "point", "certain", "look_round", "put_right", "lines_down", "beside", "light", "same_room", "others", "pull_in", "merge", "mend", "whole_room", "learn"];
+const ENTRIES: [&str; 28] = ["squeeze", "carry", "deep", "answer", "first", "lines", "look", "last", "point", "certain", "look_round", "put_right", "lines_down", "beside", "light", "same_room", "others", "pull_in", "merge", "mend", "whole_room", "learn", "stands", "stirs", "stand_light", "nobody_there", "let_go_room", "let_go_mask"];
 /// How many are compiled side by side.
 const COMPILING: usize = 4;
 
@@ -376,15 +456,16 @@ impl PersonKit {
         after.extend([("mend", back), ("pull_in", there)].map(|(entry, turn)| (make(entry), turn)));
         after.push((lines, back));
         after.extend(["lines_down", "beside", "carry"].map(|entry| (make(entry), back)));
-        Ok(PersonKit { layers, look: make("look"), answer: (make("answer"), turn(ROUNDS + 1)), learn: [("look_round", Over::Room), ("light", Over::Once), ("others", Over::Room), ("same_room", Over::Once), ("learn", Over::Room)].map(|(entry, over)| (make(entry), over)), certain: make("certain"), after, whole_room: make("whole_room"), net_group, picture_layout, data, took: std::time::Duration::ZERO })
+        Ok(PersonKit { layers, look: make("look"), answer: (make("answer"), turn(ROUNDS + 1)), learn: [("look_round", Over::Room), ("light", Over::Once), ("others", Over::Room), ("same_room", Over::Once), ("learn", Over::Room)].map(|(entry, over)| (make(entry), over)), stand: [("stands", Over::Cells), ("stand_light", Over::Once), ("stirs", Over::Cells), ("nobody_there", Over::Once)].map(|(entry, over)| (make(entry), over)), let_go: [("let_go_room", Over::Room), ("let_go_mask", Over::View)].map(|(entry, over)| (make(entry), over)), certain: make("certain"), after, whole_room: make("whole_room"), net_group, picture_layout, data, took: std::time::Duration::ZERO })
     }
 
     pub(super) fn state(&self, gpu: &Gpu, size: (u32, u32)) -> PersonState {
         let buffer = |label, size, usage| gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: false });
         let settings = || buffer("person frame", SETTINGS, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
         let view = View::whole(size);
+        let cells = cells(size);
         PersonState {
-            kept: buffer("person kept", WORD_AT + 2 * WORD + ROOM, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST),
+            kept: buffer("person kept", STANDS + (16 + cells.0 * cells.1 * 16 + let_go_bytes(cells)) as u64, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC | wgpu::BufferUsages::COPY_DST),
             settings: [settings(), settings()],
             fit: target(gpu, "person fit", view.grid, LAYERS),
             room: target(gpu, "person room", view.grid, 1),
@@ -397,6 +478,9 @@ impl PersonKit {
             way_up: WayUp::default(),
             word: Word { buffer: buffer("person word", 2 * WORD, wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST), of: None, asked: false, here: Arc::default() },
             runs: 0,
+            second: SecondLook::default(),
+            shown: None,
+            stood: 0.0,
         }
     }
 
@@ -427,6 +511,18 @@ impl PersonKit {
         let way = if heard && age.is_some() { state.way_up.next(time_ns) } else { state.way_up.way() };
         let follows = u32::from(age.is_some()) + u32::from(state.skipped || way != state.way_up.way());
         let aware = state.aware && way == state.way_up.way();
+        let now = state.second.time(time_ns, age.is_some());
+        if let Some(shown) = state.shown.take_if(|shown| shown.came()) {
+            state.second.look(shown.turn, move || shown.look());
+        }
+        // Only a picture the model looks at tells the room and what stands still, and only the next one can go by a changed answer
+        let said = if follows == 2 { None } else { state.second.said() };
+        let found = said.as_ref().map_or((0, 0.0), |said| (if said.nobody { 1 } else { 2 }, said.at));
+        let gone = said.and_then(|said| said.gone);
+        if let Some(gone) = &gone {
+            let at = STANDS + (16 + gone.len() * 4) as u64;
+            gpu.queue.write_buffer(&state.kept, at, &bits(gone));
+        }
         state.runs = (state.runs + 1) % (1 << 20);
         state.last = Some((time_ns, (w, h)));
         state.turn ^= 1;
@@ -437,7 +533,7 @@ impl PersonKit {
         state.view = view;
         let whole_too = heard && follows != 2 && state.closer.whole_too(time_ns);
         let views = planes.each_ref().map(|t| t.create_view(&Default::default()));
-        let own = Settings { turn: state.turn, follows, planes: (w, h), cut: *cut, way, number: state.runs, view, was, word: 0, aware };
+        let own = Settings { turn: state.turn, follows, planes: (w, h), cut: *cut, way, number: state.runs, view, was, word: 0, aware, now, settles: settles(now - state.stood), found };
         let whole = Settings { view: View::whole((w, h)), word: 1, aware: false, ..own };
         let group = |settings: &Settings, buffer: &wgpu::Buffer| {
             gpu.queue.write_buffer(buffer, 0, &settings.bytes());
@@ -483,9 +579,12 @@ impl PersonKit {
         pass.set_bind_group(0, &self.net_group, &[self.answer.1]);
         pass.dispatch_workgroups(across as u32 / 8, down as u32 / 8, 1);
         // The last picture's mask is no word on this one's room
-        for (pipeline, over) in self.learn.iter().filter(|_| follows != 2) {
+        let told = self.learn.iter().chain(&self.stand).chain(self.let_go.iter().filter(|_| gone.is_some()));
+        for (pipeline, over) in told.filter(|_| follows != 2) {
             let (x, y) = match over {
                 Over::Room => room_size((w, h)),
+                Over::Cells => cells((w, h)),
+                Over::View => view.grid,
                 Over::Once => (1, 1),
             };
             pass.set_pipeline(pipeline);
@@ -503,6 +602,12 @@ impl PersonKit {
         if heard {
             enc.copy_buffer_to_buffer(&state.kept, WORD_AT, &state.word.buffer, 0, 2 * WORD);
             state.word.of = Some(Run { number: state.runs, way, time_ns, view });
+        }
+        if follows != 2 {
+            state.stood = now;
+            if let Some(turn) = state.second.turn(now, effort) {
+                state.shown = Some(Shown::new(gpu, enc, state, turn, cells((w, h))));
+            }
         }
     }
 

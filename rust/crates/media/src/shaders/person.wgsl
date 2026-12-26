@@ -272,6 +272,8 @@ const N: u32 = 36864u;
 const SIDEWAYS: f32 = 0.2;
 const LIGHT: u32 = 2u * N + 4u;
 const ROOM: u32 = LIGHT + 4u;
+// core::second_look's: how the light changed and whether nobody is there, then for each cell what it was (Y, U, V) and when it last moved, and after those a bit for each pixel to let go of, 16 a number
+const STANDS: u32 = ROOM + 4u * N;
 // How far a pixel's fit to the picture reaches
 const REACH: i32 = 4;
 
@@ -309,6 +311,14 @@ struct Frame {
     aware: u32,
     // the size the room is kept at
     room_size: vec2<u32>,
+    // how many cells are watched for standing still, the seconds since the first picture, and how much of this one they take on (1 in the first)
+    cells: vec2<u32>,
+    now: f32,
+    settles: f32,
+    // what a second look found, 1 for nobody at all and 2 for somebody, and when it looked
+    found: u32,
+    looked_at: f32,
+    spare: vec2<u32>,
 }
 
 @group(1) @binding(0) var luma: texture_2d<f32>;
@@ -546,6 +556,9 @@ fn certain(@builtin(local_invocation_index) j: u32) {
     word = gathered(j);
     ends = all_ends(j, ends);
     if j == 0u {
+        if kept[STANDS].w > 0.0 {
+            ends = vec4<f32>(1e4, 1e4, -1.0, -1.0);
+        }
         kept[2u * N + 2u * frame.word] = vec4<f32>(max(word.x / (word.y + 80.0 * 255.0) - select(0.0, SIDEWAYS, word.z > 2.0 * word.w + 8.0), 0.0), f32(frame.run), 0.0, 0.0);
         kept[2u * N + 2u * frame.word + 1u] = ends;
     }
@@ -562,7 +575,7 @@ fn masked(p: vec2<i32>) -> f32 {
     if frame.follows == 2u {
         return max(before(p).w, 0.0);
     }
-    return answered(p) / 255.0;
+    return select(answered(p) / 255.0, 0.0, kept[STANDS].w > 0.0);
 }
 
 // The model's answer as this picture's mask; where it didn't look at this one the last one's, fitted to this one's edges. What is only half sure is made one or the other for what follows (job.to_at).
@@ -709,6 +722,166 @@ fn learn(@builtin(global_invocation_id) id: vec3<u32>) {
     } else {
         kept[ROOM + i] = vec4<f32>(lit, times);
     }
+}
+
+// What of the room's picture a cell shows, a quarter of it from each of four places
+fn cell_now(at: vec2<i32>) -> vec3<f32> {
+    let p = vec2<f32>(clamp(at, vec2<i32>(0), vec2<i32>(frame.cells) - 1));
+    let by = vec2<f32>(frame.room_size) / vec2<f32>(frame.cells);
+    let a = vec2<u32>((p + 0.25) * by);
+    let b = vec2<u32>((p + 0.75) * by);
+    let from = frame.work + 2u * N;
+    let w = frame.room_size.x;
+    return (data[from + a.y * w + a.x].xyz + data[from + a.y * w + b.x].xyz + data[from + b.y * w + a.x].xyz + data[from + b.y * w + b.x].xyz) / 4.0;
+}
+
+// Second_look's Stood: by how much each cell, with the five by five around it, is off what it was
+@compute @workgroup_size(64)
+fn stands(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
+    let corner = vec2<i32>(group.xy * 8u) - 2;
+    for (var i = j; i < 144u; i += 64u) {
+        around[i] = vec4<f32>(cell_now(corner + vec2<i32>(i32(i % 12u), i32(i / 12u))), 0.0);
+    }
+    workgroupBarrier();
+    let o = group.xy * 8u + vec2<u32>(j % 8u, j / 8u);
+    if any(o >= frame.cells) {
+        return;
+    }
+    var sum = vec3<f32>(0.0);
+    for (var k = 0u; k < 25u; k++) {
+        sum += around[(j / 8u + k / 5u) * 12u + j % 8u + k % 5u].xyz;
+    }
+    let i = o.y * frame.cells.x + o.x;
+    data[frame.work + N + i] = vec4<f32>(sum / 25.0 - kept[STANDS + 1u + i].xyz, 0.0);
+}
+
+// How many cells are this far off, in quarters of a level from -32 to 32, for each of Y, U and V
+var<workgroup> counted: array<atomic<u32>, 768>;
+
+// By how much the light changed everywhere: the middle of every 13th cell
+@compute @workgroup_size(64)
+fn stand_light(@builtin(local_invocation_index) j: u32) {
+    for (var i = j; i < 768u; i += 64u) {
+        atomicStore(&counted[i], 0u);
+    }
+    workgroupBarrier();
+    let all = frame.cells.x * frame.cells.y;
+    for (var i = j * 13u; i < all; i += 832u) {
+        let off = vec3<u32>(clamp(data[frame.work + N + i].xyz * 1020.0 + 128.0, vec3<f32>(0.0), vec3<f32>(255.0)));
+        atomicAdd(&counted[off.x], 1u);
+        atomicAdd(&counted[256u + off.y], 1u);
+        atomicAdd(&counted[512u + off.z], 1u);
+    }
+    workgroupBarrier();
+    if j < 3u {
+        let half = (all + 12u) / 13u / 2u;
+        var sum = 0u;
+        var at = 0u;
+        for (; at < 255u; at++) {
+            sum += atomicLoad(&counted[j * 256u + at]);
+            if sum > half {
+                break;
+            }
+        }
+        part[j] = vec4<f32>((f32(at) + 0.5 - 128.0) / 1020.0);
+    }
+    workgroupBarrier();
+    if j == 0u {
+        kept[STANDS] = vec4<f32>(part[0].x, part[1].x, part[2].x, kept[STANDS].w);
+    }
+}
+
+fn cell_tile(group: vec2<u32>) -> u32 {
+    return frame.work + 6u * N + group.y * ((frame.cells.x + 7u) / 8u) + group.x;
+}
+
+// Which cells moved, with those within two of them, and how many of every 8 x 8 did just now and since the second look
+@compute @workgroup_size(64)
+fn stirs(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) j: u32) {
+    let corner = vec2<i32>(group.xy * 8u) - 2;
+    let light = kept[STANDS].xyz;
+    for (var i = j; i < 144u; i += 64u) {
+        let p = corner + vec2<i32>(i32(i % 12u), i32(i / 12u));
+        var moved = 0.0;
+        if all(p >= vec2<i32>(0)) && all(p < vec2<i32>(frame.cells)) && frame.follows != 0u {
+            moved = select(0.0, 1.0, apart(data[frame.work + N + u32(p.y) * frame.cells.x + u32(p.x)].xyz, light) > 7.0 / 255.0);
+        }
+        around[i].x = moved;
+    }
+    workgroupBarrier();
+    var word = vec4<f32>(0.0);
+    let o = group.xy * 8u + vec2<u32>(j % 8u, j / 8u);
+    if all(o < frame.cells) {
+        var moved = 0.0;
+        for (var k = 0u; k < 25u; k++) {
+            moved = max(moved, around[(j / 8u + k / 5u) * 12u + j % 8u + k % 5u].x);
+        }
+        let i = o.y * frame.cells.x + o.x;
+        let was = kept[STANDS + 1u + i];
+        var at = select(was.w, frame.now, moved > 0.0);
+        if frame.follows == 0u {
+            at = -1.0 / 30.0;
+        }
+        kept[STANDS + 1u + i] = vec4<f32>(was.xyz + data[frame.work + N + i].xyz * select(frame.settles, 1.0, moved > 0.0 || frame.follows == 0u), at);
+        word = vec4<f32>(select(0.0, 1.0, at > frame.now - 0.05), select(0.0, 1.0, at > frame.looked_at), 0.0, 0.0);
+    }
+    part[j] = word;
+    word = gathered(j);
+    if j == 0u {
+        data[cell_tile(group.xy)] = word;
+    }
+}
+
+// Whether nobody is there: once a second look says so, until something moves
+@compute @workgroup_size(64)
+fn nobody_there(@builtin(local_invocation_index) j: u32) {
+    var word = vec4<f32>(0.0);
+    for (var i = j; i < groups(frame.cells.x, frame.cells.y); i += 64u) {
+        word += data[cell_tile(vec2<u32>(i, 0u))];
+    }
+    part[j] = word;
+    word = gathered(j);
+    if j == 0u {
+        let still = word.xy < vec2<f32>(0.002 * f32(frame.cells.x * frame.cells.y));
+        var nobody = kept[STANDS].w > 0.0;
+        if frame.found != 0u {
+            nobody = frame.found == 1u && still.y;
+        }
+        kept[STANDS].w = select(0.0, 1.0, nobody && still.x && frame.follows != 0u);
+    }
+}
+
+// Whether the second look lets go of what is at a place of the picture, and it hasn't moved since
+fn let_go(at: vec2<f32>) -> bool {
+    let cell = min(vec2<u32>(at * vec2<f32>(frame.cells)), frame.cells - 1u);
+    let fine = min(vec2<u32>(at * vec2<f32>(frame.cells * 2u)), frame.cells * 2u - 1u);
+    let i = fine.y * frame.cells.x * 2u + fine.x;
+    let bits = u32(kept[STANDS + 1u + frame.cells.x * frame.cells.y + i / 64u][i / 16u % 4u]);
+    return ((bits >> (i % 16u)) & 1u) == 1u && kept[STANDS + 1u + cell.y * frame.cells.x + cell.x].w <= frame.looked_at;
+}
+
+// There this picture is the room
+@compute @workgroup_size(8, 8)
+fn let_go_room(@builtin(global_invocation_id) id: vec3<u32>) {
+    if all(id.xy < frame.room_size) && let_go((vec2<f32>(id.xy) + 0.5) / vec2<f32>(frame.room_size)) {
+        let i = id.y * frame.room_size.x + id.x;
+        kept[ROOM + i] = vec4<f32>(data[frame.work + 2u * N + i].xyz, 60.0);
+    }
+}
+
+// And nobody was in the last answer the next picture goes by
+@compute @workgroup_size(8, 8)
+fn let_go_mask(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = vec2<i32>(id.xy);
+    if !inside(o) {
+        return;
+    }
+    var gone = 0.0;
+    for (var k = 0u; k < 4u; k++) {
+        let at = (vec2<f32>(o) + 0.25 + 0.5 * vec2<f32>(vec2<u32>(k % 2u, k / 2u))) / vec2<f32>(frame.size);
+        gone += select(0.0, 0.25, let_go(frame.piece.xy + at * frame.piece.zw));
+    }
+    kept[frame.turn * N + here(o)].w *= 1.0 - gone;
 }
 
 // The mask with what is only half sure made one or the other: half sure is what lets a room shine through

@@ -13,6 +13,8 @@ pub type Aware = [f32; 4];
 const GIVEN: usize = 7;
 const TAPS: usize = 9 * GIVEN;
 static HALVES: &[u8] = include_bytes!("../assets/person_net.f16");
+/// MediaPipe's segmenter as Google made it: it only takes the colours.
+static PLAIN: &[u8] = include_bytes!("../assets/plain_net.f16");
 
 /// The shapes the model can look in: all have as many pixels, or a few less, and can be halved four times.
 pub const SHAPES: [(usize, usize); 5] = [(256, 144), (224, 160), (192, 192), (160, 224), (144, 256)];
@@ -184,19 +186,26 @@ fn from_half(h: u16) -> f32 {
 impl Net {
     pub fn shared() -> &'static Net {
         static NET: OnceLock<Net> = OnceLock::new();
-        NET.get_or_init(Net::build)
+        NET.get_or_init(|| Net::build(HALVES, GIVEN))
     }
 
-    fn build() -> Net {
+    /// The segmenter that knows nothing of the pictures before.
+    pub fn plain() -> &'static Net {
+        static NET: OnceLock<Net> = OnceLock::new();
+        NET.get_or_init(|| Net::build(PLAIN, 3))
+    }
+
+    /// The net of these weights, whose first layer takes the first `given` of the numbers a pixel.
+    fn build(halves: &'static [u8], given: usize) -> Net {
         use Act::{HardSwish, Relu};
-        let mut b = Builder { layers: Vec::new(), weights: Vec::new(), halves: HALVES.as_chunks::<2>().0.iter(), room: 0 };
+        let mut b = Builder { layers: Vec::new(), weights: Vec::new(), halves: halves.as_chunks::<2>().0.iter(), room: 0 };
         let picture = Plane { at: 0, w: WIDTH, h: HEIGHT, c: 3 };
         let half = b.add(Kind::First, picture, (WIDTH / 2, HEIGHT / 2, 16));
         // Out, down, across, in: four outs together for each weight
-        let given = b.take(16 * TAPS);
+        let own = b.take(16 * 9 * given);
         for o in (0..16).step_by(4) {
             for k in 0..TAPS {
-                b.weights.push(std::array::from_fn(|i| given[(o + i) * TAPS + k]));
+                b.weights.push(std::array::from_fn(|i| if k % GIVEN < given { own[((o + i) * 9 + k / GIVEN) * given + k % GIVEN] } else { 0.0 }));
             }
         }
         b.offsets(16);
@@ -253,7 +262,12 @@ pub struct Runner {
 
 impl Default for Runner {
     fn default() -> Runner {
-        let net = Net::shared();
+        Runner::of(Net::shared())
+    }
+}
+
+impl Runner {
+    pub fn of(net: &'static Net) -> Runner {
         let (mut weights, mut starts) = (Vec::new(), Vec::new());
         for layer in &net.layers {
             starts.push(weights.len());

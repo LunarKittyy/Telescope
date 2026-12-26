@@ -66,6 +66,19 @@ impl Room {
         take_in(&now, &mut self.pixels, light);
     }
 
+    /// Knows these places (1 in `free`, which is of its own size) from this one picture's planes.
+    pub fn take(&mut self, planes: &[Vec<u8>; 3], size: (usize, usize), free: &[u8], (fw, fh): (usize, usize)) {
+        if self.size != size || self.pixels.is_empty() {
+            return;
+        }
+        let (w, h) = size;
+        for (i, (o, now)) in self.pixels.iter_mut().zip(together(planes)).enumerate() {
+            if free[(2 * (i / w) + 1) * fh / (2 * h) * fw + (2 * (i % w) + 1) * fw / (2 * w)] > 0 {
+                *o = [now[0], now[1], now[2], MOST];
+            }
+        }
+    }
+
     /// For each pixel of a view with these colours how far it is from the room (0 to 2) and whether that is known there (0 or 1).
     pub fn against(&self, colours: &[Vec<u8>; 3], view: View) -> Option<Vec<[f32; 2]>> {
         let (w, h) = self.size;

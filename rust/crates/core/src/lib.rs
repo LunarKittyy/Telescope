@@ -65,6 +65,7 @@ pub mod priority;
 pub mod py;
 pub mod qr;
 pub mod redact;
+pub mod second_look;
 pub mod services;
 pub mod settings;
 #[cfg(windows)]

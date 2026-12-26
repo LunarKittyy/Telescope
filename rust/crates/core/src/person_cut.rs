@@ -6,6 +6,7 @@ use crate::avx2_too;
 use std::ops::Range;
 use crate::person_net::{grid, Aware, Runner, HEIGHT, SHAPES, WIDTH};
 use crate::person_room::{room_size, Room};
+use crate::second_look::{cells, Look, Said, SecondLook, Stood, STIRRED};
 
 /// A last frame older than this isn't the same moment any more.
 const FOLLOWS_NS: u64 = 250_000_000;
@@ -247,7 +248,7 @@ pub fn certainty(sure: &[u8], w: usize) -> f32 {
 }
 
 /// A picture with C values a pixel, turned by quarter turns anticlockwise.
-fn turned<const C: usize, T: Copy + Default>(picture: Vec<T>, (w, h): (usize, usize), way: u8) -> Vec<T> {
+pub(crate) fn turned<const C: usize, T: Copy + Default>(picture: Vec<T>, (w, h): (usize, usize), way: u8) -> Vec<T> {
     let from = picture.as_chunks::<C>().0;
     let mut out = vec![T::default(); picture.len()];
     let to = out.as_chunks_mut::<C>().0;
@@ -274,6 +275,10 @@ pub struct PersonFinder {
     view: Option<View>,
     /// What is behind them, as far as it was seen.
     room: Room,
+    /// The look that lets go of what was taken for a person, how long each place stood still, and whether nobody is there at all.
+    second: SecondLook,
+    stood: Stood,
+    nobody: bool,
     /// Y, U and V at the model's size and the mask, of this picture and the one before.
     now: ([Vec<u8>; 3], Plane),
     last: ([Vec<u8>; 3], Plane),
@@ -549,6 +554,7 @@ fn off_the_wall(own: f32, part: f32, wall: f32, person: f32, known: f32) -> f32 
 impl PersonFinder {
     /// Finds the person in this picture. False when it's one that can't be read. `effort` is FrameContext's: with it raised the model looks at fewer pictures, while the cutout still follows the edges of every one with less work.
     pub fn find(&mut self, frame: &Frame, cut: &PersonCut, effort: u8) -> bool {
+        self.let_go((frame.width, frame.height));
         let quarter = (frame.width as usize / 4, frame.height as usize / 4);
         let (gw, gh) = grid(frame.width as usize, frame.height as usize);
         // One read of a big picture is enough for the model and the blur both
@@ -577,11 +583,13 @@ impl PersonFinder {
             _ => {}
         }
         let follows = before.is_some_and(|(at, of, _)| of == size && frame.time_ns.checked_sub(at).is_some_and(|age| age < FOLLOWS_NS));
+        let seconds = self.stand(frame, follows);
         let changed = follows.then(|| self.changed());
         let moved = changed.as_ref().map(|c| self.moved(c));
         self.used += 1;
         if same_view && self.used < STILL_FRAMES && before.is_some_and(|(.., by)| by == *cut) && moved.as_ref().is_some_and(|m| m.iter().all(|m| *m < STILL)) {
             self.now.1.clone_from(&self.last.1);
+            self.look_again(seconds, view, effort);
             return true;
         }
         let calm = moved.as_ref().is_some_and(|m| (m.iter().filter(|m| **m >= MOVED).count() as f32) < CALM * m.len() as f32);
@@ -593,7 +601,55 @@ impl PersonFinder {
         self.person = decided(&self.now.1);
         self.fit(cut, effort > 0);
         self.sort_runs();
+        self.look_again(seconds, view, effort);
         true
+    }
+
+    /// Notes where this picture stands still, which ends that nobody is there when it doesn't. Gives the seconds since the first picture.
+    fn stand(&mut self, frame: &Frame, follows: bool) -> f32 {
+        let (seconds, size) = (self.second.time(frame.time_ns, follows), cells((frame.width, frame.height)));
+        let own = match &self.quarter {
+            Some((planes, (w, h))) if *w >= size.0 && *h >= size.1 => Some(planes.each_ref().map(|p| resize_area(p, *w, *h, 1, size.0, size.1))),
+            _ => small_yuv(frame, size.0, size.1),
+        };
+        if let Some(own) = own {
+            self.stood.see(&own, size, seconds, !follows);
+        }
+        if self.nobody && (!follows || self.stood.stirred()) {
+            (self.nobody, self.used) = (false, u32::MAX / 2);
+        }
+        seconds
+    }
+
+    /// Has the second model look at this picture when that's due.
+    fn look_again(&mut self, seconds: f32, view: View, effort: u8) {
+        let Some(turn) = self.second.turn(seconds, effort) else { return };
+        let (moved, cells) = self.stood.moved();
+        let look = Look { view, way: self.way_up.way(), colours: self.now.0.clone(), mine: self.now.1.clone(), moved: moved.to_vec(), cells };
+        self.second.look(turn, move || Some(look));
+    }
+
+    /// Takes what a second look found not to be a person out of the last answer and of what is unknown of the room, as far as it hasn't moved since.
+    fn let_go(&mut self, size: (u32, u32)) {
+        let Some(Said { at, nobody, gone }) = self.second.said() else { return };
+        if self.at.is_none_or(|(_, of, _)| of != size) {
+            return;
+        }
+        let nobody = nobody && self.stood.moved_after(at) < STIRRED && !self.stood.stirred();
+        if std::mem::replace(&mut self.nobody, nobody) != nobody || gone.is_some() {
+            self.used = u32::MAX / 2;
+        }
+        let (Some(mut gone), Some(view)) = (gone, self.view) else { return };
+        let (moved, (across, down)) = self.stood.moved();
+        let whole = View { grid: (2 * across, 2 * down), at: Area::WHOLE };
+        gone.iter_mut().enumerate().for_each(|(i, g)| *g &= u8::from(moved[i / whole.grid.0 / 2 * across + i % whole.grid.0 / 2] <= at));
+        let share = moved_to(&gone.iter().map(|g| f32::from(*g)).collect::<Plane>(), whole, view);
+        self.now.1.iter_mut().zip(&share).for_each(|(m, gone)| *m *= 1.0 - gone);
+        self.sure.iter_mut().zip(&share).for_each(|(m, gone)| *m = (f32::from(*m) * (1.0 - gone) + 0.5) as u8);
+        if let Some((planes, (w, h))) = &self.quarter {
+            let kept = room_size(size);
+            self.room.take(&planes.each_ref().map(|p| resize_area(p, *w, *h, 1, kept.0, kept.1)), kept, &gone, whole.grid);
+        }
     }
 
     /// Runs the model, the person stood up for it. A look at another way up that isn't better leaves the last answer, so the first picture gets none. It's told nothing, and once it is better what was learnt the wrong way up is forgotten.
@@ -612,6 +668,9 @@ impl PersonFinder {
                 self.closer = Closer::default();
                 self.room.forget();
                 return;
+            }
+            if self.nobody {
+                self.sure.fill(0);
             }
             let Some((view, quarter)) = self.view.zip(self.quarter.as_ref()) else { return };
             let whole = View::whole(size);
@@ -977,7 +1036,7 @@ fn seen_in((planes, (w, h)): &([Vec<u8>; 3], (usize, usize)), view: View) -> [Ve
 }
 
 /// A mask one view has as another one would have it, nobody where the first didn't look.
-fn moved_to(mask: &[f32], from: View, to: View) -> Plane {
+pub(crate) fn moved_to(mask: &[f32], from: View, to: View) -> Plane {
     if from == to {
         return mask.to_vec();
     }
@@ -1001,7 +1060,7 @@ fn moved_to(mask: &[f32], from: View, to: View) -> Plane {
 
 avx2_too! {
     /// R, G and B as BT.601 limited reads them.
-    fn colours(planes: &[Vec<u8>; 3]) -> Vec<u8> {
+    pub(crate) fn colours(planes: &[Vec<u8>; 3]) -> Vec<u8> {
         let [y, u, v] = planes;
         let mut out = vec![0; y.len() * 3];
         for (o, ((y, u), v)) in out.as_chunks_mut::<3>().0.iter_mut().zip(y.iter().zip(u).zip(v)) {
