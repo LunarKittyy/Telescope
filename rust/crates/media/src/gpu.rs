@@ -679,7 +679,7 @@ impl Gpu {
         self.resting.store(false, Ordering::SeqCst);
     }
 
-    /// Waits until the card has done everything it was sent, for tests.
+    /// Waits until the card has done everything it was sent. A test that sent something it never reads back ends with this: a software driver still compiling at exit crashes.
     #[cfg(test)]
     pub(crate) fn wait_until_idle(&self) {
         self.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
@@ -3111,6 +3111,7 @@ mod tests {
         let step = ShaderStep { keeps_geometry: false, wgsl: "fn effect(uv: vec2<f32>) -> vec4<f32> { return sample(uv); }".into(), uniforms: json!({}), textures: vec![("overlay".into(), disc(64, 48)), ("dirt".into(), disc(32, 32))] };
         let built = build(&gpu, &step).expect("the shader builds");
         assert_eq!(built.kept_textures(), 2, "one texture per picture, no copy of the upload");
+        gpu.wait_until_idle();
     }
 
     #[test]

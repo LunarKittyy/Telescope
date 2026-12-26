@@ -900,31 +900,20 @@ fn window_shown() {
     }
 }
 
-/// Ends the process once the window is gone. A debug build skips the thread-local destructors, since wgpu's debug-only lock trace is destroyed before Slint's graphics queue drops and the exit aborts.
+/// Ends the process once the window is gone. Not with a normal exit on Linux and macOS: that takes the graphics driver down while its own threads may still be at the last pictures, which crashes, or waits for one that never ends.
 fn leave(code: i32) {
     use std::io::Write;
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
     #[cfg(unix)]
-    if card_in_use() {
-        // SAFETY: _exit only ends the process. A normal exit would wait for a thread that never ends, or take the driver down under one that is using it
-        unsafe { libc::_exit(code) }
-    }
-    #[cfg(all(unix, debug_assertions))]
     // SAFETY: _exit only ends the process, and everything that needs saving has been by now
     unsafe {
         libc::_exit(code)
     }
-    #[cfg(not(all(unix, debug_assertions)))]
+    #[cfg(not(unix))]
     if code != 0 {
         std::process::exit(code);
     }
-}
-
-/// Whether a thread is still using the graphics card, or is held in its driver for good.
-#[cfg(unix)]
-fn card_in_use() -> bool {
-    telescope_media::driver_stopped() || telescope_core::busy::CARD.is_busy()
 }
 
 /// What a start finds out before anything draws.
@@ -959,12 +948,20 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_process_whose_card_is_still_in_use_ends_without_a_clean_up() {
-        assert!(!card_in_use());
-        let held = telescope_core::busy::CARD.hold();
-        assert!(card_in_use());
-        drop(held);
-        assert!(!card_in_use());
+    fn leaving_skips_the_clean_up_that_takes_the_graphics_driver_down() {
+        extern "C" fn clean_up() {
+            // SAFETY: _exit only ends the process
+            unsafe { libc::_exit(9) }
+        }
+        const LEAVES: &str = "TELESCOPE_TEST_LEAVES";
+        if std::env::var_os(LEAVES).is_some() {
+            // SAFETY: the callback is a plain function that never returns
+            unsafe { libc::atexit(clean_up) };
+            leave(3);
+        }
+        let name = "tests::leaving_skips_the_clean_up_that_takes_the_graphics_driver_down";
+        let ended = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", name]).env(LEAVES, "1").output().unwrap();
+        assert_eq!(ended.status.code(), Some(3));
     }
 
     #[test]

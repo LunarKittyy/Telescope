@@ -3669,9 +3669,7 @@ pub(crate) mod tests {
     /// WARP on a computer without a graphics driver took 0.9 s for a frame of a step that costs the processor a few ms.
     #[test]
     fn a_step_that_can_run_either_way_never_waits_for_a_card_drawn_in_software() {
-        if Gpu::shared().is_none_or(|gpu| !gpu.is_software()) {
-            return eprintln!("no card drawn in software; skipped");
-        }
+        let Some(gpu) = Gpu::shared().filter(|gpu| gpu.is_software()) else { return eprintln!("no card drawn in software; skipped") };
         let mut p = either(Place::Card).0;
         p.balance = Arc::new(Balance::free()).lane();
         let picture = p.process_picture(grey(16, 16, 100), &NoContext);
@@ -3679,6 +3677,7 @@ pub(crate) mod tests {
         assert_eq!(picture.land().data[0], 167);
         let mut held = either(Place::Card).0;
         assert!(held.process_picture(grey(16, 16, 100), &NoContext).picture().is_some(), "a setting still holds it there");
+        gpu.wait_until_idle();
     }
 
     /// A busy card is left, and a step the card finds the person for only comes back after a try with that in it.

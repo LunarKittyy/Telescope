@@ -65,14 +65,6 @@ use telescope_core::frame::Frame;
 use telescope_core::frame::PixelFormat;
 use telescope_core::media::*;
 
-/// Whether a graphics card's driver has a thread that is held for good, which a normal exit would wait for.
-pub fn driver_stopped() -> bool {
-    #[cfg(all(target_os = "linux", ffmpeg))]
-    return card_wait::driver_stopped();
-    #[cfg(not(all(target_os = "linux", ffmpeg)))]
-    false
-}
-
 /// H.264 made with this build's encoder for tests in other crates (None where it has none): a grey square moving over a picture
 /// that changes every 6 frames, as raw packets with no delimiters.
 #[doc(hidden)]

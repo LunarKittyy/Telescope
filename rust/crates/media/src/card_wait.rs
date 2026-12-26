@@ -86,7 +86,7 @@ pub(crate) fn forget() {
 #[cfg(target_os = "linux")]
 pub(crate) use vaapi::Picture;
 #[cfg(target_os = "linux")]
-pub(crate) use vaapi::{belongs_to, driver_stopped, keep_running};
+pub(crate) use vaapi::{belongs_to, keep_running};
 
 #[cfg(target_os = "linux")]
 mod vaapi {
@@ -160,10 +160,6 @@ mod vaapi {
         }
     }
 
-    pub(crate) fn driver_stopped() -> bool {
-        STOPPED.load(Ordering::SeqCst)
-    }
-
     /// Mesa's AMD driver ends the process when the card was reset, by a game hanging it for one. From now on only its thread stops.
     pub(crate) fn keep_running() {
         static ONCE: Once = Once::new();
@@ -209,7 +205,7 @@ mod vaapi {
             keep_running();
             std::thread::Builder::new().name(name).spawn(|| std::process::abort()).unwrap();
             let until = std::time::Instant::now() + Duration::from_secs(5);
-            while !driver_stopped() && std::time::Instant::now() < until {
+            while !STOPPED.load(Ordering::SeqCst) && std::time::Instant::now() < until {
                 std::thread::sleep(Duration::from_millis(5));
             }
             // SAFETY: only ends the process
