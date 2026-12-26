@@ -5340,6 +5340,12 @@ msgstr "Nhanh"
 msgid "Quit"
 msgstr "Thoát"
 
+msgid "Quit Telescope?"
+msgstr ""
+
+msgid "Quitting stops the stream to your apps."
+msgstr ""
+
 msgid "R"
 msgstr "R"
 
@@ -7446,6 +7452,9 @@ msgstr ""
 "Telescope không thể khởi động từ bên trong tệp zip.\n"
 "\n"
 "Hãy nhấn chuột phải vào tệp zip, chọn Giải nén tất cả và mở Telescope từ thư mục đã giải nén."
+
+msgid "Telescope can't start streaming while it's closed."
+msgstr ""
 
 msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
 msgstr ""

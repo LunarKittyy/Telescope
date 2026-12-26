@@ -548,6 +548,10 @@ export component TelescopeWindow inherits Window {
     in property <string> slots-text;
     callback slots-answered(bool);
     public function ask-slots() { slots-ask.open(); }
+    // Closing without a tray while something would be lost
+    in property <string> quit-text;
+    callback quit-answered(bool);
+    public function ask-quit() { quit-ask.open(); }
     callback banner-action(string, int);
     callback banner-dismissed(string);
     callback banner-closed(string);
@@ -924,6 +928,21 @@ const BODY_BOTTOM: &str = r#"        }
         over-w: cameras.frame-w;
         over-h: cameras.frame-h;
         answered(yes) => { root.slots-answered(yes); }
+    }
+    quit-ask := AskOver {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        title: @tr("Quit Telescope?");
+        text: root.quit-text;
+        yes: @tr("Quit");
+        over: cameras.up;
+        over-x: cameras.frame-x;
+        over-y: cameras.frame-y;
+        over-w: cameras.frame-w;
+        over-h: cameras.frame-h;
+        answered(yes) => { root.quit-answered(yes); }
     }
     edit-buttons := EditButtons {
         x: 0;

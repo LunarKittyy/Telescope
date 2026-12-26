@@ -5340,6 +5340,12 @@ msgstr "빠름"
 msgid "Quit"
 msgstr "종료"
 
+msgid "Quit Telescope?"
+msgstr ""
+
+msgid "Quitting stops the stream to your apps."
+msgstr ""
+
 msgid "R"
 msgstr "R"
 
@@ -7446,6 +7452,9 @@ msgstr ""
 "Telescope는 zip 파일 내에서 시작할 수 없어요.\n"
 "\n"
 "zip 파일을 마우스 오른쪽 버튼으로 클릭하고 모두 압축 풀기를 선택한 다음 압축을 푼 폴더에서 Telescope를 여세요."
+
+msgid "Telescope can't start streaming while it's closed."
+msgstr ""
 
 msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
 msgstr ""

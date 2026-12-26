@@ -5349,6 +5349,12 @@ msgstr "Çevik"
 msgid "Quit"
 msgstr "Çık"
 
+msgid "Quit Telescope?"
+msgstr ""
+
+msgid "Quitting stops the stream to your apps."
+msgstr ""
+
 msgid "R"
 msgstr "R"
 
@@ -7462,6 +7468,9 @@ msgstr ""
 "Telescope zip içinden başlatılamaz.\n"
 "\n"
 "Zip'e sağ tıkla, Tümünü Ayıkla'yı seç ve Telescope'u ayıklanan klasörden aç."
+
+msgid "Telescope can't start streaming while it's closed."
+msgstr ""
 
 msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
 msgstr ""

@@ -29,6 +29,11 @@ Open Telescope when I sign in
 Closing the window
 : While streaming, or with an automatic start picked, Telescope hides to the tray. Otherwise it quits. In the tray with nothing streaming it leaves the phone alone, unless **Start** is on **When the device is ready**.
 
+{% <upcoming version="5.5.0"> %}
+Closing the window without a tray
+: On macOS, and on GNOME without a tray extension, Telescope has no tray to hide in. It asks before quitting while it's streaming or an automatic start is picked.
+{% </upcoming> %}
+
 Wait screen
 : What apps see while the phone isn't streaming. Use the default or your own image or GIF. **Mirror** is for apps that flip the camera.
 

@@ -2269,6 +2269,15 @@ pub fn all() -> Vec<Scene> {
         setup.config["plugin_configs"]["setup"] = json!({"appearance": {"text": "large", "density": "comfortable", "contrast": true}});
         setup
     }));
+    // Closed while streaming on a desktop without a tray
+    scenes.push(Scene::new("quit-question", || Setup {
+        page: Page::WindowTop,
+        then: Some(Box::new(|w| {
+            w.state.borrow_mut().streams.streaming = true;
+            w.close_requested();
+        })),
+        ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_THREE_COL, 900.0)
+    }));
     // The Plugins tab with a plugin switched off, so its restart bar is up
     scenes.push(Scene::new("settings-plugins-restart", || Setup {
         page: Page::Settings("plugins".into()),

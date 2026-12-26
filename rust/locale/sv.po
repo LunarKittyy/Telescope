@@ -5348,6 +5348,12 @@ msgstr "Snabb"
 msgid "Quit"
 msgstr "Avsluta"
 
+msgid "Quit Telescope?"
+msgstr ""
+
+msgid "Quitting stops the stream to your apps."
+msgstr ""
+
 msgid "R"
 msgstr "R"
 
@@ -7461,6 +7467,9 @@ msgstr ""
 "Telescope kan inte starta inifrån zip-filen.\n"
 "\n"
 "Högerklicka på zip-filen, välj Extrahera alla och öppna Telescope från den extraherade mappen."
+
+msgid "Telescope can't start streaming while it's closed."
+msgstr ""
 
 msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
 msgstr ""

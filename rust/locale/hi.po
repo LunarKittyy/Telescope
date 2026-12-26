@@ -5349,6 +5349,12 @@ msgstr "तेज़"
 msgid "Quit"
 msgstr "बंद करें"
 
+msgid "Quit Telescope?"
+msgstr ""
+
+msgid "Quitting stops the stream to your apps."
+msgstr ""
+
 msgid "R"
 msgstr "R"
 
@@ -7462,6 +7468,9 @@ msgstr ""
 "Telescope ज़िप के अंदर से शुरू नहीं हो सकता.\n"
 "\n"
 "ज़िप पर राइट-क्लिक करें, Extract All चुनें और एक्सट्रैक्ट किए गए फ़ोल्डर से Telescope खोलें."
+
+msgid "Telescope can't start streaming while it's closed."
+msgstr ""
 
 msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
 msgstr ""
