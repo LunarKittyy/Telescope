@@ -36,6 +36,10 @@ const MOST_OF_IT: f32 = 0.9;
 const EMPTY: f32 = 2.0;
 /// The smallest thing, as a share of the picture.
 const THING: f32 = 0.008;
+/// Something let go of may be a person after all when this much of it moved on its own in the last look's time. What is this near somebody, in half cells, moved because of them.
+const ITS_OWN: f32 = 0.1;
+const LATELY: f32 = 1.0;
+const NEAR: usize = 14;
 /// How much of the person that did move the second model has to see to be believed.
 const BELIEVED: f32 = 0.7;
 /// And how little of the picture it may call a person to say that nobody is there.
@@ -204,6 +208,10 @@ pub struct Look {
     pub cells: (usize, usize),
 }
 
+/// What a look says of a place, if anything: it is no person, or what was let go of there may be one again.
+pub const GONE: u8 = 1;
+pub const AGAIN: u8 = 2;
+
 /// What came of a look.
 #[derive(Debug, PartialEq)]
 pub struct Said {
@@ -211,7 +219,7 @@ pub struct Said {
     pub at: f32,
     /// Nobody is in the picture at all.
     pub nobody: bool,
-    /// What to forget, 1 for each pixel of a picture twice as fine as the cells. None for nothing.
+    /// GONE, AGAIN or 0 for each pixel of a picture twice as fine as the cells. None for nothing.
     pub gone: Option<Vec<u8>>,
 }
 
@@ -234,10 +242,15 @@ pub struct Turn {
     claim: Option<Claim>,
 }
 
-/// For how many looks in a row each pixel was room.
+/// What is known of each pixel from look to look.
 #[derive(Default)]
 struct Judge {
+    /// For how many looks in a row it was room.
     rooms: Vec<u8>,
+    /// When it was let go of, in seconds after the first picture, or never.
+    let_go: Vec<Option<f32>>,
+    /// 1 where somebody was near at the last look.
+    near: Vec<u8>,
 }
 
 impl Judge {
@@ -261,18 +274,46 @@ impl Judge {
         let nobody = seen < NOBODY * (w * h) as f32 && stirring < STIRRED * (cw * ch) as f32;
         let calm: Vec<bool> = stood.iter().map(|s| *s >= LONG.min(since_first)).collect();
         let cell = |i: usize| i / w / 2 * cw + i % w / 2;
+        let again = self.again(turn, look, &mine, (w, h));
         let need = if turn.early { 1 } else { IN_A_ROW };
         let room: Vec<u8> = (0..w * h).map(|i| u8::from(self.rooms[i] >= need && mine[i] > PERSON && stood[cell(i)] >= STOOD.min(turn.at))).collect();
-        let whole_things = things(&room, (w, h), &calm);
+        let whole_things = things(&room, (w, h), &calm, MOST_OF_IT);
         // It is only believed while it sees most of what plainly is a person, because that moves
         let lively = |i: &usize| there[*i] && mine[*i] > PERSON && !calm[cell(*i)];
         let (moving, known) = (0..w * h).filter(lively).fold((0.0, 0.0), |(all, known), i| (all + 1.0, known + f32::from(u8::from(says[i] > PERSON))));
         let gone = whole_things.filter(|_| known >= BELIEVED * moving).map(|things| {
             let mut gone = spread(&things, w, 3);
             gone.iter_mut().zip(&says).for_each(|(g, says)| *g &= u8::from(*says < UP_TO));
+            self.let_go.iter_mut().zip(&gone).filter(|(_, g)| **g > 0).for_each(|(at, _)| *at = Some(turn.at));
             gone
         });
+        let gone = match (gone, again) {
+            (Some(gone), Some(again)) => Some(gone.iter().zip(again).map(|(g, a)| if *g > 0 { GONE } else { a }).collect()),
+            (gone, again) => gone.or(again),
+        };
         Said { at: turn.at, nobody, gone }
+    }
+
+    /// AGAIN for whole things that were let go of and moved since without anybody near. Furniture stands still and a raised hand the second model missed does not.
+    fn again(&mut self, turn: Turn, look: &Look, mine: &[f32], (w, h): (usize, usize)) -> Option<Vec<u8>> {
+        let (cw, ch) = look.cells;
+        self.let_go.resize(w * h, None);
+        self.near.resize(w * h, 0);
+        let now = spread(&mine.iter().map(|m| u8::from(*m > PERSON)).collect::<Vec<_>>(), w, NEAR);
+        let was = std::mem::replace(&mut self.near, now);
+        let near: Vec<u8> = self.near.iter().zip(&was).map(|(now, was)| now | was).collect();
+        let mut own = vec![false; cw * ch];
+        for (i, at) in self.let_go.iter().enumerate() {
+            let cell = i / w / 2 * cw + i % w / 2;
+            own[cell] |= near[i] == 0 && at.is_some_and(|at| look.moved[cell] > at.max(turn.at - LATELY));
+        }
+        let let_go: Vec<u8> = self.let_go.iter().map(|at| u8::from(at.is_some())).collect();
+        let mut again = spread(&things(&let_go, (w, h), &own, ITS_OWN)?, w, 3);
+        for (i, a) in again.iter_mut().enumerate().filter(|(i, a)| **a > 0 && near[*i] == 0) {
+            (*a, self.let_go[i], self.rooms[i]) = (AGAIN, None, 0);
+        }
+        again.iter_mut().zip(&near).for_each(|(a, near)| *a *= 1 - near);
+        Some(again)
     }
 }
 
@@ -286,8 +327,8 @@ fn within(view: View, (w, h): (usize, usize)) -> Vec<bool> {
     ys.iter().flat_map(|y| xs.iter().map(move |x| *x && *y)).collect()
 }
 
-/// Only whole things of `room`: large pieces of it, without what thin seams join them, that have stood still. None when there are none.
-fn things(room: &[u8], (w, h): (usize, usize), calm: &[bool]) -> Option<Vec<u8>> {
+/// Only whole things of `room`: large pieces of it, without what thin seams join them, with at least `most` of their cells among `these`. None when there are none.
+fn things(room: &[u8], (w, h): (usize, usize), these: &[bool], most: f32) -> Option<Vec<u8>> {
     let (cw, ch) = (w / 2, h / 2);
     let not: Vec<u8> = room.iter().map(|v| 1 - v).collect();
     let thick = spread(&not, w, 2);
@@ -311,8 +352,8 @@ fn things(room: &[u8], (w, h): (usize, usize), calm: &[bool]) -> Option<Vec<u8>>
                 }
             }
         }
-        let still = piece.iter().filter(|at| calm[**at]).count() as f32;
-        if piece.len() as f32 >= THING * (cw * ch) as f32 && still >= MOST_OF_IT * piece.len() as f32 {
+        let of_these = piece.iter().filter(|at| these[**at]).count() as f32;
+        if piece.len() as f32 >= THING * (cw * ch) as f32 && of_these >= most * piece.len() as f32 {
             any = true;
             for at in &piece {
                 let corner = at / cw * 2 * w + at % cw * 2;

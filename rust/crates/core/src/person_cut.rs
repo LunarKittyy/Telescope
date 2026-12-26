@@ -6,7 +6,7 @@ use crate::avx2_too;
 use std::ops::Range;
 use crate::person_net::{grid, Aware, Runner, HEIGHT, SHAPES, WIDTH};
 use crate::person_room::{room_size, Room};
-use crate::second_look::{cells, Look, Said, SecondLook, Stood, WaySaid, STIRRED};
+use crate::second_look::{cells, Look, Said, SecondLook, Stood, WaySaid, GONE, STIRRED};
 
 /// A last frame older than this isn't the same moment any more.
 const FOLLOWS_NS: u64 = 250_000_000;
@@ -695,7 +695,7 @@ impl PersonFinder {
         self.second.look(turn, move || Some(look));
     }
 
-    /// Takes what a second look found not to be a person out of the last answer and of what is unknown of the room, as far as it hasn't moved since.
+    /// Takes what a second look found not to be a person out of the last answer and of what is unknown of the room, as far as it hasn't moved since. Where someone may be again the room is forgotten.
     fn let_go(&mut self, size: (u32, u32)) {
         let Some(Said { at, nobody, gone }) = self.second.said() else { return };
         if self.at.is_none_or(|(_, of, _)| of != size) {
@@ -708,8 +708,8 @@ impl PersonFinder {
         let (Some(mut gone), Some(view)) = (gone, self.view) else { return };
         let (moved, (across, down)) = self.stood.moved();
         let whole = View { grid: (2 * across, 2 * down), at: Area::WHOLE };
-        gone.iter_mut().enumerate().for_each(|(i, g)| *g &= u8::from(moved[i / whole.grid.0 / 2 * across + i % whole.grid.0 / 2] <= at));
-        let share = moved_to(&gone.iter().map(|g| f32::from(*g)).collect::<Plane>(), whole, view);
+        gone.iter_mut().enumerate().filter(|(_, g)| **g == GONE).for_each(|(i, g)| *g *= u8::from(moved[i / whole.grid.0 / 2 * across + i % whole.grid.0 / 2] <= at));
+        let share = moved_to(&gone.iter().map(|g| f32::from(u8::from(*g == GONE))).collect::<Plane>(), whole, view);
         self.now.1.iter_mut().zip(&share).for_each(|(m, gone)| *m *= 1.0 - gone);
         self.sure.iter_mut().zip(&share).for_each(|(m, gone)| *m = (f32::from(*m) * (1.0 - gone) + 0.5) as u8);
         if let Some((planes, (w, h))) = &self.quarter {

@@ -3,6 +3,7 @@
 use crate::avx2_too;
 use crate::person_cut::{pixels_in, View};
 use crate::person_net::{HEIGHT, WIDTH};
+use crate::second_look::{AGAIN, GONE};
 
 /// A pixel is learnt this many pictures long as their mean, and from then on by this much of each new one.
 const LEARN: f32 = 0.08;
@@ -66,15 +67,17 @@ impl Room {
         take_in(&now, &mut self.pixels, light);
     }
 
-    /// Knows these places (1 in `free`, which is of its own size) from this one picture's planes.
-    pub fn take(&mut self, planes: &[Vec<u8>; 3], size: (usize, usize), free: &[u8], (fw, fh): (usize, usize)) {
+    /// Knows the places that are GONE in `says`, which is of its own size, from this one picture's planes, and nothing of those that are AGAIN.
+    pub fn take(&mut self, planes: &[Vec<u8>; 3], size: (usize, usize), says: &[u8], (fw, fh): (usize, usize)) {
         if self.size != size || self.pixels.is_empty() {
             return;
         }
         let (w, h) = size;
         for (i, (o, now)) in self.pixels.iter_mut().zip(together(planes)).enumerate() {
-            if free[(2 * (i / w) + 1) * fh / (2 * h) * fw + (2 * (i % w) + 1) * fw / (2 * w)] > 0 {
-                *o = [now[0], now[1], now[2], MOST];
+            match says[(2 * (i / w) + 1) * fh / (2 * h) * fw + (2 * (i % w) + 1) * fw / (2 * w)] {
+                GONE => *o = [now[0], now[1], now[2], MOST],
+                AGAIN => o[3] = 0.0,
+                _ => {}
             }
         }
     }

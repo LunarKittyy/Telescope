@@ -17,10 +17,10 @@ const WORD_AT: u64 = (2 * PIXELS * 16) as u64;
 const WORD: u64 = 32;
 /// What it keeps after the words: how the light changed, and the room at up to four pictures' size.
 const ROOM: u64 = (4 + 4 * PIXELS as u64) * 16;
-/// Where it keeps what the second look goes by: how the light changed with whether nobody is there, the cells, and a bit for each pixel to let go of.
+/// Where it keeps what the second look goes by: how the light changed with whether nobody is there, the cells, and what a second look said of each pixel.
 const STANDS: u64 = WORD_AT + 2 * WORD + ROOM;
-/// How many of those bits are in one of the shader's numbers.
-const BITS: usize = 16;
+/// How many of those pixels are in one of the shader's numbers.
+const PLACES: usize = 8;
 /// The size of person.wgsl's Frame.
 const SETTINGS: u64 = 160;
 /// Pictures' worth of room the shader works in after the layers' own.
@@ -336,14 +336,14 @@ fn bytes(values: &[u32]) -> Vec<u8> {
     values.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
-/// How many bytes the bits of what to let go of take for so many cells, each four pixels.
+/// How many bytes what a second look says takes for so many cells, each four pixels.
 fn let_go_bytes(cells: (usize, usize)) -> usize {
-    (cells.0 * cells.1 * 4).div_ceil(BITS).next_multiple_of(4) * 4
+    (cells.0 * cells.1 * 4).div_ceil(PLACES).next_multiple_of(4) * 4
 }
 
-/// Ones and zeros as the shader reads them: BITS to a number, which a float holds exactly.
-fn bits(of: &[u8]) -> Vec<u8> {
-    of.chunks(BITS).flat_map(|some| (some.iter().enumerate().map(|(k, v)| u32::from(*v) << k).sum::<u32>() as f32).to_le_bytes()).collect()
+/// What a second look says of each place as the shader reads it: two bits each and PLACES of them to a number, which a float holds exactly.
+fn packed(of: &[u8]) -> Vec<u8> {
+    of.chunks(PLACES).flat_map(|some| (some.iter().enumerate().map(|(k, v)| u32::from(*v) << (2 * k)).sum::<u32>() as f32).to_le_bytes()).collect()
 }
 
 /// Whether the device was opened with what the shader needs.
@@ -544,7 +544,7 @@ impl PersonKit {
         let gone = said.and_then(|said| said.gone);
         if let Some(gone) = &gone {
             let at = STANDS + (16 + gone.len() * 4) as u64;
-            gpu.queue.write_buffer(&state.kept, at, &bits(gone));
+            gpu.queue.write_buffer(&state.kept, at, &packed(gone));
         }
         state.runs = (state.runs + 1) % (1 << 20);
         state.last = Some((time_ns, (w, h)));
@@ -822,20 +822,24 @@ mod tests {
         state.second.has_said(Said { at: 0.13, nobody: false, gone: left() });
         let after = next(&mut state, 5, false);
         assert!(after[0] < 1.0 && (after[1] - before[1]).abs() < 50.0 && after[2] > 0.99, "{after:?}");
+        // Where someone may be again nothing is known of the room
+        state.second.has_said(Said { at: 0.16, nobody: false, gone: left().map(|gone: Vec<u8>| gone.iter().map(|g| 2 * g).collect()) });
+        let again = next(&mut state, 6, false);
+        assert!(again[2] < 0.01, "{again:?}");
         // Nobody is there from the picture after until something moves
-        state.second.has_said(Said { at: 0.16, nobody: true, gone: None });
-        next(&mut state, 6, false);
-        assert_eq!(next(&mut state, 7, false)[..2], [0.0; 2]);
-        next(&mut state, 8, true);
-        assert!(next(&mut state, 9, true)[1] > 1000.0);
+        state.second.has_said(Said { at: 0.19, nobody: true, gone: None });
+        next(&mut state, 7, false);
+        assert_eq!(next(&mut state, 8, false)[..2], [0.0; 2]);
+        next(&mut state, 9, true);
+        assert!(next(&mut state, 10, true)[1] > 1000.0);
     }
 
     #[test]
-    fn what_to_let_go_of_goes_up_as_sixteen_ones_and_zeros_a_number() {
-        let gone: Vec<u8> = (0..4 * 240 * 135).map(|i| u8::from(i % 5 == 0 || i > 100_000)).collect();
-        let sent = bits(&gone);
+    fn what_a_second_look_says_goes_up_as_eight_places_a_number() {
+        let gone: Vec<u8> = (0..4 * 240 * 135).map(|i| if i > 100_000 { 2 } else { i as u8 % 3 }).collect();
+        let sent = packed(&gone);
         assert_eq!(sent.len(), let_go_bytes((240, 135)));
-        let read = |i: usize| f32::from_le_bytes(sent.as_chunks::<4>().0[i / BITS]) as u32 >> (i % BITS) & 1;
+        let read = |i: usize| f32::from_le_bytes(sent.as_chunks::<4>().0[i / PLACES]) as u32 >> (2 * (i % PLACES)) & 3;
         assert!(gone.iter().enumerate().all(|(i, g)| read(i) == u32::from(*g)));
     }
 

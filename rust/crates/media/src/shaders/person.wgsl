@@ -852,21 +852,26 @@ fn nobody_there(@builtin(local_invocation_index) j: u32) {
     }
 }
 
-// Whether the second look lets go of what is at a place of the picture, and it hasn't moved since
-fn let_go(at: vec2<f32>) -> bool {
+// What the second look says of a place of the picture: 1 lets go of what is there, unless it moved since, and 2 where someone may be again
+fn let_go(at: vec2<f32>) -> u32 {
     let cell = min(vec2<u32>(at * vec2<f32>(frame.cells)), frame.cells - 1u);
     let fine = min(vec2<u32>(at * vec2<f32>(frame.cells * 2u)), frame.cells * 2u - 1u);
     let i = fine.y * frame.cells.x * 2u + fine.x;
-    let bits = u32(kept[STANDS + 1u + frame.cells.x * frame.cells.y + i / 64u][i / 16u % 4u]);
-    return ((bits >> (i % 16u)) & 1u) == 1u && kept[STANDS + 1u + cell.y * frame.cells.x + cell.x].w <= frame.looked_at;
+    let bits = u32(kept[STANDS + 1u + frame.cells.x * frame.cells.y + i / 32u][i / 8u % 4u]);
+    let says = (bits >> (2u * (i % 8u))) & 3u;
+    return select(says, 0u, says == 1u && kept[STANDS + 1u + cell.y * frame.cells.x + cell.x].w > frame.looked_at);
 }
 
-// There this picture is the room
+// There this picture is the room, or nothing is known of it any more
 @compute @workgroup_size(8, 8)
 fn let_go_room(@builtin(global_invocation_id) id: vec3<u32>) {
-    if all(id.xy < frame.room_size) && let_go((vec2<f32>(id.xy) + 0.5) / vec2<f32>(frame.room_size)) {
+    if any(id.xy >= frame.room_size) {
+        return;
+    }
+    let says = let_go((vec2<f32>(id.xy) + 0.5) / vec2<f32>(frame.room_size));
+    if says > 0u {
         let i = id.y * frame.room_size.x + id.x;
-        kept[ROOM + i] = vec4<f32>(data[frame.work + 2u * N + i].xyz, 60.0);
+        kept[ROOM + i] = vec4<f32>(data[frame.work + 2u * N + i].xyz, select(0.0, 60.0, says == 1u));
     }
 }
 
@@ -880,7 +885,7 @@ fn let_go_mask(@builtin(global_invocation_id) id: vec3<u32>) {
     var gone = 0.0;
     for (var k = 0u; k < 4u; k++) {
         let at = (vec2<f32>(o) + 0.25 + 0.5 * vec2<f32>(vec2<u32>(k % 2u, k / 2u))) / vec2<f32>(frame.size);
-        gone += select(0.0, 0.25, let_go(frame.piece.xy + at * frame.piece.zw));
+        gone += select(0.0, 0.25, let_go(frame.piece.xy + at * frame.piece.zw) == 1u);
     }
     kept[frame.turn * N + here(o)].w *= 1.0 - gone;
 }

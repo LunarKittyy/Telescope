@@ -77,6 +77,23 @@ fn what_moves_or_is_small_or_is_seen_as_a_person_stays() {
 }
 
 #[test]
+fn what_was_let_go_of_may_be_a_person_again_once_it_moves_on_its_own() {
+    let says = |mut then: Look, sees: &[[f32; 4]]| {
+        let mut judge = Judge::default();
+        // The chair goes at the second look and at the third nobody is near it any more
+        for mine in [&[SOMEONE, CHAIR][..], &[SOMEONE, CHAIR], &[SOMEONE]] {
+            judge.judge(LATER, &look(mine, &[SOMEONE]), &boxed(&[SOMEONE]));
+        }
+        then.moved.iter_mut().filter(|at| **at > 0.0).for_each(|at| *at = 6.9);
+        judge.judge(Turn { at: 7.0, ..LATER }, &then, &boxed(sees)).gone.map_or(0, |gone| gone[190 * 480 + 384])
+    };
+    let raised = [CHAIR[0], CHAIR[1], CHAIR[2], CHAIR[3] / 4.0];
+    assert_eq!(says(look(&[SOMEONE], &[SOMEONE, raised]), &[SOMEONE]), AGAIN);
+    assert_eq!(says(look(&[SOMEONE], &[SOMEONE]), &[SOMEONE]), 0, "it still stands there");
+    assert_eq!(says(look(&[SOMEONE, raised], &[SOMEONE, raised]), &[SOMEONE, raised]), 0, "somebody is in front of it");
+}
+
+#[test]
 fn a_second_model_that_misses_the_one_who_moves_is_not_believed() {
     let look = look(&[SOMEONE, CHAIR], &[SOMEONE]);
     let half = [SOMEONE[0], SOMEONE[1], SOMEONE[2], SOMEONE[3] / 2.0];
