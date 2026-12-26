@@ -166,10 +166,14 @@ fn loaded() -> SetupResult {
     ok(tr("Loaded: {phone} + {obs}").field("phone", PHONE_DEV).field("obs", OBS_DEV))
 }
 
+fn not_installed() -> String {
+    tr("v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again.")
+}
+
 /// What to show when loading failed. enrol: the command that enrols the module's key is shown with it.
 fn load_error(why: String, enrol: bool) -> String {
     if why.to_lowercase().contains("not found") {
-        return tr("v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again.");
+        return not_installed();
     }
     if key_rejected(&why) {
         return tr(if enrol { KEY_REJECTED } else { KEY_REJECTED_NO_COMMAND });
@@ -368,6 +372,12 @@ impl Setup<'_> {
         rc == -1 || rc == 0 // no modinfo on PATH: can't tell, so don't claim it's missing
     }
 
+    /// Whether modinfo says for sure that there's no v4l2loopback to load.
+    fn module_missing(&self) -> bool {
+        let (rc, _, err) = self.sys.run(&["modinfo".into(), "-F".into(), "filename".into(), "v4l2loopback".into()], 10);
+        rc == 1 && err.contains("not found")
+    }
+
     pub fn devices_ready(&self) -> bool {
         self.sys.exists(PHONE_DEV)
     }
@@ -484,6 +494,10 @@ impl Setup<'_> {
                     .field("device", PHONE_DEV)));
             }
         } else {
+            // A password can't help with that, and the boot files would stay behind
+            if self.module_missing() {
+                return Err(failed(not_installed()));
+            }
             for dev in [PHONE_DEV, OBS_DEV] {
                 if self.sys.exists(dev) {
                     return Err(failed(tr("{device} already exists and is not a v4l2loopback device.").field("device", dev)));
@@ -851,6 +865,7 @@ mod tests {
         lsmod: Option<(i32, String)>,
         files: Vec<(String, Vec<u8>)>,
         ready: bool,
+        missing: bool,
     }
 
     impl Fake {
@@ -871,6 +886,9 @@ mod tests {
             if cmd[0] == "lsmod" {
                 let (rc, out) = self.lsmod.clone().unwrap_or((0, String::new()));
                 return (rc, out, String::new());
+            }
+            if cmd[..2] == ["modinfo", "-F"] {
+                return if self.missing { (1, String::new(), "modinfo: ERROR: Module v4l2loopback not found.".into()) } else { (0, String::new(), String::new()) };
             }
             self.calls.borrow_mut().push((cmd.to_vec(), timeout_s));
             let mut r = self.results.borrow_mut();
@@ -1028,6 +1046,15 @@ mod tests {
         assert_eq!(setup(&f).setup(false), failed("denied"));
         let f = Fake::with(&["pkexec"], &[(1, "", "modprobe: FATAL: Module v4l2loopback not found")]);
         assert!(setup(&f).setup(false).message.contains("isn't installed"));
+    }
+
+    #[test]
+    fn a_missing_module_is_told_without_asking_for_a_password() {
+        let f = Fake { missing: true, ..Fake::with(&["pkexec"], &[(0, "", "")]) };
+        for r in [setup(&f).setup(true), setup(&f).install(true)] {
+            assert!(!r.ok && r.message.starts_with("v4l2loopback isn't installed"), "{r:?}");
+        }
+        assert!(f.calls().is_empty(), "{:?}", f.calls());
     }
 
     #[test]
