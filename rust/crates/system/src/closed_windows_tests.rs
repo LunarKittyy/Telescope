@@ -40,7 +40,7 @@ impl ActivationHandler for Window {
     fn request_initial_tree(&mut self) -> Option<TreeUpdate> {
         let mut root = Node::new(Role::Window);
         root.set_label(self.0);
-        root.set_children(vec![NodeId(1), NodeId(2)]);
+        root.set_children(vec![NodeId(1), NodeId(2), NodeId(3)]);
         let mut button = Node::new(Role::Button);
         button.set_label("Stop");
         button.add_action(Action::Click);
@@ -49,7 +49,11 @@ impl ActivationHandler for Window {
         slider.set_label("Zoom");
         slider.set_value("30%");
         slider.set_expanded(true);
-        Some(TreeUpdate { nodes: vec![(NodeId(0), root), (NodeId(1), button), (NodeId(2), slider)], tree: Some(Tree::new(NodeId(0))), tree_id: TreeId::ROOT, focus: NodeId(0) })
+        // A list whose picked item is a number, as Slint hands it over
+        let mut list = Node::new(Role::ComboBox);
+        list.set_label("Frame rate");
+        list.set_numeric_value(30.0);
+        Some(TreeUpdate { nodes: vec![(NodeId(0), root), (NodeId(1), button), (NodeId(2), slider), (NodeId(3), list)], tree: Some(Tree::new(NodeId(0))), tree_id: TreeId::ROOT, focus: NodeId(0) })
     }
 }
 
@@ -123,7 +127,7 @@ fn a_value_in_words_and_open_or_shut_reach_a_screen_reader() {
     let _window = open("Telescope");
     wait_for("the app says hello", true, || app.lock().unwrap().is_some());
     let app = app.lock().unwrap().clone().unwrap();
-    wait_for("the window's paths", 4, || paths(&reader, &app));
+    wait_for("the window's paths", 5, || paths(&reader, &app));
     let inside = |path: &str| -> Vec<OwnedObjectPath> {
         let children: Vec<(String, OwnedObjectPath)> =
             reader.call_method(Some(app.as_str()), path, Some("org.a11y.atspi.Accessible"), "GetChildren", &()).unwrap().body().deserialize().unwrap();
@@ -141,6 +145,8 @@ fn a_value_in_words_and_open_or_shut_reach_a_screen_reader() {
     assert_eq!(said.get("valuetext").map(String::as_str), Some("30%"));
     let number: f64 = zbus::blocking::Proxy::new(&reader, app.as_str(), &controls[1], "org.a11y.atspi.Value").unwrap().get_property("CurrentValue").unwrap();
     assert_eq!(number, 30.0);
+    let interfaces: Vec<String> = reader.call_method(Some(app.as_str()), &controls[2], Some("org.a11y.atspi.Accessible"), "GetInterfaces", &()).unwrap().body().deserialize().unwrap();
+    assert!(!interfaces.iter().any(|i| i.ends_with(".Value")), "no range, so no number to read one for: {interfaces:?}");
 }
 
 #[test]
@@ -152,8 +158,8 @@ fn a_closed_window_leaves_nothing_for_screen_readers_behind() {
     let first = open("First");
     wait_for("the app says hello", true, || app.lock().unwrap().is_some());
     let app = app.lock().unwrap().clone().unwrap();
-    // The window's own path and its three nodes
-    wait_for("an open window's paths", 4, || paths(&reader, &app));
+    // The window's own path and its four nodes
+    wait_for("an open window's paths", 5, || paths(&reader, &app));
     drop(first);
     wait_for("paths after one window", 0, || paths(&reader, &app));
 
@@ -168,7 +174,7 @@ fn a_closed_window_leaves_nothing_for_screen_readers_behind() {
     }
     let last = open("Settings");
     wait_for("a window after a hundred others is announced", vec!["Settings".to_string()], || windows(&reader, &app));
-    wait_for("only the open window's paths are left", 4, || paths(&reader, &app));
+    wait_for("only the open window's paths are left", 5, || paths(&reader, &app));
     drop(last);
     wait_for("paths after all windows", 0, || paths(&reader, &app));
 }

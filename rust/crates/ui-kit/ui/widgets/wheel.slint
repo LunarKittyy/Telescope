@@ -73,6 +73,8 @@ export component ColourWheel inherits Rectangle {
     accessible-role: slider;
     accessible-label: label;
     accessible-value: spoken;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
     accessible-enabled: enabled;
     accessible-description: Spoken.more(label, tip, tip-detail, tip-hint);
     accessible-action-increment => { if (enabled) { glide-x.sync(); glide-y.sync(); quick = true; root.key("right", false); } }

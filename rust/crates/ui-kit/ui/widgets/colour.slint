@@ -59,6 +59,8 @@ component SatPad inherits Rectangle {
     accessible-role: slider;
     accessible-label: label;
     accessible-value: Math.round(shown-s * 100) + "%, " + Math.round(shown-v * 100) + "%";
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
     forward-focus: focus;
     // The colour at full brightness, white to it across, then black over it going down
     // Both layers are square inside one rounded clip, so no corner of the lighter one shows past the darker one
@@ -137,6 +139,8 @@ component HueStrip inherits Rectangle {
     accessible-role: slider;
     accessible-label: label;
     accessible-value: Math.round(shown * 360) + "°";
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 360;
     forward-focus: focus;
     focus := FocusScope {
         key-pressed(e) => {
@@ -313,8 +317,7 @@ export component ColourField inherits Rectangle {
     border-width: !enabled ? Theme.outline-w : Theme.ctl-outline-w(touch.has-hover || open, touch.pressed);
     border-color: !enabled ? Theme.dis-outline : Theme.ctl-outline(touch.has-hover || open, touch.pressed);
     accessible-role: button;
-    accessible-label: label;
-    accessible-value: hex;
+    accessible-label: label + ", " + hex; // Linux reads no value on a button
     accessible-expandable: true;
     accessible-expanded: open;
     accessible-enabled: enabled;
