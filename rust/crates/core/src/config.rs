@@ -284,9 +284,22 @@ impl ConfigFile {
         self.in_time(|path| ask_drive(&fs::canonicalize(path).unwrap_or_else(|_| path.into())), ANSWERS_WITHIN).map(drop)
     }
 
+    /// False while the settings' drive doesn't answer, for what else the app looks up beside them. Before the start has read them it isn't asked.
+    pub fn drive_answers(&self) -> bool {
+        !with_set_aside(&self.path, |s| s.seen.is_some()) || self.answers().is_ok()
+    }
+
     /// What reading the file gave, or an error when the drive doesn't answer.
     fn read_in_time(&self) -> io::Result<io::Result<Vec<u8>>> {
         self.in_time(|path| read_if_there(path, &|root| root.exists()), ANSWERS_WITHIN)
+    }
+
+    /// Makes the drive look as if it stopped answering until the sender is dropped, for tests.
+    #[doc(hidden)]
+    pub fn stop_answering(&self) -> mpsc::Sender<()> {
+        let (back, waits) = mpsc::channel::<()>();
+        let _ = self.in_time(move |_| { let _ = waits.recv(); }, Duration::ZERO);
+        back
     }
 
     /// Does `ask` on its own thread and gives up on it after `within`. Until that thread is through, every later call fails at once.

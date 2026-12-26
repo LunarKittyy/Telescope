@@ -833,3 +833,21 @@ fn an_update_that_cant_load_leaves_the_working_plugin_and_its_switch() {
         assert_eq!(listing(&p.folder), ["black_and_white"]);
     }
 }
+
+#[test]
+fn while_the_settings_drive_doesnt_answer_the_plugins_are_those_found_last() {
+    let p = plugins();
+    plugin(&p.folder, "first", SIMPLE, json!({}));
+    p.switches.file.load_at_start();
+    let found = |p: &PluginFolder| p.find_installed().into_iter().map(|i| i.name).collect::<Vec<_>>();
+    assert_eq!(found(&p), ["first"]);
+    plugin(&p.folder, "second", SIMPLE, json!({}));
+    let back = p.switches.file.stop_answering();
+    assert_eq!(found(&p), ["first"], "the folder was looked through though the drive doesn't answer");
+    drop(back);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while found(&p) != ["first", "second"] {
+        assert!(std::time::Instant::now() < until, "it never noticed the drive is back");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}

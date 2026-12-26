@@ -597,8 +597,7 @@ fn while_the_drive_doesnt_answer_a_look_at_the_settings_gets_the_last_ones() {
     let (_, f) = file_with(br#"{"version": 3, "plugin_configs": {"a": {"k": 1}}}"#);
     let k = |cfg: Value| cfg["plugin_configs"]["a"]["k"].clone();
     f.load_at_start();
-    let (back, waits) = mpsc::channel::<()>();
-    f.in_time(move |_| { let _ = waits.recv(); }, Duration::ZERO).unwrap_err();
+    let back = f.stop_answering();
     // Another program's change, which only a read of the file itself would find
     fs::write(f.path(), br#"{"version": 3, "plugin_configs": {"a": {"k": 2}}}"#).unwrap();
     assert_eq!(k(f.load()), json!(1), "the file was read though the drive doesn't answer");
