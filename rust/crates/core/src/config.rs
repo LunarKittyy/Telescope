@@ -185,6 +185,13 @@ impl ConfigFile {
 
     /// load_config(): the settings, or a fresh start when the file is missing, unreadable or unusable (set aside first).
     pub fn load(&self) -> Value {
+        // The window reads the file often, so while the drive doesn't answer it gets what this app last read or wrote
+        let held = with_set_aside(&self.path, |s| s.seen.is_some());
+        if held && self.answers().is_err() {
+            let bytes = with_set_aside(&self.path, |s| s.seen.as_ref().and_then(|seen| seen.bytes.clone()));
+            let last = move |_: &Path| bytes.clone().ok_or_else(|| io::ErrorKind::NotFound.into());
+            return self.read_with(Mode::Lenient, &last, &std::thread::sleep).unwrap_or_else(|_| empty());
+        }
         self.read(Mode::Lenient).unwrap_or_else(|_| empty())
     }
 

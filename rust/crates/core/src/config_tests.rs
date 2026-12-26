@@ -590,3 +590,21 @@ fn asking_whether_the_drive_answers_leaves_the_file_alone() {
     missing.answers().unwrap();
     assert!(!missing.path().exists());
 }
+
+#[test]
+fn while_the_drive_doesnt_answer_a_look_at_the_settings_gets_the_last_ones() {
+    let (_, f) = file_with(br#"{"version": 3, "plugin_configs": {"a": {"k": 1}}}"#);
+    let k = |cfg: Value| cfg["plugin_configs"]["a"]["k"].clone();
+    f.load_at_start();
+    let (back, waits) = mpsc::channel::<()>();
+    f.answers_to(move |_| { let _ = waits.recv(); }, Duration::ZERO).unwrap_err();
+    // Another program's change, which only a read of the file itself would find
+    fs::write(f.path(), br#"{"version": 3, "plugin_configs": {"a": {"k": 2}}}"#).unwrap();
+    assert_eq!(k(f.load()), json!(1), "the file was read though the drive doesn't answer");
+    drop(back);
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    while k(f.load()) != json!(2) {
+        assert!(std::time::Instant::now() < until, "it never noticed the drive is back");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
