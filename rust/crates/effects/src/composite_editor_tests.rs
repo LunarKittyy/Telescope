@@ -285,6 +285,16 @@ fn a_camera_renamed_after_it_was_put_in_shows_its_new_name() {
 }
 
 #[test]
+fn an_empty_tile_cuts_a_long_name_with_an_ellipsis() {
+    let long = "Phone on the kitchen shelf next to the window and lamp";
+    let mut r = open();
+    r.picture(vec![Tile::boxed("gone", long, 0.0, 0.0, 1.0, 1.0)]);
+    let tile = &r.props()["tiles"][0];
+    assert_eq!((&tile["name"], &tile["cut"]), (&json!(long), &json!(true)));
+    assert_eq!(tile["gone"], json!("Phone on the kitchen shelf next to the… isn't streaming"));
+}
+
+#[test]
 fn dragging_a_corner_keeps_the_shape() {
     let mut r = open();
     r.picture(vec![Tile::boxed("b", "", 0.1, 0.1, 0.4, 0.2)]);
