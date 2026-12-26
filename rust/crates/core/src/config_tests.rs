@@ -568,7 +568,7 @@ fn a_drive_that_doesnt_answer_puts_a_save_off_and_is_asked_once() {
     f.answers().expect("a drive that is there");
     let (back, waits) = mpsc::channel::<()>();
     let started = std::time::Instant::now();
-    let gone = f.answers_to(move |_| drop(waits.recv()), Duration::from_millis(50));
+    let gone = f.answers_to(move |_| { let _ = waits.recv(); }, Duration::from_millis(50));
     assert_eq!(gone.unwrap_err().kind(), io::ErrorKind::TimedOut);
     assert_eq!(f.load_strict().unwrap_err().kind(), io::ErrorKind::TimedOut, "the first one still waits");
     f.answers_to(|_| panic!("asked again"), Duration::ZERO).unwrap_err();
