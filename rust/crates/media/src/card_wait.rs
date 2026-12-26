@@ -2,7 +2,6 @@
 //! can't be counted on after that: no decoder opened before is fed or closed again, and none is opened until the reset is surely over. Then
 //! the card has another go, until it has been stuck too often.
 
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -25,7 +24,8 @@ struct Card {
     stuck_in: Vec<u64>,
     rests_until: Option<Instant>,
     /// Which decoder a VA-API device belongs to, by its address. One that is left alone is never freed, so its address stays its own.
-    devices: HashMap<usize, u64>,
+    #[cfg(target_os = "linux")]
+    devices: std::collections::HashMap<usize, u64>,
 }
 
 static CARD: LazyLock<Mutex<Card>> = LazyLock::new(Mutex::default);
