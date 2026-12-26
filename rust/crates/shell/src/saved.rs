@@ -366,6 +366,9 @@ export component Probe inherits Window {
         let saved = saved.create().unwrap();
         let compiled = crate::compile::compile("probe.slint", CARD, Vec::new(), "Probe").unwrap().create().unwrap();
         for ui in [&saved, &compiled] {
+            let root = i_slint_core::item_tree::ItemRc::new_root(i_slint_core::window::WindowInner::from_pub(ui.window()).component());
+            let silent = root.visit_descendants(|item| if item.element_count().is_none() { std::ops::ControlFlow::Break(item.index()) } else { std::ops::ControlFlow::Continue(()) });
+            assert_eq!(silent, None, "Slint's testing backend prints a line for each such item, a test with a window up to 180 MB of them");
             let heard = std::rc::Rc::new(RefCell::new(Vec::new()));
             let into = heard.clone();
             ui.set_callback("picked", move |args| { into.borrow_mut().extend(args.to_vec()); Value::Void }).unwrap();

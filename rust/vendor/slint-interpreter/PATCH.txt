@@ -1,4 +1,4 @@
-slint-interpreter 1.18.1 from crates.io with fifteen changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
+slint-interpreter 1.18.1 from crates.io with sixteen changes (the second and fourth need vendor/i-slint-core), the first two in ItemTree::item_geometry (search for "Telescope patch"): ItemTree::item_geometry no longer clones
 the item's geometry expression and no longer builds a Struct from it.
 
 Why: Slint asks every item for its geometry on every walk of the item tree (rendering, hit testing, dirty tracking). The interpreter answered by cloning the
@@ -179,3 +179,9 @@ Why: a callback's answer or a list row with a field missing gave Void, and whate
 next frame, when the element's `if` is already false, so an answer nobody was meant to read ended the app. An unset callback and a missing row already gave their type's default.
 
 Drop it when Slint does this itself. app/tests/start_opening.rs fails when it's lost.
+
+Sixteenth change, in item_tree_vtable.rs (item_element_infos) and saved.rs (has_debug_info): an item the compiler made up, such as the one around a `visible` binding, gives an empty element info instead of none.
+
+Why: none means that the whole window was compiled without them, and Slint's testing backend prints a line about that for each such item it goes past. The app and shell tests printed 919 MB of those lines.
+
+Drop it with Slint 1.19, which does the same. crates/shell/src/saved.rs tests it.
