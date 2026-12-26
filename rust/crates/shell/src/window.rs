@@ -2422,14 +2422,7 @@ impl Window {
             Effect::OpenPicture => self.open_picture_editor(),
             Effect::UseInPicture { source_id, on } => self.use_in_picture(source_id.as_deref(), on),
             Effect::Stopped(plugin) => self.plugin_stopped(&plugin),
-            Effect::RefreshActions(plugin) => {
-                let mut state = self.state.borrow_mut();
-                if let Some(i) = state.index(&plugin) {
-                    if let Some(actions) = state.call(i, |p, _| p.actions()) {
-                        state.slots[i].actions = actions;
-                    }
-                }
-            }
+            Effect::RefreshActions(plugin) => self.state.borrow_mut().list_actions_again(&plugin),
             Effect::SaveSoon => self.schedule_save(),
             Effect::Notify { title, body, urgent } => {
                 if let Some(n) = self.services.as_ref().and_then(|s| s.notifier.clone()) {

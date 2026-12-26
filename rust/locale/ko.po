@@ -429,6 +429,10 @@ msgstr ""
 msgid "Another app already uses this key"
 msgstr "다른 앱에서 이미 이 키를 사용하고 있어요"
 
+#, python-brace-format
+msgid "Another app is already sending its picture to {device}. Close that app or stop its camera."
+msgstr ""
+
 msgid "Another app is using it"
 msgstr "다른 앱이 사용 중"
 
@@ -9875,6 +9879,10 @@ msgstr ""
 msgid "You can undo it until you close this window."
 msgstr ""
 
+#, python-brace-format
+msgid "You don't have permission to use {device}. Run {command} in a terminal, then restart the computer."
+msgstr ""
+
 msgid "You find its cameras and layouts again when you pick it the next time."
 msgstr ""
 
@@ -9931,6 +9939,10 @@ msgid "Your phone is on the cable. Telescope can use USB directly for less delay
 msgstr "휴대폰이 케이블로 연결되어 있어요. Telescope는 USB를 직접 사용해 지연을 줄일 수 있어요."
 
 msgid "Your phone needs the same version"
+msgstr ""
+
+#, python-brace-format
+msgid "Your phones and settings are back as soon as Telescope can read {folder}. What you change until then isn't kept."
 msgstr ""
 
 msgid "Your picture"

@@ -1405,10 +1405,10 @@ impl Plugin for CompositePlugin {
         let group = tr("One picture");
         let options: Vec<(String, String)> = self.names().into_iter().map(|n| (n.clone(), n)).collect();
         let options: Vec<(&str, String)> = options.iter().map(|(v, s)| (v.as_str(), s.clone())).collect();
-        vec![
-            actions::toggle_action("composite.on", &tr("One picture"), &group, "", &[]),
-            actions::choice_action("composite.layout", &tr("Picture layout"), &group, "", &options),
-        ]
+        let mut layout = actions::choice_action("composite.layout", &tr("Picture layout"), &group, "", &options);
+        // A shortcut names its layout before the saved ones are loaded, and one that's deleted
+        layout.params.iter_mut().filter(|p| p["name"] == "option").for_each(|p| p["dynamic"] = json!(true));
+        vec![actions::toggle_action("composite.on", &tr("One picture"), &group, "", &[]), layout]
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {

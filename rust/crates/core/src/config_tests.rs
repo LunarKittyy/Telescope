@@ -367,6 +367,46 @@ fn a_start_while_the_drive_with_the_config_is_away_doesnt_save_over_it_later() {
     assert_eq!(f.reread_after_unread_start().unwrap().unwrap()["selected_device"], json!("Phone1"));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_link_to_a_drive_that_is_away_isnt_a_first_start() {
+    let real = json::dumps(&json!({"version": CONFIG_VERSION, "selected_device": "Phone1"}), Style::CONFIG);
+    for links_the_file in [false, true] {
+        let dir = scratch_dir("config");
+        let (home, drive) = (dir.join("home"), dir.join("drive"));
+        fs::create_dir(&home).unwrap();
+        let f = file_in(&if links_the_file { home.clone() } else { home.join("telescope") });
+        let link = if links_the_file { f.path().to_path_buf() } else { home.join("telescope") };
+        std::os::unix::fs::symlink(if links_the_file { drive.join(CONFIG_FILENAME) } else { drive.clone() }, &link).unwrap();
+        assert_eq!(f.load_at_start(), empty());
+        assert!(f.is_unread() && f.load_strict().is_err());
+        fs::create_dir(&drive).unwrap();
+        fs::write(drive.join(CONFIG_FILENAME), &real).unwrap();
+        assert_eq!(f.reread_after_unread_start().unwrap().unwrap()["selected_device"], json!("Phone1"));
+        assert!(!f.is_unread() && f.save(&mut f.load()));
+        assert!(link.is_symlink(), "saving writes through the link");
+        assert_eq!(file_in(&drive).load()["selected_device"], json!("Phone1"));
+    }
+}
+
+#[test]
+fn a_drive_mounted_over_the_folder_after_the_start_isnt_saved_over() {
+    let f = file_in(&scratch_dir("config"));
+    let other_device = || with_set_aside(f.path(), |s| s.seen.as_mut().unwrap().device = Some(u64::MAX));
+    f.load_at_start();
+    assert!(f.save(&mut empty()), "a first start saves");
+    other_device();
+    assert!(cfg!(windows) || f.reread_after_unread_start().is_none(), "the same settings under a new device number are this app's own");
+    fs::write(f.path(), json::dumps(&json!({"version": CONFIG_VERSION, "selected_device": "Phone1"}), Style::CONFIG)).unwrap();
+    assert!(f.load_strict().is_ok(), "another program's change on the same drive is merged as before");
+    other_device();
+    if cfg!(unix) {
+        assert!(f.load_strict().is_err());
+        assert_eq!(f.reread_after_unread_start().unwrap().unwrap()["selected_device"], json!("Phone1"));
+    }
+    assert!(f.load_strict().is_ok(), "read in, so saving goes on");
+}
+
 #[test]
 fn a_first_start_is_one_where_the_drive_is_there() {
     let f = file_in(&scratch_dir("config"));
