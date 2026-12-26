@@ -956,7 +956,14 @@ mod appimage_tests {
         let small = SmallFiles::new(4096);
         let result = install_appimage(&new, &current, false, 131, &mut rename, &|_| true);
         drop(small);
-        assert!(result.is_err());
+        assert!(result.unwrap_err().0.contains("Couldn't replace Telescope's files:"));
+        // The new file doesn't fit beside the old one either
+        std::fs::write(&new, &old).unwrap();
+        let small = SmallFiles::new(4096);
+        let refused = install_appimage(&new, &current, false, 131, &mut rename, &|_| true);
+        drop(small);
+        assert!(refused.unwrap_err().0.contains("Couldn't replace Telescope's files:"), "a full disk needs its reason");
+        assert!(!dir.join(STAGING_DIR).exists());
         assert!(std::fs::read(&current).unwrap() == old, "the rollback copied a partial backup over the intact file");
         assert!(!dir.join(PREVIOUS_DIR).join("Telescope.AppImage").exists(), "a .previous that exists must be whole");
         assert!(read_journal(&dir).is_none());

@@ -290,8 +290,8 @@ impl Updates<'_> {
         if cancelled() {
             return Err(first);
         }
-        let latest = self.fetch_manifest(&manifest.channel)?;
-        let Some(latest) = latest.filter(|l| l.channel == manifest.channel && l.build > manifest.build && !self.was_rolled_back(Some(l))) else {
+        // Without an answer here the download's own error says more than this check's
+        let Some(latest) = self.fetch_manifest(&manifest.channel).ok().flatten().filter(|l| l.channel == manifest.channel && l.build > manifest.build && !self.was_rolled_back(Some(l))) else {
             return Err(first);
         };
         let Some(replacement) = latest.assets.get(&asset.name).cloned() else {
@@ -490,20 +490,24 @@ fn merged(journal: &Value, changes: Value) -> Value {
     out
 }
 
+fn not_replaced(e: &io::Error) -> UpdateError {
+    UpdateError(tr("Couldn't replace Telescope's files: {error}").field("error", strerror(e)))
+}
+
 /// Journals the swap, then does it; a failure puts the old version back.
 fn swap(directory: &Path, journal: Value, mv: Mover) -> Result<Vec<String>> {
     let journaled = update_guard::write_journal_with(directory, &merged(&journal, json!({"state": "swapping", "from_build": version::build()})), mv);
     if let Err(e) = journaled {
         // Nothing is swapped yet, so the unpacked update only takes up room
         let _ = std::fs::remove_dir_all(directory.join(STAGING_DIR));
-        return Err(UpdateError(tr("Couldn't replace Telescope's files: {error}").field("error", strerror(&e))));
+        return Err(not_replaced(&e));
     }
     let mut skipped = Vec::new();
     if let Err(e) = update_guard::finish_swap(directory, &journal, &mut skipped, mv) {
         if let Err(back) = update_guard::roll_back(directory, &journal, false, mv) {
             log::error!("Putting the old version back failed; the next start tries again: {back}");
         }
-        return Err(UpdateError(tr("Couldn't replace Telescope's files: {error}").field("error", strerror(&e))));
+        return Err(not_replaced(&e));
     }
     // The old version stays until the new one has started once (update_guard::confirm)
     if let Err(e) = update_guard::write_journal_with(directory, &merged(&journal, json!({"state": "trial", "started": false})), mv) {
@@ -766,7 +770,7 @@ pub fn install_appimage(new: &Path, current: &Path, extracted: bool, build: i64,
         std::fs::set_permissions(&staged, std::fs::metadata(current)?.permissions())?;
         std::fs::File::open(&staged)?.sync_all()
     });
-    placed.map_err(|_| refused(failed()))?;
+    placed.map_err(|e| refused(not_replaced(&e)))?;
     if !starts(&AppImage { file: staged.clone(), extracted }.command()) {
         return Err(refused(UpdateError(tr("This update wasn't installed because it can't start on this computer."))));
     }
@@ -1284,14 +1288,13 @@ mod tests {
         assert!(update_guard::read_journal(&app).is_none());
     }
 
-    // download_update: a check that fails while looking for a replacement says so, like the UpdateError Python lets through
     #[test]
-    fn download_update_says_so_when_the_second_look_fails() {
+    fn a_failed_download_keeps_its_own_error_when_the_second_look_fails_too() {
         let dir = tmp("second-look");
         let asset = asset_for(b"old", None);
         let fake = Fake::new(&[(&asset.url, 200, b"odd"), (&manifest_url("nightly"), 500, b"")]);
         let e = updates(&fake, &dir).download_update(&manifest(120, "nightly", &[&asset]), &asset, &dir.join("dl"), &mut |_, _| {}, &|| false).unwrap_err();
-        assert!(e.0.contains("HTTP 500"), "{e}");
+        assert!(!e.0.contains("check for updates"), "{e}");
     }
 
     #[test]
