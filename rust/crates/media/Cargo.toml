@@ -41,6 +41,8 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Di
 ash = { version = "0.38", default-features = false, features = ["std"] }
 
 [dev-dependencies]
+# Lets the tests give the second look's answer themselves
+telescope-core = { workspace = true, features = ["scalar-switch"] }
 socket2.workspace = true
 
 [lints]

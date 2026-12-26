@@ -130,7 +130,7 @@ fn the_person_is_there_in_the_very_first_frame_and_the_room_is_not() {
 
 /// The portrait as a camera turned by `way` quarter turns sees it, and who is where in it.
 fn turned(way: usize) -> (Frame, Vec<u8>) {
-    const SCENE: (usize, usize) = (1280, 720);
+    const SCENE: (usize, usize) = (1024, 576);
     let (w, h) = if way % 2 == 1 { (SCENE.1, SCENE.0) } else { SCENE };
     let (scene, mask) = crate::peek::sample_scene(SCENE.0, SCENE.1);
     let from = |i: usize| {
@@ -157,30 +157,51 @@ fn moved(out: &Frame, frame: &Frame, mask: &[u8]) -> (f64, f64) {
     (mean(255), mean(0))
 }
 
+/// Shows a stream of someone turned until they are cut out, which takes a second and a half at most.
+fn is_found(way: usize, process: &mut dyn FnMut(Frame) -> Frame) {
+    telescope_core::second_look::answer_at_once();
+    let (mut frame, mask) = turned(way);
+    let mut last = (0.0, 0.0);
+    let found = (0..45).any(|number| {
+        (frame.number, frame.time_ns) = (number, number * 33_333_333);
+        // A corner of the room flickers: the model leaves out most pictures of a scene that stands still
+        let w = frame.width as usize;
+        frame.data_mut()[..40 * w].chunks_exact_mut(w).for_each(|row| row[..40].fill(60 + 40 * (number % 2) as u8));
+        last = moved(&process(frame.clone()), &frame, &mask);
+        last.0 < 1.0 && last.1 > 3.0
+    });
+    assert!(found, "{way} quarter turns: the person moved {:.2} levels, the room {:.2}", last.0, last.1);
+}
+
+fn is_found_on_the_processor(way: usize) {
+    let mut step = cpu_step(json!({"mode": "blur", "blur": 10}));
+    is_found(way, &mut |mut frame| {
+        step.process(&mut frame, &Alone);
+        frame
+    });
+}
+
 #[test]
-fn someone_filmed_by_a_turned_phone_is_cut_out_too() {
-    let card = card_finds_people();
-    for way in 0..4 {
-        let config = json!({"mode": "blur", "blur": 10});
-        let (mut there, mut here) = (card.then(|| pipeline(config.clone())), cpu_step(config));
-        let (mut frame, mask) = turned(way);
-        // Each goes on until it has them, which is within a second and a half
-        let mut until_found = |what: &str, process: &mut dyn FnMut(&Frame) -> Frame| {
-            let mut last = (0.0, 0.0);
-            let found = (0..45).any(|number| {
-                (frame.number, frame.time_ns) = (number, number * 33_333_333);
-                last = moved(&process(&frame), &frame, &mask);
-                last.0 < 1.0 && last.1 > 3.0
-            });
-            assert!(found, "{way} quarter turns, {what}: the person moved {:.2} levels, the room {:.2}", last.0, last.1);
-        };
-        until_found("processor", &mut |frame| {
-            let mut out = frame.clone();
-            here.process(&mut out, &Alone);
-            out
-        });
-        if let Some(there) = there.as_mut() {
-            until_found("card", &mut |frame| there.process(frame.clone(), &Alone));
+fn someone_filmed_by_a_phone_on_its_left_side_is_cut_out_too() {
+    is_found_on_the_processor(1);
+}
+
+#[test]
+fn someone_filmed_by_a_phone_upside_down_is_cut_out_too() {
+    is_found_on_the_processor(2);
+}
+
+#[test]
+fn someone_filmed_by_a_phone_on_its_right_side_is_cut_out_too() {
+    is_found_on_the_processor(3);
+}
+
+#[test]
+fn the_card_cuts_out_someone_filmed_by_a_turned_phone_too() {
+    if card_finds_people() {
+        for way in 0..4 {
+            let mut pipe = pipeline(json!({"mode": "blur", "blur": 10}));
+            is_found(way, &mut |frame| pipe.process(frame, &Alone));
         }
     }
 }

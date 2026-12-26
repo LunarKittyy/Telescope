@@ -490,6 +490,15 @@ fn sessions_needs_no_toolkit() {
     assert!(!code(&text).contains("slint"), "session.rs names slint");
 }
 
+#[test]
+fn only_background_goes_by_the_mask_that_lets_go_of_people() {
+    // Privacy blur counts people with the vision service, so what a second look takes out of Background's mask never shows anybody there
+    for (_, file, text) in sources().iter().filter(|(krate, file, _)| !matches!(&**krate, "core" | "media" | "person-net") && !file.ends_with("effects/src/background.rs")) {
+        let used = ["person_cut::", "person_net::", "person_room::", "second_look::"].into_iter().find(|name| code(text).contains(name));
+        assert_eq!(used, None, "{}", file.display());
+    }
+}
+
 /// The status kinds a crate's cards colour, read from their rules (`"status_ok" ? Theme.ok`), as Python reads its stylesheet.
 fn styled_kinds(slint: &str) -> Vec<String> {
     let mut styled = Vec::new();

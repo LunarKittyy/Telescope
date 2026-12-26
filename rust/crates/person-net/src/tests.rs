@@ -45,3 +45,13 @@ fn small_floats_are_read_exactly() {
         assert_eq!(from_half(half), value, "{half:04x}");
     }
 }
+
+#[test]
+fn the_plain_model_takes_only_colours_and_says_something_of_its_own() {
+    let (picture, told) = (picture(), vec![[1.0; 4]; WIDTH * HEIGHT]);
+    let mut plain = Runner::of(Net::plain());
+    let says = plain.run(&picture, &[], (WIDTH, HEIGHT));
+    assert_eq!(says, plain.run(&picture, &told, (WIDTH, HEIGHT)), "what is known of the pictures before makes no difference");
+    assert_ne!(says, Runner::default().run(&picture, &[], (WIDTH, HEIGHT)));
+    assert_eq!(Net::plain().room, Net::shared().room);
+}

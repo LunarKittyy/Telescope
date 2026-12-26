@@ -8,7 +8,7 @@ How the desktop app in `rust/` is split up and the rules behind that split, for 
 | Crate | What it holds | Uses |
 |---|---|---|
 | `core` | The plugin API, the event bus, frames, sources, the checks on H.264 and H.265 from outside, running adb, connections that can't wait forever, the traits between crates and the settings file | `person-net`, `start` |
-| `person-net` | The person model Background finds you with, and its weights. Only `core` uses it, as `core::person_net`. It is apart so that development and test builds can optimise it | nothing of ours |
+| `person-net` | The person model Background finds you with, and the weights of it and of the plain one that checks on it. Only `core` uses it, as `core::person_net`. It is apart so that development and test builds can optimise it | nothing of ours |
 | `start` | The start animations, their drawing over a frame and the frame's way there and back, the drawn wait screens and Background's pictures. Only `core` uses it, as `core::start`. It is apart so that development and test builds can optimise it | nothing of ours |
 | `ui-kit` | The Slint theme, icons and the shared widgets every card is built from | nothing of ours |
 | `link` | Discovery, pairing, routes over USB and Wi-Fi, sessions, the video feed, the Browser camera's page and server | `core` |
