@@ -1511,9 +1511,6 @@ msgstr "Копіювання через {n}…"
 msgid "Corners"
 msgstr "Кути"
 
-msgid "Could not save settings. Check disk space and permissions."
-msgstr "Не вдалося зберегти налаштування. Перевірте вільне місце на диску та права доступу."
-
 msgid "Couldn't add more virtual cameras"
 msgstr "Не вдалося додати додаткові віртуальні камери"
 
@@ -7425,9 +7422,6 @@ msgstr "Telescope - Низький заряд"
 msgid "Telescope - Phone Running Hot"
 msgstr "Telescope - Телефон перегрівається"
 
-msgid "Telescope - Save failed"
-msgstr "Telescope - Помилка збереження"
-
 msgid "Telescope - Video Preview"
 msgstr "Telescope - Попередній перегляд відео"
 
@@ -9690,6 +9684,10 @@ msgstr "Що встановити на вашому дистрибутиві"
 msgid "What to try"
 msgstr "Що спробувати"
 
+#, python-brace-format
+msgid "What you change now is lost when Telescope closes. Check that the drive isn't full and that Telescope may write to {folder}."
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "Як ваші телефони називатимуть цей комп'ютер."
 
@@ -9975,6 +9973,9 @@ msgid "Your picture"
 msgstr ""
 
 msgid "Your saved presets aren't deleted."
+msgstr ""
+
+msgid "Your settings can't be saved"
 msgstr ""
 
 msgid "Your settings couldn't be read"
@@ -11718,6 +11719,9 @@ msgstr "∞"
 #~ msgid "Copy the link, to open it on a device that can't scan the code"
 #~ msgstr "Скопіювати посилання, щоб відкрити його на пристрої, який не може відсканувати код"
 
+#~ msgid "Could not save settings. Check disk space and permissions."
+#~ msgstr "Не вдалося зберегти налаштування. Перевірте вільне місце на диску та права доступу."
+
 #~ msgid "Couldn't check GitHub's certificate, so updates weren't checked. Security software or a network that inspects HTTPS can cause this."
 #~ msgstr "Не вдалося перевірити сертифікат GitHub, тому оновлення не перевірено. Причиною може бути антивірус або мережа, що перевіряє трафік HTTPS."
 
@@ -13415,6 +13419,9 @@ msgstr "∞"
 
 #~ msgid "Taking the photo, the video is paused…"
 #~ msgstr "Зйомка фото, відео призупинено…"
+
+#~ msgid "Telescope - Save failed"
+#~ msgstr "Telescope - Помилка збереження"
 
 #, python-brace-format
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."

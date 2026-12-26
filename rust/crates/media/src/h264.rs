@@ -1,6 +1,6 @@
 //! H.264 and H.265 (Annex-B, in chunks of any size) to I420 (h264_reader.Decoder): on the graphics card when that's on and works,
 //! else in software. A card decoder that errors, or takes in pieces of the stream and gives no picture for a moment, is swapped
-//! for software on the spot without ending the stream, and not tried again this run. The stream is asked for a keyframe, so the
+//! for software on the spot without ending the stream, and not tried again this run (one that got stuck is, see card_wait). The stream is asked for a keyframe, so the
 //! picture resumes right away instead of at the next one the phone was going to send.
 //! Our phone may change between the two while it streams (change_to), which its parameter sets show.
 
@@ -46,6 +46,10 @@ static LIVE: Mutex<BTreeMap<(&'static str, Standard), usize>> = Mutex::new(BTree
 /// The card decoder this computer has, probed once by opening one.
 pub fn hardware_device() -> Option<Hw> {
     let mut found = FOUND.lock().unwrap_or_else(|e| e.into_inner());
+    // Nothing opens on a card that got stuck a moment ago, which isn't an answer to keep
+    if found.is_none() && (card_wait::resting(slow::now()) || card_wait::over()) {
+        return None;
+    }
     *found.get_or_insert_with(|| first_that_opens(|h| Codec::h264(Some(h)).is_ok()))
 }
 
@@ -69,14 +73,14 @@ fn failed(standard: Standard) -> &'static AtomicBool {
     }
 }
 
-/// Whether the card failed at H.264, which every one of them has, or got stuck on either.
+/// Whether the card failed at H.264, which every one of them has, or got stuck too often on either.
 pub fn hardware_failed() -> bool {
-    HW_FAILED.load(Ordering::SeqCst) || card_wait::lost()
+    HW_FAILED.load(Ordering::SeqCst) || card_wait::over()
 }
 
-/// The card was too slow lately and software decodes until the wait is over, or is being tried to see whether it's better.
+/// The card was too slow lately or didn't finish a picture and software decodes until the wait is over, or software is being tried to see whether it's better.
 pub fn hardware_slow() -> bool {
-    if TRYING.load(Ordering::SeqCst) > 0 {
+    if TRYING.load(Ordering::SeqCst) > 0 || card_wait::resting(slow::now()) {
         return true;
     }
     let mut all = POLICIES.lock().unwrap_or_else(|e| e.into_inner());
@@ -92,8 +96,8 @@ static H265_WORKS: Mutex<Option<bool>> = Mutex::new(None);
 
 /// Whether the card decodes H.265: it's given a picture to decode the first time.
 pub fn h265_on_card() -> H265Card {
-    // A stuck card isn't given anything any more
-    if card_wait::lost() {
+    // Phones stay in H.264 for the rest of the run once the card got stuck on anything
+    if card_wait::times() > 0 || card_wait::over() {
         return H265Card::No;
     }
     let Some(hw) = hardware_device() else { return H265Card::No };
@@ -109,7 +113,7 @@ pub fn h265_on_card() -> H265Card {
     }
 }
 
-/// Someone asked for another try: the card may have H.265 again. One that got stuck stays out of use.
+/// Someone asked for another try: the card may have H.265 again. One that got stuck doesn't.
 pub fn h265_again() {
     failed(Standard::H265).store(false, Ordering::SeqCst);
 }
@@ -281,6 +285,9 @@ pub struct H264 {
     /// Tests: a decoder started beside the running one waits for this lock before each piece.
     #[cfg(test)]
     hold: Option<Arc<Mutex<()>>>,
+    /// Tests: what goes wrong in a card decoder started beside the running one.
+    #[cfg(test)]
+    card_fault: Option<(Forced, u32)>,
 }
 
 /// What one stream has learned about its card.
@@ -298,14 +305,14 @@ impl Policy {
 }
 
 /// Each stream's Policy, found again by the stream when its decoder is made anew (after a reconnect), unless it comes back in the other
-/// standard: a card too slow for H.265 may be quick at H.264. A decoder made on a thread no stream is bound to has one of its own.
+/// standard: a card too slow for H.265 may be quick at H.264, but one that got stuck is kept waiting in either. A decoder made on a thread no stream is bound to has one of its own.
 static POLICIES: Mutex<Vec<(Weak<SourceStats>, Standard, Arc<Mutex<Policy>>)>> = Mutex::new(Vec::new());
 
 fn stream_policy(standard: Standard) -> Arc<Mutex<Policy>> {
     let Some(stream) = telescope_core::stats::current() else { return Arc::new(Mutex::new(Policy::new())) };
     let mut all = POLICIES.lock().unwrap_or_else(|e| e.into_inner());
     let ours = |who: &Weak<SourceStats>| std::ptr::eq(who.as_ptr(), Arc::as_ptr(&stream));
-    all.retain(|(who, was, _)| who.strong_count() > 0 && (*was == standard || !ours(who)));
+    all.retain(|(who, was, policy)| who.strong_count() > 0 && (*was == standard || !ours(who) || policy.lock().unwrap().cooldown.stuck()));
     if let Some((_, _, policy)) = all.iter().find(|(who, ..)| ours(who)) {
         return policy.clone();
     }
@@ -382,6 +389,8 @@ enum Report {
     Damaged,
     /// The decoder itself is broken (a card that refuses the stream).
     Fault(String),
+    /// The card got stuck, in this decoder or in another one.
+    Stuck,
     /// The frame steps it was started with changed.
     Stale,
 }
@@ -447,6 +456,7 @@ impl Rig {
                     Report::Quiet
                 }
             }
+            Err(_) if self.codec.left_alone() => Report::Stuck,
             Err(why) if self.codec.hw.is_some() => Report::Fault(why),
             Err(_) => {
                 self.codec.take_damaged();
@@ -575,6 +585,8 @@ impl Drop for Engine {
 struct Candidate {
     engine: Engine,
     hw: Option<Hw>,
+    /// Its decoder's number (Codec::number).
+    number: u64,
     plan: Plan,
     began: Instant,
     /// Given the stream's SPS and PPS ahead of the first of what it is fed.
@@ -654,7 +666,7 @@ impl H264 {
     }
 
     fn tell(&mut self, trouble: H265Trouble) {
-        let trouble = if card_wait::lost() { H265Trouble::CardStuck } else { trouble };
+        let trouble = if card_wait::times() > 0 || card_wait::over() { H265Trouble::CardStuck } else { trouble };
         if self.can_go_back() && !std::mem::replace(&mut self.told, true) {
             log::warn!("The phone's H.265 doesn't go well here ({trouble:?}): asking for H.264");
             if let Some(tell) = &self.trouble {
@@ -665,7 +677,7 @@ impl H264 {
 
     /// new, with how a computer finds its card decoder and opens a codec.
     fn opening(standard: Standard, hardware: bool, device: impl FnOnce() -> Option<Hw>, open: impl Fn(Option<Hw>) -> Result<Codec, String>, tap: Option<Arc<Tap>>) -> Result<H264, String> {
-        let card_failed = failed(standard).load(Ordering::SeqCst) || card_wait::lost();
+        let card_failed = failed(standard).load(Ordering::SeqCst) || card_wait::over();
         if hardware && card_failed {
             log::info!("Decoding this stream in software: the graphics card failed earlier this run");
         }
@@ -676,7 +688,7 @@ impl H264 {
         if let Some(h) = wanted {
             let now = slow::now();
             let mut policy = policy.lock().unwrap();
-            if policy.cooldown.waiting(now) {
+            if card_wait::resting(now) || policy.cooldown.waiting(now) {
                 log::info!("Decoding this stream in software: the graphics card was too slow lately");
                 retry_hw = wanted.take();
             } else if policy.cooldown.active() {
@@ -754,6 +766,8 @@ impl H264 {
             threaded: false,
             #[cfg(test)]
             hold: None,
+            #[cfg(test)]
+            card_fault: None,
         }
     }
 
@@ -880,8 +894,16 @@ impl H264 {
         if let Some(cand) = self.candidate.take() {
             self.drop_candidate(cand, "the card failed");
         }
+        if self.codec.left_alone() {
+            self.card_stuck(hw, self.codec.number);
+            let retry = self.retry_hw;
+            self.tell(H265Trouble::CardStuck);
+            let fed = self.swap_to_software(hw, data);
+            self.retry_hw = retry;
+            return fed;
+        }
         // A decoder on the picked card's render node can reject a stream the default node takes: software meanwhile, the default node at the next keyframe
-        if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi && !card_wait::lost()) {
+        if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi) {
             log::warn!("Hardware decoding ({}) failed on the picked card ({why}); trying the default render node at the next keyframe", hw.name());
             let fed = self.swap_to_software(hw, data);
             if self.codec.hw.is_none() {
@@ -893,6 +915,22 @@ impl H264 {
         log::warn!("Hardware decoding ({}) failed ({why}); decoding in software from now on", hw.name());
         self.tell(H265Trouble::Card);
         self.swap_to_software(hw, data)
+    }
+
+    /// The card got stuck, in this stream's decoder or in another one's: a stream it didn't happen to has the card back after its rest, the other one waits long.
+    fn card_stuck(&mut self, hw: Hw, decoder: u64) {
+        if card_wait::over() {
+            self.retry_hw = None;
+            log::warn!("Hardware decoding ({}) got stuck too often; decoding in software from now on", hw.name());
+            return;
+        }
+        self.retry_hw = Some(hw);
+        if card_wait::stuck_in(decoder) {
+            let wait = self.policy.lock().unwrap().cooldown.got_stuck(slow::now(), card_wait::times());
+            log::warn!("Hardware decoding ({}) got stuck on a picture; decoding in software for {} minutes, then trying it again", hw.name(), wait.as_secs() / 60);
+        } else {
+            log::warn!("Hardware decoding ({}) got stuck on another stream; decoding in software for {} s", hw.name(), card_wait::REST.as_secs());
+        }
     }
 
     /// Whether a trial or a card candidate may start now, after the stream's conditions changed lately.
@@ -940,6 +978,7 @@ impl H264 {
                 return Err("forced by the test".to_string());
             }
             c.hw = hw;
+            c.forced = self.card_fault.filter(|_| hw.is_some());
             (c.delays, c.refusals) = if hw.is_some() { (self.card, 0) } else { ((self.software.0, self.software.1), self.software.2) };
             Ok(c)
         });
@@ -954,7 +993,7 @@ impl H264 {
     fn start_candidate(&mut self, codec: Codec, plan: Plan) -> Result<(), String> {
         let steps = self.tap.as_ref().map(|t| t.open());
         let step_generation = steps.as_ref().map_or(0, Steps::generation);
-        let hw = codec.hw;
+        let (hw, number) = (codec.hw, codec.number);
         let rig = Rig {
             codec,
             steps,
@@ -970,7 +1009,7 @@ impl H264 {
         if let Some(ask) = &self.ask_keyframe {
             ask();
         }
-        self.candidate = Some(Candidate { engine, hw, plan, began: slow::now(), primed: false, sent: 0, reported: 0, keyframe_seen: false, started: false, ready: false, pictures: 0, first_picture: None, last_picture: None });
+        self.candidate = Some(Candidate { engine, hw, number, plan, began: slow::now(), primed: false, sent: 0, reported: 0, keyframe_seen: false, started: false, ready: false, pictures: 0, first_picture: None, last_picture: None });
         Ok(())
     }
 
@@ -1011,6 +1050,12 @@ impl H264 {
                 }
                 Report::Fault(why) => {
                     self.candidate_failed(cand, &why);
+                    return;
+                }
+                Report::Stuck => {
+                    if let Plan::Card(hw) = cand.plan {
+                        self.card_stuck(hw, cand.number);
+                    }
                     return;
                 }
                 Report::Stale => {
@@ -1149,7 +1194,7 @@ impl H264 {
             }
             Plan::Card(hw) => {
                 // A decoder on the picked card's render node can reject a stream the default node takes: the next candidate is on the default node
-                if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi && !card_wait::lost()) {
+                if crate::decode_card::retry_on_default_node(hw == Hw::Vaapi) {
                     log::warn!("Hardware decoding ({}) failed on the picked card ({why}); trying the default render node", hw.name());
                     return;
                 }
@@ -1237,6 +1282,10 @@ impl H264 {
         if self.trial.is_some() || self.candidate.is_some() || self.codec.hw.is_some() || !self.settled(now) {
             return;
         }
+        if card_wait::over() {
+            self.retry_hw = None;
+            return;
+        }
         let struggling = {
             let interval = 1000.0 / f64::from(self.target_fps.load(Ordering::Relaxed).max(1));
             let timed = self.timings.lock().unwrap();
@@ -1244,11 +1293,11 @@ impl H264 {
         };
         {
             let mut policy = self.policy.lock().unwrap();
-            if policy.cooldown.waiting(now) {
+            if policy.cooldown.waiting(now) || card_wait::resting(now) {
                 return;
             }
             if policy.cooldown.active() {
-                if struggling {
+                if struggling && !policy.cooldown.stuck() {
                     log::info!("Staying in software a while longer: it's struggling with the stream too");
                     policy.cooldown.extend(now);
                     return;
@@ -1995,13 +2044,14 @@ pub(crate) mod tests {
         (later.asked.0, later.codec.hw) = (true, None);
         let (first, second) = (told(&mut running), told(&mut later));
         running.feed(&h265[0]);
-        card_wait::set_lost();
+        card_wait::got_stuck(card_wait::opened(), slow::now());
         assert_eq!(pictures_by_push(&mut running, &h265, &values), (0..values.len()).map(Some).collect::<Vec<_>>());
         assert_eq!(pictures_by_push(&mut later, &h264, &values), (0..values.len()).map(Some).collect::<Vec<_>>());
         assert_eq!(pictures_by_push(&mut later, &h265, &values), (0..values.len()).map(Some).collect::<Vec<_>>());
         assert_eq!((&*first.lock().unwrap(), &*second.lock().unwrap()), (&vec![H265Trouble::CardStuck], &vec![H265Trouble::CardStuck]));
         h265_again();
-        assert_eq!(h265_on_card(), H265Card::No, "asking again doesn't bring a stuck card back");
+        slow::advance(card_wait::REST);
+        assert_eq!(h265_on_card(), H265Card::No, "neither asking again nor the end of its rest brings a stuck card's H.265 back");
         assert!(running.hw().is_none() && later.hw().is_none());
     }
 
@@ -2179,7 +2229,8 @@ pub(crate) mod tests {
             a.fetch_add(1, Ordering::SeqCst);
         }));
         let shown = packets.iter().filter(|p| dec.feed(p).0.is_some()).count();
-        assert!(dec.hw().is_none() && hardware_failed(), "{kind:?} left it on the card");
+        let out_for_now = if kind == Forced::Stuck { hardware_slow() && !hardware_failed() } else { hardware_failed() };
+        assert!(dec.hw().is_none() && out_for_now, "{kind:?} left it on the card");
         assert_eq!(asked.load(Ordering::SeqCst), 1, "{kind:?}");
         assert!(shown > 2, "{kind:?}: the picture came back after the swap, {shown} shown");
         assert!(status().backends.contains(&"processor".to_string()));
@@ -2191,11 +2242,80 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_card_stuck_on_a_picture_hands_over_and_no_card_is_opened_again() {
+    fn a_card_stuck_on_a_picture_hands_over_and_none_is_opened_while_it_rests() {
         fails_mid_stream(Forced::Stuck);
         let _turn = card_test();
-        card_wait::set_lost();
+        let before = card_wait::opened();
+        card_wait::got_stuck(before, slow::now());
         assert!(Codec::h264(Some(HW_TYPES[0])).err().unwrap().contains("stuck"));
+        slow::advance(card_wait::REST);
+        assert!(!card_wait::resting(slow::now()) && card_wait::gone(before) && !card_wait::gone(card_wait::opened()), "what was open stays left alone");
+    }
+
+    /// Feeds the stream until it's decoded on the card again, and says after how many pieces; every piece has to give a picture.
+    fn back_on_the_card(dec: &mut H264, packets: &[Vec<u8>]) -> Option<usize> {
+        packets.iter().position(|p| {
+            assert!(dec.feed(p).0.is_some(), "no picture while the card comes back");
+            dec.hw().is_some()
+        })
+    }
+
+    #[test]
+    fn only_the_stream_that_got_the_card_stuck_waits_long_for_it() {
+        let Some(packets) = testenc::h264(&(60..120).collect::<Vec<u8>>(), 64, 48, 5) else { return };
+        let _turn = card_test();
+        let (mut stuck, mut other) = (pretend_hardware(None), pretend_hardware(None));
+        stuck.codec.forced = Some((Forced::Stuck, 2));
+        for p in &packets[..10] {
+            stuck.feed(p);
+            other.feed(p);
+        }
+        assert!(stuck.hw().is_none() && other.hw().is_none(), "nothing is given to a stuck card");
+        slow::advance(Duration::from_secs(60));
+        assert!(back_on_the_card(&mut other, &packets[10..30]).is_some(), "the other stream stays in software");
+        assert_eq!(back_on_the_card(&mut stuck, &packets[10..30]), None, "the stream it happened to is back too soon");
+        slow::advance(slow::FIRST_WAIT);
+        assert!(back_on_the_card(&mut stuck, &packets[30..]).is_some(), "it never gets the card back");
+        assert!(!hardware_failed() && !hardware_slow());
+    }
+
+    #[test]
+    fn a_card_that_gets_stuck_again_and_again_stays_out_and_never_costs_a_picture_after_the_first_time() {
+        let Some(packets) = testenc::h264(&(0..200).map(|n| 60 + n % 100).collect::<Vec<u8>>(), 64, 48, 5) else { return };
+        let _turn = card_test();
+        let mut dec = pretend_hardware(None);
+        dec.codec.forced = Some((Forced::Stuck, 2));
+        for p in &packets[..10] {
+            dec.feed(p);
+        }
+        // It opens again after the wait and gets stuck at its first picture, with software still giving every one
+        dec.card_fault = Some((Forced::Stuck, 0));
+        for (times, minutes) in [(1, 5), (2, 10)] {
+            assert_eq!(card_wait::times(), times);
+            slow::advance(Duration::from_secs(minutes * 60 - 10));
+            assert_eq!(back_on_the_card(&mut dec, &packets[10..30]), None);
+            assert_eq!(card_wait::times(), times, "tried again too soon");
+            slow::advance(Duration::from_secs(20));
+            assert_eq!(back_on_the_card(&mut dec, &packets[30..50]), None);
+        }
+        assert!(card_wait::times() == card_wait::TOO_OFTEN && hardware_failed());
+        slow::advance(slow::LONGEST_WAIT * 10);
+        assert_eq!(back_on_the_card(&mut dec, &packets[50..]), None);
+        assert!(dec.candidate.is_none() && dec.retry_hw.is_none() && card_wait::times() == card_wait::TOO_OFTEN);
+        assert!(H264::opening(Standard::H264, true, || panic!("looked for a card"), Codec::h264, None).unwrap().hw().is_none());
+    }
+
+    #[test]
+    fn a_stream_that_got_the_card_stuck_waits_in_the_other_standard_too_and_slow_software_doesnt_keep_it_waiting() {
+        let Some(packets) = testenc::h264(&(60..120).collect::<Vec<u8>>(), 64, 48, 5) else { return };
+        let _turn = card_test();
+        let _bound = telescope_core::stats::bind(&Arc::new(SourceStats::detached()));
+        stream_policy(Standard::H265).lock().unwrap().cooldown.got_stuck(slow::now(), 1);
+        let mut dec = H264::opening(Standard::H264, true, || Some(Hw::Cuda), |hw| hw.map_or_else(|| Codec::h264(None), |_| panic!("opened on the card")), None).unwrap();
+        assert!(dec.hw().is_none() && hardware_slow());
+        slow::advance(slow::FIRST_WAIT);
+        card_that_took(&mut dec, 90.0);
+        assert!(back_on_the_card(&mut dec, &packets).is_some(), "software that can't keep up kept the card away");
     }
 
     #[test]
@@ -2216,10 +2336,11 @@ pub(crate) mod tests {
                 shown[n] += dec.feed(packet).0.is_some() as usize;
             }
         }
-        assert!([&stuck, &second, &other].iter().all(|dec| dec.hw().is_none()) && status().hardware_failed);
+        assert!([&stuck, &second, &other].iter().all(|dec| dec.hw().is_none()) && status().hardware_slow && !status().hardware_failed);
         // The next keyframe is at most five pictures away
         assert!(shown.iter().all(|&n| n + 5 >= values.len()), "{shown:?} of {} pictures", values.len());
-        assert!(H264::opening(Standard::H265, true, || panic!("looked for a card"), |hw| Codec::video(Standard::H265, hw), None).unwrap().hw().is_none());
+        let next = H264::opening(Standard::H265, true, || Some(Hw::Cuda), |hw| hw.map_or_else(|| Codec::video(Standard::H265, None), |_| panic!("opened on the card")), None).unwrap();
+        assert!(next.hw().is_none() && next.retry_hw.is_some(), "a stream that starts now has the card later");
     }
 
     #[test]
@@ -2907,6 +3028,7 @@ pub(crate) mod tests {
             Report::Picture => "picture",
             Report::Damaged => "damaged",
             Report::Fault(_) => "fault",
+            Report::Stuck => "stuck",
             Report::Stale => "stale",
         }
     }

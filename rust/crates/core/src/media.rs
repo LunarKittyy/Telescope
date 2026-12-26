@@ -172,7 +172,7 @@ pub struct Decoded {
 pub enum H265Trouble {
     /// The graphics card doesn't decode it (any more), so the processor would have to.
     Card,
-    /// The card got stuck and decodes nothing more this run, which isn't the phone's doing.
+    /// The card got stuck and decodes no more H.265 from phones this run, which isn't the phone's doing.
     CardStuck,
     /// The card decodes it more slowly than it comes.
     TooSlow,
@@ -959,9 +959,9 @@ pub struct DecodingStatus {
     pub hardware_device: Option<String>,
     /// What the live decoders use, sorted: a device name or "processor".
     pub backends: Vec<String>,
-    /// A graphics card decoder failed this run, so decoding stays in software until restart.
+    /// A graphics card decoder failed or got stuck too often this run, so decoding stays in software until restart.
     pub hardware_failed: bool,
-    /// The graphics card was too slow lately, so the processor decodes for a while and the card gets another go after.
+    /// The graphics card was too slow or got stuck lately, so the processor decodes for a while and the card gets another go after.
     #[serde(default)]
     pub hardware_slow: bool,
     /// The processor decodes H.265, which takes it more work than H.264.

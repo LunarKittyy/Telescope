@@ -1510,9 +1510,6 @@ msgstr "Ti copio tra {n}…"
 msgid "Corners"
 msgstr "Angoli"
 
-msgid "Could not save settings. Check disk space and permissions."
-msgstr "Impossibile salvare le impostazioni. Controlla lo spazio su disco e i permessi."
-
 msgid "Couldn't add more virtual cameras"
 msgstr "Impossibile aggiungere altre fotocamere virtuali"
 
@@ -7409,9 +7406,6 @@ msgstr "Telescope - Batteria bassa"
 msgid "Telescope - Phone Running Hot"
 msgstr "Telescope - Telefono surriscaldato"
 
-msgid "Telescope - Save failed"
-msgstr "Telescope - Salvataggio non riuscito"
-
 msgid "Telescope - Video Preview"
 msgstr "Telescope - Anteprima video"
 
@@ -9673,6 +9667,10 @@ msgstr "Cosa installare sulla tua distribuzione"
 msgid "What to try"
 msgstr "Cosa provare"
 
+#, python-brace-format
+msgid "What you change now is lost when Telescope closes. Check that the drive isn't full and that Telescope may write to {folder}."
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "Come i tuoi telefoni chiamano questo computer."
 
@@ -9957,6 +9955,9 @@ msgid "Your picture"
 msgstr ""
 
 msgid "Your saved presets aren't deleted."
+msgstr ""
+
+msgid "Your settings can't be saved"
 msgstr ""
 
 msgid "Your settings couldn't be read"
@@ -11691,6 +11692,9 @@ msgstr "∞"
 #~ msgid "Copy the link, to open it on a device that can't scan the code"
 #~ msgstr "Copia il link per aprirlo su un dispositivo che non può scansionare il codice"
 
+#~ msgid "Could not save settings. Check disk space and permissions."
+#~ msgstr "Impossibile salvare le impostazioni. Controlla lo spazio su disco e i permessi."
+
 #~ msgid "Couldn't check GitHub's certificate, so updates weren't checked. Security software or a network that inspects HTTPS can cause this."
 #~ msgstr "Impossibile verificare il certificato di GitHub, pertanto gli aggiornamenti non sono stati controllati. La causa potrebbe essere un software di sicurezza o una rete che ispeziona il traffico HTTPS."
 
@@ -13387,6 +13391,9 @@ msgstr "∞"
 
 #~ msgid "Taking the photo, the video is paused…"
 #~ msgstr "Scatto della foto in corso, il video è in pausa…"
+
+#~ msgid "Telescope - Save failed"
+#~ msgstr "Telescope - Salvataggio non riuscito"
 
 #, python-brace-format
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."
