@@ -211,9 +211,9 @@ opt-level = 2
 [profile.dev.package.telescope-effects]
 opt-level = 2
 
-# The person model takes half a second a picture unoptimised, and a second to build
+# The person model takes half a second a picture unoptimised, and at 2, which leaves its inner loops rolled up, still 8 ms instead of the under 2 ms at 3
 [profile.dev.package.telescope-person-net]
-opt-level = 2
+opt-level = 3
 
 # Its slowest tests play twenty minutes of sound sample by sample
 [profile.dev.package.telescope-audio]
