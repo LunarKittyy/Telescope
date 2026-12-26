@@ -418,7 +418,7 @@ export component Banner inherits Rectangle {
     accessible-id: "banner";
     // Said once: a text that goes on changing under the same title (which program is busy) isn't read out each time
     property <string> news: root.open && here ? data.title : "";
-    changed news => { if (news != "") { Spoken.say(root.accessible-label, data.kind != "info"); } }
+    changed news => { if (news != "") { Spoken.say-banner(root.accessible-label, data.kind != "info"); } }
     card := Well {
         x: 0px;
         y: unfold.value * gap.value * 1px;

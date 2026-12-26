@@ -19,7 +19,19 @@ export global Spoken {
         next = 1 - next;
         if (urgent) { said-at-once[next] = text; } else { said[next] = text; }
     }
-    public function hush() { said[0] = ""; said[1] = ""; said-at-once[0] = ""; said-at-once[1] = ""; }
+    // The banners said lately: one that goes and comes right back, as while several cameras start, isn't said again
+    property <[string]> banners: ["", "", "", ""];
+    property <int> next-banner;
+    public function say-banner(text: string, urgent: bool) {
+        if (quiet || text == banners[0] || text == banners[1] || text == banners[2] || text == banners[3]) { return; }
+        banners[next-banner] = text;
+        next-banner = mod(next-banner + 1, 4);
+        say(text, urgent);
+    }
+    public function hush() {
+        banners[0] = ""; banners[1] = ""; banners[2] = ""; banners[3] = "";
+        said[0] = ""; said[1] = ""; said-at-once[0] = ""; said-at-once[1] = "";
+    }
 }
 
 // Kind "helper". Where a window keeps what Spoken.say was given, one in each window and none in its pop-ups. What was said goes after a
