@@ -776,6 +776,7 @@ mod tests {
         let good = gpu.picture(64, 64);
         gpu.tint(&src, &good, &spec).unwrap();
         assert!(!gpu.is_lost());
+        gpu.wait_until_idle();
     }
 
     #[test]
