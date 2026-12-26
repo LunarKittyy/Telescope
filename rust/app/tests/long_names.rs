@@ -68,6 +68,10 @@ fn a_name_that_is_cut_short_is_whole_in_a_tooltip() {
     r.start();
     r.last_worker().says("ok", "Streaming");
     r.pump();
+    // The first tile is One picture's; the next is a stream of its own
+    let tile = ElementHandle::find_by_element_id(&r.w.ui, "StreamTile::stream-name").nth(1).unwrap();
+    let (at, size) = (tile.absolute_position(), tile.size());
+    assert_eq!(tip(&r, LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0)), format!("{phone}\n"), "the big tile of a stream");
     r.w.switch_from_bar("name_tag", true);
     r.skip(500);
     r.w.ui.invoke("open-whats-on", &[]).unwrap();

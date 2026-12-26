@@ -156,6 +156,8 @@ fn every_control_says_what_it_is_and_the_keyboard_gets_to_it() {
     for name in ["browser_camera", "webcam", "spout", "spout_send"] {
         w.state.borrow_mut().effects.push(telescope_shell::shell::Effect::Props { plugin: name.into(), ui: "card".into(), props: serde_json::json!({"visible": true}) });
     }
+    // What a paired phone adds
+    w.state.borrow_mut().effects.push(telescope_shell::shell::Effect::Props { plugin: "connection".into(), ui: "card".into(), props: serde_json::json!({"route-shown": true, "route-row-shown": true}) });
     w.process();
     // Open every fold, so what's under a heading is in the tree too
     for _ in 0..3 {

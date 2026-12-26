@@ -232,7 +232,7 @@ fn v4l_async_load_unload_and_results() {
     *r.outputs.answer.lock().unwrap() = Some(SetupResult { ok: false, message: "busy".into(), command: None });
     r.ui("virtual-camera", "unload-clicked", vec![]);
     assert_eq!(r.plugin.panel.v4l, Line::new("Failed - busy", "status_err"));
-    assert_eq!(*r.outputs.actions.lock().unwrap(), vec![SetupAction::Load { persist: false }, SetupAction::Unload]);
+    assert_eq!(*r.outputs.actions.lock().unwrap(), vec![SetupAction::Load { persist: false, extras: false }, SetupAction::Unload]);
 }
 
 #[test]

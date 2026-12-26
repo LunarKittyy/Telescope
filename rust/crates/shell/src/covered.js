@@ -1,5 +1,5 @@
 // Runs inside KWin (kwin.rs loads it): tells Telescope when nobody can see any of its windows, and when somebody can again, and
-// whether another program is full screen.
+// whether another program is full screen. It also keeps a window that opens too big for the screen out from under the panel.
 const pid = @PID@;
 let said = false;
 let saidFull = null;
@@ -55,6 +55,35 @@ function follow(w) {
     }
 }
 
+// On Wayland only KWin knows the room its panels leave. Slint asks for a window's full size even after KWin said it's too much
+// ("Slint asks for more than the compositor gave" in docs/development/upstream-bugs.md)
+function fit(w) {
+    if (w.deleted || w.pid !== pid || !w.managed || !(w.normalWindow || w.dialog) || w.fullScreen || w.maximizeMode || w.move || w.resize) {
+        return;
+    }
+    const f = w.frameGeometry, room = workspace.clientArea(KWin.PlacementArea, w);
+    const width = Math.min(f.width, room.width), height = Math.min(f.height, room.height);
+    if (width < f.width || height < f.height) {
+        w.frameGeometry = {
+            x: Math.max(room.x, Math.min(f.x, room.x + room.width - width)),
+            y: Math.max(room.y, Math.min(f.y, room.y + room.height - height)),
+            width, height,
+        };
+    }
+}
+
+// Telescope settles its own size just after a window opens, sooner or later depending on the computer
+function opened(w) {
+    const again = () => fit(w);
+    const settled = new QTimer();
+    settled.singleShot = true;
+    settled.interval = 2000;
+    settled.timeout.connect(() => { if (!w.deleted) { w.frameGeometryChanged.disconnect(again); } });
+    w.frameGeometryChanged.connect(again);
+    settled.start();
+    fit(w);
+}
+
 // Nobody is there to unload this after a crash, so it goes by itself
 const leave = new QTimer();
 leave.singleShot = true;
@@ -66,7 +95,8 @@ leave.timeout.connect(() => callDBus("org.freedesktop.DBus", "/", "org.freedeskt
 }));
 
 workspace.stackingOrder.forEach(follow);
-workspace.windowAdded.connect(w => { follow(w); look(); });
+workspace.stackingOrder.filter(w => w.pid === pid).forEach(opened);
+workspace.windowAdded.connect(w => { follow(w); look(); if (w.pid === pid) { opened(w); } });
 workspace.windowRemoved.connect(w => { used.delete(String(w.internalId)); look(); if (w.pid === pid) { leave.start(); } });
 workspace.windowActivated.connect(use);
 workspace.currentDesktopChanged.connect(look);

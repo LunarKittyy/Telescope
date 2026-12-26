@@ -904,7 +904,8 @@ impl ConnectionPlugin {
     fn answer_vcam(&mut self, host: &mut dyn Host, ok: bool, persist: bool) {
         host.set_ui_props("card", &json!({"vcam-open": false}));
         let Some(outputs) = self.outputs.clone().filter(|_| ok) else { return };
-        self.spawn(P_VCAM, move || json!(outputs.set_up(SetupAction::Load { persist }, &|_| {})));
+        let extras = host.wants_extra_cameras(); // one password for all of them
+        self.spawn(P_VCAM, move || json!(outputs.set_up(SetupAction::Load { persist, extras }, &|_| {})));
     }
 
     fn on_vcam(&mut self, host: &mut dyn Host, data: &Value) {
@@ -4062,7 +4063,7 @@ mod tests {
     struct FakeOutputs {
         status: Mutex<SetupStatus>,
         result: Mutex<SetupResult>,
-        asked: Mutex<Vec<bool>>,
+        asked: Mutex<Vec<(bool, bool)>>,
         /// A system with no virtual camera at all.
         none: std::sync::atomic::AtomicBool,
     }
@@ -4099,8 +4100,8 @@ mod tests {
             self.status.lock().unwrap().clone()
         }
         fn set_up(&self, action: SetupAction, _progress: &dyn Fn(&str)) -> SetupResult {
-            if let SetupAction::Load { persist } = action {
-                self.asked.lock().unwrap().push(persist);
+            if let SetupAction::Load { persist, extras } = action {
+                self.asked.lock().unwrap().push((persist, extras));
             }
             self.result.lock().unwrap().clone()
         }
@@ -4256,7 +4257,7 @@ mod tests {
         outputs.answers(false, "denied", None);
         assert!(!e.start(true));
         e.answer_vcam(true, true);
-        assert_eq!(*outputs.asked.lock().unwrap(), vec![true]);
+        assert_eq!(*outputs.asked.lock().unwrap(), vec![(true, false)]);
         assert_eq!(e.start_issue().unwrap().title, "Couldn't set up the virtual camera");
         assert!(e.start_issue().unwrap().actions.iter().any(|a| matches!(&a.does, IssueDoes::OpenUrl { url } if url.contains("virtual-camera-wont-load"))),
                 "a link to what to try");
@@ -4269,9 +4270,10 @@ mod tests {
         assert!(e.start_issue().is_none()); // the person said no; nothing to explain
 
         outputs.answers(true, "ok", None);
+        e.host.extras_wanted = true;
         e.start(true);
         e.answer_vcam(true, false);
-        assert_eq!(outputs.asked.lock().unwrap().last(), Some(&false));
+        assert_eq!(outputs.asked.lock().unwrap().last(), Some(&(false, true)), "several cameras picked: all in the one prompt");
         assert!(e.called("start_again Some(\"id-a\")")); // goes on with the Start the question ended
     }
 
@@ -5067,7 +5069,7 @@ mod tests {
         e.plugin.guide = true;
         assert!(!e.start(true));
         e.settle();
-        assert_eq!(*outputs.asked.lock().unwrap(), vec![true]);
+        assert_eq!(*outputs.asked.lock().unwrap(), vec![(true, false)]);
         assert_ne!(e.props("card").get("vcam-open"), Some(&json!(true)));
         assert!(e.called("start_again Some(\"id-a\")"));
     }

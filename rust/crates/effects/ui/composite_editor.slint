@@ -8,6 +8,7 @@ export struct TileBox {
     missing: bool,
     name: string,
     gone: string,
+    cut: bool,
     hover: bool,
 }
 
@@ -111,6 +112,8 @@ component PictureView inherits Rectangle {
     accessible-role: slider;
     accessible-label: @tr("Picture preview");
     accessible-value: selected < 0 ? @tr("no picture picked") : @tr("picked") + " " + selected-tile.name + ", " + Spoken.percent(selected-tile.x) + "% " + @tr("from the left") + ", " + Spoken.percent(selected-tile.y) + "% " + @tr("from the top");
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
     accessible-description: @tr("Arrow keys move the picked picture a little, Shift with an arrow moves it further.");
     Rectangle {
         x: area-x;
@@ -141,6 +144,12 @@ component PictureView inherits Rectangle {
                 color: Theme.ink2;
                 horizontal-alignment: center;
                 vertical-alignment: center;
+            }
+            if t.missing && t.cut: Tip {
+                says: t.name;
+                enabled: root.mode == "" && !touch.pressed;
+                hover: touch.has-hover && touch.mouse-x >= area-x + t.x * area-w && touch.mouse-x < area-x + (t.x + t.w) * area-w
+                    && touch.mouse-y >= area-y + t.y * area-h && touch.mouse-y < area-y + (t.y + t.h) * area-h;
             }
         }
         for x in guide-xs: Dashes { x: x * parent.width; y: 0; width: 1px; height: parent.height; colour: Theme.accent-soft; }
@@ -235,8 +244,7 @@ component SwatchRow inherits HorizontalLayout {
         border-color: touch.has-hover ? Theme.line-hover : Theme.line-strong;
         background: root.colour;
         accessible-role: button;
-        accessible-label: label;
-        accessible-value: code;
+        accessible-label: label + ", " + code; // Linux reads no value on a button
         accessible-action-default => { root.clicked(); }
         forward-focus: focus;
         focus := FocusScope {

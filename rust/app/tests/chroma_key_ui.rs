@@ -133,8 +133,10 @@ impl Rig {
         offscreen::draw(self.w.window(), WIDTH, HEIGHT, 1.0).expect("a picture")
     }
 
+    /// Its name ends in the colour it shows, which Linux reads on no other part of a button.
     fn swatch(&self) -> ElementHandle {
-        self.find(LABEL, AccessibleRole::Button)
+        let named = |e: &ElementHandle| e.accessible_label().is_some_and(|l| l.starts_with(&format!("{LABEL}, #")));
+        ElementHandle::find_by_element_type_name(&self.w, "ColourField").find(named).expect("the colour button")
     }
 
     fn find(&self, label: &str, role: AccessibleRole) -> ElementHandle {

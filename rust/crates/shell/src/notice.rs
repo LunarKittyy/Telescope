@@ -17,7 +17,9 @@ export component Notice inherits Window {
     background: Theme.ground;
     preferred-width: 480px;
     min-width: 360px;
-    DialogFrame {
+    // Asked for at the width it opens at: the layout alone counts the words as one line, which put OK on the edge
+    preferred-height: frame.preferred-height;
+    frame := DialogFrame {
         title: heading;
         VerticalLayout {
             spacing: 16px;

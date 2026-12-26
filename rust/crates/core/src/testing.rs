@@ -137,6 +137,8 @@ impl SensorReader for HeldReading {
 /// A host with nothing streaming that writes down every call (calls) and event (events), for testing a plugin on its own.
 #[derive(Default)]
 pub struct FakeHost {
+    /// What wants_extra_cameras() answers.
+    pub extras_wanted: bool,
     /// Every source added, in order.
     pub stream_sources: Vec<Arc<dyn StreamSource>>,
     pub calls: Vec<String>,
@@ -445,6 +447,9 @@ impl HostStreams for FakeHost {
     }
     fn stream_count(&self) -> u32 {
         if self.streaming { self.streams.unwrap_or(1) } else { 0 }
+    }
+    fn wants_extra_cameras(&self) -> bool {
+        self.extras_wanted
     }
     fn start_stream(&mut self, interactive: bool) {
         self.note(format!("start_stream {interactive}"));

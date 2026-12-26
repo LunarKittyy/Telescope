@@ -548,11 +548,10 @@ impl NodeWrapper<'_> {
 
     // Telescope patch
     fn current_value(&self) -> Option<f64> {
-        self.0.numeric_value().or_else(|| {
-            matches!(self.0.role(), Role::Slider | Role::SpinButton | Role::ProgressIndicator)
-                .then(|| self.spoken_value().map(|value| first_number(&value)))
-                .flatten()
-        })
+        if !self.is_range() {
+            return None; // AT-SPI's Value on it would claim a range of +-1.8e308
+        }
+        self.0.numeric_value().or_else(|| self.spoken_value().map(|value| first_number(&value)))
     }
 
     /// Telescope patch: the value of a control whose value is words and not a bare number ("30%", "Chest").
@@ -560,7 +559,13 @@ impl NodeWrapper<'_> {
         if self.0.is_text_input() || self.0.role() == Role::Label {
             return None;
         }
-        self.0.value().filter(|value| !value.is_empty())
+        // A number on anything but a range is words too: Slint hands a list's "30" or a button's "+3" over as a number
+        self.0.value().filter(|value| !value.is_empty()).or_else(|| (!self.is_range()).then(|| self.0.numeric_value().map(|n| n.to_string())).flatten())
+    }
+
+    // Telescope patch
+    fn is_range(&self) -> bool {
+        matches!(self.0.role(), Role::Slider | Role::SpinButton | Role::ProgressIndicator)
     }
 
     pub(crate) fn notify_changes(

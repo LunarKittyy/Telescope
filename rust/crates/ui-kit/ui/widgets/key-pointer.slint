@@ -32,6 +32,8 @@ export component KeyPointer inherits Rectangle {
     accessible-role: slider;
     accessible-label: label;
     accessible-value: Math.round(u * 100) + "%, " + Math.round(v * 100) + "%";
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
     accessible-description: key-hint;
     accessible-enabled: enabled;
     forward-focus: scope;

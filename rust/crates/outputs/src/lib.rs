@@ -249,7 +249,21 @@ fn open_node(device: Option<String>, slot: u32, width: u32, height: u32, fps: u3
             let obs = v4l2::ObsWatch::start(&device);
             Box::new(V4l2 { camera, obs, bt709: Vec::new(), pipewire, leave: None }) as Box<dyn VideoOutput>
         })
-        .map_err(|e| if e.raw_os_error().is_some() { format!("{device}: {e}") } else { e.to_string() })
+        .map_err(|e| open_error(&device, &e))
+}
+
+/// What the banner says when device doesn't open.
+#[cfg(target_os = "linux")]
+fn open_error(device: &str, e: &std::io::Error) -> String {
+    use telescope_core::i18n::Fields;
+    match e.raw_os_error() {
+        // The desktop gives the cameras only to whoever is signed in at the computer itself, the group works from anywhere
+        Some(libc::EACCES) => telescope_core::i18n::tr("You don't have permission to use {device}. Run {command} in a terminal, then restart the computer.")
+            .field("device", device).field("command", "sudo usermod -aG video $USER"),
+        Some(libc::EBUSY) => telescope_core::i18n::tr("Another app is already sending its picture to {device}. Close that app or stop its camera.").field("device", device),
+        Some(_) => format!("{device}: {e}"),
+        None => e.to_string(),
+    }
 }
 
 #[cfg(windows)]
@@ -450,7 +464,7 @@ impl Outputs for VirtualCameras {
         {
             let setup = linux_setup::Setup { sys: &linux_setup::Real };
             return match action {
-                SetupAction::Load { persist } => setup.install(persist),
+                SetupAction::Load { persist, extras } => setup.install(persist, extras),
                 SetupAction::Reload => {
                     let _released = self.release_devices();
                     setup.reload()
@@ -703,6 +717,15 @@ mod tests {
         let sysfs = dir.to_string_lossy();
         assert_eq!(watched_node(&sysfs, None, 0), "");
         assert_eq!(watched_node(&sysfs, Some("/dev/video30"), 0), "/dev/video30");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_camera_that_is_taken_or_not_allowed_says_what_to_do() {
+        let says = |code: i32| open_error("/dev/video11", &std::io::Error::from_raw_os_error(code));
+        assert_eq!(says(libc::EACCES), "You don't have permission to use /dev/video11. Run sudo usermod -aG video $USER in a terminal, then restart the computer.");
+        assert_eq!(says(libc::EBUSY), "Another app is already sending its picture to /dev/video11. Close that app or stop its camera.");
+        assert!(says(libc::ENODEV).starts_with("/dev/video11: "), "{}", says(libc::ENODEV));
     }
 
     #[cfg(target_os = "linux")]

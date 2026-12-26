@@ -559,7 +559,8 @@ component TileFrame inherits Rectangle {
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-card; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.focus-requested(); } }
-    Tip { says: root.tip; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
+    in property <string> cut-name;
+    Tip { says: root.tip; detail: root.tip-detail; cut: root.cut-name; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
     @children
 }
 
@@ -567,6 +568,7 @@ component StreamTile inherits TileFrame {
     property <bool> has-thumb: root.thumb.width > 0;
     width: lay.preferred-width;
     tip: root.data.joined ? @tr("Edit picture") : root.data.focused ? "" : @tr("Show settings");
+    cut-name: stream-name.preferred-width > stream-name.width + 0.5px ? root.data.name : "";
     tip-detail: root.data.focused ? "" : root.data.joined && root.data.state != "" ? root.data.state : root.data.joined ? @tr("Choose its cameras, move them around and save layouts to switch between.") : @tr("Show this stream's settings in the cards.");
     lay := HorizontalLayout {
         padding-left: Theme.u(4);
@@ -593,7 +595,7 @@ component StreamTile inherits TileFrame {
                     alignment: center;
                     SourceIcon { named: root.data.icon; system: root.data.system; colour: root.data.colour; width: Theme.icon-small; height: self.width; }
                 }
-                Text { text: root.data.name; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
+                stream-name := Text { text: root.data.name; max-width: Theme.u(68); overflow: elide; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: 600; color: Theme.ink; }
             }
             Text { text: root.data.output; accessible-role: none; font-family: Theme.font; font-size: Theme.tiny; color: root.data.joined && root.data.state != "" ? StatusColors.of(root.data.kind) : Theme.ink2; }
             if root.data.joined && root.data.layouts.length > 0: ChoiceField {

@@ -102,11 +102,32 @@ impl Default for ConfigFile {
 fn read_if_there(path: &Path, there: &dyn Fn(&Path) -> bool) -> io::Result<Vec<u8>> {
     fs::read(path).map_err(|e| {
         let root = path.ancestors().last().filter(|root| !root.as_os_str().is_empty());
-        if e.kind() == io::ErrorKind::NotFound && root.is_some_and(|root| !there(root)) {
+        let away = || root.is_some_and(|root| !there(root)) || path.ancestors().any(leads_nowhere);
+        if e.kind() == io::ErrorKind::NotFound && away() {
             return io::Error::other(format!("the drive or server it is on isn't there: {e}"));
         }
         e
     })
+}
+
+/// A link to something that isn't there, like a folder on a drive that isn't mounted.
+fn leads_nowhere(path: &Path) -> bool {
+    path.is_symlink() && !path.exists()
+}
+
+/// The device a folder is on: another one after a drive was mounted over it. None when it isn't there, and on Windows, where a drive has its own letter.
+fn device_of(folder: &Path) -> Option<u64> {
+    #[cfg(unix)]
+    return fs::metadata(folder).ok().map(|m| std::os::unix::fs::MetadataExt::dev(&m));
+    #[cfg(not(unix))]
+    return { let _ = folder; None };
+}
+
+/// The file as this app last read or wrote it, and the device its folder was on.
+#[derive(Default)]
+struct Seen {
+    device: Option<u64>,
+    bytes: Option<Vec<u8>>,
 }
 
 /// Per file: the last unreadable contents backed up (one copy is enough) and where the copy went, until it's asked for.
@@ -120,6 +141,8 @@ struct SetAside {
     discarding: bool,
     /// Saves fail on purpose, so a test can see what the app does when the disk refuses.
     refusing: bool,
+    /// Kept from the start's read on, only in the app that holds the settings.
+    seen: Option<Seen>,
 }
 
 /// What a start with an unusable file has to say.
@@ -162,11 +185,41 @@ impl ConfigFile {
 
     /// load() for the start, when what the app holds comes from this read: a file that can't be read then isn't saved over later.
     pub fn load_at_start(&self) -> Value {
+        with_set_aside(&self.path, |s| s.seen = Some(Seen::default()));
         self.read(Mode::Start).unwrap_or_else(|_| empty())
+    }
+
+    fn device(&self) -> Option<u64> {
+        device_of(self.path.parent().unwrap_or(Path::new(".")))
+    }
+
+    fn note_seen(&self, bytes: Option<Vec<u8>>) {
+        let device = self.device();
+        with_set_aside(&self.path, |s| if let Some(seen) = &mut s.seen { *seen = Seen { device, bytes } });
+    }
+
+    /// A drive that came after the start brought settings this app never read, so what it holds must not be saved over them.
+    fn notice_other_settings(&self) {
+        let Some(device) = self.device() else { return };
+        if with_set_aside(&self.path, |s| s.seen.as_ref().is_none_or(|seen| seen.device == Some(device))) {
+            return;
+        }
+        let Ok(bytes) = fs::read(&self.path) else { return };
+        with_set_aside(&self.path, |s| match &mut s.seen {
+            // The same drive again under a new number
+            Some(seen) if seen.bytes.as_ref() == Some(&bytes) => seen.device = Some(device),
+            _ => s.unread = true,
+        });
+    }
+
+    /// Whether the start couldn't read the file and nothing has since, so the app holds defaults.
+    pub fn is_unread(&self) -> bool {
+        with_set_aside(&self.path, |s| s.unread)
     }
 
     /// load_config(strict=True): an error when the file is there but can't be read, for callers about to save over it.
     pub fn load_strict(&self) -> io::Result<Value> {
+        self.notice_other_settings();
         if with_set_aside(&self.path, |s| s.unread) {
             return Err(io::Error::other("the settings file couldn't be read when Telescope started"));
         }
@@ -176,11 +229,13 @@ impl ConfigFile {
     /// After a start that couldn't read the file: None if it did read it, else the file read again, for the app to take in instead of
     /// saving its defaults over it. Saving is open again once this has read it.
     pub fn reread_after_unread_start(&self) -> Option<io::Result<Value>> {
+        self.notice_other_settings();
         if !with_set_aside(&self.path, |s| s.unread) {
             return None;
         }
         let read = self.read(Mode::Strict);
         if read.is_ok() {
+            self.note_seen(fs::read(&self.path).ok());
             with_set_aside(&self.path, |s| s.unread = false);
         }
         Some(read)
@@ -195,8 +250,18 @@ impl ConfigFile {
         let mut attempt = 0;
         let data = loop {
             match read(&self.path) {
-                Ok(data) => break data,
-                Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(empty()),
+                Ok(data) => {
+                    if mode == Mode::Start {
+                        self.note_seen(Some(data.clone()));
+                    }
+                    break data;
+                }
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                    if mode == Mode::Start {
+                        self.note_seen(None);
+                    }
+                    return Ok(empty());
+                }
                 // Often brief (a virus scanner or sync app holding the file); starting fresh would save over it later. Missing rights
                 // on Linux don't pass by themselves, and a wait would hold up the window at every save
                 Err(e) if attempt == 2 || (cfg!(unix) && e.kind() == io::ErrorKind::PermissionDenied) => {
@@ -293,7 +358,9 @@ impl ConfigFile {
         let text = json::dumps(cfg, Style::CONFIG);
         // Python writes the file in text mode, which turns each newline into the platform's
         let text = if cfg!(windows) { text.replace('\n', "\r\n") } else { text };
-        self.write_atomically(text.as_bytes())
+        self.write_atomically(text.as_bytes())?;
+        self.note_seen(Some(text.into_bytes()));
+        Ok(())
     }
 
     pub(crate) fn write_atomically(&self, bytes: &[u8]) -> io::Result<()> {
@@ -304,13 +371,15 @@ impl ConfigFile {
     fn write_with(&self, bytes: &[u8], chmod: Chmod) -> io::Result<()> {
         let dir = self.path.parent().unwrap_or(Path::new("."));
         private_dir(dir, chmod)?;
+        // Someone who keeps the file elsewhere links to it: a rename onto the link would replace it with a copy
+        let path = if self.path.is_symlink() { fs::canonicalize(&self.path)? } else { self.path.clone() };
         // Its own name per write, so two writers (the app and the command line) never share a half-written file
         static WRITES: AtomicU64 = AtomicU64::new(0);
-        let mut tmp_name = self.path.file_name().unwrap_or_default().to_os_string();
+        let mut tmp_name = path.file_name().unwrap_or_default().to_os_string();
         tmp_name.push(format!(".tmp-{}-{}", std::process::id(), WRITES.fetch_add(1, Ordering::Relaxed)));
-        let tmp = self.path.with_file_name(tmp_name);
+        let tmp = path.with_file_name(tmp_name);
         let written = open_private(&tmp, chmod).and_then(|mut f| f.write_all(bytes).and_then(|_| f.flush()).and_then(|_| f.sync_all()));
-        let result = written.and_then(|_| fs::rename(&tmp, &self.path));
+        let result = written.and_then(|_| fs::rename(&tmp, &path));
         if result.is_err() {
             // A full disk or a refused rename leaves half a file that nothing reads again
             let _ = fs::remove_file(&tmp);

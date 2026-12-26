@@ -242,6 +242,8 @@ export component Pad inherits Rectangle {
     accessible-role: slider;
     accessible-label: label;
     accessible-value: spoken;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
     accessible-enabled: enabled;
     accessible-description: Spoken.more(label, tip, tip-detail, "");
     accessible-action-increment => { if (enabled) { set-to(shown-x + step-x, shown-y); } }

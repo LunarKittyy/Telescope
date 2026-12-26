@@ -123,6 +123,10 @@ fn names(all: &[ItemRc]) -> Vec<String> {
             }
         }
         if !is_control(item) {
+            // Orca takes the hint for the name then, and reads it again as the hint
+            if label.is_empty() && !says(item, Says::Description).is_empty() {
+                wrong("a hint without a name is heard twice (make it the name)");
+            }
             continue;
         }
         let role_word = format!("{role:?}").to_lowercase();
@@ -146,8 +150,9 @@ fn names(all: &[ItemRc]) -> Vec<String> {
         if role == AccessibleRole::Slider && value.is_empty() {
             wrong("a slider with no value to speak");
         }
-        if role == AccessibleRole::Slider && !value.is_empty() && only_a_value(&value) && says(item, Says::ValueMinimum).is_empty() {
-            wrong("a number with no range");
+        // Without one a screen reader is told +-1.8e308
+        if role == AccessibleRole::Slider && (says(item, Says::ValueMinimum).is_empty() || says(item, Says::ValueMaximum).is_empty()) {
+            wrong("a slider with no range");
         }
         if says(item, Says::Description) == label && !label.is_empty() {
             wrong("its description is its name again");
