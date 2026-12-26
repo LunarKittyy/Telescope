@@ -357,6 +357,30 @@ fn a_config_that_stays_locked_at_start_is_never_saved_over_and_is_taken_in_once_
 }
 
 #[test]
+fn a_start_while_the_drive_with_the_config_is_away_doesnt_save_over_it_later() {
+    let f = file_in(&scratch_dir("config"));
+    let away = |path: &Path| read_if_there(path, &|_| false);
+    assert_eq!(f.read_with(Mode::Start, &away, &|_| {}).unwrap(), empty());
+    // The drive is back, with the settings on it
+    fs::write(f.path(), json::dumps(&json!({"version": CONFIG_VERSION, "selected_device": "Phone1"}), Style::CONFIG)).unwrap();
+    assert!(f.load_strict().is_err(), "what the app holds is defaults");
+    assert_eq!(f.reread_after_unread_start().unwrap().unwrap()["selected_device"], json!("Phone1"));
+}
+
+#[test]
+fn a_first_start_is_one_where_the_drive_is_there() {
+    let f = file_in(&scratch_dir("config"));
+    assert_eq!(f.load_at_start(), empty());
+    assert!(f.load_strict().is_ok(), "and it can save");
+    #[cfg(windows)]
+    if let Some(drive) = ('D'..='Z').rev().map(|letter| format!("{letter}:\\")).find(|root| !Path::new(root).exists()) {
+        let f = ConfigFile::at(Path::new(&drive).join("Telescope").join("telescope_config.json"));
+        assert_eq!(f.load_at_start(), empty());
+        assert!(f.load_strict().is_err());
+    }
+}
+
+#[test]
 fn a_config_nested_too_deep_is_backed_up_not_fatal() {
     let text = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
     let (dir, f) = file_with(text.as_bytes());

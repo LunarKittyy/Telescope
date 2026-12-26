@@ -189,6 +189,28 @@ fn a_receiver_holding_the_picture_while_the_size_changes_leaves_the_sender_liste
     assert_eq!((info.width, info.height), (16, 8), "the info is as it was");
     drop(reading);
     assert_eq!(sender.resize(32, 24), Ok(Resized::Yes));
+    sender.send(&[10u8; 32 * 24 * 4]).expect("sending after the resize");
     let Info::Found(info) = sender_info(name) else { panic!("no info") };
     assert_eq!((info.width, info.height), (32, 24));
+}
+
+#[test]
+fn receivers_keep_the_last_picture_until_one_of_the_new_size_is_there() {
+    let _turn = turn();
+    let name = "Telescope test resize no gap";
+    let mut sender = backend().open(name, 16, 8).expect("a sender");
+    let (before, after) = (vec![200u8; 16 * 8 * 4], vec![90u8; 32 * 24 * 4]);
+    sender.send(&before).expect("sending");
+    assert_eq!(sender.resize(32, 24), Ok(Resized::Yes));
+    let (width, height, _, pixels) = read_back(name);
+    assert_eq!((width, height), (16, 8), "a picture of the new size with nothing in it was shared");
+    assert_eq!(pixels, before);
+    let reading = HeldAccess::of(name);
+    sender.send(&after).expect("a picture dropped while a receiver reads");
+    drop(reading);
+    assert_eq!(read_back(name).3, before);
+    sender.send(&after).expect("sending after the resize");
+    let (width, height, _, pixels) = read_back(name);
+    assert_eq!((width, height), (32, 24));
+    assert_eq!(pixels, after);
 }

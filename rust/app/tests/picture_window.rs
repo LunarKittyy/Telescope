@@ -317,6 +317,26 @@ fn the_main_window_has_a_tile_for_it_that_switches_layouts() {
     assert_eq!(r.w.state.borrow().picture.layout, "Desk");
 }
 
+#[test]
+fn its_tile_says_when_no_camera_carries_it_any_more_and_drops_the_old_picture() {
+    let r = opened("pic-tile-gone", json!([{"source": "pixel", "output": 0}, {"source": "oneplus", "output": 1}, {"source": "third", "output": 2}]), true);
+    r.w.ui.show().unwrap();
+    stream(&r, 3);
+    let id = r.rows("tiles")[0]["id"].clone();
+    let tile = || r.tile(&id).expect("the picture's tile");
+    assert_eq!((tile()["output"].as_str(), tile()["state"].as_str()), ("to Telescope", ""));
+    r.worker(0).slot().publish(rig::frame());
+    r.w.update_thumbnails();
+    r.until("its picture", |r| r.tile_pictured(&id));
+    r.w.with_flow(|flow, host| flow.stop_stream(host, Some("pixel")));
+    r.pump();
+    assert_eq!(tile()["output"], "not going out");
+    assert_eq!(tile()["state"], "All its cameras go to a virtual camera of their own. Take one of them out there.");
+    assert!(!r.tile_pictured(&id), "the last picture stayed on the tile");
+    r.w.with_flow(|flow, host| flow.start_next_to(host, "pixel"));
+    r.until("it goes out again", |_| tile()["output"] == "to Telescope" && tile()["state"].is_empty());
+}
+
 /// The first control with this name in the window, clicked in its middle.
 fn click(r: &Rig, label: &str) {
     use slint::platform::{PointerEventButton, WindowEvent};

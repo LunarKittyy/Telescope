@@ -167,6 +167,41 @@ fn the_tiles_stay_under_the_pointer_and_a_banner_that_is_pointed_at_waits_to_go(
     assert!(find("Dismiss").is_none(), "gone once the pointer has left");
 }
 
+#[test]
+fn a_banner_that_goes_and_comes_right_back_is_read_out_once() {
+    use slint::Model;
+    use slint_interpreter::Value as SValue;
+    let _still = offscreen::freeze_clock();
+    let r = few_cards("steady-read-once");
+    let spoken = |name: &str| {
+        let Ok(SValue::Model(texts)) = r.w.ui.get_global_property("Spoken", name) else { panic!("{name} isn't a list") };
+        texts.iter().any(|text| matches!(text, SValue::String(text) if text.starts_with("One")))
+    };
+    let heard = || spoken("said") || spoken("said-at-once");
+    let banner_goes = |on: bool| {
+        match on {
+            true => r.w.state.borrow_mut().banners.show("one", banner("One"), Until::Cleared),
+            false => r.w.state.borrow_mut().banners.clear(Some("one"), None),
+        }
+        r.w.process();
+        frames(&r, 9);
+    };
+    banner_goes(true);
+    assert!(heard(), "it's read out when it comes up");
+    // Other news takes its place in what was said last
+    for (text, urgent) in [("Ready", false), ("Streaming", false), ("Wrong", true), ("Worse", true)] {
+        r.w.ui.invoke_global("Spoken", "say", &[SValue::String(text.into()), SValue::Bool(urgent)]).unwrap();
+    }
+    assert!(!heard());
+    banner_goes(false);
+    banner_goes(true);
+    assert!(!heard(), "read out again though it was only gone for a moment");
+    r.w.ui.invoke_global("Spoken", "hush", &[]).unwrap();
+    banner_goes(false);
+    banner_goes(true);
+    assert!(heard(), "later it's news again");
+}
+
 const KIT: &str = r#"
 import { Theme, Button, ChoiceField, DialogFrame, WindowBox } from "@ui-kit/ui-kit.slint";
 export { WindowBox, Motion, Tips } from "@ui-kit/ui-kit.slint";
