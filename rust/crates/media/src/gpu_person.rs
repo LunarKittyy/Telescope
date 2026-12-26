@@ -737,6 +737,85 @@ mod tests {
         assert_eq!(made.pipelines.len(), SHADER.matches("@compute").count(), "ENTRIES lacks one");
     }
 
+    /// A dark figure in front of a bright wall, 1280 x 720, and a lamp that is on or off.
+    fn figure(lamp: bool) -> [(Vec<u8>, u32, u32); 3] {
+        let (w, h) = (1280, 720);
+        let luma = (0..w * h).map(|i| {
+            let (x, y) = ((i % w) as f32 / w as f32, (i / w) as f32 / h as f32);
+            let side = x - 0.5;
+            let figure = side * side * 40.0 + (y - 1.0) * (y - 1.0) * 4.0 < 1.0 || side * side * 90.0 + (y - 0.35) * (y - 0.35) * 30.0 < 1.0;
+            if figure { 60 } else if lamp && x < 0.2 && y < 0.3 { 230 } else { 180 }
+        }).collect();
+        [(luma, 1280, 720), (vec![128; w * h / 4], 640, 360), (vec![128; w * h / 4], 640, 360)]
+    }
+
+    /// Shows a stream one more picture. Gives how much person its left and its right half have in the last answer, and how much of the left half's room is known.
+    fn shown(gpu: &Gpu, kit: &PersonKit, state: &mut PersonState, number: u64, lamp: bool) -> [f32; 3] {
+        let planes = figure(lamp).map(|(data, w, h)| {
+            let texture = gpu.texture(w, h, wgpu::TextureFormat::R8Unorm);
+            gpu.write_plane(&texture, &data, w);
+            texture
+        });
+        let size = STANDS;
+        let read = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: None, size, usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        kit.find(gpu, &mut enc, state, &planes, (1280, 720), number * 33_333_333, (&PersonCut::default(), 0));
+        enc.copy_buffer_to_buffer(&state.kept, 0, &read, 0, size);
+        gpu.wait_for(gpu.submit([enc.finish()]), &|| false).unwrap();
+        read.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+        gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        let bytes = read.slice(..).get_mapped_range().unwrap();
+        let last = |i: usize| f32::from_le_bytes(bytes.as_chunks::<16>().0[i][12..].try_into().unwrap());
+        let ((gw, gh), at, (rw, rh)) = (state.view.grid, state.view.at, room_size((1280, 720)));
+        let mut sums = [0.0; 3];
+        for i in 0..gw * gh {
+            let x = at.x + (i % gw) as f32 / gw as f32 * at.w;
+            sums[usize::from(x > 0.5)] += last(state.turn as usize * PIXELS + i);
+        }
+        let room = (STANDS as usize - 4 * PIXELS * 16) / 16;
+        sums[2] = (0..rw * rh).filter(|i| i % rw < rw / 2 && last(room + i) > 6.0).count() as f32 / (rw * rh / 2) as f32;
+        sums
+    }
+
+    #[test]
+    fn what_a_second_look_says_changes_what_the_card_remembers() {
+        use telescope_core::second_look::Said;
+        let Some(gpu) = Gpu::shared().filter(|gpu| !gpu.is_software() && able(&gpu.device.limits(), Net::shared())) else {
+            eprintln!("no graphics card here that finds people: skipped");
+            return;
+        };
+        let kit = gpu.scoped(|| PersonKit::build(&gpu)).unwrap().unwrap();
+        let mut state = PersonState { aware: false, ..kit.state(&gpu, (1280, 720)) };
+        let mut next = |state: &mut PersonState, number: u64, lamp: bool| {
+            state.second.rest();
+            shown(&gpu, &kit, state, number, lamp)
+        };
+        let left = || Some((0..480 * 270).map(|i| u8::from(i % 480 < 240)).collect());
+        let before = (0..4).map(|n| next(&mut state, n, false)).last().unwrap();
+        assert!(before[0] > 1000.0 && before[1] > 1000.0 && before[2] < 0.95, "{before:?}");
+        // Everything moved after a look this long ago, so it changes nothing
+        state.second.has_said(Said { at: -1.0, nobody: true, gone: left() });
+        assert_eq!(next(&mut state, 4, false), before);
+        state.second.has_said(Said { at: 0.13, nobody: false, gone: left() });
+        let after = next(&mut state, 5, false);
+        assert!(after[0] < 1.0 && (after[1] - before[1]).abs() < 50.0 && after[2] > 0.99, "{after:?}");
+        // Nobody is there from the picture after until something moves
+        state.second.has_said(Said { at: 0.16, nobody: true, gone: None });
+        next(&mut state, 6, false);
+        assert_eq!(next(&mut state, 7, false)[..2], [0.0; 2]);
+        next(&mut state, 8, true);
+        assert!(next(&mut state, 9, true)[1] > 1000.0);
+    }
+
+    #[test]
+    fn what_to_let_go_of_goes_up_as_sixteen_ones_and_zeros_a_number() {
+        let gone: Vec<u8> = (0..4 * 240 * 135).map(|i| u8::from(i % 5 == 0 || i > 100_000)).collect();
+        let sent = bits(&gone);
+        assert_eq!(sent.len(), let_go_bytes((240, 135)));
+        let read = |i: usize| f32::from_le_bytes(sent.as_chunks::<4>().0[i / BITS]) as u32 >> (i % BITS) & 1;
+        assert!(gone.iter().enumerate().all(|(i, g)| read(i) == u32::from(*g)));
+    }
+
     #[test]
     fn the_sums_of_every_shape_have_room() {
         let net = Net::shared();

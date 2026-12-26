@@ -730,9 +730,9 @@ fn cell_now(at: vec2<i32>) -> vec3<f32> {
     let by = vec2<f32>(frame.room_size) / vec2<f32>(frame.cells);
     let a = vec2<u32>((p + 0.25) * by);
     let b = vec2<u32>((p + 0.75) * by);
-    let from = frame.work + 2u * N;
+    let source = frame.work + 2u * N;
     let w = frame.room_size.x;
-    return (data[from + a.y * w + a.x].xyz + data[from + a.y * w + b.x].xyz + data[from + b.y * w + a.x].xyz + data[from + b.y * w + b.x].xyz) / 4.0;
+    return (data[source + a.y * w + a.x].xyz + data[source + a.y * w + b.x].xyz + data[source + b.y * w + a.x].xyz + data[source + b.y * w + b.x].xyz) / 4.0;
 }
 
 // Second_look's Stood: by how much each cell, with the five by five around it, is off what it was

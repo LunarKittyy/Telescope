@@ -58,6 +58,11 @@ scrcpy-server (inside the program)
     Copyright (C) 2018 Genymobile, Copyright (C) 2018-2026 Romain Vimont.
     License: Apache 2.0, whose text is at the end of this file.
     Source: https://github.com/Genymobile/scrcpy
+
+MediaPipe's selfie segmenter (inside the program, the weights only)
+    Background finds you with it. Used twice: as released, and trained further for Telescope with four more inputs.
+    Copyright (c) Google LLC. License: Apache 2.0, whose text is at the end of this file.
+    Source: https://github.com/google-ai-edge/mediapipe
 """
 
 DOWNLOADED = """

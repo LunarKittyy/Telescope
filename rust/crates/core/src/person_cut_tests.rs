@@ -563,3 +563,64 @@ fn a_clip_cut_out() {
     took.sort();
     println!("finding and laying out, median: {:?}", took[took.len() / 2]);
 }
+
+/// A finder that has looked at the figure for a few pictures, with somebody everywhere in its last answer, and the seconds it ended at.
+fn sure_of_everything(frame: &mut Frame) -> (PersonFinder, f32) {
+    let mut finder = PersonFinder::default();
+    for n in 0..4u64 {
+        frame.time_ns = 1_000_000_000 + n * 33_333_333;
+        finder.find(frame, &PersonCut::default(), 0);
+    }
+    let whole = View::whole((1920, 1080));
+    (finder.view, finder.now.0) = (Some(whole), seen_in(finder.quarter.as_ref().unwrap(), whole));
+    (finder.now.1, finder.sure) = (vec![1.0; PIXELS], vec![255; PIXELS]);
+    finder.second.rest();
+    (finder, 0.1)
+}
+
+/// What a second look says that lets the left half of the picture go.
+fn left_half_goes(at: f32) -> Said {
+    Said { at, nobody: false, gone: Some((0..480 * 270).map(|i| u8::from(i % 480 < 240)).collect()) }
+}
+
+#[test]
+fn what_a_second_look_lets_go_of_leaves_the_last_answer_and_is_known_as_room() {
+    let mut frame = figure(1920, 1080, 0.0);
+    let (mut finder, at) = sure_of_everything(&mut frame);
+    let (left, right) = (72 * WIDTH + 40, 72 * WIDTH + 200);
+    finder.room.forget();
+    finder.room.learn(&seen_in(finder.quarter.as_ref().unwrap(), View { grid: (480, 270), at: Area::WHOLE }), (480, 270), View::whole((1920, 1080)), &[1.0; PIXELS], &[0.0; PIXELS]);
+    finder.second.has_said(left_half_goes(at));
+    finder.let_go((1920, 1080));
+    assert_eq!((finder.now.1[left], finder.sure[left], finder.now.1[right], finder.sure[right]), (0.0, 0, 1.0, 255));
+    let known = finder.room.against(&finder.now.0, View::whole((1920, 1080))).unwrap();
+    assert_eq!((known[left][1], known[right][1]), (1.0, 0.0));
+}
+
+#[test]
+fn a_late_answer_only_counts_where_nothing_moved_since_and_for_the_same_picture() {
+    let mut frame = figure(1920, 1080, 0.0);
+    let (mut finder, at) = sure_of_everything(&mut frame);
+    // It looked before the picture's first cells came to rest
+    finder.second.has_said(left_half_goes(-1.0));
+    finder.let_go((1920, 1080));
+    assert!(finder.sure.iter().all(|s| *s == 255), "everything moved since");
+    finder.second.has_said(left_half_goes(at));
+    finder.let_go((1280, 720));
+    assert!(finder.sure.iter().all(|s| *s == 255), "the camera's pictures have another size");
+}
+
+#[test]
+fn nobody_is_shown_while_nobody_is_there_until_something_moves() {
+    let mut frame = figure(1920, 1080, 0.0);
+    let (mut finder, at) = sure_of_everything(&mut frame);
+    finder.second.has_said(Said { at, nobody: true, gone: None });
+    let shown = |finder: &mut PersonFinder, frame: &mut Frame, n: u64| {
+        frame.time_ns = 1_000_000_000 + n * 33_333_333;
+        finder.find(frame, &PersonCut::default(), 0);
+        finder.now.1.iter().filter(|m| **m > 0.5).count()
+    };
+    assert_eq!([4, 5, 6].map(|n| shown(&mut finder, &mut frame, n)), [0; 3]);
+    let mut moved = figure(1920, 1080, 0.1);
+    assert!(shown(&mut finder, &mut moved, 7) > 1000, "at once");
+}

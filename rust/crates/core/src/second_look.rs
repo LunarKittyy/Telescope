@@ -389,6 +389,22 @@ impl SecondLook {
     }
 }
 
+/// For tests here and of the card's half.
+#[cfg(any(test, feature = "scalar-switch"))]
+impl SecondLook {
+    /// As if this had come of a look.
+    pub fn has_said(&mut self, said: Said) {
+        let (send, answer) = sync_channel(1);
+        send.send((Judge::default(), said)).expect("there is room for it");
+        (self.out, self.answer) = (true, Some(Mutex::new(answer)));
+    }
+
+    /// Nothing is looked at from now on.
+    pub fn rest(&mut self) {
+        self.next = 1 << 30;
+    }
+}
+
 /// How sure the second model is of each pixel of a view, 0 to 1.
 fn asked(runner: &mut Runner, look: &Look) -> Vec<f32> {
     let (w, h) = look.view.grid;

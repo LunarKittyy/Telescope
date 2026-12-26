@@ -55,6 +55,8 @@ The pack zips are LZMA, about a quarter smaller than deflate. The app reads both
 
 Background doesn't use the pack. The app carries the selfie segmenter's weights (`rust/crates/person-net/assets/person_net.f16`, 213 KB) and runs them itself, on the graphics card or the processor. They started as MediaPipe's and were trained further to also use the last answer, the room remembered behind the person and what moved.
 
+The weights as MediaPipe has them are in there too (`plain_net.f16`, another 213 KB). About once a second they look at the picture without knowing what came before, on the processor and in a thread of their own (`rust/crates/core/src/second_look.rs`). That's how a chair that was taken for a person gets back into the background.
+
 `rust/tools/teach_person_net.py` repeats that in three steps: `photos` fetches the free photos listed in `teach_person_net.txt`, `cut` cuts the people out of them with the matting pack's model and `teach` trains on made up scenes for an hour on a graphics card and writes the file. It needs NumPy, OpenCV, ONNX Runtime and PyTorch, which the app doesn't. A new segmenter in the pack doesn't have to change this one. A model with other layers also needs its list in `rust/crates/person-net/src/lib.rs` changed.
 
 ### The matting pack
