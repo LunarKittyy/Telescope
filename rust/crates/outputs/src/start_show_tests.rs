@@ -222,8 +222,9 @@ fn a_start_that_ends_before_the_stream_takes_the_camera_lets_it_go() {
     rig.start.step(None, 3);
     assert!(rig.draws());
     rig.start.step(None, 0);
-    until(|| !rig.held());
-    assert!(!rig.screen.running());
+    // Its thread ends a moment after the camera is closed
+    until(|| !rig.screen.running());
+    assert!(!rig.held());
     // Nothing streams any more: the wait screen is asked for again
     rig.screen.show(64, 36, &Shown::default(), false);
     until(|| rig.held());
