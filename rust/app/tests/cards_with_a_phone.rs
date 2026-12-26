@@ -209,3 +209,103 @@ fn a_switch_shows_what_its_card_holds_also_when_the_card_says_no() {
     disagree(&r, "while another phone starts", &|| (), &mut wrong);
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }
+
+/// Uses every slider, dial and pad on the cards: their names, what their card made something else of, and the ones left showing something else than it holds.
+fn dragged(r: &Rig, only: Option<&[&str]>, after: &dyn Fn()) -> (std::collections::BTreeSet<String>, Vec<String>, Vec<String>) {
+    let (mut changed, mut wrong) = (Vec::new(), Vec::new());
+    let wait = |ms: u64| {
+        (0..ms / 100).for_each(|_| r.tick(100));
+        r.w.process();
+    };
+    let look_again = || {
+        for which in ["count", "quiet"] {
+            let Ok(slint_interpreter::Value::Number(count)) = r.w.ui.get_global_property("Answers", which) else { panic!("no Answers") };
+            r.w.ui.set_global_property("Answers", which, slint_interpreter::Value::Number(count + 1.0)).unwrap();
+        }
+        r.tick(100);
+    };
+    let mut all = ElementQuery::from_root(&r.w.ui).match_descendants().match_accessible_role(AccessibleRole::Slider).find_all();
+    let mut seen = std::collections::BTreeSet::new();
+    all.retain(|e| seen.insert(format!("{:?} {:?}", e.accessible_label(), e.absolute_position())));
+    all.retain(|e| only.is_none_or(|only| e.accessible_label().is_some_and(|label| only.contains(&label.as_str()))));
+    let mut used = std::collections::BTreeSet::new();
+    for e in &all {
+        let ways: [&dyn Fn(); 4] = [&|| e.invoke_accessible_increment_action(), &|| e.invoke_accessible_decrement_action(), &|| press_at(r, e, 0.98), &|| press_at(r, e, 0.02)];
+        for (n, way) in ways.iter().enumerate() {
+            if !e.is_valid() || e.accessible_enabled() == Some(false) || e.size().width == 0.0 {
+                continue;
+            }
+            let label = e.accessible_label().unwrap_or_default();
+            let before = e.accessible_value();
+            let place = || e.is_valid().then(|| (e.accessible_value(), handles(r, e)));
+            way();
+            wait(if n < 2 { 300 } else { 700 }); // the handle glides there, and a click on a track waits for a second one first
+            let picked = place();
+            r.w.process();
+            after();
+            wait(1000);
+            let shows = place();
+            look_again();
+            wait(600);
+            let holds = place();
+            if shows != holds {
+                wrong.push(format!("{label:?} shows {shows:?}, its card holds {holds:?}"));
+            }
+            if picked != holds {
+                changed.push(format!("{label:?} way {n}: {before:?} {picked:?} became {holds:?}"));
+            }
+            used.insert(label.to_string());
+        }
+    }
+    (used, changed, wrong)
+}
+
+/// Where the handles drawn on a control are: its number is the card's own words, while the handle stays where it was put.
+fn handles(r: &Rig, control: &ElementHandle) -> Vec<(i32, i32)> {
+    let (at, size) = (control.absolute_position(), control.size());
+    let inside = |p: &LogicalPosition| (at.x - 12.0..at.x + size.width + 12.0).contains(&p.x) && (at.y - 12.0..at.y + size.height + 12.0).contains(&p.y);
+    ["Slider::handle", "RangeSlider::handle", "Pad::handle", "Dial::rt"].iter().flat_map(|id| ElementHandle::find_by_element_id(&r.w.ui, id))
+        .map(|h| h.absolute_position()).filter(inside).map(|p| ((p.x - at.x).round() as i32, (p.y - at.y).round() as i32)).collect()
+}
+
+/// A click this far along and up a control.
+fn press_at(r: &Rig, e: &ElementHandle, share: f32) {
+    let (at, size, button) = (e.absolute_position(), e.size(), PointerEventButton::Left);
+    let position = LogicalPosition::new(at.x + size.width * share, at.y + size.height * if size.height > 60.0 { share } else { 0.5 });
+    let window = r.w.ui.window();
+    window.dispatch_event(WindowEvent::PointerMoved { position });
+    window.dispatch_event(WindowEvent::PointerPressed { position, button });
+    window.dispatch_event(WindowEvent::PointerReleased { position, button });
+}
+
+/// Every slider, dial and pad of a window after `ready`, or `only` these. The ones named in `there` have to be among them.
+fn sliders_agree(name: &str, ready: impl Fn(&Rig), only: Option<&[&str]>, there: &[&str]) {
+    let phone = |id: &str| json!({"id": id, "name": id, "token": "t", "ips": ["10.0.0.2"], "cert_sha256": "ab".repeat(32)});
+    let seed = json!({"plugins": {"on": ORDER},
+                      "plugin_configs": {"connection": {"phones": [phone("pixel"), phone("oneplus")], "selected_phone": "pixel"}}});
+    let r = Rig::seeded_on_bus(name, seed, |link, bus| in_order(every_plugin_on(bus, Arc::new(OneCamera), link.clone())));
+    r.w.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));
+    r.w.ui.show().unwrap();
+    r.pump();
+    // A phone that never does what it's asked
+    let state: Value = serde_json::from_str(&std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/state.json")).unwrap()).unwrap();
+    says(&r, &state);
+    ready(&r);
+    r.skip(1000);
+    let (used, changed, wrong) = dragged(&r, only, &|| says(&r, &state));
+    eprintln!("Used: {used:?}\nMade something else of by their card:\n{}", changed.join("\n"));
+    assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+    assert!(there.iter().all(|label| used.contains(*label)), "{used:?}");
+}
+
+#[test]
+fn a_slider_dial_or_pad_shows_what_its_card_holds_with_every_card_on() {
+    sliders_agree("sliders-everything-on", crate::whats_on::everything_on, None, &["Blur", "Clarity", "Gamma colour", "Speed", "Tolerance"]);
+}
+
+#[test]
+fn a_slider_dial_or_pad_shows_what_its_card_holds_with_the_camera_set_by_hand() {
+    let by_hand = |r: &Rig| crate::whats_on::set(r, "camera_control", &json!({"exp_manual": true, "wb_manual": true, "focus_manual": true, "iso": 400, "shutter_ns": 10_000_000}));
+    let camera = ["ISO", "Shutter", "Temperature", "Tint", "Distance", "Zoom"];
+    sliders_agree("sliders-by-hand", by_hand, Some(&camera), &camera);
+}
