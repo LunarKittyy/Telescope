@@ -1509,9 +1509,6 @@ msgstr "{n}초 후 복사…"
 msgid "Corners"
 msgstr "모서리"
 
-msgid "Could not save settings. Check disk space and permissions."
-msgstr "설정을 저장하지 못했어요. 디스크 공간과 권한을 확인하세요."
-
 msgid "Couldn't add more virtual cameras"
 msgstr "가상 카메라를 더 추가하지 못했어요"
 
@@ -7393,9 +7390,6 @@ msgstr "Telescope - 배터리 부족"
 msgid "Telescope - Phone Running Hot"
 msgstr "Telescope - 휴대폰 발열"
 
-msgid "Telescope - Save failed"
-msgstr "Telescope - 저장 실패"
-
 msgid "Telescope - Video Preview"
 msgstr "Telescope - 비디오 미리보기"
 
@@ -9656,6 +9650,10 @@ msgstr "배포판에 설치할 것"
 msgid "What to try"
 msgstr "해결 방법"
 
+#, python-brace-format
+msgid "What you change now is lost when Telescope closes. Check that the drive isn't full and that Telescope may write to {folder}."
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "휴대폰에서 이 컴퓨터를 부르는 이름이에요."
 
@@ -9939,6 +9937,9 @@ msgid "Your picture"
 msgstr ""
 
 msgid "Your saved presets aren't deleted."
+msgstr ""
+
+msgid "Your settings can't be saved"
 msgstr ""
 
 msgid "Your settings couldn't be read"
@@ -11660,6 +11661,9 @@ msgstr "∞"
 #~ msgid "Copy the link, to open it on a device that can't scan the code"
 #~ msgstr "코드를 스캔할 수 없는 기기에서 열 수 있도록 링크 복사"
 
+#~ msgid "Could not save settings. Check disk space and permissions."
+#~ msgstr "설정을 저장하지 못했어요. 디스크 공간과 권한을 확인하세요."
+
 #~ msgid "Couldn't check GitHub's certificate, so updates weren't checked. Security software or a network that inspects HTTPS can cause this."
 #~ msgstr "GitHub 인증서를 확인할 수 없어 업데이트 확인을 건너뛰었어요. 보안 소프트웨어나 HTTPS를 검사하는 네트워크 환경이 원인일 수 있어요."
 
@@ -13355,6 +13359,9 @@ msgstr "∞"
 
 #~ msgid "Taking the photo, the video is paused…"
 #~ msgstr "사진 촬영 중, 동영상 일시 정지됨…"
+
+#~ msgid "Telescope - Save failed"
+#~ msgstr "Telescope - 저장 실패"
 
 #, python-brace-format
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."

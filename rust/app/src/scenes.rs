@@ -2373,6 +2373,19 @@ pub fn all() -> Vec<Scene> {
             ..Setup::window(Some(services_with(quiet(), Changes { vcam_ready: true, ..Changes::default() })), config, WIDTH_THREE_COL, 700.0)
         }
     }));
+    scenes.push(Scene::new("banner-save-failed", || Setup {
+        page: Page::WindowTop,
+        then: Some(Box::new(|w| {
+            let mut state = w.state.borrow_mut();
+            state.file.refuse_saves(true);
+            state.save_now();
+            drop(state);
+            telescope_shell::scenes::hold_still(w);
+            w.process();
+            wait(w, 1000);
+        })),
+        ..Setup::window(Some(services_with(quiet(), Changes::default())), main_window_config(true), WIDTH_THREE_COL, 700.0)
+    }));
     // The Presets window: as it opens, in the smallest main window, with a preset deleted, and with a hundred of them
     for (id, size) in [("presets-window", (WIDTH_THREE_COL, 900.0)), ("presets-window-small", SMALLEST), ("presets-window-deleted", (WIDTH_THREE_COL, 900.0)), ("presets-window-hundred", (WIDTH_THREE_COL, 900.0))] {
         scenes.push(Scene::new(id, move || {
