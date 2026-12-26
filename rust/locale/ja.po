@@ -813,12 +813,6 @@ msgstr "明るさ、色相、彩度のカーブです。"
 msgid "Bring forward"
 msgstr "前面へ移動"
 
-msgid "Bring the changes back. That works until this window is closed."
-msgstr ""
-
-msgid "Bring the deleted layout back. That works until this window is closed."
-msgstr ""
-
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr "てきぱき"
@@ -2100,6 +2094,9 @@ msgstr ""
 msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
 msgstr ""
 
+msgid "Each layout has its own."
+msgstr ""
+
 msgid "Each plugin's events and card updates"
 msgstr "各プラグインのイベントとカード更新"
 
@@ -2645,6 +2642,9 @@ msgstr ""
 msgid "Glide"
 msgstr "グライド"
 
+msgid "Glide moves the tiles to their new places and the rest mix the two pictures."
+msgstr ""
+
 msgid "Global shortcuts"
 msgstr "グローバル ショートカット"
 
@@ -2997,9 +2997,6 @@ msgstr "現在の鮮明度と、これまでの最高値。フォーカスを最
 
 msgid "How soft the edge around you is."
 msgstr "人物の輪郭のぼかし具合です。"
-
-msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr "レイアウトの切り替え方法です。グライドはタイルを新しい位置へ動かし、それ以外は2つの映像を混ぜて切り替えます。"
 
 msgid "How the request is sent"
 msgstr "リクエストの送信方法"
@@ -3768,9 +3765,6 @@ msgstr "用紙の文字を読みやすくくっきりさせます。"
 msgid "Make the writing stand out"
 msgstr "文字をくっきり強調"
 
-msgid "Makes a second preset with the same settings."
-msgstr ""
-
 msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
 
@@ -4456,6 +4450,9 @@ msgstr ""
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "グラフィックカードのエラーのため、Telescopeを再起動するまでオフになります"
 
+msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "Offline"
 msgstr "オフライン"
 
@@ -4706,7 +4703,7 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
-msgid "Other programs get this camera. Click to stop that."
+msgid "Other programs get this camera."
 msgstr ""
 
 msgid "Other programs list it as Telescope and this source's name."
@@ -4858,9 +4855,6 @@ msgid "People can't be picked while the preview shows a combined picture or anot
 msgstr "プレビューに合成映像や別のカメラが表示されている間は、人物を選べません。3Dまたは1つの映像をオフにするか、1台のカメラだけを表示してください。"
 
 msgid "People see it as soon as you click it."
-msgstr ""
-
-msgid "People see the layout you click in this window right away. Off, it only opens for editing until you show it. Shortcuts and the main window always switch right away."
 msgstr ""
 
 msgid "People tracking"
@@ -5022,9 +5016,6 @@ msgstr "人を選択"
 
 msgid "Pick someone else"
 msgstr "別の人を選択"
-
-msgid "Pick something else for this place. The one that's here now stops, unless you use it somewhere else too."
-msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "背景に表示する色を選択します。"
@@ -5305,10 +5296,10 @@ msgstr ""
 msgid "Put it in the source picker, ready to stream from."
 msgstr ""
 
-msgid "Put it one layer down. The stream it covers then covers it."
+msgid "Put it one layer down."
 msgstr ""
 
-msgid "Put it one layer up, on top of the stream that covers it."
+msgid "Put it one layer up."
 msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
@@ -5840,9 +5831,6 @@ msgstr "他のアプリで使用できるように、グレードとLUTを.cube�
 
 msgid "Save the photos and one picture merged from them."
 msgstr "写真と、そこから合成した映像を保存します。"
-
-msgid "Save what you see here under a new name."
-msgstr ""
 
 msgid "Save your changes under the same name."
 msgstr ""
@@ -6632,9 +6620,6 @@ msgstr "他の機能がズームとパンを制御しています。"
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "{phone}で別のアプリがTelescopeの代わりに応答しています。そちらのアプリを閉じてから、もう一度お試しください。"
 
-msgid "Something was changed since it was saved."
-msgstr ""
-
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "問題が発生しました。詳細は「診断情報をコピー」で確認できます。"
 
@@ -6843,7 +6828,7 @@ msgstr ""
 msgid "Start the virtual camera in OBS."
 msgstr ""
 
-msgid "Start this one alone. Apps can pick it as soon as its picture is there."
+msgid "Start this one alone."
 msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."
@@ -6969,7 +6954,7 @@ msgstr "まずそれらへのストリームを停止してください"
 msgid "Stop the streams going to them first."
 msgstr "先にそれらへのストリームを停止してください。"
 
-msgid "Stop this camera. You can start it again from Add a camera."
+msgid "Stop this camera."
 msgstr ""
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
@@ -7308,9 +7293,6 @@ msgstr "以下の設定でスマートフォンで写真を撮影します。"
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "スマートフォンや一眼レフで高画質な写真を撮影します（カメラが対応していればRAWも可能）。"
-
-msgid "Take it off this list. The file isn't deleted."
-msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "1枚の写真、連写、または異なる露出やフォーカス距離での複数枚撮影をします。"
@@ -8086,6 +8068,9 @@ msgstr "管理者として実行中にドライバーのインストールでエ
 msgid "The exact value to set"
 msgstr "設定する正確な値"
 
+msgid "The file isn't deleted."
+msgstr ""
+
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
@@ -8668,7 +8653,7 @@ msgstr "このコンピューター用のVisionパックはありません。"
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
-msgid "There's one choice for all your paired phones, not one for each."
+msgid "There's one choice for all your paired phones."
 msgstr ""
 
 msgid "There's only one photo mode here"
@@ -8676,6 +8661,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
+msgid "These are the same for every layout."
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -9075,6 +9063,9 @@ msgstr "より低い解像度が選べるアスペクト比を試してみてく
 msgid "Try lower quality."
 msgstr "画質を下げてみてください。"
 
+msgid "Try something in the copy without losing this one."
+msgstr ""
+
 msgid "Try this if the link above doesn't open on a device."
 msgstr ""
 
@@ -9287,6 +9278,9 @@ msgstr ""
 msgid "Update and restart"
 msgstr "アップデートして再起動"
 
+msgid "Update in the menu saves the changes."
+msgstr ""
+
 msgid "Update over USB"
 msgstr "USB経由でアップデート"
 
@@ -9420,7 +9414,7 @@ msgstr "ズームを使う"
 msgid "Use {phone} over the cable?"
 msgstr "{phone} をケーブルで使用しますか？"
 
-msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgid "Uses H.265 with this phone again within a few seconds."
 msgstr ""
 
 msgid "Using adb"
@@ -9650,14 +9644,8 @@ msgstr "動作"
 msgid "What happens while more than one person is in the picture."
 msgstr "画面内に複数の人がいる場合の動作。"
 
-msgid "What is seen where no stream covers the picture. Each layout has its own."
-msgstr ""
-
 msgid "What is sent when the sign turns on or off."
 msgstr "サインがオンまたはオフになったときに送信される内容です。"
-
-msgid "What people see while the picture goes from one layout to another."
-msgstr ""
 
 msgid "What the shortcut does"
 msgstr "ショートカットの動作"
@@ -9678,6 +9666,9 @@ msgstr "スマートフォンに表示される、このコンピューターの
 msgid "What {name} adds to every frame"
 msgstr "{name}が各フレームに加える効果"
 
+msgid "What's here now stops unless you use it somewhere else too."
+msgstr ""
+
 msgid "What's new"
 msgstr "新機能"
 
@@ -9690,7 +9681,7 @@ msgstr "どのアプリもカメラを使用していないとき（手動でス
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "どのアプリもカメラを使用していないとき（Telescopeがストリームを開始した場合のみ）"
 
-msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
 msgid "When the device is ready"
@@ -9874,6 +9865,9 @@ msgstr "あり（{level}）"
 msgid "You"
 msgstr "自分"
 
+msgid "You can do this until this window is closed."
+msgstr ""
+
 msgid "You can switch it back on here until you close the list."
 msgstr ""
 
@@ -9903,6 +9897,9 @@ msgid "Your line"
 msgstr ""
 
 msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your other layouts stay as they are."
 msgstr ""
 
 msgid "Your own pictures don't show a line. Pick one of the others to use it."
@@ -12028,6 +12025,9 @@ msgstr "∞"
 
 #~ msgid "How strongly the LUT is applied."
 #~ msgstr "LUTを適用する強さです。"
+
+#~ msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
+#~ msgstr "レイアウトの切り替え方法です。グライドはタイルを新しい位置へ動かし、それ以外は2つの映像を混ぜて切り替えます。"
 
 #~ msgid "How thick the border is."
 #~ msgstr "枠線の太さです。"

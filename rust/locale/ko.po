@@ -813,12 +813,6 @@ msgstr "밝기, 색조, 채도 커브예요."
 msgid "Bring forward"
 msgstr "앞으로 가져오기"
 
-msgid "Bring the changes back. That works until this window is closed."
-msgstr ""
-
-msgid "Bring the deleted layout back. That works until this window is closed."
-msgstr ""
-
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr "경쾌"
@@ -2100,6 +2094,9 @@ msgstr ""
 msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
 msgstr ""
 
+msgid "Each layout has its own."
+msgstr ""
+
 msgid "Each plugin's events and card updates"
 msgstr "플러그인별 이벤트 및 카드 업데이트"
 
@@ -2645,6 +2642,9 @@ msgstr ""
 msgid "Glide"
 msgstr "글라이드"
 
+msgid "Glide moves the tiles to their new places and the rest mix the two pictures."
+msgstr ""
+
 msgid "Global shortcuts"
 msgstr "전역 단축키"
 
@@ -2997,9 +2997,6 @@ msgstr "지금 화면의 선명도와 지금까지의 최고치예요. 초점 �
 
 msgid "How soft the edge around you is."
 msgstr "인물 주변 가장자리를 얼마나 부드럽게 처리할지 조절해요."
-
-msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr "레이아웃이 바뀌는 방식이에요. 글라이드는 타일을 새 위치로 옮기고, 나머지는 두 화면을 섞어요."
 
 msgid "How the request is sent"
 msgstr "요청 전송 방식"
@@ -3768,9 +3765,6 @@ msgstr "용지의 글씨가 눈에 잘 띄게 해요."
 msgid "Make the writing stand out"
 msgstr "글씨 또렷하게 보정"
 
-msgid "Makes a second preset with the same settings."
-msgstr ""
-
 msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
 
@@ -4456,6 +4450,9 @@ msgstr ""
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "그래픽 카드 오류로 인해 Telescope를 다시 시작할 때까지 끔"
 
+msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "Offline"
 msgstr "오프라인"
 
@@ -4706,7 +4703,7 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
-msgid "Other programs get this camera. Click to stop that."
+msgid "Other programs get this camera."
 msgstr ""
 
 msgid "Other programs list it as Telescope and this source's name."
@@ -4858,9 +4855,6 @@ msgid "People can't be picked while the preview shows a combined picture or anot
 msgstr "미리보기에 합친 화면이나 다른 카메라가 보이면 사람을 고를 수 없어요. 3D 또는 한 화면 레이아웃을 끄거나, 카메라 하나만 보여 주세요."
 
 msgid "People see it as soon as you click it."
-msgstr ""
-
-msgid "People see the layout you click in this window right away. Off, it only opens for editing until you show it. Shortcuts and the main window always switch right away."
 msgstr ""
 
 msgid "People tracking"
@@ -5022,9 +5016,6 @@ msgstr "사람 고르기"
 
 msgid "Pick someone else"
 msgstr "다른 사람 고르기"
-
-msgid "Pick something else for this place. The one that's here now stops, unless you use it somewhere else too."
-msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "뒤에 넣을 색상을 선택하세요."
@@ -5305,10 +5296,10 @@ msgstr ""
 msgid "Put it in the source picker, ready to stream from."
 msgstr ""
 
-msgid "Put it one layer down. The stream it covers then covers it."
+msgid "Put it one layer down."
 msgstr ""
 
-msgid "Put it one layer up, on top of the stream that covers it."
+msgid "Put it one layer up."
 msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
@@ -5840,9 +5831,6 @@ msgstr "다른 앱에서 사용할 수 있도록 색보정과 LUT를 .cube 파�
 
 msgid "Save the photos and one picture merged from them."
 msgstr "사진과 그 사진들을 합친 화면 하나를 저장해요."
-
-msgid "Save what you see here under a new name."
-msgstr ""
 
 msgid "Save your changes under the same name."
 msgstr ""
@@ -6632,9 +6620,6 @@ msgstr "다른 기능에서 줌과 팬을 제어하고 있어요."
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "{phone}의 다른 앱이 Telescope 대신 응답하고 있어요. {phone}에서 그 앱을 닫고 다시 시도하세요."
 
-msgid "Something was changed since it was saved."
-msgstr ""
-
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "문제가 발생했어요. 자세한 내용은 진단 정보 복사를 확인하세요."
 
@@ -6843,7 +6828,7 @@ msgstr ""
 msgid "Start the virtual camera in OBS."
 msgstr ""
 
-msgid "Start this one alone. Apps can pick it as soon as its picture is there."
+msgid "Start this one alone."
 msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."
@@ -6969,7 +6954,7 @@ msgstr "먼저 해당 카메라로 전송되는 스트림을 중지하세요"
 msgid "Stop the streams going to them first."
 msgstr "먼저 해당 카메라로 가는 스트림을 중지하세요."
 
-msgid "Stop this camera. You can start it again from Add a camera."
+msgid "Stop this camera."
 msgstr ""
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
@@ -7308,9 +7293,6 @@ msgstr "아래 설정으로 휴대폰에서 사진을 찍어요."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "카메라가 지원하는 경우 RAW를 포함해 휴대폰이나 DSLR에서 최고 화질로 사진을 찍어요."
-
-msgid "Take it off this list. The file isn't deleted."
-msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "사진 한 장, 연속 촬영, 또는 서로 다른 노출이나 초점 거리로 여러 장을 찍어요."
@@ -8086,6 +8068,9 @@ msgstr "관리자 권한으로 실행 중 드라이버 설치 오류 발생 - �
 msgid "The exact value to set"
 msgstr "설정할 정확한 값"
 
+msgid "The file isn't deleted."
+msgstr ""
+
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
@@ -8668,7 +8653,7 @@ msgstr "이 컴퓨터용 Vision 팩이 없어요."
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
-msgid "There's one choice for all your paired phones, not one for each."
+msgid "There's one choice for all your paired phones."
 msgstr ""
 
 msgid "There's only one photo mode here"
@@ -8676,6 +8661,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
+msgid "These are the same for every layout."
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -9075,6 +9063,9 @@ msgstr "더 낮은 해상도가 있는 화면비를 선택해 보세요."
 msgid "Try lower quality."
 msgstr "화질을 낮춰 보세요."
 
+msgid "Try something in the copy without losing this one."
+msgstr ""
+
 msgid "Try this if the link above doesn't open on a device."
 msgstr ""
 
@@ -9287,6 +9278,9 @@ msgstr ""
 msgid "Update and restart"
 msgstr "업데이트 및 다시 시작"
 
+msgid "Update in the menu saves the changes."
+msgstr ""
+
 msgid "Update over USB"
 msgstr "USB로 업데이트"
 
@@ -9420,7 +9414,7 @@ msgstr "줌 사용"
 msgid "Use {phone} over the cable?"
 msgstr "케이블로 {phone}을(를) 사용할까요?"
 
-msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgid "Uses H.265 with this phone again within a few seconds."
 msgstr ""
 
 msgid "Using adb"
@@ -9650,14 +9644,8 @@ msgstr "동작"
 msgid "What happens while more than one person is in the picture."
 msgstr "화면에 두 명 이상이 있을 때 실행할 동작이에요."
 
-msgid "What is seen where no stream covers the picture. Each layout has its own."
-msgstr ""
-
 msgid "What is sent when the sign turns on or off."
 msgstr "표시등이 켜지거나 꺼질 때 전송되는 내용이에요."
-
-msgid "What people see while the picture goes from one layout to another."
-msgstr ""
 
 msgid "What the shortcut does"
 msgstr "단축키 동작"
@@ -9678,6 +9666,9 @@ msgstr "휴대폰에서 이 컴퓨터를 부르는 이름이에요. 지금부터
 msgid "What {name} adds to every frame"
 msgstr "{name}이(가) 모든 프레임에 더하는 것"
 
+msgid "What's here now stops unless you use it somewhere else too."
+msgstr ""
+
 msgid "What's new"
 msgstr "새로운 기능"
 
@@ -9690,7 +9681,7 @@ msgstr "카메라를 사용하는 앱이 없을 때(직접 스트림을 시작�
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "카메라를 사용하는 앱이 없을 때(Telescope에서 스트림을 시작한 경우에만)"
 
-msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
 msgid "When the device is ready"
@@ -9874,6 +9865,9 @@ msgstr "예, {level}"
 msgid "You"
 msgstr "사용자"
 
+msgid "You can do this until this window is closed."
+msgstr ""
+
 msgid "You can switch it back on here until you close the list."
 msgstr ""
 
@@ -9903,6 +9897,9 @@ msgid "Your line"
 msgstr ""
 
 msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your other layouts stay as they are."
 msgstr ""
 
 msgid "Your own pictures don't show a line. Pick one of the others to use it."
@@ -12028,6 +12025,9 @@ msgstr "∞"
 
 #~ msgid "How strongly the LUT is applied."
 #~ msgstr "LUT를 얼마나 강하게 적용할지 조절해요."
+
+#~ msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
+#~ msgstr "레이아웃이 바뀌는 방식이에요. 글라이드는 타일을 새 위치로 옮기고, 나머지는 두 화면을 섞어요."
 
 #~ msgid "How thick the border is."
 #~ msgstr "테두리의 두께예요."

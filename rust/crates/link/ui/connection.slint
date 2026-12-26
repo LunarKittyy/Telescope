@@ -1014,7 +1014,7 @@ export component ConnectionCard inherits Card {
                     accessible-description: @tr("Automatic: USB when the phone's plugged in, Wi-Fi otherwise.");
                     picked(i) => { root.route-picked(i); }
                 }
-                if several-phones: VerticalLayout { alignment: center; Tag { text: @tr("All phones"); detail: @tr("There's one choice for all your paired phones, not one for each."); tint: Theme.ink2; } }
+                if several-phones: VerticalLayout { alignment: center; Tag { text: @tr("All phones"); detail: @tr("There's one choice for all your paired phones."); tint: Theme.ink2; } }
                 }
             }
         }

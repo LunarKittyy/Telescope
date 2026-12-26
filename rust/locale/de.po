@@ -814,12 +814,6 @@ msgstr "Kurven für Helligkeit, Farbton und Sättigung."
 msgid "Bring forward"
 msgstr "Nach vorne"
 
-msgid "Bring the changes back. That works until this window is closed."
-msgstr ""
-
-msgid "Bring the deleted layout back. That works until this window is closed."
-msgstr ""
-
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr "Flott"
@@ -2103,6 +2097,9 @@ msgstr ""
 msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
 msgstr ""
 
+msgid "Each layout has its own."
+msgstr ""
+
 msgid "Each plugin's events and card updates"
 msgstr "Ereignisse und Karten-Updates jedes Plugins"
 
@@ -2648,6 +2645,9 @@ msgstr ""
 msgid "Glide"
 msgstr "Gleiten"
 
+msgid "Glide moves the tiles to their new places and the rest mix the two pictures."
+msgstr ""
+
 msgid "Global shortcuts"
 msgstr "Globale Tastenkombinationen"
 
@@ -3000,9 +3000,6 @@ msgstr "Wie scharf das Bild jetzt ist und wie scharf das bisher beste war. Drehe
 
 msgid "How soft the edge around you is."
 msgstr "Wie weich die Kante um dich herum ist."
-
-msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr "Wie das Bild von einem Layout zum nächsten wechselt. „Gleiten“ verschiebt die Kacheln an ihre neuen Plätze, die übrigen Übergänge mischen die beiden Bilder."
 
 msgid "How the request is sent"
 msgstr "Wie die Anfrage gesendet wird"
@@ -3774,9 +3771,6 @@ msgstr "Die Schrift auf dem Blatt hervorheben."
 msgid "Make the writing stand out"
 msgstr "Schrift hervorheben"
 
-msgid "Makes a second preset with the same settings."
-msgstr ""
-
 msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
 
@@ -4465,6 +4459,9 @@ msgstr ""
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Aus bis zum Neustart von Telescope, weil die Grafikkarte ausgefallen ist"
 
+msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "Offline"
 msgstr "Offline"
 
@@ -4715,7 +4712,7 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
-msgid "Other programs get this camera. Click to stop that."
+msgid "Other programs get this camera."
 msgstr ""
 
 msgid "Other programs list it as Telescope and this source's name."
@@ -4867,9 +4864,6 @@ msgid "People can't be picked while the preview shows a combined picture or anot
 msgstr "Personen lassen sich nicht auswählen, solange die Vorschau ein kombiniertes Bild oder eine andere Kamera zeigt. Schalte 3D oder das Ein-Bild-Layout aus oder zeige eine einzelne Kamera."
 
 msgid "People see it as soon as you click it."
-msgstr ""
-
-msgid "People see the layout you click in this window right away. Off, it only opens for editing until you show it. Shortcuts and the main window always switch right away."
 msgstr ""
 
 msgid "People tracking"
@@ -5031,9 +5025,6 @@ msgstr "Jemanden auswählen"
 
 msgid "Pick someone else"
 msgstr "Jemand anderen auswählen"
-
-msgid "Pick something else for this place. The one that's here now stops, unless you use it somewhere else too."
-msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Wähle die Farbe, die hinter dir erscheint."
@@ -5314,10 +5305,10 @@ msgstr ""
 msgid "Put it in the source picker, ready to stream from."
 msgstr ""
 
-msgid "Put it one layer down. The stream it covers then covers it."
+msgid "Put it one layer down."
 msgstr ""
 
-msgid "Put it one layer up, on top of the stream that covers it."
+msgid "Put it one layer up."
 msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
@@ -5850,9 +5841,6 @@ msgstr "Farbkorrektur und LUT als .cube-Datei speichern, um sie in anderen Apps 
 
 msgid "Save the photos and one picture merged from them."
 msgstr "Die Fotos und ein daraus zusammengeführtes Bild speichern."
-
-msgid "Save what you see here under a new name."
-msgstr ""
 
 msgid "Save your changes under the same name."
 msgstr ""
@@ -6644,9 +6632,6 @@ msgstr "Etwas anderes verändert gerade Zoom und Schwenken."
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "Auf {phone} antwortet etwas anderes anstelle von Telescope. Schließe es dort und versuche es erneut."
 
-msgid "Something was changed since it was saved."
-msgstr ""
-
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Etwas ist schiefgelaufen. „Diagnosedaten kopieren“ enthält die Details."
 
@@ -6857,7 +6842,7 @@ msgstr ""
 msgid "Start the virtual camera in OBS."
 msgstr ""
 
-msgid "Start this one alone. Apps can pick it as soon as its picture is there."
+msgid "Start this one alone."
 msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."
@@ -6983,7 +6968,7 @@ msgstr "Stoppe zuerst die Streams, die dorthin laufen"
 msgid "Stop the streams going to them first."
 msgstr "Stoppe zuerst die Streams, die dorthin laufen."
 
-msgid "Stop this camera. You can start it again from Add a camera."
+msgid "Stop this camera."
 msgstr ""
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
@@ -7324,9 +7309,6 @@ msgstr "Ein Foto mit dem Smartphone und den Einstellungen unten aufnehmen."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Nimm Fotos in voller Qualität mit dem Smartphone oder einer DSLR auf, inklusive RAW, falls die Kamera es unterstützt."
-
-msgid "Take it off this list. The file isn't deleted."
-msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Nimm ein einzelnes Foto, eine Serie oder eine Reihe mit verschiedenen Belichtungen oder Fokusdistanzen auf."
@@ -8102,6 +8084,9 @@ msgstr "Bei der Treiberinstallation unter Administratorrechten ist ein Fehler au
 msgid "The exact value to set"
 msgstr "Der genaue einzustellende Wert"
 
+msgid "The file isn't deleted."
+msgstr ""
+
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
@@ -8685,7 +8670,7 @@ msgstr "Für diesen Computer gibt es kein Vision-Paket."
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
-msgid "There's one choice for all your paired phones, not one for each."
+msgid "There's one choice for all your paired phones."
 msgstr ""
 
 msgid "There's only one photo mode here"
@@ -8693,6 +8678,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
+msgid "These are the same for every layout."
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -9092,6 +9080,9 @@ msgstr "Versuche ein Seitenverhältnis mit niedrigeren Auflösungen."
 msgid "Try lower quality."
 msgstr "Versuche eine niedrigere Qualität."
 
+msgid "Try something in the copy without losing this one."
+msgstr ""
+
 msgid "Try this if the link above doesn't open on a device."
 msgstr ""
 
@@ -9304,6 +9295,9 @@ msgstr ""
 msgid "Update and restart"
 msgstr "Aktualisieren und neu starten"
 
+msgid "Update in the menu saves the changes."
+msgstr ""
+
 msgid "Update over USB"
 msgstr "Über USB aktualisieren"
 
@@ -9437,7 +9431,7 @@ msgstr "Zoom nutzen"
 msgid "Use {phone} over the cable?"
 msgstr "{phone} über das Kabel verwenden?"
 
-msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgid "Uses H.265 with this phone again within a few seconds."
 msgstr ""
 
 msgid "Using adb"
@@ -9667,14 +9661,8 @@ msgstr "Verhalten"
 msgid "What happens while more than one person is in the picture."
 msgstr "Verhalten, wenn mehr als eine Person im Bild ist."
 
-msgid "What is seen where no stream covers the picture. Each layout has its own."
-msgstr ""
-
 msgid "What is sent when the sign turns on or off."
 msgstr "Was gesendet wird, wenn das Schild ein- oder ausgeschaltet wird."
-
-msgid "What people see while the picture goes from one layout to another."
-msgstr ""
 
 msgid "What the shortcut does"
 msgstr "Was die Tastenkombination bewirkt"
@@ -9695,6 +9683,9 @@ msgstr "Wie deine Smartphones diesen Computer nennen. Das gilt ab jetzt für Sma
 msgid "What {name} adds to every frame"
 msgstr "Was {name} zu jedem Bild hinzufügt"
 
+msgid "What's here now stops unless you use it somewhere else too."
+msgstr ""
+
 msgid "What's new"
 msgstr "Neuerungen"
 
@@ -9707,7 +9698,7 @@ msgstr "Wenn keine App die Kamera verwendet (selbst wenn ich den Stream gestarte
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Wenn keine App die Kamera verwendet (nur wenn Telescope den Stream gestartet hat)"
 
-msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
 msgid "When the device is ready"
@@ -9891,6 +9882,9 @@ msgstr "Ja, {level}"
 msgid "You"
 msgstr "Du"
 
+msgid "You can do this until this window is closed."
+msgstr ""
+
 msgid "You can switch it back on here until you close the list."
 msgstr ""
 
@@ -9921,6 +9915,9 @@ msgid "Your line"
 msgstr ""
 
 msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your other layouts stay as they are."
 msgstr ""
 
 msgid "Your own pictures don't show a line. Pick one of the others to use it."
@@ -12055,6 +12052,9 @@ msgstr "∞"
 
 #~ msgid "How strongly the LUT is applied."
 #~ msgstr "Wie stark die LUT angewendet wird."
+
+#~ msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
+#~ msgstr "Wie das Bild von einem Layout zum nächsten wechselt. „Gleiten“ verschiebt die Kacheln an ihre neuen Plätze, die übrigen Übergänge mischen die beiden Bilder."
 
 #~ msgid "How thick the border is."
 #~ msgstr "Wie dick der Rahmen ist."

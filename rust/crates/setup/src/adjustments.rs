@@ -515,7 +515,7 @@ fn row_tip_of(kind: Kind) -> String {
         Kind::StreamSize => tr("The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing."),
         Kind::Format => tr("H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."),
         Kind::Lighter => tr("This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."),
-        Kind::ForMain => tr("When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."),
+        Kind::ForMain => tr("When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."),
     }
 }
 
@@ -530,7 +530,7 @@ fn override_text(kind: Kind, o: Override) -> (&'static str, String, String) {
         Override::TurnOffPower => ("power", tr("Turn this off"), tr("Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings.")),
         Override::KeepPickedSize if matches!(kind, Kind::Lighter | Kind::ForMain) => ("lock", tr("Use what I picked"), tr("Sends the size and frame rate you picked until you close Telescope, even while frames run late.")),
         Override::KeepPickedSize => ("lock", tr("Use the size I picked"), tr("Sends the size you picked until you close Telescope, even while frames run late.")),
-        Override::TryH265 => ("repeat", tr("Try again"), tr("Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264.")),
+        Override::TryH265 => ("repeat", tr("Try again"), tr("Uses H.265 with this phone again within a few seconds.")),
         Override::TurnOff => ("power", tr("Turn this off"), match kind {
             Kind::Effects => tr("Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."),
             Kind::Heads => tr("Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."),

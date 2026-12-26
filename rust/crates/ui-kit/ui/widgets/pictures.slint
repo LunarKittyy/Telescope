@@ -55,7 +55,7 @@ component TileCross inherits Rectangle {
         }
     }
     FocusRing { shown: focus.has-focus && KeyFocus.keyboard; radius: root.border-radius; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
-    usage := Tip { says: @tr("Remove"); detail: @tr("Take it off this list. The file isn't deleted."); hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; keys: ["Del"]; }
+    usage := Tip { says: @tr("Remove"); detail: @tr("The file isn't deleted."); hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; keys: ["Del"]; }
     touch := TouchArea {
         mouse-cursor: pointer;
         pointer-event(e) => { if (e.kind == PointerEventKind.down) { usage.press(); } }

@@ -137,7 +137,7 @@ export component PresetsHeader inherits HorizontalLayout {
         collapsed: TopBar.icons;
         max-width: min(self.preferred-width, Theme.u(120));
         tip: !root.in-use ? @tr("Presets") : self.collapsed ? root.in-use-text : root.current-name;
-        tip-detail: root.changed-since ? @tr("Something was changed since it was saved.") : root.in-use ? @tr("Nothing has changed since it was saved.") : @tr("Saved camera, output, transform, framing and background settings for this phone.");
+        tip-detail: root.changed-since ? @tr("Update in the menu saves the changes.") : root.in-use ? @tr("Nothing has changed since it was saved.") : @tr("Saved camera, output, transform, framing and background settings for this phone.");
         shortcut: "presets.apply";
         clicked => {
             root.current = !KeyFocus.keyboard ? -1 : names.length > 0 ? max(0, root.current-at) : 1001;

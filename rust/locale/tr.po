@@ -814,12 +814,6 @@ msgstr "Parlaklık, renk özü ve doygunluk eğrileri."
 msgid "Bring forward"
 msgstr "Öne getir"
 
-msgid "Bring the changes back. That works until this window is closed."
-msgstr ""
-
-msgid "Bring the deleted layout back. That works until this window is closed."
-msgstr ""
-
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr "Hızlı"
@@ -2103,6 +2097,9 @@ msgstr ""
 msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
 msgstr ""
 
+msgid "Each layout has its own."
+msgstr ""
+
 msgid "Each plugin's events and card updates"
 msgstr "Her eklentinin olayları ve kart güncellemeleri"
 
@@ -2648,6 +2645,9 @@ msgstr ""
 msgid "Glide"
 msgstr "Süzülme"
 
+msgid "Glide moves the tiles to their new places and the rest mix the two pictures."
+msgstr ""
+
 msgid "Global shortcuts"
 msgstr "Genel kısayollar"
 
@@ -3000,9 +3000,6 @@ msgstr "Görüntünün şu anki ve şimdiye kadarki en iyi keskinliği. Odak hal
 
 msgid "How soft the edge around you is."
 msgstr "Etrafındaki kenarın ne kadar yumuşak olduğu."
-
-msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr "Görüntünün bir düzenden diğerine nasıl geçtiği. Süzülme, parçaları yeni yerlerine taşır, diğerleri iki görüntüyü karıştırır."
 
 msgid "How the request is sent"
 msgstr "İsteğin nasıl gönderileceği"
@@ -3774,9 +3771,6 @@ msgstr "Kağıttaki yazıyı belirginleştir."
 msgid "Make the writing stand out"
 msgstr "Yazıları belirginleştir"
 
-msgid "Makes a second preset with the same settings."
-msgstr ""
-
 msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
 
@@ -4465,6 +4459,9 @@ msgstr ""
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Ekran kartı arızalandığı için Telescope'u yeniden başlatana kadar kapalı"
 
+msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "Offline"
 msgstr "Çevrimdışı"
 
@@ -4715,7 +4712,7 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
-msgid "Other programs get this camera. Click to stop that."
+msgid "Other programs get this camera."
 msgstr ""
 
 msgid "Other programs list it as Telescope and this source's name."
@@ -4867,9 +4864,6 @@ msgid "People can't be picked while the preview shows a combined picture or anot
 msgstr "Önizleme birleşik bir görüntü ya da başka bir kamera gösterirken kişi seçilemez. 3D'yi veya Tek görüntü düzenini kapat ya da tek bir kamera göster."
 
 msgid "People see it as soon as you click it."
-msgstr ""
-
-msgid "People see the layout you click in this window right away. Off, it only opens for editing until you show it. Shortcuts and the main window always switch right away."
 msgstr ""
 
 msgid "People tracking"
@@ -5031,9 +5025,6 @@ msgstr "Birini seç"
 
 msgid "Pick someone else"
 msgstr "Başka birini seç"
-
-msgid "Pick something else for this place. The one that's here now stops, unless you use it somewhere else too."
-msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Arkana gelecek rengi seç."
@@ -5314,10 +5305,10 @@ msgstr ""
 msgid "Put it in the source picker, ready to stream from."
 msgstr ""
 
-msgid "Put it one layer down. The stream it covers then covers it."
+msgid "Put it one layer down."
 msgstr ""
 
-msgid "Put it one layer up, on top of the stream that covers it."
+msgid "Put it one layer up."
 msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
@@ -5850,9 +5841,6 @@ msgstr "Renk düzenlemesini ve LUT'u diğer uygulamalarda kullanmak üzere .cube
 
 msgid "Save the photos and one picture merged from them."
 msgstr "Fotoğrafları ve bunlardan birleştirilmiş bir görüntüyü kaydet."
-
-msgid "Save what you see here under a new name."
-msgstr ""
 
 msgid "Save your changes under the same name."
 msgstr ""
@@ -6644,9 +6632,6 @@ msgstr "Başka bir şey yakınlaştırma ve kaydırmayı hareket ettiriyor."
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "{phone} üzerinde, Telescope'un yanıt vermesi gereken yerde başka bir şey yanıt veriyor. Orada kapat, sonra tekrar dene."
 
-msgid "Something was changed since it was saved."
-msgstr ""
-
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Bir sorun oluştu. Tanılama bilgilerini kopyala seçeneğinde ayrıntılar yer alır."
 
@@ -6857,7 +6842,7 @@ msgstr ""
 msgid "Start the virtual camera in OBS."
 msgstr ""
 
-msgid "Start this one alone. Apps can pick it as soon as its picture is there."
+msgid "Start this one alone."
 msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."
@@ -6983,7 +6968,7 @@ msgstr "Önce bunlara giden yayınları durdur"
 msgid "Stop the streams going to them first."
 msgstr "Önce onlara giden yayınları durdur."
 
-msgid "Stop this camera. You can start it again from Add a camera."
+msgid "Stop this camera."
 msgstr ""
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
@@ -7324,9 +7309,6 @@ msgstr "Aşağıdaki ayarlarla telefonda bir fotoğraf çek."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Telefonda veya bir DSLR'de, kamera destekliyorsa RAW dahil tam kalitede fotoğraflar çek."
-
-msgid "Take it off this list. The file isn't deleted."
-msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Tek bir fotoğraf, seri çekim veya farklı pozlama ya da odak mesafelerinde bir dizi fotoğraf çek."
@@ -8102,6 +8084,9 @@ msgstr "Sürücü yüklemesi yönetici olarak çalışırken bir hatayla karşı
 msgid "The exact value to set"
 msgstr "Ayarlanacak tam değer"
 
+msgid "The file isn't deleted."
+msgstr ""
+
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
@@ -8685,7 +8670,7 @@ msgstr "Bu bilgisayar için vision paketi yok."
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
-msgid "There's one choice for all your paired phones, not one for each."
+msgid "There's one choice for all your paired phones."
 msgstr ""
 
 msgid "There's only one photo mode here"
@@ -8693,6 +8678,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
+msgid "These are the same for every layout."
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -9092,6 +9080,9 @@ msgstr "Daha düşük çözünürlükleri olan bir en boy oranı dene."
 msgid "Try lower quality."
 msgstr "Daha düşük kalite dene."
 
+msgid "Try something in the copy without losing this one."
+msgstr ""
+
 msgid "Try this if the link above doesn't open on a device."
 msgstr ""
 
@@ -9304,6 +9295,9 @@ msgstr ""
 msgid "Update and restart"
 msgstr "Güncelle ve yeniden başlat"
 
+msgid "Update in the menu saves the changes."
+msgstr ""
+
 msgid "Update over USB"
 msgstr "USB üzerinden güncelle"
 
@@ -9437,7 +9431,7 @@ msgstr "Yakınlaştır"
 msgid "Use {phone} over the cable?"
 msgstr "{phone} kabloyla kullanılsın mı?"
 
-msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgid "Uses H.265 with this phone again within a few seconds."
 msgstr ""
 
 msgid "Using adb"
@@ -9667,14 +9661,8 @@ msgstr "Ne olacağı"
 msgid "What happens while more than one person is in the picture."
 msgstr "Görüntüde birden fazla kişi varken ne olacağı."
 
-msgid "What is seen where no stream covers the picture. Each layout has its own."
-msgstr ""
-
 msgid "What is sent when the sign turns on or off."
 msgstr "Tabela açıldığında veya kapandığında ne gönderileceği."
-
-msgid "What people see while the picture goes from one layout to another."
-msgstr ""
 
 msgid "What the shortcut does"
 msgstr "Kısayolun ne yaptığı"
@@ -9695,6 +9683,9 @@ msgstr "Telefonlarının bu bilgisayara verdiği ad. Bundan sonra eşleştirdiğ
 msgid "What {name} adds to every frame"
 msgstr "{name} her kareye ne ekliyor"
 
+msgid "What's here now stops unless you use it somewhere else too."
+msgstr ""
+
 msgid "What's new"
 msgstr "Yenilikler"
 
@@ -9707,7 +9698,7 @@ msgstr "Kamerayı hiçbir uygulama kullanmadığında (yayını ben başlatmış
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Kamerayı hiçbir uygulama kullanmadığında (sadece yayını Telescope başlattıysa)"
 
-msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
 msgid "When the device is ready"
@@ -9891,6 +9882,9 @@ msgstr "Evet, {level}"
 msgid "You"
 msgstr "Sen"
 
+msgid "You can do this until this window is closed."
+msgstr ""
+
 msgid "You can switch it back on here until you close the list."
 msgstr ""
 
@@ -9921,6 +9915,9 @@ msgid "Your line"
 msgstr ""
 
 msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your other layouts stay as they are."
 msgstr ""
 
 msgid "Your own pictures don't show a line. Pick one of the others to use it."
@@ -12055,6 +12052,9 @@ msgstr "∞"
 
 #~ msgid "How strongly the LUT is applied."
 #~ msgstr "LUT'un ne kadar güçlü uygulanacağı."
+
+#~ msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
+#~ msgstr "Görüntünün bir düzenden diğerine nasıl geçtiği. Süzülme, parçaları yeni yerlerine taşır, diğerleri iki görüntüyü karıştırır."
 
 #~ msgid "How thick the border is."
 #~ msgstr "Kenarlığın ne kadar kalın olduğu."

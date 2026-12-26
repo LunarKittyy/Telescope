@@ -814,12 +814,6 @@ msgstr "चमक, ह्यू और सैचुरेशन कर्व्�
 msgid "Bring forward"
 msgstr "आगे लाएं"
 
-msgid "Bring the changes back. That works until this window is closed."
-msgstr ""
-
-msgid "Bring the deleted layout back. That works until this window is closed."
-msgstr ""
-
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr "चुस्त"
@@ -2103,6 +2097,9 @@ msgstr ""
 msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
 msgstr ""
 
+msgid "Each layout has its own."
+msgstr ""
+
 msgid "Each plugin's events and card updates"
 msgstr "हर प्लगइन के इवेंट और कार्ड अपडेट"
 
@@ -2648,6 +2645,9 @@ msgstr ""
 msgid "Glide"
 msgstr "ग्लाइड"
 
+msgid "Glide moves the tiles to their new places and the rest mix the two pictures."
+msgstr ""
+
 msgid "Global shortcuts"
 msgstr "ग्लोबल शॉर्टकट"
 
@@ -3000,9 +3000,6 @@ msgstr "अभी तस्वीर कितनी शार्प है औ�
 
 msgid "How soft the edge around you is."
 msgstr "आपके आस-पास का किनारा कितना मुलायम है."
-
-msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr "एक लेआउट से अगले पर तस्वीर कैसे जाती है. ग्लाइड टाइलों को नई जगह ले जाता है और बाकी दो तस्वीरों को मिलाते हैं."
 
 msgid "How the request is sent"
 msgstr "रिक्वेस्ट कैसे भेजी जाती है"
@@ -3774,9 +3771,6 @@ msgstr "पन्ने पर लिखे अक्षरों को सा�
 msgid "Make the writing stand out"
 msgstr "लिखावट को साफ़ दिखाएं"
 
-msgid "Makes a second preset with the same settings."
-msgstr ""
-
 msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
 
@@ -4465,6 +4459,9 @@ msgstr ""
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Telescope रीस्टार्ट करने तक बंद क्योंकि ग्राफ़िक्स कार्ड फ़ेल हो गया"
 
+msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "Offline"
 msgstr "ऑफ़लाइन"
 
@@ -4715,7 +4712,7 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
-msgid "Other programs get this camera. Click to stop that."
+msgid "Other programs get this camera."
 msgstr ""
 
 msgid "Other programs list it as Telescope and this source's name."
@@ -4867,9 +4864,6 @@ msgid "People can't be picked while the preview shows a combined picture or anot
 msgstr "जब प्रीव्यू में मिलाई गई तस्वीर या कोई दूसरा कैमरा दिख रहा हो, तब लोगों को चुना नहीं जा सकता. एक तस्वीर या 3D बंद करें, या एक ही कैमरा दिखाएँ."
 
 msgid "People see it as soon as you click it."
-msgstr ""
-
-msgid "People see the layout you click in this window right away. Off, it only opens for editing until you show it. Shortcuts and the main window always switch right away."
 msgstr ""
 
 msgid "People tracking"
@@ -5031,9 +5025,6 @@ msgstr "किसी को चुनें"
 
 msgid "Pick someone else"
 msgstr "किसी और को चुनें"
-
-msgid "Pick something else for this place. The one that's here now stops, unless you use it somewhere else too."
-msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "अपने पीछे लगाने के लिए रंग चुनें."
@@ -5314,10 +5305,10 @@ msgstr ""
 msgid "Put it in the source picker, ready to stream from."
 msgstr ""
 
-msgid "Put it one layer down. The stream it covers then covers it."
+msgid "Put it one layer down."
 msgstr ""
 
-msgid "Put it one layer up, on top of the stream that covers it."
+msgid "Put it one layer up."
 msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
@@ -5850,9 +5841,6 @@ msgstr "दूसरे ऐप्स में इस्तेमाल कर�
 
 msgid "Save the photos and one picture merged from them."
 msgstr "फ़ोटो और उनसे मर्ज की गई एक तस्वीर सेव करें."
-
-msgid "Save what you see here under a new name."
-msgstr ""
 
 msgid "Save your changes under the same name."
 msgstr ""
@@ -6644,9 +6632,6 @@ msgstr "कोई अन्य चीज़ ज़ूम और पैन को
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "{phone} पर कोई और चीज़ वहाँ जवाब दे रही है जहाँ Telescope को देना चाहिए. उसे वहाँ बंद करें, फिर दोबारा कोशिश करें."
 
-msgid "Something was changed since it was saved."
-msgstr ""
-
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "कुछ गड़बड़ हो गई. विवरण 'डायग्नोस्टिक्स कॉपी करें' में है."
 
@@ -6857,7 +6842,7 @@ msgstr ""
 msgid "Start the virtual camera in OBS."
 msgstr ""
 
-msgid "Start this one alone. Apps can pick it as soon as its picture is there."
+msgid "Start this one alone."
 msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."
@@ -6983,7 +6968,7 @@ msgstr "पहले उन पर जा रही स्ट्रीम रो
 msgid "Stop the streams going to them first."
 msgstr "पहले उन पर जा रही स्ट्रीम रोकें."
 
-msgid "Stop this camera. You can start it again from Add a camera."
+msgid "Stop this camera."
 msgstr ""
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
@@ -7324,9 +7309,6 @@ msgstr "नीचे दी गई सेटिंग्स के साथ फ
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "फ़ोन या DSLR पर पूरी क्वालिटी की फ़ोटो लें, और अगर कैमरा सपोर्ट करे तो RAW भी."
-
-msgid "Take it off this list. The file isn't deleted."
-msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "एक फ़ोटो, बर्स्ट या अलग-अलग एक्सपोज़र या फ़ोकस दूरी पर फ़ोटो का सेट लें."
@@ -8102,6 +8084,9 @@ msgstr "एडमिन के तौर पर चलने के दौरा
 msgid "The exact value to set"
 msgstr "सेट करने के लिए सटीक मान"
 
+msgid "The file isn't deleted."
+msgstr ""
+
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
@@ -8685,7 +8670,7 @@ msgstr "इस कंप्यूटर के लिए कोई विज़�
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
-msgid "There's one choice for all your paired phones, not one for each."
+msgid "There's one choice for all your paired phones."
 msgstr ""
 
 msgid "There's only one photo mode here"
@@ -8693,6 +8678,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
+msgid "These are the same for every layout."
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -9092,6 +9080,9 @@ msgstr "कम रेज़ोल्यूशन वाला कोई आस�
 msgid "Try lower quality."
 msgstr "कम क्वालिटी आज़माएं."
 
+msgid "Try something in the copy without losing this one."
+msgstr ""
+
 msgid "Try this if the link above doesn't open on a device."
 msgstr ""
 
@@ -9304,6 +9295,9 @@ msgstr ""
 msgid "Update and restart"
 msgstr "अपडेट करें और रीस्टार्ट करें"
 
+msgid "Update in the menu saves the changes."
+msgstr ""
+
 msgid "Update over USB"
 msgstr "USB से अपडेट करें"
 
@@ -9437,7 +9431,7 @@ msgstr "ज़ूम लगाएँ"
 msgid "Use {phone} over the cable?"
 msgstr "केबल से {phone} इस्तेमाल करें?"
 
-msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgid "Uses H.265 with this phone again within a few seconds."
 msgstr ""
 
 msgid "Using adb"
@@ -9667,14 +9661,8 @@ msgstr "क्या होता है"
 msgid "What happens while more than one person is in the picture."
 msgstr "जब तस्वीर में एक से ज़्यादा व्यक्ति हों तब क्या होगा."
 
-msgid "What is seen where no stream covers the picture. Each layout has its own."
-msgstr ""
-
 msgid "What is sent when the sign turns on or off."
 msgstr "साइन चालू या बंद होने पर क्या भेजा जाता है."
-
-msgid "What people see while the picture goes from one layout to another."
-msgstr ""
 
 msgid "What the shortcut does"
 msgstr "शॉर्टकट क्या करता है"
@@ -9695,6 +9683,9 @@ msgstr "आपके फ़ोन इस कंप्यूटर को कि�
 msgid "What {name} adds to every frame"
 msgstr "{name} हर फ़्रेम में क्या जोड़ता है"
 
+msgid "What's here now stops unless you use it somewhere else too."
+msgstr ""
+
 msgid "What's new"
 msgstr "नया क्या है"
 
@@ -9707,7 +9698,7 @@ msgstr "जब कोई ऐप कैमरे का इस्तेमाल 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "जब कोई ऐप कैमरे का इस्तेमाल नहीं करता (केवल तभी जब Telescope ने स्ट्रीम शुरू की हो)"
 
-msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
 msgid "When the device is ready"
@@ -9891,6 +9882,9 @@ msgstr "हां, {level}"
 msgid "You"
 msgstr "आप"
 
+msgid "You can do this until this window is closed."
+msgstr ""
+
 msgid "You can switch it back on here until you close the list."
 msgstr ""
 
@@ -9921,6 +9915,9 @@ msgid "Your line"
 msgstr ""
 
 msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your other layouts stay as they are."
 msgstr ""
 
 msgid "Your own pictures don't show a line. Pick one of the others to use it."
@@ -12055,6 +12052,9 @@ msgstr "∞"
 
 #~ msgid "How strongly the LUT is applied."
 #~ msgstr "LUT का कितना गहरा असर हो."
+
+#~ msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
+#~ msgstr "एक लेआउट से अगले पर तस्वीर कैसे जाती है. ग्लाइड टाइलों को नई जगह ले जाता है और बाकी दो तस्वीरों को मिलाते हैं."
 
 #~ msgid "How thick the border is."
 #~ msgstr "बॉर्डर कितना मोटा है."

@@ -813,12 +813,6 @@ msgstr "Kurvor för ljusstyrka, nyans och mättnad."
 msgid "Bring forward"
 msgstr "Flytta framåt"
 
-msgid "Bring the changes back. That works until this window is closed."
-msgstr ""
-
-msgid "Bring the deleted layout back. That works until this window is closed."
-msgstr ""
-
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
 msgstr "Rask"
@@ -2102,6 +2096,9 @@ msgstr ""
 msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
 msgstr ""
 
+msgid "Each layout has its own."
+msgstr ""
+
 msgid "Each plugin's events and card updates"
 msgstr "Varje tilläggs händelser och kortuppdateringar"
 
@@ -2647,6 +2644,9 @@ msgstr ""
 msgid "Glide"
 msgstr "Glid"
 
+msgid "Glide moves the tiles to their new places and the rest mix the two pictures."
+msgstr ""
+
 msgid "Global shortcuts"
 msgstr "Globala kortkommandon"
 
@@ -2999,9 +2999,6 @@ msgstr "Hur skarp bilden är nu och bäst hittills. Vrid fokuseringen till högs
 
 msgid "How soft the edge around you is."
 msgstr "Hur mjuk kanten runt dig är."
-
-msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr "Hur bilden går från en layout till nästa. Glid flyttar rutorna till deras nya platser och de övriga blandar de två bilderna."
 
 msgid "How the request is sent"
 msgstr "Hur begäran skickas"
@@ -3773,9 +3770,6 @@ msgstr "Få texten på arket att synas tydligare."
 msgid "Make the writing stand out"
 msgstr "Framhäv texten"
 
-msgid "Makes a second preset with the same settings."
-msgstr ""
-
 msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
 
@@ -4464,6 +4458,9 @@ msgstr ""
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Av tills du startar om Telescope eftersom grafikkortet slutade fungera"
 
+msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "Offline"
 msgstr "Offline"
 
@@ -4714,7 +4711,7 @@ msgstr ""
 msgid "Other links"
 msgstr ""
 
-msgid "Other programs get this camera. Click to stop that."
+msgid "Other programs get this camera."
 msgstr ""
 
 msgid "Other programs list it as Telescope and this source's name."
@@ -4866,9 +4863,6 @@ msgid "People can't be picked while the preview shows a combined picture or anot
 msgstr "Personer kan inte väljas medan förhandsvisningen visar en sammanslagen bild eller en annan kamera. Stäng av 3D eller En bildlayout, eller visa en enda kamera."
 
 msgid "People see it as soon as you click it."
-msgstr ""
-
-msgid "People see the layout you click in this window right away. Off, it only opens for editing until you show it. Shortcuts and the main window always switch right away."
 msgstr ""
 
 msgid "People tracking"
@@ -5030,9 +5024,6 @@ msgstr "Välj någon"
 
 msgid "Pick someone else"
 msgstr "Välj någon annan"
-
-msgid "Pick something else for this place. The one that's here now stops, unless you use it somewhere else too."
-msgstr ""
 
 msgid "Pick the colour that goes behind you."
 msgstr "Välj färgen som ska visas bakom dig."
@@ -5313,10 +5304,10 @@ msgstr ""
 msgid "Put it in the source picker, ready to stream from."
 msgstr ""
 
-msgid "Put it one layer down. The stream it covers then covers it."
+msgid "Put it one layer down."
 msgstr ""
 
-msgid "Put it one layer up, on top of the stream that covers it."
+msgid "Put it one layer up."
 msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
@@ -5849,9 +5840,6 @@ msgstr "Spara färgkorrigeringen och LUT-filen som en .cube-fil för att använd
 
 msgid "Save the photos and one picture merged from them."
 msgstr "Spara fotona och en bild som sammanslagits av dem."
-
-msgid "Save what you see here under a new name."
-msgstr ""
 
 msgid "Save your changes under the same name."
 msgstr ""
@@ -6643,9 +6631,6 @@ msgstr "Något annat styr zoom och panorering."
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "Något annat på {phone} svarar där Telescope borde. Stäng det där och försök igen."
 
-msgid "Something was changed since it was saved."
-msgstr ""
-
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Något gick fel. Detaljerna får du med Kopiera diagnostik."
 
@@ -6856,7 +6841,7 @@ msgstr ""
 msgid "Start the virtual camera in OBS."
 msgstr ""
 
-msgid "Start this one alone. Apps can pick it as soon as its picture is there."
+msgid "Start this one alone."
 msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."
@@ -6982,7 +6967,7 @@ msgstr "Stoppa strömmarna till dem först"
 msgid "Stop the streams going to them first."
 msgstr "Stoppa strömmarna som går till dem först."
 
-msgid "Stop this camera. You can start it again from Add a camera."
+msgid "Stop this camera."
 msgstr ""
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
@@ -7323,9 +7308,6 @@ msgstr "Ta ett foto på telefonen med inställningarna nedan."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Ta foton i full kvalitet på telefonen eller en systemkamera, inklusive RAW om kameran har stöd för det."
-
-msgid "Take it off this list. The file isn't deleted."
-msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Ta ett foto, en bildserie eller en uppsättning med olika exponeringar eller fokusavstånd."
@@ -8101,6 +8083,9 @@ msgstr "Installationen av drivrutinen stötte på ett fel när den kördes som a
 msgid "The exact value to set"
 msgstr "Det exakta värdet att ställa in"
 
+msgid "The file isn't deleted."
+msgstr ""
+
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
@@ -8684,7 +8669,7 @@ msgstr "Det finns inget Vision-paket för den här datorn."
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
-msgid "There's one choice for all your paired phones, not one for each."
+msgid "There's one choice for all your paired phones."
 msgstr ""
 
 msgid "There's only one photo mode here"
@@ -8692,6 +8677,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
+msgid "These are the same for every layout."
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -9091,6 +9079,9 @@ msgstr "Prova ett annat bildförhållande med lägre upplösningar."
 msgid "Try lower quality."
 msgstr "Prova lägre kvalitet."
 
+msgid "Try something in the copy without losing this one."
+msgstr ""
+
 msgid "Try this if the link above doesn't open on a device."
 msgstr ""
 
@@ -9303,6 +9294,9 @@ msgstr ""
 msgid "Update and restart"
 msgstr "Uppdatera och starta om"
 
+msgid "Update in the menu saves the changes."
+msgstr ""
+
 msgid "Update over USB"
 msgstr "Uppdatera via USB"
 
@@ -9436,7 +9430,7 @@ msgstr "Använd zoom"
 msgid "Use {phone} over the cable?"
 msgstr "Vill du använda {phone} via kabeln?"
 
-msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgid "Uses H.265 with this phone again within a few seconds."
 msgstr ""
 
 msgid "Using adb"
@@ -9666,14 +9660,8 @@ msgstr "Vad som händer"
 msgid "What happens while more than one person is in the picture."
 msgstr "Vad som händer när fler än en person syns i bilden."
 
-msgid "What is seen where no stream covers the picture. Each layout has its own."
-msgstr ""
-
 msgid "What is sent when the sign turns on or off."
 msgstr "Vad som skickas när skylten tänds eller släcks."
-
-msgid "What people see while the picture goes from one layout to another."
-msgstr ""
 
 msgid "What the shortcut does"
 msgstr "Vad kortkommandot gör"
@@ -9694,6 +9682,9 @@ msgstr "Vad dina telefoner kallar den här datorn. Det gäller telefoner du park
 msgid "What {name} adds to every frame"
 msgstr "Vad {name} lägger till i varje bildruta"
 
+msgid "What's here now stops unless you use it somewhere else too."
+msgstr ""
+
 msgid "What's new"
 msgstr "Nyheter"
 
@@ -9706,7 +9697,7 @@ msgstr "När ingen app använder kameran (även om jag startade strömmen)"
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "När ingen app använder kameran (bara om Telescope startade strömmen)"
 
-msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
 msgid "When the device is ready"
@@ -9890,6 +9881,9 @@ msgstr "Ja, {level}"
 msgid "You"
 msgstr "Du"
 
+msgid "You can do this until this window is closed."
+msgstr ""
+
 msgid "You can switch it back on here until you close the list."
 msgstr ""
 
@@ -9920,6 +9914,9 @@ msgid "Your line"
 msgstr ""
 
 msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your other layouts stay as they are."
 msgstr ""
 
 msgid "Your own pictures don't show a line. Pick one of the others to use it."
@@ -12054,6 +12051,9 @@ msgstr "∞"
 
 #~ msgid "How strongly the LUT is applied."
 #~ msgstr "Hur starkt LUT-filen tillämpas."
+
+#~ msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
+#~ msgstr "Hur bilden går från en layout till nästa. Glid flyttar rutorna till deras nya platser och de övriga blandar de två bilderna."
 
 #~ msgid "How thick the border is."
 #~ msgstr "Hur tjock ramen är."
