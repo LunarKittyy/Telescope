@@ -556,7 +556,8 @@ fn certain(@builtin(local_invocation_index) j: u32) {
     word = gathered(j);
     ends = all_ends(j, ends);
     if j == 0u {
-        if kept[STANDS].w > 0.0 {
+        // Someone who is only there another way up still is
+        if kept[STANDS].w > 0.0 && frame.follows != 2u {
             ends = vec4<f32>(1e4, 1e4, -1.0, -1.0);
         }
         kept[2u * N + 2u * frame.word] = vec4<f32>(max(word.x / (word.y + 80.0 * 255.0) - select(0.0, SIDEWAYS, word.z > 2.0 * word.w + 8.0), 0.0), f32(frame.run), 0.0, 0.0);

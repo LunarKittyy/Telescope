@@ -194,11 +194,15 @@ fn turning_a_picture_and_turning_it_back_gives_the_same_one() {
     }
 }
 
-/// What the ways up answer with, by quarter turns, and the ways the first runs take, a tenth of a second apart.
-fn ways_taken(up: &mut WayUp, certain: [f32; 4], from: u64, runs: u64) -> Vec<u8> {
+/// The ways the next runs take, a tenth of a second apart, when the ways up answer with this and a second look backs only one of them.
+fn ways_taken(up: &mut WayUp, certain: [f32; 4], right: u8, from: u64, runs: u64) -> Vec<u8> {
     (from..from + runs).map(|i| {
-        let way = up.next(i * 100_000_000);
-        up.heard(way, certain[usize::from(way)], i * 100_000_000);
+        let now = i * 100_000_000;
+        if let Some(claim) = up.claim() {
+            up.judged(WaySaid { claimed: Some(claim.way), agrees: claim.way == right, certain: 1.0 }, now);
+        }
+        let way = up.next(now);
+        up.heard(way, certain[usize::from(way)], Some(Area::WHOLE), now);
         way
     }).collect()
 }
@@ -206,7 +210,7 @@ fn ways_taken(up: &mut WayUp, certain: [f32; 4], from: u64, runs: u64) -> Vec<u8
 #[test]
 fn a_person_who_is_found_well_is_never_looked_at_another_way() {
     let mut up = WayUp::default();
-    assert_eq!(ways_taken(&mut up, [0.95, 1.0, 1.0, 1.0], 0, 40), [0; 40]);
+    assert_eq!(ways_taken(&mut up, [0.95, 1.0, 1.0, 1.0], 1, 0, 40), [0; 40]);
 }
 
 #[test]
@@ -215,27 +219,58 @@ fn someone_lying_down_is_stood_up_within_a_few_pictures_and_stays_so() {
         let mut certain = [0.5; 4];
         certain[lying] = 0.94;
         let mut up = WayUp::default();
-        let taken = ways_taken(&mut up, certain, 0, 40);
+        let taken = ways_taken(&mut up, certain, lying as u8, 0, 40);
         assert!(taken[6..].iter().all(|way| usize::from(*way) == lying), "{taken:?}");
-        // They sit up again
-        let taken = ways_taken(&mut up, [0.94, 0.5, 0.5, 0.5], 40, 40);
+        // They sit up again, which takes no second look
+        let taken = ways_taken(&mut up, [0.94, 0.5, 0.5, 0.5], 9, 40, 40);
         assert!(taken[6..].iter().all(|way| *way == 0), "{taken:?}");
     }
 }
 
 #[test]
-fn ways_up_that_are_no_better_are_only_tried_once_a_second() {
-    let mut up = WayUp::default();
-    let taken = ways_taken(&mut up, [0.7, 0.75, 0.75, 0.75], 0, 100);
-    assert_eq!(up.way(), 0, "a little better isn't enough");
-    let looks = taken.iter().filter(|way| **way != 0).count();
-    assert!((12..=24).contains(&looks), "{looks} looks in ten seconds");
+fn ways_up_that_are_no_better_or_that_no_second_look_backs_are_only_tried_once_a_second() {
+    for others in [0.75, 0.95] {
+        let mut up = WayUp::default();
+        let taken = ways_taken(&mut up, [0.7, others, others, others], 9, 0, 100);
+        assert_eq!(up.way(), 0, "{others}");
+        let looks = taken.iter().filter(|way| **way != 0).count();
+        assert!((12..=24).contains(&looks), "{looks} looks in ten seconds");
+    }
+}
+
+#[test]
+fn a_turn_waits_for_its_own_second_look_and_is_tried_no_further_meanwhile() {
+    let mut up = WayUp { certain: 0.5, ready: true, ..WayUp::default() };
+    assert!(!up.heard(1, 0.9, None, 0) && up.claim().is_none(), "nobody is anywhere");
+    assert!(!up.heard(1, 0.9, Some(Area::WHOLE), 0));
+    up.heard(0, 0.5, None, 0);
+    assert_eq!((up.way(), up.next(0), up.claim().unwrap().way), (0, 0, 1));
+    assert!(!up.judged(WaySaid { claimed: Some(3), agrees: true, certain: 1.0 }, 0) && !up.judged(WaySaid { claimed: None, agrees: true, certain: 1.0 }, 0));
+    assert!(up.judged(WaySaid { claimed: Some(1), agrees: true, certain: 1.0 }, 0));
+    assert_eq!((up.way(), up.claim()), (1, None));
+}
+
+#[test]
+fn a_model_that_is_sure_of_itself_is_still_tried_another_way_when_a_second_look_is_not() {
+    let mut up = WayUp { certain: 0.95, ready: true, ..WayUp::default() };
+    assert_eq!(up.next(0), 0);
+    up.judged(WaySaid { claimed: None, agrees: true, certain: 0.4 }, 0);
+    assert_eq!(up.next(0), 1);
+    up.heard(2, 0.9, Some(Area::WHOLE), 0);
+    assert_eq!(up.claim().map(|claim| claim.way), Some(2));
+}
+
+#[test]
+fn a_turn_goes_back_when_two_second_looks_in_a_row_say_upright() {
+    let mut up = WayUp { way: 1, certain: 0.95, ready: true, ..WayUp::default() };
+    let back = [false, true, false, false].map(|agrees| up.judged(WaySaid { claimed: None, agrees, certain: 1.0 }, 0));
+    assert_eq!((back, up.way()), ([false, false, false, true], 0));
 }
 
 #[test]
 fn with_nobody_there_the_pictures_own_way_up_is_back() {
     let mut up = WayUp { way: 1, certain: 0.95, ready: true, ..WayUp::default() };
-    ways_taken(&mut up, [0.0; 4], 0, 10);
+    ways_taken(&mut up, [0.0; 4], 9, 0, 10);
     assert_eq!(up.way(), 0);
 }
 
@@ -353,26 +388,26 @@ fn someone_who_fills_the_picture_is_seen_whole_and_one_in_a_column_larger() {
 fn the_view_stays_while_the_person_is_well_inside_and_follows_when_not() {
     let mut closer = Closer::default();
     let person = |x: f32| Some(area(x, 0.2, 0.25, 0.8));
-    closer.seen(person(0.4), None, HD, 0);
+    closer.seen(person(0.4), None, true, HD, 0);
     let first = closer.view(HD);
     assert_ne!(first.at, Area::WHOLE);
     for i in 0..20 {
-        closer.seen(person(0.4 + 0.02 * (i as f32).sin()), None, HD, i);
+        closer.seen(person(0.4 + 0.02 * (i as f32).sin()), None, true, HD, i);
         assert_eq!(closer.view(HD), first);
     }
-    closer.seen(person(0.55), None, HD, 30);
+    closer.seen(person(0.55), None, true, HD, 30);
     assert_ne!(closer.view(HD), first);
-    closer.seen(None, None, HD, 31);
+    closer.seen(None, None, true, HD, 31);
     assert_eq!(closer.view(HD).at, Area::WHOLE, "nobody there: look everywhere");
 }
 
 #[test]
 fn someone_who_comes_in_is_found_within_half_a_second() {
     let mut closer = Closer::default();
-    closer.seen(Some(area(0.1, 0.3, 0.2, 0.7)), None, HD, 0);
+    closer.seen(Some(area(0.1, 0.3, 0.2, 0.7)), None, true, HD, 0);
     let asked: Vec<u64> = (1..=60).map(|i| i * 33_000_000).filter(|at| closer.whole_too(*at)).collect();
     assert_eq!(asked.len(), 3, "twice a second and not more: {asked:?}");
-    closer.seen(Some(area(0.1, 0.3, 0.2, 0.7)), Some(area(0.1, 0.3, 0.8, 0.7)), HD, asked[0]);
+    closer.seen(Some(area(0.1, 0.3, 0.2, 0.7)), Some(area(0.1, 0.3, 0.8, 0.7)), true, HD, asked[0]);
     assert!(closer.view(HD).at.with(area(0.1, 0.3, 0.8, 0.7)) == closer.view(HD).at);
 }
 
@@ -623,4 +658,30 @@ fn nobody_is_shown_while_nobody_is_there_until_something_moves() {
     assert_eq!([4, 5, 6].map(|n| shown(&mut finder, &mut frame, n)), [0; 3]);
     let mut moved = figure(1920, 1080, 0.1);
     assert!(shown(&mut finder, &mut moved, 7) > 1000, "at once");
+}
+
+#[test]
+fn a_turn_the_second_look_backs_is_the_way_up_of_the_very_next_picture_and_starts_anew() {
+    let mut frame = figure(1920, 1080, 0.0);
+    let (mut finder, _) = sure_of_everything(&mut frame);
+    finder.nobody = true;
+    finder.way_up = WayUp { certain: 0.5, ready: true, ..WayUp::default() };
+    finder.way_up.heard(2, 1.0, Some(Area::WHOLE), 0);
+    finder.second.has_said_of_the_way(WaySaid { claimed: Some(2), agrees: true, certain: 1.0 });
+    frame.time_ns = 1_133_333_333;
+    finder.find(&frame, &PersonCut::default(), 0);
+    assert_eq!((finder.way_up.way(), finder.nobody, finder.view), (2, false, Some(View::whole((1920, 1080)))));
+    assert_eq!(finder.second.time(frame.time_ns, true), 0.0, "the second looks begin again with it");
+}
+
+#[test]
+fn a_view_only_comes_closer_to_someone_who_is_surely_the_right_way_up() {
+    let mut closer = Closer::default();
+    let person = Some(area(0.4, 0.3, 0.2, 0.7));
+    closer.seen(person, None, false, HD, 0);
+    assert_eq!(closer.view(HD), View::whole(HD));
+    closer.seen(person, None, true, HD, 1);
+    let close = closer.view(HD);
+    closer.seen(person, None, false, HD, 2);
+    assert!(close != View::whole(HD) && closer.view(HD) == close, "and stays there");
 }

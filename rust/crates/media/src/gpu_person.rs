@@ -142,23 +142,29 @@ impl Shown {
         self.here.load(Ordering::SeqCst)
     }
 
-    fn look(self) -> Option<Look> {
+    fn look(&self) -> Option<Look> {
         let bytes = self.buffer.slice(..).get_mapped_range().ok()?;
         let all = bytes.as_chunks::<16>().0;
         let number = |four: &[u8; 16], k: usize| f32::from_le_bytes(four.as_chunks::<4>().0[k]);
         let (small, stands) = (all.get(..self.view.grid.0 * self.view.grid.1)?, all.get(PIXELS..)?);
-        let look = Look {
+        Some(Look {
             view: self.view,
             way: self.way,
             colours: [0, 1, 2].map(|k| small.iter().map(|px| (number(px, k) * 255.0 + 0.5) as u8).collect()),
             mine: small.iter().map(|px| number(px, 3)).collect(),
             moved: stands.iter().map(|cell| number(cell, 3)).collect(),
             cells: self.cells,
-        };
-        drop(bytes);
-        self.buffer.unmap();
-        *self.way_down.lock().unwrap_or_else(|e| e.into_inner()) = Some(self.buffer);
-        Some(look)
+        })
+    }
+}
+
+impl Drop for Shown {
+    /// The next look gets the buffer, also after one nobody waited for any more.
+    fn drop(&mut self) {
+        if self.asked {
+            self.buffer.unmap();
+        }
+        *self.way_down.lock().unwrap_or_else(|e| e.into_inner()) = Some(self.buffer.clone());
     }
 }
 
@@ -504,17 +510,20 @@ impl PersonKit {
             // A picture of another shape needs textures of it, and people may be another way up
             *state = self.state(gpu, (w, h));
         }
+        let was = state.way_up.way();
         if let Some((run, [Some(said), whole])) = state.word.take((w, h)) {
             // A look at another way up that wasn't better says nothing of where they are
-            let was = state.way_up.way();
-            if state.way_up.heard(run.way, said.certain, run.time_ns) {
-                state.closer.seen(said.person, whole.and_then(|w| w.person), (w, h), time_ns);
+            if state.way_up.heard(run.way, said.certain, said.person, run.time_ns) {
+                state.closer.seen(said.person, whole.and_then(|w| w.person), state.way_up.sure(), (w, h), time_ns);
             }
-            if state.way_up.way() != was {
-                // What was learnt the wrong way up is forgotten
-                enc.clear_buffer(&state.kept, WORD_AT + 2 * WORD, None);
-                (state.closer, state.last) = (Closer::default(), None);
-            }
+        }
+        if let Some(said) = state.second.way() {
+            state.way_up.judged(said, time_ns);
+        }
+        if state.way_up.way() != was {
+            // What was learnt the wrong way up is forgotten
+            enc.clear_buffer(&state.kept, WORD_AT + 2 * WORD, None);
+            (state.closer, state.last) = (Closer::default(), None);
         }
         let age = state.last.and_then(|(at, _)| time_ns.checked_sub(at)).filter(|age| *age < FOLLOWS_NS);
         // A model that takes over a quarter of the time between pictures looks at every second one, and so does any while the app is behind
@@ -619,7 +628,7 @@ impl PersonKit {
         }
         if follows != 2 {
             state.stood = now;
-            if let Some(turn) = state.second.turn(now, effort) {
+            if let Some(turn) = state.second.turn(now, effort, state.way_up.claim()) {
                 state.shown = Some(Shown::new(gpu, enc, state, turn, cells((w, h))));
             }
         }

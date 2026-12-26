@@ -10,9 +10,10 @@ impl SecondLook {
     pub fn wait(&mut self) {
         let Some(answer) = self.answer.take() else { return };
         match answer.into_inner().unwrap().recv() {
-            Ok((_, said)) => self.has_said(said),
-            Err(_) => self.out = false,
+            Ok(answer) => (self.judge, self.said, self.way) = answer,
+            Err(_) => {}
         }
+        self.out = false;
     }
 }
 
@@ -46,7 +47,7 @@ fn look(mine: &[[f32; 4]], moving: &[[f32; 4]]) -> Look {
 
 const SOMEONE: [f32; 4] = [0.4, 0.2, 0.2, 0.8];
 const CHAIR: [f32; 4] = [0.7, 0.5, 0.2, 0.4];
-const LATER: Turn = Turn { at: 6.0, early: false, of: 0 };
+const LATER: Turn = Turn { at: 6.0, early: false, of: 0, claim: None };
 
 /// What is let go of in the middle of a box after some looks.
 fn goes(looks: usize, turn: Turn, look: &Look, sees: &[[f32; 4]], [l, t, w, h]: [f32; 4]) -> bool {
@@ -128,11 +129,11 @@ fn taken(apart_ms: u64, takes: usize, effort: u8) -> Vec<f32> {
     for n in 0..=3500 / apart_ms {
         let now = second.time(1_000_000_000 + n * apart_ms * 1_000_000, n > 0);
         if left == 1 {
-            let of = Turn { at: 0.0, early: false, of: second.began };
+            let of = Turn { at: 0.0, early: false, of: second.began, claim: None };
             second.missed(of);
         }
         left = usize::saturating_sub(left, 1);
-        if let Some(turn) = second.turn(now, effort) {
+        if let Some(turn) = second.turn(now, effort, None) {
             assert_eq!(left, 0, "never two at once");
             at.push(turn.at);
             left = takes;
@@ -154,7 +155,7 @@ fn an_answer_for_a_stream_that_began_anew_is_dropped() {
     let mut second = SecondLook::default();
     second.time(5, false);
     second.has_said(Said { at: 0.0, nobody: true, gone: None });
-    let turn = Turn { at: 0.0, early: false, of: 5 };
+    let turn = Turn { at: 0.0, early: false, of: 5, claim: None };
     second.time(9_000_000_000, false);
     assert_eq!(second.said(), None);
     second.look(turn, || panic!("nobody wants it any more"));
@@ -166,9 +167,50 @@ fn a_look_that_breaks_is_left_out_and_the_next_one_works() {
     let mut second = SecondLook::default();
     for broken in [true, false] {
         second.next = 0;
-        let turn = second.turn(1.0, 0).unwrap();
+        let turn = second.turn(1.0, 0, None).unwrap();
         second.look(turn, move || (!broken).then(|| Look { colours: [100, 128, 128].map(|v| vec![v; GRID.0 * GRID.1]), ..look(&[], &[]) }));
         second.wait();
         assert_eq!((second.said().is_none(), second.out), (broken, false));
+    }
+}
+
+#[test]
+fn a_claimed_turn_is_looked_at_as_soon_as_nothing_else_is() {
+    let claim = Some(Claim { way: 1, person: Area::WHOLE });
+    let mut second = SecondLook { next: 1 << 20, ..SecondLook::default() };
+    let turn = second.turn(1.0, 1, claim).unwrap();
+    assert_eq!((turn.claim, second.turn(1.0, 0, claim)), (claim, None));
+    second.look(turn, || Some(Look { colours: [100, 128, 128].map(|v| vec![v; GRID.0 * GRID.1]), ..look(&[], &[]) }));
+    second.wait();
+    assert_eq!((second.said(), second.way()), (None, Some(WaySaid { claimed: Some(1), agrees: false, certain: 0.0 })), "nobody is in a grey picture");
+    assert_eq!((second.way(), second.out), (None, false));
+}
+
+#[test]
+fn a_turn_is_backed_where_it_stands_somebody_up_who_is_where_it_said() {
+    let view = View::whole(SIZE);
+    let asked = |at: [f32; 4], certain: f32| Asked { sure: boxed(&[at]).iter().map(|v| (v * 255.0) as u8).collect(), certain };
+    let claim = |[x, y, w, h]: [f32; 4]| Claim { way: 1, person: Area { x, y, w, h } };
+    // It sees someone lying down as well, only less certainly
+    let lying = asked(SOMEONE, 0.5);
+    assert!(backed(&asked(SOMEONE, 0.9), &lying, claim(SOMEONE), view));
+    assert!(backed(&asked(SOMEONE, 0.47), &lying, claim(SOMEONE), view), "it can't tell, and the first model can");
+    assert!(!backed(&asked(SOMEONE, 0.4), &lying, claim(SOMEONE), view), "clearly worse");
+    assert!(!backed(&asked(SOMEONE, 0.9), &lying, claim(CHAIR), view), "somewhere else");
+    let nobody = asked([0.0; 4], 0.0);
+    assert!(!backed(&asked([0.0; 4], 0.9), &nobody, claim(CHAIR), view), "nobody either way");
+    assert_eq!([0.7, 0.85].map(|certain| backed(&asked(SOMEONE, certain), &nobody, claim(SOMEONE), view)), [false, true], "only there when turned");
+}
+
+#[test]
+fn every_look_says_whether_the_way_up_is_right() {
+    let grey = |way: u8| Look { way, colours: [100, 128, 128].map(|v| vec![v; GRID.0 * GRID.1]), ..look(&[], &[]) };
+    let mut second = SecondLook::default();
+    for (way, agrees) in [(0, true), (2, false)] {
+        second.next = 0;
+        let turn = second.turn(1.0, 0, None).unwrap();
+        second.look(turn, move || Some(grey(way)));
+        second.wait();
+        assert_eq!((second.way(), second.said().is_some()), (Some(WaySaid { claimed: None, agrees, certain: 0.0 }), true), "nobody is there to be turned");
     }
 }

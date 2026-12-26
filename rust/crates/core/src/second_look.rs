@@ -1,8 +1,8 @@
-//! A second look at who is in the picture, about once a second and beside the pictures: a model that remembers nothing says what it sees, and whole things that stood still and that it doesn't see are taken out of what the first one remembers. Without it a chair once taken for a person stays one, since the last answer and the unknown room behind it keep each other alive.
+//! A second look at who is in the picture, about once a second and beside the pictures: a model that remembers nothing says what it sees, and whole things that stood still and that it doesn't see are taken out of what the first one remembers. Without it a chair once taken for a person stays one, since the last answer and the unknown room behind it keep each other alive. It also has the last word on which way up a picture is (person_cut's WayUp).
 //! How long each place stood still is kept here for the processor and in media's person.wgsl for the card.
 
 use crate::avx2_too;
-use crate::person_cut::{colours, moved_to, turned, Area, View};
+use crate::person_cut::{certainty, colours, moved_to, turned, Area, Claim, View, FINE};
 use crate::person_net::{Net, Runner};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender, TryRecvError, TrySendError};
 use std::sync::Mutex;
@@ -40,6 +40,8 @@ const THING: f32 = 0.008;
 const BELIEVED: f32 = 0.7;
 /// And how little of the picture it may call a person to say that nobody is there.
 const NOBODY: f32 = 0.005;
+/// How much more certain it has to be of someone one way up than another to say so.
+const CLEARLY: f32 = 0.05;
 
 /// How many cells across and down a picture this large has.
 pub fn cells((w, h): (u32, u32)) -> (usize, usize) {
@@ -213,12 +215,23 @@ pub struct Said {
     pub gone: Option<Vec<u8>>,
 }
 
-/// When a look is, and whether it is one of the first second's.
+/// What a look says of the way up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WaySaid {
+    /// The turn that was claimed; None when it was about the one there is.
+    pub claimed: Option<u8>,
+    /// Whether that way up is right, and how certain it is of who it sees that way.
+    pub agrees: bool,
+    pub certain: f32,
+}
+
+/// When a look is, whether it is one of the first second's, and the turn it is about if it's only for that.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Turn {
     at: f32,
     early: bool,
     of: u64,
+    claim: Option<Claim>,
 }
 
 /// For how many looks in a row each pixel was room.
@@ -324,8 +337,13 @@ pub struct SecondLook {
     out: bool,
     judge: Judge,
     /// In a Mutex only so that a finder can be read from several threads.
-    answer: Option<Mutex<Receiver<(Judge, Said)>>>,
+    answer: Option<Mutex<Receiver<Answer>>>,
+    /// What came of the last one and wasn't asked for yet.
+    said: Option<Said>,
+    way: Option<WaySaid>,
 }
+
+type Answer = (Judge, Option<Said>, Option<WaySaid>);
 
 impl SecondLook {
     /// How many seconds a picture is after the first. One that follows no other is the first.
@@ -336,8 +354,12 @@ impl SecondLook {
         (time_ns.saturating_sub(self.began) as f64 / 1e9) as f32
     }
 
-    /// Whose turn it is to be looked at with this picture. While the app is behind (FrameContext's effort) every second one is left out.
-    pub fn turn(&mut self, now: f32, effort: u8) -> Option<Turn> {
+    /// Whose turn it is to be looked at with this picture. While the app is behind (FrameContext's effort) every second one is left out. A claim is looked at as soon as nothing else is.
+    pub fn turn(&mut self, now: f32, effort: u8, claim: Option<Claim>) -> Option<Turn> {
+        if claim.is_some() && !self.out {
+            self.out = true;
+            return Some(Turn { at: now, early: false, of: self.began, claim });
+        }
         let due = |n: usize| EARLY.get(n).copied().unwrap_or_else(|| FROM_THEN + (n - EARLY.len()) as f32);
         if self.out || now + HALF < due(self.next) {
             return None;
@@ -349,7 +371,7 @@ impl SecondLook {
         let early = self.next < EARLY.len();
         self.next += 1 + usize::from(effort > 0 && !early);
         self.out = true;
-        Some(Turn { at: now, early, of: self.began })
+        Some(Turn { at: now, early, of: self.began, claim: None })
     }
 
     /// Looks beside the pictures, once a turn's Look is there to be had. One that finds no room or whose stream began anew is left out.
@@ -361,10 +383,17 @@ impl SecondLook {
         let mut judge = std::mem::take(&mut self.judge);
         self.out = beside(Box::new(move |runner| {
             let Some(look) = look() else { return };
-            let says = asked(runner, &look);
-            let said = judge.judge(turn, &look, &says);
+            let own = asked(runner, &look, look.way);
+            let answer = if let Some(claim) = turn.claim {
+                let turned = asked(runner, &look, claim.way);
+                (None, Some(WaySaid { claimed: Some(claim.way), agrees: backed(&turned, &own, claim, look.view), certain: turned.certain }))
+            } else {
+                let way = WaySaid { claimed: None, agrees: look.way == 0 || own.somebody() && own.certain + CLEARLY >= asked(runner, &look, 0).certain, certain: own.certain };
+                let says: Vec<f32> = own.sure.iter().map(|v| f32::from(*v) / 255.0).collect();
+                (Some(judge.judge(turn, &look, &says)), Some(way))
+            };
             // Nobody waits for it any more when the stream has gone
-            let _ = send.send((judge, said));
+            let _ = send.send((judge, answer.0, answer.1));
         }));
         self.answer = self.out.then(|| Mutex::new(answer));
     }
@@ -376,16 +405,24 @@ impl SecondLook {
 
     /// What came of the last look, once.
     pub fn said(&mut self) -> Option<Said> {
-        let said = match self.answer.as_mut()?.get_mut().unwrap_or_else(|e| e.into_inner()).try_recv() {
-            Ok((judge, said)) => {
-                self.judge = judge;
-                Some(said)
-            }
-            Err(TryRecvError::Empty) => return None,
-            Err(TryRecvError::Disconnected) => None,
-        };
+        self.hear();
+        self.said.take()
+    }
+
+    /// What the last look said of the way up, once.
+    pub fn way(&mut self) -> Option<WaySaid> {
+        self.hear();
+        self.way.take()
+    }
+
+    fn hear(&mut self) {
+        let Some(answer) = self.answer.as_mut() else { return };
+        match answer.get_mut().unwrap_or_else(|e| e.into_inner()).try_recv() {
+            Ok(answer) => (self.judge, self.said, self.way) = answer,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => {}
+        }
         (self.answer, self.out) = (None, false);
-        said
     }
 }
 
@@ -394,9 +431,11 @@ impl SecondLook {
 impl SecondLook {
     /// As if this had come of a look.
     pub fn has_said(&mut self, said: Said) {
-        let (send, answer) = sync_channel(1);
-        send.send((Judge::default(), said)).expect("there is room for it");
-        (self.out, self.answer) = (true, Some(Mutex::new(answer)));
+        self.said = Some(said);
+    }
+
+    pub fn has_said_of_the_way(&mut self, said: WaySaid) {
+        self.way = Some(said);
     }
 
     /// Nothing is looked at from now on.
@@ -405,12 +444,39 @@ impl SecondLook {
     }
 }
 
-/// How sure the second model is of each pixel of a view, 0 to 1.
-fn asked(runner: &mut Runner, look: &Look) -> Vec<f32> {
+/// What the second model says of a view turned one way: how sure it is of each of the view's own pixels, and how certain of the whole.
+struct Asked {
+    sure: Vec<u8>,
+    certain: f32,
+}
+
+impl Asked {
+    /// How many pixels are more person than not.
+    fn person(&self) -> usize {
+        self.sure.iter().filter(|v| **v >= 128).count()
+    }
+
+    fn somebody(&self) -> bool {
+        self.person() as f32 >= NOBODY * self.sure.len() as f32
+    }
+}
+
+fn asked(runner: &mut Runner, look: &Look, way: u8) -> Asked {
     let (w, h) = look.view.grid;
-    let stood = if look.way % 2 == 1 { (h, w) } else { (w, h) };
-    let sure = runner.run(&turned::<3, u8>(colours(&look.colours), (w, h), look.way), &[], stood);
-    turned::<1, u8>(sure, stood, (4 - look.way) % 4).into_iter().map(|v| f32::from(v) / 255.0).collect()
+    let stood = if way % 2 == 1 { (h, w) } else { (w, h) };
+    let sure = runner.run(&turned::<3, u8>(colours(&look.colours), (w, h), way), &[], stood);
+    Asked { certain: certainty(&sure, stood.0), sure: turned::<1, u8>(sure, stood, (4 - way) % 4) }
+}
+
+/// Whether a turn is right: it stands somebody up who is where the claim has them. The model sees someone lying down as well, so only being clearly more certain of them without the turn speaks against it, and where it sees nobody without the turn it has to be all the more certain: an empty room can look like a person on its side.
+fn backed(turned: &Asked, own: &Asked, claim: Claim, view: View) -> bool {
+    let (w, at) = (view.grid.0, claim.person);
+    let inside = turned.sure.iter().enumerate().filter(|(i, v)| {
+        let (x, y) = (((i % w) as f32 + 0.5) / w as f32 * view.at.w + view.at.x, ((i / w) as f32 + 0.5) / view.grid.1 as f32 * view.at.h + view.at.y);
+        **v >= 128 && (at.x..=at.x + at.w).contains(&x) && (at.y..=at.y + at.h).contains(&y)
+    }).count();
+    let enough = if own.somebody() { own.certain - CLEARLY } else { FINE };
+    turned.somebody() && 2 * inside >= turned.person() && turned.certain >= enough
 }
 
 type Job = Box<dyn FnOnce(&mut Runner) + Send>;

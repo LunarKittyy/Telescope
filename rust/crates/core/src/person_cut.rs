@@ -6,7 +6,7 @@ use crate::avx2_too;
 use std::ops::Range;
 use crate::person_net::{grid, Aware, Runner, HEIGHT, SHAPES, WIDTH};
 use crate::person_room::{room_size, Room};
-use crate::second_look::{cells, Look, Said, SecondLook, Stood, STIRRED};
+use crate::second_look::{cells, Look, Said, SecondLook, Stood, WaySaid, STIRRED};
 
 /// A last frame older than this isn't the same moment any more.
 const FOLLOWS_NS: u64 = 250_000_000;
@@ -39,11 +39,13 @@ const COLOUR: f32 = 2.0;
 /// The model's word up to the first is room and from the second on a person: half sure is what lets a room shine through.
 const DECIDED: (f32, f32) = (0.3, 0.7);
 /// An answer this certain is of a picture the right way up.
-const FINE: f32 = 0.8;
+pub(crate) const FINE: f32 = 0.8;
 /// How much less certain it is of someone the picture's sides cut off and not its lower edge: a person lying on their side.
 const SIDEWAYS: f32 = 0.2;
 /// How much more certain another way up has to be. Going back to upright takes none.
 const LEAD: f32 = 0.1;
+/// How many second looks in a row have to say upright before that is gone back to.
+const DOUBTS: u8 = 2;
 /// How long the ways up are left alone after none of the others was better.
 const REST_NS: u64 = 1_000_000_000;
 
@@ -146,8 +148,11 @@ impl Closer {
         due
     }
 
-    /// Told where someone is, in the view or, with `also`, anywhere. The view stays as it is while they're well inside: a moving one makes the edge shimmer.
-    pub fn seen(&mut self, person: Option<Area>, also: Option<Area>, size: (u32, u32), now_ns: u64) {
+    /// Told where someone is, in the view or, with `also`, anywhere. The view stays as it is while they're well inside: a moving one makes the edge shimmer. And the whole picture stays the view until it's `sure` which way up they are, since from close up a bit of the room passes for somebody.
+    pub fn seen(&mut self, person: Option<Area>, also: Option<Area>, sure: bool, size: (u32, u32), now_ns: u64) {
+        if !sure && self.view.is_none_or(|v| v.at == Area::WHOLE) {
+            return;
+        }
         let Some(person) = (match (person, also) {
             (Some(a), Some(b)) => Some(a.with(b)),
             (a, b) => a.or(b),
@@ -187,16 +192,29 @@ pub fn person_in(sure: &[u8], view: View) -> Option<Area> {
     })
 }
 
-/// Which way up the model gets a stream's pictures. It only knows people who are upright, and someone lying down or a turned phone's picture gives it a patchy answer, so while it isn't certain it gets a picture another way up now and then, in place of a normal run.
+/// Which way up the model gets a stream's pictures. It only knows people who are upright, and someone lying down or a turned phone's picture gives it a patchy answer, so while it isn't certain it gets a picture another way up now and then, in place of a normal run. A wall can look like a person that way too, so a turn it likes better is only a claim until the second look (second_look) sees the same. Upright needs nobody's word.
 #[derive(Clone, Debug, Default)]
 pub struct WayUp {
     /// Quarter turns anticlockwise that stand the person up.
     way: u8,
     certain: f32,
+    /// How certain the last second look was of this way up. The model itself knows its last answer and can talk itself into a wrong one.
+    seen: Option<f32>,
     /// How many others were tried since the last rest, and whether it's time for the next one.
     tried: u8,
     ready: bool,
     rested: Option<u64>,
+    /// The turn that waits for a second look, and how certain it was.
+    claim: Option<(Claim, f32)>,
+    /// How many second looks in a row saw nobody this way up, or saw them better upright.
+    doubts: u8,
+}
+
+/// Someone who is there with the picture turned this way, and where in the picture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Claim {
+    pub way: u8,
+    pub person: Area,
 }
 
 impl WayUp {
@@ -207,27 +225,72 @@ impl WayUp {
 
     /// The way up the next run takes: way(), or another one to see if it is better.
     pub fn next(&self, now_ns: u64) -> u8 {
-        let resting = self.rested.is_some_and(|at| now_ns.abs_diff(at) < REST_NS);
-        if self.ready && !resting && self.certain < FINE { (self.way + [1, 3, 2][usize::from(self.tried)]) % 4 } else { self.way }
+        let resting = self.claim.is_some() || self.rested.is_some_and(|at| now_ns.abs_diff(at) < REST_NS);
+        if self.ready && !resting && self.surely() < FINE { (self.way + [1, 3, 2][usize::from(self.tried)]) % 4 } else { self.way }
     }
 
-    /// Told how certain a run was. Whether its answer is the one to use.
-    pub fn heard(&mut self, way: u8, certain: f32, now_ns: u64) -> bool {
+    /// Whether this way up is surely the right one.
+    pub fn sure(&self) -> bool {
+        self.surely() >= FINE
+    }
+
+    fn surely(&self) -> f32 {
+        self.seen.map_or(self.certain, |seen| seen.min(self.certain))
+    }
+
+    /// Told how certain a run was and where it saw someone. Whether its answer is the one to use.
+    pub fn heard(&mut self, way: u8, certain: f32, person: Option<Area>, now_ns: u64) -> bool {
         if way == self.way {
             (self.certain, self.ready) = (certain, true);
             return true;
         }
         self.ready = false;
-        let better = certain >= self.certain + if way == 0 { 0.0 } else { LEAD };
-        if better {
-            *self = WayUp { way, certain, ..WayUp::default() };
-        } else {
-            self.tried = (self.tried + 1) % 3;
-            if self.tried == 0 {
-                self.rested = Some(now_ns);
-            }
+        if way == 0 && certain >= self.surely() {
+            *self = WayUp { certain, ..WayUp::default() };
+            return true;
         }
-        better
+        match person.filter(|_| way != 0 && certain >= self.surely() + LEAD) {
+            Some(person) => self.claim = Some((Claim { way, person }, certain)),
+            None => self.no_better(now_ns),
+        }
+        false
+    }
+
+    /// The turn a second look has to see before it is taken.
+    pub fn claim(&self) -> Option<Claim> {
+        self.claim.map(|(claim, _)| claim)
+    }
+
+    /// Told what a second look says of a claim or of the way up there is. Whether that is another one now.
+    pub fn judged(&mut self, said: WaySaid, now_ns: u64) -> bool {
+        match (said.claimed, self.claim) {
+            (Some(way), Some((claim, certain))) if claim.way == way => {
+                self.claim = None;
+                if said.agrees {
+                    *self = WayUp { way, certain, ..WayUp::default() };
+                } else {
+                    self.no_better(now_ns);
+                }
+                said.agrees
+            }
+            (None, _) => {
+                self.seen = Some(said.certain);
+                self.doubts = if said.agrees || self.way == 0 { 0 } else { self.doubts + 1 };
+                let back = self.doubts >= DOUBTS;
+                if back {
+                    *self = WayUp::default();
+                }
+                back
+            }
+            _ => false,
+        }
+    }
+
+    fn no_better(&mut self, now_ns: u64) {
+        self.tried = (self.tried + 1) % 3;
+        if self.tried == 0 {
+            self.rested = Some(now_ns);
+        }
     }
 }
 
@@ -554,6 +617,9 @@ fn off_the_wall(own: f32, part: f32, wall: f32, person: f32, known: f32) -> f32 
 impl PersonFinder {
     /// Finds the person in this picture. False when it's one that can't be read. `effort` is FrameContext's: with it raised the model looks at fewer pictures, while the cutout still follows the edges of every one with less work.
     pub fn find(&mut self, frame: &Frame, cut: &PersonCut, effort: u8) -> bool {
+        if self.second.way().is_some_and(|said| self.way_up.judged(said, frame.time_ns)) {
+            self.start_anew();
+        }
         self.let_go((frame.width, frame.height));
         let quarter = (frame.width as usize / 4, frame.height as usize / 4);
         let (gw, gh) = grid(frame.width as usize, frame.height as usize);
@@ -623,7 +689,7 @@ impl PersonFinder {
 
     /// Has the second model look at this picture when that's due.
     fn look_again(&mut self, seconds: f32, view: View, effort: u8) {
-        let Some(turn) = self.second.turn(seconds, effort) else { return };
+        let Some(turn) = self.second.turn(seconds, effort, self.way_up.claim()) else { return };
         let (moved, cells) = self.stood.moved();
         let look = Look { view, way: self.way_up.way(), colours: self.now.0.clone(), mine: self.now.1.clone(), moved: moved.to_vec(), cells };
         self.second.look(turn, move || Some(look));
@@ -652,7 +718,7 @@ impl PersonFinder {
         }
     }
 
-    /// Runs the model, the person stood up for it. A look at another way up that isn't better leaves the last answer, so the first picture gets none. It's told nothing, and once it is better what was learnt the wrong way up is forgotten.
+    /// Runs the model, the person stood up for it. A look at another way up leaves the last answer unless it is upright and no worse, so the first picture gets none. It's told nothing.
     fn look(&mut self, now_ns: u64, changed: Option<&[f32]>, size: (u32, u32)) {
         let way = if changed.is_some() { self.way_up.next(now_ns) } else { self.way_up.way() };
         let (w, h) = self.grid();
@@ -660,13 +726,13 @@ impl PersonFinder {
         let other = way != self.way_up.way();
         let aware = if other { Vec::new() } else { turned::<1, Aware>(self.aware(changed), (w, h), way) };
         let sure = self.runner.run(&turned::<3, u8>(colours(&self.now.0), (w, h), way), &aware, stood);
-        if self.way_up.heard(way, certainty(&sure, stood.0), now_ns) {
-            self.sure = turned::<1, u8>(sure, stood, (4 - way) % 4);
+        let certain = certainty(&sure, stood.0);
+        let sure = turned::<1, u8>(sure, stood, (4 - way) % 4);
+        let person = self.view.and_then(|view| person_in(&sure, view));
+        if self.way_up.heard(way, certain, person, now_ns) {
+            self.sure = sure;
             if other {
-                // The next picture is one that follows nothing
-                self.at = self.at.map(|(_, size, cut)| (u64::MAX, size, cut));
-                self.closer = Closer::default();
-                self.room.forget();
+                self.start_anew();
                 return;
             }
             if self.nobody {
@@ -679,7 +745,7 @@ impl PersonFinder {
                 let sure = self.runner.run(&turned::<3, u8>(colours(&seen_in(quarter, whole)), whole.grid, way), &[], stood);
                 person_in(&turned::<1, u8>(sure, stood, (4 - way) % 4), whole)
             });
-            self.closer.seen(person_in(&self.sure, view), anywhere.flatten(), size, now_ns);
+            self.closer.seen(person.filter(|_| !self.nobody), anywhere.flatten(), self.way_up.sure(), size, now_ns);
             let still = vec![0.0; w * h];
             let (planes, (qw, qh)) = quarter;
             let kept = room_size(size);
@@ -688,6 +754,13 @@ impl PersonFinder {
             let planes = if kept == (*qw, *qh) { planes } else { own = planes.each_ref().map(less); &own };
             self.room.learn(planes, kept, view, &shares_of(&self.sure), changed.unwrap_or(&still));
         }
+    }
+
+    /// The way up has changed: the next picture follows nothing, and what was learnt the wrong way up is forgotten.
+    fn start_anew(&mut self) {
+        self.at = self.at.map(|(_, size, cut)| (u64::MAX, size, cut));
+        self.closer = Closer::default();
+        self.room.forget();
     }
 
     /// What the model is told of each pixel besides its colours. `changed` is None when there's no last picture to go by.
