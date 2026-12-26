@@ -10,6 +10,8 @@ use slint::{ComponentHandle, LogicalPosition};
 use std::sync::Arc;
 use telescope_core::event::Event;
 use telescope_core::ui::UiEvent;
+use telescope_shell::motion::{self, Motion};
+use telescope_shell::offscreen;
 use telescope_shell::plugins::{in_order, ORDER};
 
 /// Optional plugins with no card while a phone is picked, with why. Any other has to show one.
@@ -208,4 +210,95 @@ fn a_switch_shows_what_its_card_holds_also_when_the_card_says_no() {
     r.pump();
     disagree(&r, "while another phone starts", &|| (), &mut wrong);
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}
+
+/// Uses every slider, dial and pad on the cards at once, at one end and then the other: their names, and the ones left showing something else than their card holds.
+fn dragged(r: &Rig, after: &dyn Fn()) -> (std::collections::BTreeSet<String>, Vec<String>) {
+    let wait = |ms: u64| {
+        r.tick(ms);
+        offscreen::redraw(r.w.ui.window()); // without this the rows of a card move while they are looked at
+        r.w.process();
+    };
+    let look_again = || {
+        for which in ["count", "quiet"] {
+            let Ok(slint_interpreter::Value::Number(count)) = r.w.ui.get_global_property("Answers", which) else { panic!("no Answers") };
+            r.w.ui.set_global_property("Answers", which, slint_interpreter::Value::Number(count + 1.0)).unwrap();
+        }
+    };
+    let mut all = ElementQuery::from_root(&r.w.ui).match_descendants().match_accessible_role(AccessibleRole::Slider).find_all();
+    let mut seen = std::collections::BTreeSet::new();
+    all.retain(|e| seen.insert(format!("{:?} {:?}", e.accessible_label(), e.absolute_position())));
+    let there = |e: &ElementHandle| e.is_valid() && e.accessible_enabled() != Some(false) && e.size().width > 0.0;
+    let (mut used, mut wrong) = (std::collections::BTreeSet::new(), Vec::new());
+    for share in [0.98, 0.02] {
+        for e in all.iter().filter(|e| there(e)) {
+            used.insert(e.accessible_label().unwrap_or_default().to_string());
+            press_at(r, e, share);
+        }
+        wait(500); // a click on a track waits for a second one first
+        after();
+        // What glides starts with one picture and is there with a later one
+        (0..3).for_each(|_| wait(500));
+        let shows = handles(r, &all);
+        look_again();
+        (0..3).for_each(|_| wait(500));
+        let holds = handles(r, &all);
+        for ((e, shows), holds) in all.iter().zip(shows).zip(holds).filter(|((_, shows), holds)| shows != holds) {
+            wrong.push(format!("{:?} shows {shows:?}, its card holds {holds:?}", e.accessible_label().unwrap_or_default()));
+        }
+    }
+    (used, wrong)
+}
+
+/// Each control's number and where the handles drawn on it are: the number is the card's own words, while the handle stays where it was put.
+fn handles(r: &Rig, controls: &[ElementHandle]) -> Vec<Option<(Option<slint::SharedString>, Vec<(i32, i32)>)>> {
+    let drawn: Vec<_> = ["Slider::handle", "RangeSlider::handle", "Pad::handle", "Dial::rt"].iter()
+        .flat_map(|id| ElementHandle::find_by_element_id(&r.w.ui, id)).map(|h| h.absolute_position()).collect();
+    let on = |control: &ElementHandle| {
+        let (at, size) = (control.absolute_position(), control.size());
+        let inside = |p: &&LogicalPosition| (at.x - 12.0..at.x + size.width + 12.0).contains(&p.x) && (at.y - 12.0..at.y + size.height + 12.0).contains(&p.y);
+        (control.accessible_value(), drawn.iter().filter(inside).map(|p| ((p.x - at.x).round() as i32, (p.y - at.y).round() as i32)).collect())
+    };
+    controls.iter().map(|c| c.is_valid().then(|| on(c))).collect()
+}
+
+/// A click this far along and up a control.
+fn press_at(r: &Rig, e: &ElementHandle, share: f32) {
+    let (at, size, button) = (e.absolute_position(), e.size(), PointerEventButton::Left);
+    let position = LogicalPosition::new(at.x + size.width * share, at.y + size.height * if size.height > 60.0 { share } else { 0.5 });
+    let window = r.w.ui.window();
+    window.dispatch_event(WindowEvent::PointerMoved { position });
+    window.dispatch_event(WindowEvent::PointerPressed { position, button });
+    window.dispatch_event(WindowEvent::PointerReleased { position, button });
+}
+
+#[test]
+fn a_slider_dial_or_pad_shows_what_its_card_holds() {
+    let phone = |id: &str| json!({"id": id, "name": id, "token": "t", "ips": ["10.0.0.2"], "cert_sha256": "ab".repeat(32)});
+    let seed = json!({"plugins": {"on": ORDER},
+                      "plugin_configs": {"connection": {"phones": [phone("pixel"), phone("oneplus")], "selected_phone": "pixel"}}});
+    let r = Rig::seeded_on_bus("sliders", seed, |link, bus| in_order(every_plugin_on(bus, Arc::new(OneCamera), link.clone())));
+    r.w.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));
+    r.w.ui.show().unwrap();
+    r.pump();
+    // A phone that never does what it's asked
+    let state: Value = serde_json::from_str(&std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/state.json")).unwrap()).unwrap();
+    says(&r, &state);
+    crate::whats_on::set(&r, "camera_control", &json!({"exp_manual": true, "wb_manual": true, "focus_manual": true, "iso": 400, "shutter_ns": 10_000_000}));
+    r.skip(1000);
+    let mut used = std::collections::BTreeSet::new();
+    // Some controls are only on with nothing else on (Zoom) and some only with every effect on
+    for (motion, everything) in [(Motion::Reduced, false), (Motion::Full, true)] {
+        motion::set(&r.w.ui, motion);
+        if everything {
+            crate::whats_on::everything_on(&r);
+            r.skip(1000);
+        }
+        let (more, wrong) = dragged(&r, &|| says(&r, &state));
+        assert!(wrong.is_empty(), "with {motion:?} motion:\n{}", wrong.join("\n"));
+        used.extend(more);
+    }
+    for label in ["Blur", "Clarity", "Gamma colour", "Speed", "Tolerance", "ISO", "Shutter", "Temperature", "Tint", "Distance", "Zoom"] {
+        assert!(used.contains(label), "no {label} in {used:?}");
+    }
 }

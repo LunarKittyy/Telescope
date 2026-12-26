@@ -93,7 +93,7 @@ impl Window {
         self.h265_failed(source, why);
     }
 
-    /// The card is out of use until Telescope starts again: H.264 from here on, with nothing held against the phone.
+    /// The card is out of use for H.265 until Telescope starts again: H.264 from here on, with nothing held against the phone.
     fn h265_ends(self: &Rc<Self>, source: &SourceRef) {
         if let Some(stream) = self.streams.h265.borrow_mut().get_mut(source.id_str()) {
             stream.takes = H265Card::No;
