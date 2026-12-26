@@ -123,6 +123,12 @@ pub struct Question {
     pub danger: bool,
 }
 
+/// The switch-off question's text: what there is to say about the plugin, then that its settings are kept.
+fn switch_off_text(parts: &[&str]) -> String {
+    let kept = tr("Its settings are saved for when you switch it back on.");
+    parts.iter().copied().filter(|p| !p.is_empty()).chain([kept.as_str()]).collect::<Vec<_>>().join("\n\n")
+}
+
 fn question(title: String, text: String, yes: String, danger: bool) -> Question {
     Question { title, text, yes, danger }
 }
@@ -602,7 +608,7 @@ impl Panel {
         if note.is_empty() {
             if let Some(release) = release {
                 // Translators: keep the <a href="{url}"> link
-                let text = fill(&tr("Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here to replace the current version."),
+                let text = fill(&tr("Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."),
                                 &[("version", &release.tag), ("url", &release.page)]);
                 let (plain, link) = split_link(&text);
                 note = plain;
@@ -721,7 +727,7 @@ impl Panel {
                 let folder = item.folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 Step::Ask(question(
                     fill(&tr("Remove {plugin}?"), &[("plugin", &item.title)]),
-                    fill(&tr("The plugin's folder ({folder}) is deleted from the plugins folder. To use the plugin again, add it again."), &[("folder", &folder)]),
+                    fill(&tr("The plugin's folder ({folder}) is deleted from the plugins folder."), &[("folder", &folder)]),
                     tr("Remove"), true), Commit::Remove { name })
             }
             Request::RemovePack => Step::Ask(question(
@@ -800,13 +806,12 @@ impl Panel {
         let Some(tile) = self.tile(name) else { return Step::Done(Outcome::default()) };
         if tile.added {
             let item = self.item(name);
-            let title = item.map(|i| i.title).unwrap_or_else(|| tile.title.clone());
+            let (title, when_off) = item.map(|i| (i.title, i.when_off)).unwrap_or_else(|| (tile.title.clone(), String::new()));
             return Step::Ask(if on {
                 question(fill(&tr("Switch on {plugin}?"), &[("plugin", &title)]),
                          tr("A plugin can do anything on your computer. Only switch it on if you trust its source."), tr("Switch on"), true)
             } else {
-                question(fill(&tr("Switch off {plugin}?"), &[("plugin", &title)]),
-                         tr("Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."), tr("Switch off"), false)
+                question(fill(&tr("Switch off {plugin}?"), &[("plugin", &title)]), switch_off_text(&[&when_off]), tr("Switch off"), false)
             }, Commit::Added { name: name.into(), on });
         }
         if tile.optional {
@@ -825,17 +830,7 @@ impl Panel {
             return Step::Done(self.commit(Commit::Optional { name: name.into(), on }));
         }
         if !on {
-            let mut text = String::new();
-            if !tile.when_off.is_empty() {
-                text.push_str(&tile.when_off);
-                text.push_str("\n\n");
-            }
-            let users = self.needed_by_text(name);
-            if !users.is_empty() {
-                text.push_str(&users);
-                text.push_str("\n\n");
-            }
-            text.push_str(&tr("Its settings are saved for when you switch it back on."));
+            let text = switch_off_text(&[&tile.when_off, &self.needed_by_text(name)]);
             return Step::Ask(question(fill(&tr("Switch off {plugin}?"), &[("plugin", &tile.title)]), text, tr("Switch off"), false), Commit::Builtin { name: name.into(), on });
         }
         Step::Done(self.commit(Commit::Builtin { name: name.into(), on }))
@@ -846,7 +841,7 @@ impl Panel {
             PackZip::Started => {
                 self.refresh();
                 let mut outcome = Outcome::default();
-                outcome.notices.push(info("Installing the vision pack", tr("This is the vision pack, not a plugin. It's being checked and installed in the background and the download banner shows how it goes.")));
+                outcome.notices.push(info("Installing the vision pack", tr("This is the vision pack, not a plugin. It's being checked and installed in the background.")));
                 return Step::Done(outcome);
             }
             PackZip::Busy => {
@@ -866,7 +861,7 @@ impl Panel {
                 self.refresh();
                 return Step::Ask(question(
                     fill(&tr("Replace {plugin}?"), &[("plugin", &title)]),
-                    tr("The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."),
+                    tr("Its settings carry over. Like any added plugin, it's switched off at first."),
                     tr("Replace"), false), Commit::Install { path, replace: true });
             }
             Err(InstallFailure::Failed(why)) => {

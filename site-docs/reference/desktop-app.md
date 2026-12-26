@@ -78,7 +78,7 @@ Motion
 : Follows the system, or **Full**, **Reduced** or **Off**.
 
 Tooltips
-: **Tooltip delay** from instant to 1.5 seconds. **Show the next tooltip sooner** cuts the wait for the one after.
+: **Tooltip delay** from instant to 1.5 seconds.
 
 {% <upcoming version="5.5.0"> %}
 Start animation

@@ -1572,7 +1572,6 @@ impl Plugin for McpPlugin {
             name: NAME.into(),
             title: n_("MCP server").into(),
             about: n_("Let an AI app such as Claude Desktop read and change Telescope's settings, through a command that opens no network port.").into(),
-            when_off: n_("Without the MCP server plugin AI apps can't connect to Telescope.").into(),
             category: "extras".into(),
             icon: "robot".into(),
             optional: true,

@@ -1516,7 +1516,6 @@ class CameraStreamService : Service() {
 
     private fun createNotificationChannel() {
         val ch = NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_streaming), NotificationManager.IMPORTANCE_LOW)
-            .apply { description = getString(R.string.notif_channel_streaming_desc) }
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
     }
 

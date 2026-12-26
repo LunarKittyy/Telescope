@@ -943,7 +943,7 @@ impl ShortcutsPlugin {
         let note = match (&self.note_override, &self.backend) {
             (Some(text), _) => text.clone(),
             (None, Some(backend)) => backend.note(),
-            (None, None) => tr("Global shortcuts aren't available on this desktop. These shortcuts only work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."),
+            (None, None) => tr("Global shortcuts aren't available on this desktop. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."),
         };
         let system_shown = cfg!(target_os = "linux") && self.backend.as_ref().is_none_or(|b| b.system_picks_keys());
         let mut props = json!({"rows": rows, "note-text": note, "system-shown": system_shown, "notify": self.notify, "reset-shown": self.reset_shown()});
@@ -1258,7 +1258,7 @@ impl Plugin for ShortcutsPlugin {
             name: "shortcuts".into(),
             title: n_("Keyboard shortcuts").into(),
             about: n_("Set keys for Telescope's controls, including ones that work in other apps.").into(),
-            when_off: n_("Without the Keyboard shortcuts plugin no shortcut does anything and Keyboard shortcuts isn't in Settings (your shortcuts are saved for when the plugin is on again).").into(),
+            when_off: n_("Stream Deck buttons set up for Telescope stop working too.").into(),
             category: "extras".into(),
             icon: "keyboard".into(),
             ..Default::default()

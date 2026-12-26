@@ -7,6 +7,5 @@
   "api": 2,
   "category": "streaming",
   "icon": "bell",
-  "when_off": "Without it there are no notifications when a stream drops.",
   "permissions": ["notifications"]
 }

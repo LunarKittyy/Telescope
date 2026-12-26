@@ -402,7 +402,6 @@ impl Plugin for DeskPlugin {
             name: NAME.into(),
             title: n_("Desk and document mode").into(),
             about: n_("Straighten a sheet of paper you mark on the preview and optionally make the writing on it stand out.").into(),
-            when_off: n_("Without the Desk and document mode plugin there's no Desk mode card and the picture is shown the way the camera sees it.").into(),
             category: "camera".into(),
             icon: "pencil".into(),
             frame_stage: FrameStage::Geometry,

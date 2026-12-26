@@ -670,7 +670,6 @@ impl Plugin for QrReaderPlugin {
             name: NAME.into(),
             title: n_("QR code reader").into(),
             about: n_("Copy a QR code you hold up to the camera, or the password from a Wi-Fi code.").into(),
-            when_off: n_("Without the QR code reader plugin there's no QR code card and codes in the picture are left alone.").into(),
             category: "preview".into(),
             icon: "qr".into(),
             frame_stage: FrameStage::Reading,

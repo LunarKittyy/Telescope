@@ -175,7 +175,7 @@ export component StargazerCard inherits Card {
                 enabled: active && !running;
                 label: @tr("Sharpest");
                 tip: @tr("Share of frames to stack");
-                tip-detail: @tr("The sharpest share of the frames that gets stacked.");
+                tip-detail: @tr("A smaller share is sharper but noisier.");
                 minimum: 1;
                 maximum: 100;
                 value: keep;
@@ -212,7 +212,7 @@ export component StargazerCard inherits Card {
             enabled: active && !running;
             label: @tr("Photos");
             tip: @tr("Photos to take");
-            tip-detail: @tr("How many photos to take before the run ends.");
+            tip-detail: @tr("The run ends after this many. More photos bring out fainter things.");
             minimum: 1;
             maximum: 200;
             value: photo-count;
@@ -228,7 +228,7 @@ export component StargazerCard inherits Card {
             enabled: active && !running;
             label: @tr("Every");
             tip: @tr("Time between photos");
-            tip-detail: @tr("At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up.");
+            tip-detail: @tr("At least this long from the start of one photo to the start of the next.");
             minimum: 0;
             maximum: 300;
             value: photo-every;

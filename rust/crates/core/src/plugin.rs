@@ -45,7 +45,7 @@ pub struct PluginInfo {
     pub title: String,
     /// One plain sentence for the Plugins tab: what it does.
     pub about: String,
-    /// What goes away while it's turned off.
+    /// What people lose or keep while it's off and couldn't guess, or empty.
     pub when_off: String,
     /// More words the plugin list and the settings search find it by, marked with `n_ctx("search", ...)`.
     pub keywords: String,

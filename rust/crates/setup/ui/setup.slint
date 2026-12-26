@@ -305,7 +305,7 @@ export component VideoSettings inherits Card {
             icon: Icons.chip;
             label: @tr("Hardware acceleration");
             tip: @tr("Hardware acceleration");
-            tip-detail: @tr("Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails.");
+            tip-detail: @tr("Decode the Light format on the graphics card from the next stream on.");
             keywords: @tr("search" => "hw accel gpu graphics card nvidia cuda amd intel vaapi d3d11 decode decoding h264 faster cpu processor laptop 4k");
             hue: root.hue;
             checked <=> root.hw-checked;
@@ -338,7 +338,7 @@ export component VideoSettings inherits Card {
             icon: Icons.chip;
             label: @tr("Graphics card");
             tip: @tr("Which graphics card Telescope uses");
-            tip-detail: @tr("Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart.");
+            tip-detail: @tr("Automatic follows what your system picks. A change applies after a restart.");
             named: true;
             hue: root.hue;
             keywords: @tr("search" => "gpu graphics card nvidia amd intel integrated discrete laptop hybrid switch choose select");
@@ -359,7 +359,7 @@ export component VideoSettings inherits Card {
                 icon: Icons.gauge;
                 label: @tr("Graphics API");
                 tip: @tr("Which graphics API is tried first");
-                tip-detail: mode-locked ? @tr("This choice has no effect on Intel graphics.") : @tr("Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart.");
+                tip-detail: mode-locked ? @tr("This choice has no effect on Intel graphics.") : @tr("Vulkan first is the default. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart.");
                 named: true;
                 hue: root.hue;
                 enabled: !mode-locked;
@@ -887,7 +887,7 @@ export component LookSettings inherits Card {
         icon: Icons.bolt;
         label: @tr("Show the next tooltip sooner");
         tip: @tr("Show the next tooltip sooner");
-        tip-detail: @tr("Cut the wait for the next tooltip to a short rest.");
+        tip-detail: @tr("Shorten the delay right after another tooltip.");
         keywords: @tr("search" => "tooltip tooltips instant next quick hover hint");
         hue: root.hue;
         checked <=> root.tip-warm-checked;

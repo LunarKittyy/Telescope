@@ -410,7 +410,7 @@ impl Flow {
             Stage::SeatOnly => View { kind: "warn", retry: true,
                 status: tr("Only the person signed in at this computer can use a phone over USB. Sign in there and try again."), ..blank },
             Stage::Pick if self.phones.is_empty() => View { status: tr("Plug your phone in and unlock it."),
-                hint: tr("Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."), ..blank },
+                hint: tr("Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it."), ..blank },
             Stage::Pick => View { status: tr("Pick your phone."), rows: self.phones.clone(), ..blank },
             Stage::Linking { since } => View {
                 status: tr("Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK.").field("phone", &name),

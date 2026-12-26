@@ -84,6 +84,7 @@ export component NameTagCard inherits Card {
             label: @tr("Name");
             placeholder: @tr("Name");
             tip: @tr("Name");
+            tip-detail: @tr("Each camera can show a different name.");
             text <=> root.name;
             edited(t) => { root.text-edited(0, t); }
         }
@@ -116,6 +117,7 @@ export component NameTagCard inherits Card {
     RailRow {
         icon: Icons.layout;
         label: @tr("Position and style");
+        tip-detail: @tr("Click a corner or the bottom centre in the small frame.");
         hue: root.hue;
         changed: position-current != 0 || style-current != 0;
         HorizontalLayout {
@@ -168,6 +170,7 @@ export component NameTagCard inherits Card {
     RailRow {
         icon: Icons.text-size;
         label: @tr("Size");
+        tip-detail: @tr("Follows the height of the picture and looks the same at 720p and 4K.");
         hue: root.hue;
         changed: size-current != 1;
         sizes := PictureSegmented {

@@ -524,7 +524,7 @@ component StreamLine inherits HeldRow {
                     active: stream.locked;
                     label: @tr("Lock");
                     tip: stream.locked ? @tr("Locked") : @tr("Unlocked");
-                    tip-detail: stream.locked ? @tr("Let this stream be moved and changed again.") : @tr("Pin this stream so it can't be moved or changed until it is unlocked.");
+                    tip-detail: stream.locked ? @tr("Let this stream be moved and changed again.") : @tr("Pin this stream so it can't be moved or changed.");
                     clicked => { root.lock-clicked(!stream.locked); }
                 }
             }
@@ -537,7 +537,7 @@ component StreamLine inherits HeldRow {
                     icon: Icons.trash;
                     label: @tr("Take out");
                     tip: @tr("Take out");
-                    tip-detail: @tr("Stop this camera. You can start it again from Add a camera.");
+                    tip-detail: @tr("Stop this camera.");
                     clicked => { root.leave-clicked(); }
                 }
             }
@@ -801,7 +801,7 @@ export component CompositeEditor inherits Rectangle {
             }
             SideCard {
                 title: @tr("Switching layouts");
-                tip: @tr("What people see while the picture goes from one layout to another.");
+                tip: @tr("These are the same for every layout.");
                 icon: Icons.swap;
                 switching := Rectangle {
                     property <bool> two: root.main-w > Theme.u(240);
@@ -823,7 +823,7 @@ export component CompositeEditor inherits Rectangle {
                                 items: transition-items;
                                 current: transition-current;
                                 tip: @tr("Transition");
-                                tip-detail: @tr("How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures.");
+                                tip-detail: @tr("Glide moves the tiles to their new places and the rest mix the two pictures.");
                                 picked(i) => { root.transition-picked(i); }
                             }
                         }
@@ -859,7 +859,7 @@ export component CompositeEditor inherits Rectangle {
                             maximum: 3000;
                             value: transition-ms;
                             readout: transition-ms-text;
-                            tip-detail: @tr("How long a transition takes.");
+                            tip-detail: @tr("How long a transition takes, from 0.1 to 3 seconds.");
                             has-default: true;
                             default-value: 600;
                             moved(v) => { root.transition-length-moved(v); }
@@ -881,7 +881,7 @@ export component CompositeEditor inherits Rectangle {
                     icon: Icons.eye;
                     label: @tr("Show a layout as soon as it's clicked");
                     tip: @tr("Show a layout as soon as it's clicked");
-                    tip-detail: @tr("People see the layout you click in this window right away. Off, it only opens for editing until you show it. Shortcuts and the main window always switch right away.");
+                    tip-detail: @tr("Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away.");
                     hue: Theme.plugin-hue("streaming");
                     changed: pick-shows;
                     checked: root.pick-shows;
@@ -891,7 +891,7 @@ export component CompositeEditor inherits Rectangle {
             Rectangle {
                 SideCard {
                     title: @tr("Background");
-                    tip: @tr("What is seen where no stream covers the picture. Each layout has its own.");
+                    tip: @tr("Each layout has its own.");
                     icon: Icons.image;
                     if colour-target == "background": VerticalLayout {
                         for name[i] in [@tr("Red"), @tr("Green"), @tr("Blue")]: SliderRow {
@@ -902,6 +902,7 @@ export component CompositeEditor inherits Rectangle {
                             maximum: 255;
                             value: channels[i];
                             readout: channels[i];
+                            tip-detail: @tr("How much of it is in the colour, from 0 to 255.");
                             moved(v) => { root.channel-moved(i, v); }
                         }
                     }
@@ -948,7 +949,7 @@ export component CompositeEditor inherits Rectangle {
                     has-action: true;
                     action-icon: Icons.plus;
                     action-text: @tr("Save as new");
-                    action-tip-detail: @tr("Save what you see here under a new name.");
+                    action-tip-detail: @tr("Your other layouts stay as they are.");
                     action-enabled: root.tiles.length > 0;
                     action => { root.save-clicked(); }
                     if layouts.length > 0 || lost-shown: layout-list := HeldList {
@@ -994,7 +995,7 @@ export component CompositeEditor inherits Rectangle {
                                 lost-text := Text { text: lost-deleted ? @tr("Deleted") + ": " + lost-name : @tr("Changes discarded"); horizontal-stretch: 1; min-width: 0px; font-family: Theme.font; font-size: Theme.body; color: Theme.faint; overflow: elide; vertical-alignment: center; if lost-text.preferred-width > lost-text.width + 0.5px: Tip { says: lost-text.text; inert: true; } }
                                 VerticalLayout {
                                     alignment: center;
-                                    Button { text: @tr("Undo"); accessible-label: lost-name != "" ? @tr("Undo") + ": " + lost-name : @tr("Undo"); tip: @tr("Undo"); tip-detail: lost-deleted ? @tr("Bring the deleted layout back. That works until this window is closed.") : @tr("Bring the changes back. That works until this window is closed."); has-icon: true; icon: Icons.reset; clicked => { root.undo-clicked(); } }
+                                    Button { text: @tr("Undo"); accessible-label: lost-name != "" ? @tr("Undo") + ": " + lost-name : @tr("Undo"); tip: @tr("Undo"); tip-detail: @tr("You can do this until this window is closed."); has-icon: true; icon: Icons.reset; clicked => { root.undo-clicked(); } }
                                 }
                             }
                         }
@@ -1113,6 +1114,7 @@ export component CompositeEditor inherits Rectangle {
                             label-width: Theme.u(36);
                             hue: Theme.plugin-hue("streaming");
                             label: @tr("Zoom");
+                            tip-detail: @tr("Show a smaller part of this stream, larger.");
                             tip-hint: @tr("Scroll to zoom and drag with the right mouse button to move. Double-click to reset.");
                             minimum: 100;
                             maximum: zoom-max;
@@ -1129,7 +1131,7 @@ export component CompositeEditor inherits Rectangle {
                             maximum: radius-max;
                             value: radius;
                             readout: radius-text;
-                            tip-detail: @tr("How round the corners are.");
+                            tip-detail: @tr("Round the corners of this stream. At 0 they're square.");
                             has-default: true;
                             default-value: 0;
                             moved(v) => { root.radius-moved(v); }
@@ -1141,7 +1143,7 @@ export component CompositeEditor inherits Rectangle {
                             maximum: border-max;
                             value: border;
                             readout: border-text;
-                            tip-detail: @tr("How thick the border is.");
+                            tip-detail: @tr("Draw a line around this stream. At 0 there's none.");
                             has-default: true;
                             default-value: 0;
                             moved(v) => { root.border-moved(v); }
@@ -1169,6 +1171,7 @@ export component CompositeEditor inherits Rectangle {
                                     maximum: 255;
                                     value: channels[i];
                                     readout: channels[i];
+                                    tip-detail: @tr("How much of it is in the colour, from 0 to 255.");
                                     moved(v) => { root.channel-moved(i, v); }
                                 }
                             }
@@ -1242,8 +1245,8 @@ export component CompositeEditor inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: Theme.gap;
-                            Button { horizontal-stretch: 1; text: @tr("Send back"); tip: @tr("Send back"); tip-detail: @tr("Put it one layer down. The stream it covers then covers it."); enabled: back-enabled; clicked => { root.restack(-1); } }
-                            Button { horizontal-stretch: 1; text: @tr("Bring forward"); tip: @tr("Bring forward"); tip-detail: @tr("Put it one layer up, on top of the stream that covers it."); enabled: front-enabled; clicked => { root.restack(1); } }
+                            Button { horizontal-stretch: 1; text: @tr("Send back"); tip: @tr("Send back"); tip-detail: @tr("Put it one layer down."); enabled: back-enabled; clicked => { root.restack(-1); } }
+                            Button { horizontal-stretch: 1; text: @tr("Bring forward"); tip: @tr("Bring forward"); tip-detail: @tr("Put it one layer up."); enabled: front-enabled; clicked => { root.restack(1); } }
                         }
                         SectionHeading { text: @tr("Crop in %"); }
                         HorizontalLayout {

@@ -155,7 +155,6 @@
     <string name="probe_error_too_hot">Điện thoại quá nóng. Hãy để máy nguội bớt rồi thử lại.</string>
     <string name="probe_error_no_permission">Cần cấp quyền camera.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">Đã lưu vào bộ nhớ đệm của ứng dụng. Chạm vào Sao chép báo cáo để sao chép vào bảng nhớ tạm.</string>
     <string name="probe_cache_failed">Không lưu được tệp bộ nhớ đệm. Hãy sao chép báo cáo ở đây trước khi đóng.</string>
     <string name="probe_leave_title">Dừng kiểm tra camera?</string>
     <string name="probe_leave_message">Các kết quả đã thu thập sẽ được lưu vào báo cáo.</string>
@@ -183,9 +182,7 @@
     <string name="preview_may_stretch">Hình xem trước có thể bị giãn - không thể đọc thông tin camera.</string>
     <string name="notes_close">Đóng máy nhắc chữ</string>
     <string name="notif_channel_streaming">Truyền phát</string>
-    <string name="notif_channel_streaming_desc">Hiển thị trong khi camera đang truyền phát đến máy tính của bạn</string>
     <string name="notif_channel_waiting">Đang chờ máy tính</string>
-    <string name="notif_channel_waiting_desc">Hiển thị trong khi Telescope đang chờ máy tính đã ghép nối bật camera</string>
     <string name="notif_channel_usb">Liên kết USB với máy tính</string>
     <string name="notif_streaming_title">Truyền phát</string>
     <string name="notif_camera_streaming">Camera đang truyền phát</string>

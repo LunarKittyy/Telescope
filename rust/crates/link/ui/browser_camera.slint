@@ -221,7 +221,7 @@ export component BrowserCameraCard inherits Card {
                         compact: true;
                         items: addresses;
                         tip: @tr("IP address");
-                        tip-detail: @tr("Which of this computer's addresses the code points to.");
+                        tip-detail: @tr("Pick the one on the same network as the device.");
                         current: address-index;
                         picked(i) => { root.address-picked(i); }
                     }
@@ -230,6 +230,7 @@ export component BrowserCameraCard inherits Card {
                     icon: Icons.copy;
                     label: @tr("Copy the IP address link");
                     tip: @tr("Copy");
+                    tip-detail: @tr("Copy the link to open it on a device that can't scan the code.");
                     clicked => { root.copy-address(); }
                 }
             }

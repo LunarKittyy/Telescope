@@ -311,7 +311,6 @@ impl Plugin for PrivacyBlurPlugin {
             name: NAME.into(),
             title: TITLE.into(),
             about: n_("Blur the whole picture or show the wait screen when more than one person is in it. Privacy isn't guaranteed because the vision models can miss someone.").into(),
-            when_off: n_("Without the Privacy blur plugin there's no Privacy blur card and nothing gets hidden when someone walks in.").into(),
             category: "vision".into(),
             icon: "eye_off".into(),
             optional: true,

@@ -300,7 +300,7 @@ component PlaceTile inherits Rectangle {
                     icon: Icons.v-play;
                     label: place.start-label;
                     tip: @tr("Start");
-                    tip-detail: @tr("Start this one alone. Apps can pick it as soon as its picture is there.");
+                    tip-detail: @tr("Start this one alone.");
                     clicked => { root.start(); }
                 }
             }
@@ -345,7 +345,7 @@ component PlaceTile inherits Rectangle {
                     name: place.sender;
                     checked: place.sent;
                     tip: place.sender;
-                    tip-detail: place.sent ? @tr("Other programs get this camera. Click to stop that.") : root.send-detail;
+                    tip-detail: place.sent ? @tr("Other programs get this camera.") : root.send-detail;
                     toggled => { root.send(); }
                 }
             }
@@ -356,7 +356,7 @@ component PlaceTile inherits Rectangle {
                     icon: Icons.swap;
                     label: place.change-label;
                     tip: @tr("Change");
-                    tip-detail: @tr("Pick something else for this place. The one that's here now stops, unless you use it somewhere else too.");
+                    tip-detail: @tr("What's here now stops unless you use it somewhere else too.");
                     clicked => { root.pick(); }
                 }
             }

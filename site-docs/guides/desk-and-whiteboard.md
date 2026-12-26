@@ -20,7 +20,7 @@ Put the phone or camera where it sees the whole sheet or board. An angle is fine
 
 ## Switch Desk and document mode on {#switch-on .step}
 
-To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Desk and document mode** under **Camera** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds. After that its card is in the window.
+To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Desk and document mode** under **Camera** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
 
 ## Mark the sheet {#mark .step}
 
@@ -31,8 +31,6 @@ Press **Mark the sheet**{{ <button_icon name="corners" /> }}, then drag the four
 {% </pictures> %}
 
 {{ <shot src="desk-poster.webp" alt="A handwritten page seen at an angle with a handle on each corner" /> }}
-
-Now the page fills the picture in its real shape.
 
 {% <trouble> %}
 The corners were refused

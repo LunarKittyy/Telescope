@@ -161,7 +161,6 @@
     <string name="probe_error_too_hot">Телефон занадто гарячий. Дайте йому охолонути й спробуйте знову.</string>
     <string name="probe_error_no_permission">Потрібен дозвіл на камеру.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">Збережено в кеш додатка. Натисніть «Скопіювати звіт», щоб скопіювати його в буфер обміну.</string>
     <string name="probe_cache_failed">Не вдалося зберегти файл кешу. Скопіюйте звіт звідси, перш ніж закривати.</string>
     <string name="probe_leave_title">Зупинити перевірку Camera2?</string>
     <string name="probe_leave_message">Результати, зібрані до цього моменту, буде збережено у звіті.</string>
@@ -189,9 +188,7 @@
     <string name="preview_may_stretch">Попередній перегляд може виглядати розтягнутим - не вдалося прочитати дані камери.</string>
     <string name="notes_close">Закрити телесуфлер</string>
     <string name="notif_channel_streaming">Трансляція</string>
-    <string name="notif_channel_streaming_desc">Показується, коли камера транслює на комп\'ютер</string>
     <string name="notif_channel_waiting">Очікування на комп\'ютер</string>
-    <string name="notif_channel_waiting_desc">Відображається, коли Telescope очікує на підключений комп\'ютер, щоб запустити камеру</string>
     <string name="notif_channel_usb">USB-з\'єднання з комп\'ютером</string>
     <string name="notif_streaming_title">Трансляція</string>
     <string name="notif_camera_streaming">Камера транслює</string>

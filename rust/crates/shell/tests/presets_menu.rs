@@ -218,7 +218,7 @@ fn the_tooltip_says_which_preset_is_in_use() {
         assert!(w.state.borrow_mut().save_now());
         w.process();
         let text = says(width);
-        assert!(text.contains("Preset 1") && text.contains("Something was changed"), "{width}: {text}");
+        assert!(text.contains("Preset 1") && text.contains("saves the changes"), "{width}: {text}");
         assert_eq!(text.contains("Preset: Preset 1"), width < 500.0, "only the icon says it's a preset: {text}");
     }
 }

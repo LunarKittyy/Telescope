@@ -1469,7 +1469,6 @@ impl Plugin for BrowserCameraPlugin {
             name: NAME.into(),
             title: "Browser camera".into(),
             about: "Streaming from any device's web browser, by scanning a code.".into(),
-            when_off: "Without it Browser camera isn't in the source picker and its card is gone too.".into(),
             category: "sources".into(),
             icon: "wifi".into(),
             pinned: true,

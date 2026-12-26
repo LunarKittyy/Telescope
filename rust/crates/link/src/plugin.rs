@@ -648,7 +648,7 @@ impl ConnectionPlugin {
                 if let Some((kind, sub)) = self.offered(&s.id) {
                     let status = if live { status } else { (tr("Ready"), "") };
                     let ask = if kind.id == BROWSER_SOURCE { removing_a_camera(&name) } else {
-                        tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name)
+                        tr("Remove \"{name}\" from your sources?").field("name", &name)
                     };
                     let mut row = source_row(&s.id, &name, sub, &kind.icon, (&status.0, status.1), true, true, c.is_hidden(&s.id), ask, tr("Remove source"));
                     row["address-editable"] = json!(kind.addressable.contains(&s.id));
@@ -659,7 +659,7 @@ impl ConnectionPlugin {
                     }
                     let status = if live { status } else { (tr("Ready"), "") };
                     let ask = if s.id == BROWSER_SOURCE { removing_a_camera(&name) } else {
-                        tr("Remove \"{name}\" from your sources? You can add it again from Add a source.").field("name", &name)
+                        tr("Remove \"{name}\" from your sources?").field("name", &name)
                     };
                     yours.push(source_row(&s.id, &name, &about.description, &about.icon, (&status.0, status.1), true, true, c.is_hidden(&s.id), ask, tr("Remove source")));
                 } else {
@@ -681,7 +681,7 @@ impl ConnectionPlugin {
                 plugged.push(row);
             }
             for source in &self.remembered {
-                let confirm = tr("Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code and starts with default settings.")
+                let confirm = tr("Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code.")
                     .field("name", &source.name);
                 let mut row = source_row(&source.id, &source.name, &source.detail, "wifi", ("", ""), false, true, false, confirm, tr("Remove browser"));
                 row["hideable"] = json!(false);
@@ -1879,7 +1879,7 @@ impl ConnectionPlugin {
                     Some(firewall::Allowed::Failed) => (tr("Couldn't change Windows Firewall"),
                         tr("Windows couldn't add the rule. Allow Telescope in Windows Security under Firewall & network protection, Allow an app through firewall.")),
                     _ if blocked.firewall == firewall::Firewall::WindowsRule => (tr("Windows Firewall blocks phones here"),
-                        tr("A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else.")),
+                        tr("A Windows Firewall rule blocks Telescope on this network. Allow replaces it and lets devices on this network reach Telescope and nothing else.")),
                     _ => (tr("Windows Firewall blocks phones here"),
                         tr("Windows treats this network as Public and its firewall blocks phones. Allow lets devices on this network reach Telescope and nothing else.")),
                 };

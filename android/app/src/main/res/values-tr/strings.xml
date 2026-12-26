@@ -157,7 +157,6 @@
     <string name="probe_error_too_hot">Telefon çok sıcak. Soğumasını bekleyip tekrar dene.</string>
     <string name="probe_error_no_permission">Kamera izni gerekli.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">Uygulama önbelleğine kaydedildi. Panoya kopyalamak için Raporu kopyala\'ya dokun.</string>
     <string name="probe_cache_failed">Önbellek dosyası kaydedilemedi. Kapatmadan önce raporu buradan kopyala.</string>
     <string name="probe_leave_title">Kamera testi durdurulsun mu?</string>
     <string name="probe_leave_message">Şimdiye kadar toplanan sonuçlar rapora kaydedilecek.</string>
@@ -185,9 +184,7 @@
     <string name="preview_may_stretch">Önizleme uzatılmış görünebilir - kamera bilgileri okunamadı.</string>
     <string name="notes_close">Teleprompteri kapat</string>
     <string name="notif_channel_streaming">Yayın</string>
-    <string name="notif_channel_streaming_desc">Kamera bilgisayarına yayın yaparken gösterilir</string>
     <string name="notif_channel_waiting">Bilgisayar bekleniyor</string>
-    <string name="notif_channel_waiting_desc">Telescope, eşleştirilmiş bir bilgisayarın kamerayı başlatmasını beklerken gösterilir</string>
     <string name="notif_channel_usb">Bilgisayara USB bağlantısı</string>
     <string name="notif_streaming_title">Yayın yapıyor</string>
     <string name="notif_camera_streaming">Kamera yayın yapıyor</string>

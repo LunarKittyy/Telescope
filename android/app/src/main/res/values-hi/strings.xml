@@ -157,7 +157,6 @@
     <string name="probe_error_too_hot">फ़ोन बहुत गर्म है. उसे ठंडा होने दें और फिर कोशिश करें.</string>
     <string name="probe_error_no_permission">कैमरा की अनुमति ज़रूरी है.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">ऐप के कैश में सेव हो गई. क्लिपबोर्ड पर कॉपी करने के लिए रिपोर्ट कॉपी करें दबाएँ.</string>
     <string name="probe_cache_failed">कैश फ़ाइल सेव नहीं हो सकी. बंद करने से पहले यहाँ से रिपोर्ट कॉपी कर लें.</string>
     <string name="probe_leave_title">कैमरा जाँच रोकें?</string>
     <string name="probe_leave_message">अब तक के नतीजे रिपोर्ट में सेव हो जाएँगे.</string>
@@ -185,9 +184,7 @@
     <string name="preview_may_stretch">प्रीव्यू खिंचा हुआ दिख सकता है - कैमरे की जानकारी नहीं पढ़ी जा सकी.</string>
     <string name="notes_close">टेलीप्रॉम्प्टर बंद करें</string>
     <string name="notif_channel_streaming">स्ट्रीमिंग</string>
-    <string name="notif_channel_streaming_desc">कैमरा आपके कंप्यूटर पर स्ट्रीम होने के दौरान दिखाया जाता है</string>
     <string name="notif_channel_waiting">कंप्यूटर का इंतज़ार किया जा रहा है</string>
-    <string name="notif_channel_waiting_desc">तब दिखाया जाता है जब Telescope पेयर किए गए कंप्यूटर द्वारा कैमरा शुरू करने का इंतज़ार कर रहा हो</string>
     <string name="notif_channel_usb">कंप्यूटर से USB लिंक</string>
     <string name="notif_streaming_title">स्ट्रीमिंग</string>
     <string name="notif_camera_streaming">कैमरा स्ट्रीम कर रहा है</string>

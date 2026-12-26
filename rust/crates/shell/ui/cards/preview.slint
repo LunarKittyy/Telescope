@@ -292,7 +292,7 @@ export component PreviewCard inherits Rectangle {
                         icon: showing ? Icons.monitor : Icons.monitor-off;
                         label: toggle-text;
                         tip: showing ? @tr("Hide preview") : @tr("Show preview");
-                        tip-detail: showing ? @tr("Stop drawing the preview without changing the camera output.") : "";
+                        tip-detail: showing ? @tr("Stop drawing the preview without changing the camera output.") : @tr("Draw the picture here again. Other apps get it either way.");
                         shortcut: "show_hide";
                         enabled: !popout;
                         clicked => { root.toggle(); }
@@ -334,7 +334,7 @@ export component PreviewCard inherits Rectangle {
                         hue: Theme.plugin-hue("preview");
                         checked: skeleton-on;
                         tip: @tr("Skeleton");
-                        tip-detail: @tr("Draw the skeleton MediaPipe finds on the preview only, not in the camera output.");
+                        tip-detail: @tr("Draw the skeleton MediaPipe finds on the preview only.");
                         shortcut: "skeleton";
                         toggled(on) => { root.skeleton-clicked(); }
                     }
@@ -354,7 +354,7 @@ export component PreviewCard inherits Rectangle {
                         checked: lenses-on;
                         enabled: lenses-enabled;
                         tip: @tr("Lens outlines");
-                        tip-detail: @tr("Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output.");
+                        tip-detail: @tr("Always outline what the phone's longer lenses see, on the preview only.");
                         shortcut: "lens_outlines";
                         toggled(on) => { root.lenses-clicked(); }
                     }

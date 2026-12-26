@@ -453,7 +453,6 @@ impl Plugin for FiltersPlugin {
             name: NAME.into(),
             title: n_("Filters").into(),
             about: n_("Add photo editor filters like sharpen, clarity, dehaze, denoise, skin smoothing, vignette, glow and film grain.").into(),
-            when_off: n_("Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished.").into(),
             category: "look".into(),
             icon: "sliders".into(),
             optional: true,

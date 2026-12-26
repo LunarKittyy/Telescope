@@ -157,7 +157,6 @@
     <string name="probe_error_too_hot">Telefonen är för varm. Låt den svalna och försök igen.</string>
     <string name="probe_error_no_permission">Kamerabehörighet krävs.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">Sparades i appens cache. Tryck på Kopiera rapport för att kopiera den till urklipp.</string>
     <string name="probe_cache_failed">Cachefilen kunde inte sparas. Kopiera rapporten härifrån innan du stänger.</string>
     <string name="probe_leave_title">Stoppa kameratestet?</string>
     <string name="probe_leave_message">Resultaten som samlats in hittills sparas i rapporten.</string>
@@ -185,9 +184,7 @@
     <string name="preview_may_stretch">Förhandsvisningen kan se utdragen ut - kunde inte läsa kamerainformationen.</string>
     <string name="notes_close">Stäng telepromptern</string>
     <string name="notif_channel_streaming">Strömning</string>
-    <string name="notif_channel_streaming_desc">Visas medan kameran strömmar till din dator</string>
     <string name="notif_channel_waiting">Väntar på datorn</string>
-    <string name="notif_channel_waiting_desc">Visas medan Telescope väntar på att en parkopplad dator ska starta kameran</string>
     <string name="notif_channel_usb">USB-länk till datorn</string>
     <string name="notif_streaming_title">Strömmar</string>
     <string name="notif_camera_streaming">Kameran strömmar</string>

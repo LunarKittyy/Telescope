@@ -77,8 +77,8 @@ msgstr "<a href=\"{get}\">다시 시도</a>하거나 <a href=\"{pick}\">이미 �
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">후원 또는 자세히 알아보기</a>"
 
-msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
-msgstr "이 네트워크에서 Windows 방화벽 규칙이 Telescope를 막고 있어요. Windows 확인 창을 취소하면 Windows가 이 규칙을 추가해요. '허용'을 누르면 이 규칙이 교체되어, 이 네트워크의 기기가 Telescope에만 접속할 수 있어요."
+msgid "A Windows Firewall rule blocks Telescope on this network. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
 
 msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
 msgstr "컴퓨터를 켤 때 파란 부팅 화면이 나와요. 'Enroll MOK'를 고르고 'Continue'를 누른 다음, 정한 비밀번호를 입력하세요."
@@ -148,6 +148,9 @@ msgstr "문제 해결을 돕기 위한 앱 작업 기록"
 msgid "A smaller number lets in more light and blurs the background more."
 msgstr ""
 
+msgid "A smaller share is sharper but noisier."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "스틱맨이 내 자리를 대신해요."
 
@@ -208,9 +211,6 @@ msgstr "중간 크기 디테일에 대비를 더해 밋밋한 화면을 입체�
 
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "실제 필름처럼 매 프레임 움직이며 중간 톤에서 가장 두드러지는 그레인을 추가해요."
-
-msgid "Add it to your sources."
-msgstr "내 소스에 추가하세요."
 
 msgid "Add keyboard shortcut…"
 msgstr "키보드 단축키 추가…"
@@ -326,8 +326,8 @@ msgstr "휴대폰에서 USB 디버깅 허용"
 msgid "Allow USB debugging on the phone."
 msgstr "휴대폰에서 USB 디버깅을 허용하세요."
 
-msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
-msgstr "프레임이 늦어질 때 배경, 자동 프레이밍 같은 무거운 효과를 덜 자주 처리하도록 허용해요. 여유가 생기면 원래 품질로 돌아가요."
+msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late."
+msgstr ""
 
 msgid "Allow the camera on the phone"
 msgstr ""
@@ -369,8 +369,8 @@ msgstr ""
 msgid "Always fix lens distortion."
 msgstr "항상 렌즈 왜곡을 보정해요."
 
-msgid "Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output."
-msgstr "휴대폰의 망원 렌즈가 보는 영역을 항상 윤곽선으로 표시해요. 카메라 출력이 아닌 미리보기에만 보여요."
+msgid "Always outline what the phone's longer lenses see, on the preview only."
+msgstr ""
 
 msgid "An AI app"
 msgstr "AI 앱"
@@ -419,9 +419,6 @@ msgstr "Android 휴대폰"
 
 msgid "Android through scrcpy"
 msgstr "scrcpy 경유 Android"
-
-msgid "Android through scrcpy is removed from Add a source and its phones from the source picker."
-msgstr "scrcpy 경유 Android은 '소스 추가'에서 빠지고, 그 휴대폰들도 소스 선택 목록에서 사라져요."
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "USB를 통해 휴대폰과 통신하기 위한 Android 도구"
@@ -511,6 +508,9 @@ msgstr "적용하면 스트림을 중지하고 가상 카메라를 다시 로드
 msgid "Apps list it as “{name}”"
 msgstr "앱에서 “{name}”(으)로 표시됨"
 
+msgid "Apps using the virtual camera still get the picture."
+msgstr ""
+
 msgid "Aqua"
 msgstr ""
 
@@ -544,8 +544,8 @@ msgstr "{phone}에 요청하는 중…"
 msgid "Aspect ratio"
 msgstr "화면비"
 
-msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
-msgstr "한 장 촬영을 시작한 뒤 다음 장 촬영을 시작하기까지 최소 이 시간을 둬요. 오래 걸린 사진 뒤에는 바로 다음 사진을 찍으며, 밀린 사진을 한꺼번에 찍지 않아요."
+msgid "At least this long from the start of one photo to the start of the next."
+msgstr ""
 
 msgid "Audio"
 msgstr "오디오"
@@ -602,8 +602,8 @@ msgstr ""
 msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
 msgstr ""
 
-msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
-msgstr "자동은 시스템이 고른 것을 따라요. 시스템이 잘못 고르면 여기에서 그래픽 카드를 고르세요. 변경 사항은 다시 시작한 후에 적용돼요."
+msgid "Automatic follows what your system picks. A change applies after a restart."
+msgstr ""
 
 msgid "Automatic streaming"
 msgstr "자동 스트리밍"
@@ -675,6 +675,9 @@ msgstr "작성 중"
 
 msgid "Best quality"
 msgstr "최고 화질"
+
+msgid "Between streams apps might see a black picture or nothing at all."
+msgstr ""
 
 msgid "Big and small"
 msgstr "크게 작게"
@@ -809,12 +812,6 @@ msgstr "밝기, 색조, 채도 커브예요."
 
 msgid "Bring forward"
 msgstr "앞으로 가져오기"
-
-msgid "Bring the changes back. That works until this window is closed."
-msgstr ""
-
-msgid "Bring the deleted layout back. That works until this window is closed."
-msgstr ""
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
@@ -1235,6 +1232,9 @@ msgstr "대본 지우기"
 msgid "Clear skies soon"
 msgstr ""
 
+msgid "Clear the key to press another"
+msgstr ""
+
 msgid "Clear zones"
 msgstr "영역 지우기"
 
@@ -1250,11 +1250,14 @@ msgstr ""
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "미리보기에서 색상을 클릭하세요. 취소하려면 Esc를 누르세요."
 
+msgid "Click a corner or the bottom centre in the small frame."
+msgstr ""
+
 msgid "Click a point on the picture. Esc cancels."
 msgstr "화면에서 원하는 지점을 클릭하세요. Esc를 누르면 취소돼요."
 
-msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
-msgstr "미리보기에서 한 사람을 클릭하면, 자동 프레이밍은 그 사람만 따라가고 화면의 다른 사람은 따라가지 않아요."
+msgid "Click one person on the preview to follow only them."
+msgstr ""
 
 msgid "Click something white or grey in the picture and the white balance is set from it."
 msgstr ""
@@ -1275,6 +1278,9 @@ msgid "Click to clear"
 msgstr "클릭하여 지우기"
 
 msgid "Click to go to its card"
+msgstr ""
+
+msgid "Click to pick another folder."
 msgstr ""
 
 msgid "Clipped"
@@ -1753,9 +1759,6 @@ msgstr ""
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "CPU 코어 하나의 약 40%를 사용해 머리카락과 가장자리를 더 깔끔하게 분리해요."
 
-msgid "Cut the wait for the next tooltip to a short rest."
-msgstr "다음 툴팁이 나오기까지 대기 시간을 짧게 줄여요."
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr "내 모습만 잘라내 배경을 투명하게 해서 화면을 공유해요. 화면을 다른 것 위에 겹칠 수 있는 프로그램용이에요."
 
@@ -1795,8 +1798,8 @@ msgstr "데이터모시 번짐"
 msgid "Daylight"
 msgstr "주광"
 
-msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
-msgstr "다음 스트림부터 그래픽 카드에서 '가볍게' 형식을 디코딩해요. 그래픽 카드 오류가 발생하면 Telescope를 다시 시작할 때까지 프로세서를 사용해요."
+msgid "Decode the Light format on the graphics card from the next stream on."
+msgstr ""
 
 msgid "Decoded"
 msgstr "디코딩됨"
@@ -2024,8 +2027,14 @@ msgstr "드래그하여 이동하세요. 두 번 클릭하면 중앙에 맞춰�
 msgid "Drag towards a colour to add it."
 msgstr "원하는 색상 쪽으로 드래그하여 색을 더하세요."
 
-msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera output."
-msgstr "MediaPipe가 찾은 골격을 카메라 출력이 아닌 미리보기에만 그려요."
+msgid "Draw a line around this stream. At 0 there's none."
+msgstr ""
+
+msgid "Draw the picture here again. Other apps get it either way."
+msgstr ""
+
+msgid "Draw the skeleton MediaPipe finds on the preview only."
+msgstr ""
 
 msgid "Draw zone"
 msgstr "영역 그리기"
@@ -2038,6 +2047,9 @@ msgstr "여기에 카드를 놓으세요"
 
 msgid "Drop the colour curve Match made and leave the phones' exposure as it is."
 msgstr "일치 기능이 생성한 색상 커브를 삭제하고 휴대폰의 노출을 그대로 유지해요."
+
+msgid "Drop the person you picked and frame everyone in view."
+msgstr ""
 
 msgid "Dropped"
 msgstr "드롭됨"
@@ -2076,7 +2088,13 @@ msgstr "사진 사이 EV"
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "화면의 각 띠가 바로 이전 띠보다 조금씩 늦게 움직여요."
 
+msgid "Each camera can show a different name."
+msgstr ""
+
 msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
+
+msgid "Each layout has its own."
 msgstr ""
 
 msgid "Each plugin's events and card updates"
@@ -2449,6 +2467,9 @@ msgstr "한 사람만 따라가기"
 msgid "Follow your body"
 msgstr "전신 따라가기"
 
+msgid "Follows the height of the picture and looks the same at 720p and 4K."
+msgstr ""
+
 msgid "For Android through scrcpy over Wi-Fi"
 msgstr "Wi-Fi로 scrcpy를 사용하는 Android"
 
@@ -2464,9 +2485,6 @@ msgstr "네트워크에서 찾음"
 #, python-brace-format
 msgid "Found {device}"
 msgstr "{device} 발견됨"
-
-msgid "Frame everyone in view again."
-msgstr "화면에 보이는 모든 사람을 다시 프레임에 담아요."
 
 msgid "Frame rate"
 msgstr "프레임 레이트"
@@ -2624,11 +2642,14 @@ msgstr ""
 msgid "Glide"
 msgstr "글라이드"
 
+msgid "Glide moves the tiles to their new places and the rest mix the two pictures."
+msgstr ""
+
 msgid "Global shortcuts"
 msgstr "전역 단축키"
 
-msgid "Global shortcuts aren't available on this desktop. These shortcuts only work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
-msgstr "이 데스크톱 환경에서는 전역 단축키를 사용할 수 없어요. 이 단축키는 Telescope 내에서만 작동해요. 모든 위치에서 작동하는 키를 설정하려면 데스크톱 환경의 키보드 설정에서 단축키의 '명령줄 복사' 내용을 연결하세요."
+msgid "Global shortcuts aren't available on this desktop. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
+msgstr ""
 
 msgid "Glow"
 msgstr "글로우"
@@ -2760,8 +2781,8 @@ msgstr "헤드셋을 시작하지 못했어요"
 msgid "Heavy"
 msgstr "무겁게"
 
-msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
-msgstr "프레임이 늦거나 컴퓨터가 전원을 아끼는 중에는 무거운 효과가 덜 자주 작동해요. 여유가 생기면 원래 품질로 돌아가요."
+msgid "Heavy effects work less often while frames run late or the computer is saving power."
+msgstr ""
 
 msgid "Height"
 msgstr "높이"
@@ -2820,6 +2841,18 @@ msgstr "높은 대비"
 
 msgid "Higher gain makes the picture brighter but grainier."
 msgstr "게인이 높을수록 화면이 밝아지지만 노이즈가 많아져요."
+
+msgid "Higher hides more of the room behind you."
+msgstr ""
+
+msgid "Higher is sharper but needs a faster connection and more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer. Spout senders don't share their own rate."
+msgstr ""
 
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "화질이 높을수록 JPEG 파일이 더 크고 깨끗해져요."
@@ -2881,8 +2914,8 @@ msgstr "스트림의 위쪽 가장자리가 화면의 위쪽에서 얼마나 떨
 msgid "How fast the text scrolls on the phone."
 msgstr "휴대폰에서 글자가 스크롤되는 속도예요."
 
-msgid "How long a transition takes."
-msgstr "전환에 걸리는 시간이에요."
+msgid "How long a transition takes, from 0.1 to 3 seconds."
+msgstr ""
 
 msgid "How long the light trails last."
 msgstr "빛 궤적이 유지되는 시간이에요."
@@ -2911,9 +2944,6 @@ msgstr "화면 한쪽 끝에서 다른 쪽 끝까지 지나는 프레임 수예�
 msgid "How many frames to look at before stacking the sharpest ones."
 msgstr "가장 선명한 프레임을 쌓기 전에 살펴볼 프레임 수예요."
 
-msgid "How many photos to take before the run ends."
-msgstr "실행이 끝나기 전까지 찍을 사진 수예요."
-
 msgid "How many pictures a second the browser sends."
 msgstr "브라우저가 초당 전송하는 화면 수예요."
 
@@ -2931,6 +2961,9 @@ msgstr ""
 
 msgid "How much each press changes it"
 msgstr "한 번 누를 때마다 변경되는 양"
+
+msgid "How much of it is in the colour, from 0 to 255."
+msgstr ""
 
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "스트림 아래쪽을 높이의 몇 %만큼 잘라낼지 정해요."
@@ -2956,9 +2989,6 @@ msgstr "플러그인 동작 원리"
 msgid "How quickly the framing follows when you move."
 msgstr "움직일 때 프레이밍이 얼마나 빠르게 따라올지 조절해요."
 
-msgid "How round the corners are."
-msgstr "모서리의 둥근 정도예요."
-
 msgid "How round the corners of cards and controls are"
 msgstr "카드와 컨트롤 모서리의 둥근 정도"
 
@@ -2968,17 +2998,8 @@ msgstr "지금 화면의 선명도와 지금까지의 최고치예요. 초점 �
 msgid "How soft the edge around you is."
 msgstr "인물 주변 가장자리를 얼마나 부드럽게 처리할지 조절해요."
 
-msgid "How strongly the LUT is applied."
-msgstr "LUT를 얼마나 강하게 적용할지 조절해요."
-
-msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr "레이아웃이 바뀌는 방식이에요. 글라이드는 타일을 새 위치로 옮기고, 나머지는 두 화면을 섞어요."
-
 msgid "How the request is sent"
 msgstr "요청 전송 방식"
-
-msgid "How thick the border is."
-msgstr "테두리의 두께예요."
 
 msgid "How to fix it"
 msgstr "해결 방법"
@@ -3179,18 +3200,18 @@ msgid "It needs {plugins}, which is switched off."
 msgid_plural "It needs {plugins}, which are switched off."
 msgstr[0] "{plugins}이(가) 필요하지만 꺼져 있어요."
 
-msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
-msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
-msgstr[0] "오류가 나서 Telescope를 다시 시작할 때까지 꺼져 있어요. 나머지는 계속 작동해요."
+msgid "It ran into an error and is off until Telescope restarts."
+msgid_plural "They ran into errors and are off until Telescope restarts."
+msgstr[0] ""
+
+msgid "It starts in the tray without opening the window."
+msgstr ""
 
 msgid "It starts when this layout is shown."
 msgstr ""
 
-msgid "It stays in your sources and shows in the picker again."
-msgstr "내 소스에 남아 있고 선택 목록에 다시 표시돼요."
-
-msgid "It stays in your sources but leaves the picker."
-msgstr "내 소스에는 남지만 선택 목록에서는 빠져요."
+msgid "It stays in your sources."
+msgstr ""
 
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
 msgstr ""
@@ -3207,11 +3228,17 @@ msgstr ""
 msgid "Its layouts and cameras are in the Cameras window now, where you also choose it for Telescope."
 msgstr ""
 
+msgid "Its name and settings are the same as before."
+msgstr ""
+
 msgid "Its place in the picture is empty until it's connected."
 msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "설정은 나중에 다시 켤 때를 위해 저장돼요."
+
+msgid "Its settings carry over. Like any added plugin, it's switched off at first."
+msgstr ""
 
 msgid "Its shortcuts move to the new name."
 msgstr ""
@@ -3219,14 +3246,14 @@ msgstr ""
 msgid "JPEG"
 msgstr "JPEG"
 
+msgid "JPEG opens everywhere. RAW leaves the most room for editing but the files are much bigger."
+msgstr ""
+
 msgid "JPEG quality"
 msgstr "JPEG 화질"
 
 msgid "JPEG quality is set by the camera"
 msgstr "카메라에서 JPEG 화질 설정됨"
-
-msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
-msgstr "미리보기에서 포커스 피킹, 지브라, 폴스 컬러, 스코프, 프레이밍 가이드, 수평계로 초점, 노출, 프레이밍 및 수평을 확인해요."
 
 msgid "Just one more step"
 msgstr "한 단계만 더 하면 돼요"
@@ -3248,9 +3275,6 @@ msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "휴대폰을 돌려도 화면은 그대로 둬요."
-
-msgid "Keep the shortcut working when another app is in front"
-msgstr "다른 앱이 앞에 있을 때도 단축키 작동 유지"
 
 msgid "Keep this copy where it is"
 msgstr "현재 위치에 그대로 유지"
@@ -3366,16 +3390,13 @@ msgstr "렌즈 전환"
 msgid "LensLink Camera"
 msgstr "LensLink 카메라"
 
-msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
-msgstr "'소스 추가'에서 LensLink 카메라가 빠지고, 그 휴대폰들도 소스 선택 목록에서 사라져요."
-
 msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "범위가 좁을수록 더 세밀하게 조절할 수 있어요. 범위가 넓으면 소리가 작은 휴대폰에 도움이 돼요."
 
-msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late, or while the network can't carry every camera. Your pick is used again once there is room."
+msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late or the network can't carry every camera."
 msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
@@ -3399,7 +3420,7 @@ msgstr ""
 msgid "Let the next keyframe through to restore the picture."
 msgstr "다음 키프레임을 통과시켜 화면을 복원해요."
 
-msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow and Bitrate is set to Auto or Dynamic."
 msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
@@ -3601,9 +3622,6 @@ msgstr "화면에서 QR 코드를 찾아요."
 msgid "Look for a new version of Telescope."
 msgstr "Telescope의 새 버전을 찾아요."
 
-msgid "Look for a new version once a day"
-msgstr "하루에 한 번 새 버전 확인"
-
 msgid "Looking for phones…"
 msgstr "휴대폰을 찾는 중…"
 
@@ -3647,6 +3665,12 @@ msgstr ""
 
 #, python-brace-format
 msgid "Lower frame rate from {camera} for now: {sent}"
+msgstr ""
+
+msgid "Lower it if the picture stutters or the room is dark."
+msgstr ""
+
+msgid "Lower it to mix in more of the picture without the LUT."
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -3740,9 +3764,6 @@ msgstr "용지의 글씨가 눈에 잘 띄게 해요."
 
 msgid "Make the writing stand out"
 msgstr "글씨 또렷하게 보정"
-
-msgid "Makes a second preset with the same settings."
-msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
@@ -3874,9 +3895,6 @@ msgstr "원하는 언어가 없거나 잘못된 번역을 발견하셨나요?"
 
 msgid "Moblin"
 msgstr "Moblin"
-
-msgid "Moblin is removed from Add a source and its phones from the source picker."
-msgstr "Moblin은 '소스 추가'에서 빠지고, 그 휴대폰들도 소스 선택 목록에서 사라져요."
 
 msgid "Mode"
 msgstr "모드"
@@ -4012,9 +4030,6 @@ msgstr "네트워크 연결 확인 불가"
 
 msgid "Network stream"
 msgstr "네트워크 스트림"
-
-msgid "Network streams are removed from Add a source and the source picker."
-msgstr "네트워크 스트림은 '소스 추가'와 소스 선택 목록에서 빠져요."
 
 msgid "Never fix lens distortion."
 msgstr "렌즈 왜곡을 보정하지 않아요."
@@ -4321,6 +4336,9 @@ msgstr "아직 작동하지 않았어요"
 msgid "Nothing in it"
 msgstr "비어 있음"
 
+msgid "Nothing is installed until you click Update"
+msgstr ""
+
 msgid "Nothing matches every word. These match some of the words."
 msgstr "모든 단어와 일치하는 항목이 없어요. 일부 단어와 일치하는 항목은 다음과 같아요."
 
@@ -4334,11 +4352,14 @@ msgstr "변경할 내용이 없어요. 이전에 적용된 자동 변경 사항�
 msgid "Nothing picked"
 msgstr ""
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
-msgstr "아무것도 안 보이나요? 다른 케이블을 써 보세요. 일부 케이블은 충전만 돼요. 휴대폰에서 USB 알림을 누르고 파일 전송을 선택하세요. 그래야 컴퓨터가 휴대폰을 볼 수 있어요. 그 뒤로는 케이블을 Telescope에서 맡아요."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "제거할 항목 없음"
+
+msgid "Nothing warns you about a low battery or a hot phone."
+msgstr ""
 
 msgid "Nothing yet"
 msgstr "아직 없음"
@@ -4428,6 +4449,9 @@ msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "그래픽 카드 오류로 인해 Telescope를 다시 시작할 때까지 끔"
+
+msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
 
 msgid "Offline"
 msgstr "오프라인"
@@ -4670,13 +4694,19 @@ msgstr "또는 휴대폰을 USB로 연결해 주세요. USB 디버깅이 필요�
 msgid "Orange"
 msgstr ""
 
+msgid "Other apps don't get this key while Telescope runs"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
 msgid "Other links"
 msgstr ""
 
-msgid "Other programs get this camera. Click to stop that."
+msgid "Other programs get this camera."
+msgstr ""
+
+msgid "Other programs list it as Telescope and this source's name."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4825,9 +4855,6 @@ msgid "People can't be picked while the preview shows a combined picture or anot
 msgstr "미리보기에 합친 화면이나 다른 카메라가 보이면 사람을 고를 수 없어요. 3D 또는 한 화면 레이아웃을 끄거나, 카메라 하나만 보여 주세요."
 
 msgid "People see it as soon as you click it."
-msgstr ""
-
-msgid "People see the layout you click in this window right away. Off, it only opens for editing until you show it. Shortcuts and the main window always switch right away."
 msgstr ""
 
 msgid "People tracking"
@@ -4990,13 +5017,19 @@ msgstr "사람 고르기"
 msgid "Pick someone else"
 msgstr "다른 사람 고르기"
 
-msgid "Pick something else for this place. The one that's here now stops, unless you use it somewhere else too."
-msgstr ""
-
 msgid "Pick the colour that goes behind you."
 msgstr "뒤에 넣을 색상을 선택하세요."
 
 msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
+
+msgid "Pick the one on the same network as the device."
+msgstr ""
+
+msgid "Pick the one on the same network as the headset."
+msgstr ""
+
+msgid "Pick the one on the same network as the other device."
 msgstr ""
 
 msgid "Pick the picture that goes behind you."
@@ -5007,6 +5040,9 @@ msgstr ""
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "스트리밍할 휴대폰 카메라를 고르세요."
+
+msgid "Pick which of the phone's microphones to use."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "두 대 이상의 휴대폰이 연결되어 있을 때 앱을 설치할 휴대폰 선택"
@@ -5049,8 +5085,8 @@ msgstr ""
 msgid "Pill"
 msgstr "알약"
 
-msgid "Pin this stream so it can't be moved or changed until it is unlocked."
-msgstr "잠금을 해제할 때까지 이 스트림을 옮기거나 바꿀 수 없도록 고정해요."
+msgid "Pin this stream so it can't be moved or changed."
+msgstr ""
 
 msgid "Pin to the status bar"
 msgstr ""
@@ -5257,10 +5293,13 @@ msgstr "배경막이 있던 자리에 색상이나 사진을 넣어요."
 msgid "Put at least two cameras in the picture first."
 msgstr ""
 
-msgid "Put it one layer down. The stream it covers then covers it."
+msgid "Put it in the source picker, ready to stream from."
 msgstr ""
 
-msgid "Put it one layer up, on top of the stream that covers it."
+msgid "Put it one layer down."
+msgstr ""
+
+msgid "Put it one layer up."
 msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
@@ -5464,8 +5503,8 @@ msgid "Remove"
 msgstr "제거"
 
 #, python-brace-format
-msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
-msgstr "\"{name}\" 소스를 제거할까요? '소스 추가'에서 다시 추가할 수 있어요."
+msgid "Remove \"{name}\" from your sources?"
+msgstr ""
 
 #, python-brace-format
 msgid "Remove \"{name}\"? Its link stops working."
@@ -5476,8 +5515,8 @@ msgid "Remove \"{name}\"? This deletes its camera settings on this computer and 
 msgstr "\"{name}\"을(를) 제거할까요? 이 컴퓨터에서 해당 카메라 설정이 삭제되며, Telescope와 연결할 수 있는 상태라면 휴대폰에서도 페어링이 해제돼요."
 
 #, python-brace-format
-msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code and starts with default settings."
-msgstr "\"{name}\"을(를) 제거할까요? 이 컴퓨터에 저장된 설정이 삭제돼요. 브라우저는 코드를 통해 계속 연결할 수 있으며 기본 설정으로 시작돼요."
+msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code."
+msgstr ""
 
 msgid "Remove LUT"
 msgstr "LUT 제거"
@@ -5716,6 +5755,9 @@ msgstr "대략 동기화됨"
 msgid "Round"
 msgstr "둥글게"
 
+msgid "Round the corners of this stream. At 0 they're square."
+msgstr ""
+
 msgid "Round trip, jitter and clock offset"
 msgstr "왕복 시간, 지터 및 시계 오프셋"
 
@@ -5789,9 +5831,6 @@ msgstr "다른 앱에서 사용할 수 있도록 색보정과 LUT를 .cube 파�
 
 msgid "Save the photos and one picture merged from them."
 msgstr "사진과 그 사진들을 합친 화면 하나를 저장해요."
-
-msgid "Save what you see here under a new name."
-msgstr ""
 
 msgid "Save your changes under the same name."
 msgstr ""
@@ -6048,17 +6087,14 @@ msgstr "필름 그레인의 거칠기를 설정해요."
 msgid "Set how far the glow reaches."
 msgstr "글로우 효과가 퍼지는 범위를 설정해요."
 
-msgid "Set how many pictures a second to take."
-msgstr ""
-
-msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
-msgstr "초당 가져올 화면 수를 설정하세요. Spout 센더는 자체 전송률을 공유하지 않아요."
-
 msgid "Set how much of you is in the picture, from only your head to all of you."
 msgstr "머리만 나오는 화면부터 전신이 나오는 화면까지 화면에 담길 범위를 설정해요."
 
 msgid "Set how wide the detail Sharpen picks up is."
 msgstr "선명도 효과가 감지할 디테일의 범위를 설정해요."
+
+msgid "Set it lower to be warned earlier."
+msgstr ""
 
 msgid "Set keys for Telescope's controls, including ones that work in other apps."
 msgstr "다른 앱에서 작동하는 단축키를 포함하여 Telescope 컨트롤의 단축키를 설정해요."
@@ -6325,6 +6361,9 @@ msgstr ""
 msgid "Shortcuts"
 msgstr "단축키"
 
+msgid "Shorten the delay right after another tooltip."
+msgstr ""
+
 #, python-brace-format
 msgid "Shot {n} of {m}"
 msgstr "{n}/{m}번째 촬영"
@@ -6341,12 +6380,6 @@ msgstr "휴대폰의 모션 센서로 수평선을 표시해요."
 msgid "Show a layout as soon as it's clicked"
 msgstr ""
 
-msgid "Show a notification when a QR code is read"
-msgstr "QR 코드를 읽었을 때 알림 표시"
-
-msgid "Show a notification when streaming stops automatically"
-msgstr "스트리밍이 자동으로 중지될 때 알림 표시"
-
 msgid "Show a notification when the battery is low."
 msgstr "배터리가 부족할 때 알림을 표시해요."
 
@@ -6354,6 +6387,9 @@ msgid "Show a notification when the phone is too hot."
 msgstr "휴대폰이 너무 뜨거울 때 알림을 표시해요."
 
 msgid "Show a picture from this computer behind the streams."
+msgstr ""
+
+msgid "Show a smaller part of this stream, larger."
 msgstr ""
 
 msgid "Show all of the stream again at the same place and size."
@@ -6373,6 +6409,9 @@ msgstr "미리보기에 포커스 피킹, 지브라, 폴스 컬러, 스코프, �
 
 msgid "Show hands"
 msgstr "손 표시"
+
+msgid "Show in a notification how long no app used the camera"
+msgstr ""
 
 msgid "Show in the picker"
 msgstr "선택 목록에 표시"
@@ -6432,6 +6471,9 @@ msgstr "대기 화면 표시"
 msgid "Show this stream's settings in the cards."
 msgstr "카드에 이 스트림의 설정을 표시해요."
 
+msgid "Show what was copied in a notification, also while another app is in front"
+msgstr ""
+
 msgid "Show your name and pronouns in a corner of the picture."
 msgstr "화면 모서리에 이름과 대명사를 표시해요."
 
@@ -6451,6 +6493,9 @@ msgstr "선택 목록에 {name} 표시"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "{size} 크기로 표시됨"
+
+msgid "Shown in the source picker."
+msgstr ""
 
 msgid "Shown on the picture until you clear it."
 msgstr ""
@@ -6574,9 +6619,6 @@ msgstr "다른 기능에서 줌과 팬을 제어하고 있어요."
 #, python-brace-format
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "{phone}의 다른 앱이 Telescope 대신 응답하고 있어요. {phone}에서 그 앱을 닫고 다시 시도하세요."
-
-msgid "Something was changed since it was saved."
-msgstr ""
 
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "문제가 발생했어요. 자세한 내용은 진단 정보 복사를 확인하세요."
@@ -6786,7 +6828,7 @@ msgstr ""
 msgid "Start the virtual camera in OBS."
 msgstr ""
 
-msgid "Start this one alone. Apps can pick it as soon as its picture is there."
+msgid "Start this one alone."
 msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."
@@ -6912,7 +6954,7 @@ msgstr "먼저 해당 카메라로 전송되는 스트림을 중지하세요"
 msgid "Stop the streams going to them first."
 msgstr "먼저 해당 카메라로 가는 스트림을 중지하세요."
 
-msgid "Stop this camera. You can start it again from Add a camera."
+msgid "Stop this camera."
 msgstr ""
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
@@ -6981,6 +7023,9 @@ msgstr "광각 렌즈(오른쪽)나 망원 렌즈(왼쪽)의 왜곡된 곡선을
 
 msgid "Straighten the marked sheet."
 msgstr "표시한 용지를 반듯하게 펴요."
+
+msgid "Stream Deck buttons set up for Telescope stop working too."
+msgstr ""
 
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Telescope 앱 없이 adb로 Android 12 이상 휴대폰의 카메라를 스트리밍하세요."
@@ -7096,6 +7141,9 @@ msgstr "스트리밍: 중지됨"
 msgid "Streams"
 msgstr "스트림"
 
+msgid "Streams use the size and format the phone picks."
+msgstr ""
+
 msgid "Strength"
 msgstr "강도"
 
@@ -7130,8 +7178,8 @@ msgstr "좌우 눈 바꾸기"
 msgid "Swap which phone is the left eye and which is the right if the 3D looks inside out."
 msgstr "3D가 안팎으로 뒤집혀 보이면 왼쪽 눈과 오른쪽 눈으로 사용할 휴대폰을 서로 바꾸세요."
 
-msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
-msgstr "사람이 움직이면 저장한 레이아웃 사이를 바꿔요. 다른 스트림에 손이 보이면, 그 스트림을 가장 크게 보여 주는 레이아웃으로 바뀌어요. 손이 사라지면 고른 레이아웃이 다시 나타나요."
+msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest."
+msgstr ""
 
 msgid "Swaps position and size with the stream you pick."
 msgstr "고른 스트림과 위치와 크기를 맞바꿔요."
@@ -7216,9 +7264,6 @@ msgstr[0] "스위치가 원래대로 돌아갔어요. 다른 변경 사항 {n}�
 msgid "Switches the lens outlines and skeleton off."
 msgstr ""
 
-msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
-msgstr "끄면 조정 중 목록, 자동 조정 설정, 지연 알림이 사라져요. Telescope는 그래도 이전처럼 효과, 프레임 레이트, 비트레이트를 낮춰요."
-
 msgid "Switching layouts"
 msgstr ""
 
@@ -7248,9 +7293,6 @@ msgstr "아래 설정으로 휴대폰에서 사진을 찍어요."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "카메라가 지원하는 경우 RAW를 포함해 휴대폰이나 DSLR에서 최고 화질로 사진을 찍어요."
-
-msgid "Take it off this list. The file isn't deleted."
-msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "사진 한 장, 연속 촬영, 또는 서로 다른 노출이나 초점 거리로 여러 장을 찍어요."
@@ -7583,6 +7625,12 @@ msgstr "Telescope가 기본값으로 시작되었으며 페어링된 휴대폰�
 msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
 msgstr "Telescope가 아직 케이블을 사용할 수 없어요. 설정에서 USB 연결을 삭제한 다음 여기서 다시 설정해 주세요."
 
+msgid "Telescope still lowers effects, frame rate and bitrate as before."
+msgstr ""
+
+msgid "Telescope still opens at sign-in if it did before."
+msgstr ""
+
 msgid "Telescope stopped streaming"
 msgstr "Telescope 스트리밍 중지됨"
 
@@ -7610,10 +7658,6 @@ msgstr ""
 "Telescope가 미리 확인을 요청하지 않고 켜 둔 플러그인의 새 버전을 설치하고 자동으로 켜요.\n"
 "\n"
 "GitHub에서 플러그인 저장소를 관리하는 사람(작성자 또는 해당 계정에 접근할 수 있는 사람)이 릴리스를 게시할 때마다 이 컴퓨터에서 새 코드를 실행할 수 있게 돼요. 관련된 모든 작성자를 전적으로 신뢰할 때만 이 설정을 켜세요."
-
-msgid "Telescope works without the plugin. The Plugins tab in Settings shows what went wrong."
-msgid_plural "Telescope works without them. The Plugins tab in Settings shows what went wrong."
-msgstr[0] "Telescope는 해당 플러그인 없이도 작동해요. 설정의 플러그인 탭에서 문제 내용을 확인할 수 있어요."
 
 #, python-brace-format
 msgid "Telescope {version} is available"
@@ -7731,7 +7775,7 @@ msgstr "현재 연결된 AI 앱"
 msgid "The AI hasn't changed anything."
 msgstr "AI가 변경한 내용이 없어요."
 
-msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgid "The Background plugin cuts you out of the picture. Telescope restarts to switch it on."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
@@ -7742,6 +7786,9 @@ msgstr "가상 카메라를 제공하는 Linux 구성 요소"
 
 msgid "The On Air webhook failed"
 msgstr "온에어 웹후크 실패"
+
+msgid "The Plugins tab in Settings shows what went wrong."
+msgstr ""
 
 msgid "The Telescope app on the phone was signed differently. Uninstall it on the phone, then try again."
 msgstr "휴대폰의 Telescope 앱 서명이 달라요. 휴대폰에서 앱을 제거한 후 다시 시도해 보세요."
@@ -7793,9 +7840,6 @@ msgstr "주소는 http:// 또는 https://로 시작해야 해요"
 
 msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
 msgstr "주소는 192.168.1.20:37099처럼 생겼어요. 포트 번호는 콜론 뒤에 있어요. 페어링 화면에서 복사하세요."
-
-msgid "The address of this computer that the link uses."
-msgstr "링크가 사용하는 이 컴퓨터의 주소예요."
 
 msgid "The animation that belongs to the wait screen you use. Simple if it has none."
 msgstr ""
@@ -7890,6 +7934,9 @@ msgstr "카메라의 사진 촬영 시간이 너무 오래 걸렸어요. 사진�
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
 msgstr "카메라가 사용자 이름이나 비밀번호를 거부했어요. 스트림 주소에서 확인하세요."
+
+msgid "The camera uses its own automatic settings."
+msgstr ""
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
@@ -8021,17 +8068,14 @@ msgstr "관리자 권한으로 실행 중 드라이버 설치 오류 발생 - �
 msgid "The exact value to set"
 msgstr "설정할 정확한 값"
 
-msgid "The file type photos are saved as."
-msgstr "사진이 저장되는 파일 형식이에요."
+msgid "The file isn't deleted."
+msgstr ""
 
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "폴더 이름은 영문 소문자, 숫자, _만 사용하고(문자로 시작해야 함) 플러그인과 동일한 이름이어야 해요."
-
-msgid "The folder path photos are saved in."
-msgstr "사진이 저장되는 폴더 경로예요."
 
 msgid "The graphics card"
 msgstr "그래픽 카드"
@@ -8187,8 +8231,8 @@ msgid "The phone is on 2.4 GHz Wi-Fi which is slower and often crowded. A 5 GHz 
 msgstr "휴대폰이 더 느리고 혼잡하기 쉬운 2.4 GHz Wi-Fi에 연결되어 있어요. 5 GHz 네트워크나 케이블을 사용하는 것이 가장 효과적이에요."
 
 #, python-brace-format
-msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}. The phone switches to {tele} when that changes."
-msgstr "장면이 너무 어둡거나 {tele}로 촬영하기에 너무 가까워 휴대폰이 여전히 {live}을(를) 사용하고 있어요. 상태가 바뀌면 휴대폰이 {tele}(으)로 전환돼요."
+msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}."
+msgstr ""
 
 msgid "The phone is streaming to another computer."
 msgstr "휴대폰이 다른 컴퓨터에 스트리밍 중이에요."
@@ -8230,8 +8274,8 @@ msgstr "휴대폰이 마이크 요청을 거부했어요(HTTP {code})."
 msgid "The phone rejected the request to start streaming ({error})."
 msgstr "휴대폰이 스트리밍 시작 요청을 거부했어요({error})."
 
-msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
-msgstr "휴대폰은 가상 카메라를 채울 수 있는 가장 작은 화면을 보내요. 이 컴퓨터가 디코딩하기 더 쉬워요. 확대하거나 자동 프레이밍을 쓰면 고른 크기까지 커져요. 사진은 시작할 때의 크기를 유지해요."
+msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing."
+msgstr ""
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "휴대폰에서 이 버전이 읽을 수 없는 데이터를 보냈어요. 두 앱을 모두 동일한 버전으로 업데이트하세요."
@@ -8297,6 +8341,9 @@ msgstr ""
 msgid "The phone's microphone is in use"
 msgstr "휴대폰 마이크를 다른 앱에서 사용 중이에요"
 
+msgid "The phone's microphone stops working in call apps too."
+msgstr ""
+
 msgid "The phone's slow motion mode was no faster than the usual one here."
 msgstr ""
 
@@ -8327,8 +8374,8 @@ msgid "The photos arrived late. Saved {name} and {n} more"
 msgid_plural "The photos arrived late. Saved {name} and {n} more"
 msgstr[0] "사진이 늦게 도착했어요. {name} 외 {n}장을 저장했어요"
 
-msgid "The picture already looks right and needs no changes."
-msgstr "화면이 이미 적절해 보여 변경할 필요가 없어요."
+msgid "The picture already looks right."
+msgstr ""
 
 msgid "The picture can wobble for a moment during the switch."
 msgstr "전환되는 동안 화면이 잠시 흔들릴 수 있어요."
@@ -8383,8 +8430,8 @@ msgid "The plugin's files couldn't be read."
 msgstr "플러그인 파일을 읽을 수 없어요."
 
 #, python-brace-format
-msgid "The plugin's folder ({folder}) is deleted from the plugins folder. To use the plugin again, add it again."
-msgstr "플러그인 폴더({folder})가 plugins 폴더에서 삭제되었어요. 플러그인을 다시 사용하려면 다시 추가하세요."
+msgid "The plugin's folder ({folder}) is deleted from the plugins folder."
+msgstr ""
 
 msgid "The preset the shortcut applies"
 msgstr "단축키로 적용할 프리셋"
@@ -8395,8 +8442,8 @@ msgstr ""
 msgid "The processor"
 msgstr "프로세서"
 
-msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
-msgstr "그래픽 카드가 너무 느려서 한동안 프로세서가 디코딩해요. 그 뒤에는 카드가 다시 맡아요."
+msgid "The processor is decoding for a while because the graphics card was too slow."
+msgstr ""
 
 msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
 msgstr ""
@@ -8409,6 +8456,9 @@ msgstr "카메라가 자동으로 설정되어 있으면 결과가 달라질 수
 
 msgid "The right picture's brightness and colour now follow the left one's."
 msgstr "이제 오른쪽 화면의 밝기와 색상이 왼쪽 화면을 따라가요."
+
+msgid "The run ends after this many. More photos bring out fainter things."
+msgstr ""
 
 msgid "The script is on the phone's screen."
 msgstr "대본이 휴대폰 화면에 표시되고 있어요."
@@ -8430,9 +8480,6 @@ msgstr "송신 프로그램이 화면을 공유하고 있지 않아요. 프로�
 
 msgid "The sender stopped. It tries again with the next picture."
 msgstr "송신 프로그램이 멈췄어요. 다음 화면에서 다시 시도해요."
-
-msgid "The sharpest share of the frames that gets stacked."
-msgstr "쌓이는 프레임 중 가장 선명한 비율이에요."
 
 msgid "The sheet as the camera sees it"
 msgstr "카메라에 보이는 그대로의 용지"
@@ -8475,9 +8522,6 @@ msgstr "스트림이 예기치 않게 중지되었어요"
 msgid "The teleprompter only works with a phone as the camera."
 msgstr "텔레프롬프터는 휴대폰을 카메라로 쓸 때만 작동해요."
 
-msgid "The temperature that counts as too hot."
-msgstr "너무 뜨거움으로 간주할 온도예요."
-
 msgid "The top one in this list is in front. Drag it to another layer."
 msgstr ""
 
@@ -8497,12 +8541,6 @@ msgstr "업데이트 정보를 읽을 수 없었어요."
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "{file}이(가) 사용 중인 동안에는 업데이트가 설치되지 않았어요. 다시 시작한 후 다시 시도해 보세요."
-
-msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
-msgstr "이 .zip 파일의 버전이 설치된 버전을 대체하며 기존 설정은 유지돼요. 다른 추가된 플러그인과 마찬가지로 처음에는 꺼져 있어요."
-
-msgid "The version of Telescope you're running"
-msgstr "현재 실행 중인 Telescope 버전"
 
 msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
 msgstr ""
@@ -8615,7 +8653,7 @@ msgstr "이 컴퓨터용 Vision 팩이 없어요."
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
-msgid "There's one choice for all your paired phones, not one for each."
+msgid "There's one choice for all your paired phones."
 msgstr ""
 
 msgid "There's only one photo mode here"
@@ -8623,6 +8661,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
+msgid "These are the same for every layout."
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -8769,8 +8810,8 @@ msgstr "소스 코드를 체크아웃한 환경이에요. git을 사용하여 Te
 msgid "This is a source checkout. Update it with git."
 msgstr "소스 코드 체크아웃 버전이에요. git으로 업데이트하세요."
 
-msgid "This is the vision pack, not a plugin. It's being checked and installed in the background and the download banner shows how it goes."
-msgstr "이 파일은 플러그인이 아니라 Vision 팩이에요. 백그라운드에서 확인 및 설치 중이며 다운로드 배너에 진행 상황이 표시돼요."
+msgid "This is the vision pack, not a plugin. It's being checked and installed in the background."
+msgstr ""
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "크기 정보가 누락되어 .cube LUT 파일이 아니에요."
@@ -8857,8 +8898,8 @@ msgstr "이 화면은 공유할 수 없어요."
 msgid "This plugin can't be switched off. Telescope needs it to work."
 msgstr "이 플러그인은 끌 수 없어요. Telescope가 작동하는 데 필요해요."
 
-msgid "This plugin has technical limitations that will likely never get resolved. Do not expect it to work perfectly."
-msgstr "이 플러그인에는 해결되기 어려운 기술적 한계가 있어요. 완벽하게 작동하지 않을 수 있어요."
+msgid "This plugin has technical limitations that will likely never get resolved."
+msgstr ""
 
 msgid "This plugin is always on while `telescope-rs dev --plugin` loads it."
 msgstr "`telescope-rs dev --plugin`에서 로드하는 동안 이 플러그인은 항상 켜져 있어요."
@@ -9022,6 +9063,9 @@ msgstr "더 낮은 해상도가 있는 화면비를 선택해 보세요."
 msgid "Try lower quality."
 msgstr "화질을 낮춰 보세요."
 
+msgid "Try something in the copy without losing this one."
+msgstr ""
+
 msgid "Try this if the link above doesn't open on a device."
 msgstr ""
 
@@ -9066,6 +9110,9 @@ msgstr "휴대폰 카메라를 다시 켜요."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "휴대폰의 카메라를 끄고 마이크만 계속 스트리밍해요."
+
+msgid "Turn the picture by hand. Auto-rotate is added on top."
+msgstr ""
 
 msgid "Turn the picture over when the phone is turned upside down."
 msgstr "휴대폰을 거꾸로 돌리면 화면도 뒤집어요."
@@ -9165,6 +9212,9 @@ msgstr "복원할 수 없는 {n}개를 제외하고 AI가 변경한 내용을 �
 msgid "Undo"
 msgstr "실행 취소"
 
+msgid "Undo brings it back."
+msgstr ""
+
 msgid "Undo delete"
 msgstr ""
 
@@ -9227,6 +9277,9 @@ msgstr ""
 
 msgid "Update and restart"
 msgstr "업데이트 및 다시 시작"
+
+msgid "Update in the menu saves the changes."
+msgstr ""
 
 msgid "Update over USB"
 msgstr "USB로 업데이트"
@@ -9361,7 +9414,7 @@ msgstr "줌 사용"
 msgid "Use {phone} over the cable?"
 msgstr "케이블로 {phone}을(를) 사용할까요?"
 
-msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgid "Uses H.265 with this phone again within a few seconds."
 msgstr ""
 
 msgid "Using adb"
@@ -9415,8 +9468,8 @@ msgstr "버전 {version}"
 
 #. keep the <a href="{url}"> link
 #, python-brace-format
-msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here to replace the current version."
-msgstr "{version} 버전이 출시되었어요. <a href=\"{url}\">플러그인 릴리스 페이지에서 다운로드</a>한 후 여기에 설치하여 현재 버전을 교체하세요."
+msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."
+msgstr ""
 
 msgid "Version, log, bug reports and help."
 msgstr "버전, 로그, 버그 신고 및 도움말이에요."
@@ -9464,8 +9517,8 @@ msgstr "Vision 다운로드 필요"
 msgid "Vulkan first"
 msgstr "Vulkan 우선"
 
-msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
-msgstr "Vulkan 우선은 기본 설정이고 Telescope가 이전에 그리던 방식이에요. DirectX 12 우선은 그래픽 카드가 메모리를 거치는 복사 없이 화면을 효과에 넘겨줘요. 카드에 따라 효과를 쓸 때 프로세서 사용량은 줄고 메모리 사용량은 늘 수 있어요. 변경 사항은 다시 시작한 뒤에 적용돼요."
+msgid "Vulkan first is the default. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
+msgstr ""
 
 msgid "W"
 msgstr "W"
@@ -9576,8 +9629,8 @@ msgstr "웹캠"
 msgid "Webcams and capture cards can't be used on a Mac yet."
 msgstr "Mac에서는 아직 웹캠과 캡처 보드를 쓸 수 없어요."
 
-msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
-msgstr "이 컴퓨터에 연결된 웹캠, 카메라, 휴대폰이에요. 하나를 꽂으면 여기에 추가돼요."
+msgid "Webcams, cameras and phones connected to this computer."
+msgstr ""
 
 msgid "Webhook"
 msgstr "웹훅"
@@ -9591,14 +9644,8 @@ msgstr "동작"
 msgid "What happens while more than one person is in the picture."
 msgstr "화면에 두 명 이상이 있을 때 실행할 동작이에요."
 
-msgid "What is seen where no stream covers the picture. Each layout has its own."
-msgstr ""
-
 msgid "What is sent when the sign turns on or off."
 msgstr "표시등이 켜지거나 꺼질 때 전송되는 내용이에요."
-
-msgid "What people see while the picture goes from one layout to another."
-msgstr ""
 
 msgid "What the shortcut does"
 msgstr "단축키 동작"
@@ -9619,6 +9666,9 @@ msgstr "휴대폰에서 이 컴퓨터를 부르는 이름이에요. 지금부터
 msgid "What {name} adds to every frame"
 msgstr "{name}이(가) 모든 프레임에 더하는 것"
 
+msgid "What's here now stops unless you use it somewhere else too."
+msgstr ""
+
 msgid "What's new"
 msgstr "새로운 기능"
 
@@ -9631,7 +9681,7 @@ msgstr "카메라를 사용하는 앱이 없을 때(직접 스트림을 시작�
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "카메라를 사용하는 앱이 없을 때(Telescope에서 스트림을 시작한 경우에만)"
 
-msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
 msgid "When the device is ready"
@@ -9666,9 +9716,6 @@ msgstr "먼저 시도할 그래픽 API"
 
 msgid "Which graphics card Telescope uses"
 msgstr "Telescope가 쓸 그래픽 카드"
-
-msgid "Which of this computer's addresses the code points to."
-msgstr "코드가 가리키는 이 컴퓨터의 주소예요."
 
 msgid "Which of this computer's addresses the link uses"
 msgstr "링크에 사용할 이 컴퓨터의 주소"
@@ -9767,116 +9814,8 @@ msgstr "무료 앱 또는 브라우저로"
 msgid "With the same settings as before."
 msgstr ""
 
-msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgid "Without it you're asked for your password again after a restart."
 msgstr ""
-
-msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
-msgstr ""
-
-msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
-msgstr "Spout 캡처가 없으면 센더가 소스 선택 목록에 없고, Spout 캡처 카드도 사라져요."
-
-msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr "Spout 보내기가 없으면 Spout 보내기 카드가 사라지고 화면은 공유되지 않아요."
-
-msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
-msgstr "이 기능이 없으면 필터 카드가 표시되지 않으며, 화면을 선명하게 하거나 정돈 및 마무리할 수 없어요."
-
-msgid "Without the 3D plugin there's no 3D card and two streams only go to their own cameras."
-msgstr "3D 플러그인이 없으면 3D 카드가 표시되지 않으며, 두 스트림은 각각 본래의 카메라로만 전송돼요."
-
-msgid "Without the Auto framing plugin there's no Auto framing card and the zoom only changes when you change it."
-msgstr "자동 프레이밍 플러그인이 없으면 자동 프레이밍 카드가 표시되지 않으며, 직접 변경할 때만 줌이 변경돼요."
-
-msgid "Without the Automatic streaming plugin, Automatic streaming stops and it and the sign-in option disappear from Settings. Telescope still opens at sign-in if it did before."
-msgstr "자동 스트리밍 플러그인이 없으면 자동 스트리밍이 중지되고 설정에서 자동 스트리밍 및 로그인 옵션이 사라져요. 이전에 로그인 시 열리도록 설정되어 있었다면 Telescope는 계속 로그인 시 열려요."
-
-msgid "Without the Background plugin there's no Background card and the background is shown the way the camera sees it."
-msgstr "배경 플러그인이 없으면 배경 카드가 표시되지 않으며, 카메라에 보이는 그대로 배경이 표시돼요."
-
-msgid "Without the Chroma key plugin there's no Chroma key card and a green screen isn't replaced."
-msgstr "크로마키 플러그인이 없으면 크로마키 카드가 표시되지 않으며, 그린스크린이 교체되지 않아요."
-
-msgid "Without the Cinema tools plugin there's no Cinema tools card and the preview shows only the picture."
-msgstr "시네마 툴 플러그인이 없으면 시네마 툴 카드가 표시되지 않으며, 미리보기에 화면만 표시돼요."
-
-msgid "Without the Colour grading plugin there's no Colour grading card and the picture has the camera's colours."
-msgstr "컬러 그레이딩 플러그인이 없으면 컬러 그레이딩 카드가 표시되지 않으며, 화면에 카메라 본래의 색상이 표시돼요."
-
-msgid "Without the Desk and document mode plugin there's no Desk mode card and the picture is shown the way the camera sees it."
-msgstr "데스크 및 문서 모드 플러그인이 없으면 데스크 모드 카드가 표시되지 않으며, 카메라에 보이는 그대로 화면이 표시돼요."
-
-msgid "Without the Expose for my face plugin there's no Expose for my face card and the phone meters the point you tap or the whole picture."
-msgstr "얼굴 노출 맞춤 플러그인이 없으면 얼굴 노출 맞춤 카드가 표시되지 않으며, 휴대폰은 탭한 지점이나 전체 화면을 측광해요."
-
-msgid "Without the Fun pack plugin there's no Fun pack card and the picture has no effects."
-msgstr "펀 팩 플러그인이 없으면 펀 팩 카드가 표시되지 않으며, 화면에 아무 효과도 적용되지 않아요."
-
-msgid "Without the Keyboard shortcuts plugin no shortcut does anything and Keyboard shortcuts isn't in Settings (your shortcuts are saved for when the plugin is on again)."
-msgstr "키보드 단축키 플러그인이 없으면 어떤 단축키도 동작하지 않으며 설정에 키보드 단축키가 표시되지 않아요(단축키는 플러그인을 다시 켤 때를 위해 저장돼요)."
-
-msgid "Without the MCP server plugin AI apps can't connect to Telescope."
-msgstr "MCP 서버 플러그인이 없으면 AI 앱이 Telescope에 연결할 수 없어요."
-
-msgid "Without the Microphone plugin there's no Microphone card or Mute in the tray menu and Telescope doesn't make a virtual microphone."
-msgstr "마이크 플러그인이 없으면 마이크 카드나 트레이 메뉴의 음소거 기능이 표시되지 않으며, Telescope에서 가상 마이크를 생성하지 않아요."
-
-msgid "Without the Monitoring plugin there's no Phone card and nothing warns you about a low battery or a hot phone."
-msgstr "모니터링 플러그인이 없으면 휴대폰 카드가 표시되지 않으며 배터리 부족이나 휴대폰 발열에 대한 경고를 받을 수 없어요."
-
-msgid "Without the Name tag plugin there's no Name tag card and nothing is drawn on the picture."
-msgstr "네임태그 플러그인이 없으면 네임태그 카드가 표시되지 않으며, 화면에 아무것도 표시되지 않아요."
-
-msgid "Without the On Air sign plugin there's no On Air tab in Settings and no sign or webhook."
-msgstr "온에어 표시 플러그인이 없으면 설정에 온에어 탭이 표시되지 않으며, 표시나 웹후크도 사용할 수 없어요."
-
-msgid "Without the Photos plugin there's no Photos card and no Take photo shortcut."
-msgstr "사진 플러그인이 없으면 사진 카드가 표시되지 않으며, 사진 촬영 단축키도 사용할 수 없어요."
-
-msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
-msgstr "포토트랩 플러그인이 없으면 포토트랩 카드가 없고 움직임을 감시하지 않아요."
-
-msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
-msgstr ""
-
-msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
-msgstr "미리보기 플러그인이 없으면 창에 화면이 표시되지 않지만, 가상 카메라를 사용하는 앱에는 화면이 정상적으로 전달돼요."
-
-msgid "Without the Privacy blur plugin there's no Privacy blur card and nothing gets hidden when someone walks in."
-msgstr "프라이버시 흐림 효과 플러그인이 없으면 프라이버시 흐림 효과 카드가 표시되지 않으며, 다른 사람이 들어와도 아무것도 가려지지 않아요."
-
-msgid "Without the QR code reader plugin there's no QR code card and codes in the picture are left alone."
-msgstr "QR 코드 리더 플러그인이 없으면 QR 코드 카드가 표시되지 않으며, 화면의 코드를 인식하지 않아요."
-
-msgid "Without the Setup guide plugin the setup checklist never shows, not even when nothing is set up yet."
-msgstr "설정 가이드 플러그인이 없으면 아직 아무것도 설정되지 않았더라도 설정 체크리스트가 표시되지 않아요."
-
-msgid "Without the Several cameras in one picture plugin each camera only goes to a virtual camera of its own."
-msgstr ""
-
-msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
-msgstr "스타게이저 플러그인이 없으면 스타게이저 카드가 없고 프레임도 쌓이지 않아요."
-
-msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
-msgstr "Stats 플러그인이 없으면 Stats 카드가 표시되지 않아요. 스트림에는 영향이 없어요."
-
-msgid "Without the Stream output plugin there's no Stream output card and streams use whatever size and format the phone picks."
-msgstr "스트림 출력 플러그인이 없으면 스트림 출력 카드가 표시되지 않으며, 스트림은 휴대폰에서 선택한 크기와 형식을 사용해요."
-
-msgid "Without the Teleprompter plugin there's no Teleprompter card and the phone never shows a script."
-msgstr "텔레프롬프터 플러그인이 없으면 텔레프롬프터 카드가 표시되지 않으며, 휴대폰에 대본이 전혀 표시되지 않아요."
-
-msgid "Without the Transforms plugin there's no Transforms card and the picture goes out exactly as the phone sends it."
-msgstr "화면 변형 플러그인이 없으면 화면 변형 카드가 표시되지 않으며, 휴대폰이 전송한 그대로 화면이 출력돼요."
-
-msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
-msgstr "대기 화면 플러그인이 없으면 설정에 대기 화면이 표시되지 않으며, 스트림 사이에 앱에 검은 화면이 보이거나 아무것도 보이지 않을 수 있어요."
-
-msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
-msgstr "웹캠 플러그인이 없으면 웹캠이 소스 선택 목록에 없고, 웹캠 카드도 사라져요."
-
-msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
-msgstr "플러그인이 없으면 Telescope에 추가된 기능이 사라져요. 플러그인 설정은 나중에 다시 켤 때를 위해 저장돼요."
 
 msgid "Work out the shape from the corners."
 msgstr "모서리 위치를 바탕으로 모양을 계산해요."
@@ -9926,6 +9865,9 @@ msgstr "예, {level}"
 msgid "You"
 msgstr "사용자"
 
+msgid "You can do this until this window is closed."
+msgstr ""
+
 msgid "You can switch it back on here until you close the list."
 msgstr ""
 
@@ -9944,9 +9886,9 @@ msgstr "최신 버전을 사용하고 있어요."
 msgid "You picked a camera that isn't a phone."
 msgstr "휴대폰이 아닌 카메라를 선택했어요."
 
-msgid "You turned this off in Plugins. To get it back, open Plugins in Settings and switch it on."
-msgid_plural "You turned these off in Plugins. To get them back, open Plugins in Settings and switch them on."
-msgstr[0] "플러그인에서 꺼 둔 상태예요. 다시 사용하려면 설정에서 플러그인을 열어 켜세요."
+msgid "You turned this off in Plugins."
+msgid_plural "You turned these off in Plugins."
+msgstr[0] ""
 
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "데스크톱 환경에서 전역 단축키 확인을 요청하며, 데스크톱 환경 설정에서 단축키를 변경할 수 있어요. 데스크톱 환경에서 할당한 키는 각 단축키 옆에 표시돼요."
@@ -9955,6 +9897,9 @@ msgid "Your line"
 msgstr ""
 
 msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your other layouts stay as they are."
 msgstr ""
 
 msgid "Your own pictures don't show a line. Pick one of the others to use it."
@@ -9987,7 +9932,13 @@ msgstr "비밀번호가 필요해요."
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "휴대폰이 케이블로 연결되어 있어요. Telescope는 USB를 직접 사용해 지연을 줄일 수 있어요."
 
+msgid "Your phone needs the same version"
+msgstr ""
+
 msgid "Your picture"
+msgstr ""
+
+msgid "Your saved presets aren't deleted."
 msgstr ""
 
 msgid "Your settings couldn't be read"
@@ -11364,6 +11315,9 @@ msgstr "∞"
 #~ msgid "<a href=\"{get}\">Try again</a> or <a href=\"{pick}\">pick one you already have</a>."
 #~ msgstr "<a href=\"{get}\">다시 시도</a>하거나 <a href=\"{pick}\">이미 설치된 파일을 선택</a>하세요."
 
+#~ msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+#~ msgstr "이 네트워크에서 Windows 방화벽 규칙이 Telescope를 막고 있어요. Windows 확인 창을 취소하면 Windows가 이 규칙을 추가해요. '허용'을 누르면 이 규칙이 교체되어, 이 네트워크의 기기가 Telescope에만 접속할 수 있어요."
+
 #~ msgid "A change takes effect the next time Telescope starts, and settings are kept either way."
 #~ msgstr "변경 사항은 다음에 Telescope가 시작될 때 적용되며, 어느 쪽이든 설정은 유지돼요."
 
@@ -11416,6 +11370,9 @@ msgstr "∞"
 #~ msgid "Add device"
 #~ msgstr "기기 추가"
 
+#~ msgid "Add it to your sources."
+#~ msgstr "내 소스에 추가하세요."
+
 #~ msgid "Add phone"
 #~ msgstr "휴대폰 추가"
 
@@ -11428,11 +11385,17 @@ msgstr "∞"
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "맨 오른쪽은 연결 상태에 맞춰 조절되는 동적이에요."
 
+#~ msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
+#~ msgstr "프레임이 늦어질 때 배경, 자동 프레이밍 같은 무거운 효과를 덜 자주 처리하도록 허용해요. 여유가 생기면 원래 품질로 돌아가요."
+
 #~ msgid "Already says Ready? Leave these alone; they're only for fixing a \"not ready\" status."
 #~ msgstr "이미 '준비됨'으로 표시되나요? 그대로 두세요. '준비되지 않음' 상태를 해결하기 위한 용도예요."
 
 #~ msgid "Also writes it to /etc/modprobe.d/ and /etc/modules-load.d/, so it survives a reboot."
 #~ msgstr "/etc/modprobe.d/ 및 /etc/modules-load.d/에도 기록하여 재부팅 후에도 유지돼요."
+
+#~ msgid "Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output."
+#~ msgstr "휴대폰의 망원 렌즈가 보는 영역을 항상 윤곽선으로 표시해요. 카메라 출력이 아닌 미리보기에만 보여요."
 
 #, python-brace-format
 #~ msgid "An AppImage can't be swapped for the Python version. Download Telescope-linux.tar.gz from the {version} release, unpack it and run start.sh in it. It needs Python 3.12 or newer and finds your settings in the same place."
@@ -11444,6 +11407,9 @@ msgstr "∞"
 
 #~ msgid "An app or camera over RTSP, SRT or RTMP"
 #~ msgstr "RTSP, SRT 또는 RTMP를 쓰는 앱이나 카메라"
+
+#~ msgid "Android through scrcpy is removed from Add a source and its phones from the source picker."
+#~ msgstr "scrcpy 경유 Android은 '소스 추가'에서 빠지고, 그 휴대폰들도 소스 선택 목록에서 사라져요."
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "다른 앱에서 웹캠을 사용 중이에요. 해당 앱에서 닫으면 여기에서 시작돼요."
@@ -11472,11 +11438,17 @@ msgstr "∞"
 #~ msgid "Asks for your password."
 #~ msgstr "비밀번호를 요청해요."
 
+#~ msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
+#~ msgstr "한 장 촬영을 시작한 뒤 다음 장 촬영을 시작하기까지 최소 이 시간을 둬요. 오래 걸린 사진 뒤에는 바로 다음 사진을 찍으며, 밀린 사진을 한꺼번에 찍지 않아요."
+
 #~ msgid "Auto couldn't get a steady picture to look at. Try again while nothing moves."
 #~ msgstr "자동 기능이 분석할 흔들림 없는 화면을 얻지 못했어요. 움직임이 없을 때 다시 시도해 보세요."
 
 #~ msgid "Auto works the shape out from the corners"
 #~ msgstr "'자동'은 모서리 위치를 기반으로 모양을 계산해요"
+
+#~ msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
+#~ msgstr "자동은 시스템이 고른 것을 따라요. 시스템이 잘못 고르면 여기에서 그래픽 카드를 고르세요. 변경 사항은 다시 시작한 후에 적용돼요."
 
 #~ msgid "Back to just the one camera; Add camera sets them up again."
 #~ msgstr "카메라 1대로 돌아갔어요. 카메라 추가를 누르면 다시 설정할 수 있어요."
@@ -11649,6 +11621,9 @@ msgstr "∞"
 #~ msgid "Click a stream in the picture to change it."
 #~ msgstr "화면에서 변경할 스트림을 클릭하세요."
 
+#~ msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
+#~ msgstr "미리보기에서 한 사람을 클릭하면, 자동 프레이밍은 그 사람만 따라가고 화면의 다른 사람은 따라가지 않아요."
+
 #~ msgid "Click the preview to focus there"
 #~ msgstr "미리보기를 클릭하면 해당 위치에 초점을 맞춰요"
 
@@ -11736,8 +11711,14 @@ msgstr "∞"
 #~ msgid "Counts as low at this level, even while charging if it keeps dropping"
 #~ msgstr "충전 중이라도 배터리가 계속 감소하여 이 수준에 도달하면 부족 상태로 간주해요"
 
+#~ msgid "Cut the wait for the next tooltip to a short rest."
+#~ msgstr "다음 툴팁이 나오기까지 대기 시간을 짧게 줄여요."
+
 #~ msgid "Decode the Light format on the graphics card from the next stream on. If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "다음 스트림부터 가볍게 포맷을 그래픽 카드에서 디코딩해요. 카드에서 실패하면 Telescope를 다시 시작할 때까지 프로세서가 대신 처리해요."
+
+#~ msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
+#~ msgstr "다음 스트림부터 그래픽 카드에서 '가볍게' 형식을 디코딩해요. 그래픽 카드 오류가 발생하면 Telescope를 다시 시작할 때까지 프로세서를 사용해요."
 
 #~ msgid "Decodes the Light format on the graphics card from the next stream on."
 #~ msgstr "다음 스트림부터 그래픽 카드에서 '가볍게' 형식을 디코딩해요."
@@ -11787,6 +11768,9 @@ msgstr "∞"
 
 #~ msgid "Drag towards a colour to add it. Double-click to reset."
 #~ msgstr "색상 쪽으로 드래그하여 추가하세요. 초기화하려면 더블 클릭하세요."
+
+#~ msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera output."
+#~ msgstr "MediaPipe가 찾은 골격을 카메라 출력이 아닌 미리보기에만 그려요."
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "MediaPipe가 감지한 스켈레톤을 표시해요. 카메라 출력에는 나타나지 않아요."
@@ -11868,6 +11852,9 @@ msgstr "∞"
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "코드를 찾았어요. 복사를 누르면 클립보드에 복사돼요."
 
+#~ msgid "Frame everyone in view again."
+#~ msgstr "화면에 보이는 모든 사람을 다시 프레임에 담아요."
+
 #~ msgid "Frames between one end of the picture and the other"
 #~ msgstr "화면 한쪽 끝과 다른 쪽 끝 사이의 프레임 차이예요"
 
@@ -11882,6 +11869,9 @@ msgstr "∞"
 
 #~ msgid "Global shortcuts aren't available on this desktop, so these work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
 #~ msgstr "이 데스크톱 환경에서는 전역 단축키를 사용할 수 없어 Telescope 내에서만 작동해요. 어디서나 작동하는 키를 설정하려면 데스크톱의 키보드 설정에서 단축키의 '명령줄 복사'를 연결하세요."
+
+#~ msgid "Global shortcuts aren't available on this desktop. These shortcuts only work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
+#~ msgstr "이 데스크톱 환경에서는 전역 단축키를 사용할 수 없어요. 이 단축키는 Telescope 내에서만 작동해요. 모든 위치에서 작동하는 키를 설정하려면 데스크톱 환경의 키보드 설정에서 단축키의 '명령줄 복사' 내용을 연결하세요."
 
 #~ msgid "Go back"
 #~ msgstr "되돌아가기"
@@ -11961,6 +11951,9 @@ msgstr "∞"
 #~ msgid "H.264. This phone has no H.264 encoder."
 #~ msgstr "H.264. 이 휴대폰에는 H.264 인코더가 없어요."
 
+#~ msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
+#~ msgstr "프레임이 늦거나 컴퓨터가 전원을 아끼는 중에는 무거운 효과가 덜 자주 작동해요. 여유가 생기면 원래 품질로 돌아가요."
+
 #~ msgid "Higher outlines softer edges too"
 #~ msgstr "값을 높이면 덜 선명한 가장자리에도 윤곽선 표시"
 
@@ -12000,11 +11993,17 @@ msgstr "∞"
 #~ msgid "How far the Zoom slider goes. Zoom beyond the phone's own range is cropped on this computer."
 #~ msgstr "줌 슬라이더의 최대 범위예요. 휴대폰 자체 범위를 넘어서는 줌은 이 컴퓨터에서 화면을 잘라내어 확대해요."
 
+#~ msgid "How long a transition takes."
+#~ msgstr "전환에 걸리는 시간이에요."
+
 #~ msgid "How long no app can use the camera before the stream stops."
 #~ msgstr "어떤 앱도 카메라를 사용하지 않을 때 스트림이 중지되기까지의 시간이에요."
 
 #~ msgid "How long the light trails last"
 #~ msgstr "빛의 잔상이 유지되는 시간이에요"
+
+#~ msgid "How many photos to take before the run ends."
+#~ msgstr "실행이 끝나기 전까지 찍을 사진 수예요."
 
 #~ msgid "How much of the LUT's look goes on the picture"
 #~ msgstr "화면에 LUT 효과를 얼마나 적용할지 조절해요"
@@ -12018,8 +12017,20 @@ msgstr "∞"
 #~ msgid "How quickly the framing catches up when you move"
 #~ msgstr "움직일 때 프레이밍이 얼마나 빠르게 따라갈지 조절해요"
 
+#~ msgid "How round the corners are."
+#~ msgstr "모서리의 둥근 정도예요."
+
 #~ msgid "How soft the edge around you is"
 #~ msgstr "내 주변 가장자리의 부드러운 정도"
+
+#~ msgid "How strongly the LUT is applied."
+#~ msgstr "LUT를 얼마나 강하게 적용할지 조절해요."
+
+#~ msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
+#~ msgstr "레이아웃이 바뀌는 방식이에요. 글라이드는 타일을 새 위치로 옮기고, 나머지는 두 화면을 섞어요."
+
+#~ msgid "How thick the border is."
+#~ msgstr "테두리의 두께예요."
 
 #~ msgid "If Discord, Zoom or a similar app was already open, quit it fully (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
 #~ msgstr "Discord, Zoom 같은 앱이 이미 열려 있었다면 완전히 종료한 다음(시스템 트레이에 남아 있으면 창을 닫는 것만으로는 부족해요) 다시 열어야 카메라가 보여요."
@@ -12127,8 +12138,18 @@ msgstr "∞"
 #~ msgid "It needs a newer Telescope (plugin API {wanted}; this one has {have})."
 #~ msgstr "더 최신 버전의 Telescope가 필요해요(플러그인 API 요구: {wanted}, 현재: {have})."
 
+#~ msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
+#~ msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
+#~ msgstr[0] "오류가 나서 Telescope를 다시 시작할 때까지 꺼져 있어요. 나머지는 계속 작동해요."
+
 #~ msgid "It starts streaming by itself when it needs to."
 #~ msgstr "필요할 때 자동으로 스트리밍을 시작해요."
+
+#~ msgid "It stays in your sources and shows in the picker again."
+#~ msgstr "내 소스에 남아 있고 선택 목록에 다시 표시돼요."
+
+#~ msgid "It stays in your sources but leaves the picker."
+#~ msgstr "내 소스에는 남지만 선택 목록에서는 빠져요."
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "포함된 스트림 중 2개가 실행되면 이 화면으로 전환돼요."
@@ -12201,6 +12222,9 @@ msgstr "∞"
 #~ msgid "Its {file} isn't valid."
 #~ msgstr "{file} 파일이 올바르지 않아요."
 
+#~ msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
+#~ msgstr "미리보기에서 포커스 피킹, 지브라, 폴스 컬러, 스코프, 프레이밍 가이드, 수평계로 초점, 노출, 프레이밍 및 수평을 확인해요."
+
 #~ msgid "Keep showing what the phone's longer lenses see. Doesn't show in the camera output."
 #~ msgstr "휴대폰의 망원 렌즈 시야를 계속 표시해요. 카메라 출력에는 나타나지 않아요."
 
@@ -12209,6 +12233,9 @@ msgstr "∞"
 
 #~ msgid "Keep the phone's flash on as a light."
 #~ msgstr "휴대폰 플래시를 조명으로 계속 켜 두어요."
+
+#~ msgid "Keep the shortcut working when another app is in front"
+#~ msgstr "다른 앱이 앞에 있을 때도 단축키 작동 유지"
 
 #~ msgid "Keep this picture under a name"
 #~ msgstr "이 화면을 이름으로 저장"
@@ -12230,6 +12257,9 @@ msgstr "∞"
 
 #~ msgid "Left rail"
 #~ msgstr "왼쪽 레일"
+
+#~ msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
+#~ msgstr "'소스 추가'에서 LensLink 카메라가 빠지고, 그 휴대폰들도 소스 선택 목록에서 사라져요."
 
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink 카메라가 장치 선택 목록에서 제거됐어요."
@@ -12288,6 +12318,9 @@ msgstr "∞"
 #~ msgid "Look for QR codes in the picture"
 #~ msgstr "화면에서 QR 코드 찾기"
 
+#~ msgid "Look for a new version once a day"
+#~ msgstr "하루에 한 번 새 버전 확인"
+
 #~ msgid "Looking at the picture"
 #~ msgstr "화면 분석 중"
 
@@ -12341,6 +12374,9 @@ msgstr "∞"
 
 #~ msgid "Mirror it, for apps that flip the camera"
 #~ msgstr "카메라를 반전하는 앱을 위해 좌우 반전"
+
+#~ msgid "Moblin is removed from Add a source and its phones from the source picker."
+#~ msgstr "Moblin은 '소스 추가'에서 빠지고, 그 휴대폰들도 소스 선택 목록에서 사라져요."
 
 #~ msgid "More magenta or more green"
 #~ msgstr "마젠타 또는 녹색 쪽으로"
@@ -12421,6 +12457,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "{tools} 도구가 필요해요(pulseaudio-utils 패키지 포함, PipeWire 시스템에서도 사용됨)."
+
+#~ msgid "Network streams are removed from Add a source and the source picker."
+#~ msgstr "네트워크 스트림은 '소스 추가'와 소스 선택 목록에서 빠져요."
 
 #~ msgid "New notes"
 #~ msgstr "새 노트"
@@ -12539,6 +12578,9 @@ msgstr "∞"
 
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "지금은 변경할 필요가 없어서 자동 기능이 이전에 적용한 변경 사항을 해제했어요."
+
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+#~ msgstr "아무것도 안 보이나요? 다른 케이블을 써 보세요. 일부 케이블은 충전만 돼요. 휴대폰에서 USB 알림을 누르고 파일 전송을 선택하세요. 그래야 컴퓨터가 휴대폰을 볼 수 있어요. 그 뒤로는 케이블을 Telescope에서 맡아요."
 
 #~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer."
 #~ msgstr "아무것도 안 나타나나요? 다른 케이블을 써 보세요. 충전만 되는 케이블도 있어요. 휴대폰에서 USB 알림을 누른 뒤 파일 전송을 선택해 주세요."
@@ -12738,6 +12780,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "사진…"
 
+#~ msgid "Pin this stream so it can't be moved or changed until it is unlocked."
+#~ msgstr "잠금을 해제할 때까지 이 스트림을 옮기거나 바꿀 수 없도록 고정해요."
+
 #~ msgid "Pin to the bottom bar"
 #~ msgstr "하단 바에 고정"
 
@@ -12838,12 +12883,20 @@ msgstr "∞"
 #~ msgstr "등록 중(관리자 권한 필요)..."
 
 #, python-brace-format
+#~ msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+#~ msgstr "\"{name}\" 소스를 제거할까요? '소스 추가'에서 다시 추가할 수 있어요."
+
+#, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "\"{name}\"을(를) 제거할까요? 이 컴퓨터에서 해당 카메라 설정이 삭제되며, 연결 가능한 상태라면 휴대폰에서도 페어링이 해제돼요."
 
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "\"{name}\"을(를) 제거할까요? 이 컴퓨터에 저장된 설정이 삭제돼요. 코드를 사용해 다시 연결할 수 있으며, 이 경우 기본 설정으로 시작해요."
+
+#, python-brace-format
+#~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code and starts with default settings."
+#~ msgstr "\"{name}\"을(를) 제거할까요? 이 컴퓨터에 저장된 설정이 삭제돼요. 브라우저는 코드를 통해 계속 연결할 수 있으며 기본 설정으로 시작돼요."
 
 #~ msgid "Remove phone"
 #~ msgstr "휴대폰 제거"
@@ -12979,6 +13032,9 @@ msgstr "∞"
 #~ msgid "Set flip, rotation, zoom, pan and stretch back to default."
 #~ msgstr "반전, 회전, 줌, 팬, 늘리기를 기본값으로 되돌려요."
 
+#~ msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
+#~ msgstr "초당 가져올 화면 수를 설정하세요. Spout 센더는 자체 전송률을 공유하지 않아요."
+
 #~ msgid "Set it to your mains frequency to stop lights flickering or banding."
 #~ msgstr "조명의 깜빡임이나 줄무늬 현상을 방지하려면 전원 주파수에 맞게 설정하세요."
 
@@ -13002,6 +13058,12 @@ msgstr "∞"
 
 #~ msgid "Sharper, more data"
 #~ msgstr "더 선명함, 더 많은 데이터"
+
+#~ msgid "Show a notification when a QR code is read"
+#~ msgstr "QR 코드를 읽었을 때 알림 표시"
+
+#~ msgid "Show a notification when streaming stops automatically"
+#~ msgstr "스트리밍이 자동으로 중지될 때 알림 표시"
 
 #~ msgid "Show a notification when the battery runs low"
 #~ msgstr "배터리가 부족할 때 알림 표시"
@@ -13220,6 +13282,9 @@ msgstr "∞"
 #~ msgid "Swaps a green or blue screen behind you for a colour or a picture, with no download."
 #~ msgstr "별도 다운로드 없이 등 뒤의 초록색이나 파란색 스크린을 색상 또는 사진으로 바꿔 줘요."
 
+#~ msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
+#~ msgstr "사람이 움직이면 저장한 레이아웃 사이를 바꿔요. 다른 스트림에 손이 보이면, 그 스트림을 가장 크게 보여 주는 레이아웃으로 바뀌어요. 손이 사라지면 고른 레이아웃이 다시 나타나요."
+
 #~ msgid "Switch every built-in plugin back on"
 #~ msgstr "모든 기본 제공 플러그인을 다시 켜기"
 
@@ -13243,6 +13308,9 @@ msgstr "∞"
 
 #~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
 #~ msgstr "렌즈 윤곽과 스켈레톤을 끄고 스무딩을 멈춰요."
+
+#~ msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
+#~ msgstr "끄면 조정 중 목록, 자동 조정 설정, 지연 알림이 사라져요. Telescope는 그래도 이전처럼 효과, 프레임 레이트, 비트레이트를 낮춰요."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "가상 카메라를 켜려면 비밀번호를 입력해야 해요."
@@ -13370,6 +13438,10 @@ msgstr "∞"
 #~ msgid_plural "Telescope works without them. The Plugins tab in Settings says what went wrong."
 #~ msgstr[0] "해당 플러그인 없이도 Telescope를 사용할 수 있어요. 무엇이 잘못되었는지는 설정의 플러그인 탭에서 확인할 수 있어요."
 
+#~ msgid "Telescope works without the plugin. The Plugins tab in Settings shows what went wrong."
+#~ msgid_plural "Telescope works without them. The Plugins tab in Settings shows what went wrong."
+#~ msgstr[0] "Telescope는 해당 플러그인 없이도 작동해요. 설정의 플러그인 탭에서 문제 내용을 확인할 수 있어요."
+
 #, python-brace-format
 #~ msgid "Telescope {version} didn't start after updating, so it's held back. Try again?"
 #~ msgstr "Telescope {version}이(가) 업데이트 후 시작되지 않아 이전 상태로 유지되었어요. 다시 시도할까요?"
@@ -13401,6 +13473,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
 #~ msgstr "{phone}의 Telescope 앱이 페어링한 뒤에 바뀌었어요. 다시 페어링하려면 기기 추가를 클릭하세요."
+
+#~ msgid "The address of this computer that the link uses."
+#~ msgstr "링크가 사용하는 이 컴퓨터의 주소예요."
 
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "브라우저에서 연결이 비공개로 설정되지 않았다는 경고가 뜰 수 있어요. 이 컴퓨터의 자체 인증서 때문이에요. iPhone에서는 '세부사항 보기'를 탭한 다음 '이 웹사이트 방문'을 탭하세요. Chrome에서는 '고급'을 탭한 다음 '계속 진행'을 탭하세요."
@@ -13452,8 +13527,14 @@ msgstr "∞"
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "기존 빌드가 더 이상 작동하지 않아요. 시스템의 FFmpeg에 맞춰 다시 빌드하세요."
 
+#~ msgid "The file type photos are saved as."
+#~ msgstr "사진이 저장되는 파일 형식이에요."
+
 #~ msgid "The first stream switches it on, which asks for your password."
 #~ msgstr "첫 스트리밍을 시작하면 가상 카메라가 켜지고, 이때 비밀번호를 물어봐요."
+
+#~ msgid "The folder path photos are saved in."
+#~ msgstr "사진이 저장되는 폴더 경로예요."
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "임시 폴더에 있는 전체 로그예요(시스템에서 자동으로 정리해요)."
@@ -13537,6 +13618,10 @@ msgstr "∞"
 #~ msgid "The phone got hot and lowered the frame rate to {fps} fps for now."
 #~ msgstr "휴대폰이 뜨거워져 일시적으로 프레임 레이트를 {fps} fps로 낮췄어요."
 
+#, python-brace-format
+#~ msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}. The phone switches to {tele} when that changes."
+#~ msgstr "장면이 너무 어둡거나 {tele}로 촬영하기에 너무 가까워 휴대폰이 여전히 {live}을(를) 사용하고 있어요. 상태가 바뀌면 휴대폰이 {tele}(으)로 전환돼요."
+
 #~ msgid "The phone maker's own Night, HDR and Bokeh modes pause the video while they shoot"
 #~ msgstr "휴대폰 제조사의 자체 야간, HDR, 보케 모드는 촬영 중에 동영상이 일시 정지돼요"
 
@@ -13550,6 +13635,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "The phone refused to start streaming ({error})."
 #~ msgstr "휴대폰에서 스트리밍 시작을 거부했어요({error})."
+
+#~ msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
+#~ msgstr "휴대폰은 가상 카메라를 채울 수 있는 가장 작은 화면을 보내요. 이 컴퓨터가 디코딩하기 더 쉬워요. 확대하거나 자동 프레이밍을 쓰면 고른 크기까지 커져요. 사진은 시작할 때의 크기를 유지해요."
 
 #, python-brace-format
 #~ msgid "The phone stayed on {live} by itself, most likely too dark or too close for {tele}. It switches once it can."
@@ -13585,17 +13673,30 @@ msgstr "∞"
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "카메라 설정 변경으로 인해 사진 촬영이 중단되었어요."
 
+#~ msgid "The picture already looks right and needs no changes."
+#~ msgstr "화면이 이미 적절해 보여 변경할 필요가 없어요."
+
 #~ msgid "The picture apps see on the virtual camera while nothing is streaming."
 #~ msgstr "스트리밍하지 않는 동안 앱이 가상 카메라에서 보게 되는 화면이에요."
 
 #~ msgid "The picture changed, so take the empty room again."
 #~ msgstr "화면이 변경되었으니 빈 방을 다시 촬영하세요."
 
+#, python-brace-format
+#~ msgid "The plugin's folder ({folder}) is deleted from the plugins folder. To use the plugin again, add it again."
+#~ msgstr "플러그인 폴더({folder})가 plugins 폴더에서 삭제되었어요. 플러그인을 다시 사용하려면 다시 추가하세요."
+
+#~ msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
+#~ msgstr "그래픽 카드가 너무 느려서 한동안 프로세서가 디코딩해요. 그 뒤에는 카드가 다시 맡아요."
+
 #~ msgid "The pyrnnoise package isn't installed."
 #~ msgstr "pyrnnoise 패키지가 설치되지 않았어요."
 
 #~ msgid "The resolution, frame rate and format of the stream."
 #~ msgstr "스트림의 해상도, 프레임 레이트 및 포맷이에요."
+
+#~ msgid "The sharpest share of the frames that gets stacked."
+#~ msgstr "쌓이는 프레임 중 가장 선명한 비율이에요."
 
 #~ msgid "The shutter speed: slower is brighter but blurs movement."
 #~ msgstr "셔터 속도예요. 느릴수록 더 밝아지지만 움직임이 흐려져요."
@@ -13621,14 +13722,23 @@ msgstr "∞"
 #~ msgid "The temperature that counts as too hot"
 #~ msgstr "너무 뜨거움으로 간주할 온도예요"
 
+#~ msgid "The temperature that counts as too hot."
+#~ msgstr "너무 뜨거움으로 간주할 온도예요."
+
 #~ msgid "The update contains unexpected files, so it wasn't installed."
 #~ msgstr "업데이트에 예기치 않은 파일이 포함되어 있어 설치되지 않았어요."
 
 #~ msgid "The update contains unexpected paths, so it wasn't installed."
 #~ msgstr "업데이트에 예기치 않은 경로가 포함되어 있어 설치되지 않았어요."
 
+#~ msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
+#~ msgstr "이 .zip 파일의 버전이 설치된 버전을 대체하며 기존 설정은 유지돼요. 다른 추가된 플러그인과 마찬가지로 처음에는 꺼져 있어요."
+
 #~ msgid "The version in this .zip takes its place with the same settings. Like any plugin you add it starts out switched off."
 #~ msgstr "이 .zip 파일의 버전이 동일한 설정으로 대체돼요. 새로 추가하는 다른 플러그인과 마찬가지로 처음에는 꺼진 상태로 시작돼요."
+
+#~ msgid "The version of Telescope you're running"
+#~ msgstr "현재 실행 중인 Telescope 버전"
 
 #~ msgid "The virtual camera, its size, extra cameras, video and microphone limits, and the Updates & About tab."
 #~ msgstr "가상 카메라와 크기, 추가 카메라, 동영상 및 마이크 제한, 업데이트 및 정보 탭이에요."
@@ -13659,6 +13769,9 @@ msgstr "∞"
 
 #~ msgid "This is a source checkout, so it doesn't update itself."
 #~ msgstr "소스 코드 체크아웃 버전이므로 자동 업데이트되지 않아요."
+
+#~ msgid "This is the vision pack, not a plugin. It's being checked and installed in the background and the download banner shows how it goes."
+#~ msgstr "이 파일은 플러그인이 아니라 Vision 팩이에요. 백그라운드에서 확인 및 설치 중이며 다운로드 배너에 진행 상황이 표시돼요."
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr ".cube LUT 파일이 아니에요: 크기 정보가 없어요."
@@ -13692,6 +13805,9 @@ msgstr "∞"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "이 휴대폰의 저장된 카메라, 출력, 화면 변형, 프레이밍 및 배경 설정"
+
+#~ msgid "This plugin has technical limitations that will likely never get resolved. Do not expect it to work perfectly."
+#~ msgstr "이 플러그인에는 해결되기 어려운 기술적 한계가 있어요. 완벽하게 작동하지 않을 수 있어요."
 
 #, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
@@ -13819,6 +13935,13 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "{version} 버전이 출시되었어요. <a href=\"{url}\">릴리스 페이지에서 다운로드</a>하여 여기에 설치하면 기존 버전을 대체할 수 있어요."
 
+#, python-brace-format
+#~ msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here to replace the current version."
+#~ msgstr "{version} 버전이 출시되었어요. <a href=\"{url}\">플러그인 릴리스 페이지에서 다운로드</a>한 후 여기에 설치하여 현재 버전을 교체하세요."
+
+#~ msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
+#~ msgstr "Vulkan 우선은 기본 설정이고 Telescope가 이전에 그리던 방식이에요. DirectX 12 우선은 그래픽 카드가 메모리를 거치는 복사 없이 화면을 효과에 넘겨줘요. 카드에 따라 효과를 쓸 때 프로세서 사용량은 줄고 메모리 사용량은 늘 수 있어요. 변경 사항은 다시 시작한 뒤에 적용돼요."
+
 #~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 #~ msgstr "브라우저를 기다리는 중이에요. 브라우저 카메라 카드의 코드를 스캔하고 '시작'을 탭하세요."
 
@@ -13837,6 +13960,9 @@ msgstr "∞"
 
 #~ msgid "Warnings"
 #~ msgstr "경고"
+
+#~ msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
+#~ msgstr "이 컴퓨터에 연결된 웹캠, 카메라, 휴대폰이에요. 하나를 꽂으면 여기에 추가돼요."
 
 #~ msgid "What happens while someone else is in the picture"
 #~ msgstr "화면에 다른 사람이 있을 때의 동작"
@@ -13883,6 +14009,9 @@ msgstr "∞"
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "코드가 가리킬 이 컴퓨터의 주소"
 
+#~ msgid "Which of this computer's addresses the code points to."
+#~ msgstr "코드가 가리키는 이 컴퓨터의 주소예요."
+
 #~ msgid "Which of this computer's addresses the link points to"
 #~ msgstr "링크가 가리킬 이 컴퓨터의 주소"
 
@@ -13906,6 +14035,12 @@ msgstr "∞"
 
 #~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
 #~ msgstr "Spout 캡처가 없으면 장치 선택기에 센더가 표시되지 않고 Spout 캡처 카드도 사라져요."
+
+#~ msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+#~ msgstr "Spout 캡처가 없으면 센더가 소스 선택 목록에 없고, Spout 캡처 카드도 사라져요."
+
+#~ msgid "Without Spout send the Spout send card is gone and no picture is shared."
+#~ msgstr "Spout 보내기가 없으면 Spout 보내기 카드가 사라지고 화면은 공유되지 않아요."
 
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "끄면 AI 앱이 Telescope에 연결할 수 없어요."
@@ -13951,6 +14086,9 @@ msgstr "∞"
 
 #~ msgid "Without it there's no Expose for my face card and the phone meters the point you tap or the whole picture."
 #~ msgstr "이 플러그인이 없으면 '얼굴 기준 노출' 카드가 표시되지 않으며 휴대폰이 탭한 위치나 화면 전체를 기준으로 측광해요."
+
+#~ msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
+#~ msgstr "이 기능이 없으면 필터 카드가 표시되지 않으며, 화면을 선명하게 하거나 정돈 및 마무리할 수 없어요."
 
 #~ msgid "Without it there's no Fun pack card and the picture has no effects."
 #~ msgstr "이 플러그인이 없으면 펀 팩 카드가 표시되지 않으며 화면에 특수 효과가 적용되지 않아요."
@@ -14006,14 +14144,104 @@ msgstr "∞"
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "플러그인을 끄면 Telescope에 추가된 기능이 사라져요. 설정은 다시 켤 때를 위해 그대로 저장돼요."
 
+#~ msgid "Without the 3D plugin there's no 3D card and two streams only go to their own cameras."
+#~ msgstr "3D 플러그인이 없으면 3D 카드가 표시되지 않으며, 두 스트림은 각각 본래의 카메라로만 전송돼요."
+
+#~ msgid "Without the Auto framing plugin there's no Auto framing card and the zoom only changes when you change it."
+#~ msgstr "자동 프레이밍 플러그인이 없으면 자동 프레이밍 카드가 표시되지 않으며, 직접 변경할 때만 줌이 변경돼요."
+
+#~ msgid "Without the Automatic streaming plugin, Automatic streaming stops and it and the sign-in option disappear from Settings. Telescope still opens at sign-in if it did before."
+#~ msgstr "자동 스트리밍 플러그인이 없으면 자동 스트리밍이 중지되고 설정에서 자동 스트리밍 및 로그인 옵션이 사라져요. 이전에 로그인 시 열리도록 설정되어 있었다면 Telescope는 계속 로그인 시 열려요."
+
+#~ msgid "Without the Background plugin there's no Background card and the background is shown the way the camera sees it."
+#~ msgstr "배경 플러그인이 없으면 배경 카드가 표시되지 않으며, 카메라에 보이는 그대로 배경이 표시돼요."
+
+#~ msgid "Without the Chroma key plugin there's no Chroma key card and a green screen isn't replaced."
+#~ msgstr "크로마키 플러그인이 없으면 크로마키 카드가 표시되지 않으며, 그린스크린이 교체되지 않아요."
+
+#~ msgid "Without the Cinema tools plugin there's no Cinema tools card and the preview shows only the picture."
+#~ msgstr "시네마 툴 플러그인이 없으면 시네마 툴 카드가 표시되지 않으며, 미리보기에 화면만 표시돼요."
+
+#~ msgid "Without the Colour grading plugin there's no Colour grading card and the picture has the camera's colours."
+#~ msgstr "컬러 그레이딩 플러그인이 없으면 컬러 그레이딩 카드가 표시되지 않으며, 화면에 카메라 본래의 색상이 표시돼요."
+
+#~ msgid "Without the Desk and document mode plugin there's no Desk mode card and the picture is shown the way the camera sees it."
+#~ msgstr "데스크 및 문서 모드 플러그인이 없으면 데스크 모드 카드가 표시되지 않으며, 카메라에 보이는 그대로 화면이 표시돼요."
+
+#~ msgid "Without the Expose for my face plugin there's no Expose for my face card and the phone meters the point you tap or the whole picture."
+#~ msgstr "얼굴 노출 맞춤 플러그인이 없으면 얼굴 노출 맞춤 카드가 표시되지 않으며, 휴대폰은 탭한 지점이나 전체 화면을 측광해요."
+
+#~ msgid "Without the Fun pack plugin there's no Fun pack card and the picture has no effects."
+#~ msgstr "펀 팩 플러그인이 없으면 펀 팩 카드가 표시되지 않으며, 화면에 아무 효과도 적용되지 않아요."
+
+#~ msgid "Without the Keyboard shortcuts plugin no shortcut does anything and Keyboard shortcuts isn't in Settings (your shortcuts are saved for when the plugin is on again)."
+#~ msgstr "키보드 단축키 플러그인이 없으면 어떤 단축키도 동작하지 않으며 설정에 키보드 단축키가 표시되지 않아요(단축키는 플러그인을 다시 켤 때를 위해 저장돼요)."
+
+#~ msgid "Without the MCP server plugin AI apps can't connect to Telescope."
+#~ msgstr "MCP 서버 플러그인이 없으면 AI 앱이 Telescope에 연결할 수 없어요."
+
+#~ msgid "Without the Microphone plugin there's no Microphone card or Mute in the tray menu and Telescope doesn't make a virtual microphone."
+#~ msgstr "마이크 플러그인이 없으면 마이크 카드나 트레이 메뉴의 음소거 기능이 표시되지 않으며, Telescope에서 가상 마이크를 생성하지 않아요."
+
+#~ msgid "Without the Monitoring plugin there's no Phone card and nothing warns you about a low battery or a hot phone."
+#~ msgstr "모니터링 플러그인이 없으면 휴대폰 카드가 표시되지 않으며 배터리 부족이나 휴대폰 발열에 대한 경고를 받을 수 없어요."
+
+#~ msgid "Without the Name tag plugin there's no Name tag card and nothing is drawn on the picture."
+#~ msgstr "네임태그 플러그인이 없으면 네임태그 카드가 표시되지 않으며, 화면에 아무것도 표시되지 않아요."
+
+#~ msgid "Without the On Air sign plugin there's no On Air tab in Settings and no sign or webhook."
+#~ msgstr "온에어 표시 플러그인이 없으면 설정에 온에어 탭이 표시되지 않으며, 표시나 웹후크도 사용할 수 없어요."
+
+#~ msgid "Without the Photos plugin there's no Photos card and no Take photo shortcut."
+#~ msgstr "사진 플러그인이 없으면 사진 카드가 표시되지 않으며, 사진 촬영 단축키도 사용할 수 없어요."
+
+#~ msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
+#~ msgstr "포토트랩 플러그인이 없으면 포토트랩 카드가 없고 움직임을 감시하지 않아요."
+
 #~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
 #~ msgstr "프리셋 플러그인이 없으면 헤더에 프리셋 버튼이 표시되지 않아요(저장된 프리셋은 삭제되지 않아요)."
+
+#~ msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
+#~ msgstr "미리보기 플러그인이 없으면 창에 화면이 표시되지 않지만, 가상 카메라를 사용하는 앱에는 화면이 정상적으로 전달돼요."
+
+#~ msgid "Without the Privacy blur plugin there's no Privacy blur card and nothing gets hidden when someone walks in."
+#~ msgstr "프라이버시 흐림 효과 플러그인이 없으면 프라이버시 흐림 효과 카드가 표시되지 않으며, 다른 사람이 들어와도 아무것도 가려지지 않아요."
+
+#~ msgid "Without the QR code reader plugin there's no QR code card and codes in the picture are left alone."
+#~ msgstr "QR 코드 리더 플러그인이 없으면 QR 코드 카드가 표시되지 않으며, 화면의 코드를 인식하지 않아요."
+
+#~ msgid "Without the Setup guide plugin the setup checklist never shows, not even when nothing is set up yet."
+#~ msgstr "설정 가이드 플러그인이 없으면 아직 아무것도 설정되지 않았더라도 설정 체크리스트가 표시되지 않아요."
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "한 화면에 여러 카메라 플러그인이 없으면 한 화면 카드가 표시되지 않으며, 각 스트림은 해당 카메라로만 전송돼요."
 
+#~ msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
+#~ msgstr "스타게이저 플러그인이 없으면 스타게이저 카드가 없고 프레임도 쌓이지 않아요."
+
+#~ msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
+#~ msgstr "Stats 플러그인이 없으면 Stats 카드가 표시되지 않아요. 스트림에는 영향이 없어요."
+
+#~ msgid "Without the Stream output plugin there's no Stream output card and streams use whatever size and format the phone picks."
+#~ msgstr "스트림 출력 플러그인이 없으면 스트림 출력 카드가 표시되지 않으며, 스트림은 휴대폰에서 선택한 크기와 형식을 사용해요."
+
+#~ msgid "Without the Teleprompter plugin there's no Teleprompter card and the phone never shows a script."
+#~ msgstr "텔레프롬프터 플러그인이 없으면 텔레프롬프터 카드가 표시되지 않으며, 휴대폰에 대본이 전혀 표시되지 않아요."
+
+#~ msgid "Without the Transforms plugin there's no Transforms card and the picture goes out exactly as the phone sends it."
+#~ msgstr "화면 변형 플러그인이 없으면 화면 변형 카드가 표시되지 않으며, 휴대폰이 전송한 그대로 화면이 출력돼요."
+
+#~ msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
+#~ msgstr "대기 화면 플러그인이 없으면 설정에 대기 화면이 표시되지 않으며, 스트림 사이에 앱에 검은 화면이 보이거나 아무것도 보이지 않을 수 있어요."
+
 #~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
 #~ msgstr "웹캠 플러그인이 없으면 장치 선택기에 웹캠이 표시되지 않고 웹캠 카드도 사라져요."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+#~ msgstr "웹캠 플러그인이 없으면 웹캠이 소스 선택 목록에 없고, 웹캠 카드도 사라져요."
+
+#~ msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
+#~ msgstr "플러그인이 없으면 Telescope에 추가된 기능이 사라져요. 플러그인 설정은 나중에 다시 켤 때를 위해 저장돼요."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "iPhone이나 브라우저가 있는 모든 기기에서 작동하며 따로 설치할 필요가 없어요."
@@ -14034,6 +14262,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version}, and settings that didn't exist then are ignored."
 #~ msgstr "그 이후에 추가된 새로운 기능은 사용할 수 없어요. Lua로 작성된 플러그인은 {version}에서 실행되지 않으며, 당시 없던 설정은 무시돼요."
+
+#~ msgid "You turned this off in Plugins. To get it back, open Plugins in Settings and switch it on."
+#~ msgid_plural "You turned these off in Plugins. To get them back, open Plugins in Settings and switch them on."
+#~ msgstr[0] "플러그인에서 꺼 둔 상태예요. 다시 사용하려면 설정에서 플러그인을 열어 켜세요."
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "데스크톱 환경에서 전역 단축키 확인을 요청하며, 자체 설정에서 단축키를 변경할 수 있어요. 설정된 키는 각 항목 옆에 표시돼요."

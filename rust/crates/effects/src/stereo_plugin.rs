@@ -71,7 +71,7 @@ const MATCH_TIP: &str = n_("Even out two different phones with the same shutter,
 const BRIGHTNESS_TIP: &str = n_("Make both phones brighter or darker together after Match, keeping them matched.");
 const HEADSET_TIP: &str = n_("Watch the 3D picture in a headset's browser on the same Wi-Fi.");
 const HEADSET_QR_TIP: &str = n_("Scan the code with a phone, or type the link into the headset's browser.");
-const HEADSET_ADDRESS_TIP: &str = n_("The address of this computer that the link uses.");
+const HEADSET_ADDRESS_TIP: &str = n_("Pick the one on the same network as the headset.");
 const HEADSET_LINK_TIP: &str = n_("Open the link in the headset's browser on the same Wi-Fi and accept the certificate warning once, then press Enter VR.");
 const HEADSET_COPY_TIP: &str = n_("Copy the link to open it in a browser that can't scan the code.");
 const HEADSET_NEW_LINK_TIP: &str = n_("Make a new link. The old link stops working and headsets on it are disconnected.");
@@ -1422,7 +1422,6 @@ impl Plugin for StereoPlugin {
             name: NAME.into(),
             title: n_("3D").into(),
             about: n_("Turn two phones into one 3D picture, side by side for a headset or red and cyan for glasses.").into(),
-            when_off: n_("Without the 3D plugin there's no 3D card and two streams only go to their own cameras.").into(),
             category: "streaming".into(),
             icon: "cube".into(),
             frame_stage: FrameStage::Combine,

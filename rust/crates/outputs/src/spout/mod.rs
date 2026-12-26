@@ -649,7 +649,7 @@ impl SpoutPlugin {
             "visible": !key.is_empty(), "pipewire": cfg!(target_os = "linux"),
             "status-text": text, "status-kind": kind,
             "fps-items": fps.iter().map(|f| format!("{f} fps")).collect::<Vec<_>>(), "fps-current": fps_i, "fps-enabled": !key.is_empty(),
-            "fps-tip": tr(here(n_("Set how many pictures a second to take."), n_("Set how many pictures a second to take. Spout senders don't share their own rate."))),
+            "fps-tip": tr(here(n_("Higher is smoother but takes more of the computer."), n_("Higher is smoother but takes more of the computer. Spout senders don't share their own rate."))),
         })
     }
 
@@ -666,8 +666,6 @@ impl Plugin for SpoutPlugin {
             title: here(n_("PipeWire input"), n_("Spout capture")).into(),
             about: here(n_("Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."),
                         n_("Stream from games, OBS and other programs on this computer that share their picture through Spout.")).into(),
-            when_off: here(n_("Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."),
-                           n_("Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too.")).into(),
             keywords: SEARCH.into(),
             optional: true,
             category: "sources".into(),

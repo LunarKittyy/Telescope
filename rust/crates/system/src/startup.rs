@@ -466,7 +466,7 @@ impl StartupPlugin {
         json!({
             "open-checked": self.autostart.enabled(),
             "open-enabled": !dev,
-            "open-tip": if dev { tr("Not available in a dev profile.") } else { String::new() },
+            "open-tip": if dev { tr("Not available in a dev profile.") } else { tr("It starts in the tray without opening the window.") },
             "reset-shown": !dev && self.autostart.enabled(),
         })
     }
@@ -539,7 +539,7 @@ impl Plugin for StartupPlugin {
             name: NAME.into(),
             title: n_("Start and stop automatically").into(),
             about: n_("Open Telescope when you sign in and set up Automatic streaming.").into(),
-            when_off: n_("Without the Automatic streaming plugin, Automatic streaming stops and it and the sign-in option disappear from Settings. Telescope still opens at sign-in if it did before.").into(),
+            when_off: n_("Telescope still opens at sign-in if it did before.").into(),
             category: "streaming".into(),
             icon: "power".into(),
             ..Default::default()

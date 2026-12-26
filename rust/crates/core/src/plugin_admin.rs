@@ -21,6 +21,8 @@ pub struct AddedPlugin {
     pub version: String,
     pub author: String,
     pub description: String,
+    /// What people would miss with it switched off, "" when it doesn't say.
+    pub when_off: String,
     /// Its source's https address, "" when it gives none.
     pub repo: String,
     /// The group it asks for, an id from PLUGIN_CATEGORIES ("" for Extras).

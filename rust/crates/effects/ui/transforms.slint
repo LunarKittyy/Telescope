@@ -155,6 +155,7 @@ export component TransformsCard inherits Card {
         RailRow {
             icon: Icons.rotate;
             label: @tr("Rotation");
+            tip-detail: @tr("Turn the picture by hand. Auto-rotate is added on top.");
             hue: root.hue;
             enabled: active;
             changed: rotation != 0;

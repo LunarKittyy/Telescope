@@ -178,7 +178,7 @@
     <string name="status_mic_only">Streaming the mic, camera off</string>
     <string name="status_too_hot">The phone is too hot. The stream is paused until it has cooled down.</string>
     <string name="status_camera_taken">Another app is using the camera. Streaming goes on when it\'s free.</string>
-    <string name="status_camera_access_off">Camera access is switched off on this phone. Switch it on and the picture returns.</string>
+    <string name="status_camera_access_off">Switch on Camera access in this phone\'s quick settings.</string>
     <string name="status_camera_failed">The phone\'s camera stopped working. Telescope keeps trying to open it again.</string>
     <string name="streaming_started_remotely">Streaming started from your computer</string>
 
@@ -233,7 +233,7 @@
     <string name="probe_error_no_permission">Camera permission required.</string>
     <!-- %1$s is the lens label, %2$s is the current step, %3$s is elapsed time such as 1m 20s -->
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">Saved to app cache. Tap Copy report to copy it to the clipboard.</string>
+    <string name="probe_cache_saved">Saved to app cache.</string>
     <string name="probe_cache_failed">Could not save the cache file. Copy the report from here before closing.</string>
     <string name="probe_leave_title">Stop the camera probe?</string>
     <string name="probe_leave_message">Results collected so far will be saved to the report.</string>
@@ -274,9 +274,7 @@
 
     <!-- Notifications -->
     <string name="notif_channel_streaming">Streaming</string>
-    <string name="notif_channel_streaming_desc">Shown while the camera is streaming to your computer</string>
     <string name="notif_channel_waiting">Waiting for the computer</string>
-    <string name="notif_channel_waiting_desc">Shown while Telescope is waiting for a paired computer to start the camera</string>
     <string name="notif_channel_usb">USB link to the computer</string>
     <string name="notif_streaming_title">Streaming</string>
     <string name="notif_camera_streaming">Camera is streaming</string>

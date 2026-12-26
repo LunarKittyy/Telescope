@@ -219,8 +219,7 @@ impl Plugin for CinemaPlugin {
         PluginInfo {
             name: NAME.into(),
             title: TITLE.into(),
-            about: n_("Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview.").into(),
-            when_off: n_("Without the Cinema tools plugin there's no Cinema tools card and the preview shows only the picture.").into(),
+            about: n_("Show focus peaking, zebras, false colour, scopes, guides and a level on the preview.").into(),
             category: "preview".into(),
             icon: "focus".into(),
             optional: true,

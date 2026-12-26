@@ -39,7 +39,7 @@ pub const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
 const STALE_NS: u64 = (STALE_S * 1e9) as u64;
 /// How long the picture's cameras may take to start before the one it was put on over goes away without them.
 const KEEP_NS: u64 = 10_000_000_000;
-const DIRECTOR_TIP: &str = n_("Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave.");
+const DIRECTOR_TIP: &str = n_("Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest.");
 
 /// A layout deleted in the editor and the place it had in the list, or changes that weren't saved (no place).
 struct Lost {
@@ -1281,7 +1281,6 @@ impl Plugin for CompositePlugin {
             name: NAME.into(),
             title: n_("Several cameras in one picture").into(),
             about: n_("Put the streams you run side by side or inside each other on one virtual camera.").into(),
-            when_off: n_("Without the Several cameras in one picture plugin each camera only goes to a virtual camera of its own.").into(),
             category: "streaming".into(),
             icon: "layout".into(),
             frame_stage: FrameStage::Combine,

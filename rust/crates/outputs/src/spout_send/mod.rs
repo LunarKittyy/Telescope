@@ -458,7 +458,7 @@ impl SpoutSendPlugin {
         if host.shared("chroma_key.keying").and_then(|v| v.as_bool()) != Some(true) {
             if !host.has_plugin(CUTTER) {
                 return Note {
-                    text: tr("The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."),
+                    text: tr("The Background plugin cuts you out of the picture. Telescope restarts to switch it on."),
                     short: tr("Background is off"), action: tr("Switch on"), does: Fix::SwitchOn,
                 };
             }
@@ -509,8 +509,6 @@ impl Plugin for SpoutSendPlugin {
             name: NAME.into(),
             title: here(n_("PipeWire output"), n_("Spout send")).into(),
             about: n_("Share a stream's picture with other programs on this computer, such as OBS.").into(),
-            when_off: here(n_("Without PipeWire output the PipeWire output card is gone and no picture is shared."),
-                           n_("Without Spout send the Spout send card is gone and no picture is shared.")).into(),
             keywords: SEARCH.into(),
             optional: true,
             category: "streaming".into(),

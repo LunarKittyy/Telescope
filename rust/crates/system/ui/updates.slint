@@ -118,7 +118,7 @@ export component UpdatesSettings inherits Card {
         RailRow {
             icon: Icons.check;
             label: @tr("This version");
-            tip: @tr("The version of Telescope you're running");
+            tip: @tr("Your phone needs the same version");
             named: true;
             read-name: true;
             hue: root.hue;
@@ -188,7 +188,7 @@ export component UpdatesSettings inherits Card {
     SwitchRow {
         icon: Icons.calendar;
         label: @tr("Check daily");
-        tip: @tr("Look for a new version once a day");
+        tip: @tr("Nothing is installed until you click Update");
         keywords: @tr("search" => "automatic updates auto check every day background");
         hue: root.hue;
         checked: auto;

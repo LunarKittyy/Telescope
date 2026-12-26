@@ -466,7 +466,7 @@ impl Plugin for MonitoringPlugin {
             name: NAME.into(),
             title: n_("Monitoring").into(),
             about: n_("Watch the phone's battery and temperature and get a warning when they get too low or too high.").into(),
-            when_off: n_("Without the Monitoring plugin there's no Phone card and nothing warns you about a low battery or a hot phone.").into(),
+            when_off: n_("Nothing warns you about a low battery or a hot phone.").into(),
             category: "extras".into(),
             cards_like: "streaming".into(),
             icon: "phone".into(),

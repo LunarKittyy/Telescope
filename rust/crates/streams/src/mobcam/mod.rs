@@ -170,7 +170,6 @@ impl Plugin for MobcamPlugin {
             name: PLUGIN_NAME.into(),
             title: n_("Moblin").into(),
             about: n_("Stream from the Moblin app on your iPhone over a USB cable.").into(),
-            when_off: n_("Moblin is removed from Add a source and its phones from the source picker.").into(),
             category: "sources".into(),
             icon: "video".into(),
             lab: true,

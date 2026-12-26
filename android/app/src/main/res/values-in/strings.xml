@@ -155,7 +155,6 @@
     <string name="probe_error_too_hot">Ponsel terlalu panas. Biarkan dingin dulu lalu coba lagi.</string>
     <string name="probe_error_no_permission">Diperlukan izin kamera.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
-    <string name="probe_cache_saved">Disimpan di cache aplikasi. Ketuk Salin laporan untuk menyalinnya ke papan klip.</string>
     <string name="probe_cache_failed">Berkas cache tidak dapat disimpan. Salin laporan dari sini sebelum menutup.</string>
     <string name="probe_leave_title">Hentikan pemeriksaan kamera?</string>
     <string name="probe_leave_message">Hasil yang sudah terkumpul akan disimpan ke laporan.</string>
@@ -183,9 +182,7 @@
     <string name="preview_may_stretch">Pratinjau mungkin terlihat meregang - tidak dapat membaca info kamera.</string>
     <string name="notes_close">Tutup teleprompter</string>
     <string name="notif_channel_streaming">Streaming</string>
-    <string name="notif_channel_streaming_desc">Ditampilkan saat kamera sedang streaming ke komputer Anda</string>
     <string name="notif_channel_waiting">Menunggu komputer</string>
-    <string name="notif_channel_waiting_desc">Ditampilkan saat Telescope sedang menunggu komputer yang tersambung untuk memulai kamera</string>
     <string name="notif_channel_usb">Koneksi USB ke komputer</string>
     <string name="notif_streaming_title">Streaming</string>
     <string name="notif_camera_streaming">Kamera sedang streaming</string>

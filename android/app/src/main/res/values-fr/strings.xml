@@ -157,7 +157,6 @@
     <string name="probe_error_too_hot">Le téléphone est trop chaud. Laissez-le refroidir, puis réessayez.</string>
     <string name="probe_error_no_permission">Autorisation d\'accès à la caméra requise.</string>
     <string name="probe_step_detail">%1$s : %2$s (%3$s)</string>
-    <string name="probe_cache_saved">Enregistré dans le cache de l\'application. Appuyez sur « Copier le rapport » pour le copier dans le presse-papiers.</string>
     <string name="probe_cache_failed">Impossible d\'enregistrer le fichier de cache. Copiez le rapport d\'ici avant de fermer l\'application.</string>
     <string name="probe_leave_title">Arrêter le test de la caméra ?</string>
     <string name="probe_leave_message">Les résultats déjà collectés seront enregistrés dans le rapport.</string>
@@ -185,9 +184,7 @@
     <string name="preview_may_stretch">L\'aperçu peut sembler déformé - impossible de lire les informations de la caméra.</string>
     <string name="notes_close">Fermer le prompteur</string>
     <string name="notif_channel_streaming">Diffusion</string>
-    <string name="notif_channel_streaming_desc">S\'affiche pendant que la caméra diffuse vers votre ordinateur</string>
     <string name="notif_channel_waiting">En attente de l\'ordinateur</string>
-    <string name="notif_channel_waiting_desc">Affiché pendant que Telescope attend qu\'un ordinateur associé démarre la caméra</string>
     <string name="notif_channel_usb">Liaison USB avec l\'ordinateur</string>
     <string name="notif_streaming_title">Diffusion</string>
     <string name="notif_camera_streaming">La caméra diffuse</string>

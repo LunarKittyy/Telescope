@@ -76,8 +76,8 @@ msgstr "<a href=\"{get}\">Försök igen</a> eller <a href=\"{pick}\">välj en ad
 msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">Donera eller läs mer</a>"
 
-msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
-msgstr "En regel i Windows-brandväggen blockerar Telescope på det här nätverket. Windows lägger till regeln när dess egen fråga avbryts. Tillåt ersätter den och låter enheter på nätverket nå Telescope, men inget annat."
+msgid "A Windows Firewall rule blocks Telescope on this network. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+msgstr ""
 
 msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
 msgstr "En blå skärm visas när datorn startar. Välj Enroll MOK, tryck sedan på Continue och skriv in lösenordet du valde."
@@ -147,6 +147,9 @@ msgstr "En logg över vad appen gjorde för att hjälpa till att spåra ett prob
 msgid "A smaller number lets in more light and blurs the background more."
 msgstr ""
 
+msgid "A smaller share is sharper but noisier."
+msgstr ""
+
 msgid "A stick figure takes your place."
 msgstr "En streckgubbe tar din plats."
 
@@ -207,9 +210,6 @@ msgstr "Öka kontrasten i mellanstora detaljer så att en platt bild ser mindre 
 
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "Lägg till korn som rör sig i varje bildruta och är starkast i mellantonerna, precis som på film."
-
-msgid "Add it to your sources."
-msgstr "Lägg till den i dina källor."
 
 msgid "Add keyboard shortcut…"
 msgstr "Lägg till kortkommando…"
@@ -325,8 +325,8 @@ msgstr "Tillåt USB-felsökning på telefonen"
 msgid "Allow USB debugging on the phone."
 msgstr "Tillåt USB-felsökning på telefonen."
 
-msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
-msgstr "Tillåt tunga effekter som Bakgrund och Automatisk inramning att köras mer sällan när bildrutor släpar. Full kvalitet återgår när det finns utrymme."
+msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late."
+msgstr ""
 
 msgid "Allow the camera on the phone"
 msgstr ""
@@ -368,8 +368,8 @@ msgstr ""
 msgid "Always fix lens distortion."
 msgstr "Korrigera alltid objektivförvrängning."
 
-msgid "Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output."
-msgstr "Markera alltid vad telefonens längre objektiv ser. Det här visas bara i förhandsvisningen, inte i kamerans utdata."
+msgid "Always outline what the phone's longer lenses see, on the preview only."
+msgstr ""
 
 msgid "An AI app"
 msgstr "En AI-app"
@@ -418,9 +418,6 @@ msgstr "Android-telefon"
 
 msgid "Android through scrcpy"
 msgstr "Android via scrcpy"
-
-msgid "Android through scrcpy is removed from Add a source and its phones from the source picker."
-msgstr "Android via scrcpy tas bort från Lägg till en källa och dess telefoner från källistan."
 
 msgid "Android's tool for talking to a phone over USB"
 msgstr "Androids verktyg för att prata med en telefon via USB"
@@ -510,6 +507,9 @@ msgstr "När du verkställer stoppas strömmen och den virtuella kameran laddas 
 msgid "Apps list it as “{name}”"
 msgstr "Appar visar den som “{name}”"
 
+msgid "Apps using the virtual camera still get the picture."
+msgstr ""
+
 msgid "Aqua"
 msgstr ""
 
@@ -544,8 +544,8 @@ msgstr "Frågar {phone}…"
 msgid "Aspect ratio"
 msgstr "Bildförhållande"
 
-msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
-msgstr "Minst så här lång tid från början av ett foto till början av nästa. Ett foto som tar längre tid följs direkt av nästa, aldrig av extra foton för att komma ikapp."
+msgid "At least this long from the start of one photo to the start of the next."
+msgstr ""
 
 msgid "Audio"
 msgstr "Ljud"
@@ -602,8 +602,8 @@ msgstr ""
 msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
 msgstr ""
 
-msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
-msgstr "Automatiskt följer det som systemet väljer. Välj ett kort här om systemet väljer fel. Ändringen börjar gälla efter en omstart."
+msgid "Automatic follows what your system picks. A change applies after a restart."
+msgstr ""
 
 msgid "Automatic streaming"
 msgstr "Automatisk strömning"
@@ -675,6 +675,9 @@ msgstr "Under utveckling"
 
 msgid "Best quality"
 msgstr "Bästa kvalitet"
+
+msgid "Between streams apps might see a black picture or nothing at all."
+msgstr ""
 
 msgid "Big and small"
 msgstr "Stor och liten"
@@ -809,12 +812,6 @@ msgstr "Kurvor för ljusstyrka, nyans och mättnad."
 
 msgid "Bring forward"
 msgstr "Flytta framåt"
-
-msgid "Bring the changes back. That works until this window is closed."
-msgstr ""
-
-msgid "Bring the deleted layout back. That works until this window is closed."
-msgstr ""
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Brisk"
@@ -1235,6 +1232,9 @@ msgstr "Rensa manus"
 msgid "Clear skies soon"
 msgstr ""
 
+msgid "Clear the key to press another"
+msgstr ""
+
 msgid "Clear zones"
 msgstr "Rensa zoner"
 
@@ -1250,11 +1250,14 @@ msgstr ""
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Klicka på en färg i förhandsvisningen. Esc avbryter."
 
+msgid "Click a corner or the bottom centre in the small frame."
+msgstr ""
+
 msgid "Click a point on the picture. Esc cancels."
 msgstr "Klicka på en punkt på bilden. Esc avbryter."
 
-msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
-msgstr "Klicka på en person i förhandsvisningen så följer Automatisk inramning bara den personen, inte någon annan i bild."
+msgid "Click one person on the preview to follow only them."
+msgstr ""
 
 msgid "Click something white or grey in the picture and the white balance is set from it."
 msgstr ""
@@ -1275,6 +1278,9 @@ msgid "Click to clear"
 msgstr "Klicka för att rensa"
 
 msgid "Click to go to its card"
+msgstr ""
+
+msgid "Click to pick another folder."
 msgstr ""
 
 msgid "Clipped"
@@ -1755,9 +1761,6 @@ msgstr ""
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Klipp ut hår och kanter renare, för cirka 40 % av en processorkärna."
 
-msgid "Cut the wait for the next tooltip to a short rest."
-msgstr "Gör väntan på nästa tips till en kort paus."
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr "Klipp ut dig själv och dela bilden med en genomskinlig bakgrund, för program som kan lägga den över något."
 
@@ -1797,8 +1800,8 @@ msgstr "Datamosh-utsmetning"
 msgid "Daylight"
 msgstr "Dagsljus"
 
-msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
-msgstr "Avkoda formatet Lätt på grafikkortet från och med nästa strömning. Processorn används tills du startar om Telescope om grafikkortet slutar fungera."
+msgid "Decode the Light format on the graphics card from the next stream on."
+msgstr ""
 
 msgid "Decoded"
 msgstr "Avkodade"
@@ -2026,8 +2029,14 @@ msgstr "Dra för att flytta. Dubbelklicka för att centrera."
 msgid "Drag towards a colour to add it."
 msgstr "Dra mot en färg för att lägga till den."
 
-msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera output."
-msgstr "Rita skelettet som MediaPipe hittar bara i förhandsvisningen, inte i kamerans utdata."
+msgid "Draw a line around this stream. At 0 there's none."
+msgstr ""
+
+msgid "Draw the picture here again. Other apps get it either way."
+msgstr ""
+
+msgid "Draw the skeleton MediaPipe finds on the preview only."
+msgstr ""
 
 msgid "Draw zone"
 msgstr "Rita zon"
@@ -2040,6 +2049,9 @@ msgstr "Släpp ett kort här"
 
 msgid "Drop the colour curve Match made and leave the phones' exposure as it is."
 msgstr "Ta bort färgkurvan som Matcha skapade och lämna telefonernas exponering som den är."
+
+msgid "Drop the person you picked and frame everyone in view."
+msgstr ""
 
 msgid "Dropped"
 msgstr "Tappade"
@@ -2078,7 +2090,13 @@ msgstr "EV mellan foton"
 msgid "Each band of the picture runs a little behind the one before."
 msgstr "Varje remsa av bilden ligger lite efter den förra."
 
+msgid "Each camera can show a different name."
+msgstr ""
+
 msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
+msgstr ""
+
+msgid "Each layout has its own."
 msgstr ""
 
 msgid "Each plugin's events and card updates"
@@ -2451,6 +2469,9 @@ msgstr "Följ en person"
 msgid "Follow your body"
 msgstr "Följ din kropp"
 
+msgid "Follows the height of the picture and looks the same at 720p and 4K."
+msgstr ""
+
 msgid "For Android through scrcpy over Wi-Fi"
 msgstr "För Android via scrcpy över Wi-Fi"
 
@@ -2466,9 +2487,6 @@ msgstr "Hittade på ditt nätverk"
 #, python-brace-format
 msgid "Found {device}"
 msgstr "Hittade {device}"
-
-msgid "Frame everyone in view again."
-msgstr "Rama in alla i bilden igen."
 
 msgid "Frame rate"
 msgstr "Bildfrekvens"
@@ -2626,11 +2644,14 @@ msgstr ""
 msgid "Glide"
 msgstr "Glid"
 
+msgid "Glide moves the tiles to their new places and the rest mix the two pictures."
+msgstr ""
+
 msgid "Global shortcuts"
 msgstr "Globala kortkommandon"
 
-msgid "Global shortcuts aren't available on this desktop. These shortcuts only work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
-msgstr "Globala kortkommandon är inte tillgängliga i den här skrivbordsmiljön. De här kortkommandona fungerar bara inuti Telescope. För tangenter som fungerar överallt binder du ett kortkommandos Kopiera kommandorad i skrivbordsmiljöns tangentbordsinställningar."
+msgid "Global shortcuts aren't available on this desktop. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
+msgstr ""
 
 msgid "Glow"
 msgstr "Glöd"
@@ -2762,8 +2783,8 @@ msgstr "Headseten kunde inte starta"
 msgid "Heavy"
 msgstr "Tung"
 
-msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
-msgstr "Tunga effekter körs mer sällan när bildrutor släpar eller datorn sparar ström. De återgår till full kvalitet när det finns utrymme."
+msgid "Heavy effects work less often while frames run late or the computer is saving power."
+msgstr ""
 
 msgid "Height"
 msgstr "Höjd"
@@ -2822,6 +2843,18 @@ msgstr "Högre kontrast"
 
 msgid "Higher gain makes the picture brighter but grainier."
 msgstr "Högre förstärkning gör bilden ljusare men kornigare."
+
+msgid "Higher hides more of the room behind you."
+msgstr ""
+
+msgid "Higher is sharper but needs a faster connection and more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer."
+msgstr ""
+
+msgid "Higher is smoother but takes more of the computer. Spout senders don't share their own rate."
+msgstr ""
 
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "Högre kvalitet ger större och renare JPEG-filer."
@@ -2883,8 +2916,8 @@ msgstr "Hur långt strömmens överkant är från bildens överkant, i pixlar."
 msgid "How fast the text scrolls on the phone."
 msgstr "Hur snabbt texten rullar på telefonen."
 
-msgid "How long a transition takes."
-msgstr "Hur lång tid en övergång tar."
+msgid "How long a transition takes, from 0.1 to 3 seconds."
+msgstr ""
 
 msgid "How long the light trails last."
 msgstr "Hur länge ljusspåren stannar kvar."
@@ -2913,9 +2946,6 @@ msgstr "Hur många bildrutor som går från ena änden av bilden till den andra.
 msgid "How many frames to look at before stacking the sharpest ones."
 msgstr "Hur många bildrutor som granskas innan de skarpaste staplas."
 
-msgid "How many photos to take before the run ends."
-msgstr "Hur många foton som tas innan körningen slutar."
-
 msgid "How many pictures a second the browser sends."
 msgstr "Hur många bilder i sekunden webbläsaren skickar."
 
@@ -2933,6 +2963,9 @@ msgstr ""
 
 msgid "How much each press changes it"
 msgstr "Hur mycket varje tryck ändrar det"
+
+msgid "How much of it is in the colour, from 0 to 255."
+msgstr ""
 
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "Hur mycket av strömmen som klipps bort i nederkanten, i procent av höjden."
@@ -2958,9 +2991,6 @@ msgstr "Hur tillägg fungerar"
 msgid "How quickly the framing follows when you move."
 msgstr "Hur snabbt inramningen följer med när du rör dig."
 
-msgid "How round the corners are."
-msgstr "Hur runda hörnen är."
-
 msgid "How round the corners of cards and controls are"
 msgstr "Hur rundade hörnen på kort och reglage är"
 
@@ -2970,17 +3000,8 @@ msgstr "Hur skarp bilden är nu och bäst hittills. Vrid fokuseringen till högs
 msgid "How soft the edge around you is."
 msgstr "Hur mjuk kanten runt dig är."
 
-msgid "How strongly the LUT is applied."
-msgstr "Hur starkt LUT-filen tillämpas."
-
-msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr "Hur bilden går från en layout till nästa. Glid flyttar rutorna till deras nya platser och de övriga blandar de två bilderna."
-
 msgid "How the request is sent"
 msgstr "Hur begäran skickas"
-
-msgid "How thick the border is."
-msgstr "Hur tjock ramen är."
 
 msgid "How to fix it"
 msgstr "Så här åtgärdar du det"
@@ -3183,19 +3204,19 @@ msgid_plural "It needs {plugins}, which are switched off."
 msgstr[0] "Det behöver {plugins}, som är avstängt."
 msgstr[1] "Det behöver {plugins}, som är avstängda."
 
-msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
-msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
-msgstr[0] "Det stötte på ett fel och är avstängt tills Telescope startar om. Allt annat fortsätter som vanligt."
-msgstr[1] "De stötte på fel och är avstängda tills Telescope startar om. Allt annat fortsätter som vanligt."
+msgid "It ran into an error and is off until Telescope restarts."
+msgid_plural "They ran into errors and are off until Telescope restarts."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "It starts in the tray without opening the window."
+msgstr ""
 
 msgid "It starts when this layout is shown."
 msgstr ""
 
-msgid "It stays in your sources and shows in the picker again."
-msgstr "Den finns kvar i dina källor och visas i listan igen."
-
-msgid "It stays in your sources but leaves the picker."
-msgstr "Den finns kvar i dina källor men försvinner från listan."
+msgid "It stays in your sources."
+msgstr ""
 
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
 msgstr ""
@@ -3212,11 +3233,17 @@ msgstr ""
 msgid "Its layouts and cameras are in the Cameras window now, where you also choose it for Telescope."
 msgstr ""
 
+msgid "Its name and settings are the same as before."
+msgstr ""
+
 msgid "Its place in the picture is empty until it's connected."
 msgstr ""
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Dess inställningar sparas tills du slår på det igen."
+
+msgid "Its settings carry over. Like any added plugin, it's switched off at first."
+msgstr ""
 
 msgid "Its shortcuts move to the new name."
 msgstr ""
@@ -3224,14 +3251,14 @@ msgstr ""
 msgid "JPEG"
 msgstr "JPEG"
 
+msgid "JPEG opens everywhere. RAW leaves the most room for editing but the files are much bigger."
+msgstr ""
+
 msgid "JPEG quality"
 msgstr "JPEG-kvalitet"
 
 msgid "JPEG quality is set by the camera"
 msgstr "JPEG-kvalitet ställs in av kameran"
-
-msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
-msgstr "Bedöm fokus, exponering, inramning och en rak horisont med fokuspeaking, sebror, falska färger, scoper, inramningsguider och ett vattenpass på förhandsvisningen."
 
 msgid "Just one more step"
 msgstr "Ett steg kvar"
@@ -3253,9 +3280,6 @@ msgstr ""
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Behåll bilden som den är när telefonen vrids."
-
-msgid "Keep the shortcut working when another app is in front"
-msgstr "Låt kortkommandot fortsätta fungera när en annan app är i förgrunden"
 
 msgid "Keep this copy where it is"
 msgstr "Behåll den här kopian där den är"
@@ -3371,16 +3395,13 @@ msgstr "Objektivbyte"
 msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
-msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
-msgstr "LensLink Camera tas bort från Lägg till en källa och dess telefoner från källistan."
-
 msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
 msgstr ""
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Mindre intervall ger finare steg. Större intervall hjälper en tyst telefon."
 
-msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late, or while the network can't carry every camera. Your pick is used again once there is room."
+msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late or the network can't carry every camera."
 msgstr ""
 
 msgid "Let an AI app read and change Telescope's settings."
@@ -3404,7 +3425,7 @@ msgstr ""
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Släpp igenom nästa nyckelbildruta för att återställa bilden."
 
-msgid "Let the phone lower the bitrate and frame rate when the connection is slow. This applies only while Bitrate is set to Auto or Dynamic."
+msgid "Let the phone lower the bitrate and frame rate when the connection is slow and Bitrate is set to Auto or Dynamic."
 msgstr ""
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
@@ -3606,9 +3627,6 @@ msgstr "Leta efter QR-koder i bilden."
 msgid "Look for a new version of Telescope."
 msgstr "Sök efter en ny version av Telescope."
 
-msgid "Look for a new version once a day"
-msgstr "Sök efter en ny version en gång om dagen"
-
 msgid "Looking for phones…"
 msgstr "Letar efter telefoner…"
 
@@ -3652,6 +3670,12 @@ msgstr ""
 
 #, python-brace-format
 msgid "Lower frame rate from {camera} for now: {sent}"
+msgstr ""
+
+msgid "Lower it if the picture stutters or the room is dark."
+msgstr ""
+
+msgid "Lower it to mix in more of the picture without the LUT."
 msgstr ""
 
 msgid "Lower numbers open the lens wider and let in more light."
@@ -3745,9 +3769,6 @@ msgstr "Få texten på arket att synas tydligare."
 
 msgid "Make the writing stand out"
 msgstr "Framhäv texten"
-
-msgid "Makes a second preset with the same settings."
-msgstr ""
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
 msgstr ""
@@ -3880,9 +3901,6 @@ msgstr "Saknas ditt språk, eller har du hittat en text som blivit fel?"
 
 msgid "Moblin"
 msgstr "Moblin"
-
-msgid "Moblin is removed from Add a source and its phones from the source picker."
-msgstr "Moblin tas bort från Lägg till en källa och dess telefoner från källistan."
 
 msgid "Mode"
 msgstr "Läge"
@@ -4020,9 +4038,6 @@ msgstr "Nätverksnärvaro är inte tillgänglig"
 
 msgid "Network stream"
 msgstr "Nätverksström"
-
-msgid "Network streams are removed from Add a source and the source picker."
-msgstr "Nätverksströmmar tas bort från Lägg till en källa och källistan."
 
 msgid "Never fix lens distortion."
 msgstr "Korrigera aldrig objektivförvrängning."
@@ -4329,6 +4344,9 @@ msgstr "Inget har utlöst den ännu"
 msgid "Nothing in it"
 msgstr "Inget innehåll"
 
+msgid "Nothing is installed until you click Update"
+msgstr ""
+
 msgid "Nothing matches every word. These match some of the words."
 msgstr "Inget matchar alla ord. De här matchar några av orden."
 
@@ -4342,11 +4360,14 @@ msgstr "Inget behöver ändras. Autos tidigare ändringar togs bort."
 msgid "Nothing picked"
 msgstr ""
 
-msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
-msgstr "Syns inget? Prova en annan kabel, vissa laddar bara. Tryck på USB-aviseringen i telefonen och välj Filöverföring så att datorn kan se den. Efteråt tar Telescope över kabeln."
+msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it."
+msgstr ""
 
 msgid "Nothing to remove"
 msgstr "Inget att ta bort"
+
+msgid "Nothing warns you about a low battery or a hot phone."
+msgstr ""
 
 msgid "Nothing yet"
 msgstr "Inget än"
@@ -4436,6 +4457,9 @@ msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Av tills du startar om Telescope eftersom grafikkortet slutade fungera"
+
+msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
 
 msgid "Offline"
 msgstr "Offline"
@@ -4678,13 +4702,19 @@ msgstr "Eller koppla in telefonen via USB. Det kräver USB-felsökning."
 msgid "Orange"
 msgstr ""
 
+msgid "Other apps don't get this key while Telescope runs"
+msgstr ""
+
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
 msgstr ""
 
 msgid "Other links"
 msgstr ""
 
-msgid "Other programs get this camera. Click to stop that."
+msgid "Other programs get this camera."
+msgstr ""
+
+msgid "Other programs list it as Telescope and this source's name."
 msgstr ""
 
 msgid "Outline the parts of the picture that are in focus."
@@ -4833,9 +4863,6 @@ msgid "People can't be picked while the preview shows a combined picture or anot
 msgstr "Personer kan inte väljas medan förhandsvisningen visar en sammanslagen bild eller en annan kamera. Stäng av 3D eller En bildlayout, eller visa en enda kamera."
 
 msgid "People see it as soon as you click it."
-msgstr ""
-
-msgid "People see the layout you click in this window right away. Off, it only opens for editing until you show it. Shortcuts and the main window always switch right away."
 msgstr ""
 
 msgid "People tracking"
@@ -4998,13 +5025,19 @@ msgstr "Välj någon"
 msgid "Pick someone else"
 msgstr "Välj någon annan"
 
-msgid "Pick something else for this place. The one that's here now stops, unless you use it somewhere else too."
-msgstr ""
-
 msgid "Pick the colour that goes behind you."
 msgstr "Välj färgen som ska visas bakom dig."
 
 msgid "Pick the look and language and set up keyboard shortcuts."
+msgstr ""
+
+msgid "Pick the one on the same network as the device."
+msgstr ""
+
+msgid "Pick the one on the same network as the headset."
+msgstr ""
+
+msgid "Pick the one on the same network as the other device."
 msgstr ""
 
 msgid "Pick the picture that goes behind you."
@@ -5015,6 +5048,9 @@ msgstr ""
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Välj vilken av telefonens kameror som ska strömmas."
+
+msgid "Pick which of the phone's microphones to use."
+msgstr ""
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Välj vilken telefon som får appen när fler än en är ansluten"
@@ -5057,8 +5093,8 @@ msgstr ""
 msgid "Pill"
 msgstr "Piller"
 
-msgid "Pin this stream so it can't be moved or changed until it is unlocked."
-msgstr "Fäst den här strömmen så att den inte kan flyttas eller ändras förrän den låses upp."
+msgid "Pin this stream so it can't be moved or changed."
+msgstr ""
 
 msgid "Pin to the status bar"
 msgstr ""
@@ -5265,10 +5301,13 @@ msgstr "Lägg en färg eller en bild där skärmen var."
 msgid "Put at least two cameras in the picture first."
 msgstr ""
 
-msgid "Put it one layer down. The stream it covers then covers it."
+msgid "Put it in the source picker, ready to stream from."
 msgstr ""
 
-msgid "Put it one layer up, on top of the stream that covers it."
+msgid "Put it one layer down."
+msgstr ""
+
+msgid "Put it one layer up."
 msgstr ""
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
@@ -5472,8 +5511,8 @@ msgid "Remove"
 msgstr "Ta bort"
 
 #, python-brace-format
-msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
-msgstr "Vill du ta bort \"{name}\" från dina källor? Du kan lägga till den igen via Lägg till en källa."
+msgid "Remove \"{name}\" from your sources?"
+msgstr ""
 
 #, python-brace-format
 msgid "Remove \"{name}\"? Its link stops working."
@@ -5484,8 +5523,8 @@ msgid "Remove \"{name}\"? This deletes its camera settings on this computer and 
 msgstr "Ta bort \"{name}\"? Det här raderar dess kamerainställningar på den här datorn och tar bort parkopplingen på telefonen också om Telescope når den."
 
 #, python-brace-format
-msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code and starts with default settings."
-msgstr "Ta bort \"{name}\"? Det här raderar inställningarna den hade på den här datorn. Webbläsaren kan fortfarande ansluta med koden och startar med standardinställningar."
+msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code."
+msgstr ""
 
 msgid "Remove LUT"
 msgstr "Ta bort LUT"
@@ -5725,6 +5764,9 @@ msgstr "Grovsynk"
 msgid "Round"
 msgstr "Rund"
 
+msgid "Round the corners of this stream. At 0 they're square."
+msgstr ""
+
 msgid "Round trip, jitter and clock offset"
 msgstr "Fördröjning tur och retur, jitter och klockförskjutning"
 
@@ -5798,9 +5840,6 @@ msgstr "Spara färgkorrigeringen och LUT-filen som en .cube-fil för att använd
 
 msgid "Save the photos and one picture merged from them."
 msgstr "Spara fotona och en bild som sammanslagits av dem."
-
-msgid "Save what you see here under a new name."
-msgstr ""
 
 msgid "Save your changes under the same name."
 msgstr ""
@@ -6059,17 +6098,14 @@ msgstr "Ställ in hur grovt filmkornet är."
 msgid "Set how far the glow reaches."
 msgstr "Ställ in hur långt glöden når."
 
-msgid "Set how many pictures a second to take."
-msgstr ""
-
-msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
-msgstr "Ställ in hur många bilder i sekunden som ska tas. Spout-sändare delar inte sin egen bildfrekvens."
-
 msgid "Set how much of you is in the picture, from only your head to all of you."
 msgstr "Ställ in hur mycket av dig som syns i bilden, från bara huvudet till hela kroppen."
 
 msgid "Set how wide the detail Sharpen picks up is."
 msgstr "Ställ in hur breda detaljer Skärpa fångar upp."
+
+msgid "Set it lower to be warned earlier."
+msgstr ""
 
 msgid "Set keys for Telescope's controls, including ones that work in other apps."
 msgstr "Ställ in tangenter för Telescopes reglage, inklusive sådana som fungerar i andra appar."
@@ -6336,6 +6372,9 @@ msgstr ""
 msgid "Shortcuts"
 msgstr "Dina kortkommandon"
 
+msgid "Shorten the delay right after another tooltip."
+msgstr ""
+
 #, python-brace-format
 msgid "Shot {n} of {m}"
 msgstr "Foto {n} av {m}"
@@ -6352,12 +6391,6 @@ msgstr "Visa en horisontlinje från telefonens rörelsesensorer."
 msgid "Show a layout as soon as it's clicked"
 msgstr ""
 
-msgid "Show a notification when a QR code is read"
-msgstr "Visa en avisering när en QR-kod läses av"
-
-msgid "Show a notification when streaming stops automatically"
-msgstr "Visa en avisering när strömningen stoppas automatiskt"
-
 msgid "Show a notification when the battery is low."
 msgstr "Visa en avisering när batteriet är lågt."
 
@@ -6365,6 +6398,9 @@ msgid "Show a notification when the phone is too hot."
 msgstr "Visa en avisering när telefonen är för varm."
 
 msgid "Show a picture from this computer behind the streams."
+msgstr ""
+
+msgid "Show a smaller part of this stream, larger."
 msgstr ""
 
 msgid "Show all of the stream again at the same place and size."
@@ -6384,6 +6420,9 @@ msgstr "Visa fokusmarkering, zebramönster, falska färger, skop, hjälplinjer o
 
 msgid "Show hands"
 msgstr "Visa händer"
+
+msgid "Show in a notification how long no app used the camera"
+msgstr ""
 
 msgid "Show in the picker"
 msgstr "Visa i listan"
@@ -6443,6 +6482,9 @@ msgstr "Visa väntebilden"
 msgid "Show this stream's settings in the cards."
 msgstr "Visa den här strömmens inställningar i korten."
 
+msgid "Show what was copied in a notification, also while another app is in front"
+msgstr ""
+
 msgid "Show your name and pronouns in a corner of the picture."
 msgstr "Visa ditt namn och dina pronomen i ett hörn av bilden."
 
@@ -6462,6 +6504,9 @@ msgstr "Visa {name} i listan"
 #, python-brace-format
 msgid "Shown at {size}"
 msgstr "Visas i {size}"
+
+msgid "Shown in the source picker."
+msgstr ""
 
 msgid "Shown on the picture until you clear it."
 msgstr ""
@@ -6585,9 +6630,6 @@ msgstr "Något annat styr zoom och panorering."
 #, python-brace-format
 msgid "Something else on {phone} is answering where Telescope should. Close it there, then try again."
 msgstr "Något annat på {phone} svarar där Telescope borde. Stäng det där och försök igen."
-
-msgid "Something was changed since it was saved."
-msgstr ""
 
 msgid "Something went wrong. Copy diagnostics has the details."
 msgstr "Något gick fel. Detaljerna får du med Kopiera diagnostik."
@@ -6799,7 +6841,7 @@ msgstr ""
 msgid "Start the virtual camera in OBS."
 msgstr ""
 
-msgid "Start this one alone. Apps can pick it as soon as its picture is there."
+msgid "Start this one alone."
 msgstr ""
 
 msgid "Start with the phone's camera off and stream only its mic."
@@ -6925,7 +6967,7 @@ msgstr "Stoppa strömmarna till dem först"
 msgid "Stop the streams going to them first."
 msgstr "Stoppa strömmarna som går till dem först."
 
-msgid "Stop this camera. You can start it again from Add a camera."
+msgid "Stop this camera."
 msgstr ""
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
@@ -6995,6 +7037,9 @@ msgstr "Räta ut de böjda linjerna från ett vidvinkelobjektiv (höger) eller e
 
 msgid "Straighten the marked sheet."
 msgstr "Räta upp det markerade arket."
+
+msgid "Stream Deck buttons set up for Telescope stop working too."
+msgstr ""
 
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Strömma kameran från en Android 12-telefon eller nyare via adb, utan Telescope-appen på telefonen."
@@ -7110,6 +7155,9 @@ msgstr "Strömning: stoppad"
 msgid "Streams"
 msgstr "Strömmar"
 
+msgid "Streams use the size and format the phone picks."
+msgstr ""
+
 msgid "Strength"
 msgstr "Styrka"
 
@@ -7144,8 +7192,8 @@ msgstr "Växla ögon"
 msgid "Swap which phone is the left eye and which is the right if the 3D looks inside out."
 msgstr "Växla vilken telefon som är vänster öga och vilken som är höger om 3D-bilden ser ut och in."
 
-msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
-msgstr "Byter mellan dina sparade layouter när personer rör sig. Händer som hålls i bild för en annan ström hämtar in layouten som visar den strömmen störst. Layouten du valde visas igen när händerna har gått."
+msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest."
+msgstr ""
 
 msgid "Swaps position and size with the stream you pick."
 msgstr "Byter plats och storlek med strömmen du väljer."
@@ -7231,9 +7279,6 @@ msgstr[1] "Reglagen är tillbaka som de var. {n} andra ändringar kräver fortfa
 msgid "Switches the lens outlines and skeleton off."
 msgstr ""
 
-msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
-msgstr "Om du stänger av den tas listan Justerar, inställningarna för automatiska justeringar och bannern om att släpa efter bort. Telescope sänker fortfarande effekter, bildfrekvens och bithastighet som förut."
-
 msgid "Switching layouts"
 msgstr ""
 
@@ -7263,9 +7308,6 @@ msgstr "Ta ett foto på telefonen med inställningarna nedan."
 
 msgid "Take full-quality photos on the phone or a DSLR, including RAW if the camera supports it."
 msgstr "Ta foton i full kvalitet på telefonen eller en systemkamera, inklusive RAW om kameran har stöd för det."
-
-msgid "Take it off this list. The file isn't deleted."
-msgstr ""
 
 msgid "Take one photo, a burst or a set at different exposures or focus distances."
 msgstr "Ta ett foto, en bildserie eller en uppsättning med olika exponeringar eller fokusavstånd."
@@ -7598,6 +7640,12 @@ msgstr "Telescope startade med standardinställningarna och parkopplade telefone
 msgid "Telescope still can't use the cable. Remove the USB link in Settings, then set it up here again."
 msgstr "Telescope kan fortfarande inte använda kabeln. Ta bort USB-länken i Inställningar och ställ sedan upp den igen här."
 
+msgid "Telescope still lowers effects, frame rate and bitrate as before."
+msgstr ""
+
+msgid "Telescope still opens at sign-in if it did before."
+msgstr ""
+
 msgid "Telescope stopped streaming"
 msgstr "Telescope slutade strömma"
 
@@ -7625,11 +7673,6 @@ msgstr ""
 "Telescope installerar nya versioner av tilläggen du slog på och slår på dem också, utan att visa dem för dig först.\n"
 "\n"
 "Den som kontrollerar ett tilläggs repo på GitHub (dess författare, eller någon som tar sig in på deras konto) kan då köra ny kod på den här datorn varje gång de publicerar en release. Slå bara på det här om du litar på dem alla med det."
-
-msgid "Telescope works without the plugin. The Plugins tab in Settings shows what went wrong."
-msgid_plural "Telescope works without them. The Plugins tab in Settings shows what went wrong."
-msgstr[0] "Telescope fungerar utan tillägget. Fliken Tillägg i Inställningar visar vad som gick fel."
-msgstr[1] "Telescope fungerar utan dem. Fliken Tillägg i Inställningar visar vad som gick fel."
 
 #, python-brace-format
 msgid "Telescope {version} is available"
@@ -7747,7 +7790,7 @@ msgstr "AI-apparna som är anslutna just nu"
 msgid "The AI hasn't changed anything."
 msgstr "AI:n har inte ändrat något."
 
-msgid "The Background plugin cuts you out of the picture. Until it's on, the background stays. Telescope restarts to switch it on."
+msgid "The Background plugin cuts you out of the picture. Telescope restarts to switch it on."
 msgstr ""
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
@@ -7758,6 +7801,9 @@ msgstr "Linux-delen som ger den virtuella kameran"
 
 msgid "The On Air webhook failed"
 msgstr "On Air-webhooken misslyckades"
+
+msgid "The Plugins tab in Settings shows what went wrong."
+msgstr ""
 
 msgid "The Telescope app on the phone was signed differently. Uninstall it on the phone, then try again."
 msgstr "Telescope-appen på telefonen signerades på ett annat sätt. Avinstallera den på telefonen och försök igen."
@@ -7809,9 +7855,6 @@ msgstr "Adressen måste börja med http:// eller https://"
 
 msgid "The address looks like 192.168.1.20:37099, with the port after a colon. Copy it from the pairing screen."
 msgstr "Adressen ser ut så här: 192.168.1.20:37099, med porten efter ett kolon. Kopiera den från parkopplingsskärmen."
-
-msgid "The address of this computer that the link uses."
-msgstr "Adressen till den här datorn som länken använder."
 
 msgid "The animation that belongs to the wait screen you use. Simple if it has none."
 msgstr ""
@@ -7906,6 +7949,9 @@ msgstr "Det tog för lång tid för kameran att ta fotot. Fotot sparas och du f�
 
 msgid "The camera turned down the user name or password. Check them in the stream address."
 msgstr "Kameran nekade användarnamnet eller lösenordet. Kontrollera dem i adressen till strömmen."
+
+msgid "The camera uses its own automatic settings."
+msgstr ""
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
 msgstr ""
@@ -8037,17 +8083,14 @@ msgstr "Installationen av drivrutinen stötte på ett fel när den kördes som a
 msgid "The exact value to set"
 msgstr "Det exakta värdet att ställa in"
 
-msgid "The file type photos are saved as."
-msgstr "Filtypen som foton sparas som."
+msgid "The file isn't deleted."
+msgstr ""
 
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
 msgstr ""
 
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Mappen måste ha samma namn som tillägget, med bara små bokstäver, siffror och _ (och börja med en bokstav)."
-
-msgid "The folder path photos are saved in."
-msgstr "Mappsökvägen där foton sparas."
 
 msgid "The graphics card"
 msgstr "Grafikkortet"
@@ -8203,8 +8246,8 @@ msgid "The phone is on 2.4 GHz Wi-Fi which is slower and often crowded. A 5 GHz 
 msgstr "Telefonen är på 2,4 GHz-Wi-Fi, som är långsammare och ofta överbelastat. Ett 5 GHz-nätverk eller en kabel hjälper mest."
 
 #, python-brace-format
-msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}. The phone switches to {tele} when that changes."
-msgstr "Telefonen använder fortfarande {live}, förmodligen för att motivet är för mörkt eller för nära för {tele}. Telefonen växlar till {tele} när det ändras."
+msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}."
+msgstr ""
 
 msgid "The phone is streaming to another computer."
 msgstr "Telefonen strömmar till en annan dator."
@@ -8246,8 +8289,8 @@ msgstr "Telefonen avvisade mikrofonförfrågan (HTTP {code})."
 msgid "The phone rejected the request to start streaming ({error})."
 msgstr "Telefonen avvisade begäran om att starta strömning ({error})."
 
-msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
-msgstr "Telefonen skickar den minsta bild som ändå fyller den virtuella kameran, vilket är lättare för den här datorn att avkoda. Den går upp till den valda storleken när du zoomar in eller använder Automatisk inramning. Ett foto behåller storleken det började med."
+msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing."
+msgstr ""
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Telefonen skickade data som den här versionen inte kan läsa. Uppdatera båda apparna till samma version."
@@ -8313,6 +8356,9 @@ msgstr ""
 msgid "The phone's microphone is in use"
 msgstr "Telefonens mikrofon används"
 
+msgid "The phone's microphone stops working in call apps too."
+msgstr ""
+
 msgid "The phone's slow motion mode was no faster than the usual one here."
 msgstr ""
 
@@ -8344,8 +8390,8 @@ msgid_plural "The photos arrived late. Saved {name} and {n} more"
 msgstr[0] "Fotona kom sent. Sparade {name} och {n} till"
 msgstr[1] "Fotona kom sent. Sparade {name} och {n} till"
 
-msgid "The picture already looks right and needs no changes."
-msgstr "Bilden ser redan bra ut och behöver inga ändringar."
+msgid "The picture already looks right."
+msgstr ""
 
 msgid "The picture can wobble for a moment during the switch."
 msgstr "Bilden kan svaja ett ögonblick under växlingen."
@@ -8400,8 +8446,8 @@ msgid "The plugin's files couldn't be read."
 msgstr "Tilläggets filer kunde inte läsas."
 
 #, python-brace-format
-msgid "The plugin's folder ({folder}) is deleted from the plugins folder. To use the plugin again, add it again."
-msgstr "Tilläggets mapp ({folder}) raderas från mappen för tillägg. Om du vill använda tillägget igen lägger du till det på nytt."
+msgid "The plugin's folder ({folder}) is deleted from the plugins folder."
+msgstr ""
 
 msgid "The preset the shortcut applies"
 msgstr "Förinställningen som kortkommandot använder"
@@ -8412,8 +8458,8 @@ msgstr ""
 msgid "The processor"
 msgstr "Processorn"
 
-msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
-msgstr "Processorn avkodar en stund eftersom grafikkortet var för långsamt. Kortet får en ny tur efteråt."
+msgid "The processor is decoding for a while because the graphics card was too slow."
+msgstr ""
 
 msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
 msgstr ""
@@ -8426,6 +8472,9 @@ msgstr "Resultatet kan förändras när kameran är inställd på auto."
 
 msgid "The right picture's brightness and colour now follow the left one's."
 msgstr "Den högra bildens ljusstyrka och färg följer nu den vänstras."
+
+msgid "The run ends after this many. More photos bring out fainter things."
+msgstr ""
 
 msgid "The script is on the phone's screen."
 msgstr "Manuset visas på telefonens skärm."
@@ -8447,9 +8496,6 @@ msgstr "Sändaren delar ingen bild. Kontrollera att den är igång och skickar."
 
 msgid "The sender stopped. It tries again with the next picture."
 msgstr "Sändaren stoppades. Den försöker igen med nästa bild."
-
-msgid "The sharpest share of the frames that gets stacked."
-msgstr "Andelen av de skarpaste bildrutorna som staplas."
 
 msgid "The sheet as the camera sees it"
 msgstr "Arket som kameran ser det"
@@ -8492,9 +8538,6 @@ msgstr "Strömmen avbröts oväntat"
 msgid "The teleprompter only works with a phone as the camera."
 msgstr "Telepromptern fungerar bara med en telefon som kamera."
 
-msgid "The temperature that counts as too hot."
-msgstr "Temperaturen som räknas som för varm."
-
 msgid "The top one in this list is in front. Drag it to another layer."
 msgstr ""
 
@@ -8514,12 +8557,6 @@ msgstr "Uppdateringsinformationen kunde inte läsas."
 #, python-brace-format
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "Uppdateringen installerades inte medan {file} används. Försök igen efter en omstart."
-
-msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
-msgstr "Versionen i den här zip-filen ersätter den installerade versionen och dess inställningar följer med. Precis som alla tillagda tillägg är det avstängt till en början."
-
-msgid "The version of Telescope you're running"
-msgstr "Versionen av Telescope som du kör"
 
 msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
 msgstr ""
@@ -8632,7 +8669,7 @@ msgstr "Det finns inget Vision-paket för den här datorn."
 msgid "There's nothing new to save in this layout."
 msgstr ""
 
-msgid "There's one choice for all your paired phones, not one for each."
+msgid "There's one choice for all your paired phones."
 msgstr ""
 
 msgid "There's only one photo mode here"
@@ -8640,6 +8677,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
+msgstr ""
+
+msgid "These are the same for every layout."
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -8786,8 +8826,8 @@ msgstr "Det här är en källkodsutcheckning. Uppdatera Telescope med git."
 msgid "This is a source checkout. Update it with git."
 msgstr "Det här körs från källkoden. Uppdatera med git."
 
-msgid "This is the vision pack, not a plugin. It's being checked and installed in the background and the download banner shows how it goes."
-msgstr "Det här är Vision-paketet, inte ett tillägg. Det kontrolleras och installeras i bakgrunden, och nedladdningsfältet visar förloppet."
+msgid "This is the vision pack, not a plugin. It's being checked and installed in the background."
+msgstr ""
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Det här är inte en .cube-LUT eftersom storleken saknas."
@@ -8874,8 +8914,8 @@ msgstr "Den här bilden kan inte delas."
 msgid "This plugin can't be switched off. Telescope needs it to work."
 msgstr "Det här tillägget kan inte stängas av. Telescope behöver det för att fungera."
 
-msgid "This plugin has technical limitations that will likely never get resolved. Do not expect it to work perfectly."
-msgstr "Det här tillägget har tekniska begränsningar som sannolikt aldrig kommer att lösas. Förvänta dig inte att det fungerar felfritt."
+msgid "This plugin has technical limitations that will likely never get resolved."
+msgstr ""
 
 msgid "This plugin is always on while `telescope-rs dev --plugin` loads it."
 msgstr "Det här tillägget är alltid på medan `telescope-rs dev --plugin` läser in det."
@@ -9039,6 +9079,9 @@ msgstr "Prova ett annat bildförhållande med lägre upplösningar."
 msgid "Try lower quality."
 msgstr "Prova lägre kvalitet."
 
+msgid "Try something in the copy without losing this one."
+msgstr ""
+
 msgid "Try this if the link above doesn't open on a device."
 msgstr ""
 
@@ -9083,6 +9126,9 @@ msgstr "Slå på telefonens kamera igen."
 
 msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Stäng av telefonens kamera och fortsätt strömma dess mikrofon."
+
+msgid "Turn the picture by hand. Auto-rotate is added on top."
+msgstr ""
 
 msgid "Turn the picture over when the phone is turned upside down."
 msgstr "Vänd bilden när telefonen vänds upp och ned."
@@ -9182,6 +9228,9 @@ msgstr "Ångrade vad AI ändrade, utom {n} som inte kunde återställas"
 msgid "Undo"
 msgstr "Ångra"
 
+msgid "Undo brings it back."
+msgstr ""
+
 msgid "Undo delete"
 msgstr ""
 
@@ -9244,6 +9293,9 @@ msgstr ""
 
 msgid "Update and restart"
 msgstr "Uppdatera och starta om"
+
+msgid "Update in the menu saves the changes."
+msgstr ""
 
 msgid "Update over USB"
 msgstr "Uppdatera via USB"
@@ -9378,7 +9430,7 @@ msgstr "Använd zoom"
 msgid "Use {phone} over the cable?"
 msgstr "Vill du använda {phone} via kabeln?"
 
-msgid "Uses H.265 with this phone again within a few seconds. Another failure returns it to H.264."
+msgid "Uses H.265 with this phone again within a few seconds."
 msgstr ""
 
 msgid "Using adb"
@@ -9432,8 +9484,8 @@ msgstr "Version {version}"
 
 #. keep the <a href="{url}"> link
 #, python-brace-format
-msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here to replace the current version."
-msgstr "Version {version} har släppts. <a href=\"{url}\">Ladda ner den från tilläggets versionssida</a> och installera den här för att ersätta den nuvarande versionen."
+msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."
+msgstr ""
 
 msgid "Version, log, bug reports and help."
 msgstr "Version, logg, felrapporter och hjälp."
@@ -9481,8 +9533,8 @@ msgstr "Vision-nedladdning krävs"
 msgid "Vulkan first"
 msgstr "Vulkan först"
 
-msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
-msgstr "Vulkan först är standard och så som Telescope ritade tidigare. DirectX 12 först låter grafikkortet skicka bilder till effekter utan kopiering genom minnet, vilket kan använda mindre processor med effekter och mer minne, beroende på kortet. Ändringen börjar gälla efter en omstart."
+msgid "Vulkan first is the default. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
+msgstr ""
 
 msgid "W"
 msgstr "W"
@@ -9593,8 +9645,8 @@ msgstr "Webbkameror"
 msgid "Webcams and capture cards can't be used on a Mac yet."
 msgstr "Webbkameror och capture-kort kan inte användas på Mac ännu."
 
-msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
-msgstr "Webbkameror, kameror och telefoner som är anslutna till den här datorn. När du kopplar in en läggs den till här."
+msgid "Webcams, cameras and phones connected to this computer."
+msgstr ""
 
 msgid "Webhook"
 msgstr "Webhook"
@@ -9608,14 +9660,8 @@ msgstr "Vad som händer"
 msgid "What happens while more than one person is in the picture."
 msgstr "Vad som händer när fler än en person syns i bilden."
 
-msgid "What is seen where no stream covers the picture. Each layout has its own."
-msgstr ""
-
 msgid "What is sent when the sign turns on or off."
 msgstr "Vad som skickas när skylten tänds eller släcks."
-
-msgid "What people see while the picture goes from one layout to another."
-msgstr ""
 
 msgid "What the shortcut does"
 msgstr "Vad kortkommandot gör"
@@ -9636,6 +9682,9 @@ msgstr "Vad dina telefoner kallar den här datorn. Det gäller telefoner du park
 msgid "What {name} adds to every frame"
 msgstr "Vad {name} lägger till i varje bildruta"
 
+msgid "What's here now stops unless you use it somewhere else too."
+msgstr ""
+
 msgid "What's new"
 msgstr "Nyheter"
 
@@ -9648,7 +9697,7 @@ msgstr "När ingen app använder kameran (även om jag startade strömmen)"
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "När ingen app använder kameran (bara om Telescope startade strömmen)"
 
-msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first. They return to your pick once there is room."
+msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
 msgid "When the device is ready"
@@ -9683,9 +9732,6 @@ msgstr "Vilket grafik-API som provas först"
 
 msgid "Which graphics card Telescope uses"
 msgstr "Vilket grafikkort Telescope använder"
-
-msgid "Which of this computer's addresses the code points to."
-msgstr "Vilken av den här datorns adresser som koden pekar på."
 
 msgid "Which of this computer's addresses the link uses"
 msgstr "Vilken av den här datorns adresser som länken använder"
@@ -9784,116 +9830,8 @@ msgstr "Med en gratis app eller webbläsaren"
 msgid "With the same settings as before."
 msgstr ""
 
-msgid "Without PipeWire input those programs aren't in the source picker and the PipeWire input card is gone too."
+msgid "Without it you're asked for your password again after a restart."
 msgstr ""
-
-msgid "Without PipeWire output the PipeWire output card is gone and no picture is shared."
-msgstr ""
-
-msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
-msgstr "Utan Spout-fångst finns inte Spout-sändarna i källistan och kortet Spout-fångst försvinner också."
-
-msgid "Without Spout send the Spout send card is gone and no picture is shared."
-msgstr "Utan Spout send finns inget Spout send-kort och ingen bild delas."
-
-msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
-msgstr "Utan det finns inte kortet Filter och bilden varken skärps, rensas upp eller ges slutfinish."
-
-msgid "Without the 3D plugin there's no 3D card and two streams only go to their own cameras."
-msgstr "Utan tillägget 3D finns inte kortet 3D och två strömmar går bara till sina egna kameror."
-
-msgid "Without the Auto framing plugin there's no Auto framing card and the zoom only changes when you change it."
-msgstr "Utan tillägget Automatisk inramning finns inte kortet Automatisk inramning och zoomen ändras bara när du ändrar den."
-
-msgid "Without the Automatic streaming plugin, Automatic streaming stops and it and the sign-in option disappear from Settings. Telescope still opens at sign-in if it did before."
-msgstr "Utan tillägget Automatisk strömning stoppas Automatisk strömning, och både det och inloggningsalternativet försvinner från Inställningar. Telescope öppnas fortfarande vid inloggning om det gjorde det tidigare."
-
-msgid "Without the Background plugin there's no Background card and the background is shown the way the camera sees it."
-msgstr "Utan tillägget Bakgrund finns inte kortet Bakgrund och bakgrunden visas som kameran ser den."
-
-msgid "Without the Chroma key plugin there's no Chroma key card and a green screen isn't replaced."
-msgstr "Utan tillägget Chroma key finns inte kortet Chroma key och en grön skärm ersätts inte."
-
-msgid "Without the Cinema tools plugin there's no Cinema tools card and the preview shows only the picture."
-msgstr "Utan tillägget Cinema tools finns inte kortet Cinema tools och förhandsvisningen visar bara bilden."
-
-msgid "Without the Colour grading plugin there's no Colour grading card and the picture has the camera's colours."
-msgstr "Utan tillägget Colour grading finns inte kortet Colour grading och bilden har kamerans färger."
-
-msgid "Without the Desk and document mode plugin there's no Desk mode card and the picture is shown the way the camera sees it."
-msgstr "Utan tillägget Skrivbords- och dokumentläge finns inte kortet Skrivbordsläge och bilden visas som kameran ser den."
-
-msgid "Without the Expose for my face plugin there's no Expose for my face card and the phone meters the point you tap or the whole picture."
-msgstr "Utan tillägget Exponera för mitt ansikte finns inte kortet Exponera för mitt ansikte och telefonen mäter punkten du trycker på eller hela bilden."
-
-msgid "Without the Fun pack plugin there's no Fun pack card and the picture has no effects."
-msgstr "Utan tillägget Fun pack finns inte kortet Fun pack och bilden har inga effekter."
-
-msgid "Without the Keyboard shortcuts plugin no shortcut does anything and Keyboard shortcuts isn't in Settings (your shortcuts are saved for when the plugin is on again)."
-msgstr "Utan tillägget Kortkommandon gör inga kortkommandon någonting och Kortkommandon finns inte i Inställningar (dina kortkommandon sparas tills tillägget är på igen)."
-
-msgid "Without the MCP server plugin AI apps can't connect to Telescope."
-msgstr "Utan tillägget MCP-server kan inte AI-appar ansluta till Telescope."
-
-msgid "Without the Microphone plugin there's no Microphone card or Mute in the tray menu and Telescope doesn't make a virtual microphone."
-msgstr "Utan tillägget Mikrofon finns varken kortet Mikrofon eller Tysta i menyn i meddelandefältet, och Telescope skapar ingen virtuell mikrofon."
-
-msgid "Without the Monitoring plugin there's no Phone card and nothing warns you about a low battery or a hot phone."
-msgstr "Utan tillägget Övervakning finns inte kortet Telefon och ingenting varnar dig för lågt batteri eller en varm telefon."
-
-msgid "Without the Name tag plugin there's no Name tag card and nothing is drawn on the picture."
-msgstr "Utan tillägget Namnskylt finns inte kortet Namnskylt och inget ritas på bilden."
-
-msgid "Without the On Air sign plugin there's no On Air tab in Settings and no sign or webhook."
-msgstr "Utan tillägget On Air-skylt finns ingen On Air-flik i Inställningar och ingen skylt eller webhook."
-
-msgid "Without the Photos plugin there's no Photos card and no Take photo shortcut."
-msgstr "Utan tillägget Foton finns inte kortet Foton och inget kortkommando för Ta foto."
-
-msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
-msgstr "Utan tillägget Phototrap finns inget Phototrap-kort och ingenting bevakas för rörelse."
-
-msgid "Without the Presets plugin there's no Presets button in the header bar (your saved presets aren't deleted)."
-msgstr ""
-
-msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
-msgstr "Utan tillägget Förhandsvisning visar fönstret inte bilden, men appar som använder den virtuella kameran får den ändå."
-
-msgid "Without the Privacy blur plugin there's no Privacy blur card and nothing gets hidden when someone walks in."
-msgstr "Utan tillägget Integritetsoskärpa finns inte kortet Integritetsoskärpa och inget döljs när någon kommer in."
-
-msgid "Without the QR code reader plugin there's no QR code card and codes in the picture are left alone."
-msgstr "Utan tillägget QR-kodläsare finns inte kortet QR-koder och koder i bilden lämnas orörda."
-
-msgid "Without the Setup guide plugin the setup checklist never shows, not even when nothing is set up yet."
-msgstr "Utan tillägget Kom igång-guide visas aldrig checklistan för att komma igång, inte ens när ingenting är inställt ännu."
-
-msgid "Without the Several cameras in one picture plugin each camera only goes to a virtual camera of its own."
-msgstr ""
-
-msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
-msgstr "Utan tillägget Stargazer finns inget Stargazer-kort och inga bildrutor staplas."
-
-msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
-msgstr "Utan tillägget Statistik finns inte kortet Statistik. Strömmen påverkas inte."
-
-msgid "Without the Stream output plugin there's no Stream output card and streams use whatever size and format the phone picks."
-msgstr "Utan tillägget Utgående ström finns inte kortet Utgående ström, och strömmar använder den storlek och det format som telefonen väljer."
-
-msgid "Without the Teleprompter plugin there's no Teleprompter card and the phone never shows a script."
-msgstr "Utan tillägget Teleprompter finns inte kortet Teleprompter och telefonen visar aldrig något manus."
-
-msgid "Without the Transforms plugin there's no Transforms card and the picture goes out exactly as the phone sends it."
-msgstr "Utan tillägget Vändning och zoom finns inte kortet Vändning och zoom och bilden matas ut exakt så som telefonen skickar den."
-
-msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
-msgstr "Utan tillägget Väntebild finns inte Väntebild i Inställningar och mellan strömningar kan appar se en svart bild eller ingenting alls."
-
-msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
-msgstr "Utan tillägget Webbkameror finns inte webbkameror i källistan och kortet Webbkamera försvinner också."
-
-msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
-msgstr "Utan tillägget är det som det lade till i Telescope borta. Dess inställningar sparas tills du slår på det igen."
 
 msgid "Work out the shape from the corners."
 msgstr "Räkna ut formen utifrån hörnen."
@@ -9943,6 +9881,9 @@ msgstr "Ja, {level}"
 msgid "You"
 msgstr "Du"
 
+msgid "You can do this until this window is closed."
+msgstr ""
+
 msgid "You can switch it back on here until you close the list."
 msgstr ""
 
@@ -9961,10 +9902,10 @@ msgstr "Du har den senaste versionen."
 msgid "You picked a camera that isn't a phone."
 msgstr "Du valde en kamera som inte är en telefon."
 
-msgid "You turned this off in Plugins. To get it back, open Plugins in Settings and switch it on."
-msgid_plural "You turned these off in Plugins. To get them back, open Plugins in Settings and switch them on."
-msgstr[0] "Du stängde av det här i Tillägg. Öppna Tillägg i Inställningar och slå på det igen för att få tillbaka det."
-msgstr[1] "Du stängde av de här i Tillägg. Öppna Tillägg i Inställningar och slå på dem igen för att få tillbaka dem."
+msgid "You turned this off in Plugins."
+msgid_plural "You turned these off in Plugins."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Din skrivbordsmiljö ber dig bekräfta globala kortkommandon och du kan ändra deras tangenter i skrivbordsmiljöns inställningar. Tangenten som skrivbordsmiljön tilldelade visas bredvid varje kortkommando."
@@ -9973,6 +9914,9 @@ msgid "Your line"
 msgstr ""
 
 msgid "Your line, like: Back in 5 minutes"
+msgstr ""
+
+msgid "Your other layouts stay as they are."
 msgstr ""
 
 msgid "Your own pictures don't show a line. Pick one of the others to use it."
@@ -10005,7 +9949,13 @@ msgstr "Ditt lösenord krävs."
 msgid "Your phone is on the cable. Telescope can use USB directly for less delay."
 msgstr "Telefonen är ansluten via kabel. Telescope kan använda USB direkt för mindre fördröjning."
 
+msgid "Your phone needs the same version"
+msgstr ""
+
 msgid "Your picture"
+msgstr ""
+
+msgid "Your saved presets aren't deleted."
 msgstr ""
 
 msgid "Your settings couldn't be read"
@@ -11391,6 +11341,9 @@ msgstr "∞"
 #~ msgid "<a href=\"{get}\">Try again</a> or <a href=\"{pick}\">pick one you already have</a>."
 #~ msgstr "<a href=\"{get}\">Försök igen</a> eller <a href=\"{pick}\">välj en som du redan har</a>."
 
+#~ msgid "A Windows Firewall rule blocks Telescope on this network. Windows adds one when its own question is cancelled. Allow replaces it and lets devices on this network reach Telescope and nothing else."
+#~ msgstr "En regel i Windows-brandväggen blockerar Telescope på det här nätverket. Windows lägger till regeln när dess egen fråga avbryts. Tillåt ersätter den och låter enheter på nätverket nå Telescope, men inget annat."
+
 #~ msgid "A change takes effect the next time Telescope starts, and settings are kept either way."
 #~ msgstr "En ändring börjar gälla nästa gång Telescope startar, och inställningarna behålls oavsett."
 
@@ -11443,6 +11396,9 @@ msgstr "∞"
 #~ msgid "Add device"
 #~ msgstr "Lägg till enhet"
 
+#~ msgid "Add it to your sources."
+#~ msgstr "Lägg till den i dina källor."
+
 #~ msgid "Add phone"
 #~ msgstr "Lägg till telefon"
 
@@ -11455,11 +11411,17 @@ msgstr "∞"
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "Längst till höger är Dynamisk, som anpassar sig efter vad din anslutning klarar."
 
+#~ msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late. Full quality returns once there is room."
+#~ msgstr "Tillåt tunga effekter som Bakgrund och Automatisk inramning att köras mer sällan när bildrutor släpar. Full kvalitet återgår när det finns utrymme."
+
 #~ msgid "Already says Ready? Leave these alone; they're only for fixing a \"not ready\" status."
 #~ msgstr "Står det redan Redo? Låt de här vara; de är bara till för att åtgärda statusen \"inte redo\"."
 
 #~ msgid "Also writes it to /etc/modprobe.d/ and /etc/modules-load.d/, so it survives a reboot."
 #~ msgstr "Skriver den även till /etc/modprobe.d/ och /etc/modules-load.d/, så att den ligger kvar efter en omstart."
+
+#~ msgid "Always outline what the phone's longer lenses see. This only shows on the preview, not in the camera output."
+#~ msgstr "Markera alltid vad telefonens längre objektiv ser. Det här visas bara i förhandsvisningen, inte i kamerans utdata."
 
 #, python-brace-format
 #~ msgid "An AppImage can't be swapped for the Python version. Download Telescope-linux.tar.gz from the {version} release, unpack it and run start.sh in it. It needs Python 3.12 or newer and finds your settings in the same place."
@@ -11471,6 +11433,9 @@ msgstr "∞"
 
 #~ msgid "An app or camera over RTSP, SRT or RTMP"
 #~ msgstr "En app eller kamera över RTSP, SRT eller RTMP"
+
+#~ msgid "Android through scrcpy is removed from Add a source and its phones from the source picker."
+#~ msgstr "Android via scrcpy tas bort från Lägg till en källa och dess telefoner från källistan."
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "En annan app använder webbkameran. Stäng den där så startar den här."
@@ -11499,11 +11464,17 @@ msgstr "∞"
 #~ msgid "Asks for your password."
 #~ msgstr "Frågar efter ditt lösenord."
 
+#~ msgid "At least this long from the start of one photo to the start of the next. A photo that takes longer is followed straight away, never by extra ones to catch up."
+#~ msgstr "Minst så här lång tid från början av ett foto till början av nästa. Ett foto som tar längre tid följs direkt av nästa, aldrig av extra foton för att komma ikapp."
+
 #~ msgid "Auto couldn't get a steady picture to look at. Try again while nothing moves."
 #~ msgstr "Auto fick ingen stabil bild att titta på. Försök igen när inget rör sig."
 
 #~ msgid "Auto works the shape out from the corners"
 #~ msgstr "Auto räknar ut formen från hörnen"
+
+#~ msgid "Automatic follows what your system picks. Choose a card here if the system picks the wrong one. A change applies after a restart."
+#~ msgstr "Automatiskt följer det som systemet väljer. Välj ett kort här om systemet väljer fel. Ändringen börjar gälla efter en omstart."
 
 #~ msgid "Back to just the one camera; Add camera sets them up again."
 #~ msgstr "Tillbaka till bara en kamera; Lägg till kamera ställer in dem igen."
@@ -11676,6 +11647,9 @@ msgstr "∞"
 #~ msgid "Click a stream in the picture to change it."
 #~ msgstr "Klicka på en ström i bilden för att ändra den."
 
+#~ msgid "Click one person on the preview and Auto framing follows only them, not whoever else is in view."
+#~ msgstr "Klicka på en person i förhandsvisningen så följer Automatisk inramning bara den personen, inte någon annan i bild."
+
 #~ msgid "Click the preview to focus there"
 #~ msgstr "Klicka i förhandsvisningen för att fokusera där"
 
@@ -11763,8 +11737,14 @@ msgstr "∞"
 #~ msgid "Counts as low at this level, even while charging if it keeps dropping"
 #~ msgstr "Räknas som lågt vid den här nivån, även under laddning om batteriet fortsätter sjunka"
 
+#~ msgid "Cut the wait for the next tooltip to a short rest."
+#~ msgstr "Gör väntan på nästa tips till en kort paus."
+
 #~ msgid "Decode the Light format on the graphics card from the next stream on. If the card fails the processor takes over until you restart Telescope."
 #~ msgstr "Avkoda formatet Lätt på grafikkortet från och med nästa ström. Om kortet misslyckas tar processorn över tills du startar om Telescope."
+
+#~ msgid "Decode the Light format on the graphics card from the next stream on. The processor is used until you restart Telescope if the graphics card fails."
+#~ msgstr "Avkoda formatet Lätt på grafikkortet från och med nästa strömning. Processorn används tills du startar om Telescope om grafikkortet slutar fungera."
 
 #~ msgid "Decodes the Light format on the graphics card from the next stream on."
 #~ msgstr "Avkodar formatet Lätt på grafikkortet från och med nästa ström."
@@ -11814,6 +11794,9 @@ msgstr "∞"
 
 #~ msgid "Drag towards a colour to add it. Double-click to reset."
 #~ msgstr "Dra mot en färg för att lägga till den. Dubbelklicka för att återställa."
+
+#~ msgid "Draw the skeleton MediaPipe finds on the preview only, not in the camera output."
+#~ msgstr "Rita skelettet som MediaPipe hittar bara i förhandsvisningen, inte i kamerans utdata."
 
 #~ msgid "Draw the skeleton MediaPipe finds. Doesn't show in the camera output."
 #~ msgstr "Rita upp skelettet som MediaPipe hittar. Visas inte i den utgående kamerabilden."
@@ -11895,6 +11878,9 @@ msgstr "∞"
 #~ msgid "Found a code. Click Copy to put it on the clipboard."
 #~ msgstr "Hittade en kod. Klicka på Kopiera för att lägga den i urklipp."
 
+#~ msgid "Frame everyone in view again."
+#~ msgstr "Rama in alla i bilden igen."
+
 #~ msgid "Frames between one end of the picture and the other"
 #~ msgstr "Bildrutor mellan ena sidan av bilden och den andra"
 
@@ -11909,6 +11895,9 @@ msgstr "∞"
 
 #~ msgid "Global shortcuts aren't available on this desktop, so these work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
 #~ msgstr "Globala kortkommandon finns inte i den här skrivbordsmiljön, så de här fungerar bara i Telescope. För tangenter som fungerar överallt: kopiera ett kortkommandos kommandorad med Kopiera kommandorad och lägg in den i skrivbordsmiljöns tangentbordsinställningar."
+
+#~ msgid "Global shortcuts aren't available on this desktop. These shortcuts only work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
+#~ msgstr "Globala kortkommandon är inte tillgängliga i den här skrivbordsmiljön. De här kortkommandona fungerar bara inuti Telescope. För tangenter som fungerar överallt binder du ett kortkommandos Kopiera kommandorad i skrivbordsmiljöns tangentbordsinställningar."
 
 #~ msgid "Go back"
 #~ msgstr "Gå tillbaka"
@@ -11988,6 +11977,9 @@ msgstr "∞"
 #~ msgid "H.264. This phone has no H.264 encoder."
 #~ msgstr "H.264. Den här telefonen har ingen H.264-kodare."
 
+#~ msgid "Heavy effects work less often while frames run late or the computer is saving power. They return to full quality once there is room."
+#~ msgstr "Tunga effekter körs mer sällan när bildrutor släpar eller datorn sparar ström. De återgår till full kvalitet när det finns utrymme."
+
 #~ msgid "Higher outlines softer edges too"
 #~ msgstr "Högre markerar även mjukare kanter"
 
@@ -12027,11 +12019,17 @@ msgstr "∞"
 #~ msgid "How far the Zoom slider goes. Zoom beyond the phone's own range is cropped on this computer."
 #~ msgstr "Hur långt reglaget Zoom går. Zoom bortom telefonens eget omfång beskärs på den här datorn."
 
+#~ msgid "How long a transition takes."
+#~ msgstr "Hur lång tid en övergång tar."
+
 #~ msgid "How long no app can use the camera before the stream stops."
 #~ msgstr "Hur länge kameran kan vara oanvänd innan strömmen stoppas."
 
 #~ msgid "How long the light trails last"
 #~ msgstr "Hur länge ljusspåren varar"
+
+#~ msgid "How many photos to take before the run ends."
+#~ msgstr "Hur många foton som tas innan körningen slutar."
 
 #~ msgid "How much of the LUT's look goes on the picture"
 #~ msgstr "Hur mycket av LUT:ens utseende som läggs på bilden"
@@ -12045,8 +12043,20 @@ msgstr "∞"
 #~ msgid "How quickly the framing catches up when you move"
 #~ msgstr "Hur snabbt inramningen hinner ikapp när du rör dig"
 
+#~ msgid "How round the corners are."
+#~ msgstr "Hur runda hörnen är."
+
 #~ msgid "How soft the edge around you is"
 #~ msgstr "Hur mjuk kanten runt dig är"
+
+#~ msgid "How strongly the LUT is applied."
+#~ msgstr "Hur starkt LUT-filen tillämpas."
+
+#~ msgid "How the picture goes from one layout to the next. Glide moves the tiles to their new places and the rest mix the two pictures."
+#~ msgstr "Hur bilden går från en layout till nästa. Glid flyttar rutorna till deras nya platser och de övriga blandar de två bilderna."
+
+#~ msgid "How thick the border is."
+#~ msgstr "Hur tjock ramen är."
 
 #~ msgid "If Discord, Zoom or a similar app was already open, quit it fully (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
 #~ msgstr "Om Discord, Zoom eller ett liknande program redan var öppet, avsluta det helt (att stänga fönstret räcker inte om det ligger kvar i meddelandefältet) och öppna det igen för att se kameran."
@@ -12154,8 +12164,19 @@ msgstr "∞"
 #~ msgid "It needs a newer Telescope (plugin API {wanted}; this one has {have})."
 #~ msgstr "Det behöver ett nyare Telescope (tilläggs-API {wanted}; det här har {have})."
 
+#~ msgid "It ran into an error and is off until Telescope restarts. Everything else carries on."
+#~ msgid_plural "They ran into errors and are off until Telescope restarts. Everything else carries on."
+#~ msgstr[0] "Det stötte på ett fel och är avstängt tills Telescope startar om. Allt annat fortsätter som vanligt."
+#~ msgstr[1] "De stötte på fel och är avstängda tills Telescope startar om. Allt annat fortsätter som vanligt."
+
 #~ msgid "It starts streaming by itself when it needs to."
 #~ msgstr "Det börjar strömma av sig självt när det behövs."
+
+#~ msgid "It stays in your sources and shows in the picker again."
+#~ msgstr "Den finns kvar i dina källor och visas i listan igen."
+
+#~ msgid "It stays in your sources but leaves the picker."
+#~ msgstr "Den finns kvar i dina källor men försvinner från listan."
 
 #~ msgid "It takes over once two of its streams are running."
 #~ msgstr "Den tar över så fort två av dess strömmar körs."
@@ -12228,6 +12249,9 @@ msgstr "∞"
 #~ msgid "Its {file} isn't valid."
 #~ msgstr "Dess {file} är inte giltig."
 
+#~ msgid "Judge focus, exposure, framing and a straight horizon with focus peaking, zebras, false colour, scopes, framing guides and a level on the preview."
+#~ msgstr "Bedöm fokus, exponering, inramning och en rak horisont med fokuspeaking, sebror, falska färger, scoper, inramningsguider och ett vattenpass på förhandsvisningen."
+
 #~ msgid "Keep showing what the phone's longer lenses see. Doesn't show in the camera output."
 #~ msgstr "Visa hela tiden vad telefonens längre objektiv ser. Syns inte i den utgående kamerabilden."
 
@@ -12236,6 +12260,9 @@ msgstr "∞"
 
 #~ msgid "Keep the phone's flash on as a light."
 #~ msgstr "Håll telefonens blixt tänd som belysning."
+
+#~ msgid "Keep the shortcut working when another app is in front"
+#~ msgstr "Låt kortkommandot fortsätta fungera när en annan app är i förgrunden"
 
 #~ msgid "Keep this picture under a name"
 #~ msgstr "Spara den här bilden under ett namn"
@@ -12257,6 +12284,9 @@ msgstr "∞"
 
 #~ msgid "Left rail"
 #~ msgstr "Vänsterkolumn"
+
+#~ msgid "LensLink Camera is removed from Add a source and its phones from the source picker."
+#~ msgstr "LensLink Camera tas bort från Lägg till en källa och dess telefoner från källistan."
 
 #~ msgid "LensLink Camera is removed from the device picker."
 #~ msgstr "LensLink Camera tas bort från enhetsväljaren."
@@ -12315,6 +12345,9 @@ msgstr "∞"
 #~ msgid "Look for QR codes in the picture"
 #~ msgstr "Leta efter QR-koder i bilden"
 
+#~ msgid "Look for a new version once a day"
+#~ msgstr "Sök efter en ny version en gång om dagen"
+
 #~ msgid "Looking at the picture"
 #~ msgstr "Tittar på bilden"
 
@@ -12368,6 +12401,9 @@ msgstr "∞"
 
 #~ msgid "Mirror it, for apps that flip the camera"
 #~ msgstr "Spegelvänd den, för appar som vänder kameran"
+
+#~ msgid "Moblin is removed from Add a source and its phones from the source picker."
+#~ msgstr "Moblin tas bort från Lägg till en källa och dess telefoner från källistan."
 
 #~ msgid "More magenta or more green"
 #~ msgstr "Mer magenta eller mer grönt"
@@ -12448,6 +12484,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "Behöver {tools} (i pulseaudio-utils; PipeWire-system använder det också)."
+
+#~ msgid "Network streams are removed from Add a source and the source picker."
+#~ msgstr "Nätverksströmmar tas bort från Lägg till en källa och källistan."
 
 #~ msgid "New notes"
 #~ msgstr "Nya anteckningar"
@@ -12566,6 +12605,9 @@ msgstr "∞"
 
 #~ msgid "Nothing needs changing now, so Auto's earlier changes were taken off."
 #~ msgstr "Inget behöver ändras nu, så Autos tidigare ändringar togs bort."
+
+#~ msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it. Telescope takes over the cable after that."
+#~ msgstr "Syns inget? Prova en annan kabel, vissa laddar bara. Tryck på USB-aviseringen i telefonen och välj Filöverföring så att datorn kan se den. Efteråt tar Telescope över kabeln."
 
 #~ msgid "Nothing to change, the picture already looks right."
 #~ msgstr "Inget att ändra, bilden ser redan bra ut."
@@ -12762,6 +12804,9 @@ msgstr "∞"
 #~ msgid "Picture…"
 #~ msgstr "Bild…"
 
+#~ msgid "Pin this stream so it can't be moved or changed until it is unlocked."
+#~ msgstr "Fäst den här strömmen så att den inte kan flyttas eller ändras förrän den låses upp."
+
 #~ msgid "Pin to the bottom bar"
 #~ msgstr "Fäst i nederkanten"
 
@@ -12862,12 +12907,20 @@ msgstr "∞"
 #~ msgstr "Registrerar (administratörsbehörighet krävs)..."
 
 #, python-brace-format
+#~ msgid "Remove \"{name}\" from your sources? You can add it again from Add a source."
+#~ msgstr "Vill du ta bort \"{name}\" från dina källor? Du kan lägga till den igen via Lägg till en källa."
+
+#, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes its camera settings on this computer, and unpairs it on the phone too if Telescope can reach it."
 #~ msgstr "Vill du ta bort \"{name}\"? Det raderar kamerainställningarna på den här datorn och tar även bort parkopplingen på telefonen om Telescope kan nå den."
 
 #, python-brace-format
 #~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. It can still connect with the code, and starts from the defaults."
 #~ msgstr "Vill du ta bort \"{name}\"? Det raderar inställningarna som den hade på den här datorn. Den kan fortfarande ansluta med koden och börjar om från standardinställningarna."
+
+#, python-brace-format
+#~ msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code and starts with default settings."
+#~ msgstr "Ta bort \"{name}\"? Det här raderar inställningarna den hade på den här datorn. Webbläsaren kan fortfarande ansluta med koden och startar med standardinställningar."
 
 #~ msgid "Remove phone"
 #~ msgstr "Ta bort telefon"
@@ -13003,6 +13056,9 @@ msgstr "∞"
 #~ msgid "Set flip, rotation, zoom, pan and stretch back to default."
 #~ msgstr "Återställ vändning, rotation, zoom, panorering och utsträckning till standard."
 
+#~ msgid "Set how many pictures a second to take. Spout senders don't share their own rate."
+#~ msgstr "Ställ in hur många bilder i sekunden som ska tas. Spout-sändare delar inte sin egen bildfrekvens."
+
 #~ msgid "Set it to your mains frequency to stop lights flickering or banding."
 #~ msgstr "Ställ in elnätets frekvens för att slippa flimrande lampor och ränder i bilden."
 
@@ -13026,6 +13082,12 @@ msgstr "∞"
 
 #~ msgid "Sharper, more data"
 #~ msgstr "Skarpare, mer data"
+
+#~ msgid "Show a notification when a QR code is read"
+#~ msgstr "Visa en avisering när en QR-kod läses av"
+
+#~ msgid "Show a notification when streaming stops automatically"
+#~ msgstr "Visa en avisering när strömningen stoppas automatiskt"
 
 #~ msgid "Show a notification when the battery runs low"
 #~ msgstr "Visa en avisering när batteriet blir lågt"
@@ -13244,6 +13306,9 @@ msgstr "∞"
 #~ msgid "Swaps a green or blue screen behind you for a colour or a picture, with no download."
 #~ msgstr "Byter ut en grön eller blå skärm bakom dig mot en färg eller en bild, utan nedladdning."
 
+#~ msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
+#~ msgstr "Byter mellan dina sparade layouter när personer rör sig. Händer som hålls i bild för en annan ström hämtar in layouten som visar den strömmen störst. Layouten du valde visas igen när händerna har gått."
+
 #~ msgid "Switch every built-in plugin back on"
 #~ msgstr "Slå på alla inbyggda tillägg igen"
 
@@ -13267,6 +13332,9 @@ msgstr "∞"
 
 #~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
 #~ msgstr "Stänger av objektivens konturer och skelett och slutar jämna ut."
+
+#~ msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
+#~ msgstr "Om du stänger av den tas listan Justerar, inställningarna för automatiska justeringar och bannern om att släpa efter bort. Telescope sänker fortfarande effekter, bildfrekvens och bithastighet som förut."
 
 #~ msgid "Switching it on asks for your password."
 #~ msgstr "Du behöver ange ditt lösenord för att slå på den."
@@ -13391,6 +13459,11 @@ msgstr "∞"
 #~ msgstr[0] "Telescope fungerar utan det. Fliken Tillägg i Inställningar visar vad som gick fel."
 #~ msgstr[1] "Telescope fungerar utan dem. Fliken Tillägg i Inställningar visar vad som gick fel."
 
+#~ msgid "Telescope works without the plugin. The Plugins tab in Settings shows what went wrong."
+#~ msgid_plural "Telescope works without them. The Plugins tab in Settings shows what went wrong."
+#~ msgstr[0] "Telescope fungerar utan tillägget. Fliken Tillägg i Inställningar visar vad som gick fel."
+#~ msgstr[1] "Telescope fungerar utan dem. Fliken Tillägg i Inställningar visar vad som gick fel."
+
 #, python-brace-format
 #~ msgid "Telescope {version} didn't start after updating, so it's held back. Try again?"
 #~ msgstr "Telescope {version} startade inte efter uppdateringen, så den hålls tillbaka. Vill du försöka igen?"
@@ -13422,6 +13495,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "The Telescope app on {phone} has changed since you paired it. Click Add device to pair it again."
 #~ msgstr "Telescope-appen på {phone} har ändrats sedan du parkopplade den. Klicka på Lägg till enhet för att parkoppla den igen."
+
+#~ msgid "The address of this computer that the link uses."
+#~ msgstr "Adressen till den här datorn som länken använder."
 
 #~ msgid "The browser warns that the connection isn't private: it's this computer's own certificate. On iPhone tap Show Details, then visit this website. In Chrome tap Advanced, then Proceed."
 #~ msgstr "Webbläsaren varnar för att anslutningen inte är privat: det är den här datorns eget certifikat. På iPhone trycker du på Visa detaljer och sedan på besök den här webbplatsen. I Chrome trycker du på Avancerat och sedan på Fortsätt."
@@ -13473,8 +13549,14 @@ msgstr "∞"
 #~ msgid "The existing build no longer works. Rebuild it against your system's FFmpeg."
 #~ msgstr "Det befintliga bygget fungerar inte längre. Bygg om det mot systemets FFmpeg."
 
+#~ msgid "The file type photos are saved as."
+#~ msgstr "Filtypen som foton sparas som."
+
 #~ msgid "The first stream switches it on, which asks for your password."
 #~ msgstr "Första strömningen slår på den och frågar efter ditt lösenord."
+
+#~ msgid "The folder path photos are saved in."
+#~ msgstr "Mappsökvägen där foton sparas."
 
 #~ msgid "The full log, in the temp folder (the system clears it)."
 #~ msgstr "Hela loggen, i temp-mappen (systemet rensar den)."
@@ -13558,6 +13640,10 @@ msgstr "∞"
 #~ msgid "The phone got hot and lowered the frame rate to {fps} fps for now."
 #~ msgstr "Telefonen blev för varm och sänkte bildfrekvensen till {fps} fps tills vidare."
 
+#, python-brace-format
+#~ msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}. The phone switches to {tele} when that changes."
+#~ msgstr "Telefonen använder fortfarande {live}, förmodligen för att motivet är för mörkt eller för nära för {tele}. Telefonen växlar till {tele} när det ändras."
+
 #~ msgid "The phone maker's own Night, HDR and Bokeh modes pause the video while they shoot"
 #~ msgstr "Telefontillverkarens egna lägen Natt, HDR och Bokeh pausar videon under tagningen"
 
@@ -13571,6 +13657,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "The phone refused to start streaming ({error})."
 #~ msgstr "Telefonen vägrade starta strömningen ({error})."
+
+#~ msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing. A photo keeps the size it began at."
+#~ msgstr "Telefonen skickar den minsta bild som ändå fyller den virtuella kameran, vilket är lättare för den här datorn att avkoda. Den går upp till den valda storleken när du zoomar in eller använder Automatisk inramning. Ett foto behåller storleken det började med."
 
 #, python-brace-format
 #~ msgid "The phone stayed on {live} by itself, most likely too dark or too close for {tele}. It switches once it can."
@@ -13606,17 +13695,30 @@ msgstr "∞"
 #~ msgid "The photo was interrupted by a change to the camera."
 #~ msgstr "Fotot avbröts av en ändring i kameran."
 
+#~ msgid "The picture already looks right and needs no changes."
+#~ msgstr "Bilden ser redan bra ut och behöver inga ändringar."
+
 #~ msgid "The picture apps see on the virtual camera while nothing is streaming."
 #~ msgstr "Bilden som appar ser på den virtuella kameran när inget strömmar."
 
 #~ msgid "The picture changed, so take the empty room again."
 #~ msgstr "Bilden ändrades, så fota det tomma rummet igen."
 
+#, python-brace-format
+#~ msgid "The plugin's folder ({folder}) is deleted from the plugins folder. To use the plugin again, add it again."
+#~ msgstr "Tilläggets mapp ({folder}) raderas från mappen för tillägg. Om du vill använda tillägget igen lägger du till det på nytt."
+
+#~ msgid "The processor is decoding for a while because the graphics card was too slow. The card gets another turn afterwards."
+#~ msgstr "Processorn avkodar en stund eftersom grafikkortet var för långsamt. Kortet får en ny tur efteråt."
+
 #~ msgid "The pyrnnoise package isn't installed."
 #~ msgstr "Paketet pyrnnoise är inte installerat."
 
 #~ msgid "The resolution, frame rate and format of the stream."
 #~ msgstr "Strömmens upplösning, bildfrekvens och format."
+
+#~ msgid "The sharpest share of the frames that gets stacked."
+#~ msgstr "Andelen av de skarpaste bildrutorna som staplas."
 
 #~ msgid "The shutter speed: slower is brighter but blurs movement."
 #~ msgstr "Slutartiden: långsammare är ljusare men gör rörelser suddiga."
@@ -13642,14 +13744,23 @@ msgstr "∞"
 #~ msgid "The temperature that counts as too hot"
 #~ msgstr "Temperaturen som räknas som för varm"
 
+#~ msgid "The temperature that counts as too hot."
+#~ msgstr "Temperaturen som räknas som för varm."
+
 #~ msgid "The update contains unexpected files, so it wasn't installed."
 #~ msgstr "Uppdateringen innehåller oväntade filer, så den installerades inte."
 
 #~ msgid "The update contains unexpected paths, so it wasn't installed."
 #~ msgstr "Uppdateringen innehåller oväntade sökvägar, så den installerades inte."
 
+#~ msgid "The version in this .zip replaces the installed version and its settings carry over. Like any added plugin, it's switched off at first."
+#~ msgstr "Versionen i den här zip-filen ersätter den installerade versionen och dess inställningar följer med. Precis som alla tillagda tillägg är det avstängt till en början."
+
 #~ msgid "The version in this .zip takes its place with the same settings. Like any plugin you add it starts out switched off."
 #~ msgstr "Versionen i den här zip-filen tar dess plats med samma inställningar. Precis som alla tillägg du lägger till är det avstängt från början."
+
+#~ msgid "The version of Telescope you're running"
+#~ msgstr "Versionen av Telescope som du kör"
 
 #~ msgid "The virtual camera, its size, extra cameras, video and microphone limits, and the Updates & About tab."
 #~ msgstr "Den virtuella kameran, dess storlek, extra kameror, gränser för video och mikrofon samt fliken Uppdateringar & Om."
@@ -13680,6 +13791,9 @@ msgstr "∞"
 
 #~ msgid "This is a source checkout, so it doesn't update itself."
 #~ msgstr "Det här körs från källkoden, så det uppdaterar inte sig självt."
+
+#~ msgid "This is the vision pack, not a plugin. It's being checked and installed in the background and the download banner shows how it goes."
+#~ msgstr "Det här är Vision-paketet, inte ett tillägg. Det kontrolleras och installeras i bakgrunden, och nedladdningsfältet visar förloppet."
 
 #~ msgid "This isn't a .cube LUT: it doesn't say its size."
 #~ msgstr "Det här är inte en .cube-LUT: den anger inte sin storlek."
@@ -13713,6 +13827,9 @@ msgstr "∞"
 
 #~ msgid "This phone's saved camera, output, transform, framing and background settings"
 #~ msgstr "Den här telefonens sparade inställningar för kamera, utgående ström, vändning och zoom, inramning och bakgrund"
+
+#~ msgid "This plugin has technical limitations that will likely never get resolved. Do not expect it to work perfectly."
+#~ msgstr "Det här tillägget har tekniska begränsningar som sannolikt aldrig kommer att lösas. Förvänta dig inte att det fungerar felfritt."
 
 #, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
@@ -13840,6 +13957,13 @@ msgstr "∞"
 #~ msgid "Version {version} is out. <a href=\"{url}\">Download it from its release page</a> and install it here to replace this one."
 #~ msgstr "Version {version} är ute. <a href=\"{url}\">Ladda ner den från dess releasesida</a> och installera den här för att ersätta den gamla."
 
+#, python-brace-format
+#~ msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here to replace the current version."
+#~ msgstr "Version {version} har släppts. <a href=\"{url}\">Ladda ner den från tilläggets versionssida</a> och installera den här för att ersätta den nuvarande versionen."
+
+#~ msgid "Vulkan first is the default and how Telescope drew before. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
+#~ msgstr "Vulkan först är standard och så som Telescope ritade tidigare. DirectX 12 först låter grafikkortet skicka bilder till effekter utan kopiering genom minnet, vilket kan använda mindre processor med effekter och mer minne, beroende på kortet. Ändringen börjar gälla efter en omstart."
+
 #~ msgid "Waiting for the browser. Scan the code on the Browser camera card and tap Start."
 #~ msgstr "Väntar på webbläsaren. Skanna koden på kortet Webbläsarkamera och tryck på Start."
 
@@ -13858,6 +13982,9 @@ msgstr "∞"
 
 #~ msgid "Warnings"
 #~ msgstr "Varningar"
+
+#~ msgid "Webcams, cameras and phones connected to this computer. Plugging one in adds it here."
+#~ msgstr "Webbkameror, kameror och telefoner som är anslutna till den här datorn. När du kopplar in en läggs den till här."
 
 #~ msgid "What happens while someone else is in the picture"
 #~ msgstr "Vad som händer medan någon annan är i bilden"
@@ -13904,6 +14031,9 @@ msgstr "∞"
 #~ msgid "Which of this computer's addresses the code points to"
 #~ msgstr "Vilken av den här datorns adresser som koden pekar på"
 
+#~ msgid "Which of this computer's addresses the code points to."
+#~ msgstr "Vilken av den här datorns adresser som koden pekar på."
+
 #~ msgid "Which of this computer's addresses the link points to"
 #~ msgstr "Vilken av den här datorns adresser länken pekar på"
 
@@ -13927,6 +14057,12 @@ msgstr "∞"
 
 #~ msgid "Without Spout capture the senders aren't in the device picker and the Spout capture card is gone too."
 #~ msgstr "Utan Spout-fångst finns inte sändarna i enhetsväljaren och kortet Spout-fångst är också borta."
+
+#~ msgid "Without Spout capture the senders aren't in the source picker and the Spout capture card is gone too."
+#~ msgstr "Utan Spout-fångst finns inte Spout-sändarna i källistan och kortet Spout-fångst försvinner också."
+
+#~ msgid "Without Spout send the Spout send card is gone and no picture is shared."
+#~ msgstr "Utan Spout send finns inget Spout send-kort och ingen bild delas."
 
 #~ msgid "Without it AI apps can't connect to Telescope."
 #~ msgstr "Utan det kan AI-appar inte ansluta till Telescope."
@@ -13972,6 +14108,9 @@ msgstr "∞"
 
 #~ msgid "Without it there's no Expose for my face card and the phone meters the point you tap or the whole picture."
 #~ msgstr "Utan det finns inte kortet Exponera för mitt ansikte och telefonen mäter på punkten du trycker på eller hela bilden."
+
+#~ msgid "Without it there's no Filters card and the picture isn't sharpened, cleaned up or finished."
+#~ msgstr "Utan det finns inte kortet Filter och bilden varken skärps, rensas upp eller ges slutfinish."
 
 #~ msgid "Without it there's no Fun pack card and the picture has no effects."
 #~ msgstr "Utan det finns inte kortet Fun pack och bilden har inga effekter."
@@ -14027,14 +14166,104 @@ msgstr "∞"
 #~ msgid "Without it whatever it added to Telescope is gone. Its settings stay saved for when you switch it back on."
 #~ msgstr "Utan det försvinner allt som det lade till i Telescope. Inställningarna sparas tills du slår på det igen."
 
+#~ msgid "Without the 3D plugin there's no 3D card and two streams only go to their own cameras."
+#~ msgstr "Utan tillägget 3D finns inte kortet 3D och två strömmar går bara till sina egna kameror."
+
+#~ msgid "Without the Auto framing plugin there's no Auto framing card and the zoom only changes when you change it."
+#~ msgstr "Utan tillägget Automatisk inramning finns inte kortet Automatisk inramning och zoomen ändras bara när du ändrar den."
+
+#~ msgid "Without the Automatic streaming plugin, Automatic streaming stops and it and the sign-in option disappear from Settings. Telescope still opens at sign-in if it did before."
+#~ msgstr "Utan tillägget Automatisk strömning stoppas Automatisk strömning, och både det och inloggningsalternativet försvinner från Inställningar. Telescope öppnas fortfarande vid inloggning om det gjorde det tidigare."
+
+#~ msgid "Without the Background plugin there's no Background card and the background is shown the way the camera sees it."
+#~ msgstr "Utan tillägget Bakgrund finns inte kortet Bakgrund och bakgrunden visas som kameran ser den."
+
+#~ msgid "Without the Chroma key plugin there's no Chroma key card and a green screen isn't replaced."
+#~ msgstr "Utan tillägget Chroma key finns inte kortet Chroma key och en grön skärm ersätts inte."
+
+#~ msgid "Without the Cinema tools plugin there's no Cinema tools card and the preview shows only the picture."
+#~ msgstr "Utan tillägget Cinema tools finns inte kortet Cinema tools och förhandsvisningen visar bara bilden."
+
+#~ msgid "Without the Colour grading plugin there's no Colour grading card and the picture has the camera's colours."
+#~ msgstr "Utan tillägget Colour grading finns inte kortet Colour grading och bilden har kamerans färger."
+
+#~ msgid "Without the Desk and document mode plugin there's no Desk mode card and the picture is shown the way the camera sees it."
+#~ msgstr "Utan tillägget Skrivbords- och dokumentläge finns inte kortet Skrivbordsläge och bilden visas som kameran ser den."
+
+#~ msgid "Without the Expose for my face plugin there's no Expose for my face card and the phone meters the point you tap or the whole picture."
+#~ msgstr "Utan tillägget Exponera för mitt ansikte finns inte kortet Exponera för mitt ansikte och telefonen mäter punkten du trycker på eller hela bilden."
+
+#~ msgid "Without the Fun pack plugin there's no Fun pack card and the picture has no effects."
+#~ msgstr "Utan tillägget Fun pack finns inte kortet Fun pack och bilden har inga effekter."
+
+#~ msgid "Without the Keyboard shortcuts plugin no shortcut does anything and Keyboard shortcuts isn't in Settings (your shortcuts are saved for when the plugin is on again)."
+#~ msgstr "Utan tillägget Kortkommandon gör inga kortkommandon någonting och Kortkommandon finns inte i Inställningar (dina kortkommandon sparas tills tillägget är på igen)."
+
+#~ msgid "Without the MCP server plugin AI apps can't connect to Telescope."
+#~ msgstr "Utan tillägget MCP-server kan inte AI-appar ansluta till Telescope."
+
+#~ msgid "Without the Microphone plugin there's no Microphone card or Mute in the tray menu and Telescope doesn't make a virtual microphone."
+#~ msgstr "Utan tillägget Mikrofon finns varken kortet Mikrofon eller Tysta i menyn i meddelandefältet, och Telescope skapar ingen virtuell mikrofon."
+
+#~ msgid "Without the Monitoring plugin there's no Phone card and nothing warns you about a low battery or a hot phone."
+#~ msgstr "Utan tillägget Övervakning finns inte kortet Telefon och ingenting varnar dig för lågt batteri eller en varm telefon."
+
+#~ msgid "Without the Name tag plugin there's no Name tag card and nothing is drawn on the picture."
+#~ msgstr "Utan tillägget Namnskylt finns inte kortet Namnskylt och inget ritas på bilden."
+
+#~ msgid "Without the On Air sign plugin there's no On Air tab in Settings and no sign or webhook."
+#~ msgstr "Utan tillägget On Air-skylt finns ingen On Air-flik i Inställningar och ingen skylt eller webhook."
+
+#~ msgid "Without the Photos plugin there's no Photos card and no Take photo shortcut."
+#~ msgstr "Utan tillägget Foton finns inte kortet Foton och inget kortkommando för Ta foto."
+
+#~ msgid "Without the Phototrap plugin there's no Phototrap card and nothing is watched for movement."
+#~ msgstr "Utan tillägget Phototrap finns inget Phototrap-kort och ingenting bevakas för rörelse."
+
 #~ msgid "Without the Presets plugin there's no Presets button in the header (your saved presets aren't deleted)."
 #~ msgstr "Utan tillägget Förinställningar finns ingen knapp för Förinställningar i sidhuvudet (dina sparade förinställningar raderas inte)."
+
+#~ msgid "Without the Preview plugin the window doesn't show the picture but apps using the virtual camera still get it."
+#~ msgstr "Utan tillägget Förhandsvisning visar fönstret inte bilden, men appar som använder den virtuella kameran får den ändå."
+
+#~ msgid "Without the Privacy blur plugin there's no Privacy blur card and nothing gets hidden when someone walks in."
+#~ msgstr "Utan tillägget Integritetsoskärpa finns inte kortet Integritetsoskärpa och inget döljs när någon kommer in."
+
+#~ msgid "Without the QR code reader plugin there's no QR code card and codes in the picture are left alone."
+#~ msgstr "Utan tillägget QR-kodläsare finns inte kortet QR-koder och koder i bilden lämnas orörda."
+
+#~ msgid "Without the Setup guide plugin the setup checklist never shows, not even when nothing is set up yet."
+#~ msgstr "Utan tillägget Kom igång-guide visas aldrig checklistan för att komma igång, inte ens när ingenting är inställt ännu."
 
 #~ msgid "Without the Several cameras in one picture plugin there's no One picture card and each stream only goes to its own camera."
 #~ msgstr "Utan tillägget Flera kameror i en bild finns inte kortet En bild och varje ström går bara till sin egen kamera."
 
+#~ msgid "Without the Stargazer plugin there's no Stargazer card and no frames are stacked."
+#~ msgstr "Utan tillägget Stargazer finns inget Stargazer-kort och inga bildrutor staplas."
+
+#~ msgid "Without the Stats plugin there's no Stats card. The stream is not affected."
+#~ msgstr "Utan tillägget Statistik finns inte kortet Statistik. Strömmen påverkas inte."
+
+#~ msgid "Without the Stream output plugin there's no Stream output card and streams use whatever size and format the phone picks."
+#~ msgstr "Utan tillägget Utgående ström finns inte kortet Utgående ström, och strömmar använder den storlek och det format som telefonen väljer."
+
+#~ msgid "Without the Teleprompter plugin there's no Teleprompter card and the phone never shows a script."
+#~ msgstr "Utan tillägget Teleprompter finns inte kortet Teleprompter och telefonen visar aldrig något manus."
+
+#~ msgid "Without the Transforms plugin there's no Transforms card and the picture goes out exactly as the phone sends it."
+#~ msgstr "Utan tillägget Vändning och zoom finns inte kortet Vändning och zoom och bilden matas ut exakt så som telefonen skickar den."
+
+#~ msgid "Without the Wait screen plugin Wait screen isn't in Settings and between streams apps might see a black picture or nothing at all."
+#~ msgstr "Utan tillägget Väntebild finns inte Väntebild i Inställningar och mellan strömningar kan appar se en svart bild eller ingenting alls."
+
 #~ msgid "Without the Webcams plugin webcams aren't in the device picker and the Webcam card is gone too."
 #~ msgstr "Utan tillägget Webbkameror finns inte webbkameror i enhetsväljaren och kortet Webbkamera är också borta."
+
+#~ msgid "Without the Webcams plugin webcams aren't in the source picker and the Webcam card is gone too."
+#~ msgstr "Utan tillägget Webbkameror finns inte webbkameror i källistan och kortet Webbkamera försvinner också."
+
+#~ msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
+#~ msgstr "Utan tillägget är det som det lade till i Telescope borta. Dess inställningar sparas tills du slår på det igen."
 
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "Fungerar på iPhone och andra enheter med en webbläsare. Inget behöver installeras."
@@ -14055,6 +14284,11 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "You lose what's new since then. Plugins written in Lua don't run in {version}, and settings that didn't exist then are ignored."
 #~ msgstr "Du förlorar det som är nytt sedan dess. Tillägg skrivna i Lua fungerar inte i {version}, och inställningar som inte fanns då ignoreras."
+
+#~ msgid "You turned this off in Plugins. To get it back, open Plugins in Settings and switch it on."
+#~ msgid_plural "You turned these off in Plugins. To get them back, open Plugins in Settings and switch them on."
+#~ msgstr[0] "Du stängde av det här i Tillägg. Öppna Tillägg i Inställningar och slå på det igen för att få tillbaka det."
+#~ msgstr[1] "Du stängde av de här i Tillägg. Öppna Tillägg i Inställningar och slå på dem igen för att få tillbaka dem."
 
 #~ msgid "Your desktop asks you to confirm global shortcuts, and you can change their keys in its own settings. The key it settled on shows next to each one."
 #~ msgstr "Din skrivbordsmiljö ber dig bekräfta globala kortkommandon, och du kan ändra tangenterna i dess egna inställningar. Tangenten som valdes visas bredvid varje kortkommando."

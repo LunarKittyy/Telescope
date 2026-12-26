@@ -155,7 +155,6 @@
     <string name="probe_error_too_hot">手机温度过高，请等它冷却后再试。</string>
     <string name="probe_error_no_permission">需要相机权限。</string>
     <string name="probe_step_detail">%1$s：%2$s（%3$s）</string>
-    <string name="probe_cache_saved">已保存到应用缓存。点按“复制报告”即可复制到剪贴板。</string>
     <string name="probe_cache_failed">无法保存缓存文件。关闭前请先在这里复制报告。</string>
     <string name="probe_leave_title">要停止相机检测吗？</string>
     <string name="probe_leave_message">目前已收集的结果会保存到报告中。</string>
@@ -183,9 +182,7 @@
     <string name="preview_may_stretch">预览画面可能拉伸 - 无法读取相机信息。</string>
     <string name="notes_close">关闭提词器</string>
     <string name="notif_channel_streaming">串流</string>
-    <string name="notif_channel_streaming_desc">在相机向电脑串流时显示</string>
     <string name="notif_channel_waiting">正在等待电脑</string>
-    <string name="notif_channel_waiting_desc">当 Telescope 正在等待已配对的电脑启动相机时显示</string>
     <string name="notif_channel_usb">与电脑的 USB 直连</string>
     <string name="notif_streaming_title">正在串流</string>
     <string name="notif_camera_streaming">相机正在串流</string>

@@ -1246,7 +1246,7 @@ impl Plugin for MicrophonePlugin {
             name: NAME.into(),
             title: n_("Microphone").into(),
             about: n_("Use the phone's microphone on this computer.").into(),
-            when_off: n_("Without the Microphone plugin there's no Microphone card or Mute in the tray menu and Telescope doesn't make a virtual microphone.").into(),
+            when_off: n_("The phone's microphone stops working in call apps too.").into(),
             category: "sound".into(),
             icon: "mic".into(),
             device_local: true,
