@@ -19,6 +19,21 @@ fn a_notice_shows_its_words_and_ok_closes_it() {
 }
 
 #[test]
+fn enter_and_escape_close_it() {
+    use slint::platform::{Key, WindowEvent};
+    i_slint_backend_testing::init_no_event_loop();
+    for key in [Key::Return, Key::Escape] {
+        let ui = telescope_shell::notice::build("Telescope is already running", "Close it there.").unwrap();
+        ui.show().unwrap();
+        ui.window().dispatch_event(WindowEvent::WindowActiveChanged(true));
+        ui.window().dispatch_event(WindowEvent::KeyPressed { text: "a".into() });
+        assert!(ui.window().is_visible());
+        ui.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
+        assert!(!ui.window().is_visible(), "{key:?} did nothing");
+    }
+}
+
+#[test]
 fn it_opens_tall_enough_for_the_ok_button() {
     use i_slint_core::{item_tree::ItemTreeRc, items::Orientation, lengths::LogicalLength, window::WindowInner};
     i_slint_backend_testing::init_no_event_loop();
