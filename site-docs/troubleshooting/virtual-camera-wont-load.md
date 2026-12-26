@@ -130,6 +130,16 @@ You can also close the other app, click **Unload** under **Virtual camera & phon
 
 OBS or another app has the camera open. Close every app that uses it and apply the size again.
 
+## "You don't have permission to use /dev/video11" {#permission}
+
+Linux lets the person sitting at the computer use its cameras. Over remote desktop, or while someone else is signed in on the screen, you need to be in the `video` group for that.
+
+```sh
+sudo usermod -aG video $USER
+```
+
+Restart the computer after it.
+
 ## The camera is gone after a restart {#after-restart}
 
 Click **Start streaming**{{ <button_icon name="play" /> }} and it's back. To have it there after every restart, leave **Also switch it on at every startup** ticked in the password dialog, or switch on **Load when the computer starts** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings.
