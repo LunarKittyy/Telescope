@@ -67,7 +67,7 @@ High quality cutout
 It's for comfort, not privacy. It doesn't stop automatic photos from Phototrap or Stargazer.
 
 {% <upcoming version="5.5.0"> %}
-Background works without the vision download. Only **High quality cutout** needs its own. Up to the middle, **Edges** follows your own outline closely. Further up it turns into a wide soft one.
+Background works without the vision download. Only **High quality cutout** needs its own. Up to the middle, **Edges** follows your own outline closely. Further up it turns into a wide soft one. A chair or sofa next to you that's still sharp gets blurred or replaced after standing still for about five seconds.
 {% </upcoming> %}
 
 {% <fold title="What it looks like while it catches up"> %}

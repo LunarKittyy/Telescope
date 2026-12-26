@@ -414,9 +414,9 @@ fn asked(runner: &mut Runner, look: &Look) -> Vec<f32> {
 }
 
 type Job = Box<dyn FnOnce(&mut Runner) + Send>;
-/// How many streams' looks may wait, and how long the thread for them stays without any.
+/// How many streams' looks may wait, and how long the thread for them stays without any: it takes several MB, which are free again between looks.
 const WAITING: usize = 4;
-const IDLE: Duration = Duration::from_secs(5);
+const IDLE: Duration = Duration::from_millis(200);
 
 /// Has the one thread for all streams' looks do this one. False when it has too many already.
 fn beside(job: Job) -> bool {

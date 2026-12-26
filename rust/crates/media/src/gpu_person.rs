@@ -786,7 +786,7 @@ mod tests {
         };
         let kit = gpu.scoped(|| PersonKit::build(&gpu)).unwrap().unwrap();
         let mut state = PersonState { aware: false, ..kit.state(&gpu, (1280, 720)) };
-        let mut next = |state: &mut PersonState, number: u64, lamp: bool| {
+        let next = |state: &mut PersonState, number: u64, lamp: bool| {
             state.second.rest();
             shown(&gpu, &kit, state, number, lamp)
         };
