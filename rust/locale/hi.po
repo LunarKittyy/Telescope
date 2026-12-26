@@ -4035,9 +4035,6 @@ msgstr[1] "इसे {plugins} चाहिए, जो बंद हैं. उ�
 msgid "Nerd"
 msgstr "विस्तृत"
 
-msgid "Network presence unavailable"
-msgstr "नेटवर्क पर उपस्थिति उपलब्ध नहीं है"
-
 msgid "Network stream"
 msgstr "नेटवर्क स्ट्रीम"
 
@@ -4932,8 +4929,8 @@ msgstr "फ़ोन का कैमरा खुल रहा है... ({seco
 msgid "Phones and cameras on this network that you can add in one press."
 msgstr "इस नेटवर्क के वे फ़ोन और कैमरे जिन्हें आप एक बार दबाकर जोड़ सकते हैं."
 
-msgid "Phones will be checked over HTTPS instead."
-msgstr "इसकी जगह फ़ोन HTTPS पर जाँचे जाएँगे."
+msgid "Phones may take longer to show up"
+msgstr ""
 
 msgid "Photo mode"
 msgstr "फ़ोटो मोड"
@@ -7437,6 +7434,9 @@ msgstr "Telescope adb के बिना USB केबल इस्तेमा
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope को adb नहीं मिल रहा. इस विंडो को बंद करें और कार्ड पर adb पाएं बटन दबाएं."
+
+msgid "Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."
+msgstr ""
 
 msgid "Telescope can't open that file."
 msgstr "Telescope वह फ़ाइल नहीं खोल सकता."
@@ -12515,6 +12515,9 @@ msgstr "∞"
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "{tools} की ज़रूरत है (pulseaudio-utils में; PipeWire सिस्टम भी इसका इस्तेमाल करते हैं)."
 
+#~ msgid "Network presence unavailable"
+#~ msgstr "नेटवर्क पर उपस्थिति उपलब्ध नहीं है"
+
 #~ msgid "Network streams are removed from Add a source and the source picker."
 #~ msgstr "नेटवर्क स्ट्रीम “स्रोत जोड़ें” और स्रोत की सूची, दोनों से हटा दी जाएंगी."
 
@@ -12797,6 +12800,9 @@ msgstr "∞"
 
 #~ msgid "Phones and connection"
 #~ msgstr "फ़ोन और कनेक्शन"
+
+#~ msgid "Phones will be checked over HTTPS instead."
+#~ msgstr "इसकी जगह फ़ोन HTTPS पर जाँचे जाएँगे."
 
 #~ msgid "Photos from the nearest focus to the farthest, for focus stacking"
 #~ msgstr "फ़ोकस स्टैकिंग के लिए, सबसे नज़दीकी फ़ोकस से सबसे दूर तक की फ़ोटो"

@@ -2082,6 +2082,18 @@ impl WindowInner {
             height_property.set(size.height_length());
         };
 
+        // Telescope patch: a dialog's pop-up is called what the dialog in it is called, or screen readers find a window without a name
+        if let Some(window_item) = ItemRef::downcast_pin(popup_root) {
+            let root = ItemRc::new_root(popup_componentrc.clone()).downgrade();
+            crate::items::WindowItem::FIELD_OFFSETS.title().apply_pin(window_item).set_binding(move || {
+                let dialog = root.upgrade().and_then(|root| crate::accessibility::accessible_descendents(&root).next());
+                dialog
+                    .filter(|d| d.accessible_role() == crate::items::AccessibleRole::Groupbox)
+                    .and_then(|d| d.accessible_string_property(crate::accessibility::AccessibleStringProperty::Label))
+                    .unwrap_or_default()
+            });
+        }
+
         let popup_id = self.next_popup_id.get();
         self.next_popup_id.set(popup_id.checked_add(1).unwrap());
         let parent_window_adapter_weak = Rc::downgrade(&self.window_adapter());

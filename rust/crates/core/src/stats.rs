@@ -324,6 +324,8 @@ pub struct SourceStats {
     paused_ns: AtomicU64,
     /// The biggest picture's bytes since the last reading.
     biggest: AtomicU64,
+    /// The connection dropped and no picture has come since.
+    away: AtomicBool,
     /// Whether the decoder is the graphics card's.
     decoder_on_card: AtomicBool,
     /// Whether it's the processor's and reads H.265.
@@ -357,6 +359,7 @@ impl SourceStats {
             pace_ns: AtomicU64::new(0),
             paused_ns: AtomicU64::new(0),
             biggest: AtomicU64::new(0),
+            away: AtomicBool::new(false),
             decoder_on_card: AtomicBool::new(false),
             h265_on_processor: AtomicBool::new(false),
             stages: std::array::from_fn(|_| StageAcc::default()),
@@ -377,8 +380,20 @@ impl SourceStats {
     /// Frames came in from the feed, with the bytes behind them (a frame the decoder skipped to keep up counts too).
     #[inline]
     pub fn received(&self, frames: u64, bytes: u64) {
+        self.away.store(false, Ordering::Relaxed);
         self.received.fetch_add(frames, Ordering::Relaxed);
         self.bytes.fetch_add(bytes, Ordering::Relaxed);
+    }
+
+    /// The connection dropped: the stream has no load until pictures come again, and the gap isn't counted as a pause.
+    pub fn dropped_off(&self) {
+        self.away.store(true, Ordering::Relaxed);
+        self.arrived_at_ns.store(0, Ordering::Relaxed);
+    }
+
+    /// Whether the connection dropped and no picture has come since.
+    pub fn is_away(&self) -> bool {
+        self.away.load(Ordering::Relaxed)
     }
 
     /// The steps thread had a picture for this long, everything it does with one included.
@@ -1145,6 +1160,7 @@ fn sample(e: &mut Entry, now_ns: u64) -> (SourceSnapshot, Work) {
     let need = |ms: f32, pictures: f32| if pictures > 0.0 { ms / 1000.0 / pictures * wanted } else { 0.0 };
     let work = Work {
         source_id: meta.source_id.clone(),
+        away: e.stats.is_away(),
         seconds: now_ns.saturating_sub(e.stats.started_ns) / SECOND,
         target_fps,
         arrived_fps: rates.received_fps,

@@ -130,6 +130,13 @@ jobs:
         run: |
           app=target/debug/telescope-rs
           mkdir -p smoke
+          # Built before the app starts: compiling it can take longer than the app is left running
+          cat > "$RUNNER_TEMP/windows.swift" <<'EOF'
+          import CoreGraphics
+          let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          for window in windows { print(window["kCGWindowOwnerName"] ?? "?") }
+          EOF
+          swiftc "$RUNNER_TEMP/windows.swift" -o "$RUNNER_TEMP/windows"
           "$app" --quit-after 30 > smoke/app.log 2>&1 &
           running=$!
           answered=
@@ -144,13 +151,8 @@ jobs:
           kill -0 "$running"
           sleep 15
           screencapture -x smoke/screen.png || true
-          cat > "$RUNNER_TEMP/windows.swift" <<'EOF'
-          import CoreGraphics
-          let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-          for window in windows { print(window["kCGWindowOwnerName"] ?? "?") }
-          EOF
-          swift "$RUNNER_TEMP/windows.swift" | tee smoke/windows.txt
-          grep -q telescope smoke/windows.txt
+          "$RUNNER_TEMP/windows" | tee smoke/windows.txt
+          grep -q telescope smoke/windows.txt || { echo "No telescope window among:"; cat smoke/windows.txt; exit 1; }
           wait "$running"
           cat smoke/app.log
 

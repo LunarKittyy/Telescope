@@ -4035,9 +4035,6 @@ msgstr[1] "Nécessite {plugins}, qui sont désactivés. Activez-les aussi."
 msgid "Nerd"
 msgstr "Expert"
 
-msgid "Network presence unavailable"
-msgstr "Détection sur le réseau indisponible"
-
 msgid "Network stream"
 msgstr "Flux réseau"
 
@@ -4932,8 +4929,8 @@ msgstr "Ouverture de la caméra du téléphone... ({seconds}s)"
 msgid "Phones and cameras on this network that you can add in one press."
 msgstr "Téléphones et caméras de ce réseau que vous pouvez ajouter en un clic."
 
-msgid "Phones will be checked over HTTPS instead."
-msgstr "Les téléphones seront vérifiés en HTTPS à la place."
+msgid "Phones may take longer to show up"
+msgstr ""
 
 msgid "Photo mode"
 msgstr "Mode photo"
@@ -7437,6 +7434,9 @@ msgstr "Telescope peut utiliser le câble USB sans adb."
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope ne trouve pas adb. Fermez cette fenêtre et utilisez Obtenir adb sur la carte."
+
+msgid "Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."
+msgstr ""
 
 msgid "Telescope can't open that file."
 msgstr "Telescope ne peut pas ouvrir ce fichier."
@@ -12515,6 +12515,9 @@ msgstr "∞"
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "Nécessite {tools} (dans pulseaudio-utils ; les systèmes PipeWire l'utilisent également)."
 
+#~ msgid "Network presence unavailable"
+#~ msgstr "Détection sur le réseau indisponible"
+
 #~ msgid "Network streams are removed from Add a source and the source picker."
 #~ msgstr "Les flux réseau ne sont plus proposés dans « Ajouter une source » ni dans la liste des sources."
 
@@ -12797,6 +12800,9 @@ msgstr "∞"
 
 #~ msgid "Phones and connection"
 #~ msgstr "Téléphones et connexion"
+
+#~ msgid "Phones will be checked over HTTPS instead."
+#~ msgstr "Les téléphones seront vérifiés en HTTPS à la place."
 
 #~ msgid "Photos from the nearest focus to the farthest, for focus stacking"
 #~ msgstr "Photos de la mise au point la plus proche à la plus lointaine, pour l'empilement de mises au point"

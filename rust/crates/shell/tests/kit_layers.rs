@@ -191,3 +191,13 @@ fn a_dialog_dims_the_window_behind_it_until_it_is_gone() {
         assert!(shot(&ui).rgba == before.rgba, "the window is as it was in look {index}");
     }
 }
+
+#[test]
+fn a_dialogs_pop_up_has_the_dialogs_name_for_a_screen_reader() {
+    let _still = offscreen::freeze_clock();
+    let ui = make(DIALOG, 400.0, 300.0);
+    ui.invoke("go", &[]).unwrap();
+    step(FRAME);
+    let troubles = telescope_shell::walk::walk(&ui).troubles;
+    assert!(troubles.iter().all(|t| !t.contains("has no name")), "{troubles:?}");
+}

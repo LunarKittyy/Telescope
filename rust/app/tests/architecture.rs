@@ -608,3 +608,11 @@ fn every_name_a_card_declares_is_used() {
     assert!(cards > 30, "only {cards} cards found");
     assert!(unused.is_empty(), "{unused:?}");
 }
+
+/// The Mac start check closes the app after 30 s, and compiling the window lister after it started once took longer than that.
+#[test]
+fn the_mac_start_check_compiles_before_it_starts_the_app() {
+    let workflow = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/rust-macos.yml")).unwrap();
+    let (compile, start) = (workflow.find("swiftc ").expect("the lister is compiled"), workflow.find("\"$app\" --quit-after").expect("the app is started"));
+    assert!(compile < start && !workflow.contains("swift \"$RUNNER_TEMP"));
+}

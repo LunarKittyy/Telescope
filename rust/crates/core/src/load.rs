@@ -140,6 +140,8 @@ impl PhoneSide {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Work {
     pub source_id: String,
+    /// Its connection dropped, so there is nothing to measure.
+    pub away: bool,
     pub seconds: u64,
     /// The rate asked for.
     pub target_fps: f32,
@@ -245,8 +247,8 @@ pub struct Meter {
 
 impl Meter {
     pub fn next(&mut self, works: &[Work], app: AppWork) -> Option<Load> {
-        self.streams.retain(|id, _| works.iter().any(|w| w.source_id == *id));
-        for w in works.iter().filter(|w| w.seconds >= SETTLED) {
+        self.streams.retain(|id, _| works.iter().any(|w| !w.away && w.source_id == *id));
+        for w in works.iter().filter(|w| !w.away && w.seconds >= SETTLED) {
             let stream = self.streams.entry(w.source_id.clone()).or_default();
             let before = stream.kept.back().is_none_or(|b| b.is_short());
             stream.short = w.is_short() && (stream.short || (before && w.phone_fresh));

@@ -4034,9 +4034,6 @@ msgstr[1] "Behöver {plugins}, som är avstängda. Sätt på dem också."
 msgid "Nerd"
 msgstr "Nörd"
 
-msgid "Network presence unavailable"
-msgstr "Nätverksnärvaro är inte tillgänglig"
-
 msgid "Network stream"
 msgstr "Nätverksström"
 
@@ -4931,8 +4928,8 @@ msgstr "Telefonens kamera öppnas... ({seconds}s)"
 msgid "Phones and cameras on this network that you can add in one press."
 msgstr "Telefoner och kameror på det här nätverket som du kan lägga till med ett tryck."
 
-msgid "Phones will be checked over HTTPS instead."
-msgstr "Telefonerna kontrolleras i stället över HTTPS."
+msgid "Phones may take longer to show up"
+msgstr ""
 
 msgid "Photo mode"
 msgstr "Fotoläge"
@@ -7436,6 +7433,9 @@ msgstr "Telescope kan använda USB-kabeln utan adb."
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope hittar inte adb. Stäng det här och använd Hämta adb på kortet."
+
+msgid "Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."
+msgstr ""
 
 msgid "Telescope can't open that file."
 msgstr "Telescope kan inte öppna den filen."
@@ -12514,6 +12514,9 @@ msgstr "∞"
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "Behöver {tools} (i pulseaudio-utils; PipeWire-system använder det också)."
 
+#~ msgid "Network presence unavailable"
+#~ msgstr "Nätverksnärvaro är inte tillgänglig"
+
 #~ msgid "Network streams are removed from Add a source and the source picker."
 #~ msgstr "Nätverksströmmar tas bort från Lägg till en källa och källistan."
 
@@ -12793,6 +12796,9 @@ msgstr "∞"
 
 #~ msgid "Phones and connection"
 #~ msgstr "Telefoner och anslutning"
+
+#~ msgid "Phones will be checked over HTTPS instead."
+#~ msgstr "Telefonerna kontrolleras i stället över HTTPS."
 
 #~ msgid "Photos from the nearest focus to the farthest, for focus stacking"
 #~ msgstr "Foton från närmaste fokus till det mest avlägsna, för fokusstackning"

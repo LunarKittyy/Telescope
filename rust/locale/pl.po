@@ -4044,9 +4044,6 @@ msgstr[2] "Wymaga {plugins}, które są wyłączone. Włącz je też."
 msgid "Nerd"
 msgstr "Szczegółowy"
 
-msgid "Network presence unavailable"
-msgstr "Obecność w sieci niedostępna"
-
 msgid "Network stream"
 msgstr "Strumień sieciowy"
 
@@ -4941,8 +4938,8 @@ msgstr "Kamera w telefonie otwiera się... ({seconds} s)"
 msgid "Phones and cameras on this network that you can add in one press."
 msgstr "Telefony i kamery w tej sieci, które możesz dodać jednym kliknięciem."
 
-msgid "Phones will be checked over HTTPS instead."
-msgstr "Telefony zostaną sprawdzone zamiast tego przez HTTPS."
+msgid "Phones may take longer to show up"
+msgstr ""
 
 msgid "Photo mode"
 msgstr "Tryb zdjęć"
@@ -7453,6 +7450,9 @@ msgstr "Telescope może używać kabla USB bez adb."
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope nie może znaleźć adb. Zamknij to i użyj przycisku „Pobierz adb” na karcie."
+
+msgid "Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."
+msgstr ""
 
 msgid "Telescope can't open that file."
 msgstr "Telescope nie może otworzyć tego pliku."
@@ -12543,6 +12543,9 @@ msgstr "∞"
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "Wymaga pakietu {tools} (w pulseaudio-utils; systemy z PipeWire również go używają)."
 
+#~ msgid "Network presence unavailable"
+#~ msgstr "Obecność w sieci niedostępna"
+
 #~ msgid "Network streams are removed from Add a source and the source picker."
 #~ msgstr "Strumienie sieciowe znikają z okna Dodaj źródło i z listy źródeł."
 
@@ -12825,6 +12828,9 @@ msgstr "∞"
 
 #~ msgid "Phones and connection"
 #~ msgstr "Telefony i połączenie"
+
+#~ msgid "Phones will be checked over HTTPS instead."
+#~ msgstr "Telefony zostaną sprawdzone zamiast tego przez HTTPS."
 
 #~ msgid "Photos from the nearest focus to the farthest, for focus stacking"
 #~ msgstr "Zdjęcia od najbliższego do najdalszego punktu ostrości na potrzeby łączenia ostrości (focus stacking)"

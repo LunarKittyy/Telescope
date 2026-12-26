@@ -4035,9 +4035,6 @@ msgstr[1] "Richiede {plugins}, che sono disattivati. Attivali anche."
 msgid "Nerd"
 msgstr "Nerd"
 
-msgid "Network presence unavailable"
-msgstr "Presenza in rete non disponibile"
-
 msgid "Network stream"
 msgstr "Streaming di rete"
 
@@ -4932,8 +4929,8 @@ msgstr "La fotocamera del telefono si sta aprendo... ({seconds}s)"
 msgid "Phones and cameras on this network that you can add in one press."
 msgstr "Telefoni e fotocamere su questa rete che puoi aggiungere con un clic."
 
-msgid "Phones will be checked over HTTPS instead."
-msgstr "I telefoni verranno controllati tramite HTTPS."
+msgid "Phones may take longer to show up"
+msgstr ""
 
 msgid "Photo mode"
 msgstr "Modalità foto"
@@ -7437,6 +7434,9 @@ msgstr "Telescope può usare il cavo USB senza adb."
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope non trova adb. Chiudi questa finestra e usa Scarica adb dalla scheda."
+
+msgid "Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."
+msgstr ""
 
 msgid "Telescope can't open that file."
 msgstr "Telescope non riesce ad aprire quel file."
@@ -12515,6 +12515,9 @@ msgstr "∞"
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "Richiede {tools} (in pulseaudio-utils; lo usano anche i sistemi PipeWire)."
 
+#~ msgid "Network presence unavailable"
+#~ msgstr "Presenza in rete non disponibile"
+
 #~ msgid "Network streams are removed from Add a source and the source picker."
 #~ msgstr "Gli streaming di rete vengono rimossi da Aggiungi sorgente e dall'elenco delle sorgenti."
 
@@ -12797,6 +12800,9 @@ msgstr "∞"
 
 #~ msgid "Phones and connection"
 #~ msgstr "Telefoni e connessione"
+
+#~ msgid "Phones will be checked over HTTPS instead."
+#~ msgstr "I telefoni verranno controllati tramite HTTPS."
 
 #~ msgid "Photos from the nearest focus to the farthest, for focus stacking"
 #~ msgstr "Foto dalla messa a fuoco più vicina a quella più lontana, per il focus stacking"

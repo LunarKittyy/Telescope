@@ -4026,9 +4026,6 @@ msgstr[0] "{plugins}이(가) 필요하지만 꺼져 있어요. 이것도 켜 주
 msgid "Nerd"
 msgstr "상세"
 
-msgid "Network presence unavailable"
-msgstr "네트워크 연결 확인 불가"
-
 msgid "Network stream"
 msgstr "네트워크 스트림"
 
@@ -4923,8 +4920,8 @@ msgstr "휴대폰 카메라 여는 중... ({seconds}초)"
 msgid "Phones and cameras on this network that you can add in one press."
 msgstr "이 네트워크에서 한 번에 추가할 수 있는 휴대폰과 카메라예요."
 
-msgid "Phones will be checked over HTTPS instead."
-msgstr "대신 HTTPS로 휴대폰을 확인해요."
+msgid "Phones may take longer to show up"
+msgstr ""
 
 msgid "Photo mode"
 msgstr "사진 모드"
@@ -7421,6 +7418,9 @@ msgstr "Telescope가 adb 없이 USB 케이블을 쓸 수 있어요."
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope에서 adb를 찾을 수 없어요. 이 창을 닫고 카드에서 adb 설치 버튼을 누르세요."
+
+msgid "Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."
+msgstr ""
 
 msgid "Telescope can't open that file."
 msgstr "Telescope에서 해당 파일을 열 수 없어요."
@@ -12487,6 +12487,9 @@ msgstr "∞"
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "{tools} 도구가 필요해요(pulseaudio-utils 패키지 포함, PipeWire 시스템에서도 사용됨)."
 
+#~ msgid "Network presence unavailable"
+#~ msgstr "네트워크 연결 확인 불가"
+
 #~ msgid "Network streams are removed from Add a source and the source picker."
 #~ msgstr "네트워크 스트림은 '소스 추가'와 소스 선택 목록에서 빠져요."
 
@@ -12769,6 +12772,9 @@ msgstr "∞"
 
 #~ msgid "Phones and connection"
 #~ msgstr "휴대폰 및 연결"
+
+#~ msgid "Phones will be checked over HTTPS instead."
+#~ msgstr "대신 HTTPS로 휴대폰을 확인해요."
 
 #~ msgid "Photos from the nearest focus to the farthest, for focus stacking"
 #~ msgstr "포커스 스태킹을 위해 가장 가까운 초점부터 가장 먼 초점까지 사진을 촬영해요"

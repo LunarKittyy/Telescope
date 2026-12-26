@@ -4026,9 +4026,6 @@ msgstr[0] "{plugins}が必要ですが、オフになっています。こちら
 msgid "Nerd"
 msgstr "詳細"
 
-msgid "Network presence unavailable"
-msgstr "ネットワークの検出を利用できません"
-
 msgid "Network stream"
 msgstr "ネットワーク ストリーム"
 
@@ -4923,8 +4920,8 @@ msgstr "スマートフォンのカメラを開いています... ({seconds}秒)
 msgid "Phones and cameras on this network that you can add in one press."
 msgstr "このネットワーク上のスマートフォンとカメラです。ワンクリックで追加できます。"
 
-msgid "Phones will be checked over HTTPS instead."
-msgstr "代わりにHTTPSで確認します。"
+msgid "Phones may take longer to show up"
+msgstr ""
 
 msgid "Photo mode"
 msgstr "写真モード"
@@ -7421,6 +7418,9 @@ msgstr "TelescopeはadbなしでUSBケーブルを使えます。"
 
 msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescopeがadbを見つけられません。この画面を閉じ、カードの「adbを取得」を押してください。"
+
+msgid "Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."
+msgstr ""
 
 msgid "Telescope can't open that file."
 msgstr "Telescopeはそのファイルを開けません。"
@@ -12487,6 +12487,9 @@ msgstr "∞"
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
 #~ msgstr "{tools}が必要です（pulseaudio-utilsに含まれます。PipeWireシステムでも使用されます）。"
 
+#~ msgid "Network presence unavailable"
+#~ msgstr "ネットワークの検出を利用できません"
+
 #~ msgid "Network streams are removed from Add a source and the source picker."
 #~ msgstr "「ソースを追加」とソース選択リストから、ネットワーク ストリームが削除されます。"
 
@@ -12769,6 +12772,9 @@ msgstr "∞"
 
 #~ msgid "Phones and connection"
 #~ msgstr "スマートフォンと接続"
+
+#~ msgid "Phones will be checked over HTTPS instead."
+#~ msgstr "代わりにHTTPSで確認します。"
 
 #~ msgid "Photos from the nearest focus to the farthest, for focus stacking"
 #~ msgstr "フォーカス合成用に、最も近い焦点から最も遠い焦点まで連続撮影します"
