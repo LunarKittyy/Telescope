@@ -164,10 +164,11 @@ fn someone_filmed_by_a_turned_phone_is_cut_out_too() {
         let config = json!({"mode": "blur", "blur": 10});
         let (mut there, mut here) = (card.then(|| pipeline(config.clone())), cpu_step(config));
         let (mut frame, mask) = turned(way);
-        // Each goes on until it has them, which is within a second and a half
+        // Each goes on until it has them, which is within a second and a half. The pictures come as slowly as a camera's, since the second look takes its time beside them
         let mut until_found = |what: &str, process: &mut dyn FnMut(&Frame) -> Frame| {
-            let mut last = (0.0, 0.0);
+            let (mut last, began) = ((0.0, 0.0), std::time::Instant::now());
             let found = (0..45).any(|number| {
+                std::thread::sleep(std::time::Duration::from_nanos(number * 33_333_333).saturating_sub(began.elapsed()));
                 (frame.number, frame.time_ns) = (number, number * 33_333_333);
                 last = moved(&process(&frame), &frame, &mask);
                 last.0 < 1.0 && last.1 > 3.0
