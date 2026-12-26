@@ -708,6 +708,8 @@ pub struct TrayState {
     pub items: Vec<String>,
     pub tips: Vec<String>,
     pub clicks: Vec<String>,
+    /// The panel that shows the icon went away.
+    pub gone: bool,
 }
 
 struct FakeTray(Arc<Mutex<TrayState>>);
@@ -724,6 +726,9 @@ impl Tray for FakeTray {
     }
     fn poll_click(&mut self) -> Option<String> {
         self.0.lock().unwrap().clicks.pop()
+    }
+    fn shown(&self) -> bool {
+        !self.0.lock().unwrap().gone
     }
 }
 

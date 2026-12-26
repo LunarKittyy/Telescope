@@ -165,6 +165,46 @@ fn without_a_tray_closing_asks_before_it_stops_anything() {
 }
 
 #[test]
+fn the_quit_question_outlives_the_window_going_away_under_it() {
+    let r = Rig::with_tray("tray-close-asks-again");
+    let panel = |gone| r.tray.lock().unwrap().gone = gone;
+    panel(true);
+    r.w.ui.window().set_size(slint::LogicalSize::new(900.0, 600.0));
+    r.w.show_window();
+    r.start();
+    r.pump();
+    let before = quits();
+    let found = |label: &str| i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, label).next();
+    close(&r);
+    r.until("the question", |_| found("Quit Telescope?").is_some());
+    // Put up again, as on Wayland after being minimised
+    r.w.ui.window().set_minimized(true);
+    r.w.ui.hide().unwrap();
+    r.w.show_window();
+    // A dialog opened and shut under it
+    r.w.open_cameras();
+    r.pump();
+    r.w.ui.invoke("close-cameras", &[]).unwrap();
+    // A tray turns up, the window closes into it and comes back, and the tray goes again
+    panel(false);
+    close(&r);
+    click(&r, "show");
+    panel(true);
+    close(&r);
+    assert!(found("Quit Telescope?").is_some());
+    assert_eq!(quits(), before);
+    let quit = found("Quit").unwrap();
+    let (at, size) = (quit.absolute_position(), quit.size());
+    let position = slint::LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+    let button = slint::platform::PointerEventButton::Left;
+    for event in [slint::platform::WindowEvent::PointerMoved { position }, slint::platform::WindowEvent::PointerPressed { position, button },
+                  slint::platform::WindowEvent::PointerReleased { position, button }] {
+        r.w.ui.window().dispatch_event(event);
+    }
+    r.until("Quit quits", |_| quits() == before + 1);
+}
+
+#[test]
 fn start_hidden_minimizes_without_a_tray() {
     let r = Rig::with_tray("tray-hidden");
     r.w.start_hidden();
