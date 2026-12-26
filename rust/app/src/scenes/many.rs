@@ -148,7 +148,7 @@ pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup 
         _ => {}
     };
     let end = match list {
-        "menu" => "Ctrl+F12:".to_string(),
+        "menu" => telescope_system::keys::native_keys("Ctrl+F12:"),
         "addresses" => format!("192.0.2.{n}"),
         // As many as a search shows
         "search" => name(n.min(12)),
