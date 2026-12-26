@@ -1473,6 +1473,8 @@ impl Window {
                 _ => goes_to(slot),
             }
         };
+        // No stream on the Telescope camera draws the joined picture any more
+        let nowhere = joined.is_some() && !entries.iter().any(|(_, slot, ..)| *slot == 0);
         let (rows, row_ids): (Vec<SValue>, Vec<String>) = if entries.len() > 1 {
             let mut row_ids = Vec::with_capacity(entries.len() + 1);
             let picture = joined.as_ref().zip(self.picture_plugin()).map(|(now, (_, spec))| {
@@ -1482,10 +1484,11 @@ impl Window {
                 SValue::Struct(Struct::from_iter(look_fields(SourceLook { icon: spec.icon.clone(), ..Default::default() }).into_iter().chain([
                     ("id".to_string(), SValue::String(crate::cameras::PICTURE_ID.into())),
                     ("name".to_string(), SValue::String(spec.short.as_str().into())),
-                    ("output".to_string(), SValue::String(goes_to(0).into())),
+                    // Translators: under the joined picture's tile, when no virtual camera shows it
+                    ("output".to_string(), SValue::String(if nowhere { tr("not going out") } else { goes_to(0) }.into())),
                     ("stop-label".to_string(), SValue::String(Default::default())),
-                    ("state".to_string(), SValue::String(Default::default())),
-                    ("kind".to_string(), SValue::String("status_ok".into())),
+                    ("state".to_string(), SValue::String(if nowhere { tr(crate::cameras::NO_CARRIER) } else { String::new() }.into())),
+                    ("kind".to_string(), SValue::String(if nowhere { "status_warn" } else { "status_ok" }.into())),
                     ("focused".to_string(), SValue::Bool(false)),
                     ("joined".to_string(), SValue::Bool(true)),
                     ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::from(layouts)))),
@@ -1513,12 +1516,14 @@ impl Window {
         } else {
             (Vec::new(), Vec::new())
         };
-        let ids: Vec<String> = entries.iter().map(|(src, ..)| src.id_str().to_string()).chain(joined.map(|_| crate::cameras::PICTURE_ID.to_string())).collect();
+        let ids: Vec<String> = entries.iter().map(|(src, ..)| src.id_str().to_string()).chain(joined.filter(|_| !nowhere).map(|_| crate::cameras::PICTURE_ID.to_string())).collect();
+        let before = self.streams.thumbs.borrow().len();
         self.streams.thumbs.borrow_mut().retain(|id, _| ids.contains(id));
+        let lost = self.streams.thumbs.borrow().len() != before;
         self.streams.thumb_asked.borrow_mut().retain(|id, _| ids.contains(id));
         self.streams.thumb_runs.borrow_mut().retain(|id, _| ids.contains(id));
-        // Each picture that comes goes to its row as well, so only other rows need the list made again
-        if *self.streams.tile_ids.borrow() != row_ids {
+        // Each picture that comes goes to its row as well, so only other rows or a picture that went need the list made again
+        if lost || *self.streams.tile_ids.borrow() != row_ids {
             let thumbs = self.streams.thumbs.borrow();
             self.streams.tile_thumbs.set_vec(row_ids.iter().map(|id| SValue::Image(thumbs.get(id).map(|(image, _)| image.clone()).unwrap_or_default())).collect::<Vec<_>>());
             *self.streams.tile_ids.borrow_mut() = row_ids;

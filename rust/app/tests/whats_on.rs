@@ -91,7 +91,7 @@ fn settle(r: &Rig) {
 }
 
 /// Puts settings in as a preset does.
-fn set(r: &Rig, plugin: &str, cfg: &Value) {
+pub(crate) fn set(r: &Rig, plugin: &str, cfg: &Value) {
     let mut st = r.w.state.borrow_mut();
     let i = st.index(plugin).unwrap();
     let mut all = st.plugin_config(plugin).unwrap();
@@ -123,7 +123,7 @@ fn in_list(r: &Rig, name: &str) -> telescope_shell::controls::Control {
 }
 
 /// The bar as full as it gets: the stream's numbers and every effect on.
-fn everything_on(r: &Rig) {
+pub(crate) fn everything_on(r: &Rig) {
     r.last_worker().running("Telescope", (1920, 1080), 30);
     r.last_worker().rate(30.0, (1920, 1080));
     r.last_worker().says("net", "12.4 Mbps");

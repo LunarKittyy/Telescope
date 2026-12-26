@@ -203,7 +203,7 @@ component OnRow inherits Rectangle {
 component OnHeading inherits Rectangle {
     in property <string> text;
     height: self.visible ? Theme.u(12) : 0px;
-    Text {
+    words := Text {
         x: Theme.u(4);
         width: parent.width - Theme.u(8);
         height: parent.height;
@@ -215,6 +215,7 @@ component OnHeading inherits Rectangle {
         color: Theme.ink2;
         vertical-alignment: center;
         accessible-role: none;
+        if words.preferred-width > words.width + 0.5px: Tip { says: root.text; inert: true; }
     }
 }
 

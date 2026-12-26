@@ -1509,9 +1509,6 @@ msgstr "{n} 秒后复制你…"
 msgid "Corners"
 msgstr "圆角"
 
-msgid "Could not save settings. Check disk space and permissions."
-msgstr "无法保存设置。请检查磁盘空间和权限。"
-
 msgid "Couldn't add more virtual cameras"
 msgstr "无法添加更多虚拟相机"
 
@@ -7393,9 +7390,6 @@ msgstr "Telescope - 电量低"
 msgid "Telescope - Phone Running Hot"
 msgstr "Telescope - 手机过热"
 
-msgid "Telescope - Save failed"
-msgstr "Telescope - 保存失败"
-
 msgid "Telescope - Video Preview"
 msgstr "Telescope - 视频预览"
 
@@ -9656,6 +9650,10 @@ msgstr "发行版需要安装什么"
 msgid "What to try"
 msgstr "试试这些办法"
 
+#, python-brace-format
+msgid "What you change now is lost when Telescope closes. Check that the drive isn't full and that Telescope may write to {folder}."
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "手机上显示的这台电脑名称。"
 
@@ -9939,6 +9937,9 @@ msgid "Your picture"
 msgstr ""
 
 msgid "Your saved presets aren't deleted."
+msgstr ""
+
+msgid "Your settings can't be saved"
 msgstr ""
 
 msgid "Your settings couldn't be read"
@@ -10415,6 +10416,10 @@ msgstr "未选中画面"
 
 msgid "noise reduction"
 msgstr "降噪"
+
+#. under the joined picture's tile, when no virtual camera shows it
+msgid "not going out"
+msgstr ""
 
 msgid "not in this layout"
 msgstr ""
@@ -11659,6 +11664,9 @@ msgstr "∞"
 
 #~ msgid "Copy the link, to open it on a device that can't scan the code"
 #~ msgstr "复制链接，以便在无法扫描二维码的设备上打开"
+
+#~ msgid "Could not save settings. Check disk space and permissions."
+#~ msgstr "无法保存设置。请检查磁盘空间和权限。"
 
 #~ msgid "Couldn't check GitHub's certificate, so updates weren't checked. Security software or a network that inspects HTTPS can cause this."
 #~ msgstr "无法验证 GitHub 的证书，因此未检查更新。安全软件或审查 HTTPS 的网络环境可能会导致此问题。"
@@ -13355,6 +13363,9 @@ msgstr "∞"
 
 #~ msgid "Taking the photo, the video is paused…"
 #~ msgstr "正在拍照，视频已暂停…"
+
+#~ msgid "Telescope - Save failed"
+#~ msgstr "Telescope - 保存失败"
 
 #, python-brace-format
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."

@@ -1501,9 +1501,6 @@ msgstr ""
 msgid "Corners"
 msgstr ""
 
-msgid "Could not save settings. Check disk space and permissions."
-msgstr ""
-
 msgid "Couldn't add more virtual cameras"
 msgstr ""
 
@@ -7400,9 +7397,6 @@ msgstr ""
 msgid "Telescope - Phone Running Hot"
 msgstr ""
 
-msgid "Telescope - Save failed"
-msgstr ""
-
 msgid "Telescope - Video Preview"
 msgstr ""
 
@@ -9632,6 +9626,10 @@ msgstr ""
 msgid "What to try"
 msgstr ""
 
+#, python-brace-format
+msgid "What you change now is lost when Telescope closes. Check that the drive isn't full and that Telescope may write to {folder}."
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr ""
 
@@ -9916,6 +9914,9 @@ msgid "Your picture"
 msgstr ""
 
 msgid "Your saved presets aren't deleted."
+msgstr ""
+
+msgid "Your settings can't be saved"
 msgstr ""
 
 msgid "Your settings couldn't be read"
@@ -10391,6 +10392,10 @@ msgid "no picture picked"
 msgstr ""
 
 msgid "noise reduction"
+msgstr ""
+
+#. under the joined picture's tile, when no virtual camera shows it
+msgid "not going out"
 msgstr ""
 
 msgid "not in this layout"

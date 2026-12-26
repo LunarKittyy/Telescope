@@ -98,6 +98,17 @@ impl Default for ConfigFile {
     }
 }
 
+/// The file's bytes. NotFound only where the drive or server it is on is there: one that is away for a moment would pass for a first start, whose defaults get saved once it's back.
+fn read_if_there(path: &Path, there: &dyn Fn(&Path) -> bool) -> io::Result<Vec<u8>> {
+    fs::read(path).map_err(|e| {
+        let root = path.ancestors().last().filter(|root| !root.as_os_str().is_empty());
+        if e.kind() == io::ErrorKind::NotFound && root.is_some_and(|root| !there(root)) {
+            return io::Error::other(format!("the drive or server it is on isn't there: {e}"));
+        }
+        e
+    })
+}
+
 /// Per file: the last unreadable contents backed up (one copy is enough) and where the copy went, until it's asked for.
 #[derive(Default)]
 struct SetAside {
@@ -176,7 +187,7 @@ impl ConfigFile {
     }
 
     fn read(&self, mode: Mode) -> io::Result<Value> {
-        self.read_with(mode, &|path| fs::read(path), &std::thread::sleep)
+        self.read_with(mode, &|path| read_if_there(path, &|root| root.exists()), &std::thread::sleep)
     }
 
     // The file read and the wait between tries are passed in so a test can make the file briefly locked

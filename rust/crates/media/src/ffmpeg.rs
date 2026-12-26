@@ -230,6 +230,8 @@ pub struct Codec {
     hw_device: *mut ff::AVBufferRef,
     sws: *mut ff::SwsContext,
     pub hw: Option<Hw>,
+    /// Its number among the decoders opened, for telling the ones that were there when the card got stuck.
+    pub(crate) number: u64,
     /// Whether to ask the card for I420 at the copy. Off: the card's own NV12 is taken and split here, since a driver's conversion to
     /// I420 runs on the graphics card's compute queue and waits behind a game's work (48 ms a 4K picture beside one, 9 ms as NV12).
     /// Only tests and benches turn it on, to compare.
@@ -396,6 +398,7 @@ impl Codec {
                 hw_device: ptr::null_mut(),
                 sws: ptr::null_mut(),
                 hw,
+                number: card_wait::opened(),
                 card_gives_i420: false,
                 forced: if hw.is_some() { Forced::asked() } else { None },
                 pictures: 0,
@@ -443,7 +446,7 @@ impl Codec {
             }
             match hw {
                 Some(h) => {
-                    if card_wait::lost() {
+                    if card_wait::over() || card_wait::resting(crate::slow::now()) {
                         return Err(STUCK.into());
                     }
                     #[cfg(target_os = "linux")]
@@ -489,6 +492,10 @@ impl Codec {
                     #[cfg(all(windows, ffmpeg))]
                     if let (Some(found), true) = (found, on_picked) {
                         log::info!("{found}");
+                    }
+                    #[cfg(target_os = "linux")]
+                    if h == Hw::Vaapi {
+                        card_wait::belongs_to(c.hw_device, c.number);
                     }
                     #[cfg(windows)]
                     if h == Hw::D3d11va {
@@ -609,7 +616,7 @@ impl Codec {
     /// picture is a live decoded frame.
     unsafe fn finish(&self, picture: *const ff::AVFrame) -> Result<(), Fault> {
         if self.forced_now() == Some(Forced::Stuck) {
-            card_wait::set_lost();
+            card_wait::got_stuck(self.number, crate::slow::now());
             return Err(Fault::Broken(STUCK.into()));
         }
         #[cfg(target_os = "linux")]
@@ -637,7 +644,7 @@ impl Codec {
         if let Some(picture) = self.unseen.take() {
             picture.finished();
         }
-        if self.hw.is_some() && card_wait::lost() {
+        if self.left_alone() {
             return Err(Fault::Broken(STUCK.into()));
         }
         #[cfg(test)]
@@ -702,6 +709,11 @@ impl Codec {
             }
         }
         Ok(count)
+    }
+
+    /// Whether nothing is asked of this decoder any more, because the card got stuck while it was open.
+    pub(crate) fn left_alone(&self) -> bool {
+        self.hw.is_some() && card_wait::gone(self.number)
     }
 
     fn forced_now(&self) -> Option<Forced> {
@@ -1160,7 +1172,7 @@ impl Drop for Codec {
         if let Some(picture) = self.unseen.take() {
             picture.finished();
         }
-        if self.hw.is_some() && card_wait::lost() {
+        if self.left_alone() {
             return;
         }
         // SAFETY: each was allocated in open() and is freed exactly once here (the free functions take null)

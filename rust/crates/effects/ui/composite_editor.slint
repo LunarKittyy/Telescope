@@ -468,7 +468,7 @@ component LayoutLine inherits HeldRow {
                 accessible-role: none;
             }
         }
-        Text {
+        layout-name := Text {
             horizontal-stretch: 1;
             min-width: 0px;
             text: layout.changed ? layout.name + " *" : layout.name;
@@ -479,6 +479,7 @@ component LayoutLine inherits HeldRow {
             overflow: elide;
             vertical-alignment: center;
             accessible-role: none;
+            if layout-name.preferred-width > layout-name.width + 0.5px: Tip { says: layout.name; inert: true; }
         }
         if caps.length > 0: VerticalLayout { alignment: center; KeyCaps { keys: root.caps; } }
         if layout.on-now: Text { text: @tr("On now"); font-family: Theme.font; font-size: Theme.small; font-weight: Theme.w-value; color: Theme.ok; vertical-alignment: center; accessible-role: none; }

@@ -265,7 +265,9 @@ component PlaceTile inherits Rectangle {
                         spacing: Theme.u(2.5);
                         opacity: camera.dim ? 0.5 : 1;
                         SourceIcon { y: (parent.height - self.height) / 2; named: camera.icon; system: camera.system; colour: camera.colour; width: Theme.icon-small; height: Theme.icon-small; }
-                        Text { text: camera.name; max-width: Theme.u(60); font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; vertical-alignment: center; accessible-role: none; }
+                        camera-name := Text { text: camera.name; max-width: Theme.u(60); font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; overflow: elide; vertical-alignment: center; accessible-role: none;
+                            if camera-name.preferred-width > camera-name.width + 0.5px: Tip { says: camera.name; inert: true; }
+                        }
                     }
                 }
                 if !place.joined: HorizontalLayout {

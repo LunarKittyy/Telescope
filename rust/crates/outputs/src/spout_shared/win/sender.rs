@@ -57,6 +57,8 @@ impl Mapping {
 pub struct TextureSender {
     gpu: Gpu,
     texture: ID3D11Texture2D,
+    /// The texture of the size it was changed to, which receivers hear of once a picture is in it.
+    coming: Option<ID3D11Texture2D>,
     width: u32,
     height: u32,
     name: String,
@@ -92,7 +94,7 @@ impl TextureSender {
         write_info(&mut info, &texture, width, height)?;
         let list = Mapping::create(protocol::NAMES_MAP, LIST_CAPACITY * protocol::NAME_LEN)?;
         let active = Mapping::create(protocol::ACTIVE_MAP, protocol::NAME_LEN).ok();
-        let mut sender = TextureSender { gpu, texture, width, height, name: name.to_string(), list, info, access, count, listed: false, active };
+        let mut sender = TextureSender { gpu, texture, coming: None, width, height, name: name.to_string(), list, info, access, count, listed: false, active };
         sender.list_name()?;
         sender.claim_active();
         Ok(sender)
@@ -124,7 +126,7 @@ impl TextureSender {
         });
     }
 
-    /// Shares pictures of another size from now on under the same name, mapping and counter: a new texture and its handle go into the existing info.
+    /// Shares pictures of another size from now on under the same name, mapping and counter. Receivers keep the picture they have until `send` has the first one of the new size.
     /// Ok(false) when a receiver holds the picture just now: nothing changed, and the sender (and so its place in the list) stays as it is for another try.
     pub fn resize(&mut self, width: u32, height: u32) -> Result<bool, String> {
         if width == 0 || height == 0 {
@@ -134,14 +136,12 @@ impl TextureSender {
             return Ok(true);
         }
         let texture = make_shared_texture(&self.gpu, width, height)?;
-        // Receivers are held off while the info and the texture change together
-        let Some(_held) = self.access.lock(LOCK_WAIT_MS) else { return Ok(false) };
-        let written = write_info(&mut self.info, &texture, width, height);
-        if written.is_ok() {
-            self.texture = texture;
-            (self.width, self.height) = (width, height);
+        if self.access.lock(LOCK_WAIT_MS).is_none() {
+            return Ok(false);
         }
-        written.map(|()| true)
+        self.coming = Some(texture);
+        (self.width, self.height) = (width, height);
+        Ok(true)
     }
 
     /// Adds the name to the sender list.
@@ -193,11 +193,16 @@ impl TextureSender {
         if self.gpu.lost() {
             return Err("the graphics card was reset".into());
         }
+        // Nobody reads a texture that is still coming, so it is filled before the lock
+        if let Some(coming) = &self.coming {
+            self.upload(coming, bgra, row);
+        }
         let Some(held) = self.access.lock(LOCK_WAIT_MS) else { return Ok(()) };
-        // SAFETY: the texture is a default-usage texture of this device and bgra holds `rows` rows of `row` bytes, as the pitch says
-        unsafe {
-            self.gpu.context.UpdateSubresource(&self.texture, 0, None, bgra.as_ptr() as *const c_void, row as u32, 0);
-            self.gpu.context.Flush();
+        if let Some(coming) = self.coming.take() {
+            write_info(&mut self.info, &coming, self.width, self.height)?;
+            self.texture = coming;
+        } else {
+            self.upload(&self.texture, bgra, row);
         }
         drop(held);
         // SAFETY: a live semaphore; a count at its limit fails, which a frame counter can do without
@@ -205,6 +210,15 @@ impl TextureSender {
             let _ = ReleaseSemaphore(raw(&self.count), 1, None);
         }
         Ok(())
+    }
+
+    /// Puts a picture `send` has checked into a texture of this device.
+    fn upload(&self, texture: &ID3D11Texture2D, bgra: &[u8], row: usize) {
+        // SAFETY: the texture is a default-usage texture of this device and bgra holds `rows` rows of `row` bytes, as the pitch says
+        unsafe {
+            self.gpu.context.UpdateSubresource(texture, 0, None, bgra.as_ptr() as *const c_void, row as u32, 0);
+            self.gpu.context.Flush();
+        }
     }
 }
 

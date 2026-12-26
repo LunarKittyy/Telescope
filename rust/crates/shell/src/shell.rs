@@ -509,6 +509,9 @@ pub fn now_s() -> f64 {
     telescope_core::time::monotonic_ns() as f64 / 1e9
 }
 
+/// The banner while settings can't be written.
+const SAVE_FAILED: &str = "save_failed";
+
 pub struct State {
     pub slots: Vec<Slot>,
     pub panels: Panels,
@@ -1937,7 +1940,7 @@ impl State {
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
         if self.file.save(&mut cfg) {
-            self.save_failure_notified = false;
+            self.save_worked();
             self.unsaved_profiles.clear();
             self.unsaved_copies.clear();
             self.bus.emit(Event::SettingsSaved);
@@ -1951,17 +1954,24 @@ impl State {
         }
     }
 
-    /// The notice that settings couldn't be written, once until a save works again.
+    /// Says once that settings couldn't be written, until a save works again: in the window, and to the desktop while that's out of sight.
     fn note_save_failure(&mut self) {
         if !self.save_failure_notified {
             self.save_failure_notified = true;
             log::error!("Failed to save settings");
-            self.effects.push(Effect::Notify {
-                title: tr("Telescope - Save failed"),
-                body: tr("Could not save settings. Check disk space and permissions."),
-                urgent: true,
-            });
+            let title = tr("Your settings can't be saved");
+            let text = tr("What you change now is lost when Telescope closes. Check that the drive isn't full and that Telescope may write to {folder}.")
+                .field("folder", self.file.path().parent().unwrap_or(self.file.path()).display());
+            if self.shown == Some(false) {
+                self.effects.push(Effect::Notify { title: title.clone(), body: text.clone(), urgent: true });
+            }
+            self.banners.show(SAVE_FAILED, Issue { title, text, actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Cleared);
         }
+    }
+
+    fn save_worked(&mut self) {
+        self.save_failure_notified = false;
+        self.banners.clear(Some(SAVE_FAILED), None);
     }
 
     fn defaults(&self) -> Map<String, Value> {
@@ -2729,7 +2739,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_settings_file_that_cant_be_read_says_so_once_like_one_that_cant_be_written() {
-        let notes = |s: &State| s.effects.iter().filter(|e| matches!(e, Effect::Notify { title, .. } if title == "Telescope - Save failed")).count();
+        let notes = |s: &State| usize::from(s.banners.issue(SAVE_FAILED).is_some());
         let mut s = state();
         s.file.save(&mut json!({}));
         s.register(stub("transforms", json!({"zoom": 2}), true).0).unwrap();
@@ -2783,7 +2793,8 @@ mod tests {
     fn save_config_failure_notifies_once_until_a_save_succeeds() {
         let mut s = state();
         s.file.save(&mut json!({}));
-        let notes = |s: &State| s.effects.iter().filter(|e| matches!(e, Effect::Notify { title, .. } if title == "Telescope - Save failed")).count();
+        s.shown = Some(false);
+        let notes = |s: &State| s.effects.iter().filter(|e| matches!(e, Effect::Notify { title, .. } if title == "Your settings can't be saved")).count();
         // The save is refused
         s.file.refuse_saves(true);
         assert!(!s.save_now());
@@ -2794,6 +2805,29 @@ mod tests {
         s.file.refuse_saves(true);
         assert!(!s.save_now());
         assert_eq!(notes(&s), 2);
+    }
+
+    #[test]
+    fn a_folder_that_cant_be_written_to_shows_a_banner_until_a_save_works() {
+        let mut s = state();
+        let folder = s.file.path().parent().unwrap().to_path_buf();
+        let _ = std::fs::remove_dir_all(&folder);
+        // A file where the folder should be, which no system writes into
+        std::fs::write(&folder, "").unwrap();
+        s.shown = Some(true);
+        assert!(!s.save_now() && !s.save_now());
+        let issue = s.banners.issue(SAVE_FAILED).expect("a banner");
+        assert!(issue.text.contains(&folder.display().to_string()), "{issue:?}");
+        assert!(!s.effects.iter().any(|e| matches!(e, Effect::Notify { .. })), "the window says it already");
+        // Closed by hand it stays away while nothing got better
+        s.banners.clear(Some(SAVE_FAILED), None);
+        assert!(!s.save_now() && s.banners.issue(SAVE_FAILED).is_none());
+        std::fs::remove_file(&folder).unwrap();
+        assert!(s.save_now());
+        s.file.refuse_saves(true);
+        assert!(!s.save_now() && s.banners.issue(SAVE_FAILED).is_some(), "the next time it's news again");
+        s.file.refuse_saves(false);
+        assert!(s.save_now() && s.banners.issue(SAVE_FAILED).is_none());
     }
 
     #[test]
@@ -3225,7 +3259,7 @@ mod tests {
         s.file.refuse_saves(true);
         s.switch_device(Some("A"), Some("B"));
         assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], 7);
-        assert!(s.effects.iter().any(|e| matches!(e, Effect::Notify { .. })), "the save-failure notice");
+        assert!(s.banners.issue(SAVE_FAILED).is_some(), "the save-failure notice");
         // Back on A before any save works: its changes are still there
         s.switch_device(Some("B"), Some("A"));
         assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], 5);

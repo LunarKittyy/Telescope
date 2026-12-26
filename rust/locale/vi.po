@@ -1509,9 +1509,6 @@ msgstr "Sao chép bạn sau {n}…"
 msgid "Corners"
 msgstr "Bo góc"
 
-msgid "Could not save settings. Check disk space and permissions."
-msgstr "Không thể lưu cài đặt. Kiểm tra dung lượng đĩa và quyền truy cập."
-
 msgid "Couldn't add more virtual cameras"
 msgstr "Không thể thêm camera ảo"
 
@@ -7393,9 +7390,6 @@ msgstr "Telescope - Pin yếu"
 msgid "Telescope - Phone Running Hot"
 msgstr "Telescope - Điện thoại đang quá nóng"
 
-msgid "Telescope - Save failed"
-msgstr "Telescope - Lưu thất bại"
-
 msgid "Telescope - Video Preview"
 msgstr "Telescope - Xem trước video"
 
@@ -9656,6 +9650,10 @@ msgstr "Cần cài gì trên bản phân phối"
 msgid "What to try"
 msgstr "Gợi ý khắc phục"
 
+#, python-brace-format
+msgid "What you change now is lost when Telescope closes. Check that the drive isn't full and that Telescope may write to {folder}."
+msgstr ""
+
 msgid "What your phones call this computer."
 msgstr "Tên các điện thoại của bạn dùng để gọi máy tính này."
 
@@ -9939,6 +9937,9 @@ msgid "Your picture"
 msgstr ""
 
 msgid "Your saved presets aren't deleted."
+msgstr ""
+
+msgid "Your settings can't be saved"
 msgstr ""
 
 msgid "Your settings couldn't be read"
@@ -10415,6 +10416,10 @@ msgstr "chưa chọn ảnh nào"
 
 msgid "noise reduction"
 msgstr "giảm nhiễu"
+
+#. under the joined picture's tile, when no virtual camera shows it
+msgid "not going out"
+msgstr ""
 
 msgid "not in this layout"
 msgstr ""
@@ -11659,6 +11664,9 @@ msgstr "∞"
 
 #~ msgid "Copy the link, to open it on a device that can't scan the code"
 #~ msgstr "Sao chép liên kết để mở trên thiết bị không thể quét mã"
+
+#~ msgid "Could not save settings. Check disk space and permissions."
+#~ msgstr "Không thể lưu cài đặt. Kiểm tra dung lượng đĩa và quyền truy cập."
 
 #~ msgid "Couldn't check GitHub's certificate, so updates weren't checked. Security software or a network that inspects HTTPS can cause this."
 #~ msgstr "Không thể kiểm tra chứng chỉ của GitHub, nên các bản cập nhật chưa được kiểm tra. Phần mềm bảo mật hoặc mạng kiểm tra HTTPS có thể gây ra lỗi này."
@@ -13355,6 +13363,9 @@ msgstr "∞"
 
 #~ msgid "Taking the photo, the video is paused…"
 #~ msgstr "Đang chụp ảnh, video đang tạm dừng…"
+
+#~ msgid "Telescope - Save failed"
+#~ msgstr "Telescope - Lưu thất bại"
 
 #, python-brace-format
 #~ msgid "Telescope can download it from Google (about {size}) and keep it for your user. It's Google's software, so their Android SDK License applies to it: <a href=\"{url}\">read it here</a>.<br><br>Wi-Fi works without it."
