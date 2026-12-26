@@ -131,6 +131,21 @@ ask_remove_config() {
     esac
 }
 
+# Copies this script didn't put there stay: running ones, AppImages in the usual places and shortcuts to another copy
+other_copies() {
+    local p exe from f
+    for p in /proc/[0-9]*; do
+        exe=$(readlink "$p/exe" 2>/dev/null) || continue
+        exe=${exe% (deleted)}
+        [ "${exe##*/}" = telescope-rs ] || continue
+        from=$(tr '\0' '\n' 2>/dev/null <"$p/environ" | sed -n 's/^APPIMAGE=//p') || from=
+        echo "${from:-$exe}"
+    done
+    for f in "$dir"/[Tt]elescope*.AppImage "$HOME"/[Tt]elescope*.AppImage "$HOME"/Downloads/[Tt]elescope*.AppImage "$@"; do
+        [ -e "$f" ] && echo "$f"
+    done
+}
+
 uninstall() {
     local data="${XDG_DATA_HOME:-$HOME/.local/share}"
     local config="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -155,7 +170,15 @@ uninstall() {
     remove_system_files
     [ -d "$config/telescope" ] && ask_remove_config "$config/telescope"
 
-    echo "Telescope uninstalled"
+    local others
+    others=$(other_copies "$menu" "$autostart" | sort -u) || true
+    if [ -z "$others" ]; then
+        echo "Telescope uninstalled"
+        return
+    fi
+    echo "Telescope uninstalled, but this script didn't put these there, so they're still here:"
+    sed 's/^/  /' <<<"$others"
+    echo "Quit Telescope and delete them to remove it completely."
 }
 
 case "${1:-}" in

@@ -21,6 +21,14 @@ const PREVIEW_MAX_W: u32 = 1280;
 /// Arrow keys move the picked stream this many pixels of the picture (Shift: ten times as far)
 const NUDGE_PX: f64 = 1.0;
 const ZOOM_STEP: f64 = 1.1;
+/// A name as an empty tile writes it: a long one ends in an ellipsis.
+fn shortened(name: &str) -> String {
+    if name.chars().count() <= composite::MAX_NAME {
+        return name.into();
+    }
+    format!("{}…", name.chars().take(composite::MAX_NAME - 1).collect::<String>().trim_end())
+}
+
 /// The handles round a tile, as (name, across, down).
 const HANDLES: [(&str, f64, f64); 8] =
     [("tl", 0.0, 0.0), ("t", 0.5, 0.0), ("tr", 1.0, 0.0), ("r", 1.0, 0.5), ("br", 1.0, 1.0), ("b", 0.5, 1.0), ("bl", 0.0, 1.0), ("l", 0.0, 0.5)];
@@ -748,8 +756,9 @@ impl CompositePlugin {
         let name_of = |t: &Tile| streams.iter().find(|s| s.0 == t.source_id).map(|s| &s.1).or(Some(&t.name)).filter(|n| !n.is_empty()).unwrap_or(&t.source_id).clone();
         let tiles: Vec<Value> = layout.tiles.iter().enumerate().map(|(i, t)| {
             let label = name_of(t);
+            let cut = shortened(&label);
             json!({"x": t.x, "y": t.y, "w": t.w, "h": t.h, "missing": !live.contains(&t.source_id.as_str()), "name": label,
-                   "gone": tr("{name} isn't streaming").field("name", &label),
+                   "gone": tr("{name} isn't streaming").field("name", &cut), "cut": cut != label,
                    "hover": e.hover.0 == i as i64 && e.selected != i as i64 && e.drag.is_none()})
         }).collect();
         let picked = self.picked();
@@ -788,8 +797,8 @@ impl CompositePlugin {
             "starts-enabled": !self.to_arrange().is_empty(),
             "tiles": tiles,
             "selected": index,
-            "selected-tile": picked.map_or_else(|| json!({"x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0, "missing": false, "name": "", "gone": "", "hover": false}), |t| json!({
-                "x": t.x, "y": t.y, "w": t.w, "h": t.h, "missing": false, "gone": "", "hover": false,
+            "selected-tile": picked.map_or_else(|| json!({"x": 0.0, "y": 0.0, "w": 0.0, "h": 0.0, "missing": false, "name": "", "gone": "", "cut": false, "hover": false}), |t| json!({
+                "x": t.x, "y": t.y, "w": t.w, "h": t.h, "missing": false, "gone": "", "cut": false, "hover": false,
                 "name": name_of(t)})),
             "handles": handles,
             "guide-xs": e.guides.0,

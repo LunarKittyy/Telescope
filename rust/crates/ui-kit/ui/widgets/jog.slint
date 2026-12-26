@@ -65,6 +65,8 @@ export component Jog inherits Rectangle {
     accessible-role: slider;
     accessible-label: label;
     accessible-value: near-text + " / " + far-text;
+    accessible-value-minimum: -1;
+    accessible-value-maximum: 1;
     accessible-enabled: enabled;
     accessible-description: Spoken.more(label, tip, tip-detail, @tr("Left and right arrows move it a step."));
     accessible-action-increment => { if (enabled) { tapped(1); } }

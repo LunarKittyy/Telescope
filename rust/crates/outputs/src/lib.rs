@@ -464,7 +464,7 @@ impl Outputs for VirtualCameras {
         {
             let setup = linux_setup::Setup { sys: &linux_setup::Real };
             return match action {
-                SetupAction::Load { persist } => setup.install(persist),
+                SetupAction::Load { persist, extras } => setup.install(persist, extras),
                 SetupAction::Reload => {
                     let _released = self.release_devices();
                     setup.reload()

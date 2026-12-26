@@ -869,7 +869,7 @@ impl SetupPlugin {
 
     pub fn v4l_load(&mut self, host: &mut dyn Host) {
         self.panel.v4l = Line::new(tr("Loading..."), "status_dim");
-        self.set_up(host, "v4l-loaded", SetupAction::Load { persist: false });
+        self.set_up(host, "v4l-loaded", SetupAction::Load { persist: false, extras: false });
     }
 
     pub fn v4l_unload(&mut self, host: &mut dyn Host) {

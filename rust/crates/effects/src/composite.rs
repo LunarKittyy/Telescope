@@ -163,7 +163,7 @@ pub fn clean_tile(raw: &Value) -> Option<Tile> {
     let crop_t = number(get("crop_t"), 0.0, 0.0, 1.0 - MIN_SHOWN);
     Some(Tile {
         source_id: source_id.chars().take(200).collect(),
-        name: text(get("name"), MAX_NAME),
+        name: text(get("name"), telescope_core::names::MAX_NAME_CHARS),
         x: number(get("x"), 0.0, 0.0, 1.0 - w),
         y: number(get("y"), 0.0, 0.0, 1.0 - h),
         w,
