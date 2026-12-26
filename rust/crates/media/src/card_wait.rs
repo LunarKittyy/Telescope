@@ -1,39 +1,108 @@
-//! Waiting for a picture that a graphics card decodes, with a limit. A card stuck on one is reset by the system, and its driver can't be
-//! counted on after that, so once it happened no decoder on a card is fed, closed or opened again: software has every stream from then on.
+//! Waiting for a picture that a graphics card decodes, with a limit. A card stuck on one is reset by the system, and what its driver had open
+//! can't be counted on after that: no decoder opened before is fed or closed again, and none is opened until the reset is surely over. Then
+//! the card has another go, until it has been stuck too often.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
-static LOST: AtomicBool = AtomicBool::new(false);
+/// How long no stream uses the card after it got stuck: the kernel resets it within 2 to 10 seconds.
+pub(crate) const REST: Duration = Duration::from_secs(30);
+/// A card stuck this often isn't used again this run.
+pub(crate) const TOO_OFTEN: u32 = 3;
 
-/// Whether the card's decoder got stuck this run.
-pub(crate) fn lost() -> bool {
-    LOST.load(Ordering::SeqCst)
+/// The driver stopped for good, which a signal handler may have to say.
+static STOPPED: AtomicBool = AtomicBool::new(false);
+
+#[derive(Default)]
+struct Card {
+    /// The last decoder that was opened, counted from 1.
+    newest: u64,
+    /// Decoders up to this one were open when the card got stuck.
+    gone: u64,
+    /// The decoders it got stuck in.
+    stuck_in: Vec<u64>,
+    rests_until: Option<Instant>,
+    /// Which decoder a VA-API device belongs to, by its address. One that is left alone is never freed, so its address stays its own.
+    devices: HashMap<usize, u64>,
 }
 
-pub(crate) fn set_lost() {
-    LOST.store(true, Ordering::SeqCst);
+static CARD: LazyLock<Mutex<Card>> = LazyLock::new(Mutex::default);
+
+fn card() -> MutexGuard<'static, Card> {
+    CARD.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// A decoder is being opened: its number.
+pub(crate) fn opened() -> u64 {
+    let mut card = card();
+    card.newest += 1;
+    card.newest
+}
+
+/// Whether a decoder on the card is left alone from now on.
+pub(crate) fn gone(decoder: u64) -> bool {
+    STOPPED.load(Ordering::SeqCst) || decoder <= card().gone
+}
+
+/// Whether the card got stuck in this decoder, and not in another one.
+pub(crate) fn stuck_in(decoder: u64) -> bool {
+    card().stuck_in.contains(&decoder)
+}
+
+/// The card didn't finish a picture of this decoder. One already left alone isn't counted again.
+pub(crate) fn got_stuck(decoder: u64, now: Instant) {
+    let mut card = card();
+    if decoder > card.gone {
+        card.gone = card.newest;
+        card.stuck_in.push(decoder);
+        card.rests_until = Some(now + REST);
+    }
+}
+
+/// How often the card got stuck this run.
+pub(crate) fn times() -> u32 {
+    card().stuck_in.len() as u32
+}
+
+/// Whether nothing is opened on the card for now, because it got stuck a moment ago.
+pub(crate) fn resting(now: Instant) -> bool {
+    card().rests_until.is_some_and(|until| now < until)
+}
+
+/// Whether the card is out of use until the next start.
+pub(crate) fn over() -> bool {
+    STOPPED.load(Ordering::SeqCst) || times() >= TOO_OFTEN
 }
 
 #[cfg(test)]
 pub(crate) fn forget() {
-    LOST.store(false, Ordering::SeqCst);
+    let mut card = card();
+    (card.gone, card.rests_until) = (0, None);
+    card.stuck_in.clear();
 }
 
 #[cfg(target_os = "linux")]
 pub(crate) use vaapi::Picture;
 #[cfg(target_os = "linux")]
-pub(crate) use vaapi::{driver_stopped, keep_running};
+pub(crate) use vaapi::{belongs_to, driver_stopped, keep_running};
 
 #[cfg(target_os = "linux")]
 mod vaapi {
     use super::*;
     use ffmpeg_sys_next as ff;
     use std::sync::{Once, OnceLock};
-    use std::time::Duration;
 
     /// The longest a picture may take. The kernel calls a card stuck after 2 seconds, and it has to be left alone before that.
     const LIMIT: Duration = Duration::from_millis(1500);
     const TIMED_OUT: i32 = 0x26;
+
+    /// Notes which decoder a VA-API device was opened for, so its pictures can be told apart wherever they end up.
+    pub(crate) fn belongs_to(device: *const ff::AVBufferRef, decoder: u64) {
+        // SAFETY: the reference is live, and only the address it leads to is used
+        card().devices.insert(unsafe { (*device).data } as usize, decoder);
+    }
 
     /// A picture a VA-API card is decoding, without holding on to its memory.
     pub(crate) struct Picture {
@@ -56,11 +125,14 @@ mod vaapi {
         pub(crate) fn finished(&self) -> Option<bool> {
             type Sync = unsafe extern "C" fn(*mut libc::c_void, u32, u64) -> i32;
             static SYNC: OnceLock<Option<Sync>> = OnceLock::new();
-            if lost() {
-                return Some(false);
-            }
             if self.pool.is_null() {
                 return None;
+            }
+            // SAFETY: the pool has its device for as long as it lives, and only the address is used
+            let device = unsafe { (*(*((*self.pool).data as *const ff::AVHWFramesContext)).device_ref).data } as usize;
+            let decoder = card().devices.get(&device).copied().unwrap_or(u64::MAX);
+            if gone(decoder) {
+                return Some(false);
             }
             // SAFETY: the name is libva's own, loaded with FFmpeg, and the type is its documented one
             let sync = (*SYNC.get_or_init(|| unsafe {
@@ -75,9 +147,9 @@ mod vaapi {
                 sync(display, self.surface, LIMIT.as_nanos() as u64)
             };
             if status == TIMED_OUT {
-                set_lost();
+                got_stuck(decoder, crate::slow::now());
             }
-            if lost() { Some(false) } else { (status == 0).then_some(true) }
+            if status == TIMED_OUT || gone(decoder) { Some(false) } else { (status == 0).then_some(true) }
         }
     }
 
@@ -87,8 +159,6 @@ mod vaapi {
             unsafe { ff::av_buffer_unref(&mut self.pool) }
         }
     }
-
-    static STOPPED: AtomicBool = AtomicBool::new(false);
 
     pub(crate) fn driver_stopped() -> bool {
         STOPPED.load(Ordering::SeqCst)
@@ -110,7 +180,6 @@ mod vaapi {
             libc::prctl(libc::PR_GET_NAME, name.as_mut_ptr());
             if submits(&name) {
                 STOPPED.store(true, Ordering::SeqCst);
-                set_lost();
                 loop {
                     libc::pause();
                 }
@@ -144,7 +213,7 @@ mod vaapi {
                 std::thread::sleep(Duration::from_millis(5));
             }
             // SAFETY: only ends the process
-            unsafe { libc::_exit(if lost() { 7 } else { 8 }) }
+            unsafe { libc::_exit(if over() && gone(u64::MAX) { 7 } else { 8 }) }
         }
 
         #[test]

@@ -121,11 +121,13 @@ pub struct Cooldown {
     wait: Duration,
     until: Option<Instant>,
     returned_at: Option<Instant>,
+    /// It waits because the card got stuck on this stream, and not because it was too slow.
+    stuck: bool,
 }
 
 impl Cooldown {
     pub const fn new() -> Cooldown {
-        Cooldown { wait: FIRST_WAIT, until: None, returned_at: None }
+        Cooldown { wait: FIRST_WAIT, until: None, returned_at: None, stuck: false }
     }
 
     /// The card was too slow now: how long software decodes before it's tried again.
@@ -134,7 +136,20 @@ impl Cooldown {
         self.wait = if soon_again { (self.wait * 2).min(LONGEST_WAIT) } else { FIRST_WAIT };
         self.until = Some(now + self.wait);
         self.returned_at = None;
+        self.stuck = false;
         self.wait
+    }
+
+    /// The card got stuck, for the times-th time this run: how long software decodes, twice as long each time.
+    pub fn got_stuck(&mut self, now: Instant, times: u32) -> Duration {
+        self.wait = (FIRST_WAIT * 2u32.saturating_pow(times.saturating_sub(1))).min(LONGEST_WAIT);
+        (self.until, self.returned_at, self.stuck) = (Some(now + self.wait), None, true);
+        self.wait
+    }
+
+    /// Whether software decodes because the card got stuck.
+    pub fn stuck(&self) -> bool {
+        self.stuck && self.active()
     }
 
     /// Software decodes because the card was too slow, and the wait isn't over.
