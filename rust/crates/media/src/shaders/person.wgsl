@@ -272,7 +272,7 @@ const N: u32 = 36864u;
 const SIDEWAYS: f32 = 0.2;
 const LIGHT: u32 = 2u * N + 4u;
 const ROOM: u32 = LIGHT + 4u;
-// core::second_look's: how the light changed and whether nobody is there, then for each cell what it was (Y, U, V) and when it last moved, and after those a bit for each pixel to let go of, 16 a number
+// core::second_look's: how the light changed and whether nobody is there, then for each cell what it was (Y, U, V) and when it last moved, and after those two bits for each pixel with what the second look said of it, 8 pixels a number
 const STANDS: u32 = ROOM + 4u * N;
 // How far a pixel's fit to the picture reaches
 const REACH: i32 = 4;

@@ -5,7 +5,7 @@ use crate::avx2_too;
 use crate::person_cut::{certainty, colours, moved_to, turned, Area, Claim, View, FINE};
 use crate::person_net::{Net, Runner};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender, TryRecvError, TrySendError};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 /// How many cells the stillness is kept in: 240 x 135 in a wide picture.
@@ -376,7 +376,8 @@ pub struct SecondLook {
     next: usize,
     /// Whether one is on its way.
     out: bool,
-    judge: Judge,
+    /// Shared with the look that is out, so one that comes to nothing leaves it as it was.
+    judge: Arc<Mutex<Judge>>,
     /// In a Mutex only so that a finder can be read from several threads.
     answer: Option<Mutex<Receiver<Answer>>>,
     /// What came of the last one and wasn't asked for yet.
@@ -384,7 +385,7 @@ pub struct SecondLook {
     way: Option<WaySaid>,
 }
 
-type Answer = (Judge, Option<Said>, Option<WaySaid>);
+type Answer = (Option<Said>, Option<WaySaid>);
 
 impl SecondLook {
     /// How many seconds a picture is after the first. One that follows no other is the first.
@@ -421,7 +422,7 @@ impl SecondLook {
             return;
         }
         let (send, answer) = sync_channel(1);
-        let mut judge = std::mem::take(&mut self.judge);
+        let judge = self.judge.clone();
         self.out = beside(Box::new(move |runner| {
             let Some(look) = look() else { return };
             let own = asked(runner, &look, look.way);
@@ -431,17 +432,16 @@ impl SecondLook {
             } else {
                 let way = WaySaid { claimed: None, agrees: look.way == 0 || own.somebody() && own.certain + CLEARLY >= asked(runner, &look, 0).certain, certain: own.certain };
                 let says: Vec<f32> = own.sure.iter().map(|v| f32::from(*v) / 255.0).collect();
-                (Some(judge.judge(turn, &look, &says)), Some(way))
+                (Some(judge.lock().unwrap_or_else(PoisonError::into_inner).judge(turn, &look, &says)), Some(way))
             };
             // Nobody waits for it any more when the stream has gone
-            let _ = send.send((judge, answer.0, answer.1));
+            let _ = send.send(answer);
         }));
         self.answer = self.out.then(|| Mutex::new(answer));
-    }
-
-    /// A turn that came to nothing.
-    pub fn missed(&mut self, turn: Turn) {
-        self.out &= turn.of != self.began;
+        #[cfg(any(test, feature = "scalar-switch"))]
+        if AT_ONCE.get() {
+            self.wait();
+        }
     }
 
     /// What came of the last look, once.
@@ -458,8 +458,8 @@ impl SecondLook {
 
     fn hear(&mut self) {
         let Some(answer) = self.answer.as_mut() else { return };
-        match answer.get_mut().unwrap_or_else(|e| e.into_inner()).try_recv() {
-            Ok(answer) => (self.judge, self.said, self.way) = answer,
+        match answer.get_mut().unwrap_or_else(PoisonError::into_inner).try_recv() {
+            Ok(answer) => (self.said, self.way) = answer,
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {}
         }
@@ -483,6 +483,26 @@ impl SecondLook {
     pub fn rest(&mut self) {
         self.next = 1 << 30;
     }
+
+    /// Waits for the look that is on its way, if any.
+    fn wait(&mut self) {
+        let Some(answer) = self.answer.take() else { return };
+        if let Ok(answer) = answer.into_inner().unwrap_or_else(PoisonError::into_inner).recv() {
+            (self.said, self.way) = answer;
+        }
+        self.out = false;
+    }
+}
+
+#[cfg(any(test, feature = "scalar-switch"))]
+thread_local! {
+    static AT_ONCE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// From now on this thread waits for every look it asks for, so a test's pictures can come as fast as they like.
+#[cfg(any(test, feature = "scalar-switch"))]
+pub fn answer_at_once() {
+    AT_ONCE.set(true);
 }
 
 /// What the second model says of a view turned one way: how sure it is of each of the view's own pixels, and how certain of the whole.
@@ -521,14 +541,14 @@ fn backed(turned: &Asked, own: &Asked, claim: Claim, view: View) -> bool {
 }
 
 type Job = Box<dyn FnOnce(&mut Runner) + Send>;
-/// How many streams' looks may wait, and how long the thread for them stays without any: it takes several MB, which are free again between looks.
-const WAITING: usize = 4;
+/// How many looks may wait, which is one for every stream there can be, and how long the thread for them stays without any: it takes several MB, which are free again between looks.
+const WAITING: usize = crate::output::MAX_STREAMS as usize;
 const IDLE: Duration = Duration::from_millis(200);
 
 /// Has the one thread for all streams' looks do this one. False when it has too many already.
 fn beside(job: Job) -> bool {
     static WORKER: Mutex<Option<SyncSender<Job>>> = Mutex::new(None);
-    let mut worker = WORKER.lock().unwrap_or_else(|e| e.into_inner());
+    let mut worker = WORKER.lock().unwrap_or_else(PoisonError::into_inner);
     let job = match worker.as_ref() {
         Some(jobs) => match jobs.try_send(job) {
             Ok(()) => return true,

@@ -5,17 +5,6 @@ const CELLS: (usize, usize) = (240, 135);
 const MANY: usize = CELLS.0 * CELLS.1;
 const GRID: (usize, usize) = (256, 144);
 
-impl SecondLook {
-    /// Waits for the look that is on its way, if any.
-    pub fn wait(&mut self) {
-        let Some(answer) = self.answer.take() else { return };
-        if let Ok(answer) = answer.into_inner().unwrap().recv() {
-            (self.judge, self.said, self.way) = answer;
-        }
-        self.out = false;
-    }
-}
-
 /// A grey picture as cells, with each camera's own noise and a brighter box.
 fn picture(level: u8, noise: u32, lit: Option<(usize, usize, usize)>) -> [Vec<u8>; 3] {
     let luma = (0..MANY).map(|i| {
@@ -145,8 +134,7 @@ fn taken(apart_ms: u64, takes: usize, effort: u8) -> Vec<f32> {
     for n in 0..=3500 / apart_ms {
         let now = second.time(1_000_000_000 + n * apart_ms * 1_000_000, n > 0);
         if left == 1 {
-            let of = Turn { at: 0.0, early: false, of: second.began, claim: None };
-            second.missed(of);
+            second.out = false;
         }
         left = usize::saturating_sub(left, 1);
         if let Some(turn) = second.turn(now, effort, None) {
@@ -179,14 +167,16 @@ fn an_answer_for_a_stream_that_began_anew_is_dropped() {
 }
 
 #[test]
-fn a_look_that_breaks_is_left_out_and_the_next_one_works() {
+fn a_look_that_breaks_is_left_out_and_the_next_one_goes_on_from_the_last() {
     let mut second = SecondLook::default();
+    second.judge.lock().unwrap().rooms = vec![1; 4 * MANY];
     for broken in [true, false] {
         second.next = 0;
         let turn = second.turn(1.0, 0, None).unwrap();
         second.look(turn, move || (!broken).then(|| Look { colours: [100, 128, 128].map(|v| vec![v; GRID.0 * GRID.1]), ..look(&[], &[]) }));
         second.wait();
         assert_eq!((second.said().is_none(), second.out), (broken, false));
+        assert_eq!(second.judge.lock().unwrap().rooms[135 * 480 + 240], if broken { 1 } else { 2 }, "what is known from the looks before stays");
     }
 }
 
