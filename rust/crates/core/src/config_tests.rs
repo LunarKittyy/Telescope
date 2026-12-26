@@ -561,3 +561,32 @@ fn saves_never_share_a_temp_file() {
     assert!(f.save(&mut cfg));
     assert_eq!(std::fs::read_to_string(&other).unwrap(), "half");
 }
+
+#[test]
+fn a_drive_that_doesnt_answer_puts_a_save_off_and_is_asked_once() {
+    let (_, f) = file_with(br#"{"version": 3, "plugin_configs": {}}"#);
+    f.answers().expect("a drive that is there");
+    let (back, waits) = mpsc::channel::<()>();
+    let started = std::time::Instant::now();
+    let gone = f.answers_to(move |_| drop(waits.recv()), Duration::from_millis(50));
+    assert_eq!(gone.unwrap_err().kind(), io::ErrorKind::TimedOut);
+    assert_eq!(f.load_strict().unwrap_err().kind(), io::ErrorKind::TimedOut, "the first one still waits");
+    f.answers_to(|_| panic!("asked again"), Duration::ZERO).unwrap_err();
+    assert!(!f.update(|_| panic!("nothing to change")) && started.elapsed() < Duration::from_secs(20));
+    drop(back);
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    while f.load_strict().is_err() {
+        assert!(std::time::Instant::now() < until, "it never noticed the drive is back");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn asking_whether_the_drive_answers_leaves_the_file_alone() {
+    let (dir, f) = file_with(b"kept");
+    f.answers().unwrap();
+    assert_eq!(fs::read(f.path()).unwrap(), b"kept");
+    let missing = file_in(&dir.join("none"));
+    missing.answers().unwrap();
+    assert!(!missing.path().exists());
+}

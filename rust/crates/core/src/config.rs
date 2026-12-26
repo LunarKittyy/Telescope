@@ -8,7 +8,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{mpsc, Mutex};
 use std::time::Duration;
 
 pub const CONFIG_VERSION: i64 = 3;
@@ -143,6 +143,8 @@ struct SetAside {
     refusing: bool,
     /// Kept from the start's read on, only in the app that holds the settings.
     seen: Option<Seen>,
+    /// The last look at whether the drive answers, while that still waits.
+    asking: Option<mpsc::Receiver<()>>,
 }
 
 /// What a start with an unusable file has to say.
@@ -161,6 +163,9 @@ enum Mode {
     Lenient,
     Start,
 }
+
+/// How long the drive may take to answer before a save is put off.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(1);
 
 static SET_ASIDE: Mutex<Option<HashMap<PathBuf, SetAside>>> = Mutex::new(None);
 
@@ -219,6 +224,7 @@ impl ConfigFile {
 
     /// load_config(strict=True): an error when the file is there but can't be read, for callers about to save over it.
     pub fn load_strict(&self) -> io::Result<Value> {
+        self.answers()?;
         self.notice_other_settings();
         if with_set_aside(&self.path, |s| s.unread) {
             return Err(io::Error::other("the settings file couldn't be read when Telescope started"));
@@ -229,6 +235,9 @@ impl ConfigFile {
     /// After a start that couldn't read the file: None if it did read it, else the file read again, for the app to take in instead of
     /// saving its defaults over it. Saving is open again once this has read it.
     pub fn reread_after_unread_start(&self) -> Option<io::Result<Value>> {
+        if let Err(e) = self.answers() {
+            return Some(Err(e));
+        }
         self.notice_other_settings();
         if !with_set_aside(&self.path, |s| s.unread) {
             return None;
@@ -239,6 +248,37 @@ impl ConfigFile {
             with_set_aside(&self.path, |s| s.unread = false);
         }
         Some(read)
+    }
+
+    /// An error when the drive doesn't answer: on a server that went away each call waits up to a minute, and saves come from the window's thread.
+    fn answers(&self) -> io::Result<()> {
+        // Opened to write and left alone, as Windows can answer a read from memory with the server long gone
+        self.answers_to(|path| drop(fs::OpenOptions::new().write(true).open(path)), ANSWERS_WITHIN)
+    }
+
+    fn answers_to(&self, ask: impl FnOnce(&Path) + Send + 'static, within: Duration) -> io::Result<()> {
+        let late = || io::Error::new(io::ErrorKind::TimedOut, "the drive it is on doesn't answer");
+        let earlier = with_set_aside(&self.path, |s| {
+            let still = s.asking.as_ref().is_some_and(|asked| asked.try_recv() == Err(mpsc::TryRecvError::Empty));
+            if !still {
+                s.asking = None;
+            }
+            still
+        });
+        if earlier {
+            return Err(late());
+        }
+        let (tell, asked) = mpsc::channel();
+        let path = self.path.clone();
+        let spawned = std::thread::Builder::new().name("settings-drive".into()).spawn(move || {
+            ask(&path);
+            let _ = tell.send(());
+        });
+        if spawned.is_ok() && asked.recv_timeout(within) == Err(mpsc::RecvTimeoutError::Timeout) {
+            with_set_aside(&self.path, |s| s.asking = Some(asked));
+            return Err(late());
+        }
+        Ok(())
     }
 
     fn read(&self, mode: Mode) -> io::Result<Value> {
