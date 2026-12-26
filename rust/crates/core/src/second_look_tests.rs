@@ -9,9 +9,8 @@ impl SecondLook {
     /// Waits for the look that is on its way, if any.
     pub fn wait(&mut self) {
         let Some(answer) = self.answer.take() else { return };
-        match answer.into_inner().unwrap().recv() {
-            Ok(answer) => (self.judge, self.said, self.way) = answer,
-            Err(_) => {}
+        if let Ok(answer) = answer.into_inner().unwrap().recv() {
+            (self.judge, self.said, self.way) = answer;
         }
         self.out = false;
     }
