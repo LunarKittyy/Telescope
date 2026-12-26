@@ -5,6 +5,7 @@
 use crate::shell::Effect;
 use crate::window::{with_window, Window};
 use slint::ComponentHandle;
+use slint_interpreter::Value;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex};
@@ -313,14 +314,44 @@ impl Window {
         changed
     }
 
-    /// closeEvent: into the tray while something streams or a plugin keeps Telescope there (saying so the first time),
-    /// else quit.
+    pub(crate) fn wire_quit_question(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        let _ = self.ui.set_callback("quit-answered", move |args| {
+            if let Some(w) = weak.upgrade().filter(|_| args.first() == Some(&Value::Bool(true))) {
+                w.quit("The user closed the window and chose to quit");
+            }
+            Value::Void
+        });
+    }
+
+    /// Asks in the window, brought up if it's away. Later, since that can't be done inside its own close request.
+    fn ask_to_quit(self: &Rc<Self>, streams: bool) {
+        let text = if streams { tr("Quitting stops the stream to your apps.") } else { tr("Telescope can't start streaming while it's closed.") };
+        let weak = Rc::downgrade(self);
+        slint::Timer::single_shot(Duration::ZERO, move || {
+            let Some(w) = weak.upgrade() else { return };
+            w.show_if_away();
+            let _ = w.ui.set_property("quit-text", Value::String(text.into()));
+            if let Err(e) = w.ui.invoke("ask-quit", &[]) {
+                log::error!("The question about quitting didn't open: {e}");
+                w.quit("The user closed the window");
+            }
+        });
+    }
+
+    /// closeEvent: into the tray while something streams or a plugin keeps Telescope there (saying so the first time).
+    /// Without a tray that asks before quitting. Else quit.
     pub fn close_requested(self: &Rc<Self>) -> slint::CloseRequestResponse {
-        let keep = {
+        let (streams, keep) = {
             let st = self.state.borrow();
-            st.streams.streaming || st.keep_in_tray
+            (st.streams.streaming || st.streams.starting, st.streams.streaming || st.keep_in_tray)
         };
-        if !(self.has_tray() && keep) {
+        let tray = self.has_tray();
+        if !tray && (streams || keep) {
+            self.ask_to_quit(streams);
+            return slint::CloseRequestResponse::KeepWindowShown;
+        }
+        if !(tray && keep) {
             self.quit("The user closed the window");
             return slint::CloseRequestResponse::HideWindow;
         }
@@ -334,7 +365,7 @@ impl Window {
         crate::asleep::hiding(self);
         // Hidden after this returns; the plugins hear it then
         let weak = Rc::downgrade(self);
-        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        slint::Timer::single_shot(Duration::ZERO, move || {
             if let Some(w) = weak.upgrade() {
                 w.sync_preview_visibility();
                 w.report_shown();

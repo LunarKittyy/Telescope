@@ -116,9 +116,10 @@ fn close_event_minimizes_active_stream_to_tray() {
 
 #[test]
 fn close_event_stops_and_accepts_without_background_stream() {
-    let r = Rig::new("tray-close-idle");
+    let r = Rig::with_tray("tray-close-idle");
     r.w.show_window();
     r.start();
+    r.w.state.borrow_mut().streams.streaming = false; // and nothing keeps Telescope up
     let before = quits();
     close(&r);
     assert_eq!(quits(), before + 1);
@@ -137,6 +138,30 @@ fn waiting_to_start_by_itself_keeps_running_in_the_tray() {
     close(&r);
     assert_eq!(quits(), before);
     assert!(r.notes.0.lock().unwrap()[0].1.contains("Streaming starts automatically"));
+}
+
+#[test]
+fn without_a_tray_closing_asks_before_it_stops_anything() {
+    let r = Rig::new("tray-close-asks");
+    r.w.ui.window().set_size(slint::LogicalSize::new(900.0, 600.0));
+    r.w.show_window();
+    r.start();
+    r.pump();
+    let before = quits();
+    let found = |r: &Rig| i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, "Quit Telescope?").count();
+    let ask = || {
+        close(&r);
+        r.until("the question", |r| found(r) == 1);
+    };
+    ask();
+    close(&r);
+    assert_eq!((found(&r), quits()), (1, before), "asked once, and still running");
+    r.w.ui.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: slint::platform::Key::Escape.into() });
+    r.until("Escape goes back", |r| found(r) == 0);
+    assert_eq!((quits(), r.streaming()), (before, vec!["pixel".to_string()]));
+    ask();
+    i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.w.ui, "Quit").next().unwrap().invoke_accessible_default_action();
+    r.until("Quit quits", |_| quits() == before + 1);
 }
 
 #[test]

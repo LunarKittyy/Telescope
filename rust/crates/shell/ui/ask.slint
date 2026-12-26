@@ -54,7 +54,9 @@ export component AskOver inherits Rectangle {
     in property <length> over-h;
     callback answered(bool);
     property <bool> on-dialog;
-    public function open() { on-dialog = over; popup.show(); }
+    // Asked again while it's up, it stays as it is
+    property <bool> up;
+    public function open() { if !up { up = true; on-dialog = over; popup.show(); } }
     popup := PopupWindow {
         close-policy: no-auto-close;
         x: 0px;
@@ -75,7 +77,7 @@ export component AskOver inherits Rectangle {
             text: root.text;
             yes: root.yes;
             dims: !on-dialog;
-            answered(yes) => { popup.close(); root.answered(yes); }
+            answered(yes) => { popup.close(); root.up = false; root.answered(yes); }
         }
     }
 }

@@ -965,6 +965,7 @@ impl Window {
         self.wire_edit_buttons();
         self.wire_cameras();
         self.wire_slots();
+        self.wire_quit_question();
         let weak = Rc::downgrade(self);
         let _ = ui.set_callback("settings-clicked", move |_| {
             if let Some(w) = weak.upgrade() {

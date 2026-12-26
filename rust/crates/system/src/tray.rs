@@ -349,8 +349,11 @@ impl Tray for SniTray {
         true
     }
 
+    /// A watcher alone shows nothing: it also says whether a panel reads it. One that can't say is taken to.
     fn shown(&self) -> bool {
-        self.shown.load(Ordering::SeqCst)
+        self.shown.load(Ordering::SeqCst) && self.conn.call_method(Some(WATCHER), "/StatusNotifierWatcher", Some("org.freedesktop.DBus.Properties"),
+            "Get", &(WATCHER, "IsStatusNotifierHostRegistered")).ok()
+            .and_then(|reply| reply.body().deserialize::<OwnedValue>().ok()).and_then(|v| bool::try_from(v).ok()) != Some(false)
     }
 }
 
@@ -422,6 +425,23 @@ mod tests {
             panel.release_name(WATCHER).unwrap();
             soon("the panel went", || !tray.shown());
         }
+    }
+
+    #[test]
+    fn a_watcher_without_a_panel_is_no_tray() {
+        let Some(bus) = Bus::start() else { return };
+        let watcher = bus.connect().unwrap();
+        let calls = MessageIterator::from(&watcher);
+        watcher.request_name(WATCHER).unwrap();
+        std::thread::spawn(move || {
+            for msg in calls.flatten().filter(|m| m.message_type() == Type::MethodCall) {
+                let header = msg.header();
+                let reply = zbus::Message::method_return(&header).unwrap();
+                let asked = header.member().is_some_and(|m| m.as_str() == "Get");
+                let _ = watcher.send(&if asked { reply.build(&Value::from(false)) } else { reply.build(&()) }.unwrap());
+            }
+        });
+        assert!(!SniTray::on(bus.connect().unwrap()).unwrap().shown());
     }
 
     #[test]
