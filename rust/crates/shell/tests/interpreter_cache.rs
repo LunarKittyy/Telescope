@@ -120,3 +120,28 @@ export component W inherits Window {
     .join()
     .unwrap();
 }
+
+/// Streams' threads copy and drop handles to a window at the same time, and none of those may be miscounted: the window would go while it's in use.
+#[test]
+fn handles_to_a_window_are_counted_right_on_several_threads() {
+    use slint_interpreter::ComponentHandle;
+    i_slint_backend_testing::init_no_event_loop();
+    let definition = build(r#"export component W inherits Window { in-out property<string> says: "foo"; }"#).component("W").unwrap();
+    for _ in 0..40 {
+        let window = definition.create().unwrap();
+        let handle = window.as_weak();
+        let begin = std::sync::Barrier::new(4);
+        let copy = || {
+            begin.wait();
+            (0..50_000).map(|_| handle.clone()).collect::<Vec<_>>()
+        };
+        let copies: Vec<_> = std::thread::scope(|s| {
+            let threads: Vec<_> = (0..4).map(|_| s.spawn(copy)).collect();
+            threads.into_iter().map(|t| t.join().unwrap()).collect()
+        });
+        drop((copies, handle));
+        // Memory that was given back too early is overwritten here
+        let _others: Vec<_> = (4..256).flat_map(|words| (0..32).map(move |_| vec![usize::MAX; words])).collect();
+        assert_eq!(window.get_property("says").unwrap(), foo());
+    }
+}
