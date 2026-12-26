@@ -611,6 +611,8 @@ pub trait HostStreams {
     fn is_restarting(&self) -> bool;
     fn is_streaming_from(&self, source_id: Option<&str>) -> bool;
     fn stream_count(&self) -> u32;
+    /// Whether the cameras picked need more than the first virtual camera.
+    fn wants_extra_cameras(&self) -> bool;
     /// As the Start button does; interactive=false never asks anything (problems go to a banner).
     fn start_stream(&mut self, interactive: bool);
     /// A banner's Try again: starts source_id (by default what is starting now) once more, next to any other stream.

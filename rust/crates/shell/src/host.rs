@@ -212,6 +212,10 @@ impl HostStreams for Ctx<'_> {
     fn stream_count(&self) -> u32 {
         self.state.streams.live.len().max(self.state.streams.streaming as usize) as u32
     }
+    fn wants_extra_cameras(&self) -> bool {
+        let grid = self.state.grid.borrow();
+        grid.sources().iter().any(|id| grid.output_of(id).is_some_and(|n| n > 0 && !telescope_core::output::goes_nowhere(n)))
+    }
     fn start_stream(&mut self, interactive: bool) {
         self.state.effects.push(Effect::Start { interactive });
     }

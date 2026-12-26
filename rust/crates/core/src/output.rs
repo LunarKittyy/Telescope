@@ -137,8 +137,8 @@ pub struct SetupResult {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "do")]
 pub enum SetupAction {
-    /// Linux: load v4l2loopback with Telescope's settings, and with persist at every boot too.
-    Load { persist: bool },
+    /// Linux: load v4l2loopback with Telescope's settings, with persist at every boot too and with extras the extra cameras too.
+    Load { persist: bool, extras: bool },
     /// Linux: unload and load it again.
     Reload,
     /// Linux: unload it.
