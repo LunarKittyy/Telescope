@@ -1364,6 +1364,11 @@ impl State {
                 actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false,
             }, Until::Cleared);
         }
+        if self.file.is_unread() {
+            self.note_save_failure();
+            // Saving tries again until it works, which takes the settings in once they're there
+            self.effects.push(Effect::SaveSoon);
+        }
         // Windows says it in a message box once the window has shown; elsewhere nothing else would
         if let Some(card) = telescope_core::gpu_marker::take_crash_notice().filter(|_| !cfg!(windows)) {
             let (title, text) = telescope_core::gpu_marker::crash_text(&card);
@@ -1908,6 +1913,7 @@ impl State {
                     self.apply_config(&mut cfg);
                     // As at the start: Connection takes the restored selection as the one whose settings the panels hold
                     self.each(|p, host| p.on_plugins_ready(host));
+                    self.save_worked();
                     true
                 }
                 Err(e) => {
@@ -1959,9 +1965,12 @@ impl State {
         if !self.save_failure_notified {
             self.save_failure_notified = true;
             log::error!("Failed to save settings");
-            let title = tr("Your settings can't be saved");
-            let text = tr("What you change now is lost when Telescope closes. Check that the drive isn't full and that Telescope may write to {folder}.")
-                .field("folder", self.file.path().parent().unwrap_or(self.file.path()).display());
+            let (title, text) = if self.file.is_unread() {
+                (tr("Your settings couldn't be read"), tr("Your phones and settings are back as soon as Telescope can read {folder}. What you change until then isn't kept."))
+            } else {
+                (tr("Your settings can't be saved"), tr("What you change now is lost when Telescope closes. Check that the drive isn't full and that Telescope may write to {folder}."))
+            };
+            let text = text.field("folder", self.file.path().parent().unwrap_or(self.file.path()).display());
             if self.shown == Some(false) {
                 self.effects.push(Effect::Notify { title: title.clone(), body: text.clone(), urgent: true });
             }
