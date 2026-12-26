@@ -17,11 +17,10 @@ import sys
 import tarfile
 import tempfile
 import urllib.error
-import urllib.request
 import zipfile
 from pathlib import Path
 
-from build_vision_pack import tree_hash, write_zip
+from build_vision_pack import download, tree_hash, write_zip
 
 TOOLS = Path(__file__).resolve().parent
 PACK_INFO = TOOLS.parent / "crates" / "vision" / "matting_pack.json"
@@ -67,8 +66,7 @@ def fetch(name: str, cache: Path) -> bytes:
     url, sha256 = FILES[name]
     cached = cache / f"{sha256[:16]}-{url.rsplit('/', 1)[-1]}"
     if not cached.is_file() or hashlib.sha256(cached.read_bytes()).hexdigest() != sha256:
-        with urllib.request.urlopen(url, timeout=120) as r:
-            cached.write_bytes(r.read())
+        cached.write_bytes(download(url))
     data = cached.read_bytes()
     if hashlib.sha256(data).hexdigest() != sha256:
         sys.exit(f"{name} from {url} doesn't match its pinned sha256")
