@@ -1729,11 +1729,11 @@ mod tests {
         }
         ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
         let props = plugin.section_props();
-        assert_eq!((props["keys-text"].clone(), props["save-enabled"].clone()), (json!("Ctrl+T"), json!(true)));
+        assert_eq!((props["keys-text"].clone(), props["save-enabled"].clone()), (json!(keys::native_keys("Ctrl+T")), json!(true)));
         assert_eq!(props["problem"], json!("A modifier can't be a shortcut alone. Add a key to it."));
         ui(&mut plugin, &mut host, "key-pressed", json!(["k", true, false, false, false]));
         let props = plugin.section_props();
-        assert_eq!((props["keys-text"].clone(), props["problem"].clone()), (json!("Ctrl+K"), json!("")));
+        assert_eq!((props["keys-text"].clone(), props["problem"].clone()), (json!(keys::native_keys("Ctrl+K")), json!("")));
         ui(&mut plugin, &mut host, "key-pressed", json!(["\u{11}", true, false, false, false]));
         ui(&mut plugin, &mut host, "key-cleared", json!([]));
         let props = plugin.section_props();
@@ -1763,7 +1763,7 @@ mod tests {
         assert_eq!((props["problem"].clone(), props["save-enabled"].clone()), (json!("A modifier can't be a shortcut alone. Add a key to it."), json!(false)));
         ui(&mut plugin, &mut host, "key-pressed", json!([" ", true, false, false, false]));
         let props = plugin.section_props();
-        assert_eq!((props["keys-text"].clone(), props["problem"].clone(), props["save-enabled"].clone()), (json!("Ctrl+Space"), json!(""), json!(true)));
+        assert_eq!((props["keys-text"].clone(), props["problem"].clone(), props["save-enabled"].clone()), (json!(keys::native_keys("Ctrl+Space")), json!(""), json!(true)));
         ui(&mut plugin, &mut host, "save", json!([]));
         let b = &plugin.bindings()[0];
         assert_eq!((b.keys.as_str(), b.action.as_str(), b.global), ("Ctrl+Space", "microphone.mute", true));
@@ -1779,7 +1779,7 @@ mod tests {
         add_for(&mut plugin, &mut host, "Camera", "Torch");
         ui(&mut plugin, &mut host, "key-pressed", json!(["t", true, false, false, false]));
         let props = plugin.section_props();
-        assert_eq!(props["problem"], json!("Ctrl+T already does \"Torch: switch on or off\". Pick another key."));
+        assert_eq!(props["problem"], json!(keys::native_keys("Ctrl+T already does \"Torch: switch on or off\". Pick another key.")));
         assert_eq!(props["save-enabled"], json!(false));
         ui(&mut plugin, &mut host, "key-pressed", json!(["z", false, false, false, false]));
         let props = plugin.section_props();
@@ -1956,7 +1956,7 @@ mod tests {
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({"mode": "hold"}), true),
                                                     b("b", "Ctrl+T", "camera.torch", json!({}), false)]), false, false);
         let props = plugin.section_props();
-        assert_eq!(props["rows"][0]["keys"], json!("Ctrl+Alt+M"));
+        assert_eq!(props["rows"][0]["keys"], json!(keys::native_keys("Ctrl+Alt+M")));
         assert_eq!(props["rows"][0]["does"], json!("Mute: switch while held, back on release"));
         assert_eq!(props["rows"][0]["copy-ok"], json!(false));
         assert_eq!(props["rows"][1]["where"], json!("In Telescope"));
@@ -2511,7 +2511,7 @@ mod tests {
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+M", "microphone.mute", json!({}), true)]), false, true);
         let menu = plugin.menu.clone().unwrap();
         assert_eq!((menu[0].id.as_str(), menu[0].action.as_str()), ("a", "microphone.mute"));
-        assert!(menu[0].text.starts_with("Ctrl+M: "), "{}", menu[0].text);
+        assert!(menu[0].text.starts_with(&keys::native_keys("Ctrl+M: ")), "{}", menu[0].text);
         plugin.settings_sections();
         let event = |callback: &str, id: &str| UiEvent { ui: "shortcut-menu".into(), callback: callback.into(), args: vec![json!(id)] };
         plugin.on_ui(&mut host, &event("add", "camera.torch"));
@@ -2525,7 +2525,7 @@ mod tests {
         // A saved one opens as it is; an action that isn't there does nothing
         plugin.on_ui(&mut host, &event("edit", "a"));
         plugin.on_event(&mut host, &Event::TimerFired { owner: "shortcuts".into(), token: FROM_MENU.into() });
-        assert_eq!(plugin.section_props()["keys-text"], json!("Ctrl+M"));
+        assert_eq!(plugin.section_props()["keys-text"], json!(keys::native_keys("Ctrl+M")));
         host.calls.clear();
         plugin.on_ui(&mut host, &event("add", "nothing.here"));
         assert!(host.calls.is_empty());
@@ -2554,7 +2554,7 @@ mod tests {
         let (plugin, _host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
         let entries = plugin.menu_entries();
         assert_eq!(entries.len(), 1);
-        assert_eq!((entries[0].action.as_str(), entries[0].text.as_str()), ("camera.torch", "Ctrl+T: Torch: switch on or off"));
+        assert_eq!((entries[0].action.as_str(), entries[0].text.clone()), ("camera.torch", keys::native_keys("Ctrl+T: Torch: switch on or off")));
     }
 
     #[test]

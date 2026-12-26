@@ -517,7 +517,13 @@ fn a_test_waits_for_a_stream_whose_reader_was_dropped() {
     reader.read().unwrap();
     drop(reader);
     drop(TestStreams);
-    UdpSocket::bind(("0.0.0.0", port)).expect("the stream let go of its port");
+    // On Windows libsrt lets go of the port on its own thread, a moment after the stream is closed
+    let limit = Duration::from_secs(if cfg!(windows) { 10 } else { 0 });
+    let closed = Instant::now();
+    while let Err(e) = UdpSocket::bind(("0.0.0.0", port)) {
+        assert!(closed.elapsed() < limit, "the stream still has its port: {e}");
+        thread::sleep(Duration::from_millis(10));
+    }
     done.store(true, Ordering::Release);
     caller.join().unwrap();
 }
