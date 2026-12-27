@@ -160,6 +160,8 @@ pub struct Work {
     pub lost_fps: f32,
     /// The share of the second in which a picture was overdue from the connection.
     pub paused: f32,
+    /// Seconds since the last picture began to come in. The connection may be ending rather than slow, so they only count once another one came.
+    pub waiting: f32,
     /// Over the network, so a phone's Wi-Fi speed says something about it.
     pub network: bool,
     /// None for a source that isn't a phone or hasn't said anything.
@@ -306,10 +308,12 @@ impl Meter {
             worst_shed = worst_shed.max(lost_over(kept.iter().map(|w| w.shed_fps / w.arrived_fps.max(w.shed_fps).max(1.0))));
             if let Some(phone) = &newest.phone {
                 let (asked, made) = (newest.target_fps, newest.made_fps());
-                let missing = if *short { lost_over(kept.iter().map(|w| 1.0 - w.arrived_fps / made.max(1.0))) } else { 0.0 };
-                let gone = lost_over(kept.iter().map(|w| w.lost_fps / (w.arrived_fps + w.lost_fps).max(1.0)));
+                // What each second lost on the link, without its share of the wait for the next picture
+                let link = |lost: &dyn Fn(&Work) -> f32| lost_over(kept.iter().rev().enumerate().map(|(ago, w)| lost(w).min(1.0) - (newest.waiting - ago as f32).clamp(0.0, 1.0)));
+                let missing = if *short { link(&|w| 1.0 - w.arrived_fps / made.max(1.0)) } else { 0.0 };
+                let gone = link(&|w| w.lost_fps / (w.arrived_fps + w.lost_fps).max(1.0));
                 let lowered = phone.lowered_fps.filter(|f| *f < asked).map_or(0.0, |f| 1.0 - f / asked);
-                link_lost = link_lost.max(missing).max(gone).max(lowered).max(lost_over(kept.iter().map(|w| w.paused)));
+                link_lost = link_lost.max(missing).max(gone).max(lowered).max(link(&|w| w.paused));
                 if let (true, Some(speed)) = (newest.network, phone.wifi_mbps) {
                     let in_time = mean(kept, &|w| w.biggest_mbit) * made.max(1.0) / BIG_PICTURE;
                     air.entry(phone.wifi_band.clone().unwrap_or_default()).or_default().push((mean(kept, &|w| w.mbps) / speed, in_time / speed));

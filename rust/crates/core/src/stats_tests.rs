@@ -433,6 +433,37 @@ fn a_phone_that_never_sent_a_picture_has_no_load() {
     assert!(load_after(11, 30).is_some_and(|l| l.percent < 100), "it counts from its first picture on");
 }
 
+/// The load a second after each of these, with a picture every 33 ms outside the pauses (from and to in ms), up to the last second.
+fn loads_with_pauses(seconds: u64, pauses: &[(u64, u64)]) -> Vec<u32> {
+    let (hub, stats, began) = running();
+    stats.set_target_fps(30);
+    let phone = serde_json::json!({"camera_fps": 30.0});
+    (1..=seconds).map(|second| {
+        for ms in ((second - 1) * 1000..second * 1000).filter(|ms| ms % 33 == 0 && !pauses.iter().any(|(from, to)| (from..to).contains(&ms))) {
+            stats.arrived(began + ms * MS, 30_000);
+            stats.received(1, 30_000);
+        }
+        hub.note_phone("phone", &phone);
+        hub.snapshot_at(began + second * SECOND, None, None).app.load.map_or(0, |l| l.percent)
+    }).collect()
+}
+
+#[test]
+fn a_stream_that_ends_shows_no_load_over_100_on_its_way_out() {
+    for ends in [10_000, 10_400, 10_900] {
+        let loads = loads_with_pauses(16, &[(ends, 60_000)]);
+        assert!(loads.iter().all(|l| *l <= 100), "it ends at {ends}: {loads:?}");
+    }
+}
+
+#[test]
+fn a_connection_that_pauses_and_goes_on_is_over_100() {
+    let once = loads_with_pauses(16, &[(10_200, 12_700)]);
+    assert!(once[..12].iter().all(|l| *l <= 100) && once[12] > 100, "known once pictures come again: {once:?}");
+    let often: Vec<(u64, u64)> = (10..20).map(|s| (s * 1000 + 600, s * 1000 + 1100)).collect();
+    assert!(loads_with_pauses(16, &often)[12..].iter().all(|l| *l > 100), "short ones across each reading");
+}
+
 #[test]
 fn a_decoder_that_cant_keep_up_makes_the_computer_the_slow_part() {
     // 11 pictures of 90 ms each second, with nothing shed because the phone waits
