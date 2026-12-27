@@ -53,6 +53,7 @@ pub mod pace;
 pub mod perf;
 pub mod people;
 pub mod photo;
+pub mod photo_file;
 pub mod person_cut;
 pub use telescope_person_net as person_net;
 pub mod person_room;

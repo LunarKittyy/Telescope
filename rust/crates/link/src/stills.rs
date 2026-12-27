@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::link::PhoneStills;
 use telescope_core::photo::PhotoTransform;
+use telescope_core::photo_file::PhotoFile;
 use telescope_core::py::truthy;
 use telescope_core::source::PairedPhone;
 use telescope_core::turns::{Turn, Turns};
@@ -223,35 +224,6 @@ fn split_ext(name: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// folder/name, or name with (2), (3) and so on before its extension when that's taken.
-pub fn free_path(folder: &Path, name: &str) -> PathBuf {
-    let (stem, ext) = split_ext(name);
-    let mut path = folder.join(name);
-    let mut n = 2;
-    let part = |p: &Path| p.with_file_name(format!("{}.part", p.file_name().unwrap_or_default().to_string_lossy()));
-    while path.exists() || part(&path).exists() {
-        path = folder.join(match ext {
-            Some(ext) => format!("{stem} ({n}).{ext}"),
-            None => format!("{stem} ({n})"),
-        });
-        n += 1;
-    }
-    path
-}
-
-/// A free name for name in folder, taken by creating it empty so another photo saving at the same time can't.
-pub fn reserve_path(folder: &Path, name: &str) -> std::io::Result<PathBuf> {
-    for _ in 0..1000 {
-        let path = free_path(folder, name);
-        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(_) => return Ok(path),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e),
-        }
-    }
-    Err(std::io::Error::other(format!("no free name for {name}")))
-}
-
 /// The most characters a file name from the phone keeps, extension included.
 const MAX_NAME: usize = 120;
 /// The longest extension kept when a long name is cut: a longer one isn't one.
@@ -264,20 +236,19 @@ fn is_device_name(stem: &str) -> bool {
         || ["COM", "LPT"].iter().any(|p| up.strip_prefix(p).is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9'])))
 }
 
-/// A free name for file `name` of a photo whose files are `listed`, taken by creating it empty. A RAW and its JPEG share a name before the
+/// A free name held for file `name` of a photo whose files are `listed`. A RAW and its JPEG share a name before the
 /// extension, so one that has to be numbered because the folder has the other kind already takes the number for both (`chosen` has what
 /// the files of this photo settled on).
-fn reserve_for_photo(folder: &Path, name: &str, listed: &[String], chosen: &mut HashMap<String, String>) -> std::io::Result<PathBuf> {
+fn reserve_for_photo(folder: &Path, name: &str, listed: &[String], chosen: &mut HashMap<String, String>) -> std::io::Result<PhotoFile> {
     let (stem, ext) = split_ext(name);
     let ext = ext.unwrap_or("");
     let exts: Vec<&str> = listed.iter().map(|n| split_ext(n)).filter(|(s, _)| *s == stem).map(|(_, e)| e.unwrap_or("")).chain([ext]).collect();
     for _ in 0..1000 {
         let using = chosen.get(stem).cloned().unwrap_or_else(|| telescope_core::names::free_stem(folder, stem, &exts));
-        let path = folder.join(telescope_core::names::with_ext(&using, ext));
-        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(_) => {
+        match PhotoFile::named(folder, &telescope_core::names::with_ext(&using, ext)) {
+            Ok(photo) => {
                 chosen.insert(stem.to_string(), using);
-                return Ok(path);
+                return Ok(photo);
             }
             // Taken since: look for a name again, with the whole photo in mind
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -286,7 +257,7 @@ fn reserve_for_photo(folder: &Path, name: &str, listed: &[String], chosen: &mut 
             Err(e) => return Err(e),
         }
     }
-    reserve_path(folder, name)
+    PhotoFile::free(folder, name)
 }
 
 /// A file name from the phone, kept to plain characters and no folders, to a length every drive takes (the extension is kept) and never a
@@ -1152,8 +1123,6 @@ impl<'a> Photo<'a> {
         // Set when the download was cut because the picture went hidden
         let cut = AtomicBool::new(false);
         let covered = || self.is_hidden() && { cut.store(true, Ordering::SeqCst); true };
-        // What this download holds on the disk until it's whole
-        let mut held: Option<(PathBuf, PathBuf)> = None;
         let mut size_cap = MAX_FILE_BYTES;
         let _loading = Loading::default();
         let mut download = |loading: &Loading| -> Result<PathBuf, Cut> {
@@ -1187,13 +1156,11 @@ impl<'a> Photo<'a> {
             }
             let name_of = |i: usize, info: &Map<String, Value>| safe_name(&info.get("name").filter(|v| truthy(*v)).map(py_str).unwrap_or_default(), i);
             let all: Vec<String> = listed.iter().enumerate().map(|(i, f)| name_of(i, f)).collect();
-            let path = reserve_for_photo(&note.folder, &all[n], &all, &mut shared.lock().names).map_err(disk)?;
-            let part = path.with_file_name(format!("{}.part", path.file_name().unwrap_or_default().to_string_lossy()));
-            held = Some((part.clone(), path.clone()));
+            let photo = reserve_for_photo(&note.folder, &all[n], &all, &mut shared.lock().names).map_err(disk)?;
             let size = info.get("size").filter(|v| v.is_i64() || v.is_u64()).and_then(Value::as_u64);
             // What the phone says the file is, never more than a photo can be; the whole download gets as long as a photo does
             size_cap = size.map_or(MAX_FILE_BYTES, |s| s.min(MAX_FILE_BYTES));
-            let mut out = std::fs::File::create(&part).map_err(disk)?;
+            let mut out = std::fs::File::create(photo.part()).map_err(disk)?;
             let mut buf = vec![0u8; CHUNK];
             let mut have = 0u64;
             loop {
@@ -1221,11 +1188,10 @@ impl<'a> Photo<'a> {
             }
             if let Some(transform) = &note.transform {
                 let ratio = info.get("lens_ratio").and_then(Value::as_f64).unwrap_or(note.lens_ratio);
-                telescope_core::photo::apply_file_or_keep(&part, &transform.for_lens(ratio));
+                telescope_core::photo::apply_file_or_keep(photo.part(), &transform.for_lens(ratio));
             }
             covered();
-            promote(&part, &path, &cut).map_err(Cut::Disk)?;
-            Ok(path)
+            promote(photo, &cut, &|| {}).map_err(Cut::Disk)
         };
         // A read can sit inside one chunk-size line for as long as bytes trickle in, so the limits are enforced from outside by closing the socket
         let (done, finished) = std::sync::mpsc::channel::<()>();
@@ -1254,10 +1220,6 @@ impl<'a> Photo<'a> {
             Ok(path) => return Fetch::Saved(path),
             Err(e) => e,
         };
-        if let Some((part, path)) = &held {
-            let _ = std::fs::remove_file(part);
-            let _ = std::fs::remove_file(path);
-        }
         if cut.load(Ordering::SeqCst) {
             return Fetch::Failed("hidden");
         }
@@ -1305,23 +1267,18 @@ fn phone_name(info: &Map<String, Value>) -> Option<String> {
 }
 
 /// A finished download becomes the photo, unless `cut` says the picture went hidden (set by the watcher thread at any moment): looked at
-/// before the rename, and again after it, where a cut that raced the rename takes the file back out.
-fn promote(part: &Path, path: &Path, cut: &AtomicBool) -> Result<(), String> {
-    promote_with(part, path, cut, &|| {})
-}
-
-/// `promote` with something that runs between the rename and the second look, which is where a watcher can cut in.
-fn promote_with(part: &Path, path: &Path, cut: &AtomicBool, between: &dyn Fn()) -> Result<(), String> {
+/// before it gets its name, and again after that, where a cut that came in between takes the file back out. Tests have `between` run there.
+fn promote(photo: PhotoFile, cut: &AtomicBool, between: &dyn Fn()) -> Result<PathBuf, String> {
     if cut.load(Ordering::SeqCst) {
         return Err("hidden".into());
     }
-    std::fs::rename(part, path).map_err(|e| e.to_string())?;
+    let path = photo.finish().map_err(|e| e.to_string())?;
     between();
     if cut.load(Ordering::SeqCst) {
         let _ = std::fs::remove_file(path);
         return Err("hidden".into());
     }
-    Ok(())
+    Ok(path)
 }
 
 /// str(value) as Python would print a JSON value.
@@ -1467,17 +1424,6 @@ mod tests {
     }
 
     #[test]
-    fn a_name_already_taken_gets_a_number() {
-        let dir = telescope_core::testing::scratch_dir("stills-names");
-        assert_eq!(free_path(&dir, "IMG_1.jpg"), dir.join("IMG_1.jpg"));
-        std::fs::write(dir.join("IMG_1.jpg"), b"x").unwrap();
-        assert_eq!(free_path(&dir, "IMG_1.jpg"), dir.join("IMG_1 (2).jpg"));
-        std::fs::write(dir.join("IMG_1 (2).jpg.part"), b"x").unwrap();
-        assert_eq!(free_path(&dir, "IMG_1.jpg"), dir.join("IMG_1 (3).jpg"));
-        assert_eq!(free_path(&dir, "notes"), dir.join("notes"));
-    }
-
-    #[test]
     fn names_from_the_phone_stay_in_the_folder() {
         assert_eq!(safe_name("../../etc/passwd", 0), "passwd");
         assert_eq!(safe_name("IMG_20261026_142501_01.dng", 0), "IMG_20261026_142501_01.dng");
@@ -1538,14 +1484,6 @@ mod tests {
         assert_eq!(reason_text("new_code", "Something new"), "Something new");
         assert_eq!(reason_text("new_code", ""), "The phone couldn't take the photo.");
         assert_eq!(reason_text("interrupted", "The lens changed during the photo"), "The photo was stopped before it finished.");
-    }
-
-    #[test]
-    fn reserving_a_name_takes_it_for_this_photo() {
-        let dir = telescope_core::testing::scratch_dir("stills-reserve");
-        let (first, second) = (reserve_path(&dir, "IMG_1.jpg").unwrap(), reserve_path(&dir, "IMG_1.jpg").unwrap());
-        assert_eq!((first.file_name().unwrap(), second.file_name().unwrap()), ("IMG_1.jpg".as_ref(), "IMG_1 (2).jpg".as_ref()));
-        assert!(first.exists() && second.exists());
     }
 
     /// /v1/still as the phone serves it: a photo that takes a couple of polls and leaves the files given.
@@ -1694,7 +1632,7 @@ mod tests {
         assert_eq!(p.forgotten, ["abc"]);
         assert_eq!((progress[0].state.as_str(), progress.last().unwrap().state.as_str()), ("capturing", "done"));
         assert_eq!(progress.last().unwrap().saved, r.files);
-        assert!(!std::fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".part")));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "nothing else");
     }
 
     #[test]
@@ -1781,26 +1719,24 @@ mod tests {
     #[test]
     fn a_download_the_watcher_cut_is_never_promoted_to_a_photo() {
         let dir = telescope_core::testing::scratch_dir("stills-promote");
-        let (part, path) = (dir.join("a.jpg.part"), dir.join("a.jpg"));
+        let path = dir.join("a.jpg");
         let cut = AtomicBool::new(false);
-        std::fs::write(&part, b"x").unwrap();
-        promote(&part, &path, &cut).unwrap();
-        assert!(path.is_file() && !part.exists());
-        // Cut before the rename: the part stays where the caller removes it, and no photo appears
+        let left = || std::fs::read_dir(&dir).unwrap().count();
+        let coming = || PhotoFile::free(&dir, "a.jpg").unwrap();
+        assert_eq!(promote(coming(), &cut, &|| {}), Ok(path.clone()));
+        assert_eq!(left(), 1);
         std::fs::remove_file(&path).unwrap();
-        std::fs::write(&part, b"x").unwrap();
         cut.store(true, Ordering::SeqCst);
-        assert_eq!(promote(&part, &path, &cut), Err("hidden".to_string()));
-        assert!(!path.exists());
-        // Cut by the watcher right after the rename won: the photo is taken back out
+        assert_eq!(promote(coming(), &cut, &|| {}), Err("hidden".to_string()));
+        assert_eq!(left(), 0, "cut before it had its name");
+        // Cut by the watcher right after it got its name: the photo is taken back out
         cut.store(false, Ordering::SeqCst);
-        std::fs::write(&part, b"x").unwrap();
         let raced = || {
-            assert!(path.is_file(), "the rename had won");
+            assert!(path.is_file(), "it has its name");
             cut.store(true, Ordering::SeqCst);
         };
-        assert_eq!(promote_with(&part, &path, &cut, &raced), Err("hidden".to_string()));
-        assert!(!path.exists() && !part.exists());
+        assert_eq!(promote(coming(), &cut, &raced), Err("hidden".to_string()));
+        assert_eq!(left(), 0);
     }
 
     #[test]
@@ -2182,6 +2118,58 @@ mod tests {
             }
         });
         port
+    }
+
+    /// The phone behind a connection that stops in the middle of a file and stays open.
+    fn stuck(server: &Server) -> Server {
+        let (port, through) = (server.port, std::net::TcpListener::bind("127.0.0.1:0").unwrap());
+        let stuck = Server { port: through.local_addr().unwrap().port(), seen: server.seen.clone() };
+        std::thread::spawn(move || {
+            for mut here in through.incoming().flatten() {
+                std::thread::spawn(move || {
+                    let mut there = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+                    let mut asked = [0u8; 4096];
+                    let n = here.read(&mut asked).unwrap_or(0);
+                    let is_file = asked[..n].windows(11).any(|w| w == b"/still/file");
+                    let _ = there.write_all(&asked[..n]);
+                    let (mut rest, mut to) = (here.try_clone().unwrap(), there.try_clone().unwrap());
+                    std::thread::spawn(move || std::io::copy(&mut rest, &mut to));
+                    let _ = std::io::copy(&mut there.take(if is_file { 3000 } else { u64::MAX }), &mut here);
+                    std::thread::sleep(Duration::from_secs(if is_file { 60 } else { 0 }));
+                    let _ = here.shutdown(std::net::Shutdown::Both);
+                });
+            }
+        });
+        stuck
+    }
+
+    #[test]
+    fn a_telescope_killed_during_a_photo_leaves_nothing_that_looks_like_one() {
+        const FOLDER: &str = "TELESCOPE_TEST_KILLED_IN";
+        if let Some(folder) = std::env::var_os(FOLDER) {
+            let (server, _) = phone(Phone { files: vec![("IMG_1.jpg".into(), vec![7; 5000])], ..Phone::default() });
+            let stills = Stills::new();
+            stills.set_timings(quick());
+            let _ = take_with(&stills, &stuck(&server), Path::new(&folder), json!({"format": "jpeg"}), None);
+            return;
+        }
+        let folder = telescope_core::testing::scratch_dir("stills-killed");
+        let me = std::thread::current().name().unwrap().to_string();
+        let mut killed = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", &me]).env(FOLDER, &folder)
+            .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+        let there = || -> Vec<(String, u64)> {
+            let mut all: Vec<_> = std::fs::read_dir(&folder).unwrap().flatten().map(|f| (f.file_name().to_string_lossy().into_owned(), f.metadata().map_or(0, |m| m.len()))).collect();
+            all.sort();
+            all
+        };
+        let until = Instant::now() + Duration::from_secs(9);
+        while !there().iter().any(|(_, size)| *size > 0) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        killed.kill().unwrap();
+        killed.wait().unwrap();
+        let left = there();
+        assert!(matches!(left.as_slice(), [(name, size)] if name.starts_with(".telescope-") && *size > 0), "{left:?}");
     }
 
     #[test]

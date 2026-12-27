@@ -12,6 +12,7 @@
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use telescope_core::host::Poster;
+use telescope_core::photo_file::PhotoFile;
 use telescope_core::stack::{shift_between, Plane};
 use zune_core::bytestream::ZCursor;
 use zune_core::colorspace::ColorSpace;
@@ -1059,44 +1060,16 @@ pub fn encode_jpeg(image: &Image, quality: u8, exif: Option<&[u8]>) -> Result<Ve
     Ok(out)
 }
 
-/// The merged picture put in a new file next to `first`, named for it with `_focus-merged` (or `_exposure-merged`), whole or not at all: written to a file of its
-/// own, synced, then linked to the name (which fails, and the next name is tried, if another file has it) and the folder synced.
+/// The merged picture put in a new file next to `first`, named for it with `_focus-merged` (or `_exposure-merged`), whole or not at all.
 fn publish(first: &Path, tag: &str, bytes: &[u8]) -> std::io::Result<PathBuf> {
     let stem = first.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "photo".into());
     let folder = first.parent().unwrap_or_else(|| Path::new("."));
-    let part = folder.join(format!(".{stem}_{tag}-merged.{}.part", std::process::id()));
-    let written = std::fs::File::create(&part).and_then(|mut f| std::io::Write::write_all(&mut f, bytes).and_then(|_| f.sync_all()));
-    if let Err(e) = written {
-        let _ = std::fs::remove_file(&part);
-        return Err(e);
-    }
-    let mut published = Err(std::io::Error::other("no free name"));
-    for n in 1..1000 {
-        let name = if n == 1 { format!("{stem}_{tag}-merged.jpg") } else { format!("{stem}_{tag}-merged ({n}).jpg") };
-        let path = folder.join(name);
-        match std::fs::hard_link(&part, &path) {
-            Ok(()) => {
-                published = Ok(path);
-                break;
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            // a place that can't link (some network folders) gets the file moved there, which only fails over a name that is taken
-            Err(_) if !path.exists() => {
-                published = std::fs::rename(&part, &path).map(|_| path);
-                break;
-            }
-            Err(e) => {
-                published = Err(e);
-                break;
-            }
-        }
-    }
-    let _ = std::fs::remove_file(&part);
+    let photo = PhotoFile::free(folder, &format!("{stem}_{tag}-merged.jpg"))?;
+    std::fs::File::create(photo.part()).and_then(|mut f| std::io::Write::write_all(&mut f, bytes).and_then(|_| f.sync_all()))?;
+    let path = photo.finish()?;
     #[cfg(unix)]
-    if published.is_ok() {
-        let _ = std::fs::File::open(folder).and_then(|d| d.sync_all());
-    }
-    published
+    let _ = std::fs::File::open(folder).and_then(|d| d.sync_all());
+    Ok(path)
 }
 
 /// A small Exif block with only the orientation of the one `exif_of` found (the camera's notes and its thumbnail stay behind: the thumbnail would show a photo, not the merge).

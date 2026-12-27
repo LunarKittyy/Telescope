@@ -18,6 +18,7 @@ use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
 use telescope_core::host::{Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx, trn, Fields};
+use telescope_core::photo_file::PhotoFile;
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::stack::{sharpness, Lucky, Plane, StackMode, Stacker};
@@ -412,38 +413,11 @@ fn save_png(frame: &Frame, folder: &Path) -> Result<PathBuf, String> {
     let bytes = pixmap.encode_png().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     let stamp = local_stamp();
-    // The name is taken by making the file, so another save at the same moment can't pick it too and replace the stack
-    let path = telescope_core::names::reserve_file(folder, |n| if n == 1 { format!("stargazer_{stamp}.png") } else { format!("stargazer_{stamp}_{n}.png") })
-        .map_err(|e| e.to_string())?;
-    if let Err(e) = write_atomic(&path, &bytes) {
-        let _ = std::fs::remove_file(&path);
-        return Err(e);
-    }
-    Ok(path)
-}
-
-/// Renames over `to`. On Windows a virus scanner or indexer looking at a new file blocks that for a moment, which mustn't cost the stack.
-fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
-    let until = Instant::now() + Duration::from_secs(1);
-    loop {
-        match std::fs::rename(from, to) {
-            // Access denied and sharing violation
-            Err(e) if cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32)) && Instant::now() < until => std::thread::sleep(Duration::from_millis(20)),
-            done => return done,
-        }
-    }
-}
-
-/// Writes the file under a temporary name beside it and renames it into place, so the final name never holds half a picture.
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
-    name.push(".part");
-    let temp = path.with_file_name(name);
-    let done = std::fs::write(&temp, bytes).and_then(|()| replace(&temp, path));
-    if done.is_err() {
-        let _ = std::fs::remove_file(&temp);
-    }
-    done.map_err(|e| e.to_string())
+    let saved = PhotoFile::free(folder, &format!("stargazer_{stamp}.png")).and_then(|photo| {
+        std::fs::write(photo.part(), &bytes)?;
+        photo.finish()
+    });
+    saved.map_err(|e| e.to_string())
 }
 
 impl Worker {

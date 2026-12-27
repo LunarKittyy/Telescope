@@ -310,21 +310,6 @@ fn switching_the_plugin_off_waits_for_the_stack_to_be_saved() {
 }
 
 #[test]
-fn a_picture_is_written_whole_or_not_at_all() {
-    let dir = folder("atomic");
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("a.png");
-    write_atomic(&path, b"data").unwrap();
-    assert_eq!(std::fs::read(&path).unwrap(), b"data");
-    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no temporary file left behind");
-    // A name that can't be renamed onto fails and takes its temporary file with it
-    let taken = dir.join("taken.png");
-    std::fs::create_dir_all(taken.join("inside")).unwrap();
-    assert!(write_atomic(&taken, b"data").is_err());
-    assert!(!dir.join("taken.png.part").exists());
-}
-
-#[test]
 fn the_settings_round_trip() {
     let mut p = StargazerPlugin::new();
     let saved = json!({"mode": "trails", "input": "video", "frames": 800, "keep": 25, "interval": 12, "photo_count": 10, "photo_every": 0, "camera": true, "use_zoom": false,
@@ -1825,26 +1810,6 @@ fn the_first_photos_default_gives_way_to_camera_on_a_dial_the_camera_cant_set() 
     let mut plugin = photo_plugin(&mut host, json!({"mode": "live"}));
     photo_ui(&mut plugin, &mut host, "input-picked", json!(1));
     assert_eq!((plugin.shot.shutter_s, plugin.shot.iso), (Some(10.0), Some(800)));
-}
-
-#[cfg(windows)]
-#[test]
-fn a_stack_is_saved_though_another_program_holds_the_file_for_a_moment() {
-    use std::os::windows::fs::OpenOptionsExt;
-    let path = telescope_core::testing::scratch_dir("stargazer-held").join("stack.png");
-    std::fs::write(&path, b"").unwrap();
-    let read_only_for_others = 1;
-    let held = std::fs::OpenOptions::new().read(true).share_mode(read_only_for_others).open(&path).unwrap();
-    let other = path.with_file_name("other.png");
-    std::fs::write(&other, b"other").unwrap();
-    assert!(std::fs::rename(&other, &path).is_err(), "the hold has to block a rename for this to test anything");
-    let holder = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(200));
-        drop(held);
-    });
-    write_atomic(&path, b"picture").unwrap();
-    holder.join().unwrap();
-    assert_eq!(std::fs::read(&path).unwrap(), b"picture");
 }
 
 #[test]

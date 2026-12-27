@@ -222,6 +222,7 @@ fn services(machine: Machine, remote: telescope_system::shortcuts::RemoteActions
     if let Some(folder) = telescope_core::config::config_path().parent() {
         link.keep_photo_notes_in(folder);
         telescope_link::LinkService::clear_after_kill(folder.join("adb-forwards"));
+        telescope_core::photo_file::clear_after_kill(folder.join("photo-folders.json"));
     }
     let ending = link.clone();
     telescope_system::update_guard::before_terminate(move || {

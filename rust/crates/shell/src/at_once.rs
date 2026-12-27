@@ -8,6 +8,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use telescope_core::photo::PhotoTransform;
+use telescope_core::photo_file::PhotoFile;
 use telescope_core::Frame;
 
 /// A stream that sends nothing for this long has no picture of the press.
@@ -84,13 +85,9 @@ impl AtOnce {
 
 fn save(folder: &Path, taken: &str, jpeg: &[u8]) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(folder)?;
-    let path = telescope_core::names::reserve_file(folder, |n| if n == 1 { format!("IMG_{taken}_01.jpg") } else { format!("IMG_{taken}_01 ({n}).jpg") })?;
-    let part = path.with_extension("jpg.part");
-    std::fs::write(&part, jpeg).and_then(|()| std::fs::rename(&part, &path)).inspect_err(|_| {
-        let _ = std::fs::remove_file(&part);
-        let _ = std::fs::remove_file(&path);
-    })?;
-    Ok(path)
+    let photo = PhotoFile::free(folder, &format!("IMG_{taken}_01.jpg"))?;
+    std::fs::write(photo.part(), jpeg)?;
+    photo.finish()
 }
 
 #[cfg(test)]

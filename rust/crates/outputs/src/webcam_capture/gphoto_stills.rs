@@ -16,6 +16,7 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use telescope_core::busy::{Busy, Held};
 use telescope_core::i18n::{n_, tr, Fields};
+use telescope_core::photo_file::PhotoFile;
 use telescope_core::source::SourceStills;
 use telescope_core::turns::{Turn, Turns};
 
@@ -824,27 +825,7 @@ fn ext_of(name: &str) -> String {
         .filter(|e| !e.is_empty() && e.len() <= 5 && e.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or_else(|| "jpg".into())
 }
 
-/// `stem.ext` in folder, taken by making it empty, if nothing has it.
-fn reserve_exact(folder: &Path, stem: &str, ext: &str) -> std::io::Result<PathBuf> {
-    let path = folder.join(format!("{stem}.{ext}"));
-    std::fs::OpenOptions::new().write(true).create_new(true).open(&path).map(|_| path)
-}
-
-/// A free name in folder, taken by making it empty so nothing else saving at the same time can have it.
-fn reserve(folder: &Path, stem: &str, ext: &str) -> std::io::Result<PathBuf> {
-    for n in 1..1000 {
-        let name = if n == 1 { format!("{stem}.{ext}") } else { format!("{stem} ({n}).{ext}") };
-        let path = folder.join(name);
-        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(_) => return Ok(path),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e),
-        }
-    }
-    Err(std::io::Error::other("no free name"))
-}
-
-/// The files of a photo into folder, named after the moment so a RAW and its JPEG share a name. Each is written as a `.part` file and renamed
+/// The files of a photo into folder, named after the moment so a RAW and its JPEG share a name. Each gets its name
 /// when whole. `covered` says the picture is hidden: it is looked at before and after every file, and the photo's files are all removed then.
 #[cfg(test)]
 fn save(folder: &Path, shots: &[Shot], covered: &dyn Fn() -> bool) -> Result<Vec<PathBuf>, (Failure, Vec<PathBuf>)> {
@@ -867,34 +848,30 @@ fn save_as(folder: &Path, stem: &str, shots: &[Shot], covered: &dyn Fn() -> bool
             discard(&files);
             return Err((Failure::Hidden, Vec::new()));
         }
-        let path = match reserve_exact(folder, &using, ext).or_else(|_| reserve(folder, stem, ext)) {
-            Ok(p) => p,
+        let photo = match PhotoFile::named(folder, &format!("{using}.{ext}")).or_else(|_| PhotoFile::free(folder, &format!("{stem}.{ext}"))) {
+            Ok(photo) => photo,
             Err(e) => {
                 log::warn!("can't save the photo in {}: {e}", folder.display());
                 return Err((Failure::Save, files));
             }
         };
-        let part = path.with_file_name(format!("{}.part", path.file_name().unwrap_or_default().to_string_lossy()));
         // A photo that can't be turned or cropped is kept as the camera took it
-        let whole = std::fs::File::create(&part).and_then(|mut f| std::io::Write::write_all(&mut f, &shot.data).and_then(|()| f.sync_all()));
+        let whole = std::fs::File::create(photo.part()).and_then(|mut f| std::io::Write::write_all(&mut f, &shot.data).and_then(|()| f.sync_all()));
         let written = whole.map(|()| {
-            if let Some(t) = transform { telescope_core::photo::apply_file_or_keep(&part, t); }
+            if let Some(t) = transform { telescope_core::photo::apply_file_or_keep(photo.part(), t); }
         });
         // The last look before the file is kept
-        let hidden = covered();
-        let kept = if hidden { Ok(()) } else { written.and_then(|()| std::fs::rename(&part, &path)) };
-        if hidden || kept.is_err() {
-            let _ = std::fs::remove_file(&part);
-            let _ = std::fs::remove_file(&path);
-        }
-        if hidden {
+        if covered() {
             discard(&files);
             return Err((Failure::Hidden, Vec::new()));
         }
-        if let Err(e) = kept {
-            log::warn!("can't save {}: {e}", path.display());
-            return Err((Failure::Save, files));
-        }
+        let path = match written.and_then(|()| photo.finish()) {
+            Ok(path) => path,
+            Err(e) => {
+                log::warn!("can't save a photo in {}: {e}", folder.display());
+                return Err((Failure::Save, files));
+            }
+        };
         files.push(path);
     }
     // A cover can land while the last file is renamed

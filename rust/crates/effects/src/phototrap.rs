@@ -68,7 +68,7 @@ fn map_zone(z: [f32; 4], map: impl Fn(f64, f64) -> (f64, f64)) -> [f32; 4] {
 }
 
 /// Bytes in a folder and the ones inside it, 0 for one that isn't there, and the files that made them when `keep` asks for them. A download
-/// under way isn't a photo yet: its partial file and the empty one reserved for its name are left out.
+/// under way isn't a photo yet, so it's left out.
 fn folder_scan(folder: &Path, keep: bool) -> (u64, HashSet<PathBuf>) {
     let (mut total, mut seen, mut todo, mut files) = (0u64, 0usize, vec![folder.to_path_buf()], HashSet::new());
     while let Some(dir) = todo.pop() {
@@ -80,7 +80,7 @@ fn folder_scan(folder: &Path, keep: bool) -> (u64, HashSet<PathBuf>) {
             }
             match entry.metadata() {
                 Ok(m) if m.is_dir() => todo.push(entry.path()),
-                Ok(m) if m.len() == 0 || entry.file_name().to_string_lossy().ends_with(".part") => {}
+                Ok(_) if entry.file_name().to_string_lossy().ends_with(".part") => {}
                 Ok(m) => {
                     total += m.len();
                     if keep {

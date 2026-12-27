@@ -21,6 +21,8 @@ Desktop  (Rust, Slint)
 
 The desktop lists its open adb forwards and reverses in `adb-forwards/` in the settings folder, one locked file for each running copy (`core/src/forwards.rs`). Quitting and SIGTERM remove them. A killed copy's are removed at the next start, as far as adb still lists them unchanged.
 
+A photo on its way into a folder is a hidden `.telescope-...part` file until it's whole (`core/src/photo_file.rs`). `photo-folders.json` in the settings folder lists where photos went, and every start removes such files there once nothing has touched them for an hour.
+
 - **Linux:** two `v4l2loopback` devices (`/dev/video10` and `/dev/video11`). Telescope writes to `video11` and leaves `video10` free for other software like OBS. Each camera is also a PipeWire video source (`outputs/src/pipewire_camera.rs`) for apps that look for cameras there, such as Firefox on Fedora. It goes away while WirePlumber lists the device itself, which keeps the camera listed once. Frames are BT.601, which browsers assume. OBS reads every camera as BT.709. While it's the only app reading, the frames are BT.709 (`v4l2::ObsWatch`). The choice is made again for every frame. A picture the card laid out for the camera goes through the same step
 - **Windows 11:** Telescope's own camera, a Media Foundation media source (`rust/windows/virtualcamera/`) that every app can see. See [The Windows 11 camera](#the-windows-11-camera) below
 - **Windows 10:** a standalone DirectShow filter (UnityCapture), no OBS needed. Windows 11 falls back to it when its own camera can't be installed
