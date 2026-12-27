@@ -549,6 +549,10 @@ impl DeviceShared {
     }
 }
 
+/// Telescope patch: held to write by what changes the Vulkan loader's lists of drivers and devices, and to read by what makes it look through them.
+/// The loader did both without a lock they share, until 1.4.350.
+static LOADER_LISTS: RwLock<()> = RwLock::new(());
+
 impl Drop for DeviceShared {
     fn drop(&mut self) {
         for &raw in self.render_passes.lock().values() {
@@ -559,6 +563,7 @@ impl Drop for DeviceShared {
                 .destroy_descriptor_set_layout(self.empty_descriptor_set_layout, None)
         };
         if self.drop_guard.is_none() {
+            let _alone = LOADER_LISTS.write();
             unsafe { self.raw.destroy_device(None) };
         }
     }

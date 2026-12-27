@@ -2595,6 +2595,7 @@ impl super::Adapter {
             }
         });
 
+        let looking = super::LOADER_LISTS.read();
         // Note that VK_EXT_debug_utils is an instance extension (enabled at the instance
         // level) but contains a few functions that can be loaded directly on the Device for a
         // dispatch-table-less pointer.
@@ -2664,6 +2665,7 @@ impl super::Adapter {
         } else {
             None
         };
+        drop(looking);
 
         let naga_options = {
             use naga::back::spv;
@@ -3034,6 +3036,7 @@ impl super::Adapter {
         let info = enabled_phd_features.add_to_device_create(pre_info);
         let raw_device = {
             profiling::scope!("vkCreateDevice");
+            let _alone = super::LOADER_LISTS.write();
             unsafe {
                 self.instance
                     .raw

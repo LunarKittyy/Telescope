@@ -62,6 +62,16 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Code:** [`rust/crates/core/src/lan.rs`](../../rust/crates/core/src/lan.rs), `make_room` in [`rust/vendor/mdns-sd/src/dns_cache.rs`](../../rust/vendor/mdns-sd/src/dns_cache.rs)
 - **Fixed when:** the tests in `lan.rs` pass without the vendored folder.
 
+## Vulkan loader
+
+### The Vulkan loader crashes while a card is being looked for
+
+- **Bug:** the loader (`libvulkan`) looks up which driver a device belongs to under one lock and changes its lists of drivers and devices under another. Looking for graphics cards drops the drivers that have no card here, and another thread can be reading them right then ([KhronosGroup/Vulkan-Loader#1866](https://github.com/KhronosGroup/Vulkan-Loader/pull/1866)).
+- **Symptom:** a debug build closed when the preview was popped out during a stream (Linux). wgpu names what it makes in debug builds, and every name is such a look-up. Released builds name nothing, and we couldn't make one crash this way.
+- **Workaround:** `rust/vendor/wgpu-hal` has a lock of its own around both. `rust/vendor/i-slint-core` no longer looks for cards when a window opens, it asks the one that's open (see each `PATCH.txt`).
+- **Code:** `LOADER_LISTS` in [`rust/vendor/wgpu-hal/src/vulkan/mod.rs`](../../rust/vendor/wgpu-hal/src/vulkan/mod.rs), `any_wgpu30_adapters_with_gpu` in [`rust/vendor/i-slint-core/graphics/wgpu_30.rs`](../../rust/vendor/i-slint-core/graphics/wgpu_30.rs)
+- **Fixed when:** the oldest system we support has loader 1.4.350 or newer.
+
 ## wgpu
 
 ### wgpu 30 crashes Intel's Windows Vulkan driver
