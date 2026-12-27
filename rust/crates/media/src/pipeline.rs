@@ -727,7 +727,7 @@ impl Pipeline {
                         None => Arc::new(gpu::CardFrame::new(gpu, held, before, fallback, self.deferred_failed.clone(), chain.movable.then(|| self.balance.clone()))),
                     });
                 }
-                Err(why) => self.card_failed(&why, &mut chain, &mut frame, ctx, &gpu),
+                Err(why) => self.wait_failed(&why, &mut chain, &mut frame, ctx, &gpu),
             }
         }
         // Still the decoder's picture and nothing touched it: it is landed when the camera asks, scaled to the camera's size if it can
@@ -1007,7 +1007,7 @@ impl Pipeline {
                     }
                     chain.plain = false;
                 }
-                Err(why) => self.read_failed(&why, chain, frame, ctx, &gpu),
+                Err(why) => self.wait_failed(&why, chain, frame, ctx, &gpu),
             }
         }
         if !keep {
@@ -1020,8 +1020,8 @@ impl Pipeline {
         }
     }
 
-    /// A readback of the card's picture failed: the stop that was waiting on it is let through dark, anything else is the card failing this frame.
-    fn read_failed(&mut self, why: &str, chain: &mut Chain, frame: &mut Frame, ctx: &dyn FrameContext, gpu: &Gpu) {
+    /// Work that waits for the card (a readback, the next picture sent to it) failed: the stop that was waiting on it is let through dark, anything else is the card failing this frame.
+    fn wait_failed(&mut self, why: &str, chain: &mut Chain, frame: &mut Frame, ctx: &dyn FrameContext, gpu: &Gpu) {
         if ctx.stopped() {
             // Stop is waiting on this frame: it isn't worth the CPU's work, the card isn't to blame, and what it was missing mustn't go out as it is
             chain.ahead.clear();
@@ -1570,7 +1570,7 @@ impl Pipeline {
                 Small::Made(Box::new(small))
             }
             Err(why) => {
-                self.read_failed(&why, chain, frame, ctx, &gpu);
+                self.wait_failed(&why, chain, frame, ctx, &gpu);
                 Small::Failed
             }
         }
@@ -4646,8 +4646,8 @@ pub(crate) mod tests {
         assert!(is_dark(&out), "the privacy step's picture came down over the dark frame: {:?}", out.data[0]);
     }
 
-    /// A context that says stop from its second question on.
-    struct Stops(std::sync::atomic::AtomicU32);
+    /// A context that says stop once it was asked this many times.
+    struct Stops(std::sync::atomic::AtomicI32);
 
     impl FrameContext for Stops {
         fn source_id(&self) -> &str {
@@ -4660,7 +4660,7 @@ pub(crate) mod tests {
             frame.clone()
         }
         fn stopped(&self) -> bool {
-            self.0.fetch_add(1, Ordering::SeqCst) > 0
+            self.0.fetch_sub(1, Ordering::SeqCst) <= 0
         }
     }
 
@@ -4671,10 +4671,14 @@ pub(crate) mod tests {
         p.gpu = Some(Some(gpu));
         p.set_steps(vec![shader(INVERT)]);
         let began = std::time::Instant::now();
-        let out = p.process(grey(8, 8, 100), &Stops(Default::default()));
+        let out = p.process(grey(8, 8, 100), &Stops(1.into()));
         assert!(began.elapsed() < std::time::Duration::from_secs(5));
         assert_eq!(out.data[0], 16, "dark, not the frame without what the card was doing for it");
         assert!(!p.card_lost, "a stop isn't the card failing");
+        // One that stays on the card waits for the picture before it, and the stop comes during that wait
+        p.process_picture(grey(8, 8, 100), &NoContext);
+        assert_eq!(p.process_picture(grey(8, 8, 100), &Stops(2.into())).land().data[0], 16);
+        assert!(!p.card_lost, "a stop isn't the card failing here either");
     }
 
     #[test]
