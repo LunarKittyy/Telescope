@@ -109,6 +109,16 @@ impl Drop for PhotoFile {
 struct Folders {
     file: PathBuf,
     all: Vec<PathBuf>,
+    /// Whether the ones written down earlier are among them yet. Nothing is written before that.
+    read: bool,
+}
+
+impl Folders {
+    fn write(&self) {
+        if let Err(e) = serde_json::to_vec(&self.all).map_err(Error::from).and_then(|text| std::fs::write(&self.file, text)) {
+            log::warn!("Couldn't write down where photos go, a killed Telescope may leave half of one there: {e}");
+        }
+    }
 }
 
 /// None until the app says where, so tests leave no files.
@@ -116,14 +126,14 @@ static FOLDERS: Mutex<Option<Folders>> = Mutex::new(None);
 
 fn remember(folder: &Path) {
     let mut folders = FOLDERS.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(Folders { file, all }) = folders.as_mut() else { return };
-    if folder.to_str().is_none() || all.iter().any(|f| f == folder) {
+    let Some(known) = folders.as_mut() else { return };
+    if folder.to_str().is_none() || known.all.iter().any(|f| f == folder) {
         return;
     }
-    all.push(folder.into());
-    all.drain(..all.len().saturating_sub(MOST_FOLDERS));
-    if let Err(e) = serde_json::to_vec(all).map_err(Error::from).and_then(|text| std::fs::write(file, text)) {
-        log::warn!("Couldn't write down where photos go, a killed Telescope may leave half of one there: {e}");
+    known.all.push(folder.into());
+    known.all.drain(..known.all.len().saturating_sub(MOST_FOLDERS));
+    if known.read {
+        known.write();
     }
 }
 
@@ -135,9 +145,21 @@ fn is_unfinished(name: &str) -> bool {
 
 /// Removes, on a thread, what a killed Telescope left of photos in the folders listed in `file`, which from now on gets every folder a photo goes to.
 pub fn clear_after_kill(file: PathBuf) -> std::thread::JoinHandle<()> {
-    let all: Vec<PathBuf> = std::fs::read(&file).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
-    *FOLDERS.lock().unwrap_or_else(|e| e.into_inner()) = Some(Folders { file, all: all.clone() });
-    std::thread::spawn(move || all.iter().for_each(|folder| crate::system::clear_unfinished(folder, is_unfinished)))
+    let folders = || FOLDERS.lock().unwrap_or_else(|e| e.into_inner());
+    *folders() = Some(Folders { file: file.clone(), all: Vec::new(), read: false });
+    // Read here too: the settings can be on a server that doesn't answer, and the window mustn't wait for it
+    std::thread::spawn(move || {
+        let before: Vec<PathBuf> = std::fs::read(&file).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
+        if let Some(known) = folders().as_mut().filter(|known| known.file == file) {
+            let new: Vec<PathBuf> = known.all.drain(..).filter(|f| !before.contains(f)).collect();
+            known.all = before.iter().cloned().chain(new.iter().cloned()).collect();
+            known.read = true;
+            if !new.is_empty() {
+                known.write();
+            }
+        }
+        before.iter().for_each(|folder| crate::system::clear_unfinished(folder, is_unfinished));
+    })
 }
 
 #[cfg(test)]
@@ -198,8 +220,8 @@ mod tests {
     fn the_next_start_clears_what_a_kill_left_and_nothing_else() {
         let (dir, settings) = (scratch_dir("photo-file-left"), scratch_dir("photo-file-settings"));
         let list = settings.join("photo-folders.json");
-        clear_after_kill(list.clone()).join().unwrap();
-        // forget() is what a kill does: nothing is tidied up
+        let reading = clear_after_kill(list.clone());
+        // Held while the list is still being read or just after, it has to be written down either way. forget() is what a kill does: nothing is tidied up
         let left = PhotoFile::free(&dir, "IMG_1.jpg").unwrap();
         let turned = dir.join(format!(".{}.edit", left.part().file_name().unwrap().to_str().unwrap()));
         let long_ago = std::time::SystemTime::now() - Duration::from_secs(7200);
@@ -208,6 +230,7 @@ mod tests {
             old(path);
         }
         std::mem::forget(left);
+        reading.join().unwrap();
         let running = PhotoFile::free(&dir, "IMG_4.jpg").unwrap();
         clear_after_kill(list).join().unwrap();
         let mut stay = vec!["IMG_2.jpg.part".to_string(), "IMG_3.jpg".into(), running.part().file_name().unwrap().to_string_lossy().into_owned()];
