@@ -96,6 +96,19 @@ pub fn parse_names(list: &[u8]) -> Vec<String> {
         .collect()
 }
 
+/// How many places of the list are taken, names that aren't UTF-8 included.
+pub fn places_taken(list: &[u8]) -> usize {
+    list.chunks(NAME_LEN).take_while(|entry| entry[0] != 0).count()
+}
+
+/// The list's bytes without these names, the gaps closed and every other entry as it was.
+pub fn without_names(list: &[u8], gone: &[String]) -> Vec<u8> {
+    let kept = list.chunks(NAME_LEN).take(places_taken(list)).filter(|entry| !parse_names(entry).iter().any(|name| gone.contains(name)));
+    let mut out: Vec<u8> = kept.flatten().copied().collect();
+    out.resize(list.len(), 0);
+    out
+}
+
 /// How the bytes of a pixel run, for the 8-bit formats a sender's texture can have.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChannelOrder {
@@ -162,6 +175,20 @@ mod tests {
         list[..3].copy_from_slice(&[0xE9, b'a', b'b']);
         list[NAME_LEN..NAME_LEN + 2].copy_from_slice(b"ok");
         assert_eq!(parse_names(&list), vec!["ok"]);
+    }
+
+    #[test]
+    fn names_leave_the_list_without_touching_the_others() {
+        let mut list = vec![0u8; 5 * NAME_LEN];
+        for (i, name) in [&b"Dead"[..], &[0xE9, b'a'], b"Live", b"Dead 2"].iter().enumerate() {
+            list[i * NAME_LEN..i * NAME_LEN + name.len()].copy_from_slice(name);
+        }
+        assert_eq!(places_taken(&list), 4);
+        let left = without_names(&list, &["Dead".into(), "Dead 2".into(), "Never there".into()]);
+        assert_eq!((left.len(), places_taken(&left)), (list.len(), 2));
+        assert_eq!(left[..2], [0xE9, b'a'], "a name that can't be read as text belongs to someone too");
+        assert_eq!(parse_names(&left), ["Live"]);
+        assert_eq!(without_names(&list, &[]), list);
     }
 
     #[test]
