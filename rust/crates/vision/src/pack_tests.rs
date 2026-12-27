@@ -67,6 +67,27 @@ fn test_pack_hash_uses_case_sensitive_path_order_on_every_platform() {
 }
 
 #[test]
+fn what_a_killed_telescope_was_downloading_goes_at_a_later_start() {
+    let folders = ["vision", "matting"].map(|name| scratch_dir("pack").join(name));
+    let two_hours_ago = std::time::SystemTime::now() - Duration::from_secs(7200);
+    for folder in &folders {
+        std::fs::create_dir_all(folder.join("0123456789abcdef")).unwrap();
+        for (name, old) in [(".0123456789abcdef.zip.part", true), (".fedcba9876543210.zip.part", false), ("mine.zip.part", true)] {
+            let file = std::fs::File::create(folder.join(name)).unwrap();
+            if old {
+                file.set_modified(two_hours_ago).unwrap();
+            }
+        }
+    }
+    clear_unfinished(folders.clone()).join().unwrap();
+    for folder in &folders {
+        let mut left: Vec<String> = std::fs::read_dir(folder).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, [".fedcba9876543210.zip.part", "0123456789abcdef", "mine.zip.part"]);
+    }
+}
+
+#[test]
 fn test_a_good_download_is_unpacked_under_its_id_and_older_packs_go() {
     let f = Fixture::new();
     std::fs::create_dir_all(f.folder.join("0123456789abcdef")).unwrap();

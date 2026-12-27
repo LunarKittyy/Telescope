@@ -18,10 +18,7 @@ def run(rig):
     rig.phone.tap("Back")
     stays_removed(rig, "after the computer was removed on it")
     # Removed on the desktop too, which then takes it for a new phone
-    rig.desktop.click("Your sources")
-    rig.desktop.click("Remove sdk*")
-    rig.desktop.click("Yes")
-    rig.on_desktop("No source yet")
+    rig.remove_phone()
     rig.desktop.quit()
     rig.desktop.start()
     stays_removed(rig, "after the desktop removed it too")

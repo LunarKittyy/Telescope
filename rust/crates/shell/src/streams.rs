@@ -2421,6 +2421,7 @@ impl FlowHost for Host<'_> {
         let id = self.w.streams.next_worker.get() + 1;
         self.w.streams.next_worker.set(id);
         let opener = source.kind.opener().unwrap_or_else(|| Arc::new(|_| Err(tr("Couldn't reach the device."))));
+        self.w.state.borrow_mut().colour.starts(source.id_str());
         // Before the thread starts, so no frame goes out without them
         let steps = self.w.state.borrow_mut().pipeline_steps(source.id.as_deref().filter(|id| !id.is_empty()));
         // This worker now owns the stream's vision and motion state: an older one for the same source that's slow to end leaves it alone

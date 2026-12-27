@@ -1119,6 +1119,14 @@ impl Plugin for ColourGradingPlugin {
         self.publish(host);
     }
 
+    // The panels can go on to the next camera before a thread or an event is through, and this one keeps the grade it has by then
+    fn on_profile_applied(&mut self, host: &mut dyn Host) {
+        self.show_all(host);
+        self.dirty = false;
+        self.stage_gen += 1;
+        host.set_colour_stage(OWNER, self.stage().filter(|_| !self.lut_loading), 0, None);
+    }
+
     fn shutdown(&mut self, host: &mut dyn Host) {
         self.auto_abort(host);
         self.auto.poster = None;

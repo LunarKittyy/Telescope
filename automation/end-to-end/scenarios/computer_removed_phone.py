@@ -3,10 +3,7 @@
 
 def run(rig):
     rig.pair(cable=False)
-    rig.desktop.click("Your sources")
-    rig.desktop.click("Remove sdk*")
-    rig.desktop.click("Yes")
-    rig.on_desktop("No source yet")
+    rig.remove_phone()
     rig.not_on_phone("1 computer paired")
     rig.pair_by_code()
     rig.on_desktop("Ready")

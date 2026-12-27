@@ -88,11 +88,15 @@ pub(crate) struct Failed(Mutex<Option<HashMap<String, Instant>>>);
 /// The video's and the sound's are apart: a bad moment as one starts says nothing about the other, and a link too thin for the video still
 /// has room for the sound.
 static VIDEO_FAILED: Failed = Failed(Mutex::new(None));
+/// Phones neither way brought a picture from, as with their camera off: UDP isn't to blame for the first one that comes over TCP then.
+static HAD_NONE: Failed = Failed(Mutex::new(None));
 pub(crate) static SOUND_FAILED: Failed = Failed(Mutex::new(None));
 
 /// How long a phone UDP didn't get through from is left on TCP. A firewall stays, so the wait for a first datagram isn't paid on every
 /// reconnect, but a Wi-Fi hiccup or a roam in a stream's first seconds mustn't switch UDP off until the app restarts.
 const FAILED_FOR: Duration = Duration::from_secs(600);
+/// How long that says something about the next try.
+const HAD_NONE_FOR: Duration = Duration::from_secs(20);
 
 impl Failed {
     pub(crate) fn has(&self, host: &str) -> bool {
@@ -105,6 +109,11 @@ impl Failed {
 
     pub(crate) fn mark(&self, host: &str) {
         self.mark_at(host, Instant::now());
+    }
+
+    /// Whether that was moments ago, and it counts once.
+    fn take(&self, host: &str) -> bool {
+        self.0.lock().unwrap().as_mut().and_then(|s| s.remove(host)).is_some_and(|at| at.elapsed() < HAD_NONE_FOR)
     }
 
     fn mark_at(&self, host: &str, at: Instant) {
@@ -133,6 +142,7 @@ pub(crate) fn set_moved(host: &str, now: IpAddr) {
 #[cfg(test)]
 fn forget_failures() {
     *VIDEO_FAILED.0.lock().unwrap() = None;
+    *HAD_NONE.0.lock().unwrap() = None;
 }
 
 /// The frame header as the phone packs it.
@@ -816,12 +826,14 @@ pub struct UdpFeed {
     /// How long the first datagram may take, and frames that arrive to make a picture, before UDP gives up.
     first_frame_s: f64,
     first_decode_s: f64,
+    /// Where UDP brought nothing, until TCP's first read says whose fault that was.
+    doubted: Option<Vec<String>>,
 }
 
 impl UdpFeed {
     pub fn open(url: &str, auth: &PhoneAuth, timeout: Duration, stop: StopHandle) -> Result<UdpFeed, String> {
         let mut feed = UdpFeed { url: url.to_string(), auth: auth.clone(), timeout, origin: Instant::now(), udp: None, tcp: None,
-                                 fell_back: false, stop, first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S };
+                                 fell_back: false, stop, first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S, doubted: None };
         let host = Url::hostname(url).unwrap_or_default();
         if !udp_failed(&host) {
             match feed.open_udp() {
@@ -880,7 +892,19 @@ fn set_receive_buffer(sock: &UdpSocket, bytes: usize) {
 impl VideoFeed for UdpFeed {
     fn read(&mut self) -> Result<Packet, FeedEnd> {
         if let Some(tcp) = self.tcp.as_mut() {
-            return tcp.read();
+            let read = tcp.read();
+            if let Some(hosts) = self.doubted.take() {
+                if read.is_err() {
+                    hosts.iter().for_each(|host| HAD_NONE.mark(host));
+                } else if hosts.iter().any(|host| HAD_NONE.take(host)) {
+                    log::info!("The phone had no picture to send until now, so its video goes back to UDP");
+                    return Err(FeedEnd::Closed);
+                } else {
+                    // TCP brings pictures and UDP didn't: likely a firewall, so don't wait for it again
+                    hosts.iter().for_each(|host| VIDEO_FAILED.mark(host));
+                }
+            }
+            return read;
         }
         let origin = self.origin;
         let began = clock(origin);
@@ -892,12 +916,9 @@ impl VideoFeed for UdpFeed {
             let now = clock(origin);
             let limit = if udp.received > 0 { self.first_decode_s } else { self.first_frame_s };
             if !udp.decoded_any.load(Ordering::SeqCst) && now - udp.opened_at > limit {
-                // Likely a firewall: don't wait for it again
-                VIDEO_FAILED.mark(&udp.phone.ip().to_string());
-                if let Some(host) = Url::hostname(&self.url) {
-                    VIDEO_FAILED.mark(&host);
-                }
+                let hosts = Url::hostname(&self.url).into_iter().chain([udp.phone.ip().to_string()]).collect();
                 self.fall_back().map_err(FeedEnd::Error)?;
+                self.doubted = Some(hosts);
                 return self.read();
             }
             // Opening it again over the same bad link takes longer than going on, so only silence ends it
@@ -1810,6 +1831,24 @@ mod tests {
     }
 
     #[test]
+    fn a_phone_that_had_no_picture_to_send_gets_udp_again_but_only_once() {
+        let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        forget_failures();
+        let first_read = |frames: Vec<_>| {
+            let phone = fake_phone(frames, Behaviour { silent: true, ..Default::default() });
+            let mut feed = UdpFeed::open(&url(&phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
+            assert!(!feed.fell_back);
+            feed.first_frame_s = 0.1;
+            feed.read()
+        };
+        assert!(first_read(vec![]).is_err(), "its camera is off");
+        assert_eq!(first_read(frames(3)).err(), Some(FeedEnd::Closed), "it's back, so not a firewall");
+        assert!(!udp_failed("127.0.0.1"));
+        assert!(first_read(frames(3)).is_ok() && udp_failed("127.0.0.1"), "a firewall after all");
+        forget_failures();
+    }
+
+    #[test]
     fn a_feed_opened_after_the_failure_has_expired_tries_udp_again() {
         let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         forget_failures();
@@ -1969,7 +2008,7 @@ mod tests {
         });
         let mut feed = UdpFeed { url: format!("http://127.0.0.1:{port}/v1/video.udp"), auth: PhoneAuth::new("t", ""),
                                  timeout: Duration::from_secs(3), origin: Instant::now(), udp: None, tcp: None, fell_back: false,
-                                 stop: StopHandle::default(), first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S };
+                                 stop: StopHandle::default(), first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S, doubted: None };
         assert!(feed.open_udp().is_err());
         std::thread::sleep(Duration::from_millis(200));
         assert!(*closed.lock().unwrap(), "the phone holds the session and a stream slot until it times out");
@@ -2039,7 +2078,7 @@ mod tests {
     fn the_tcp_url_is_the_same_path_as_h264() {
         let feed = UdpFeed { url: "https://h:8080/v1/video.udp".into(), auth: PhoneAuth::default(), timeout: Duration::from_secs(1),
                              origin: Instant::now(), udp: None, tcp: None, fell_back: false, stop: StopHandle::default(),
-                             first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S };
+                             first_frame_s: FIRST_FRAME_S, first_decode_s: FIRST_DECODE_S, doubted: None };
         assert_eq!(feed.tcp_url(), "https://h:8080/v1/video.h264");
     }
 

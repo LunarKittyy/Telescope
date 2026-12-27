@@ -667,6 +667,7 @@ class UdpVideoClient(
     private val feedbackTimeoutMs: Long = FEEDBACK_TIMEOUT_MS,
     val token: String? = null,
     private val network: UdpNetwork = UdpNetwork { emptyList() },
+    private val newSocket: () -> DatagramSocket = ::DatagramSocket,
     private val requestKeyFrame: () -> Unit,
 ) {
     private val key = UdpSeal.newKey()
@@ -674,13 +675,16 @@ class UdpVideoClient(
     private val back = UdpSeal(key, UdpWire.TO_PHONE)
     @Volatile private var peer = peer
     private var from: java.net.InetAddress? = socket.localAddress  // the address this phone reaches the desktop from
-    @Volatile private var udp = DatagramSocket().apply { sendBufferSize = SEND_BUFFER; network.bind(this, peer.address, from) }
+    @Volatile private var udp = newSocket().apply { sendBufferSize = SEND_BUFFER; network.bind(this, peer.address, from) }
     @Volatile private var closed = false
     private val queue = UdpSendQueue(clock = ::nowMs, onNeedKey = { keyFrame(gapMs = 0) }, onStale = { link.stale(it) }, paced = { transmitter.pacedMs })
     private val link = UdpLink()
     private val sendBuf = ByteArray(8 + UdpWire.HEADER + UdpWire.SPARE_HEADER + UdpWire.MAX_PAYLOAD + UdpSeal.TAG)
     private val outPacket = DatagramPacket(sendBuf, sendBuf.size)
     private var sendBuffer = 0  // what Dynamic last limited the socket's send buffer to; 0 = not limited
+    private var limits = true   // false once a send hung on that limit (freeSender)
+    @Volatile private var sendingSinceMs = 0L  // when the datagram that is being sent now was handed over, 0 = none is
+    private var heardSinceMs = 0L  // the desktop has been heard without a break since then
     private val transmitter = UdpTransmitter(link, System::nanoTime,
         { Thread.sleep(it / 1_000_000, (it % 1_000_000).toInt()) }, ::send)
     /** Bits per second Dynamic spreads datagrams out at (paceFor), 0 for as fast as they go. */
@@ -788,8 +792,12 @@ class UdpVideoClient(
                 // Where the newest one came from: the desktop's port as its router sees it, or its new address. An older one says nothing
                 if (back.newest > before) peer = sender
                 val now = nowMs()
-                if (lastFeedbackMs != 0L && now - lastFeedbackMs >= QUIET_MS) backAtMs = now
+                if (now - lastFeedbackMs >= QUIET_MS) {
+                    heardSinceMs = now
+                    if (lastFeedbackMs != 0L) backAtMs = now
+                }
                 lastFeedbackMs = now
+                freeSender(now)
                 // The link is back after nothing got through either way: the desktop needs a whole picture, and it needn't ask first
                 if (plain.size > 1 && plain[0] == UdpWire.HELLO && plain[1] == UdpWire.KNOCK && now - backAtMs < KEY_ASK_GAP_MS) {
                     backAtMs = Long.MIN_VALUE / 2
@@ -800,6 +808,16 @@ class UdpVideoClient(
                 if (!closed) try { Thread.sleep(QUIET_MS / 10) } catch (_: InterruptedException) { return }
             }
         }
+    }
+
+    // Datagrams the Wi-Fi driver lost track of fill Dynamic's small buffer for good. A link that is gone holds up a send too, but then the desktop isn't heard
+    @Synchronized
+    private fun freeSender(now: Long) {
+        val since = sendingSinceMs
+        if (since == 0L || sendBuffer == 0 || now - maxOf(since, heardSinceMs) < SEND_HANG_MS) return
+        runCatching { android.util.Log.w("UdpVideo", "Sending hung for ${now - since} ms: no more limit on the send buffer") }
+        limitBuffer(0)
+        limits = false
     }
 
     // On another network this phone has another address and the socket still belongs to the old one: a new socket goes out from the new one.
@@ -813,7 +831,7 @@ class UdpVideoClient(
         // The same address on a Wi-Fi that went and came back is another network to Android
         if (current == from) { network.bind(udp, peer.address, from); return }
         val old = udp
-        if (from != null) udp = DatagramSocket().apply {
+        if (from != null) udp = newSocket().apply {
             sendBufferSize = if (sendBuffer > 0) sendBuffer else SEND_BUFFER
             network.bind(this, peer.address, current)
         }
@@ -856,8 +874,10 @@ class UdpVideoClient(
         try {
             outPacket.setData(sendBuf, 0, length)
             outPacket.socketAddress = peer
+            sendingSinceMs = nowMs()
             udp.send(outPacket)
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        } finally { sendingSinceMs = 0L }
     }
 
     /** Whether this desktop has reported how its link does yet. */
@@ -876,8 +896,9 @@ class UdpVideoClient(
     fun peakBps(): Double = link.peakBps(nowMs())
 
     /** Dynamic keeps the send buffer short (bytes, 0 = the default) like H264Client's, so a full link shows as a queue. */
+    @Synchronized
     fun limitBuffer(bytes: Int) {
-        if (bytes == sendBuffer || (bytes > 0 && sendBuffer > 0 && bytes in sendBuffer * 4 / 5..sendBuffer * 5 / 4)) return
+        if (!limits || bytes == sendBuffer || (bytes > 0 && sendBuffer > 0 && bytes in sendBuffer * 4 / 5..sendBuffer * 5 / 4)) return
         sendBuffer = bytes
         try { udp.sendBufferSize = if (bytes > 0) bytes else SEND_BUFFER } catch (_: Exception) {}
     }
@@ -936,6 +957,7 @@ class UdpVideoClient(
         const val FEEDBACK_TIMEOUT_MS = 5_000L
         const val LOOK_MS = 40L          // while it is, this often whether this phone has another address by now
         const val QUIET_MS = 200L        // no word from the desktop for this long, where a report comes every 90 ms: the link is gone
+        const val SEND_HANG_MS = 1_000L  // one datagram taking this long isn't a slow link: Wi-Fi's own pauses are under half a second
         const val KEY_ASK_GAP_MS = 300L  // one keyframe per this, however many a lossy link asks for
     }
 }

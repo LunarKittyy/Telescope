@@ -23,13 +23,14 @@ class UdpVideoTest {
         }.array()
     }
 
-    private class Session(authorized: () -> Boolean = { true }, timeoutMs: Long = 2000L, requestKeyFrame: () -> Unit = {}) : java.io.Closeable {
+    private class Session(authorized: () -> Boolean = { true }, timeoutMs: Long = 2000L, newSocket: () -> java.net.DatagramSocket = { java.net.DatagramSocket() },
+                          requestKeyFrame: () -> Unit = {}) : java.io.Closeable {
         val desktop = java.net.DatagramSocket(0, java.net.InetAddress.getLoopbackAddress())
         private val listener = java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())
         private val session = java.net.Socket(java.net.InetAddress.getLoopbackAddress(), listener.localPort)
         val client = UdpVideoClient(listener.accept(),
             java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), desktop.localPort),
-            stillAuthorized = authorized, feedbackTimeoutMs = timeoutMs, requestKeyFrame = requestKeyFrame)
+            stillAuthorized = authorized, feedbackTimeoutMs = timeoutMs, newSocket = newSocket, requestKeyFrame = requestKeyFrame)
         private val hello = client.hello()
         private val key = java.util.Base64.getDecoder().decode(Regex("\"key\":\"([^\"]+)\"").find(hello)!!.groupValues[1])
         private val port = Regex("\"port\":(\\d+)").find(hello)!!.groupValues[1].toInt()
@@ -51,6 +52,31 @@ class UdpVideoTest {
         override fun close() {
             client.close(); session.close(); desktop.close(); listener.close()
             runner.join(2000)
+        }
+    }
+
+    @Test
+    fun `a send that hangs on the small buffer gets the big one back for good`() {
+        // As with a driver that never lets go of what fills the small buffer
+        class Hangs : java.net.DatagramSocket() {
+            override fun send(p: java.net.DatagramPacket) {
+                while (!isClosed && sendBufferSize < 100_000) Thread.sleep(5)
+                super.send(p)
+            }
+        }
+        lateinit var socket: Hangs
+        Session(newSocket = { Hangs().also { socket = it } }).use { session ->
+            session.hello()
+            session.client.limitBuffer(8 * 1024)
+            session.client.offer(ByteArray(10), key = true)
+            session.desktop.soTimeout = 50
+            val got = (1..60).any {
+                session.tell(byteArrayOf(UdpWire.HELLO))
+                runCatching { session.desktop.receive(java.net.DatagramPacket(ByteArray(2048), 2048)) }.isSuccess
+            }
+            assertTrue(got, "the picture never went out")
+            session.client.limitBuffer(8 * 1024)
+            assertTrue(socket.sendBufferSize >= 100_000, "Dynamic limited it again")
         }
     }
 

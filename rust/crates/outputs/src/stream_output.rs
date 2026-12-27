@@ -262,8 +262,8 @@ pub struct StreamOutputPlugin {
     small: bool,
     had_saved_resolution: bool,
     saved_resolution_text: Option<String>,
-    /// The size picked, while only the other format has it and the card shows the nearest one.
-    other_format_pick: Option<String>,
+    /// The size picked, while only another lens or the other format has it and the card shows the nearest one.
+    kept_pick: Option<String>,
     format: &'static str,
     phone_codecs: Vec<String>,
     h264_profile: Option<String>,
@@ -335,7 +335,7 @@ impl StreamOutputPlugin {
     pub fn new(h264_available: bool) -> StreamOutputPlugin {
         let mut p = StreamOutputPlugin {
             own: None, picks: Picks::default(), h264_available, stream: None, current_camera_id: None, sizes: Sizes::default(), pending_resolution_text: None, size_by_hand: false, small: false,
-            had_saved_resolution: false, saved_resolution_text: None, other_format_pick: None, format: FORMAT_H264, phone_codecs: Vec::new(),
+            had_saved_resolution: false, saved_resolution_text: None, kept_pick: None, format: FORMAT_H264, phone_codecs: Vec::new(),
             h264_profile: None, intra_refresh: false, wifi: (None, None, None), over_usb: false,
             phone_picked: true, phones: 0, h264_sizes: None, good_size: None, wanted_fps: DEFAULT_FPS, camera_max_fps: 0,
             overdrive: false, fast_pick: false, overdrive_modes: None, phone_overdrive: false, lens_sizes: Vec::new(),
@@ -562,7 +562,7 @@ impl StreamOutputPlugin {
     fn forget_sizes(&mut self) {
         self.h264_sizes = None;
         self.good_size = None;
-        self.other_format_pick = None;
+        self.kept_pick = None;
         self.camera_max_fps = 0;
         self.overdrive_modes = None;
         self.phone_overdrive = false;
@@ -596,7 +596,6 @@ impl StreamOutputPlugin {
     fn apply_camera(&mut self, host: &mut dyn Host, cam: &Value, live: (Option<u32>, Option<u32>)) {
         let mut sizes = Self::listed_sizes(cam, "supportedSizes").unwrap_or_default();
         let light = Self::listed_sizes(cam, "h264Sizes");
-        let either: Vec<(u32, u32)> = sizes.iter().chain(light.iter().flatten()).copied().collect();
         self.h264_sizes = light.as_ref().map(|s| s.iter().copied().collect());
         if self.stream_format() == FORMAT_H264 {
             if let Some(light) = light.filter(|s| !s.is_empty()) {
@@ -612,7 +611,7 @@ impl StreamOutputPlugin {
             // Only rebuild on an actual camera change, so it doesn't fight what's picked
             let is_first_bind = self.current_camera_id.is_none();
             self.current_camera_id = id;
-            let pick = parse_size_label(&self.picked_text()).filter(|_| self.fast_pick && !is_first_bind && self.trim.is_none());
+            let pick = parse_size_label(&self.picked_text()).filter(|_| !is_first_bind && self.trim.is_none() && !self.small_by_default());
             let listed = self.listed_now();
             self.sizes.rebuild(&listed);
             if let Some(size) = self.resumed.take().filter(|size| listed.contains(size)) {
@@ -626,7 +625,7 @@ impl StreamOutputPlugin {
             let small = self.small_by_default();
             let mut target_wh = if small { closest_size(SMALL_DEFAULT, listed) } else { self.pending_resolution_text.as_deref().and_then(|t| self.sizes.find_by_label(t)) };
             if target_wh.is_none() {
-                target_wh = pick.filter(|p| self.sizes.listed().contains(p)); // a size the last lens lost to slow motion
+                target_wh = pick.filter(|p| self.sizes.listed().contains(p)); // one the last lens didn't have
             }
             // A brand-new device with nothing saved gets our own default rather than whatever the phone happened to be at
             let fresh_device = is_first_bind && target_wh.is_none() && !self.had_saved_resolution;
@@ -649,10 +648,10 @@ impl StreamOutputPlugin {
             }
             self.sizes.enabled = true;
             if let Some(pending) = self.pending_resolution_text.take().filter(|_| !small) {
-                let only_other = target_wh.is_none() && parse_size_label(&pending).is_some_and(|size| either.contains(&size));
-                self.other_format_pick = only_other.then_some(pending);
-            } else if let Some(pick) = pick.filter(|p| self.overdriven() && self.sizes.current() != Some(*p) && either.contains(p)) {
-                self.other_format_pick = Some(size_label(pick.0, pick.1));
+                let only_other = target_wh.is_none() && parse_size_label(&pending).is_some();
+                self.kept_pick = only_other.then_some(pending);
+            } else if let Some(pick) = pick.filter(|p| self.sizes.current() != Some(*p)) {
+                self.kept_pick = Some(size_label(pick.0, pick.1));
             }
         } else if let (Some(w), Some(h)) = live {
             // The phone may still show the size from before a restore it hasn't taken yet: that isn't the pick
@@ -674,7 +673,7 @@ impl StreamOutputPlugin {
 
     fn on_resolution(&mut self, host: &mut dyn Host) {
         self.end_trim(host); // a size picked now is the new pick
-        self.other_format_pick = None;
+        self.kept_pick = None;
         self.restoring = None;
         self.no_retrim = None;
         let Some((w, h)) = self.sizes.current() else { return };
@@ -753,7 +752,7 @@ impl StreamOutputPlugin {
 
     /// The size picked, which isn't what the card shows while a smaller one is sent or the format doesn't have it.
     fn picked_text(&self) -> String {
-        if let Some(pick) = &self.other_format_pick {
+        if let Some(pick) = &self.kept_pick {
             return pick.clone();
         }
         self.trim.map_or_else(|| self.sizes.current_text(), |t| size_label(t.picked.0, t.picked.1))
@@ -917,7 +916,7 @@ impl StreamOutputPlugin {
         let label = size_label(good.0, good.1);
         self.saved_resolution_text = Some(label.clone());
         self.pending_resolution_text = Some(label.clone());
-        self.other_format_pick = None;
+        self.kept_pick = None;
         host.schedule_save();
         Some(label)
     }
@@ -1015,7 +1014,7 @@ impl StreamOutputPlugin {
     fn relist(&mut self, pick: Option<(u32, u32)>) {
         self.sizes.rebuild(&self.listed_now());
         self.sizes.select(pick);
-        self.other_format_pick = pick.filter(|p| self.sizes.current() != Some(*p)).map(|(w, h)| size_label(w, h));
+        self.kept_pick = pick.filter(|p| self.sizes.current() != Some(*p)).map(|(w, h)| size_label(w, h));
     }
 
     /// The rate for the phone, with slow motion and the size first when that has to change, so the camera opens once.
@@ -1563,7 +1562,7 @@ impl Plugin for StreamOutputPlugin {
         }
         self.pending_resolution_text = res.clone();
         self.saved_resolution_text = res.clone();
-        self.other_format_pick = None;
+        self.kept_pick = None;
         self.had_saved_resolution = res.is_some();
         self.size_by_hand = cfg.get("size_by_hand") == Some(&Value::Bool(true));
         if let Some(fps) = cfg.get("fps").filter(|v| truthy(Some(v))) {
@@ -1862,9 +1861,9 @@ impl StreamOutputPlugin {
         host.update_stream_output(OutputChange { fps: Some(Some(self.fps())), ..OutputChange::default() }, None);
         if wh.is_some() && wh != shown {
             self.sizes.select(wh);
-            let kept = self.other_format_pick.take();
+            let kept = self.kept_pick.take();
             self.on_resolution(host);
-            self.other_format_pick = kept;
+            self.kept_pick = kept;
         } else if wh.is_some() && self.trim.is_some() {
             // The preset's size is the one being sent now: it becomes the pick, so nothing goes back up to the old one later
             self.end_trim(host);

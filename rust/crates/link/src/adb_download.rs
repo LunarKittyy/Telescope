@@ -7,7 +7,7 @@ use crate::util::{hex, random_hex};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 use telescope_core::i18n::tr;
 
 pub use crate::adb::downloaded_dir;
@@ -46,11 +46,11 @@ impl Target {
         self.needed.contains(&rel) || self.libs.is_some_and(|dir| rel.strip_prefix(dir).is_some_and(|rest| rest.starts_with('/') && rest.len() > 1))
     }
 }
+
 /// The zip is about 8 MB; anything far bigger isn't it.
 pub const MAX_ZIP: u64 = 64 << 20;
 const MAX_INDEX: u64 = 16 << 20;
 const TIMEOUT: Duration = Duration::from_secs(30);
-const LEFTOVER_AGE: Duration = Duration::from_secs(3600);
 
 /// Add a source and Advanced each have a Get adb; one download at a time.
 static LOCK: Mutex<()> = Mutex::new(());
@@ -249,18 +249,8 @@ fn download_with(target: &Target, web: &dyn Fetch, dest: Option<&Path>, say: &dy
 }
 
 /// Work folders a download that was cut short (Telescope killed, say) left behind.
-fn clear_leftovers(parent: &Path) {
-    let Ok(entries) = std::fs::read_dir(parent) else { return };
-    for entry in entries.flatten() {
-        if !entry.file_name().to_string_lossy().starts_with(".adb-") {
-            continue;
-        }
-        let old = entry.metadata().and_then(|m| m.modified()).ok()
-            .and_then(|t| SystemTime::now().duration_since(t).ok()).is_some_and(|age| age > LEFTOVER_AGE);
-        if old {
-            let _ = std::fs::remove_dir_all(entry.path());
-        }
-    }
+pub(crate) fn clear_leftovers(parent: &Path) {
+    telescope_core::system::clear_unfinished(parent, |name| name.starts_with(".adb-"));
 }
 
 /// A fresh work folder next to dest, so the final move is a rename on the same drive.
@@ -850,7 +840,7 @@ mod tests {
             std::fs::create_dir(folder).unwrap();
             std::fs::write(folder.join("platform-tools.zip"), b"part").unwrap();
         }
-        let two_hours_ago = SystemTime::now() - Duration::from_secs(7200);
+        let two_hours_ago = std::time::SystemTime::now() - Duration::from_secs(7200);
         let mut folder = std::fs::File::options();
         #[cfg(windows)]
         {

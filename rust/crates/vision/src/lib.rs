@@ -221,6 +221,7 @@ fn find_matting(dir: &Path, info: &PackInfo) -> Result<Arc<dyn Backend>, LoadErr
 impl VisionHost {
     /// MediaPipe from this version's pack in the Python app's folder (vision_pack.default_dir).
     pub fn system() -> VisionHost {
+        pack::clear_unfinished([pack::default_dir(), pack::matting_dir()]);
         let (dir, info) = (pack::default_dir(), PackInfo::current());
         let (find_dir, find_info) = (dir.clone(), info.clone());
         let find: Find = Box::new(move || find_pack(&find_dir, &find_info, &|folder| mediapipe::MediaPipe::load(folder).map(|b| Arc::new(b) as Arc<dyn Backend>)));

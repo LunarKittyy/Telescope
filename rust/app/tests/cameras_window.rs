@@ -112,6 +112,16 @@ fn picking_while_others_stream_starts_it_there() {
     assert_eq!(names(&r), ["Pixel", "", "", "Third"]);
 }
 
+/// A layout that is off leaves its cameras in the grid without a place.
+#[test]
+fn a_camera_left_from_a_layout_takes_over_from_the_only_one_that_streams() {
+    let r = opened("cams-from-layout", json!({"cameras": [{"source": "pixel", "output": 0}, {"source": "oneplus"}]}));
+    r.start();
+    pick(&r, 0, "oneplus");
+    r.until("it streams in its place", |r| r.workers_made() == 2);
+    is_going(&r, &[("oneplus", 0)]);
+}
+
 #[test]
 fn one_phone_that_is_away_says_so_on_its_place_and_the_other_streams() {
     let r = with_two("cams-away");

@@ -270,6 +270,11 @@ impl ConfigFile {
         let cfg = self.read(Mode::Start).unwrap_or_else(|_| empty());
         let on_server = on_server(&self.path);
         with_set_aside(&self.path, |s| s.on_server = on_server);
+        // A server that went away would hold up the start here
+        if let (false, Some(folder), Some(name)) = (on_server, self.path.parent(), self.path.file_name()) {
+            let unsaved = format!("{}.tmp-", name.to_string_lossy());
+            crate::system::clear_unfinished(folder, |file| file.starts_with(&unsaved));
+        }
         cfg
     }
 

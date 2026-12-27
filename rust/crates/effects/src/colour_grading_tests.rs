@@ -605,6 +605,18 @@ fn a_drag_is_baked_on_a_thread_and_only_the_newest_grade_is_handed_over() {
 }
 
 #[test]
+fn another_cameras_grade_is_there_as_soon_as_its_settings_are() {
+    let mut r = Rig::new();
+    r.plugin.set_config(&json!({"saturation": 0.5})).unwrap();
+    r.plugin.on_profile_applied(&mut r.host);
+    let handed = r.host.colour_stages.last().and_then(|(_, stage)| stage.clone()).expect("this camera's grade");
+    assert_eq!(handed.rgb, r.plugin.stage().unwrap().rgb);
+    r.plugin.set_config(&json!({})).unwrap();
+    r.plugin.on_profile_applied(&mut r.host);
+    assert!(r.host.colour_stages.last().unwrap().1.is_none(), "still the grade of the camera before");
+}
+
+#[test]
 fn switching_off_while_a_bake_runs_leaves_the_pipeline_with_no_stage() {
     let mut r = Rig::new();
     let i = SLIDERS.iter().position(|d| d.key == "contrast").unwrap();

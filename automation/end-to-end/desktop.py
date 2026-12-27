@@ -34,13 +34,24 @@ class Desktop:
         """Closes the window, as a person does. With no tray in the lab that quits the app, after a question while it streams. Gives whether it asked."""
         asked = False
         if self.alive:
-            self.lab.close_windows()
-            asked = wait("The desktop app quitting or asking about it", lambda: "no" if not self.alive else self._asks_to_quit() and "yes", 20) == "yes"
+            asked = wait("The desktop app quitting or asking about it", self._close, 20, pause=0) == "yes"
             if asked:
                 self.click("Quit")
                 wait("The desktop app quitting after Quit was pressed", lambda: not self.alive, 20)
         self._gone()
         return asked
+
+    def _close(self) -> str:
+        """Presses the close button, and gives what came of it: "yes" for a question, "no" for an app that quit, nothing for a window that wasn't on screen yet."""
+        self.lab.close_windows()
+        until = time.monotonic() + 5
+        while time.monotonic() < until:
+            if not self.alive:
+                return "no"
+            if self._asks_to_quit():
+                return "yes"
+            time.sleep(0.2)
+        return ""
 
     def _asks_to_quit(self) -> bool:
         try:
@@ -109,7 +120,7 @@ class Desktop:
         return {"memory": megabytes((process / "smaps_rollup").read_text(), "Pss_Anon", "SwapPss"), "graphics memory": sum(cards.values()),
                 "files": len(list((process / "fd").iterdir())), "threads": len(list((process / "task").iterdir()))}
 
-    def action(self, name: str, **settings) -> str:
+    def action(self, name: str, /, **settings) -> str:
         done = run(self.program, "--action", name, *(f"{k}={v}" for k, v in settings.items()), env={**self.lab.env, **self.env})
         if done.returncode:
             raise Trouble(f"--action {name}: {done.stderr.strip()}")
@@ -175,10 +186,16 @@ class Desktop:
         raise Trouble(f"there's no '{what}' on the desktop")
 
     def click(self, what: str, seconds: float = 30) -> None:
-        """Presses the button with this name, or one that starts with it when it ends in *."""
-        def pressed():
-            for role, name, node in self.nodes():
-                if role == "button" and (name.startswith(what[:-1]) if what.endswith("*") else name == what):
-                    return node.do_action(0)
-            return False
-        wait(f"The '{what}' button on the desktop", pressed, seconds)
+        """Presses the newest button, switch or list entry with this name, or one that starts with it when it ends in *."""
+        wait(f"The '{what}' button on the desktop", lambda: (found := self._buttons(what)) and found[-1].do_action(0), seconds)
+
+    def click_in_list(self, opens: str, what: str) -> None:
+        """Presses the button that opens a list and then an entry of it, also when the window behind has a button with that name."""
+        before = len(self._buttons(what))
+        self.click(opens)
+        wait(f"'{what}' in the list behind '{opens}'", lambda: len(self._buttons(what)) > before, 30)
+        self.click(what)
+
+    def _buttons(self, what: str) -> list:
+        return [node for role, name, node in self.nodes()
+                if role in ("button", "list item", "radio button", "toggle button", "combo box") and (name.startswith(what[:-1]) if what.endswith("*") else name == what)]

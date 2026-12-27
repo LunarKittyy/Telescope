@@ -66,6 +66,38 @@ class DynamicFrameRateTest {
         assertEquals(20, r.cap)
     }
 
+    // A picture whose encoder makes needs Mbps of it at 30 fps, however much more it may
+    private fun DynamicFrameRate.holdStill(mbps: Double, needs: Double, seconds: Int): List<Int> {
+        val steps = mutableListOf<Int>()
+        repeat(seconds * 4) {
+            now += 250
+            val bitrate = (mbps * 1_000_000).toInt()
+            update(now, bitrate, w, h, output = minOf(bitrate, (needs * 1_000_000 * fps / 30).toInt()))?.let { steps += it }
+        }
+        return steps
+    }
+
+    @Test
+    fun `a still scene that needs little keeps its frames on a thin link`() {
+        assertEquals(emptyList<Int>(), DynamicFrameRate(30).holdStill(0.7, needs = 0.6, seconds = 60))
+    }
+
+    @Test
+    fun `a camera with only 15 and 30 fps gets back to 30 where the bitrate stops climbing on a still scene`() {
+        val r = DynamicFrameRate(30) { it == 15 }
+        assertEquals(listOf(15), r.holdStill(0.5, needs = 0.7, seconds = 20))
+        assertEquals(listOf(30), r.holdStill(0.7, needs = 0.7, seconds = 6))
+    }
+
+    @Test
+    fun `a still scene gets its frames back once they fit, without going back and forth`() {
+        val r = DynamicFrameRate(30)
+        assertEquals(listOf(15), r.holdStill(0.5, needs = 0.7, seconds = 20))
+        assertEquals(emptyList<Int>(), r.holdStill(0.45, needs = 0.7, seconds = 60))
+        assertEquals(listOf(30), r.holdStill(1.0, needs = 0.7, seconds = 6))
+        assertEquals(emptyList<Int>(), r.holdStill(0.85, needs = 0.7, seconds = 60))
+    }
+
     @Test
     fun `waits before stepping, and between steps`() {
         val r = DynamicFrameRate(30)

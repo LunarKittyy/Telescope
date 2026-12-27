@@ -551,6 +551,21 @@ fn the_config_path_is_where_the_python_app_kept_it_on_linux_and_windows() {
 }
 
 #[test]
+fn what_a_killed_telescope_was_saving_goes_at_a_later_start() {
+    let dir = scratch_dir("config");
+    let f = file_in(&dir);
+    assert!(f.save(&mut f.load()));
+    let (old, running, theirs) = (dir.join("telescope_config.json.tmp-1-1"), dir.join("telescope_config.json.tmp-2-1"), dir.join("notes.tmp-1-1"));
+    for (file, hours) in [(&old, 2), (&running, 0), (&theirs, 2)] {
+        std::fs::write(file, "half").unwrap();
+        let options = std::fs::File::options().write(true).open(file).unwrap();
+        options.set_modified(std::time::SystemTime::now() - Duration::from_secs(hours * 3600)).unwrap();
+    }
+    f.load_at_start();
+    assert_eq!([&old, &running, &theirs, &dir.join(CONFIG_FILENAME)].map(|p| p.exists()), [false, true, true, true]);
+}
+
+#[test]
 fn saves_never_share_a_temp_file() {
     let dir = scratch_dir("config");
     let f = file_in(&dir);
