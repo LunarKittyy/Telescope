@@ -78,6 +78,8 @@ pub struct Window {
     pub(crate) pieces: Vec<PieceRef>,
     fold_version: Cell<i32>,
     save_timer: slint::Timer,
+    /// Runs from the first change that isn't saved, for changes that keep putting save_timer off.
+    save_by: slint::Timer,
     /// Saves that failed in a row, which space out the next tries.
     failed_saves: Cell<u32>,
     /// The controls an outside caller just touched (touched.rs), and the timers that fade and clear their outlines.
@@ -435,6 +437,9 @@ pub fn with_window(f: impl FnOnce(&Rc<Window>)) {
 /// How long the status bar says why a key did nothing.
 const SAID_FOR: Duration = Duration::from_secs(6);
 
+/// The most a kill can lose of settings that keep changing. Longer than a slider is usually dragged, so that stays one write.
+const SAVED_WITHIN: Duration = Duration::from_secs(10);
+
 /// How long quitting waits for a server that doesn't answer before the last changes are given up, long enough for its disk to spin up.
 const LAST_SAVE_WAITS: Duration = Duration::from_secs(15);
 
@@ -679,6 +684,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         pieces,
         fold_version: Cell::new(0),
         save_timer: slint::Timer::default(),
+        save_by: slint::Timer::default(),
         failed_saves: Cell::new(0),
         touches: RefCell::default(),
         touch_timer: slint::Timer::default(),
@@ -2622,17 +2628,23 @@ impl Window {
     }
 
     pub fn schedule_save(self: &Rc<Self>) {
-        self.save_in(save_wait(0));
+        if !self.save_by.running() {
+            // Not sooner than a failed save is tried again, since each try can hold the window up
+            self.save_on(&self.save_by, SAVED_WITHIN.max(save_wait(self.failed_saves.get())));
+        }
+        self.save_on(&self.save_timer, save_wait(0));
     }
 
-    fn save_in(self: &Rc<Self>, wait: Duration) {
+    fn save_on(self: &Rc<Self>, timer: &slint::Timer, wait: Duration) {
         let weak = Rc::downgrade(self);
-        self.save_timer.start(slint::TimerMode::SingleShot, wait, move || {
+        timer.start(slint::TimerMode::SingleShot, wait, move || {
             if let Some(w) = weak.upgrade() {
+                w.save_timer.stop();
+                w.save_by.stop();
                 let saved = w.state.borrow_mut().save_now();
                 w.failed_saves.set(if saved { 0 } else { w.failed_saves.get().saturating_add(1) });
                 if !saved {
-                    w.save_in(save_wait(w.failed_saves.get()));
+                    w.save_on(&w.save_timer, save_wait(w.failed_saves.get()));
                 }
                 w.process();
             }
@@ -2772,6 +2784,7 @@ impl Window {
         let file = self.state.borrow().file.clone();
         if self.save_timer.running() || file.holds_changes() {
             self.save_timer.stop();
+            self.save_by.stop();
             file.wait_for_drive(LAST_SAVE_WAITS, &mut std::thread::sleep);
             self.state.borrow_mut().save_now();
         }
