@@ -204,6 +204,7 @@ impl FrameSlot for Slot {
             dark.number = FRAME_NUMBERS.fetch_add(1, Ordering::SeqCst);
             (dark.into(), Instant::now())
         });
+        self.changed.notify_all();
     }
 
     fn began_hiding(&self) {
@@ -216,7 +217,7 @@ impl FrameSlot for Slot {
 
     fn wait_newer_or_hiding(&self, seen: u64, hidings: u64, timeout: Duration) -> bool {
         let st = self.state.lock().unwrap();
-        self.changed.wait_timeout_while(st, timeout, |st| st.version <= seen && self.hidings() == hidings).unwrap().0.version > seen
+        self.changed.wait_timeout_while(st, timeout, |st| st.version <= seen && st.withheld.is_none() && self.hidings() == hidings).unwrap().0.version > seen
     }
 
     fn replace(&self, frame: Frame, number: u64) -> bool {
@@ -903,17 +904,22 @@ mod tests {
             f
         };
         let before = laid(frames.hidings());
-        std::thread::scope(|s| {
-            let waits = s.spawn(|| {
-                let (_, seen) = slot.latest_picture().unwrap();
-                let began = Instant::now();
-                assert!(!slot.wait_newer_or_hiding(seen, 0, Duration::from_secs(20)), "no newer picture");
-                began.elapsed()
+        // A stream that is a layout itself only withholds its picture
+        let ways: [fn(&dyn FrameSlot); 2] = [|slot| slot.withhold(true), |slot| slot.began_hiding()];
+        for begins in ways {
+            slot.withhold(false);
+            std::thread::scope(|s| {
+                let waits = s.spawn(|| {
+                    let (_, seen) = slot.latest_picture().unwrap();
+                    let began = Instant::now();
+                    assert!(!slot.wait_newer_or_hiding(seen, 0, Duration::from_secs(20)), "no newer picture");
+                    began.elapsed()
+                });
+                std::thread::sleep(Duration::from_millis(30));
+                begins(&*slot);
+                assert!(waits.join().unwrap() < Duration::from_secs(10));
             });
-            std::thread::sleep(Duration::from_millis(30));
-            slot.began_hiding();
-            assert!(waits.join().unwrap() < Duration::from_secs(10));
-        });
+        }
         assert!(before.outdated_layout(frames.hidings()) && !frame(1).outdated_layout(frames.hidings()));
         assert!(!slot.replace(before, number), "it doesn't go out any more");
         assert!(slot.replace(laid(frames.hidings()), number));

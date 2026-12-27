@@ -104,7 +104,9 @@ fn the_card_and_the_processor_cut_the_same_person_out() {
     for (config, ctx) in [(json!({"mode": "blur"}), &Alone as &dyn FrameContext), (json!({"mode": "blur", "blur": 10, "edges": 0}), &Alone), (json!({"mode": "blur", "edges": 9, "cut_in": 4}), &Alone), (json!({"mode": "blur"}), &Late)] {
         let (mut card, mut cpu) = (pipeline(config.clone()), cpu_step(config.clone()));
         for number in 0..4 {
-            let frame = portrait(1280, 720, number as f32 * 0.02, number);
+            let mut frame = portrait(1280, 720, number as f32 * 0.02, number);
+            // So far apart that the model looks at every picture on the slowest card there may be (over a quarter of the time between two, it leaves out every second one)
+            frame.time_ns = number * 45_000_000;
             let mut here = frame.clone();
             cpu.process(&mut here, ctx);
             let there = card.process(frame.clone(), ctx);

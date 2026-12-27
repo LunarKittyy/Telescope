@@ -91,6 +91,18 @@ pub fn test_h264(values: &[u8], w: u32, h: u32, gop: u32, noisy: bool) -> Option
     }
 }
 
+/// test_h264 of upright stripes, 16 pixels wide and as bright as these two in turn (Y as it is in the stream).
+#[doc(hidden)]
+pub fn test_h264_stripes(luma: [u8; 2], count: usize, w: u32, h: u32) -> Option<Vec<Vec<u8>>> {
+    #[cfg(ffmpeg)]
+    return testenc::h264_stripes(luma, count, w, h);
+    #[cfg(not(ffmpeg))]
+    {
+        let _ = (luma, count, w, h);
+        None
+    }
+}
+
 /// test_h264 without noise, in H.265.
 #[doc(hidden)]
 pub fn test_h265(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>>> {

@@ -878,7 +878,7 @@ pub trait FrameSlot: Send + Sync {
     fn hidings(&self) -> u64 {
         0
     }
-    /// wait_newer that also ends once hidings isn't `hidings` any more.
+    /// wait_newer that also ends once hidings isn't `hidings` any more or the picture out is withheld.
     fn wait_newer_or_hiding(&self, seen: u64, _hidings: u64, timeout: Duration) -> bool {
         self.wait_newer(seen, timeout)
     }
