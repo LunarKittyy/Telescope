@@ -9,8 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, OnceLock};
 use std::time::Duration;
 
-/// How long a start with a window waits for the server.
-pub const WINDOW_WAITS: Duration = Duration::from_millis(1500);
+/// How long a start with a window waits for the server. A home server whose disks sleep often needs 5 to 8 s for its first answer.
+pub const WINDOW_WAITS: Duration = Duration::from_secs(8);
 /// The same for a start in the tray, where nobody is looking and the network may only just be coming up.
 pub const TRAY_WAITS: Duration = Duration::from_secs(20);
 /// The pause between two questions.
