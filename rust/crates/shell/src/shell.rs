@@ -2068,7 +2068,9 @@ impl State {
         // Nobody picked the stand-in, nor the saved pick that is here now
         let stands_in = std::mem::take(&mut self.standing_in);
         let is_back = waited.is_some() && waited.as_deref() == new;
-        if !(self.picks_itself || stands_in || is_back) || self.grid.borrow().len() < 2 {
+        // With more than one kept, also while only one counts, each has the place it was given, whoever is shown until the picked one is here
+        let alone = if stands_in || is_back { self.grid.borrow().kept().len() } else { self.grid.borrow().len() } < 2;
+        if !(self.picks_itself || stands_in || is_back) || alone {
             let place_of = prev.clone().filter(|id| waited.is_none() || self.grid.borrow().holds(id)).or(waited);
             self.show_in_grid(place_of.as_deref(), new);
         }
