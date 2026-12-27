@@ -318,6 +318,8 @@ open class StartWindow(private val clock: () -> Long) {
     // Starts accepted and not stopped yet, by ticket: whose each one is (null when nobody is named)
     private val queued = mutableMapOf<Long, QueuedStart>()
     private val cancelled = mutableSetOf<Long>()
+    private var settled = 0L  // every start up to this ticket has reached the service
+    private var refused = 0L  // the last one Android didn't let have the camera
 
     // The ticket goes to the service with the start, so abort() can tell it which starts were stopped before they ran.
     @Synchronized
@@ -350,7 +352,28 @@ open class StartWindow(private val clock: () -> Long) {
     fun aborted(ticket: Long): Boolean = ticket in cancelled
 
     // The service left StartingServer: stay busy just long enough for one poll to see it, then report its own state.
-    fun settle() { until = minOf(until, clock() + SETTLE_MS) }
+    @Synchronized
+    fun settle() {
+        until = minOf(until, clock() + SETTLE_MS)
+        settled = issued
+        (this as Object).notifyAll()
+    }
+
+    // Android 14 and newer let the service start and then refuse it the camera while the app isn't on screen. Before settle()
+    @Synchronized
+    fun refuse(ticket: Long) { refused = ticket }
+
+    // Waits for a start to reach the service (at most waitMs) and says whether Android refused it there; the window closes then
+    @Synchronized
+    fun wasRefused(ticket: Long, waitMs: Long): Boolean {
+        val until = System.nanoTime() + waitMs * 1_000_000
+        while (settled < ticket) {
+            val left = (until - System.nanoTime()) / 1_000_000
+            if (left <= 0) return false
+            (this as Object).wait(left)
+        }
+        return (refused == ticket).also { if (it) cancel(ticket) }
+    }
 
     fun open(): Boolean = clock() < until
 
@@ -372,6 +395,7 @@ object SessionStartWindow : StartWindow({ android.os.SystemClock.elapsedRealtime
 
 // Well inside the 3 s a computer waits for an answer
 private const val STOP_WAIT_MS = 1_500L
+private const val START_WAIT_MS = 1_000L
 
 // Holds app Context only: socket thread may outlive component that acquired endpoint.
 private class ServiceSessionCommands(private val context: Context) : SessionCommands {
@@ -388,7 +412,8 @@ private class ServiceSessionCommands(private val context: Context) : SessionComm
             return ControlResult(ok = false, error = "busy")
         }
         return when (val result = StreamLauncher.startFromPrefs(context, opening, owner = computer?.id)) {
-            is StreamLauncher.Result.Started -> ControlResult(ok = true)
+            is StreamLauncher.Result.Started ->
+                if (SessionStartWindow.wasRefused(result.ticket, START_WAIT_MS)) ControlResult(ok = false, error = "start_refused") else ControlResult(ok = true)
             is StreamLauncher.Result.AlreadyStreaming -> ControlResult(ok = true)
             is StreamLauncher.Result.Rejected -> ControlResult(ok = false, error = result.reason)
         }

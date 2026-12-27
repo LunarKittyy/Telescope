@@ -40,6 +40,8 @@ pub fn drop_retry_delay(failures: u32) -> Duration {
         _ => Duration::from_secs(5),
     }
 }
+/// How many frames of a new connection may be turned away before it's opened again.
+const FIRST_FRAMES: u32 = 90;
 /// hand_over(): the new route has to keep frames coming this long, with no gap past HANDOVER_GAP, before the stream moves
 pub const HANDOVER_HEALTHY: Duration = Duration::from_secs(2);
 pub const HANDOVER_GAP: Duration = Duration::from_millis(500);
@@ -1668,26 +1670,34 @@ impl Shared {
                 }
             };
             last_failure = None;
-            let first = match cap.read_frame() {
-                Ok(f) => f,
-                Err(FeedEnd::Stopped) => break,
-                Err(_) => {
-                    drop(cap);
-                    failed = true;
-                    if url == *self.url.lock().unwrap() {
-                        self.failed_tries.fetch_add(1, Ordering::SeqCst);
+            // The first frame runs through the steps so the camera's size accounts for them (a 90° turn swaps sides). One that is turned away
+            // (its lens or crop isn't known yet) isn't the connection's fault: a later one goes out, and opening again would start that over
+            let mut turned_away = 0;
+            let ended = loop {
+                match cap.read_frame() {
+                    Ok(first) => {
+                        self.count_arrived(first.2, first.1);
+                        let seq = self.next_seq();
+                        if self.publish(seq, first.0) && self.slot.latest_picture().is_some() {
+                            break None;
+                        }
+                        turned_away += 1;
+                        if turned_away == FIRST_FRAMES || self.stopped() {
+                            break Some(FeedEnd::Closed);
+                        }
                     }
-                    self.status("waiting", &tr("Waiting for the first frame…"));
-                    self.restart_vcam.wait(self.waits.again);
-                    self.restart_vcam.clear();
-                    continue;
+                    Err(e) => break Some(e),
                 }
             };
-            self.count_arrived(first.2, first.1);
-            // Run the first frame through the steps so the camera's size accounts for them (a 90° turn swaps sides).
-            let seq = self.next_seq();
-            if !self.publish(seq, first.0) || self.slot.latest_picture().is_none() {
+            if let Some(end) = ended {
+                if matches!(end, FeedEnd::Stopped) {
+                    break;
+                }
                 drop(cap);
+                failed = true; // the host has the wait screen up by now, or soon, until it hears the stream is back
+                if turned_away == 0 && url == *self.url.lock().unwrap() {
+                    self.failed_tries.fetch_add(1, Ordering::SeqCst);
+                }
                 self.status("waiting", &tr("Waiting for the first frame…"));
                 self.restart_vcam.wait(self.waits.again);
                 self.restart_vcam.clear();
@@ -5915,7 +5925,7 @@ mod tests {
     #[test]
     fn a_first_frame_that_breaks_lets_go_of_the_capture_and_the_stream_tries_again() {
         let looked = Arc::new(AtomicBool::new(false));
-        let (opener, opens) = scripted(vec![Some(vec![Step::Frame(2)]), Some(vec![flag(&looked), Step::Frame(3)])]);
+        let (opener, opens) = scripted(vec![Some(vec![Step::Frame(2), Step::End]), Some(vec![flag(&looked), Step::Frame(3)])]);
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
         let (media, tried) = breaking_on(2);
         let w = start_with(short(), setup(opener), media, &cams, &log);
@@ -5931,7 +5941,7 @@ mod tests {
 
     #[test]
     fn a_first_frame_that_breaks_says_the_stream_is_waiting_while_it_tries_again() {
-        let (opener, opens) = scripted(vec![Some(vec![Step::Frame(2)]), Some(vec![Step::Frame(3)])]);
+        let (opener, opens) = scripted(vec![Some(vec![Step::Frame(2), Step::End]), Some(vec![Step::Frame(3)])]);
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
         let (media, _tried) = breaking_on(2);
         let w = start_with(short(), setup(opener), media, &cams, &log);
@@ -5940,6 +5950,20 @@ mod tests {
         let kinds = kinds(&log);
         let waiting = kinds.iter().position(|k| k == "waiting");
         assert!(waiting.is_some(), "no status while the first frame was tried again: {kinds:?}");
+        // Without it the host leaves the wait screen up for good
+        assert!(log.lock().unwrap().contains(&WorkerEvent::Reconnected));
+        w.stop();
+    }
+
+    #[test]
+    fn a_first_frame_that_is_turned_away_is_followed_by_the_next_on_the_same_connection() {
+        let (opener, opens) = scripted(vec![Some(vec![Step::Frame(2), pause(), Step::Frame(3)])]);
+        let (cams, log) = (Arc::new(Cams::default()), Log::default());
+        let (media, _tried) = breaking_on(2);
+        let w = start_with(short(), setup(opener), media, &cams, &log);
+        wait_for(|| cams.sent.lock().unwrap().contains(&3));
+        assert_eq!((opens.calls(), opens.gone()), (1, 0));
+        assert!(!kinds(&log).iter().any(|k| k == "waiting"), "{:?}", kinds(&log));
         w.stop();
     }
 

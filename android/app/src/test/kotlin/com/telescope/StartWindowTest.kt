@@ -51,6 +51,21 @@ class StartWindowTest {
         assertFalse(window.open())
     }
 
+    // The computer says "bring Telescope to the front" only when the phone answers its start with this
+    @Test
+    fun `a start Android refuses after the service began is told apart from one that runs`() {
+        val ran = window.begin()
+        window.settle()
+        assertFalse(window.wasRefused(ran, 1_000))
+        now += StartWindow.SETTLE_MS
+        val refused = window.begin()
+        val service = Thread { Thread.sleep(30); window.refuse(refused); window.settle() }.apply { start() }
+        assertTrue(window.wasRefused(refused, 5_000))
+        assertFalse(window.open(), "the next try must not find the phone busy")
+        service.join()
+        assertFalse(window.wasRefused(window.begin(), 20), "one that never reaches the service doesn't hold up the answer")
+    }
+
     @Test
     fun `settling never makes the window longer`() {
         window.begin()

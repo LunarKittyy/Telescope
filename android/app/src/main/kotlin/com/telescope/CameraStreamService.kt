@@ -267,6 +267,8 @@ class CameraStreamService : Service() {
         const val EXTRA_OIS        = "ois"
         const val EXTRA_FPS        = "fps"
         const val EXTRA_OVERDRIVE  = "overdrive"
+        // The phone restarts a stream that ran already.
+        const val EXTRA_RESTARTED  = "restarted"
         const val EXTRA_LOCAL_ONLY = "local_only"
         const val EXTRA_REMOTE     = "remote"
         // Start with the camera off: the stream is just the mic until the computer turns the camera on.
@@ -889,6 +891,7 @@ class CameraStreamService : Service() {
             }
         } catch (e: Exception) {
             // Android 14+ refuses the camera to a service started while the app is in the background.
+            SessionStartWindow.refuse(intent?.getLongExtra(EXTRA_START_TICKET, 0L) ?: 0L)
             setState(StreamState.Failed, "startForeground", e)
             releaseOwnership()
             stopSelf(lastStartId)
@@ -962,6 +965,7 @@ class CameraStreamService : Service() {
             h265Taken      = { server?.h265Taken() ?: false },
         )
         if (intent?.getBooleanExtra(EXTRA_OVERDRIVE, false) == true) ctrl.presetOverdrive()
+        if (intent?.getBooleanExtra(EXTRA_RESTARTED, false) == true) ctrl.presetStreamed()
         controller = ctrl
         ctrl.handoffRunner = { step -> phoneControls.takeIf { controller === ctrl }?.settleExposure(step) ?: step() }
         controllerGate.begin(ctrl)
@@ -1041,6 +1045,7 @@ class CameraStreamService : Service() {
             stopAudio      = { audio?.stop(); mainHandler.post { showStreamNotification() } },
             sensors        = sensors,
             socketFactory  = PhoneTls.identity(this).serverSocketFactory(),
+            udpNetwork     = UdpNetwork.of(this),
             onWifiViewersChanged = { watching -> mainHandler.post {
                 if (server === serving) {
                     if (watching) acquireWifiLock() else releaseWifiLocks()

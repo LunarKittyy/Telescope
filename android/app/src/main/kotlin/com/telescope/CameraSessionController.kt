@@ -749,6 +749,9 @@ class CameraSessionController(
     // Overdrive a start asked for, likewise before the first open
     fun presetOverdrive() { overdrive.set(true) }
 
+    // This stream carries on one that ran, so a camera that's gone right now is waited for rather than the end of it
+    fun presetStreamed() { streamedOnce = true }
+
     // Which route the viewer connected to decides the codec; switching rebuilds the output (a reopen).
     fun setCodec(value: String) {
         wantedCodec = value

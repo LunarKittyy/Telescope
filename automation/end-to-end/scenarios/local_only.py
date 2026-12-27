@@ -1,4 +1,4 @@
-"""Switches Local only on during a stream at 24 fps: the camera opens once more, right away at that rate"""
+"""Switches Local only on during a stream at 24 fps: the camera opens once more, right away at that rate. Off again without camera access: the sound goes on and the picture returns"""
 
 import re
 
@@ -17,3 +17,14 @@ def run(rig):
     rates = set(re.findall(r"target=(\d+)", log))
     if sessions != 1 or rates != {"24"}:
         raise rig.failed(f"the camera was set up {sessions} times, at {', '.join(sorted(rates))} fps")
+    rig.desktop.action("microphone.on", mode="on")
+    rig.hears()
+    rig.phone.camera_access(False)
+    try:
+        rig.pause(3)
+        rig.phone.tap("Local only - USB")
+        rig.pause(5)
+        rig.hears()
+    finally:
+        rig.phone.camera_access(True)
+    rig.picture()

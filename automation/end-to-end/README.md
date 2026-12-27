@@ -24,7 +24,7 @@ Linux with `/dev/kvm` and unprivileged user namespaces, 5 GB of free memory, and
 
 ## Bad networks
 
-The `wifi_*` scenarios stream for half a minute over an emulated network from [`../smoothness/profiles.py`](../smoothness/profiles.py) and print the frames a second, the longest freeze and the added delay. They fail when the stream drops, when a number is past the scenario's limit or when the picture isn't back to normal within 20 s of the network getting better. `phone_new_address` gives the phone another IP address during a stream and `computer_slept` freezes the desktop app for 20 and 75 seconds.
+The `wifi_*` scenarios stream for half a minute over an emulated network from [`../smoothness/profiles.py`](../smoothness/profiles.py) and print the frames a second, the longest freeze and the added delay. They fail when the stream drops, when a number is past the scenario's limit or when the picture isn't back to normal within 20 s of the network getting better. `phone_new_address` gives the phone another IP address during a stream and `computer_slept` freezes the desktop app for 20 and 75 seconds. `mobile_data` takes the internet from the phone's Wi-Fi while mobile data is on.
 
 A scenario can use any profile: `rig.lab.wifi("thin-link")`, then `rig.lab.wifi("good")` to end it.
 

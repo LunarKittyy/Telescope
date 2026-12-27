@@ -666,13 +666,15 @@ class UdpVideoClient(
     private val stillAuthorized: () -> Boolean = { true },
     private val feedbackTimeoutMs: Long = FEEDBACK_TIMEOUT_MS,
     val token: String? = null,
+    private val network: UdpNetwork = UdpNetwork { emptyList() },
     private val requestKeyFrame: () -> Unit,
 ) {
     private val key = UdpSeal.newKey()
     private val out = UdpSeal(key, UdpWire.TO_DESKTOP)
     private val back = UdpSeal(key, UdpWire.TO_PHONE)
-    @Volatile private var udp = DatagramSocket().apply { sendBufferSize = SEND_BUFFER }
     @Volatile private var peer = peer
+    private var from: java.net.InetAddress? = socket.localAddress  // the address this phone reaches the desktop from
+    @Volatile private var udp = DatagramSocket().apply { sendBufferSize = SEND_BUFFER; network.bind(this, peer.address, from) }
     @Volatile private var closed = false
     private val queue = UdpSendQueue(clock = ::nowMs, onNeedKey = { keyFrame(gapMs = 0) }, onStale = { link.stale(it) }, paced = { transmitter.pacedMs })
     private val link = UdpLink()
@@ -693,7 +695,6 @@ class UdpVideoClient(
     @Volatile private var lastKeyAskMs = Long.MIN_VALUE / 2  // monotonic ms have no fixed zero, so "never" is far in the past
     @Volatile private var lastFeedbackMs = 0L
     private var backAtMs = Long.MIN_VALUE / 2  // when the desktop was last heard again after QUIET_MS of nothing
-    private var from: java.net.InetAddress? = null  // the address this phone reaches the desktop from
     private var lookedMs = 0L
     private val openedAtMs = nowMs()
 
@@ -714,7 +715,7 @@ class UdpVideoClient(
 
     // Blocks until the desktop goes: a sender thread, a feedback thread, and the HTTPS request kept alive here
     fun run() {
-        from = try { DatagramSocket().use { it.connect(peer); it.localAddress } } catch (_: Exception) { null }
+        from = addressNow()
         val sender = Thread({ sendLoop() }, "udp-video-send").apply { start() }
         val feedback = Thread({ feedbackLoop() }, "udp-video-feedback").apply { start() }
         try {
@@ -807,13 +808,21 @@ class UdpVideoClient(
         val now = nowMs()
         if (now - lookedMs < LOOK_MS) return
         lookedMs = now
-        val current = try { DatagramSocket().use { it.connect(peer); it.localAddress } } catch (_: Exception) { return }
-        if (current.isAnyLocalAddress || current == from) return
+        val current = addressNow() ?: return
+        if (current.isAnyLocalAddress) return
+        // The same address on a Wi-Fi that went and came back is another network to Android
+        if (current == from) { network.bind(udp, peer.address, from); return }
         val old = udp
-        if (from != null) udp = DatagramSocket().apply { sendBufferSize = if (sendBuffer > 0) sendBuffer else SEND_BUFFER }
+        if (from != null) udp = DatagramSocket().apply {
+            sendBufferSize = if (sendBuffer > 0) sendBuffer else SEND_BUFFER
+            network.bind(this, peer.address, current)
+        }
         if (udp !== old) old.close()
         from = current
     }
+
+    private fun addressNow(): java.net.InetAddress? =
+        try { DatagramSocket().use { network.bind(it, peer.address, from); it.connect(peer); it.localAddress } } catch (_: Exception) { null }
 
     private fun keyFrame(gapMs: Long) {
         val now = IntervalClock.nowMs()

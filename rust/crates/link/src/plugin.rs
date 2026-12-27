@@ -53,6 +53,8 @@ const T_USB_WATCH: &str = "usb_watch";
 const T_MOVED: &str = "moved";
 /// How often a stream over UDP is looked at for a phone that got another address.
 const MOVED_WATCH: Duration = Duration::from_secs(1);
+/// The most looks left out between two tries of an address that didn't take the stream, such as a router's or a VPN's in front of the phone.
+const MOVED_REST: u32 = 60;
 const T_PAIR_POLL: &str = "pair_poll";
 const T_PAIR_USB: &str = "pair_usb";
 /// Looks for phones announcing themselves and phones on a cable this often.
@@ -352,6 +354,8 @@ pub struct ConnectionPlugin {
     net_asked: Arc<std::sync::Mutex<HashMap<u64, Arc<dyn NetworkPairing>>>>,
     net_tries: u64,
     usb_auto: UsbAuto,
+    /// The address each phone's stream was last asked to move to, the looks left out until the next try there and how many after that one.
+    moved_tries: HashMap<String, (RouteSpec, u32, u32)>,
     /// Linux: the cable step while it's open, a look at the cable under way for it and one for the remembered phones.
     cable: Option<cable_pair::Flow>,
     cable_listing: bool,
@@ -383,7 +387,7 @@ impl ConnectionPlugin {
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
-            found_phones: Vec::new(), forgot: Forgot::default(), net_flow: None, net_closed: None, net_asked: Arc::default(), net_tries: 0, usb_auto: UsbAuto::default(),
+            found_phones: Vec::new(), forgot: Forgot::default(), net_flow: None, net_closed: None, net_asked: Arc::default(), net_tries: 0, usb_auto: UsbAuto::default(), moved_tries: HashMap::new(),
             cable: None, cable_listing: false, cable_looking: false, cable_question: None, cable_paired: None, cable_closed: None,
             guide: false, guide_told: Value::Null,
             firewall_sys: if cfg!(test) { Arc::new(firewall::Nothing) } else { Arc::new(firewall::Real) },
@@ -1034,8 +1038,18 @@ impl ConnectionPlugin {
             c.moved_streams(|address| crate::udp::moved(address).map(|ip| ip.to_string()))
         };
         host.schedule(MOVED_WATCH.as_millis() as u64, T_MOVED);
+        self.moved_tries.retain(|id, _| moved.iter().any(|(phone_id, _)| phone_id == id));
         for (phone_id, route) in moved {
-            host.hand_over_stream(&route, Some(&phone_id)); // refused while it's busy with another move: the next look tries again
+            let (tried, left, rest) = self.moved_tries.entry(phone_id.clone()).or_insert_with(|| (route.clone(), 0, 1));
+            if *tried != route {
+                (*tried, *left, *rest) = (route.clone(), 0, 1);
+            }
+            if *left > 0 {
+                *left -= 1;
+            } else if host.hand_over_stream(&route, Some(&phone_id)) { // refused while it's busy with another move: the next look tries again
+                *left = *rest;
+                *rest = (*rest * 2).min(MOVED_REST);
+            }
         }
     }
 
@@ -6379,10 +6393,14 @@ mod tests {
         assert!(e.host.is_scheduled(T_MOVED));
         e.plugin.follow_moved(&mut e.host);
         assert!(!e.called("hand_over_stream"));
+        e.host.hands_over = true;
         crate::udp::set_moved(address, "10.9.8.70".parse().unwrap());
         e.plugin.follow_moved(&mut e.host);
         assert!(e.host.calls.iter().any(|c| c.starts_with("hand_over_stream") && c.contains("10.9.8.70") && c.ends_with(" id-a")), "{:?}", e.host.calls);
         assert!(!e.shared.conn().switch_usb_visible);
+        // An address that never takes it, such as a VPN's in front of the phone, is tried ever more rarely for the rest of the stream
+        (0..600).for_each(|_| e.plugin.follow_moved(&mut e.host));
+        assert!((8..=20).contains(&e.count("hand_over_stream")), "{} tries in ten minutes", e.count("hand_over_stream"));
         // Over TCP the video can't have moved
         e.plugin.on_stream_stop(&mut e.host);
         assert!(!e.host.is_scheduled(T_MOVED));

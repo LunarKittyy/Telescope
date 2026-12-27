@@ -27,11 +27,12 @@ class UdpAudioClient(
     @Volatile private var peer: InetSocketAddress,
     private val stillAuthorized: () -> Boolean = { true },
     private val feedbackTimeoutMs: Long = UdpVideoClient.FEEDBACK_TIMEOUT_MS,
+    network: UdpNetwork = UdpNetwork { emptyList() },
 ) : AudioListener {
     private val key = UdpSeal.newKey()
     private val out = UdpSeal(key, UdpWire.TO_DESKTOP)
     private val back = UdpSeal(key, UdpWire.TO_PHONE)
-    private val udp = DatagramSocket().apply { runCatching { trafficClass = AudioStream.VOICE } }
+    private val udp = DatagramSocket().apply { runCatching { trafficClass = AudioStream.VOICE }; network.bind(this, peer.address, socket.localAddress) }
     private val queue = PcmClientQueue()
     @Volatile private var closed = false
     @Volatile private var twice = false

@@ -14,7 +14,7 @@ def run(rig):
     rig.phone.camera_access(False)
     try:
         rig.on_desktop(BANNER)
-        rig.on_phone("Camera access is switched off")
+        rig.on_phone("Switch on Camera access")
         until = time.monotonic() + 120
         while time.monotonic() < until:
             rig.hears()
@@ -27,7 +27,7 @@ def run(rig):
         rig.phone.camera_access(True)
     rig.picture()
     rig.not_on_desktop(BANNER)
-    rig.not_on_phone("Camera access is switched off")
+    rig.not_on_phone("Switch on Camera access")
     rig.phone.crash_camera()
     rig.pause(2)
     rig.picture()
