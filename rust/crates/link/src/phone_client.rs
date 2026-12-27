@@ -491,11 +491,15 @@ impl ControlClient {
             }
         }
         let mut held: Option<i64> = self.inner.state.lock().unwrap().held;
+        let mut silenced = false;
         while !self.closed() {
             let list: Vec<String> = GROUPS.iter().map(|g| revs.get(*g).copied().unwrap_or(0).to_string()).collect();
             let mut url = format!("{}/changes?revs={}", self.base(), list.join(","));
             if let Some(h) = held {
                 url.push_str(&format!("&orientation={h}"));
+            }
+            if silenced {
+                url.push_str("&mic_silenced=1");
             }
             let asked = Instant::now();
             let reply = match self.inner.auth.open(Request::get(&url, CHANGES_WAIT)) {
@@ -514,7 +518,8 @@ impl ControlClient {
             let now_revs = revs_of(&reply);
             // A reply without it (lying flat) leaves what was last said
             let now_held = py::int(reply.get("orientation")).or(held);
-            if now_revs == revs && now_held == held {
+            let now_silenced = reply["mic_silenced"] == true;
+            if now_revs == revs && now_held == held && now_silenced == silenced {
                 // The hold ran out with nothing new; one that came back at once would otherwise spin
                 if asked.elapsed() < Duration::from_millis(200) && self.pause(Duration::from_secs(1)) {
                     return;
@@ -525,6 +530,7 @@ impl ControlClient {
                 Some(state) if !self.closed() => {
                     revs = now_revs;
                     held = now_held;
+                    silenced = now_silenced;
                     on_change(state);
                 }
                 _ => {
@@ -1866,6 +1872,28 @@ mod tests {
         assert_eq!(asked, ["/state", "/changes?revs=0,0,0,0,0&orientation=180", "/state",
                            "/changes?revs=1,0,0,0,0&orientation=180", "/changes?revs=1,0,0,0,0&orientation=180", "/state",
                            "/changes?revs=1,0,0,0,0&orientation=90", "/state"]);
+    }
+
+    #[test]
+    fn the_changes_poll_reports_the_mic_being_silenced_and_its_end() {
+        let revs = json!({"exposure": 0, "wb": 0, "focus": 0, "zoom": 0, "lens": 0});
+        let changes = Mutex::new(VecDeque::from([json!({"revs": revs, "mic_silenced": true}), json!({"revs": revs})]));
+        let states = Mutex::new(VecDeque::from([json!({}), json!({"mic_silenced": true}), json!({"mic_silenced": false})]));
+        let server = serve(None, Arc::new(move |req| {
+            let script = if req.path.starts_with("/changes") { &changes } else { &states };
+            (200, "application/json".into(), script.lock().unwrap().pop_front().expect("an expected poll request").to_string().into_bytes())
+        }));
+        let client = ControlClient::unstarted(&format!("{}/video", server.base(false)), PhoneAuth::new("tok", ""), quick(), None);
+        let heard = Mutex::new(Vec::new());
+        client.run_changes(&|state| {
+            heard.lock().unwrap().push(state["mic_silenced"] == true);
+            if state["mic_silenced"] == false {
+                client.close();
+            }
+        });
+        assert_eq!(heard.into_inner().unwrap(), [true, false]);
+        let asked: Vec<String> = server.seen.lock().unwrap().iter().map(|s| s.path.clone()).filter(|p| p.starts_with("/changes")).collect();
+        assert_eq!(asked, ["/changes?revs=0,0,0,0,0", "/changes?revs=0,0,0,0,0&mic_silenced=1"]);
     }
 
     #[test]

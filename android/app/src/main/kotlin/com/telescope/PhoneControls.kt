@@ -128,7 +128,7 @@ interface ControlTarget {
 }
 
 // Parsed GET /v1/changes query (?revs=<e>,<w>,<f>,<z>,<l>[&orientation=N]); null revs answers immediately.
-internal data class ChangesQuery(val revs: IntArray?, val orientation: Int?) {
+internal data class ChangesQuery(val revs: IntArray?, val orientation: Int?, val micSilenced: Boolean) {
     companion object {
         fun parse(query: String): ChangesQuery {
             val rawRevs = MjpegServer.queryParam(query, "revs")?.let(::decodeCommas)
@@ -140,7 +140,7 @@ internal data class ChangesQuery(val revs: IntArray?, val orientation: Int?) {
                 out
             }
             val orientation = MjpegServer.queryParam(query, "orientation")?.toIntOrNull()
-            return ChangesQuery(parsedRevs, orientation)
+            return ChangesQuery(parsedRevs, orientation, MjpegServer.queryParam(query, "mic_silenced") == "1")
         }
 
         private fun decodeCommas(text: String): String = text.replace("%2C", ",", ignoreCase = true)
@@ -163,6 +163,7 @@ class PhoneControls(
     private var pendingExposureOrigin = ControlOrigin.PHONE
     // Null until the phone has said how it is held, so the computer never takes a guess for the way the stream started
     private var orientation: Int? = null
+    private var micSilenced = false
     private var closed = false
     private var pictureSteps: StepList? = null  // the last list the computer sent, which the next one may take pictures from
     private val listeners = mutableSetOf<(PhoneControlState) -> Unit>()
@@ -226,6 +227,12 @@ class PhoneControls(
         notify.forEach { it(snapshot) }
     }
 
+    // Android began or stopped giving silence in place of the mic; wakes /v1/changes.
+    fun setMicSilenced(silenced: Boolean) = lock.withLock {
+        micSilenced = silenced
+        changed.signalAll()
+    }
+
     // Current quantized orientation (0, 90, 180 or 270 degrees clockwise from upright).
     fun orientation(): Int? = lock.withLock { orientation }
 
@@ -272,7 +279,7 @@ class PhoneControls(
     // Runs block with no control change in between, so values read inside it match the revisions read inside it.
     fun <T> consistent(block: () -> T): T = lock.withLock(block)
 
-    // Long poll for GET /v1/changes: answers immediately if revs or orientation differ, else holds up to timeoutMs.
+    // Long poll for GET /v1/changes: answers immediately if revs, orientation or mic_silenced differ, else holds up to timeoutMs.
     fun waitForChanges(
         query: String,
         timeoutMs: Long = CHANGES_TIMEOUT_MS,
@@ -283,7 +290,7 @@ class PhoneControls(
         lock.withLock {
             // Omitted orientation means the caller has none yet, so wait while unknown and answer at once once a reading exists.
             val expectedOrientation = parsed.orientation
-            while (!closed && stillAllowed() && matchesLocked(parsed.revs, expectedOrientation)) {
+            while (!closed && stillAllowed() && matchesLocked(parsed.revs, expectedOrientation, parsed.micSilenced)) {
                 val remaining = deadlineMs - clock()
                 if (remaining <= 0L) break
                 try {
@@ -610,11 +617,12 @@ class PhoneControls(
         }
     }
 
-    private fun matchesLocked(wantedRevs: IntArray?, expectedOrientation: Int?): Boolean {
+    private fun matchesLocked(wantedRevs: IntArray?, expectedOrientation: Int?, expectedSilenced: Boolean): Boolean {
         val wanted = wantedRevs ?: return false
         for (i in wanted.indices) {
             if (revs[i] != wanted[i]) return false
         }
+        if (micSilenced != expectedSilenced) return false
         // Not known yet: nothing to wake for
         return orientation == null || orientation == expectedOrientation
     }
@@ -623,6 +631,7 @@ class PhoneControls(
         revs = ControlGroup.entries.associate { it.wire to revs[it.ordinal] },
         origin = ControlGroup.entries.associate { it.wire to origins[it.ordinal].wire },
         orientation = orientation,
+        mic_silenced = micSilenced,
     )
 
     private fun stateLocked(): PhoneControlState {

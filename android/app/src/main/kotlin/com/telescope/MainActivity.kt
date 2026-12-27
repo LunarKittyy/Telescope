@@ -841,11 +841,7 @@ class MainActivity : LookActivity() {
             val viewed = service?.hasViewer == true
             val gone = service?.cameraGone
             val tooHot = service?.heatPaused == true
-            tvStatus.show(getString(when {
-                tooHot -> R.string.status_too_hot
-                gone == CameraGone.OTHER_APP -> R.string.status_camera_taken
-                gone == CameraGone.ACCESS_OFF -> R.string.status_camera_access_off
-                gone == CameraGone.FAILED -> R.string.status_camera_failed
+            tvStatus.show(getString(CameraStreamService.pausedText(tooHot, gone) ?: when {
                 !viewed -> R.string.status_waiting_for_computer
                 service?.cameraOff == true -> R.string.status_mic_only
                 else -> R.string.status_streaming

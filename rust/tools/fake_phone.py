@@ -538,7 +538,7 @@ class Phone:
         # The protocol's own full example (docs/state.json), streaming H.264 at 1080p30
         self.state = json.loads((Path(__file__).resolve().parents[2] / "docs" / "state.json").read_text())
         # Fields that report trouble (a failed codec, heat, a taken camera, notes) stay out, as on a phone with none
-        for key in [k for k in self.state if k.startswith(("codec_error", "camera_error", "camera_gone", "heat_", "notes", "dynamic_fps", "overdrive"))]:
+        for key in [k for k in self.state if k.startswith(("codec_error", "camera_error", "camera_gone", "mic_silenced", "heat_", "notes", "dynamic_fps", "overdrive"))]:
             del self.state[key]
         for key in ("codec_unsupported", "camera_off", "low_light"):
             self.state[key] = False

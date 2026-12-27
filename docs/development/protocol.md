@@ -189,7 +189,7 @@ The desktop checks each `/v1/state` it reads against the settings it last sent (
 
 ## `GET /v1/changes`
 
-Long poll so the desktop learns about phone-side control changes and rotation right away without polling `/v1/state` every second. Ask with `GET /v1/changes?revs=<e>,<w>,<f>,<z>,<l>` (plus optional `&orientation=<0|90|180|270>` with the last orientation the desktop saw), where `revs` lists the desktop's last seen revision numbers in order (`exposure`, `wb`, `focus`, `zoom`, `lens`).
+Long poll so the desktop learns about phone-side control changes and rotation right away without polling `/v1/state` every second. Ask with `GET /v1/changes?revs=<e>,<w>,<f>,<z>,<l>` (plus optional `&orientation=<0|90|180|270>` with the last orientation the desktop saw, and `&mic_silenced=1` while the phone last said so), where `revs` lists the desktop's last seen revision numbers in order (`exposure`, `wb`, `focus`, `zoom`, `lens`).
 
 ```json
 {
@@ -199,9 +199,11 @@ Long poll so the desktop learns about phone-side control changes and rotation ri
 }
 ```
 
-If `revs` is omitted or differs from the phone's current revisions, or if the phone's orientation is known and differs from `orientation` (or `orientation` was omitted), the phone answers at once. Otherwise the request is open for up to 20 seconds and is answered as soon as any revision or the phone's orientation changes, or with the same values when the 20 seconds are up. It's cheap (no camera list) and takes one of four poll slots while waiting (separate from the 16 stream slots). A newer poll with the same token, or a client that hangs up, ends the older poll within about a second. When the desktop sees a revision or orientation move, it fetches `/v1/state` for the new values.
+If `revs` is omitted or differs from the phone's current revisions, or if the phone's orientation is known and differs from `orientation` (or `orientation` was omitted), the phone answers at once. Otherwise the request is open for up to 20 seconds and is answered as soon as any revision, the phone's orientation or `mic_silenced` changes, or with the same values when the 20 seconds are up. It's cheap (no camera list) and takes one of four poll slots while waiting (separate from the 16 stream slots). A newer poll with the same token, or a client that hangs up, ends the older poll within about a second. When the desktop sees one of them change, it fetches `/v1/state` for the new values.
 
 Until the phone has a reading (a stream that starts lying flat has none yet), `orientation` is left out of this answer and of `/v1/state`. The poll isn't woken for it either.
+
+`mic_silenced` is `true` here and in `/v1/state` while Android gives Telescope silence in place of the microphone and left out otherwise. That happens during a call, while another app has the microphone or with microphone access switched off. The phone knows it from Android 10 on.
 
 ## Photos: `/v1/still`
 

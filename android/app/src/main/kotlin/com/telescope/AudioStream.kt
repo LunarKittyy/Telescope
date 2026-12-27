@@ -66,6 +66,33 @@ class PcmClientQueue(private val capacity: Int = 20) {
     fun size(): Int = lock.withLock { chunks.size }
 }
 
+// Whether Android gives the newest recording silence in place of the mic. An older one that is still closing has no say.
+class MicSilence(private val onChange: (Boolean) -> Unit) {
+    private var current: Any? = null
+    private var silenced = false
+
+    @Synchronized
+    fun opened(recording: Any, silencedNow: () -> Boolean) {
+        current = recording
+        set(silencedNow())
+    }
+
+    @Synchronized
+    fun changed(recording: Any, silenced: Boolean) {
+        if (recording === current) set(silenced)
+    }
+
+    @Synchronized
+    fun closed(recording: Any) {
+        changed(recording, false)
+        if (recording === current) current = null
+    }
+
+    private fun set(now: Boolean) {
+        if (now != silenced) { silenced = now; onChange(now) }
+    }
+}
+
 /** What [MicLoop] records from: AudioRecord on the phone, a fake in tests. */
 interface MicSource {
     /** Bytes read, or a negative AudioRecord error. */

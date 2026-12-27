@@ -47,6 +47,7 @@ Quit the call app fully and open it again if it was already open.
 
 - Turn the mic on in the **Microphone** card.
 - Allow the microphone for Telescope on the phone.
+- End a call on the phone, close other apps that use its microphone and check that **Microphone access** is on in its quick settings.
 - Switch **Mute**{{ <button_icon name="mic" /> }} off. It's on the card and in the tray menu.
 
 {% <pictures> %}

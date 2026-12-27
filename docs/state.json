@@ -198,6 +198,7 @@
     "camera_off": true,
     "camera_error_code": "camera_in_use",
     "camera_gone": "access_off",
+    "mic_silenced": true,
     "notes": true,
     "notes_shown": true,
     "notes_closed": true,

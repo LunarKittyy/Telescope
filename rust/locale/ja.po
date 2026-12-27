@@ -86,6 +86,9 @@ msgstr "コンピューターの起動時に青い画面が表示されます。
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "ブラウザーからこのコンピューターに接続されましたが、証明書がまだ承認されていません。警告を進めて承認してください。"
 
+msgid "A call or another app on the phone is using the microphone, or the phone's microphone access is off."
+msgstr ""
+
 msgid "A command can't hold a key down. Pick another choice to copy its command."
 msgstr "コマンドでキーを押し続けることはできません。コマンドをコピーするには別の項目を選択してください。"
 
@@ -1099,6 +1102,9 @@ msgstr "今すぐ確認"
 
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "GitHubでリリースを公開している追加プラグインの新バージョンを1日1回確認し、ここに表示します。何もダウンロードされません。"
+
+msgid "Check that it's on the same network as this computer, with Telescope open."
+msgstr ""
 
 msgid "Check that the app or camera is still streaming and on the same network"
 msgstr "アプリまたはカメラがまだストリーミング中で、同じネットワークに接続されているか確認してください"
@@ -6527,6 +6533,9 @@ msgstr "adbを使わずにUSBケーブルを使うには、このコンピュー
 
 msgid "Sign on another device"
 msgstr "別のデバイスにサインを表示"
+
+msgid "Silenced by the phone"
+msgstr ""
 
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "分身、透明マント、ライト ペインティング、レトロ風、データモッシュなどのユニークなエフェクトです。"

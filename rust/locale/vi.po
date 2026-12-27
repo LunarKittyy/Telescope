@@ -86,6 +86,9 @@ msgstr "Màn hình xanh sẽ hiện lên khi máy tính khởi động. Chọn E
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "Một trình duyệt đã kết nối đến máy tính này nhưng chưa chấp nhận chứng chỉ. Hãy nhấn qua cảnh báo."
 
+msgid "A call or another app on the phone is using the microphone, or the phone's microphone access is off."
+msgstr ""
+
 msgid "A command can't hold a key down. Pick another choice to copy its command."
 msgstr "Lệnh không thể nhấn giữ phím. Hãy chọn một tùy chọn khác để sao chép lệnh."
 
@@ -1099,6 +1102,9 @@ msgstr "Kiểm tra ngay"
 
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "Kiểm tra mỗi ngày một lần các phiên bản mới của tiện ích bổ sung đã thêm có phát hành bản cập nhật trên GitHub và hiển thị tại đây. Không có gì được tải về."
+
+msgid "Check that it's on the same network as this computer, with Telescope open."
+msgstr ""
 
 msgid "Check that the app or camera is still streaming and on the same network"
 msgstr "Kiểm tra xem ứng dụng hoặc camera còn đang truyền phát và cùng mạng với máy tính này"
@@ -6527,6 +6533,9 @@ msgstr "Hãy đăng nhập trực tiếp tại máy tính này để dùng cáp 
 
 msgid "Sign on another device"
 msgstr "Biển báo trên thiết bị khác"
+
+msgid "Silenced by the phone"
+msgstr ""
 
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Các hiệu ứng vui nhộn như phân thân, áo tàng hình, vẽ bằng ánh sáng, màu cổ điển và datamosh."

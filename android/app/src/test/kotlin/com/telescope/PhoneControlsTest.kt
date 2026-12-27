@@ -324,6 +324,8 @@ class PhoneControlsTest {
         assertEquals(1, rev?.revs?.get("exposure"))
         val turned = pollAcross("revs=0,0,0,0,0") { it.setOrientation(90) }
         assertEquals(90, turned?.orientation)
+        assertEquals(true, pollAcross("revs=0,0,0,0,0") { it.setMicSilenced(true) }?.mic_silenced)
+        assertEquals(false, controls.waitForChanges("revs=0,0,0,0,0&orientation=90&mic_silenced=1", timeoutMs = 5_000L)?.mic_silenced)
 
         // With nothing changing it holds to the timeout (a clock that jumps past it: the answer, not a real wait)
         var now = 0L
