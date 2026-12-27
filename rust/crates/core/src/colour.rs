@@ -543,6 +543,11 @@ impl ColourPipeline {
         b.gone = gone;
     }
 
+    /// This stream is about to start, before set_streams hears of it: from now on it gets its LUT again.
+    pub fn starts(&mut self, key: &str) {
+        self.bakery.bakes.lock().unwrap().gone.remove(key);
+    }
+
     /// Waits until nothing waits to be baked; false if it still does after timeout.
     pub fn settle(&self, timeout: Duration) -> bool {
         let until = Instant::now() + timeout;
@@ -1029,6 +1034,18 @@ mod tests {
         p.set_streams(["a", "d"]); // streaming again
         let lut = p.lut_of(&g[0], Some("a")).unwrap();
         assert!(Arc::ptr_eq(p.bakery.bakes.lock().unwrap().current[&Some("a".to_string())].as_ref().unwrap(), &lut));
+    }
+
+    #[test]
+    fn a_stream_that_starts_again_gets_a_grade_nothing_else_has() {
+        let mut p = ColourPipeline::inline();
+        p.set_stage("grade", Some(stage(|v| v * 0.5, true, 33)), 0, None);
+        p.lut(Some("a"));
+        p.set_streams([]);
+        p.set_stage("grade", Some(stage(|v| v * 0.3, true, 33)), 0, None);
+        assert!(p.lut(Some("a")).is_none(), "a last frame of the one that stopped");
+        p.starts("a");
+        assert!(p.lut(Some("a")).is_some());
     }
 
     #[test]
