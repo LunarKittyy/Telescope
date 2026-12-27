@@ -48,7 +48,7 @@ class InstallTest(unittest.TestCase):
 
 
 class UninstallTest(unittest.TestCase):
-    def test_a_copy_under_another_name_is_named_and_kept(self):
+    def test_its_menu_entries_go_and_a_copy_under_another_name_is_named_and_kept(self):
         home = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, home, True)
         (home / "bin").mkdir()
@@ -59,12 +59,17 @@ class UninstallTest(unittest.TestCase):
         (home / "Applications").mkdir()
         other = home / "Applications" / "Telescope-5.0.AppImage"
         other.write_text("")
+        entries = home / ".local" / "share" / "applications"
+        entries.mkdir(parents=True)
+        for name in ("telescope", "io.github.LunarKittyy.telescope"):
+            (entries / f"{name}.desktop").write_text(f"Exec={home}/Applications/Telescope-x86_64.AppImage\n")
         env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
         env.update(HOME=str(home), PATH=f"{home / 'bin'}:{env['PATH']}")
         said = subprocess.run(["bash", str(SCRIPT), "--uninstall"], capture_output=True, text=True, timeout=30, env=env)
         self.assertEqual(said.returncode, 0, said.stdout + said.stderr)
         self.assertIn(f"  {other}", said.stdout)
         self.assertTrue(other.exists())
+        self.assertEqual(list(entries.iterdir()), [])
 
 
 if __name__ == "__main__":

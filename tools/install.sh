@@ -153,12 +153,14 @@ uninstall() {
 
     local menu="$data/applications/telescope.desktop"
     local autostart="$config/autostart/telescope.desktop"
+    # A hidden one that GNOME's shortcuts need
+    local shortcuts="$data/applications/io.github.LunarKittyy.telescope.desktop"
 
     stop_running
 
     # Shortcuts that point at another copy (a tarball install) stay
     local f
-    for f in "$menu" "$autostart"; do
+    for f in "$menu" "$autostart" "$shortcuts"; do
         if grep -qF "$app" "$f" 2>/dev/null; then
             rm -f "$f"
             [ "$f" = "$menu" ] && rm -f "$data/icons/hicolor/256x256/apps/telescope.png"
@@ -171,7 +173,7 @@ uninstall() {
     [ -d "$config/telescope" ] && ask_remove_config "$config/telescope"
 
     local others
-    others=$(other_copies "$menu" "$autostart" | sort -u) || true
+    others=$(other_copies "$menu" "$autostart" "$shortcuts" | sort -u) || true
     if [ -z "$others" ]; then
         echo "Telescope uninstalled"
         return
