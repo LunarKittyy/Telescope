@@ -170,6 +170,10 @@ class Phone:
         """How often a stream started on the phone since the app was installed."""
         return self.adb("logcat", "-d", "-s", "CameraStreamService").stdout.count("Idle -> StartingServer")
 
+    def camera_starts(self) -> int:
+        """How often its camera started, which plays the video from the beginning."""
+        return self.adb("logcat", "-d", "-s", "CameraStreamService").stdout.count("-> Streaming (op=startRepeating")
+
     def recording(self) -> bool:
         """Whether Android says the app is using the microphone."""
         return bool(self.shell(f"dumpsys audio | grep 'source client=.*{PACKAGE}'"))

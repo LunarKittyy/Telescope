@@ -11,7 +11,7 @@ def phones(rig):
 def run(rig):
     rig.pair(cable=False)
     # A phone that is still paired is asked now and then, and never listed
-    rig.desktop.click("Your sources")
+    rig.desktop.click("Sources")
     rig.pause(15)
     rig.not_on_desktop("Add sdk")
     before = phones(rig)

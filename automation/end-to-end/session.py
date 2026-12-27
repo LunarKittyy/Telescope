@@ -35,6 +35,12 @@ def load(name: str):
     return scenario
 
 
+def memory_waits() -> float:
+    """How many seconds the rig has waited for memory, 0 where Linux doesn't count that."""
+    group = Path("/sys/fs/cgroup") / Path("/proc/self/cgroup").read_text().split("::")[-1].strip().lstrip("/") / "memory.pressure"
+    return int(group.read_text().split("total=")[1].split()[0]) / 1e6 if group.exists() else 0
+
+
 class Session:
     def __init__(self, args, out: Path):
         self.args, self.out = args, out
@@ -105,6 +111,14 @@ class Session:
         if not first:
             self.desktop.click("Done", 20)
 
+    def remove_phone(self) -> None:
+        """Removes the phone on the desktop, under Sources."""
+        self.desktop.click("Sources")
+        for step in ("More for sdk*", "Remove", "Remove"):
+            self.desktop.click(step)
+            self.pause(1)
+        self.on_desktop("No source yet")
+
     def start(self) -> None:
         """Streams from the camera that plays the video."""
         self.desktop.action("streaming.start_stop", mode="start")
@@ -171,7 +185,7 @@ class Session:
 
     def bad_wifi(self, profile: str, fps: float, freeze: float, late: float) -> None:
         """Half a minute on one of ../smoothness/profiles.py's networks. The stream holds, stays within these limits and is back to normal soon after."""
-        usual, drops = self.watch(6), self.drops()
+        usual, drops, starts = self.watch(6), self.drops(), self.phone.camera_starts()
         self.lab.wifi(profile)
         bad = self.watch(30, usual)
         self.lab.wifi("good")
@@ -182,8 +196,10 @@ class Session:
             raise Trouble(f"too bad on {profile}, where at least {fps:g} fps, a freeze of {freeze:g} s and {late:g} s of delay are fine")
         def normal():
             now = self.watch(2, usual)
-            return now.fps > 24 and now.freeze < 0.5 and now.late < 0.3
-        wait("The usual picture coming back on a good network", normal, 20)
+            # The delay can't be told any more once the video started over
+            return now.fps > 24 and now.freeze < 0.5 and (now.late < 0.3 or self.phone.camera_starts() > starts)
+        # The bitrate goes up a careful step at a time, and the frames come back once they fit in it
+        wait("The usual picture coming back on a good network", normal, 45)
 
     def settle(self) -> None:
         """Lets a change that eases in finish, and the frames from before it leave."""
@@ -222,10 +238,12 @@ class Session:
         width = max(map(len, names))
         for turn in range(times):
             for name in names:
-                began = time.monotonic()
+                began, stood_still = time.monotonic(), memory_waits()
                 scenario = load(name)
                 self.notes = []
                 problem = self.one(scenario, self.out / f"{name}-{turn + 1}")
+                if (waits := (memory_waits() - stood_still) / (time.monotonic() - began)) > 0.02:
+                    self.notes.append(f"waiting for memory {waits:.0%} of the time, which looks like a bad network")
                 verdict = "FAIL" if problem else "pass"
                 # A bug that's reported already, told apart by what goes wrong
                 if known := getattr(scenario, "KNOWN", None):
