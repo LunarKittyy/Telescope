@@ -141,6 +141,27 @@ class Phone:
         """Android's own switch that takes the camera from every app."""
         self.shell(f"cmd sensor_privacy {'disable' if on else 'enable'} 0 camera")
 
+    def mobile_data(self, on: bool) -> None:
+        """Mobile data as Android's own network, beside a Wi-Fi without internet. It can't reach the computer, as the real one can't."""
+        rule = "OUTPUT -o eth0 -d 10.99.0.0/16 -j DROP"
+        if on:
+            # Android asks the internet whether a network has any: off, every network counts as connected to it
+            self.shell(f"su 0 iptables -I {rule}; settings put global captive_portal_mode 0; ip link set eth0 up; svc data enable")
+            wait("Mobile data", lambda: "MOBILE" in self.shell("dumpsys connectivity | grep NetworkAgentInfo"), 30)
+            self.shell("settings delete global captive_portal_mode; svc wifi disable; sleep 1; svc wifi enable; sleep 1; cmd wifi connect-network AndroidWifi open")
+            self.address = wait("The phone's Wi-Fi", self.wifi_address, 60, 0.5)
+        else:
+            self.shell(f"svc data disable; ip link set eth0 down; su 0 iptables -D {rule}")
+
+    def notifications(self, allowed: bool) -> None:
+        """Takes the app's permission to show them, which ends it, or gives it."""
+        permission = f"{PACKAGE} android.permission.POST_NOTIFICATIONS"
+        self.shell(f"pm {'grant' if allowed else 'revoke'} {permission}; pm clear-permission-flags {permission} user-set user-fixed")
+
+    def notified(self) -> bool:
+        """Whether the app shows a notification right now."""
+        return f"pkg={PACKAGE}" in self.shell("dumpsys notification | grep NotificationRecord")
+
     def crash_camera(self) -> None:
         """Ends Android's camera service, which starts again right away."""
         self.shell("su 0 sh -c 'kill -9 $(pidof cameraserver)'")
