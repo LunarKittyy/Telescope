@@ -28,6 +28,9 @@ const REQUEST: &str = "org.freedesktop.portal.Request";
 const SESSION: &str = "org.freedesktop.portal.Session";
 // Plasma's shortcut store, which the portal binds into on Plasma
 const KGLOBALACCEL: &str = "org.kde.kglobalaccel";
+const GNOME_SHELL: &str = "org.gnome.Shell";
+/// Goes before the app id where GNOME only takes one with a dot in it; tools/install.sh removes the menu entry of that name.
+const DOTTED: &str = "io.github.LunarKittyy.";
 /// What request() answers when it stopped waiting because newer commands came in.
 const SUPERSEDED: u32 = u32::MAX;
 const WAIT_STEP: Duration = Duration::from_millis(500);
@@ -89,6 +92,8 @@ enum Cmd {
 }
 
 pub type Connect = Box<dyn Fn() -> zbus::Result<Connection> + Send>;
+/// Gets the app id the portal will hear.
+pub type Prepare = Box<dyn FnOnce(&str) + Send>;
 
 pub struct PortalHotkeys {
     cmds: Sender<Cmd>,
@@ -106,7 +111,7 @@ pub fn portal_possible() -> bool {
 
 impl PortalHotkeys {
     /// connect opens the bus; prepare runs on the thread before registering (it makes sure the menu entry is there).
-    pub fn new(app_id: &str, signals: Signals, connect: Connect, prepare: Option<Box<dyn FnOnce() + Send>>) -> PortalHotkeys {
+    pub fn new(app_id: &str, signals: Signals, connect: Connect, prepare: Option<Prepare>) -> PortalHotkeys {
         let (tx, rx) = channel();
         let shared = Arc::new(Shared {
             inner: Mutex::new(Inner { state: State::Starting, why: String::new(), statuses: HashMap::new(), version: 0, session: None, pressed: Default::default() }),
@@ -228,7 +233,7 @@ struct Worker {
     app_id: String,
     shared: Arc<Shared>,
     connect: Connect,
-    prepare: Option<Box<dyn FnOnce() + Send>>,
+    prepare: Option<Prepare>,
     cmds: Receiver<Cmd>,
     /// Lets the portal's own signals ask for a Rebind.
     retry: Sender<Cmd>,
@@ -257,9 +262,6 @@ impl Worker {
                 Ok(_) => {}
             }
         };
-        if let Some(prepare) = self.prepare.take() {
-            prepare();
-        }
         let conn = match (self.connect)() {
             Ok(conn) => conn,
             Err(e) => {
@@ -268,6 +270,12 @@ impl Worker {
                 return;
             }
         };
+        if self.needs_a_dot(&conn) {
+            self.app_id.insert_str(0, DOTTED);
+        }
+        if let Some(prepare) = self.prepare.take() {
+            prepare(&self.app_id);
+        }
         if let Err(Stopped) = self.serve(&conn, first) {
             log::debug!("Global shortcuts portal stopped");
         }
@@ -277,6 +285,13 @@ impl Worker {
     fn call(&self, conn: &Connection, dest: &str, path: &str, iface: &str, method: &str, body: &(impl serde::Serialize + zbus::zvariant::DynamicType))
         -> zbus::Result<zbus::Message> {
         conn.call_method(Some(dest), path, Some(iface), method, body)
+    }
+
+    /// GNOME 48 to 50 throw away shortcuts of an app id without a dot and never ask. Newer ones keep the plain id, which is what people confirmed there.
+    fn needs_a_dot(&self, conn: &Connection) -> bool {
+        let version = self.call(conn, GNOME_SHELL, "/org/gnome/Shell", "org.freedesktop.DBus.Properties", "Get", &(GNOME_SHELL, "ShellVersion"))
+            .and_then(|reply| reply.body().deserialize::<OwnedValue>()).ok().and_then(|v| text(&v));
+        version.and_then(|v| v.split('.').next()?.parse::<u32>().ok()).is_some_and(|major| major < 51)
     }
 
     /// First of all, or the portal can't tell which app's shortcuts these are.
@@ -485,8 +500,8 @@ impl Worker {
         if code == SUPERSEDED {
             return Ok(());
         }
-        let bound: HashMap<String, HashMap<String, OwnedValue>> =
-            if code == 0 { results.get("shortcuts").map(|v| shortcut_list(v)).unwrap_or_default().into_iter().collect() } else { HashMap::new() };
+        // GNOME 48 answers with a failure even when it bound them, so what counts is the shortcuts in the answer: none when the person said no
+        let bound: HashMap<String, HashMap<String, OwnedValue>> = results.get("shortcuts").map(|v| shortcut_list(v)).unwrap_or_default().into_iter().collect();
         {
             let mut i = self.shared.inner.lock().unwrap();
             i.statuses = hotkeys.iter().map(|hk| (hk.id.clone(), status_of(bound.get(&hk.id)))).collect();
@@ -620,6 +635,8 @@ mod tests {
         /// BindShortcuts is answered with a request that never gets its Response: the desktop's dialog nobody has answered.
         hold: bool,
         version: Option<u32>,
+        /// GNOME Shell's version, on a bus that has one.
+        gnome: Option<String>,
         triggers: HashMap<String, String>,
     }
 
@@ -693,6 +710,9 @@ mod tests {
             let _ = conn.emit_signal(None::<BusName>, handle, REQUEST, "Response", &(code, results));
         };
         let mut st = state.lock().unwrap();
+        if path == "/org/gnome/Shell" {
+            return reply(conn, msg, &Value::from(st.gnome.clone().unwrap()));
+        }
         st.calls.push((member.clone(), String::new()));
         let body = msg.body();
         match member.as_str() {
@@ -724,6 +744,7 @@ mod tests {
                                                                     p.get("preferred_trigger").and_then(|v| text(v)).unwrap_or_default()));
                 st.calls.last_mut().unwrap().1 = first.unwrap_or_default();
                 let (accept, hold) = (st.accept, st.hold);
+                let bound_code = if st.gnome.as_ref().is_some_and(|v| v.starts_with("48")) { 2 } else { 0 };
                 let bound: Vec<(String, HashMap<&str, Value>)> = shortcuts.iter().map(|(id, p)| {
                     let preferred = p.get("preferred_trigger").and_then(|v| text(v)).unwrap_or_default();
                     let trigger = st.triggers.get(id).cloned().unwrap_or(preferred);
@@ -735,7 +756,7 @@ mod tests {
                     return;
                 }
                 if accept {
-                    respond(&handle, 0, HashMap::from([("shortcuts", Value::from(bound))]));
+                    respond(&handle, bound_code, HashMap::from([("shortcuts", Value::from(bound))]));
                 } else {
                     respond(&handle, 1, HashMap::new());
                 }
@@ -758,7 +779,7 @@ mod tests {
     struct Setup {
         portal: FakePortal,
         backend: PortalHotkeys,
-        prepared: Arc<Mutex<bool>>,
+        prepared: Arc<Mutex<Option<String>>>,
         posted: Arc<Mutex<Vec<(String, Json)>>>,
         _bus: Bus,
     }
@@ -770,12 +791,12 @@ mod tests {
         };
         let portal = FakePortal::start(&bus, version, accept, plasma, triggers);
         let posted = Arc::new(Mutex::new(Vec::new()));
-        let prepared = Arc::new(Mutex::new(false));
+        let prepared = Arc::new(Mutex::new(None));
         let p = prepared.clone();
         let address = bus.1.clone();
         let connect: Connect = Box::new(move || zbus::blocking::connection::Builder::address(address.as_str())?.build());
         let backend = PortalHotkeys::new("telescope", Signals(Arc::new(Collect(posted.clone()))), connect,
-                                         Some(Box::new(move || *p.lock().unwrap() = true)));
+                                         Some(Box::new(move |id| *p.lock().unwrap() = Some(id.into()))));
         Some(Setup { portal, backend, prepared, posted, _bus: bus })
     }
 
@@ -794,10 +815,10 @@ mod tests {
     #[test]
     fn binds_and_relays_presses() {
         let Some(mut s) = setup(Some(2), true, true, &[("b2", "Meta+T")]) else { return };
-        assert!(!*s.prepared.lock().unwrap(), "nothing happens before there's something to bind");
+        assert!(s.prepared.lock().unwrap().is_none(), "nothing happens before there's something to bind");
         s.backend.apply(&[hk("b1", "Ctrl+Alt+M", "Mute: switch on or off"), hk("b2", "Ctrl+T", "Torch")]);
         assert!(wait_for(|| working(&s.backend, "b1")));
-        assert!(*s.prepared.lock().unwrap());
+        assert_eq!(s.prepared.lock().unwrap().as_deref(), Some("telescope"));
         assert_eq!(s.portal.calls()[..4], ["Register", "Get", "CreateSession", "BindShortcuts"]);
         let calls = s.portal.state.lock().unwrap().calls.clone();
         assert_eq!(calls[0].1, "telescope", "first of all, as the portal requires");
@@ -833,6 +854,20 @@ mod tests {
     }
 
     #[test]
+    fn gnome_up_to_50_gets_an_app_id_with_a_dot_and_its_answer_counts_even_as_a_failure() {
+        for (gnome, id) in [("48.7", "io.github.LunarKittyy.telescope"), ("50.1", "io.github.LunarKittyy.telescope"), ("51.0", "telescope")] {
+            let Some(mut s) = setup(Some(1), true, false, &[]) else { return };
+            s.portal.state.lock().unwrap().gnome = Some(gnome.into());
+            s.portal.conn.request_name(GNOME_SHELL).unwrap();
+            s.backend.apply(&[hk("b1", "Ctrl+M", "Mute")]);
+            assert!(wait_for(|| working(&s.backend, "b1")));
+            assert_eq!(s.portal.state.lock().unwrap().calls[0], ("Register".into(), id.into()), "GNOME {gnome}");
+            assert_eq!(s.prepared.lock().unwrap().as_deref(), Some(id), "the menu entry the portal looks for");
+            s.backend.stop();
+        }
+    }
+
+    #[test]
     fn has_plasma_forget_shortcuts_no_session_binds_any_more() {
         let Some(mut s) = setup(Some(2), true, true, &[]) else { return };
         s.backend.apply(&[hk("b1", "Ctrl+M", "Mute"), hk("b2", "Ctrl+T", "Torch")]);
@@ -856,7 +891,7 @@ mod tests {
         let Some(mut s) = setup(Some(2), true, true, &[]) else { return };
         s.backend.apply(&[]);
         assert!(wait_for(|| cleaned(&s.portal)));
-        assert!(!*s.prepared.lock().unwrap());
+        assert!(s.prepared.lock().unwrap().is_none());
         assert!(!s.portal.calls().iter().any(|c| c == "Register" || c == "CreateSession"));
         s.backend.stop();
     }

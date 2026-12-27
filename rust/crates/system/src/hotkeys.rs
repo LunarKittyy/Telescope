@@ -84,9 +84,8 @@ pub trait HotkeyBackend: Send {
 pub fn create_backend(app_id: &str, signals: Signals) -> Option<Box<dyn HotkeyBackend>> {
     #[cfg(target_os = "linux")]
     if crate::hotkeys_portal::portal_possible() {
-        let id = app_id.to_string();
-        let prepare = Box::new(move || {
-            crate::autostart::ensure_portal_entry(&id, &crate::autostart::launch_command(&crate::app_dir(), false), None);
+        let prepare = Box::new(|id: &str| {
+            crate::autostart::ensure_portal_entry(id, &crate::autostart::launch_command(&crate::app_dir(), false), None);
         });
         let connect = Box::new(zbus::blocking::Connection::session);
         return Some(Box::new(crate::hotkeys_portal::PortalHotkeys::new(app_id, signals, connect, Some(prepare))));
