@@ -164,11 +164,11 @@ class MainActivity : LookActivity() {
             val svc = service
             // Any live session, not just a settled stream: a lens or size change in flight is still bound to the old address
             if (svc != null && svc.state.holdsSession) {
-                val cameraOff = svc.cameraOff
+                val opening = svc.reopening
                 val owner = svc.owner
                 svc.stopStreaming()
                 unbind(); service = null
-                starting = restartStream(cameraOff, owner)
+                starting = restartStream(opening, owner)
                 updateStatusText()
             }
         }
@@ -790,9 +790,10 @@ class MainActivity : LookActivity() {
         return state != StreamState.Idle && state != StreamState.Streaming && state != StreamState.Failed
     }
 
-    // Reopens the stream after Local only changes, with what the computer last picked and whether the camera was off.
-    private fun restartStream(cameraOff: Boolean, owner: String?): Boolean {
-        if (StreamLauncher.start(this, StreamPrefs.lastSelection(this), cameraOff = cameraOff, owner = owner)
+    // Reopens the stream after Local only changes, with what the computer last picked and as it ran.
+    private fun restartStream(opening: StreamOpening, owner: String?): Boolean {
+        if (StreamLauncher.start(this, StreamPrefs.lastSelection(this), fps = opening.fps, cameraOff = opening.cameraOff, owner = owner,
+                codec = opening.codec, overdrive = opening.overdrive)
             !is StreamLauncher.Result.Started) return false
         rebindToService()
         return true
