@@ -437,7 +437,7 @@ fn a_phone_gone_a_while_gets_the_wait_screen_then_a_banner_until_it_is_back() {
     assert!(r.banner("stopped:pixel").is_none());
     r.skip(200);
     let banner = r.banner("stopped:pixel").expect("a banner");
-    assert_eq!((banner["title"].as_str(), banner["text"].as_str()), ("Can't reach Pixel", "Open Telescope on it."));
+    assert_eq!((banner["title"].as_str(), banner["text"].as_str()), ("Can't reach Pixel", "Check that it's on the same network as this computer, with Telescope open."));
     assert!(r.source("pixel").recovering(), "still looking for it");
     probe_again(&r);
 

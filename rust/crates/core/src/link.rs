@@ -540,12 +540,15 @@ pub struct Resolution {
     /// UNREACHABLE and this computer has no network address at all, so the phone isn't necessarily the problem.
     #[serde(default)]
     pub no_network: bool,
+    /// UNREACHABLE although the phone is on the network: it turned the connection down, so the app isn't running. Not every system says so in time.
+    #[serde(default)]
+    pub app_closed: bool,
 }
 
 impl Resolution {
     pub fn new(status: PhoneStatus) -> Resolution {
         Resolution { status, route: None, usb_note: None, streaming: false, busy: false, streaming_for: String::new(),
-                     phone_version: String::new(), presence: false, before_tls: false, other_app: false, other_telescope: false, no_network: false }
+                     phone_version: String::new(), presence: false, before_tls: false, other_app: false, other_telescope: false, no_network: false, app_closed: false }
     }
 }
 
