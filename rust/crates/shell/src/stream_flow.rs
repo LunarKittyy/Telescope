@@ -1264,9 +1264,17 @@ impl StreamFlow {
             self.forget_queued(host, id);
         }
         let leaves = |s: &SourceRef| gone.iter().any(|id| id == s.id_str());
+        // A start needs others that stream: when all of them stop, the last one gives its place to the first one that starts
+        let all_leave = !self.sessions.is_starting() && self.sessions.streams.iter().all(leaves);
+        let last = self.sessions.streams.last().filter(|_| all_leave).cloned();
+        let heir = last.and_then(|last| {
+            let grid = self.grid.borrow();
+            start.iter().filter(|id| grid.holds(id) && !leaves(&host.source_by_id(Some(id))) && host.source_there(id)).find_map(|id| Some((last.clone(), id.clone(), grid.output_of(id)?)))
+        });
+        let makes_way = |s: &SourceRef| heir.as_ref().is_some_and(|(last, ..)| Rc::ptr_eq(last, s));
         let places: Vec<(SourceRef, Option<u32>)> = {
             let grid = self.grid.borrow();
-            self.sessions.streams.iter().map(|s| {
+            self.sessions.streams.iter().filter(|s| !makes_way(s)).map(|s| {
                 let place = if leaves(s) || grid.only_in_picture(s.id_str()) { None } else { Some(grid.output_of(s.id_str()).unwrap_or_else(|| s.slot())) };
                 (s.clone(), place)
             }).collect()
@@ -1313,6 +1321,9 @@ impl StreamFlow {
         for source in places.into_iter().map(|(s, _)| s).filter(leaves) {
             self.stop_reason = "nothing using the camera any more";
             self.stop(host, true, Some(source), false);
+        }
+        if let Some((last, id, slot)) = &heir {
+            self.replace(host, last, id, *slot);
         }
         self.after_stop(host);
         self.past_the_setup(host);
