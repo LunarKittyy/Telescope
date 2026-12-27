@@ -176,7 +176,6 @@
     <string name="lens_front">Fram</string>
     <string name="lens_external">Extern</string>
     <string name="lens_focal">~%1$d mm</string>
-    <string name="lens_auto">[auto]</string>
     <string name="preview_camera_permission">Kamerabehörighet krävs.</string>
     <string name="preview_stream_starting">Strömmen startar. Försök igen om ett ögonblick.</string>
     <string name="preview_session_failed">Förhandsvisningen kunde inte starta. Prova ett annat objektiv.</string>

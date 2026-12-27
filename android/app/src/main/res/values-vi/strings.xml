@@ -174,7 +174,6 @@
     <string name="lens_front">Trước</string>
     <string name="lens_external">Bên ngoài</string>
     <string name="lens_focal">~%1$dmm</string>
-    <string name="lens_auto">[tự động]</string>
     <string name="preview_camera_permission">Cần có quyền truy cập camera.</string>
     <string name="preview_stream_starting">Luồng phát đang bắt đầu. Hãy thử lại trong giây lát.</string>
     <string name="preview_session_failed">Không thể bắt đầu xem trước. Hãy thử ống kính khác.</string>

@@ -180,7 +180,6 @@
     <string name="lens_front">Фронтальная</string>
     <string name="lens_external">Внешняя</string>
     <string name="lens_focal">~%1$d мм</string>
-    <string name="lens_auto">[авто]</string>
     <string name="preview_camera_permission">Требуется разрешение на доступ к камере.</string>
     <string name="preview_stream_starting">Трансляция запускается. Попробуй снова через пару секунд.</string>
     <string name="preview_session_failed">Не удалось запустить предпросмотр. Попробуй другой объектив.</string>

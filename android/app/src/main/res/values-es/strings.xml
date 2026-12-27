@@ -176,7 +176,6 @@
     <string name="lens_front">Frontal</string>
     <string name="lens_external">Externa</string>
     <string name="lens_focal">~%1$dmm</string>
-    <string name="lens_auto">[auto]</string>
     <string name="preview_camera_permission">Se requiere permiso de cámara.</string>
     <string name="preview_stream_starting">La transmisión se está iniciando. Intenta de nuevo en un momento.</string>
     <string name="preview_session_failed">No se pudo iniciar la vista previa. Prueba con otro lente.</string>

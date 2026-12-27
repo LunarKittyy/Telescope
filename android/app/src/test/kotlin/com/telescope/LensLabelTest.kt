@@ -14,9 +14,10 @@ class LensLabelTest {
 
     @Test
     fun `the label on the phone comes from its strings`() {
-        assertEquals("Back ~24mm OIS [auto]", LensLabel.local(EnglishStrings, "back", 24, true, "auto"))
+        assertEquals("Back ~24mm OIS Auto", LensLabel.local(EnglishStrings, "back", 24, true, "auto"))
         assertEquals("Front ~25mm", LensLabel.local(EnglishStrings, "front", 25, false, ""))
         assertEquals("Back ~13mm", LensLabel.local(EnglishStrings, "back", 13, false, "physical"))
+        assertEquals("~24mm" to "Back · OIS · Auto", LensLabel.tile(EnglishStrings, "back", 24, true, "auto"))
     }
 
     @Test
