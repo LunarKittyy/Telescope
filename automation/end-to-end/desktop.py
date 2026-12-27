@@ -30,12 +30,24 @@ class Desktop:
         self.lab.start("desktop", self.program, "--device", self.camera.device, env={**self.env, **self.camera.env})
         wait("The desktop's window", self.window, 60)
 
-    def quit(self) -> None:
-        """Closes the window, as a person does. With no tray in the lab that quits the app."""
+    def quit(self) -> bool:
+        """Closes the window, as a person does. With no tray in the lab that quits the app, after a question while it streams. Gives whether it asked."""
+        asked = False
         if self.alive:
             self.lab.close_windows()
-            wait("The desktop app quitting", lambda: not self.alive, 20)
+            asked = wait("The desktop app quitting or asking about it", lambda: "no" if not self.alive else self._asks_to_quit() and "yes", 20) == "yes"
+            if asked:
+                self.click("Quit")
+                wait("The desktop app quitting after Quit was pressed", lambda: not self.alive, 20)
         self._gone()
+        return asked
+
+    def _asks_to_quit(self) -> bool:
+        try:
+            return "Quit Telescope?" in self.texts()
+        except Exception:
+            # The app ended while its window was being read
+            return False
 
     def _gone(self) -> None:
         self.lab.stop("desktop")
