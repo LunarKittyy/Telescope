@@ -1072,10 +1072,13 @@ mod tests {
             lend(config);
             Ok(())
         });
+        let answered = asked();
+        // Given back here: a Mac's card can't be let go of any more while the thread ends
+        i_slint_core::graphics::wgpu_30::telescope_set_card(None);
         if opened.is_err() || software {
             return eprintln!("no graphics card; skipped");
         }
-        assert!(asked());
+        assert!(answered);
     }
 
     #[test]
