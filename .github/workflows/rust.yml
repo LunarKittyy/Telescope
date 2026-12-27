@@ -79,7 +79,7 @@ jobs:
       matrix:
         include:
           - part: 1
-            programs: &units --lib --bins --test connection_ui --test cutout_cost --test i18n --test microphone_ui --test motion_parity --test network_streams --test parity --test pipeline_cost --test terminate --test view_parity --test window_card
+            programs: &units --lib --bins --test card_opened_meanwhile --test connection_ui --test cutout_cost --test i18n --test microphone_ui --test motion_parity --test network_streams --test parity --test pipeline_cost --test terminate --test view_parity --test window_card
           - part: 2
             programs: --test all
             slice: --partition hash:1/2

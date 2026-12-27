@@ -52,6 +52,7 @@ are kept when a hidden window lets go of its elements. Drop it with the interpre
 Ninth addition, in graphics/wgpu_30.rs (search for "Telescope patch"): telescope_set_card. A window that asks for an automatic graphics card gets the one the app has open. The app
 can then close its card while no window is shown, which it couldn't when Slint held one from the start (crates/shell/src/asleep.rs). The renderer is handed an empty instance in place of
 the card's: it keeps it while the window is hidden, only to show it to rendering notifiers, and with the real one every graphics driver would stay loaded.
+any_wgpu30_adapters_with_gpu asks that card too. It ran for every window that opened, and made an instance and listed every card in the computer each time (15 ms).
 ImageInner::telescope_is_on_card in graphics/image.rs belongs to it: the hidden window lets go of the pictures that are on the card.
 
 Tenth addition, in graphics/wgpu_30.rs and api.rs (search for "Telescope patch"): telescope_around_setup. What it is given runs a window's setup on the graphics card, the first one and

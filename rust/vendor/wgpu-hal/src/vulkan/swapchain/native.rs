@@ -186,7 +186,9 @@ impl Surface for NativeSurface {
         provided_old_swapchain: Option<Box<dyn Swapchain>>,
     ) -> Result<Box<dyn Swapchain>, crate::SurfaceError> {
         profiling::scope!("Device::create_swapchain");
+        let looking = crate::vulkan::LOADER_LISTS.read();
         let functor = khr::swapchain::Device::new(&self.instance.raw, &device.shared.raw);
+        drop(looking);
 
         let old_swapchain = provided_old_swapchain
             .as_ref()
@@ -235,6 +237,7 @@ impl Surface for NativeSurface {
 
         let result = {
             profiling::scope!("vkCreateSwapchainKHR");
+            let _looking = crate::vulkan::LOADER_LISTS.read();
             unsafe { functor.create_swapchain(&info, None) }
         };
 

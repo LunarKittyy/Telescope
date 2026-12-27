@@ -137,7 +137,11 @@ impl super::Instance {
             unsafe { stat.assume_init() }
         };
 
-        let raw_devices = match unsafe { self.shared.raw.enumerate_physical_devices() } {
+        // Telescope patch: the loader lets go of drivers without a card here
+        let alone = super::LOADER_LISTS.write();
+        let listed = unsafe { self.shared.raw.enumerate_physical_devices() };
+        drop(alone);
+        let raw_devices = match listed {
             Ok(devices) => devices,
             Err(err) => {
                 log::error!("enumerate_adapters: {err}");

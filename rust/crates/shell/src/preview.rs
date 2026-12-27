@@ -1056,6 +1056,31 @@ mod tests {
         });
     }
 
+    /// Slint asks this for every window that opens, and used to look for every card in the computer again.
+    #[test]
+    fn a_new_window_asks_the_card_that_is_open() {
+        use i_slint_core::graphics::{wgpu_30::any_wgpu30_adapters_with_gpu, RequestedGraphicsAPI};
+        let mut nowhere = slint::wgpu_30::WGPUSettings::default();
+        nowhere.backends = wgpu::Backends::empty();
+        let asked = || any_wgpu30_adapters_with_gpu(Some(RequestedGraphicsAPI::WGPU30(slint::wgpu_30::WGPUConfiguration::Automatic(nowhere.clone()))), wgpu::Backends::empty());
+        assert!(!asked());
+        let mut software = false;
+        let opened = open_wgpu(&mut |config| {
+            if let slint::wgpu_30::WGPUConfiguration::Manual { adapter, .. } = &config {
+                software = adapter.get_info().device_type == wgpu::DeviceType::Cpu;
+            }
+            lend(config);
+            Ok(())
+        });
+        let answered = asked();
+        // Given back here: a Mac's card can't be let go of any more while the thread ends
+        i_slint_core::graphics::wgpu_30::telescope_set_card(None);
+        if opened.is_err() || software {
+            return eprintln!("no graphics card; skipped");
+        }
+        assert!(answered);
+    }
+
     #[test]
     fn frames_shrink_to_the_stage_but_never_grow() {
         assert_eq!(fit_within((1920, 1080), (640, 640)), (640, 360));

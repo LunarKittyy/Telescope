@@ -195,6 +195,15 @@ pub fn any_wgpu30_adapters_with_gpu(
     if allow_cpu {
         return true;
     }
+    // Telescope patch: the card the app has open answers it, without a new instance that looks for every card
+    #[cfg(feature = "unstable-wgpu-30")]
+    if let (Some(RequestedGraphicsAPI::WGPU30(api::WGPUConfiguration::Automatic(_))), Some(api::WGPUConfiguration::Manual { adapter, .. })) =
+        (&requested_graphics_api, TELESCOPE_CARD.with(|c| c.borrow().clone()))
+    {
+        if adapter.get_info().device_type != wgpu::DeviceType::Cpu {
+            return true;
+        }
+    }
     let (instance, backends) = match requested_graphics_api {
         #[cfg(feature = "unstable-wgpu-30")]
         Some(RequestedGraphicsAPI::WGPU30(api::WGPUConfiguration::Manual { instance, .. })) => {

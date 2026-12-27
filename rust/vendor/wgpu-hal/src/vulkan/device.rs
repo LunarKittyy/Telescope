@@ -64,6 +64,11 @@ impl super::DeviceShared {
 
         let name = CStr::from_bytes_until_nul(name_bytes).expect("We have added a null byte");
 
+        // Telescope patch: a name is only for debugging, so it's left out rather than waited for
+        let Some(_looking) = super::LOADER_LISTS.try_read() else {
+            return;
+        };
+
         let _result = unsafe {
             extension.set_debug_utils_object_name(
                 &vk::DebugUtilsObjectNameInfoEXT::default()
