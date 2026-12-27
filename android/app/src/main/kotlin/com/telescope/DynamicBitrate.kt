@@ -44,6 +44,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         const val RETURN_STEP_MS = 1_000L  // far under the wall, or after a stall, steps back up go every second
         const val QUICK_BACK_MS = 15_000L  // back to the rate before a stall, for this long
         const val WINDOW_MS = 1_000L     // rates are measured over this long
+        const val OUTPUT_MS = 4_000.0    // what the encoder makes is evened out over about this long
         const val GAP_MS = 2_000L        // samples further apart than this (no viewer meanwhile) start over
         const val RECENT_MS = 500L       // the link's speed right now is measured over this long
         const val STALL_MS = 1_500L      // a stall this long counts as the worst link there is
@@ -86,6 +87,10 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
 
     /** The bitrate the encoder should run at. */
     @Volatile var bitrate: Int = startBps.coerceIn(floor, ceiling)
+        private set
+
+    /** What the encoder made of it over the last few seconds, for [DynamicFrameRate]: a still scene needs less than its budget. */
+    @Volatile var output: Int = bitrate
         private set
 
     private var target = bitrate.toDouble()
@@ -185,6 +190,7 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
         // Reports can be late, so the last two samples stay even when they're further apart than that
         while (window.size > 2 && s.nowMs - window.first().nowMs > WINDOW_MS) { window.removeFirst(); stalled.removeFirst() }
         if (prev == null) return null
+        output += ((s.encodedBytes * 8_000.0 / (s.nowMs - prev.nowMs) - output) * minOf(1.0, (s.nowMs - prev.nowMs) / OUTPUT_MS)).toInt()
         if (useless) return set(maxOf(beforeLoss, target), force = true)
         // What the encoder actually spends of its budget (a VBR encoder rarely spends all of it).
         val usage = (rate { it.encodedBytes } / target).coerceIn(0.3, 1.2)

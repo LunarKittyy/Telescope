@@ -11,6 +11,10 @@ package com.telescope
  * restarts the camera's session (the rate is part of its setup), so it waits between steps and never goes under
  * [MIN_FPS].
  *
+ * Auto's bitrate is for a busy picture. A still one can need far less, and then neither rule fits: it's sharp at a bitrate that
+ * looks too thin, and as [DynamicBitrate] doesn't climb on a still scene, it would never get its frames back. So it only steps
+ * down while the encoder uses up its bitrate, and also steps up once the frames of a faster rate fit into it.
+ *
  * Only rates the camera can be held to are rungs ([canCapAt]): one whose ranges all go past a rate would keep
  * running faster than it, so stepping there would rebuild the session for nothing. A stall isn't a slower link
  * ([DynamicBitrate] drops to its floor for one and climbs back after), so the time after one doesn't count.
@@ -25,8 +29,11 @@ class DynamicFrameRate(val askedFps: Int, val lens: Any? = null, canCapAt: (Int)
         private val RUNGS = listOf(60, 30, 24, 20, MIN_FPS)
         const val LOW = 0.35       // under this share of Auto's bitrate at the current rate: too thin
         const val HIGH = 0.6       // at least this share of Auto's at the next rate up: room to go back
+        const val ALL_USED = 0.9   // the encoder makes this share of its bitrate: the picture could do with more
+        const val FITS = 0.8       // a faster rate's frames may fill this share of the bitrate
         const val DOWN_MS = 4_000L   // too thin for this long steps down
         const val UP_MS = 15_000L    // room for this long steps up
+        const val FIT_MS = 5_000L    // and sooner when what the encoder makes shows that the frames fit
         const val SETTLE_MS = 10_000L  // after a step, the link gets this long before the next one
         const val AFTER_STALL_MS = 15_000L  // a stall's cut and the climb back aren't the link being slow
     }
@@ -37,6 +44,7 @@ class DynamicFrameRate(val askedFps: Int, val lens: Any? = null, canCapAt: (Int)
     @Volatile private var rung = 0  // read from the camera thread too
     private var lowSinceMs = -1L
     private var roomSinceMs = -1L
+    private var fitsSinceMs = -1L
     private var lastStepMs = Long.MIN_VALUE / 2
 
     /** The rate to run at; the one asked for until the link says otherwise. */
@@ -45,21 +53,29 @@ class DynamicFrameRate(val askedFps: Int, val lens: Any? = null, canCapAt: (Int)
     /** The cap in force, or null at the rate asked for. */
     val cap: Int? get() = if (rung == 0) null else fps
 
-    /** Feed what Dynamic's bitrate is now and when a stall last cut it; returns the new rate when it should
-     *  change, else null. */
+    // The fastest rate whose frames fit into the bitrate. Frames closer together are smaller: twice as many take about half as much
+    // again (0.62 Mbps at 30 fps and 0.42 at 15). [DynamicBitrate] climbs until half of it is used, which is always enough for that
+    private fun fitting(bitrate: Int, output: Int): Int? =
+        (0 until rung).firstOrNull { output * (1 + rungs[it].toDouble() / fps) / 2 <= bitrate * FITS }
+
+    /** Feed what Dynamic's bitrate is now, what the encoder makes of it and when a stall last cut it; returns the new rate
+     *  when it should change, else null. */
     @Synchronized
-    fun update(nowMs: Long, bitrate: Int, width: Int, height: Int, lastStallCutMs: Long = Long.MIN_VALUE / 2): Int? {
+    fun update(nowMs: Long, bitrate: Int, width: Int, height: Int, lastStallCutMs: Long = Long.MIN_VALUE / 2, output: Int = bitrate): Int? {
         val tooThin = rung < rungs.size - 1 && nowMs - lastStallCutMs >= AFTER_STALL_MS &&
-            bitrate < H264Stream.defaultBitrate(width, height, fps) * LOW
+            bitrate < H264Stream.defaultBitrate(width, height, fps) * LOW && output >= bitrate * ALL_USED
+        val fitting = fitting(bitrate, output)
         val room = rung > 0 && bitrate >= H264Stream.defaultBitrate(width, height, rungs[rung - 1]) * HIGH
         lowSinceMs = if (tooThin) (if (lowSinceMs < 0) nowMs else lowSinceMs) else -1
         roomSinceMs = if (room) (if (roomSinceMs < 0) nowMs else roomSinceMs) else -1
+        fitsSinceMs = if (fitting != null) (if (fitsSinceMs < 0) nowMs else fitsSinceMs) else -1
         if (nowMs - lastStepMs < SETTLE_MS) return null
         val next = when {
             // Far too thin goes straight to the rung it fits, rather than one every SETTLE_MS
             lowSinceMs >= 0 && nowMs - lowSinceMs >= DOWN_MS ->
                 (rung + 1 until rungs.size).firstOrNull { bitrate >= H264Stream.defaultBitrate(width, height, rungs[it]) * LOW }
                     ?: (rungs.size - 1)
+            fitting != null && nowMs - fitsSinceMs >= FIT_MS -> fitting
             roomSinceMs >= 0 && nowMs - roomSinceMs >= UP_MS -> rung - 1
             else -> return null
         }
@@ -67,6 +83,7 @@ class DynamicFrameRate(val askedFps: Int, val lens: Any? = null, canCapAt: (Int)
         lastStepMs = nowMs
         lowSinceMs = -1
         roomSinceMs = -1
+        fitsSinceMs = -1
         return fps
     }
 }
