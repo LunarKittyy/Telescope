@@ -1506,8 +1506,7 @@ mod tests {
 
     #[test]
     fn a_step_that_fails_doesnt_stop_the_other_and_the_script_says_which() {
-        let dir = std::env::temp_dir().join(format!("telescope-groups-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
+        let dir = telescope_core::testing::scratch_dir("groups");
         let touch = |name: &str| Step::Run(format!("touch {}", quote(&dir.join(name).to_string_lossy())));
         let fails = Step::Run("false".into());
         for (groups, code, made) in [
@@ -1521,15 +1520,13 @@ mod tests {
             assert!(made.is_empty() || dir.join(made).exists(), "{made} of {groups:?}");
         }
         assert!(!dir.join("skipped").exists(), "a group still stops at its own failure");
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     // Runs the script for real, with its paths put where the test can write
     #[cfg(target_os = "linux")]
     #[test]
     fn a_rule_udev_didnt_take_up_is_removed_so_it_can_be_set_up_again() {
-        let dir = std::env::temp_dir().join(format!("telescope-rule-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = telescope_core::testing::scratch_dir("rule");
         let rule = dir.join("70-telescope-aoa.rules");
         let steps = setup(&state(true, false)).usb_rule_install_steps();
         let script = script(&steps).replace(USB_RULE_PATH, &rule.to_string_lossy());
@@ -1539,15 +1536,13 @@ mod tests {
             let worked = std::process::Command::new("sh").args(["-c", &fake]).status().unwrap().success();
             assert_eq!((worked, rule.exists()), (failing == "nothing", failing == "nothing"), "{failing}: {fake}");
         }
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     // Runs the script for real, with its paths put where the test can write
     #[cfg(target_os = "linux")]
     #[test]
     fn the_pasted_command_takes_the_rule_away_when_udev_didnt_take_it_up() {
-        let dir = std::env::temp_dir().join(format!("telescope-paste-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = telescope_core::testing::scratch_dir("paste");
         let rule = dir.join("70-telescope-aoa.rules");
         let steps = setup(&state(true, false)).usb_rule_install_steps();
         let command = manual_command(&steps).replace(USB_RULE_PATH, &rule.to_string_lossy());
@@ -1556,7 +1551,6 @@ mod tests {
             let worked = std::process::Command::new("sh").args(["-c", &fake]).status().unwrap().success();
             assert_eq!((worked, rule.exists()), (stays, stays), "{failing}: {fake}");
         }
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

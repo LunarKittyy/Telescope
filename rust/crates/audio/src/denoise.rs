@@ -333,19 +333,17 @@ mod tests {
 
     #[test]
     fn a_missing_library_says_the_package_isnt_installed() {
-        let dir = std::env::temp_dir().join(format!("telescope-rnnoise-missing-{}", std::process::id()));
+        let dir = telescope_core::testing::scratch_dir("rnnoise-missing").join("new");
         assert_eq!(open_library(&[dir.join(LIBRARY)]).err(), Some(("missing", String::new())));
     }
 
     #[test]
     fn a_library_that_wont_load_says_why() {
-        let dir = std::env::temp_dir().join(format!("telescope-rnnoise-broken-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = telescope_core::testing::scratch_dir("rnnoise-broken");
         let broken = dir.join(LIBRARY);
         std::fs::write(&broken, b"not a library").unwrap();
         let (kind, error) = open_library(&[broken]).err().unwrap();
         assert!(kind == "failed" && !error.is_empty());
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

@@ -40,7 +40,7 @@ fn start() -> FakePhone {
     let mut child = Command::new("python3")
         .arg("-I").arg(tools.join("fake_phone.py")).arg(&clip)
         .args(["--host", "127.0.0.1", "--token", "test-token", "--no-presence", "--session-port", &session.to_string(), "--stream-port", &stream.to_string()])
-        .stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().expect("python3 runs");
+        .env("TMPDIR", scratch_dir("fake-phone")).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().expect("python3 runs");
     let mut first = String::new();
     let mut stdout = BufReader::new(child.stdout.take().unwrap());
     stdout.read_line(&mut first).unwrap();

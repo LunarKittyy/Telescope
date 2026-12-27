@@ -554,7 +554,6 @@ fn a_phone_sharing_its_files_isnt_a_camera() {
     assert!(is_camera("Nikon DSC D5100 (PTP mode)", Some("04b0")));
     // sysfs doesn't know the port
     assert!(is_camera("Nikon DSC D5100", None) && !is_camera("USB PTP Class Camera", None));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -571,8 +570,7 @@ fn a_dslr_is_a_webcam_with_one_mjpeg_mode() {
 
 /// A fake /sys/bus/usb/devices with one folder per port (name, bus, device number, serial).
 fn usb_tree(name: &str, cams: &[(&str, u32, u32, &str)]) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("telescope-sysusb-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = telescope_core::testing::scratch_dir(&format!("sysusb-{name}")).join("new");
     for (folder, bus, dev, serial) in cams {
         let d = root.join(folder);
         std::fs::create_dir_all(&d).unwrap();
@@ -611,7 +609,6 @@ fn a_dslr_keeps_its_key_when_a_second_one_of_its_model_comes_and_goes() {
         d.iter().find(|d| d.location == loc).unwrap().name.clone()
     };
     assert_eq!(name_of(&two, "gphoto2:usb:001,009"), name_of(&flipped, "gphoto2:usb:001,009"));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -641,18 +638,16 @@ fn a_dslr_sysfs_doesnt_know_falls_back_to_its_model() {
     assert_eq!(devices[0].key, "gphoto2-Nikon D5100");
     let twins = seen(&root, &["usb:001,004", "usb:001,009"]);
     assert_ne!(twins[0].key, twins[1].key);
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
 fn a_dslr_is_present_while_its_usb_node_is() {
-    let root = std::env::temp_dir().join(format!("telescope-usb-{}", std::process::id()));
+    let root = telescope_core::testing::scratch_dir("usb").join("new");
     std::fs::create_dir_all(root.join("001")).unwrap();
     std::fs::write(root.join("001/004"), "").unwrap();
     let root_str = root.to_string_lossy().to_string();
     assert!(gphoto_present("gphoto2:usb:001,004", &root_str));
     assert!(!gphoto_present("gphoto2:usb:001,005", &root_str));
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[cfg(target_os = "linux")]
@@ -662,8 +657,7 @@ mod gphoto_scanning {
     use std::time::{Duration, Instant};
 
     fn program(name: &str, script: &str) -> String {
-        let dir = std::env::temp_dir().join(format!("telescope-detect-{name}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = telescope_core::testing::scratch_dir(&format!("detect-{name}"));
         let path = dir.join("gphoto2");
         std::fs::write(&path, format!("#!/bin/bash\n{script}")).unwrap();
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();

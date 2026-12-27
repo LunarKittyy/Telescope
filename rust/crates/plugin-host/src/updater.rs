@@ -250,10 +250,7 @@ mod tests {
     use super::*;
 
     fn base(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("telescope-updater-test-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+        telescope_core::testing::scratch_dir(&format!("updater-test-{name}"))
     }
 
     #[test]
@@ -261,7 +258,6 @@ mod tests {
         let base = base("taken");
         std::fs::create_dir(base.join("telescope-plugin-1")).unwrap();
         assert!(private_dir_in(&base, "telescope-plugin-1").is_err());
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[cfg(unix)]
@@ -271,7 +267,6 @@ mod tests {
         let base = base("mode");
         let dir = private_dir_in(&base, "telescope-plugin-2").unwrap();
         assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
-        let _ = std::fs::remove_dir_all(&base);
     }
 
     struct Offline;
@@ -290,7 +285,6 @@ mod tests {
         let mut u = PluginUpdater::new(root.join("u.json"), Arc::new(Offline));
         u.install(&plugins, "extra", &root.join("none.zip"), "v2");
         assert_eq!(u.cache.auto_installed("extra"), None);
-        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

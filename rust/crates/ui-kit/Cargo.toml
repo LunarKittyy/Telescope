@@ -9,6 +9,9 @@ autotests = false
 
 [dependencies]
 
+[dev-dependencies]
+telescope-core.workspace = true
+
 [[test]]
 name = "all"
 

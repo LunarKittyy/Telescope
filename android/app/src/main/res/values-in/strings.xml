@@ -174,7 +174,6 @@
     <string name="lens_front">Depan</string>
     <string name="lens_external">Eksternal</string>
     <string name="lens_focal">~%1$dmm</string>
-    <string name="lens_auto">[otomatis]</string>
     <string name="preview_camera_permission">Izin kamera diperlukan.</string>
     <string name="preview_stream_starting">Stream sedang dimulai. Coba lagi sebentar.</string>
     <string name="preview_session_failed">Pratinjau tidak dapat dimulai. Coba lensa lain.</string>

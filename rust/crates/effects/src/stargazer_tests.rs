@@ -41,9 +41,7 @@ fn field(sigma: f32) -> Frame {
 }
 
 fn folder(name: &str) -> PathBuf {
-    let folder = std::env::temp_dir().join(format!("stargazer-test-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    folder
+    telescope_core::testing::scratch_dir(&format!("stargazer-test-{name}")).join("new")
 }
 
 struct Rig {
@@ -324,7 +322,6 @@ fn a_picture_is_written_whole_or_not_at_all() {
     std::fs::create_dir_all(taken.join("inside")).unwrap();
     assert!(write_atomic(&taken, b"data").is_err());
     assert!(!dir.join("taken.png.part").exists());
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

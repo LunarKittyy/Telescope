@@ -225,7 +225,7 @@ fn the_script_has_no_syntax_errors() {
 #[test]
 fn the_script_never_shows_a_picture_that_was_decoding_when_black_came() {
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/web/headset.js");
-    let check = std::env::temp_dir().join(format!("telescope-headset-decode-{}.js", std::process::id()));
+    let check = telescope_core::testing::scratch_dir("headset-decode").join("a.js");
     std::fs::write(&check, include_str!("stereo_headset_decode_test.js")).unwrap();
     let ran = Command::new("node").arg(&check).arg(script).output();
     let _ = std::fs::remove_file(&check);
@@ -238,7 +238,7 @@ fn the_script_never_shows_a_picture_that_was_decoding_when_black_came() {
 #[test]
 fn the_script_leaves_vr_on_b_y_or_a_grip_and_not_on_the_trigger() {
     let script = concat!(env!("CARGO_MANIFEST_DIR"), "/web/headset.js");
-    let check = std::env::temp_dir().join(format!("telescope-headset-leave-{}.js", std::process::id()));
+    let check = telescope_core::testing::scratch_dir("headset-leave").join("a.js");
     std::fs::write(&check, include_str!("stereo_headset_leave_test.js")).unwrap();
     let ran = Command::new("node").arg(&check).arg(script).output();
     let _ = std::fs::remove_file(&check);

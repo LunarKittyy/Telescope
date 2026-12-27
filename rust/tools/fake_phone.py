@@ -33,7 +33,6 @@ import ipaddress
 import re
 import os
 import secrets
-import shutil
 import socket
 import ssl
 import struct
@@ -973,21 +972,22 @@ def serve(clip, host="127.0.0.2", fps=30.0, token="", record=None, adb_state=Non
     With adb_state (a file for fake_adb.py) the two ports also listen on 127.0.0.1 for USB forwards. phone_id and name tell
     phones apart (give each its own host too); audio (PCM bytes) adds /v1/audio, jpegs (frames) adds the Heavy /v1/video and
     size is (width, height) of the stream when it isn't 1080p. ports are the session and the stream port."""
-    folder = Path(tempfile.mkdtemp(prefix="fake-phone-"))
-    if clip is None:
-        clip = folder / "clip.h264"
-        make_clip(clip, fps)
-    units = access_units(Path(clip).read_bytes())
+    # Everything in it is read right away, so a phone that's killed leaves nothing either
+    with tempfile.TemporaryDirectory(prefix="fake-phone-") as folder:
+        if clip is None:
+            clip = Path(folder) / "clip.h264"
+            make_clip(clip, fps)
+        units = access_units(Path(clip).read_bytes())
+        cert, key, pin = make_cert(Path(folder))
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.load_cert_chain(cert, key)
     version = (Path(__file__).resolve().parents[2] / "VERSION").read_text().strip()
     phone = Phone(units, fps, token or secrets.token_urlsafe(32), version, record, phone_id, name, audio, jpegs)
     phone.presence_blocked = presence_blocked
     if size:
         phone.state.update({"stream_width": size[0], "stream_height": size[1]})
-    cert, key, pin = make_cert(folder)
     phone.pin = pin
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-    ctx.load_cert_chain(cert, key)
     servers = []
     listens = [(host, port, port, "wifi") for port in ports]
     if adb_state is not None:
@@ -1014,7 +1014,6 @@ def serve(clip, host="127.0.0.2", fps=30.0, token="", record=None, adb_state=Non
         for server in servers:
             server.shutdown()
             server.server_close()
-        shutil.rmtree(folder, ignore_errors=True)
     entry = {"id": phone_id, "name": name, "token": phone.token, "ips": [host], "active_ip": host,
              "cert_sha256": pin}
     return phone, entry, stop

@@ -180,7 +180,6 @@
     <string name="lens_front">Przedni</string>
     <string name="lens_external">Zewnętrzna</string>
     <string name="lens_focal">~%1$d mm</string>
-    <string name="lens_auto">[auto]</string>
     <string name="preview_camera_permission">Wymagane uprawnienie do kamery.</string>
     <string name="preview_stream_starting">Strumień się uruchamia. Spróbuj ponownie za chwilę.</string>
     <string name="preview_session_failed">Podglądu nie udało się uruchomić. Wypróbuj inny obiektyw.</string>

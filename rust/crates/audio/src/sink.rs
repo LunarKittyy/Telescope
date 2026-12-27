@@ -133,10 +133,7 @@ mod fifo {
         }
 
         fn scratch(name: &str) -> std::path::PathBuf {
-            let d = std::env::temp_dir().join(format!("telescope-fifo-{name}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&d);
-            std::fs::create_dir_all(&d).unwrap();
-            d
+            telescope_core::testing::scratch_dir(&format!("fifo-{name}"))
         }
 
         #[test]

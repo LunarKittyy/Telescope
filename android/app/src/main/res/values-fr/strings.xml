@@ -176,7 +176,6 @@
     <string name="lens_front">Avant</string>
     <string name="lens_external">Externe</string>
     <string name="lens_focal">~%1$d mm</string>
-    <string name="lens_auto">[auto]</string>
     <string name="preview_camera_permission">Autorisation d\'accès à la caméra requise.</string>
     <string name="preview_stream_starting">Le flux démarre. Réessayez dans un instant.</string>
     <string name="preview_session_failed">L\'aperçu n\'a pas pu démarrer. Essayez un autre objectif.</string>

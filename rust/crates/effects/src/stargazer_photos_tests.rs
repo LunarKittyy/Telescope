@@ -9,7 +9,7 @@ fn jpeg(w: u32, h: u32, shade: u8) -> Vec<u8> {
 }
 
 fn file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!("stargazer-photos-{name}-{}.jpg", std::process::id()));
+    let path = telescope_core::testing::scratch_dir(&format!("stargazer-photos-{name}")).join("a.jpg");
     std::fs::write(&path, bytes).unwrap();
     path
 }
@@ -43,7 +43,7 @@ fn the_mean_and_brightest_stacks_need_less_than_the_clipped_one() {
 fn a_photo_nothing_can_shrink_enough_is_refused_before_anything_is_allocated() {
     assert_eq!(plan(1_000_000, (20_000, 20_000), 28, 0, 100_000_000), None);
     assert_eq!(plan(0, (0, 100), 28, 0, 1_000_000_000), None);
-    let path = std::env::temp_dir().join(format!("stargazer-photos-missing-{}.jpg", std::process::id()));
+    let path = telescope_core::testing::scratch_dir("stargazer-photos-missing").join("a.jpg");
     assert!(probe(&path).is_err());
 }
 

@@ -842,10 +842,7 @@ mod tests {
     use std::sync::Mutex;
 
     fn tmp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("telescope-updates-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+        telescope_core::testing::scratch_dir(&format!("updates-{name}"))
     }
 
     fn manifest_json(build: i64, channel: &str, assets: Option<Value>) -> Vec<u8> {

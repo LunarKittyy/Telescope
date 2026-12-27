@@ -340,9 +340,7 @@ mod tests {
 
     impl Server {
         fn new(name: &str) -> Arc<Server> {
-            let dir = std::env::temp_dir().join(format!("telescope-backend-{name}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            std::fs::create_dir_all(&dir).unwrap();
+            let dir = telescope_core::testing::scratch_dir(&format!("backend-{name}"));
             Arc::new(Server { loaded: Mutex::default(), next: Mutex::new(40), loads: Mutex::default(), fifo: dir.join("mic.fifo"), reader: Mutex::default(), list_down: Default::default(), name: Mutex::new("pulseaudio") })
         }
 

@@ -180,7 +180,6 @@
     <string name="lens_front">Фронтальна</string>
     <string name="lens_external">Зовнішня</string>
     <string name="lens_focal">~%1$d мм</string>
-    <string name="lens_auto">[авто]</string>
     <string name="preview_camera_permission">Потрібен дозвіл на доступ до камери.</string>
     <string name="preview_stream_starting">Трансляція запускається. Спробуйте знову за мить.</string>
     <string name="preview_session_failed">Не вдалося запустити попередній перегляд. Спробуйте інший об\'єктив.</string>

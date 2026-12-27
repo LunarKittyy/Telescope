@@ -18,16 +18,12 @@ use telescope_shell::shell::{Effect, State};
 static PAIRING: Mutex<()> = Mutex::new(());
 
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("telescope-integration-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    telescope_core::testing::scratch_dir(&format!("integration-{name}"))
 }
 
 /// A dev profile with the test offer file on and no adb, so a phone on this computer's cable stays out of it.
 fn environment() -> PathBuf {
-    let base = std::env::temp_dir().join(format!("telescope-integration-{}", std::process::id()));
-    std::fs::create_dir_all(&base).unwrap();
+    let base = telescope_core::testing::scratch_dir("integration");
     std::env::set_var(telescope_core::config::DEV_PROFILE_ENV, &base);
     std::env::set_var("TELESCOPE_TEST_OFFER", base.join("offer.json"));
     std::env::set_var("TELESCOPE_ADB", base.join("no-adb"));

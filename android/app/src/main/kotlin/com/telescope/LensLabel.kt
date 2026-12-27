@@ -25,7 +25,7 @@ object LensLabel {
         val focal = if (focalMm > 0) strings.get(R.string.lens_focal, focalMm) else "?"
         // The pills leave out the "[phys]" mark: it is only in the diagnostics
         return listOfNotNull(side, focal, if (ois) "OIS" else null,
-            if (kind == AUTO) strings.get(R.string.lens_auto) else null).joinToString(" ")
+            if (kind == AUTO) strings.get(R.string.preview_auto) else null).joinToString(" ")
     }
 
     // The preview's lens tile, split like the desktop's (split_lens_label): the focal length, then the rest under it
@@ -38,6 +38,6 @@ object LensLabel {
         }
         val focal = if (focalMm > 0) strings.get(R.string.lens_focal, focalMm) else "?"
         return focal to listOfNotNull(side, if (ois) "OIS" else null,
-            if (kind == AUTO) strings.get(R.string.lens_auto) else null).joinToString(" · ")
+            if (kind == AUTO) strings.get(R.string.preview_auto) else null).joinToString(" · ")
     }
 }

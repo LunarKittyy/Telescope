@@ -174,7 +174,6 @@
     <string name="lens_front">前面</string>
     <string name="lens_external">外部</string>
     <string name="lens_focal">~%1$dmm</string>
-    <string name="lens_auto">[自動]</string>
     <string name="preview_camera_permission">カメラの権限が必要です。</string>
     <string name="preview_stream_starting">ストリームを開始しています。しばらくしてから再試行してください。</string>
     <string name="preview_session_failed">プレビューを開始できませんでした。別のレンズをお試しください。</string>

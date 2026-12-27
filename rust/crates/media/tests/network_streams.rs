@@ -837,8 +837,7 @@ fn a_sequence_header_sent_again_with_other_parameters_keeps_the_stream_working()
     // with a new sequence header, sent as fast as it goes
     let first = encoded_clip(encoder, "320x240", 6, "flv", &["-profile:v", "baseline"]);
     let second = encoded_clip(encoder, "640x360", 2, "flv", &["-profile:v", "high"]);
-    let dir = std::env::temp_dir().join(format!("telescope-network-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = telescope_core::testing::scratch_dir("network-test");
     let file = dir.join("two.flv");
     std::fs::write(&file, join_flv(&first, &second)).unwrap();
     let port = free_port();

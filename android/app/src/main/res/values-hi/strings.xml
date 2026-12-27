@@ -176,7 +176,6 @@
     <string name="lens_front">फ़्रंट</string>
     <string name="lens_external">एक्सटर्नल</string>
     <string name="lens_focal">~%1$dmm</string>
-    <string name="lens_auto">[ऑटो]</string>
     <string name="preview_camera_permission">कैमरा अनुमति आवश्यक है.</string>
     <string name="preview_stream_starting">स्ट्रीम शुरू हो रही है. कुछ देर में फिर कोशिश करें.</string>
     <string name="preview_session_failed">प्रीव्यू शुरू नहीं हो सका. कोई दूसरा लेंस आज़माएँ.</string>

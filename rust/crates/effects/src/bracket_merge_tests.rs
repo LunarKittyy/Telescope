@@ -140,8 +140,7 @@ fn a_photo_that_cant_be_lined_up_is_left_out_and_too_few_is_an_error() {
 
 #[test]
 fn photos_are_read_merged_and_saved_next_to_the_first_with_what_the_camera_wrote() {
-    let folder = std::env::temp_dir().join(format!("focus-merge-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = telescope_core::testing::scratch_dir("focus-merge");
     let exif = exif_with_orientation(6, true);
     let photos = [0, 1, 2].map(|i| halved(&photo(i, 0.0, (0.0, 0.0))));
     let grey = Image { width: W / 2, height: H / 2, rgb: vec![128; W * H / 4 * 3] };
@@ -205,7 +204,6 @@ fn photos_are_read_merged_and_saved_next_to_the_first_with_what_the_camera_wrote
     assert_eq!(jpeg_size(Path::new(&three[0])), Some((W / 2, H / 2)));
     // a DNG or a missing file isn't a photo to merge
     assert_eq!(merge_files(&["a.dng".to_string(), "b.dng".to_string()], 90, true, Kind::Focus, 2)["ok"], json!(false));
-    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 /// The light of a scene at a point (1 is what a photo at the middle exposure turns white): a dark left half with texture and a bright right half with texture.
@@ -578,8 +576,7 @@ fn a_disconnected_merge_worker_reports_failure_and_releases_capacity() {
 
 #[test]
 fn a_damaged_photo_is_never_deleted_with_its_raw() {
-    let folder = std::env::temp_dir().join(format!("focus-merge-bad-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = telescope_core::testing::scratch_dir("focus-merge-bad");
     let mut files = Vec::new();
     for i in 0..3 {
         let path = folder.join(format!("BAD_{i}.jpg"));
@@ -596,5 +593,4 @@ fn a_damaged_photo_is_never_deleted_with_its_raw() {
     // refused up front or kept: nothing is deleted either way
     assert!(result["ok"] == json!(false) || result["kept"] == json!(true), "{result}");
     assert!(files.iter().all(|f| Path::new(f).exists()));
-    let _ = std::fs::remove_dir_all(&folder);
 }

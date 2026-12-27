@@ -40,6 +40,8 @@ The tests want `node` on the path, as the page of the Browser camera is checked 
 
 Most crates build the files in their `tests/` folder into one program, listed in `tests/all.rs`. A change then links that program once instead of once per file. A new test file needs a line there. To run one file, filter by its name: `cargo nextest run -p telescope-app stream_two::`.
 
+A test that needs a folder takes one from `telescope_core::testing::scratch_dir`. It is deleted when the test ends, passed or not. To look into a failure, set `TELESCOPE_KEEP_TEST_FOLDERS=1` and the folders stay in the temp folder as `telescope-test-*`.
+
 Debug builds only have line numbers for backtraces, because full debug info filled most of the build folder. Set `CARGO_PROFILE_DEV_DEBUG=2` to see variables in a debugger. Cargo doesn't delete old build data. Run `cargo clean` in `rust/` when the folder gets too big.
 
 Tests don't touch your phones. A test build doesn't look for `adb`. To give it one anyway, name it with `TELESCOPE_ADB`.

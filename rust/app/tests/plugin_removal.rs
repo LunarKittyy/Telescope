@@ -127,9 +127,9 @@ pub fn every_plugin_on(bus: &telescope_core::BusSender, outputs: Arc<dyn Outputs
     let media: Arc<dyn Media> = Arc::new(telescope_media::FfmpegMedia);
     let pictures = telescope_effects::shared::picture_reader(media.clone());
     let web: Arc<dyn telescope_core::web::Web> = Arc::new(telescope_link::web::SystemWeb);
-    let server = telescope_link::browser::plugin::system_server(web, std::env::temp_dir(), media.clone());
+    let server = telescope_link::browser::plugin::system_server(web, telescope_core::testing::scratch_dir("browser-camera"), media.clone());
     let browser = telescope_link::browser::plugin::BrowserCameraPlugin::new(server, Vec::new);
-    let scrcpy = telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, std::env::temp_dir());
+    let scrcpy = telescope_streams::scrcpy::ScrcpyPlugin::new(telescope_streams::scrcpy::Adb { find: || None, serve: || () }, telescope_core::testing::scratch_dir("scrcpy"));
     let lenslink = telescope_streams::lenslink::LensLinkPlugin::new(None).without_discovery();
     let mobcam = telescope_streams::mobcam::MobcamPlugin::new(media.clone(), false).without_discovery();
     let streams = telescope_streams::network::NetworkStreamPlugin::new(media.clone(), None);

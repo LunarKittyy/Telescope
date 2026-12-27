@@ -119,13 +119,6 @@ pub fn main_window_config(phone: bool) -> Value {
     json!({"version": 3, "plugin_configs": {"connection": connection}})
 }
 
-fn scratch(scene: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("telescope-rs-scenes-{}", std::process::id())).join(scene);
-    let _ = std::fs::remove_dir_all(&dir);
-    let _ = std::fs::create_dir_all(&dir);
-    dir
-}
-
 /// Builds scenes and writes out/<scale>x/<id>.png for each scale; (pictures written, "<scale>x
 /// <id>: why" for the ones that failed).
 pub fn render(scenes: &[Scene], scales: &[f32], out: &Path) -> Result<(usize, Vec<String>), String> {
@@ -171,7 +164,7 @@ fn save_controls(cut: &Cut, found: &[Control], scale: f32, path: &Path) -> Resul
 /// A scene's window once it has settled in its state, what of it to draw, and the size asked for.
 pub(crate) fn built(scene: &Scene) -> Result<(std::rc::Rc<window::Window>, Page, (f32, f32)), String> {
     let setup = (scene.build)();
-    let dir = scratch(&scene.id);
+    let dir = telescope_core::testing::scratch_dir(&format!("scene-{}", scene.id));
     let path = dir.join(telescope_core::config::CONFIG_FILENAME);
     std::fs::write(&path, serde_json::to_vec_pretty(&setup.config).unwrap_or_default()).map_err(|e| e.to_string())?;
     let services = setup.services.clone();

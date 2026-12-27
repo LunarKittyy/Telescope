@@ -261,8 +261,6 @@
     <string name="lens_external">External</string>
     <!-- 35 mm equivalent focal length, %1$d is the number of millimetres -->
     <string name="lens_focal">~%1$dmm</string>
-    <!-- Marks the camera that picks the lens by itself, shown after the focal length -->
-    <string name="lens_auto">[auto]</string>
     <string name="preview_camera_permission">Camera permission required.</string>
     <string name="preview_stream_starting">The stream is starting. Try again in a moment.</string>
     <string name="preview_session_failed">The preview couldn\'t start. Try another lens.</string>
@@ -310,7 +308,7 @@
     <!-- The green and magenta ends of the tint ruler -->
     <string name="preview_tint_green">G</string>
     <string name="preview_tint_magenta">M</string>
-    <!-- A control's value while the camera sets it itself -->
+    <!-- A control's value while the camera sets it itself. Also marks the lens button of the camera that picks the lens by itself -->
     <string name="preview_auto">Auto</string>
     <!-- Under the A button when auto is off: set by hand, or held where it was on a lens that can't be set by hand -->
     <string name="preview_manual">Manual</string>

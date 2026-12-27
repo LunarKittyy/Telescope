@@ -23,8 +23,8 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("shell", &["telescope-core", "telescope-ui-kit"]),
 ];
 
-/// What a crate's own tests may use on top: real video and real shaders need media's decoder and frame pipeline, and sound is timed by what comes out of audio's worker.
-const TESTS_ALSO: &[(&str, &[&str])] = &[("link", &["telescope-media"]), ("effects", &["telescope-media"]), ("streams", &["telescope-media", "telescope-audio"])];
+/// What a crate's own tests may use on top: real video and real shaders need media's decoder and frame pipeline, sound is timed by what comes out of audio's worker and the folders of tests come from core.
+const TESTS_ALSO: &[(&str, &[&str])] = &[("link", &["telescope-media"]), ("effects", &["telescope-media"]), ("streams", &["telescope-media", "telescope-audio"]), ("ui-kit", &["telescope-core"])];
 
 /// The telescope crates a manifest names, each with whether only its tests use it.
 fn telescope_deps(manifest: &str) -> Vec<(String, bool)> {
@@ -577,13 +577,15 @@ fn status_kinds_are_ones_the_cards_style() {
     assert!(unknown.is_empty(), "{}", unknown.join("\n"));
 }
 
+/// Every file with this ending in a folder and the ones in it.
+fn files(folder: PathBuf, kind: &str) -> Vec<PathBuf> {
+    let inside = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path());
+    inside.flat_map(|p| if p.is_dir() { files(p, kind) } else { vec![p] }).filter(|p| p.to_string_lossy().ends_with(kind)).collect()
+}
+
 /// Every property a card lets others set and every callback it has is one its crate names, or nothing sets it and nobody answers it.
 #[test]
 fn every_name_a_card_declares_is_used() {
-    fn files(folder: PathBuf, kind: &str) -> Vec<PathBuf> {
-        let inside = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path());
-        inside.flat_map(|p| if p.is_dir() { files(p, kind) } else { vec![p] }).filter(|p| p.to_string_lossy().ends_with(kind)).collect()
-    }
     let (mut unused, mut cards) = (Vec::new(), 0);
     for krate in std::fs::read_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../crates")).unwrap().flatten().map(|e| e.path()) {
         let rust: String = files(krate.join("src"), ".rs").iter().filter(|p| !p.to_string_lossy().ends_with("tests.rs")).map(|p| std::fs::read_to_string(p).unwrap()).collect();
@@ -615,4 +617,37 @@ fn the_mac_start_check_compiles_before_it_starts_the_app() {
     let workflow = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/rust-macos.yml")).unwrap();
     let (compile, start) = (workflow.find("swiftc ").expect("the lister is compiled"), workflow.find("\"$app\" --quit-after").expect("the app is started"));
     assert!(compile < start && !workflow.contains("swift \"$RUNNER_TEMP"));
+}
+
+/// Where a program may use the system's temp folder itself, and how often. Tests take `telescope_core::testing::scratch_dir`, whose folders go when the test ends.
+const TEMP_FOLDER: &[(&str, usize, &str)] = &[
+    ("app/src/cli.rs", 1, "a profile that isn't there"),
+    ("app/src/dev.rs", 1, "the dev app's profile"),
+    ("app/src/main.rs", 1, "whether it runs from inside a zip"),
+    ("app/src/scenes.rs", 1, "a plugin that writes nothing in a scene"),
+    ("crates/audio/src/backend.rs", 1, "the VB-Cable download"),
+    ("crates/audio/src/virtual_mic.rs", 1, "the microphone's pipe without a runtime folder"),
+    ("crates/core/src/diagnostics.rs", 1, "the log"),
+    ("crates/core/src/system.rs", 1, "a test that only asks for its free space"),
+    ("crates/core/src/testing.rs", 2, "scratch_dir"),
+    ("crates/outputs/src/webcam_capture/gphoto_stills.rs", 1, "photos their own folder didn't take"),
+    ("crates/plugin-host/src/updater.rs", 2, "plugin updates, and a test of their folders' names"),
+    ("crates/system/src/updates_plugin.rs", 2, "app updates"),
+];
+
+#[test]
+fn tests_make_their_folders_with_scratch_dir() {
+    let rust = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+    let sources: Vec<PathBuf> = ["app/src", "app/tests", "crates"].into_iter().flat_map(|folder| files(rust.join(folder), ".rs")).collect();
+    assert!(sources.iter().any(|f| f.ends_with("tests/integration.rs")), "the tests are looked at too");
+    let mut wrong = Vec::new();
+    for file in sources {
+        let name = file.strip_prefix(&rust).unwrap().to_string_lossy().replace('\\', "/");
+        let used = std::fs::read_to_string(&file).unwrap().matches(concat!("env::temp", "_dir()")).count();
+        let allowed = TEMP_FOLDER.iter().find(|(path, ..)| *path == name).map_or(0, |(_, times, _)| *times);
+        if used != allowed {
+            wrong.push(format!("{name} uses the temp folder {used} times and not {allowed}"));
+        }
+    }
+    assert!(wrong.is_empty(), "A test's folder comes from telescope_core::testing::scratch_dir. If the app itself needs it, change TEMP_FOLDER: {wrong:#?}");
 }

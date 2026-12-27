@@ -78,7 +78,7 @@ mod delivery_tests {
 
     #[test]
     fn delivery_log_writes_a_line_per_frame() {
-        let path = std::env::temp_dir().join(format!("telescope-delivery-{}", std::process::id()));
+        let path = crate::testing::scratch_dir("delivery").join("log");
         let mut log = DeliveryLog(std::fs::File::create(&path).unwrap());
         let before = monotonic_ns();
         log.delivered(7, 123, 456);

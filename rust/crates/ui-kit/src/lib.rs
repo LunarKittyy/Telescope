@@ -67,7 +67,7 @@ mod tests {
 
     #[test]
     fn a_shipped_build_finds_the_kit_beside_the_program() {
-        let folder = std::env::temp_dir().join(format!("telescope-kit-{}", std::process::id()));
+        let folder = telescope_core::testing::scratch_dir("kit");
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("ui");
         assert_eq!(library_in(Some(&folder)), source, "a dev build: nothing beside it");
         std::fs::create_dir_all(folder.join("ui-kit")).unwrap();

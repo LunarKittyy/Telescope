@@ -176,7 +176,6 @@
     <string name="lens_front">Ön</string>
     <string name="lens_external">Harici</string>
     <string name="lens_focal">~%1$dmm</string>
-    <string name="lens_auto">[otomatik]</string>
     <string name="preview_camera_permission">Kamera izni gerekiyor.</string>
     <string name="preview_stream_starting">Yayın başlıyor. Birazdan tekrar dene.</string>
     <string name="preview_session_failed">Önizleme başlatılamadı. Başka bir lens dene.</string>

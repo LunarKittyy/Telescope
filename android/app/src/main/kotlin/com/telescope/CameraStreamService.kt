@@ -647,6 +647,11 @@ class CameraStreamService : Service() {
     // The id of the computer this stream belongs to, for a restart that has to keep it.
     val owner: String? get() = ownerId
 
+    // How this stream runs now, for a restart that opens the camera once and like this. The size is the saved selection's.
+    val reopening: StreamOpening get() = controller?.snapshot().let {
+        StreamOpening(null, null, it?.phoneFps, cameraOff, it?.codec, controller?.overdriveOn == true)
+    }
+
     // The paired computer that has this stream instead of caller, while there is a stream; null when caller may have it.
     fun otherOwner(caller: PairedComputer?): PairedComputer? {
         if (state == StreamState.Idle || state == StreamState.Failed) return null

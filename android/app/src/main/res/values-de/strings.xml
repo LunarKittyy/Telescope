@@ -176,7 +176,6 @@
     <string name="lens_front">Vorne</string>
     <string name="lens_external">Extern</string>
     <string name="lens_focal">~%1$dmm</string>
-    <string name="lens_auto">[auto]</string>
     <string name="preview_camera_permission">Kameraberechtigung erforderlich.</string>
     <string name="preview_stream_starting">Der Stream startet. Versuche es gleich noch einmal.</string>
     <string name="preview_session_failed">Die Vorschau konnte nicht starten. Probiere ein anderes Objektiv.</string>
