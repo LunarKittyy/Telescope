@@ -265,6 +265,12 @@ jobs:
             echo
             cat .github/NIGHTLY_NOTES.md
           } > notes.md
+          # GitHub refuses a release of a commit whose workflows aren't master's any more. The commit that changed them has a nightly of its own coming.
+          if [ "$GITHUB_REF" = refs/heads/master ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...master" \
+              -q '[.files[]?.filename | startswith(".github/workflows/")] | any')" = true ]; then
+            echo "::notice::A newer commit changed the workflows, its nightly comes next"
+            exit 0
+          fi
           gh release delete nightly --yes --cleanup-tag || true
           # A failed upload is tried twice more, since there is no nightly until one works
           for attempt in 1 2 3; do
