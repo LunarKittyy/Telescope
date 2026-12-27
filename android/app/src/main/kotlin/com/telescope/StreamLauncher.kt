@@ -10,7 +10,7 @@ import androidx.core.content.ContextCompat
 object StreamLauncher {
 
     sealed interface Result {
-        object Started : Result
+        class Started(val ticket: Long) : Result
         object AlreadyStreaming : Result
         // Reason is machine-readable token, not display text; desktop maps to UI message.
         data class Rejected(val reason: String) : Result
@@ -29,6 +29,7 @@ object StreamLauncher {
         owner: String? = null,
         codec: String? = null,
         overdrive: Boolean = false,
+        restarted: Boolean = false,
     ): Result {
         if (CameraStreamService.instance?.isStreaming == true) return Result.AlreadyStreaming
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA)
@@ -66,6 +67,7 @@ object StreamLauncher {
             if (owner != null) putExtra(CameraStreamService.EXTRA_OWNER, owner)
             if (codec != null) putExtra(CameraStreamService.EXTRA_CODEC, codec)
             putExtra(CameraStreamService.EXTRA_OVERDRIVE, overdrive)
+            putExtra(CameraStreamService.EXTRA_RESTARTED, restarted)
         }
         // Opened before the start, or a service that settles first would have its settle() undone;
         // a stop-before-start abort releases the unadopted lease at once rather than waiting for PENDING_MS.
@@ -76,7 +78,7 @@ object StreamLauncher {
         return try {
             // A plain start is allowed: the waiting service already keeps the app in the foreground.
             if (covered) context.startService(intent) else ContextCompat.startForegroundService(context, intent)
-            Result.Started
+            Result.Started(ticket)
         } catch (e: Exception) {
             CameraOwnership.release(lease.id)
             SessionStartWindow.cancel(ticket)

@@ -17,19 +17,16 @@ data class WifiLink(val band: String?, val rssi: Int?, val mbps: Int?) {
             else -> null
         }
 
-        /** The Wi-Fi the phone is on (Android 10 and newer, no extra permission), or null on mobile data or older. */
+        /** The Wi-Fi the phone is on (Android 10 and newer, no extra permission), or null without one or on older. */
         fun current(context: Context): WifiLink? {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
             return try {
                 val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null
-                val active = cm.getNetworkCapabilities(cm.activeNetwork) ?: return null
-                if (!active.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !active.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return null
-                // Behind a VPN (Tailscale) the active network is the VPN's, so the Wi-Fi's details are on the network under it
+                // Not only the active network: that's the VPN's behind one (Tailscale), and mobile data's while the Wi-Fi has no internet
                 @Suppress("DEPRECATION")
-                val info = active.transportInfo as? WifiInfo
-                    ?: cm.allNetworks.asSequence().mapNotNull { cm.getNetworkCapabilities(it) }
-                        .filter { !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }
-                        .firstNotNullOfOrNull { it.transportInfo as? WifiInfo }
+                val info = cm.allNetworks.asSequence().mapNotNull { cm.getNetworkCapabilities(it) }
+                    .filter { !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }
+                    .firstNotNullOfOrNull { it.transportInfo as? WifiInfo }
                     ?: return null
                 WifiLink(
                     band = band(info.frequency),

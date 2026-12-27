@@ -221,6 +221,7 @@ class MainActivity : LookActivity() {
         blackScreen.resume()
         checkPermissions()
         showWaitForComputer()  // notifications may have been switched meanwhile
+        CameraStreamService.instance?.refreshNotification()  // and a running stream's isn't shown before the next notify
         Updater.maybeCheck(this)
         val waiting = pendingUpdate
         if (shouldResumePendingUpdate(waiting != null, canInstallUpdates(), streamBusyNow() || starting)) {
@@ -793,7 +794,7 @@ class MainActivity : LookActivity() {
     // Reopens the stream after Local only changes, with what the computer last picked and as it ran.
     private fun restartStream(opening: StreamOpening, owner: String?): Boolean {
         if (StreamLauncher.start(this, StreamPrefs.lastSelection(this), fps = opening.fps, cameraOff = opening.cameraOff, owner = owner,
-                codec = opening.codec, overdrive = opening.overdrive)
+                codec = opening.codec, overdrive = opening.overdrive, restarted = true)
             !is StreamLauncher.Result.Started) return false
         rebindToService()
         return true

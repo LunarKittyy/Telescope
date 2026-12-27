@@ -41,6 +41,7 @@ class MjpegServer(
     private val pending: PendingLimiter = PendingLimiter(),
     // TLS in the app (PhoneTls); plain sockets only in tests.
     private val socketFactory: javax.net.ServerSocketFactory = javax.net.ServerSocketFactory.getDefault(),
+    private val udpNetwork: UdpNetwork = UdpNetwork { emptyList() },
     // A viewer sent nothing for this long is dropped: with nothing to write it would never notice the computer left.
     private val viewerGiveUpMs: Long = VIEWER_GIVE_UP_MS,
     private val onWifiViewersChanged: (Boolean) -> Unit = {},
@@ -412,7 +413,7 @@ class MjpegServer(
                     try {
                         val client = UdpVideoClient(socket, java.net.InetSocketAddress(socket.inetAddress, port),
                             stillAuthorized = { running.get() && stillPaired(request) }, requestKeyFrame = requestKeyFrame,
-                            token = HttpWire.bearerToken(request))
+                            token = HttpWire.bearerToken(request), network = udpNetwork)
                         try {
                             socket.getOutputStream().apply {
                                 write(("HTTP/1.1 200 OK\r\nContent-Type: application/x-telescope-udp\r\n" +
@@ -436,7 +437,7 @@ class MjpegServer(
                     if (!takeStreamSlot()) return
                     try {
                         val client = if (!overUdp || port == null) AudioClient(socket, request)
-                            else UdpAudioClient(socket, java.net.InetSocketAddress(socket.inetAddress, port), { running.get() && stillPaired(request) })
+                            else UdpAudioClient(socket, java.net.InetSocketAddress(socket.inetAddress, port), { running.get() && stillPaired(request) }, network = udpNetwork)
                         val problem = synchronized(audioLock) {
                             if (!running.get()) MicProblem.NOT_STREAMING
                             else (if (audioClients.isEmpty()) startAudio() else null).also { if (it == null) audioClients.add(client) }

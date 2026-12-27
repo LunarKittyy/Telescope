@@ -327,6 +327,8 @@ pub struct FakeHost {
     pub picture: Option<crate::joined::PictureNow>,
     /// Streams is_streaming_from() says run, besides the focused one while streaming.
     pub live: Vec<String>,
+    /// What hand_over_stream() answers: whether a move began.
+    pub hands_over: bool,
     /// What frames() hands out in place of stream_frames, for a test that changes the frames as it goes.
     pub frame_store: Option<Arc<dyn FrameStore>>,
     /// The owners that want_frames says need frames now.
@@ -507,7 +509,7 @@ impl HostStreams for FakeHost {
     }
     fn hand_over_stream(&mut self, route: &RouteSpec, source_id: Option<&str>) -> bool {
         self.note(format!("hand_over_stream {route:?} {}", source_id.unwrap_or_default()));
-        false
+        self.hands_over
     }
     fn focused_source_id(&self) -> Option<String> {
         self.focused.clone()
