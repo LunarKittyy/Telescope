@@ -3,6 +3,7 @@
 Nothing in here can reach this computer's desktop, sound, cameras or adb, and all of it ends with the process that opened it."""
 
 import fcntl
+import json
 import os
 import shutil
 import subprocess
@@ -235,12 +236,19 @@ class Lab:
                    env={"KWIN_SCREENSHOT_NO_PERMISSION_CHECKS": "1", "WAYLAND_DISPLAY": ""})
         wait("The virtual screen", (self.runtime / "lab-screen").exists)
 
-    def close_windows(self) -> None:
-        """Clicks every window's close button, as far as the apps can tell."""
-        script = self.folder / "close.js"
-        script.write_text("workspace.windowList().forEach(w => { if (w.normalWindow) w.closeWindow(); });")
+    def close_windows(self, title: str = "") -> None:
+        """Clicks the close button of every window whose title starts like this, as far as the apps can tell."""
+        self._windows(title, "w.closeWindow();")
+
+    def size_window(self, title: str, width: int, height: int) -> None:
+        """Gives a window this size, also a bigger one than the screen: accessibility only has what's scrolled into view."""
+        self._windows(title, f"w.minimized = false; w.setMaximize(false, false); w.frameGeometry = {{x: 0, y: 0, width: {width}, height: {height}}};")
+
+    def _windows(self, title: str, does: str) -> None:
+        script = self.folder / "windows.js"
+        script.write_text(f"workspace.windowList().forEach(w => {{ if (w.normalWindow && w.caption.startsWith({json.dumps(title)})) {{ {does} }} }});")
         kwin = ("gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", "/Scripting", "--method")
-        name = f"close-{time.monotonic_ns()}"
+        name = f"windows-{time.monotonic_ns()}"
         run(*kwin, "org.kde.kwin.Scripting.loadScript", script, name)
         run(*kwin, "org.kde.kwin.Scripting.start")
         run(*kwin, "org.kde.kwin.Scripting.unloadScript", name)

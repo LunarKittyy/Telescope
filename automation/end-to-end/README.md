@@ -5,9 +5,10 @@ One command runs the dev phone app in a headless Android emulator and the dev de
 ```sh
 (cd android && ./gradlew assembleDev)
 (cd rust && cargo build -p telescope-app)
-python3 automation/end-to-end/rig.py run                  # every scenario, about 15 minutes
+python3 automation/end-to-end/rig.py run                  # every scenario, about 25 minutes
 python3 automation/end-to-end/rig.py run stream torch --times 2
 python3 automation/end-to-end/rig.py list
+python3 automation/end-to-end/rig.py run a_day --seed 7 --steps 500   # a longer day with other steps
 python3 automation/end-to-end/rig.py long --for 2h        # one long stream, and what grew
 python3 automation/end-to-end/rig.py cable --vm "ssh tester@fedora-vm" --desktop Telescope-x86_64.AppImage   # a pretend USB phone, about 2 minutes
 ```
@@ -27,6 +28,12 @@ Linux with `/dev/kvm` and unprivileged user namespaces, 5 GB of free memory, and
 The `wifi_*` scenarios stream for half a minute over an emulated network from [`../smoothness/profiles.py`](../smoothness/profiles.py) and print the frames a second, the longest freeze and the added delay. They fail when the stream drops, when a number is past the scenario's limit or when the picture isn't back to normal within 20 s of the network getting better. `phone_new_address` gives the phone another IP address during a stream and `computer_slept` freezes the desktop app for 20 and 75 seconds. `mobile_data` takes the internet from the phone's Wi-Fi while mobile data is on.
 
 A scenario can use any profile: `rig.lab.wifi("thin-link")`, then `rig.lab.wifi("good")` to end it.
+
+## A day of use
+
+`a_day` keeps one desktop app open and does what a person does in a day, in a random order: start and stop, layouts with up to four cameras, effects, presets, wait screens, Blur now, settings, window sizes, sound, a phone that goes away. After every step it checks that the virtual camera shows the right cameras in the right places, live and not black, that no banner is left over and that the log has no error. The phone is one camera. The others are in `test_cameras.py`: each has its own colour and the time in its picture, which is how an old picture shows.
+
+It prints a line for each step. What went wrong is in `day/found.txt` in the output folder, with a screenshot and the camera's picture. The same `--seed` does the same steps. A new control in the app gets a method in `day.py` and a line in `steps`.
 
 ## Long runs
 

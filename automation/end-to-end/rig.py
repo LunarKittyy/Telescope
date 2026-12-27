@@ -38,6 +38,8 @@ def main() -> int:
     parser.add_argument("--gpu", default="swiftshader_indirect", help="what the emulator draws with: host is this computer's graphics card")
     parser.add_argument("--camera", help="a spare v4l2loopback device to go through, instead of the stand-in")
     parser.add_argument("--vm", help="with cable: the whole ssh command that gets into a Fedora virtual machine")
+    parser.add_argument("--seed", type=int, default=1, help="with a_day: which day")
+    parser.add_argument("--steps", type=int, help="with a_day: how many steps instead of a few minutes")
     parser.add_argument("--no-phone", action="store_true", help="with try: the desktop alone, no emulator")
     args = parser.parse_args()
     from session import Session, scenarios
