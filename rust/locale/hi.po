@@ -5693,6 +5693,9 @@ msgstr "रेज़ोल्यूशन और फ़्रेम रेट"
 msgid "Restart"
 msgstr "रीस्टार्ट करें"
 
+msgid "Restart Telescope"
+msgstr ""
+
 msgid "Restart Telescope in the language you picked."
 msgstr "अपनी चुनी हुई भाषा में Telescope को रीस्टार्ट करें."
 
@@ -5707,6 +5710,9 @@ msgstr "नई भाषा में बदलने के लिए Telescope
 
 msgid "Restart Telescope to use the graphics choices you made."
 msgstr "आपने जो ग्राफ़िक्स विकल्प चुने हैं उन्हें इस्तेमाल करने के लिए Telescope रीस्टार्ट करें."
+
+msgid "Restart Telescope to use them. What you changed since it opened isn't kept."
+msgstr ""
 
 msgid "Restart Telescope with the graphics choices you made."
 msgstr "आपने जो ग्राफ़िक्स विकल्प चुने हैं, उनके साथ Telescope रीस्टार्ट करें."
@@ -9987,6 +9993,12 @@ msgstr ""
 msgid "Your saved presets aren't deleted."
 msgstr ""
 
+msgid "Your settings are back"
+msgstr ""
+
+msgid "Your settings can't be reached"
+msgstr ""
+
 msgid "Your settings can't be saved"
 msgstr ""
 
@@ -10913,6 +10925,10 @@ msgstr "{file} या platform-tools ज़िप ({file} *.zip)"
 #, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first} से {last}"
+
+#, python-brace-format
+msgid "{folder} doesn't answer. Check your network and the computer it's on. What you change now isn't kept."
+msgstr ""
 
 #, python-brace-format
 msgid "{fps} fps"

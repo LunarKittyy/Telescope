@@ -91,18 +91,24 @@ fn register_languages() {
 type Splash = Arc<dyn telescope_system::splash::SplashWindow>;
 
 /// The Windows start-up splash with its text in the person's language, for a start with a window; none elsewhere.
-fn start_splash() -> Option<Splash> {
+fn start_splash(minimized: bool) -> Option<Splash> {
     #[cfg(windows)]
     {
+        use telescope_core::away;
         use telescope_system::{splash, splash_windows};
         use_own_profile();
         register_languages();
-        let window: Splash = splash_windows::Splash::open()?;
+        let window = splash_windows::Splash::open();
+        away::step_aside(if minimized { away::TRAY_WAITS } else { away::WINDOW_WAITS });
+        let window: Splash = window?;
         splash::show_text(Some(window.clone()), chosen_language, splash_windows::since_launch(), splash::WHY_AFTER);
         Some(window)
     }
     #[cfg(not(windows))]
-    None
+    {
+        let _ = minimized;
+        None
+    }
 }
 
 fn close_splash(splash: &Option<Splash>) {
@@ -471,6 +477,7 @@ fn take_lock(wait: bool, remote: &telescope_system::shortcuts::RemoteActions, sp
         }
         return None;
     };
+    telescope_core::away::start_empty();
     // Straight away: an --action from a sign-in script mustn't find the last run's key
     let key = si::write_control_key(&si::control_key_path(&telescope_core::config::config_path()));
     let remote = remote.clone();
@@ -672,6 +679,7 @@ fn main() {
     // `telescope mcp`: what an AI app starts, a bridge from stdin and stdout to the running copy (it opens no window and no port)
     if words.first().map(String::as_str) == Some("mcp") {
         use_own_profile();
+        telescope_core::away::step_aside(telescope_core::away::WINDOW_WAITS);
         std::process::exit(telescope_system::mcp_bridge::run_stdio());
     }
     if let Some(answer) = words.first().and_then(|w| about(w)) {
@@ -683,6 +691,7 @@ fn main() {
     let list_actions = words.iter().any(|w| w == "--list-actions");
     if action.is_some() || list_actions {
         use_own_profile();
+        telescope_core::away::step_aside(telescope_core::away::WINDOW_WAITS);
         start_language();
         std::process::exit(run_action(action));
     }
@@ -727,7 +736,7 @@ fn main() {
         telescope_system::update_guard::confirm_on_terminate(app_dir());
     }
     // Once an update is settled, and before the rest loads, which is most of a first start's wait
-    let splash = if words.is_empty() { start_splash() } else { None };
+    let splash = if words.is_empty() { start_splash(minimized) } else { None };
     if words.is_empty() {
         use telescope_system::autostart;
         let source_build = cfg!(debug_assertions) || autostart::is_dev_checkout(telescope_system::version::channel());

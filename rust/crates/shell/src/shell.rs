@@ -513,6 +513,8 @@ pub fn now_s() -> f64 {
 
 /// The banner while settings can't be written.
 const SAVE_FAILED: &str = "save_failed";
+/// The banner of a start whose settings are on a server that is away.
+pub(crate) const SETTINGS_AWAY: &str = "settings_away";
 
 pub struct State {
     pub slots: Vec<Slot>,
@@ -575,6 +577,10 @@ pub struct State {
     /// Sources only remembered once their settings change (a browser).
     pub changes_only: Vec<String>,
     pub save_failure_notified: bool,
+    /// The settings' server didn't answer at the start, so this run is on an empty folder of its own.
+    pub away: Option<telescope_core::away::Away>,
+    /// The banner says the server is back.
+    said_back: bool,
     /// A reset has written the settings file and saving is shut until the restart: the copy it set aside first (None: there was no file).
     pub(crate) reset_pending: Option<Option<std::path::PathBuf>>,
     /// Settings of phones the panels left while the file couldn't be written: saved again with the next save, and handed back if their phone comes back first.
@@ -743,6 +749,8 @@ impl State {
             mic_only: Rc::default(),
             changes_only: Vec::new(),
             save_failure_notified: false,
+            away: telescope_core::away::now().cloned(),
+            said_back: false,
             reset_pending: None,
             unsaved_profiles: Vec::new(),
             forget_after_save: Vec::new(),
@@ -1366,6 +1374,7 @@ impl State {
                 actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false,
             }, Until::Cleared);
         }
+        self.say_settings_are_away();
         if self.file.is_unread() {
             self.note_save_failure();
             // Saving tries again until it works, which takes the settings in once they're there
@@ -1988,6 +1997,39 @@ impl State {
             }
             self.banners.show(SAVE_FAILED, Issue { title, text, actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Cleared);
         }
+    }
+
+    /// The banner while the settings' server is away.
+    pub fn say_settings_are_away(&mut self) {
+        let Some(away) = &self.away else { return };
+        let text = tr("{folder} doesn't answer. Check your network and the computer it's on. What you change now isn't kept.")
+            .field("folder", away.folder.display());
+        self.banners.show(SETTINGS_AWAY, Issue { title: tr("Your settings can't be reached"), text, actions: vec![], kind: "warn".into(), details: String::new(), tell_dismiss: false }, Until::Cleared);
+    }
+
+    /// Once the settings' server answers again: true when Telescope can restart by itself, since nobody is looking and nothing streams. Else
+    /// a banner offers it. Nothing is taken in without a restart: plugins, links and pictures come from the same folder.
+    pub fn settings_are_back(&mut self) -> bool {
+        if !self.away.as_ref().is_some_and(|away| away.is_back()) {
+            return false;
+        }
+        if self.shown == Some(false) && !self.streams.streaming && !self.streams.starting {
+            return true;
+        }
+        if !std::mem::replace(&mut self.said_back, true) {
+            self.banners.show(SETTINGS_AWAY, Issue {
+                title: tr("Your settings are back"),
+                text: tr("Restart Telescope to use them. What you changed since it opened isn't kept."),
+                actions: vec![IssueAction { label: tr("Restart Telescope"), does: IssueDoes::Plugin { id: "restart".into() } }],
+                kind: "info".into(), details: String::new(), tell_dismiss: false,
+            }, Until::Cleared);
+        }
+        false
+    }
+
+    /// The restart didn't work, so the banner comes again.
+    pub(crate) fn offer_settings_again(&mut self) {
+        self.said_back = false;
     }
 
     fn save_worked(&mut self) {
@@ -2826,6 +2868,29 @@ mod tests {
         s.file.refuse_saves(true);
         assert!(!s.save_now());
         assert_eq!(notes(&s), 2);
+    }
+
+    #[test]
+    fn a_start_without_the_settings_server_says_so_and_offers_a_restart_once_its_back() {
+        let mut s = state();
+        let title = |s: &State| s.banners.issue(SETTINGS_AWAY).map(|i| i.title.clone());
+        s.apply_saved_config();
+        assert_eq!((title(&s), s.settings_are_back()), (None, false));
+        s.away = Some(telescope_core::away::Away::new("//server/home/Telescope"));
+        s.apply_saved_config();
+        assert!(s.banners.issue(SETTINGS_AWAY).unwrap().text.contains("//server/home/Telescope"));
+        assert!(!s.settings_are_back());
+        assert_eq!(title(&s).as_deref(), Some("Your settings can't be reached"));
+        s.away.as_ref().unwrap().come_back();
+        assert!(!s.settings_are_back(), "the person may be in the middle of something");
+        assert_eq!(title(&s).as_deref(), Some("Your settings are back"));
+        s.banners.clear(Some(SETTINGS_AWAY), None);
+        assert!(!s.settings_are_back() && title(&s).is_none(), "it's said once");
+        // In the tray it restarts by itself, unless that would cut off a stream
+        s.shown = Some(false);
+        assert!(s.settings_are_back());
+        s.streams.streaming = true;
+        assert!(!s.settings_are_back());
     }
 
     #[test]

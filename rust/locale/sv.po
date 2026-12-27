@@ -5692,6 +5692,9 @@ msgstr "Upplösning och bildfrekvens"
 msgid "Restart"
 msgstr "Starta om"
 
+msgid "Restart Telescope"
+msgstr ""
+
 msgid "Restart Telescope in the language you picked."
 msgstr "Starta om Telescope på det språk du valde."
 
@@ -5706,6 +5709,9 @@ msgstr "Starta om Telescope för att byta till det nya språket."
 
 msgid "Restart Telescope to use the graphics choices you made."
 msgstr "Starta om Telescope för att använda de grafikval du gjort."
+
+msgid "Restart Telescope to use them. What you changed since it opened isn't kept."
+msgstr ""
 
 msgid "Restart Telescope with the graphics choices you made."
 msgstr "Starta om Telescope med de grafikval du gjort."
@@ -9986,6 +9992,12 @@ msgstr ""
 msgid "Your saved presets aren't deleted."
 msgstr ""
 
+msgid "Your settings are back"
+msgstr ""
+
+msgid "Your settings can't be reached"
+msgstr ""
+
 msgid "Your settings can't be saved"
 msgstr ""
 
@@ -10912,6 +10924,10 @@ msgstr "{file} eller platform-tools-zip ({file} *.zip)"
 #, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first} till {last}"
+
+#, python-brace-format
+msgid "{folder} doesn't answer. Check your network and the computer it's on. What you change now isn't kept."
+msgstr ""
 
 #, python-brace-format
 msgid "{fps} fps"

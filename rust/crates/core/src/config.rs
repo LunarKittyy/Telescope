@@ -71,8 +71,9 @@ impl PathEnv {
 }
 
 /// Where the settings live (config_path): the dev profile's folder, %APPDATA%\Telescope, or $XDG_CONFIG_HOME/telescope.
+/// While their server is away it's the folder that stands in for it (away.rs).
 pub fn config_path() -> PathBuf {
-    PathEnv::current().config_path()
+    crate::away::stand_in().map_or_else(|| PathEnv::current().config_path(), |folder| folder.join(CONFIG_FILENAME))
 }
 
 /// What a fresh start saves (_empty).

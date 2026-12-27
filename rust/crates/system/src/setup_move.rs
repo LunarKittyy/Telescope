@@ -87,18 +87,10 @@ pub fn carried_by(root: &str, drive_type: &dyn Fn(&str) -> u32) -> bool {
 
 #[cfg(windows)]
 fn carried_around(directory: &Path) -> bool {
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn GetDriveTypeW(root: *const u16) -> u32;
-    }
     let full = std::fs::canonicalize(directory).unwrap_or_else(|_| directory.to_path_buf()).to_string_lossy().into_owned();
     let full = full.strip_prefix(r"\\?\UNC\").map(|rest| format!(r"\\{rest}")).unwrap_or_else(|| full.trim_start_matches(r"\\?\").to_string());
     let root: String = if full.starts_with(r"\\") { full.clone() } else { full.chars().take(2).collect() };
-    carried_by(&root, &|root| {
-        let wide: Vec<u16> = root.encode_utf16().chain(std::iter::once(0)).collect();
-        // SAFETY: a NUL-terminated string that outlives the call
-        unsafe { GetDriveTypeW(wide.as_ptr()) }
-    })
+    carried_by(&root, &telescope_core::system::drive_type)
 }
 
 #[cfg(not(windows))]

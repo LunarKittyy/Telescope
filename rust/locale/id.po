@@ -5684,6 +5684,9 @@ msgstr "Resolusi dan frame rate"
 msgid "Restart"
 msgstr "Mulai ulang"
 
+msgid "Restart Telescope"
+msgstr ""
+
 msgid "Restart Telescope in the language you picked."
 msgstr "Mulai ulang Telescope dalam bahasa yang Anda pilih."
 
@@ -5698,6 +5701,9 @@ msgstr "Mulai ulang Telescope untuk beralih ke bahasa baru."
 
 msgid "Restart Telescope to use the graphics choices you made."
 msgstr "Mulai ulang Telescope untuk memakai pilihan grafis yang Anda buat."
+
+msgid "Restart Telescope to use them. What you changed since it opened isn't kept."
+msgstr ""
 
 msgid "Restart Telescope with the graphics choices you made."
 msgstr "Mulai ulang Telescope dengan pilihan grafis yang Anda buat."
@@ -9969,6 +9975,12 @@ msgstr ""
 msgid "Your saved presets aren't deleted."
 msgstr ""
 
+msgid "Your settings are back"
+msgstr ""
+
+msgid "Your settings can't be reached"
+msgstr ""
+
 msgid "Your settings can't be saved"
 msgstr ""
 
@@ -10895,6 +10907,10 @@ msgstr "{file} atau zip platform-tools ({file} *.zip)"
 #, python-brace-format
 msgid "{first} to {last}"
 msgstr "{first} sampai {last}"
+
+#, python-brace-format
+msgid "{folder} doesn't answer. Check your network and the computer it's on. What you change now isn't kept."
+msgstr ""
 
 #, python-brace-format
 msgid "{fps} fps"
