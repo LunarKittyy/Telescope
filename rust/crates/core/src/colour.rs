@@ -393,6 +393,12 @@ fn sorted(mut entries: Vec<Entry>) -> Vec<Entry> {
     entries
 }
 
+/// `list` with this stage as the only one of its owner's.
+fn changed(list: &[Entry], owner: &str, stage: Option<ColourStage>, order: i32) -> Vec<Entry> {
+    let others = list.iter().filter(|e| e.owner != owner).cloned();
+    sorted(others.chain(stage.map(|stage| Entry { order, owner: owner.to_string(), stage })).collect())
+}
+
 impl ColourPipeline {
     pub fn new() -> ColourPipeline {
         ColourPipeline::default()
@@ -416,17 +422,10 @@ impl ColourPipeline {
     /// An owner's stage, or none; it replaces the one it had. With a source id the stage is for that stream alone, next to
     /// the shown ones. Stages run by order, then owner.
     pub fn set_stage(&mut self, owner: &str, stage: Option<ColourStage>, order: i32, source_id: Option<&str>) {
-        let changed = |list: &[Entry]| -> Vec<Entry> {
-            let mut kept: Vec<Entry> = list.iter().filter(|e| e.owner != owner).cloned().collect();
-            if let Some(stage) = &stage {
-                kept.push(Entry { order, owner: owner.to_string(), stage: stage.clone() });
-            }
-            sorted(kept)
-        };
         match source_id {
-            None => self.shown = changed(&self.shown),
+            None => self.shown = changed(&self.shown, owner, stage, order),
             Some(id) => {
-                let list = changed(self.by_source.get(id).map_or(&[], Vec::as_slice));
+                let list = changed(self.by_source.get(id).map_or(&[], Vec::as_slice), owner, stage, order);
                 if list.is_empty() {
                     self.by_source.remove(id);
                 } else {
@@ -451,6 +450,13 @@ impl ColourPipeline {
             self.left.insert(source_id.into(), self.shown.clone());
         } else {
             self.left.remove(source_id);
+        }
+    }
+
+    /// An owner's stage that wasn't ready when the panels left this stream. Nothing happens when they are back on it or it stopped.
+    pub fn set_left_stage(&mut self, owner: &str, stage: Option<ColourStage>, order: i32, source_id: &str) {
+        if let Some(list) = self.left.get_mut(source_id) {
+            *list = changed(list, owner, stage, order);
         }
     }
 
@@ -915,8 +921,13 @@ mod tests {
         p.leave("b", true);
         p.set_stage("grade", Some(half(0.2)), 0, None);
         assert!(p.lut(Some("b")).is_none());
+        // One that comes late goes to the stream it's for, as long as the panels aren't back on it
+        p.set_left_stage("grade", Some(half(0.8)), 0, "b");
+        assert_eq!((p.lut(Some("b")).unwrap().apply([200; 3])[0], p.lut(None).unwrap().apply([200; 3])[0]), (160, 40));
         p.leave("a", false);
         assert!(!Arc::ptr_eq(&had, &p.lut(Some("a")).unwrap()));
+        p.set_left_stage("grade", Some(half(0.8)), 0, "a");
+        assert_eq!(p.lut(Some("a")).unwrap().apply([200; 3])[0], 40);
     }
 
     #[test]

@@ -1027,7 +1027,7 @@ fn a_photo_covered_while_it_is_written_leaves_no_file_behind() {
 }
 
 #[test]
-fn a_photo_is_written_as_a_part_file_that_is_renamed_when_whole() {
+fn a_photo_has_its_name_only_once_it_is_whole() {
     let dir = folder("save-part");
     std::fs::create_dir_all(&dir).unwrap();
     let shots = vec![Shot { name: "a.JPG".into(), data: vec![7; 4] }];
@@ -1038,9 +1038,11 @@ fn a_photo_is_written_as_a_part_file_that_is_renamed_when_whole() {
         false
     };
     let files = save(&dir, &shots, &covered).unwrap();
-    assert!(seen.lock().unwrap().iter().any(|names| names.iter().any(|n| n.ends_with(".part"))), "{:?}", seen.lock().unwrap());
+    let seen = seen.into_inner().unwrap();
+    assert!(seen.iter().any(|names| names.len() == 1), "{seen:?}");
+    assert!(seen[..seen.len() - 1].iter().flatten().all(|n| n.starts_with(".telescope-")), "{seen:?}");
     assert_eq!(std::fs::read(&files[0]).unwrap(), vec![7; 4]);
-    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no part file left");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "nothing else is left");
 }
 
 /// The whole real-camera run in a minute or two: live view, then a JPEG, a RAW and a RAW and JPEG photo on a 3 s timer. DSLR_TEST_DIR keeps the files.

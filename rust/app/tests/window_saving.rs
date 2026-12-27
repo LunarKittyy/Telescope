@@ -50,6 +50,40 @@ fn a_save_asked_for_while_the_file_cant_be_read_tries_again() {
     assert_eq!(zoom(&r), 2);
 }
 
+#[test]
+fn settings_that_keep_changing_are_saved_all_the_same() {
+    let r = zoomed("save-dragged");
+    r.w.state.borrow_mut().selected = Some("pixel".into());
+    r.w.state.borrow_mut().save_now();
+    let zoom = |r: &Rig| r.w.state.borrow().file.load()["devices"]["pixel"]["plugin_configs"]["panel"]["zoom"].as_u64().unwrap();
+    // A minute of a slider being dragged, ten changes a second
+    let (mut writes, mut behind, mut saved) = (0, 0, 1);
+    for step in 2..602 {
+        r.configure("panel", json!({"zoom": step}));
+        r.w.schedule_save();
+        r.tick(100);
+        telescope_shell::offscreen::pump();
+        let now = zoom(&r);
+        writes += u32::from(now != saved);
+        saved = now;
+        behind = behind.max(step - saved);
+    }
+    assert!(behind <= 101, "a kill would have lost {} s", behind as f64 / 10.0);
+    assert!(writes <= 6, "{writes} writes in a minute");
+    // A drag that ends sooner is one write, once it has ended
+    r.skip(600);
+    assert_eq!(zoom(&r), 601);
+    for step in 1000..1080 {
+        r.configure("panel", json!({"zoom": step}));
+        r.w.schedule_save();
+        r.tick(100);
+        telescope_shell::offscreen::pump();
+    }
+    assert_eq!(zoom(&r), 601, "saved before the drag was over");
+    r.skip(600);
+    assert_eq!(zoom(&r), 1079);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_file_that_couldnt_be_read_at_start_is_taken_in_not_saved_over() {

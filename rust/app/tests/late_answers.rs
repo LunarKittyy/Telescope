@@ -174,3 +174,42 @@ fn a_file_goes_to_the_camera_its_dialog_was_opened_for() {
         show(&r, "pixel");
     }
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_lut_from_a_slow_drive_reaches_the_camera_it_is_for() {
+    let dir = telescope_core::testing::scratch_dir("late-lut");
+    let (slow, quick) = (dir.join("slow.cube"), dir.join("quick.cube"));
+    let lattice = telescope_core::colour::lattice(5);
+    let inverted: Vec<f32> = lattice.iter().map(|v| 1.0 - v).collect();
+    let red: Vec<f32> = lattice.chunks(3).flat_map(|v| [v[0], 0.0, 0.0]).collect();
+    telescope_effects::cube::write_cube(&quick, &red, 5, "").unwrap();
+    let r = two("late-lut-rig", &["connection", "colour_grading"]);
+    for (id, path) in [("oneplus", &quick), ("pixel", &slow)] {
+        show(&r, id);
+        std::fs::copy(&quick, &slow).unwrap();
+        ask(&r, "colour_grading", "load-clicked");
+        answer(&r, "colour_grading", &path.to_string_lossy());
+        assert_eq!(setting(&r, "colour_grading", "lut"), json!(path.to_string_lossy()));
+    }
+    show(&r, "oneplus");
+    std::fs::remove_file(&slow).unwrap();
+    // Reading a pipe waits until somebody writes to it, and the panels go on to the other phone before that
+    assert!(std::process::Command::new("mkfifo").arg(&slow).status().unwrap().success());
+    show(&r, "pixel");
+    show(&r, "oneplus");
+    let grade = |r: &Rig, id: &str| {
+        let mut state = r.w.state.borrow_mut();
+        state.colour.lut(Some(id));
+        state.colour.settle(std::time::Duration::from_secs(5));
+        state.colour.lut(Some(id)).map(|lut| lut.apply([200, 100, 50]))
+    };
+    assert_eq!((grade(&r, "pixel"), grade(&r, "oneplus")), (None, Some([200, 0, 0])));
+    let before = r.worker(0).log.lock().unwrap().len();
+    telescope_effects::cube::write_cube(&dir.join("made.cube"), &inverted, 5, "").unwrap();
+    std::thread::spawn(move || std::fs::write(slow, std::fs::read(dir.join("made.cube")).unwrap()));
+    r.until("the picture of the camera behind the panels has it", |r| r.worker(0).log.lock().unwrap()[before..].iter().any(|l| l == "colour 1"));
+    let near = |got: Option<[u8; 3]>, want: [u8; 3]| got.is_some_and(|got| (0..3).all(|c| got[c].abs_diff(want[c]) <= 1));
+    assert!(near(grade(&r, "pixel"), [55, 155, 205]), "{:?}", grade(&r, "pixel"));
+    assert_eq!(grade(&r, "oneplus"), Some([200, 0, 0]), "the one in the panels keeps its own");
+}
