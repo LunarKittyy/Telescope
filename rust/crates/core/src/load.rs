@@ -140,7 +140,7 @@ impl PhoneSide {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Work {
     pub source_id: String,
-    /// Its connection dropped, so there is nothing to measure.
+    /// No picture has come yet, or none since its connection dropped, so there is nothing to measure.
     pub away: bool,
     pub seconds: u64,
     /// The rate asked for.

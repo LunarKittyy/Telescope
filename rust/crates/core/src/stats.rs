@@ -324,7 +324,7 @@ pub struct SourceStats {
     paused_ns: AtomicU64,
     /// The biggest picture's bytes since the last reading.
     biggest: AtomicU64,
-    /// The connection dropped and no picture has come since.
+    /// No picture has come since the start or since the connection dropped.
     away: AtomicBool,
     /// Whether the decoder is the graphics card's.
     decoder_on_card: AtomicBool,
@@ -359,7 +359,7 @@ impl SourceStats {
             pace_ns: AtomicU64::new(0),
             paused_ns: AtomicU64::new(0),
             biggest: AtomicU64::new(0),
-            away: AtomicBool::new(false),
+            away: AtomicBool::new(true),
             decoder_on_card: AtomicBool::new(false),
             h265_on_processor: AtomicBool::new(false),
             stages: std::array::from_fn(|_| StageAcc::default()),
@@ -391,7 +391,7 @@ impl SourceStats {
         self.arrived_at_ns.store(0, Ordering::Relaxed);
     }
 
-    /// Whether the connection dropped and no picture has come since.
+    /// Whether no picture has come since the start or since the connection dropped.
     pub fn is_away(&self) -> bool {
         self.away.load(Ordering::Relaxed)
     }

@@ -414,6 +414,26 @@ fn decoding(seconds: &[(u64, u64)]) -> SourceSnapshot {
 }
 
 #[test]
+fn a_phone_that_never_sent_a_picture_has_no_load() {
+    let (hub, stats, began) = running();
+    stats.set_target_fps(30);
+    let phone = serde_json::json!({"camera_fps": 30.0});
+    let load_after = |from: u64, pictures: u64| {
+        let mut load = None;
+        for second in from..from + 10 {
+            hub.note_phone("a", &phone);
+            if pictures > 0 {
+                stats.received(pictures, 100_000);
+            }
+            load = hub.snapshot_at(began + second * SECOND, None, None).app.load;
+        }
+        load
+    };
+    assert_eq!(load_after(1, 0), None);
+    assert!(load_after(11, 30).is_some_and(|l| l.percent < 100), "it counts from its first picture on");
+}
+
+#[test]
 fn a_decoder_that_cant_keep_up_makes_the_computer_the_slow_part() {
     // 11 pictures of 90 ms each second, with nothing shed because the phone waits
     let slow = decoding(&[(11, 990); 4]);
