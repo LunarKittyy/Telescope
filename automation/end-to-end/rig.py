@@ -40,6 +40,8 @@ def main() -> int:
     parser.add_argument("--vm", help="with cable: the whole ssh command that gets into a Fedora virtual machine")
     parser.add_argument("--seed", type=int, default=1, help="with a_day: which day")
     parser.add_argument("--steps", type=int, help="with a_day: how many steps instead of a few minutes")
+    parser.add_argument("--home", metavar="5.4.1", help="with a_day: start with the settings of this release, one of rust/fixtures/homes")
+    parser.add_argument("--vision", type=Path, help="Telescope-vision-linux-*.zip from a release, for the effects that find people in a_day and first_download")
     parser.add_argument("--no-phone", action="store_true", help="with try: the desktop alone, no emulator")
     args = parser.parse_args()
     from session import Session, scenarios

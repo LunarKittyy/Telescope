@@ -189,12 +189,23 @@ class Desktop:
         """Presses the newest button, switch or list entry with this name, or one that starts with it when it ends in *."""
         wait(f"The '{what}' button on the desktop", lambda: (found := self._buttons(what)) and found[-1].do_action(0), seconds)
 
-    def click_in_list(self, opens: str, what: str) -> None:
-        """Presses the button that opens a list and then an entry of it, also when the window behind has a button with that name."""
+    def open_list(self, opens: str, what: str) -> None:
+        """Presses the button that opens a list and waits for an entry of it, also when the window behind has a button with that name."""
+        wait(f"The '{opens}' button on the desktop", lambda: self._buttons(opens), 30)
         before = len(self._buttons(what))
         self.click(opens)
         wait(f"'{what}' in the list behind '{opens}'", lambda: len(self._buttons(what)) > before, 30)
+
+    def click_in_list(self, opens: str, what: str) -> None:
+        """Opens a list and presses an entry of it."""
+        self.open_list(opens, what)
         self.click(what)
+
+    def can_press(self, what: str) -> bool:
+        """Whether the button click() would press is there and not dimmed."""
+        from gi.repository import Atspi
+        found = self._buttons(what)
+        return bool(found) and found[-1].get_state_set().contains(Atspi.StateType.SENSITIVE)
 
     def _buttons(self, what: str) -> list:
         return [node for role, name, node in self.nodes()

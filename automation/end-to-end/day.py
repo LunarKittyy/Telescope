@@ -6,26 +6,33 @@ import random
 import re
 import threading
 import time
+import zipfile
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 from PIL import Image
 
 import picture
 import test_cameras
+from extra_cameras import ExtraCameras
 from lab import Trouble, wait
 from test_cameras import COLOURS, TestCameras
 
 ON = ("filters cinema fun_pack privacy_blur chroma_key face_exposure stargazer phototrap background composite on_air desk name_tag qr_reader photos framing stereo notes "
       "colour_grading stats network_stream browser_camera webcam").split()
 CAMERAS = {colour: f"network:{i}" for i, colour in enumerate(COLOURS, 1)}
-NAMES = {"orange": "Stream from this computer", "pink": "Stream from this computer (pink)", "teal": "Stream from this computer (teal)"}
+NAMES = {"orange": "Stream from this computer", **{c: f"Stream from this computer ({c})" for c in COLOURS if c != "orange"}}
+OTHER_NAMES = ["Desk", "Door", "Whiteboard", "Küche", "Балкон", "A name that is a good deal longer than any place for it"]
+HOMES = Path(__file__).resolve().parents[2] / "rust" / "fixtures" / "homes"
 # (source, x, y, width, height) of each tile, as parts of the picture
 LAYOUTS = {
     "Two": [("orange", 0, 0.25, 0.5, 0.5), ("phone", 0.5, 0.25, 0.5, 0.5)],
     "Three": [("phone", 0, 0, 0.5, 0.5), ("orange", 0.5, 0, 0.5, 0.5), ("pink", 0.25, 0.5, 0.5, 0.5)],
     "Four": [("orange", 0, 0, 0.5, 0.5), ("pink", 0.5, 0, 0.5, 0.5), ("teal", 0, 0.5, 0.5, 0.5), ("phone", 0.5, 0.5, 0.5, 0.5)],
     "Corner": [("phone", 0, 0, 1, 1), ("teal", 0.7, 0.7, 0.25, 0.25)],
+    "Pair": [("person", 0, 0.25, 0.5, 0.5), ("teal", 0.5, 0.25, 0.5, 0.5)],
+    "Talk": [("person", 0, 0, 1, 1), ("pink", 0.7, 0.7, 0.25, 0.25)],
 }
 OWN = "my picture.png"
 WAIT_SCREENS = [OWN, OWN, "Telescope", "Camp", "Tonight's moon", "Note on the lens", "Clear skies soon", "Test card", "Over the roofs", "Lamp", "Moth to the light"]
@@ -46,13 +53,15 @@ EFFECTS = {
     **{effect: (("fun_pack.effect", {"op": "set", "option": effect}), None, ("fun_pack.effect", {"op": "set", "option": "Off"}))
        for effect in ("Clone party", "Light painting", "Slit-scan", "Game Boy", "1998 webcam", "VHS", "CRT", "ASCII", "Datamosh")},
 }
+# These leave no wall to be seen behind the person
+NO_WALL = {"background blur", "background picture"}
 CINEMA = ["peaking", "zebras", "false_colour", "level"]
 TURNS = {"mirror": ("transforms.flip_horizontal", {"mode": "on"}), "upside down": ("transforms.flip_vertical", {"mode": "on"}), "quarter turn": ("transforms.rotation", {"op": "set", "option": "90 CW"}),
          "half turn": ("transforms.rotation", {"op": "set", "option": "180"}), "zoom": ("transforms.zoom", {"op": "set", "value": 2.5}), "stretch": ("transforms.stretch_x", {"op": "set", "value": 150})}
 
 
 class Watch:
-    """Looks at every picture of the virtual camera: its size, how bright it is and whether it changed."""
+    """Looks at every picture of a virtual camera: its size, how bright it is, whether it changed, whose it is and whether the person's wall can be seen."""
 
     def __init__(self, camera):
         self.camera, self.seen, self.ended = camera, [], False
@@ -65,31 +74,63 @@ class Watch:
             for at, (w, h, _, _), data in self.camera.since(last):
                 if at > last:
                     last = at
-                    few = np.frombuffer(data, np.uint8, w * h).reshape(h, w)[8::24, 8::24]
-                    self.seen = [*self.seen[-4000:], (at, (w, h), float(few.mean()), float(few.std()), few.tobytes())]
+                    luma = np.frombuffer(data, np.uint8, w * h).reshape(h, w)
+                    few = luma[8::24, 8::24]
+                    row = luma[[h // 9, h * 8 // 9], ::4].tobytes()  # the thing that moves goes along here
+                    self.seen = [*self.seen[-4000:], Look(at, (w, h), float(few.mean()), float(few.std()), few.tobytes(), hash(row), self._whose(data, w, h), test_cameras.wall_seen(data, w, h))]
             time.sleep(0.2)
 
+    @staticmethod
+    def _whose(data, w: int, h: int) -> str:
+        """The test camera whose colour is in the corner."""
+        x, y, size = w // 40, h // 24, w * h
+        cb, cr = (int(data[size + i * size // 4 + y * (w // 2) + x]) for i in range(2))
+        return next((c for c, (u, v) in CHROMA.items() if abs(u - cb) + abs(v - cr) < 14), "")
+
     def since(self, moment: float) -> list:
-        return [s for s in self.seen if s[0] >= moment]
+        return [s for s in self.seen if s.at >= moment]
+
+
+class Look(NamedTuple):
+    at: float
+    size: tuple
+    bright: float
+    varied: float
+    few: bytes
+    row: int
+    whose: str
+    wall: float
+
+    @property
+    def black(self) -> bool:
+        return self.bright < 17.5 and self.varied < 2
+
+
+CHROMA = {c: test_cameras.chroma(rgb) for c, rgb in COLOURS.items()}
 
 
 class Day:
-    def __init__(self, rig, seed: int, phone: bool = True):
+    def __init__(self, rig, seed: int, phone: bool = True, home: str | None = None):
+        """home: the release whose settings the day starts with, as on the first day after an update."""
         self.rig, self.desktop, self.dice, self.phone_there = rig, rig.desktop, random.Random(seed), phone
         self.found, self.read, self.at, self.told = [], 0, 0, []
-        self.ids = dict(CAMERAS)
-        # The download that finds people, when the lab has it
-        self.people = (Path(rig.lab.env["XDG_DATA_HOME"]) / "telescope" / "vision").exists()
-        # What the desktop is meant to be doing
-        self.streaming, self.main, self.layout, self.hidden, self.hide_how = False, "orange", None, False, "blur"
+        self.ids, self.names = dict(CAMERAS), dict(NAMES)
+        # The download that finds people, when the rig was given it
+        self.people = rig.args.vision is not None
+        # What the desktop is meant to be doing. places: the camera that goes to each virtual one, 0 for Telescope itself
+        self.streaming, self.places, self.layout, self.hidden, self.hide_how = False, {0: "orange"}, None, False, "blur"
+        self.hides_crowds, self.home, self.size = False, home, (1920, 1080)
         # What each camera's cards were changed to, by source, and who has a preset from when nothing was
         self.changed, self.presets, self.sound = {}, set(), False
+        # When the second person last walked out
+        self.left = 0.0
 
     # Getting ready
 
     def begin(self) -> None:
         """A paired phone, every plugin on, three test cameras, layouts and own pictures."""
         self.cameras = TestCameras()
+        self.extra, self.watches = ExtraCameras(self.rig.lab, self.rig.camera.library), {}
         self.desktop.env["WGPU_VALIDATION"] = "0"  # its records grow all day
         self.desktop.env["TELESCOPE_LANG"] = ""  # or the language in Settings does nothing
         if self.phone_there:
@@ -104,22 +145,48 @@ class Day:
         self.desktop.quit()
         path = self.desktop.profile / "telescope_config.json"
         config = json.loads(path.read_text()) if path.exists() else {"version": 3}
+        if self.home:
+            paired = config.get("plugin_configs", {}).get("connection", {}).get("phones", [])
+            config = json.loads((HOMES / f"{self.home}.json").read_text())
+            old = config["plugin_configs"]
+            old["connection"]["phones"][:0] = paired
+            old["setup"].update(canvas_preset="Custom...", language="en")  # the labels are looked for in English
+            old["startup"]["start_on"] = "off"  # only the day starts and stops
+            old["connection"]["route"] = "auto"  # the phone here is on Wi-Fi
+            for source in CAMERAS.values():
+                old["connection"].get("source_names", {}).pop(source, None)
+            old["on_air"]["webhook_url"] = ""  # there's no such light here
         plugins = config.setdefault("plugin_configs", {})
         if self.phone_there:
             self.ids["phone"] = plugins["connection"]["phones"][0]["id"]
-        config["plugins"] = {"on": ON}
+        config["plugins"] = {"on": sorted({*config.get("plugins", {}).get("on", []), *ON})}
         plugins["network_stream"] = {"streams": [{"id": i, "protocol": "http", "address": f"http://127.0.0.1:{test_cameras.PORT}/{c}"} for c, i in CAMERAS.items()]}
+        config["devices"] = {i: d for i, d in config.get("devices", {}).items() if i not in CAMERAS.values()}
         plugins["onboarding"] = {"streamed": True, "picked": True}
         plugins.setdefault("connection", {})["selected_phone"] = config["selected_device"] = CAMERAS["orange"]
         plugins["composite"] = {"on": False, "layouts": [{"name": name, "tiles": [{"source_id": self.ids[s], "name": s, "x": x, "y": y, "w": w, "h": h} for s, x, y, w, h in self.tiles(name)]} for name in self.layouts]}
         own = str(self.desktop.profile / OWN)
         Image.effect_mandelbrot((1201, 803), (-3, -2.5, 2, 2.5), 60).convert("RGB").save(own)
-        plugins["wait_screen"] = {"own_pictures": [own]}
-        plugins["background"] = {"picture": own}
+        plugins.setdefault("wait_screen", {})["own_pictures"] = [own]
+        plugins.setdefault("background", {})["picture"] = own
         path.write_text(json.dumps(config))
+        if self.people:
+            install(self.rig.args.vision, self.desktop.profile / "vision")
         self.desktop.start()
-        self.watch = Watch(self.rig.camera)
+        self.watches[0] = Watch(self.rig.camera)
         self.tall()
+        if self.home:
+            self.first_day(plugins)
+
+    def first_day(self, old: dict) -> None:
+        """What the old settings mean for the day, and nothing that would change every picture."""
+        self.size = (old["setup"]["custom_canvas_w"], old["setup"]["custom_canvas_h"])
+        self.hides_crowds, self.hide_how = old["privacy_blur"]["on"], old["privacy_blur"]["mode"]
+        time.sleep(3)
+        if left := self.new_log():
+            self.tell("the first start after the update", "; ".join(left))
+        self.act("streaming.start_stop", mode="stop")
+        self.act("stereo.on", mode="off")
 
     @property
     def layouts(self) -> list:
@@ -139,37 +206,86 @@ class Day:
     def act(self, name: str, /, **settings) -> str:
         return self.desktop.action(name, **settings)
 
-    def phone_shown(self) -> bool:
-        return any(source == "phone" for source, *_ in self.shown())
+    @property
+    def main(self) -> str | None:
+        """The camera that goes to Telescope when no layout does."""
+        return self.places.get(0)
 
-    def shown(self) -> list:
-        """(source, x, y, width, height) of everything that should be in the picture."""
-        return self.tiles(self.layout) if self.layout else [(self.main, 0, 0, 1, 1)]
+    def live(self) -> list:
+        """Every camera that is to be seen anywhere, the layout's or Telescope's first."""
+        return list(dict.fromkeys(source for slot in range(4) for source, *_ in self.shown(slot)))
+
+    def phone_shown(self) -> bool:
+        return "phone" in self.live()
+
+    def shown(self, slot: int = 0) -> list:
+        """(source, x, y, width, height) of everything that should be in a virtual camera's picture."""
+        if slot == 0 and self.layout:
+            tiles = [t for t in self.tiles(self.layout) if t[0] not in self.waiting()]
+            # It goes out with a camera that has no virtual one of its own, or not at all
+            return tiles if self.main or any(source not in self.places.values() for source, *_ in tiles) else []
+        if slot and not self.extra.at(slot):
+            return []
+        return [(self.places[slot], 0, 0, 1, 1)] if slot in self.places else []
+
+    def waiting(self) -> list:
+        """The cameras picked for a virtual one that isn't set up. They're off, and a banner says why."""
+        return [source for slot, source in self.places.items() if slot and not self.extra.at(slot)]
+
+    def no_wall(self, source: str = "person") -> bool:
+        """Whether something hides the person's room, so not one picture may have it."""
+        return self.hidden or bool(NO_WALL & self.changed.get(source, set())) or (self.hides_crowds and self.cameras.people > 1)
 
     def wrong(self, window: bool = True) -> str:
-        """What is wrong with the virtual camera and the window's preview right now, or nothing."""
+        """What is wrong with the virtual cameras and the window's preview right now, or nothing."""
+        for slot in range(4):
+            camera = self.extra.at(slot) if slot else self.rig.camera
+            if camera and slot not in self.watches:
+                self.watches[slot] = Watch(camera)
+            elif not camera and slot in self.watches:
+                self.watches.pop(slot).ended = True
+            if camera and (problem := self.wrong_in(slot, camera)):
+                return f"Telescope #{slot + 1}: {problem}" if slot else problem
+        if window and self.streaming and not self.hidden and self.shown():
+            last = [(self.extra.at(n) if n else self.rig.camera).since(0)[-1] for n in self.watches if self.filled(n)]
+            return self.preview_black([picture.i420_to_rgb(data, w, h, 2) for _, (w, h, _, _), data in last])
+        return ""
+
+    def wrong_in(self, slot: int, camera) -> str:
         now = time.monotonic()
-        last = self.watch.since(now - 1.2)
-        full = self.rig.camera.since(now - 1.2)
-        if not self.streaming:
-            if full and (left := self.sources_in(full[-1])):
+        last, full, shown = self.watches[slot].since(now - 1.2), camera.since(now - 1.2), self.shown(slot)
+        if self.streaming and self.layout and not slot and not shown:
+            return ""  # it goes out all the same with a camera the layout before had and this one has no place for
+        if not self.streaming or not shown:
+            if full and (left := self.sources_in(full[-1], shown or [(s, 0, 0, 1, 1) for s in self.ids])):
                 return f"{left} in the camera without a stream"
             return ""
         if not full or not last:
             return "no pictures for 1.2 s"
-        if last[-1][2] < 17.5 and last[-1][3] < 2:
+        if last[-1].black:
             return "a black picture"
-        if self.hidden:
-            left = self.sources_in(full[-1], self.hide_how == "blur")
+        if self.layout and self.hides_crowds and self.cameras.people > 1 and ("person" not in self.live() or slot == 0 and self.hide_how == "wait"):
+            return ""  # the person's camera may stream on behind the layout and hide all of them, and the wait screen covers the whole layout
+        # Two people in the one the cards show blur all the others too
+        crowd = self.hides_crowds and self.cameras.people > 1 and "person" in self.live()
+        crowded = crowd and shown[0][0] == "person"
+        if self.hidden or (crowded and len(shown) == 1):
+            # The wait screen is for the camera the cards show, the others are blurred
+            left = self.sources_in(full[-1], shown, full[0])
             return f"{left} can be read while hidden" if left else ""
-        if len({s[4] for s in last}) < 5:
-            return f"only {len({s[4] for s in last})} different pictures in 1.2 s"
-        if last[-1][1] not in [(1920, 1080)] + ([self.phone_size] if self.phone_shown() else []):
-            return f"the picture is {last[-1][1]}"
+        # A background picture is all there is to see where nobody is, and a waiting screen stays on one the cards have left
+        still = crowd and self.hide_how == "wait" or all("background picture" in self.changed.get(s, ()) and s != "person" for s, *_ in shown)
+        if not still and (different := len({s.few for s in last})) < 5:
+            return f"only {different} different pictures in 1.2 s"
+        phone = any(source == "phone" for source, *_ in shown)
+        if last[-1].size not in [self.size] + ([self.phone_size] if phone or slot == 0 and self.main == "phone" else []):
+            return f"the picture is {last[-1].size}"
+        if len(shown) == 1 and shown[0][3] == 1 and not phone and not crowd and self.changed.get(shown[0][0], set()) <= {"background blur"} and (rate := len({s.row for s in last}) / 1.2) < test_cameras.FPS * 0.55:
+            return f"{rate:.0f} pictures a second"
         at, (w, h, _, _), data = full[-1]
         rgb = picture.i420_to_rgb(data, w, h, 2)
-        for source, x, y, across, down in self.shown():
-            if self.changed.get(source):
+        for source, x, y, across, down in shown:
+            if self.changed.get(source) or crowd:
                 continue
             part = rgb[int(y * h / 2):int((y + down) * h / 2), int(x * w / 2):int((x + across) * w / 2)]
             if source == "phone":
@@ -180,15 +296,15 @@ class Day:
             if (off := test_cameras.colour_off(part, source)) > 45:
                 return f"{source} isn't in its place, {off:.0f} off"
             old = test_cameras.age(part, at)
-            covered = self.layout == "Corner"
+            covered = self.layout == "Corner" and slot == 0
             if not covered and (old is None or not -0.3 < old < 1.5):
                 return f"{source}'s picture is {'unreadable' if old is None else f'{old:.1f} s old'}"
-        return self.preview_black(rgb) if window else ""
+        return ""
 
-    def preview_black(self, camera) -> str:
-        """The preview takes up a third of its column on the screen, and is dark only when the camera is."""
+    def preview_black(self, cameras: list) -> str:
+        """The preview takes up a third of its column on the screen, and is dark only when the camera it shows is, any of them."""
         lit = lambda rgb: (rgb.max(axis=2) > 50).mean()
-        dark = lambda: lit(camera) > 0.5 and lit(self.rig.lab.screen()[::4, 500:1000:4]) < 0.05
+        dark = lambda: all(lit(camera) > 0.5 for camera in cameras) and lit(self.rig.lab.screen()[::4, 500:1000:4]) < 0.05
         if dark():
             self.tall()  # KWin moves the window back now and then
             return "the preview is black" if dark() else ""
@@ -201,17 +317,24 @@ class Day:
         seen = picture.find(rgb[int(y * h / 2):int((y + down) * h / 2), int(x * w / 2):int((x + across) * w / 2)])
         return seen if seen and seen.number is not None else None
 
-    def sources_in(self, frame, only_readable: bool = False) -> str:
-        """The first source that can be told in this picture."""
+    def sources_in(self, frame, shown: list, before=None) -> str:
+        """The first source that can be told in this picture. With an earlier picture too: the first whose clock can be read."""
         at, (w, h, _, _), data = frame
         rgb = picture.i420_to_rgb(data, w, h, 2)
         if self.phone_in(frame):
             return "the phone"
-        for source, x, y, across, down in self.shown():
+        for source, x, y, across, down in shown:
             if source != "phone":
-                part = rgb[int(y * h / 2):int((y + down) * h / 2), int(x * w / 2):int((x + across) * w / 2)]
-                old = test_cameras.age(part, at)
-                if old is not None and -0.3 < old < 60 if only_readable else test_cameras.colour_off(part, source) < 30:
+                part = lambda rgb: rgb[int(y * h / 2):int((y + down) * h / 2), int(x * w / 2):int((x + across) * w / 2)]
+                its_colour = test_cameras.colour_off(part(rgb), source) < 30
+                if not before:
+                    if its_colour:
+                        return source
+                    continue
+                old = test_cameras.age(part(rgb), at)
+                # A waiting screen that stands still can look like a clock, one that gets older all the time
+                then = test_cameras.age(part(picture.i420_to_rgb(before[2], w, h, 2)), before[0]) if before[1][:2] == (w, h) else None
+                if old is not None and -0.3 < old < 60 and (its_colour or then is None or abs(old - then) < (at - before[0]) / 2):
                     return source
         return ""
 
@@ -221,6 +344,7 @@ class Day:
         """Does it and judges the picture, the banners and the log. False when something was wrong."""
         self.at += 1
         began, problem = time.monotonic(), ""
+        before, no_wall = {slot: {s for s, *_ in self.shown(slot)} for slot in range(4)}, self.no_wall()
         try:
             if said := does():
                 name = f"{name}: {said}"
@@ -233,15 +357,18 @@ class Day:
                 time.sleep(0.6)
                 problem = self.wrong()
                 if problem:
-                    time.sleep(2)
+                    time.sleep(5 if self.hides_crowds else 2)  # Privacy blur counts for a while before it hides or shows
                     again = self.wrong()
                     problem = f"right at first, then {problem}{'' if again else ', for a moment'}"
         except Trouble as e:
             took, problem = time.monotonic() - began, str(e)
-        if black := [s for s in self.watch.since(began) if s[2] < 17.5 and s[3] < 2]:
-            self.tell(name, f"{len(black)} black pictures")
+        for line in self.in_between(began, before, no_wall and self.no_wall()):
+            self.tell(name, line)
         said = self.new_log()
-        banner = self.banner()
+        # One that only came up after the picture was found right gets its time too
+        until = time.monotonic() + 15
+        while (banner := self.banner()) and took < 14 and time.monotonic() < until:
+            time.sleep(0.25)
         for line in [*([problem] if problem else []), *said, *([f"the banner '{banner}' stays"] if banner else [])]:
             self.tell(name, line)
         print(f"{self.at:4} {'FAIL' if problem or said or banner else 'ok  '} {took:4.1f} s  {name}{f' -> {problem}' if problem else ''}", flush=True)
@@ -249,19 +376,37 @@ class Day:
             self.recover()
         return not problem
 
+    def in_between(self, began: float, before: dict, no_wall: bool) -> list:
+        """What was wrong with single pictures since then, in cameras that showed `before`. no_wall: the person's room was hidden all along."""
+        problems = []
+        for slot, watch in self.watches.items():
+            seen, name = watch.since(began), f"Telescope #{slot + 1}: " if slot else ""
+            if black := [s for s in seen if s.black]:
+                problems.append(f"{name}{len(black)} black pictures")
+            # The cutout holds on to somebody who walked out for up to a second, with the room where they were
+            if no_wall and (clear := [s for s in seen if s.wall > (0.04 if 0 < s.at - self.left < 2.5 else 0.002)]):
+                problems.append(f"{name}{len(clear)} pictures with the room behind the person, {clear[0].at - began:.2f} s after the step began")
+            meant = before[slot] | {s for s, *_ in self.shown(slot)}
+            # One camera's colour in the corner says nothing where a layout goes out
+            joined = not slot and (self.layout or len(before[slot]) > 1)
+            if not joined and (strange := [s for s in seen if s.whose and s.whose not in meant]):
+                problems.append(f"{name}{len(strange)} pictures of {strange[0].whose}, which doesn't go there")
+        return problems
+
     def tell(self, step: str, what: str) -> None:
         self.found.append(f"step {self.at}, {step}: {what}")
         folder = self.rig.out / "day"
         folder.mkdir(exist_ok=True)
         with open(folder / "found.txt", "a") as out:
-            out.write(f"{time.strftime('%H:%M:%S')} {self.found[-1]}   [{'streaming ' + (self.layout or self.main) if self.streaming else 'stopped'}, hidden {self.hidden}, {self.changed}]\n")
+            out.write(f"{time.strftime('%H:%M:%S')} {self.found[-1]}   [{'streaming' if self.streaming else 'stopped'} {self.layout or ''} {self.places}, hidden {self.hidden}, {self.changed}{', hides crowds' if self.hides_crowds else ''}{', two people' if self.cameras.people > 1 else ''}]\n")
         self.rig.lab.screenshot(folder / f"{self.at}-preview.png")
         self.tall(above=0)
         self.rig.lab.screenshot(folder / f"{self.at}-window.png")
         self.tall()
-        if frames := self.rig.camera.since(0):
-            _, (w, h, _, _), data = frames[-1]
-            Image.fromarray(picture.i420_to_rgb(data, w, h, 2)).save(folder / f"{self.at}-camera.png")
+        for slot in self.watches:
+            if frames := (self.extra.at(slot) if slot else self.rig.camera).since(0):
+                _, (w, h, _, _), data = frames[-1]
+                Image.fromarray(picture.i420_to_rgb(data, w, h, 2)).save(folder / f"{self.at}-camera{slot or ''}.png")
 
     def new_log(self) -> list:
         """Errors and panics since the last look, and the banners that came up."""
@@ -273,19 +418,26 @@ class Day:
     def banner(self) -> str:
         """A banner on the window although everything works."""
         names = [name for role, name, _ in self.desktop.nodes() if role == "panel"]
-        return next((n for n in names if n in self.told), "")
+        return next((n for n in names if n in self.told and not (self.waiting() and "isn't set up yet" in n)), "")
 
     def recover(self) -> None:
         """Back to something that works, so one fault isn't counted in every step after it."""
         try:
             for title in ("Settings", "Cameras"):
                 self.rig.lab.close_windows(title)
-            self.reset_effects()
+            self.changed_back()
+            self.cameras.people = 1
+            if self.hides_crowds:
+                self.crowds()
             if self.sound:
                 # Its card is the phone's, which another camera may have taken the place of
                 self.act("phone.pick", op="set", option=self.ids["phone"])
                 self.act("microphone.on", mode="off")
-                self.act("phone.pick", op="set", option=self.ids[self.main])
+                self.act("phone.pick", op="set", option=self.ids[self.live()[0]])
+            if self.waiting():
+                # Their banner would be on every step
+                self.extra.password(True)
+                self.set_up("OK")
             self.act("streaming.start_stop", mode="stop")
             time.sleep(2)
             self.streaming, self.sound = False, False
@@ -297,18 +449,21 @@ class Day:
             self.streaming, self.layout, self.hidden, self.read = False, None, False, 0
 
     def someone(self) -> str:
-        """One of the cameras in the picture, with the cards showing its settings."""
-        source = self.dice.choice([s for s, *_ in self.shown()])
-        if self.layout:
-            self.act("phone.pick", op="set", option=self.ids[source])
+        """One of the cameras to be seen, with the cards showing its settings."""
+        source = self.dice.choice(self.live())
+        self.show_cards(source)
         return source
 
-    def reset_effects(self) -> str:
-        """Everything that changes a picture off again, on each camera in it that had it."""
-        for source, *_ in self.shown():
+    def show_cards(self, source: str) -> None:
+        # One camera alone is always the one the cards show, and picking another would put that in its place
+        if len(self.live()) > 1:
+            self.act("phone.pick", op="set", option=self.ids[source])
+
+    def changed_back(self) -> str:
+        """Everything that changes a picture off again, on each camera to be seen that had it."""
+        for source in self.live():
             if changes := self.changed.pop(source, None):
-                if self.layout:
-                    self.act("phone.pick", op="set", option=self.ids[source])
+                self.show_cards(source)
                 for name in changes:
                     does = EFFECTS[name][2] if name in EFFECTS else ("transforms.reset", {})
                     self.act(does[0], **does[1])
@@ -323,17 +478,145 @@ class Day:
             self.act("streaming.start_stop", mode="start" if self.streaming else "stop")
             if how:
                 time.sleep(self.dice.choice([0.05, 0.4, 1.5]))
-        return ("start" if self.streaming else "stop") + (", quickly after each other" if how else "")
+        began = self.streaming
+        if not self.live():
+            self.streaming = False  # it says why in a banner
+        return ("start" if began else "stop") + (", quickly after each other" if how else "")
 
     def other_camera(self) -> str:
-        """Another source for Telescope, in the Cameras window."""
-        self.main = self.dice.choice([s for s in self.ids if s != self.main])
+        """Another source for one of the virtual cameras, in the Cameras window. One that goes somewhere already changes places."""
+        slot = self.dice.choice([0, 0, 1, 1, 2, 3])
+        source = self.dice.choice([s for s in self.ids if s != self.places.get(slot) or (slot == 0 and self.layout)])
+        output = f"Telescope #{slot + 1}" if slot else "Telescope"
         self.desktop.click("Cameras")
-        self.desktop.click_in_list("Change what goes to Telescope", "sdk*" if self.main == "phone" else NAMES[self.main])
-        self.layout = None
-        time.sleep(0.5)
+        time.sleep(0.3)
+        name = "sdk*" if source == "phone" else self.names[source]
+        self.desktop.open_list(f"Change what goes to {output}" if self.filled(slot) else output, name)
+        if not self.desktop.can_press(name):
+            # The last one that can carry the layout, which its entry says
+            self.desktop.click("Close the list")
+            self.desktop.click("Done")
+            return f"{source} can't go to {output}"
+        self.desktop.click(name)
+        self.rig.wait(f"The list of cameras closing after {source} was picked for {output}", lambda: "Close the list" not in self.desktop.texts(), 3)
+        there = next((n for n, s in self.places.items() if s == source), None)
+        # One that streams never goes where no virtual camera is, and beside a layout none does: the app asks for them first
+        ready = lambda n: not n or self.extra.at(n)
+        runs = lambda n: n is not None and self.streaming and ready(n) and self.filled(n)
+        stays = (runs(there) and not ready(slot)) or (there is not None and runs(slot) and not ready(there)) or bool(self.streaming and self.layout and not ready(slot))
+        said = self.answer() if stays or not ready(slot) else ""
+        if said and not ready(slot):
+            # After a no, one that was in a layout before stays out, and any other has the place to wait at
+            stays = stays or not self.says()[slot]
+        if not stays or (ready(slot) and ready(there or 0)):
+            if slot == 0:
+                self.layout = None
+            old, self.places[slot] = self.places.get(slot), source
+            if there is not None and there != slot:
+                self.places.pop(there)
+                if old and not (there == 0 and self.layout):  # the layout has that place
+                    self.places[there] = old
+        self.leave_cameras()
+        return f"{source} to {output}{said}"
+
+    def filled(self, slot: int) -> bool:
+        return slot in self.places or (slot == 0 and self.layout is not None)
+
+    def answer(self, how: str = "") -> str:
+        """The question about more virtual cameras, when it's up."""
+        until = time.monotonic() + 2
+        while not (up := any(role == "frame" and name == "Set up more virtual cameras" for role, name, _ in self.desktop.nodes())) and time.monotonic() < until:
+            time.sleep(0.1)
+        if not up:
+            return ", not asked"
+        how = how or self.dice.choice(["Cancel", "wrong password", "OK", "OK", "OK"])
+        self.extra.password(how == "OK")
+        self.desktop.click("Cancel" if how == "Cancel" else "OK")
+        if how == "OK":
+            wait("Telescope #2 to #4", lambda: all(self.extra.at(n) for n in (1, 2, 3)), 10)
+        time.sleep(1)
+        # What waited for them has a Start button now
+        for button in [node for role, name, node in self.desktop.nodes() if role == "button" and name.startswith("Start ") and name[6:] in self.names.values()]:
+            button.do_action(0)
+        return f", {how}"
+
+    def says(self) -> dict:
+        """Which camera the open Cameras window has for each virtual one, "" for none."""
+        panels = {name: node.get_description() for role, name, node in self.desktop.nodes() if role == "panel" and re.fullmatch(r"Telescope( #\d)?", name)}
+        whose = {**{name: source for source, name in self.names.items()}, "sdk": "phone"}
+        return {slot: next((s for name, s in whose.items() if re.match(re.escape(name) + r"(?! \()", panels.get(f"Telescope #{slot + 1}" if slot else "Telescope", ""))), "") for slot in range(4)}
+
+    def leave_cameras(self) -> None:
+        """Shuts the Cameras window, once what it says goes where is what should."""
+        should = {slot: self.places.get(slot, "") for slot in range(4) if slot or not self.layout}
+        until = time.monotonic() + 3
+        while (now := {n: s for n, s in self.says().items() if n in should}) != should and time.monotonic() < until:
+            time.sleep(0.2)
         self.desktop.click("Done")
-        return self.main
+        if now != should:
+            self.places = {slot: source for slot, source in {0: self.main, **now}.items() if source}
+            raise Trouble(f"the Cameras window says {now}, not {should}")
+
+    def spare(self) -> list:
+        """The virtual cameras that can do without theirs: something else goes on."""
+        return [n for n in self.places if len(self.places) > 1 and (n or not self.layout) and (self.layout or any(m != n and (not m or self.extra.at(m)) for m in self.places))]
+
+    def take_out(self) -> str:
+        """Nothing goes to one of the virtual cameras any more."""
+        slot = self.dice.choice(self.spare())
+        source = self.places.pop(slot)
+        self.desktop.click("Cameras")
+        self.desktop.click("Take sdk*" if source == "phone" else f"Take {self.names[source]} out")
+        self.leave_cameras()
+        return f"{source} from Telescope{f' #{slot + 1}' if slot else ''}"
+
+    def set_up(self, how: str = "") -> str:
+        """More virtual cameras, after a no or once they were removed."""
+        self.desktop.click("Cameras")
+        self.desktop.click("Set up Telescope #*")
+        said = self.answer(how)
+        self.leave_cameras()
+        return said[2:]
+
+    def remove_cameras(self) -> str:
+        """The extra virtual cameras go, in Settings. Not while a camera goes to one of them, or an app has one open."""
+        used, read = self.streaming and any(self.places.get(n) for n in (1, 2, 3)), self.dice.random() < 0.3
+        slot = self.dice.choice([1, 2, 3])
+        before = [n for n in (1, 2, 3) if self.extra.at(n)]
+        read = read and slot in before
+        if read:
+            self.extra.read_by_app(slot, True)
+        self.settings("Virtual camera & phone", close=False)
+        buttons = [n for role, name, n in self.desktop.nodes() if role == "button" and name == "Remove" and n.get_description().startswith(("Remove the extra", "Stop the streams"))]
+        if not buttons:
+            raise Trouble("there's no button to remove the extra cameras")
+        buttons[-1].do_action(0)
+        time.sleep(3)
+        there = [n for n in (1, 2, 3) if self.extra.at(n)]
+        self.rig.lab.close_windows("Settings")
+        if read and there:
+            self.extra.read_by_app(slot, False)
+        if used and there != before:
+            raise Trouble(f"only {there} are left although cameras go to them")
+        if not used and not read and there:
+            raise Trouble(f"{there} are still there")
+        return "refused, in use" if used else f"left {there}, an app has #{slot + 1} open" if read else "gone"
+
+    def restart(self) -> str:
+        """Telescope quit and opened again, with another name for a source. Everything is as it was, but nothing streams."""
+        source, name = self.dice.choice(list(self.names)), self.dice.choice([n for n in OTHER_NAMES if n not in self.names.values()])
+        self.desktop.quit()
+        self.names[source] = name
+        path = self.desktop.profile / "telescope_config.json"
+        config = json.loads(path.read_text())
+        config["plugin_configs"]["connection"].setdefault("source_names", {})[self.ids[source]] = name
+        path.write_text(json.dumps(config))
+        self.desktop.start()
+        self.streaming, self.read = False, 0
+        self.tall()
+        self.desktop.click("Cameras")
+        self.leave_cameras()
+        return f"{source} is {name} now"
 
     def pick_layout(self) -> str:
         self.layout = self.dice.choice([name for name in self.layouts if name != self.layout])
@@ -344,11 +627,21 @@ class Day:
     def layout_off(self) -> str:
         self.act("composite.on", mode="off")
         self.layout = None
-        return ""
+        self.desktop.click("Cameras")
+        time.sleep(0.5)
+        now = self.says()
+        self.desktop.click("Done")
+        # A camera that got a virtual one of its own meanwhile may have left Telescope without any
+        if not now[0]:
+            self.places.pop(0, None)
+        elif self.main and now[0] != self.main:
+            raise Trouble(f"Telescope has {now[0]} after the layout, not {self.main}")
+        self.places.update({0: now[0]} if now[0] else {})
+        return f"{self.main} on Telescope"
 
     def effect(self) -> str:
         if self.changed and self.dice.random() < 0.5:
-            return self.reset_effects()
+            return self.changed_back()
         source = self.someone()
         name = self.dice.choice([e for e in EFFECTS if source == "phone" or e != "face exposure"])
         for does in EFFECTS[name][:2]:
@@ -356,6 +649,18 @@ class Day:
                 self.act(does[0], **does[1])
         self.changed.setdefault(source, set()).add(name)
         return f"{name} on {source}"
+
+    def auto_colours(self) -> str:
+        """Colour grading's Auto looks at the picture for a second, its button dimmed meanwhile."""
+        source = self.someone()
+        # The button answers only while the grade is on, and only where it can be seen
+        self.act("colour_grading.on", mode="on")
+        self.tall()
+        self.desktop.click("Auto colour grading")
+        self.changed.setdefault(source, set()).add("colour grading")
+        time.sleep(0.3)
+        wait("Auto being done", lambda: self.desktop.can_press("Auto colour grading"), 10)
+        return f"on {source}"
 
     def cinema(self) -> str:
         tool = self.dice.choice(CINEMA)
@@ -374,6 +679,57 @@ class Day:
         self.hidden = not self.hidden
         self.act("privacy_blur.now", mode="on" if self.hidden else "off")
         return "on" if self.hidden else "off"
+
+    def crowds(self) -> str:
+        """Privacy blur's switch: hide everything while more than one person is there."""
+        self.hides_crowds = not self.hides_crowds
+        self.act("privacy_blur.auto", mode="on" if self.hides_crowds else "off")
+        return "on" if self.hides_crowds else "off"
+
+    def busy(self) -> tuple:
+        """What the app has used so far, in seconds of a processor thread and of the graphics card."""
+        process, card = Path(f"/proc/{self.rig.lab.running['desktop'].pid}"), {}
+        for file in (process / "fdinfo").iterdir():
+            try:
+                text = file.read_text()
+            except OSError:
+                continue
+            if client := re.search(r"drm-client-id:\s*(\d+)", text):
+                card[client[1]] = sum(int(ns) for ns in re.findall(r"drm-engine-(?:gfx|compute):\s*(\d+) ns", text))
+        return sum(int(v) for v in (process / "stat").read_text().rsplit(")", 1)[1].split()[11:13]) / os.sysconf("SC_CLK_TCK"), sum(card.values()) / 1e9
+
+    def load(self) -> str:
+        """Everything that looks for people on and off again. What the app takes comes back to what it was."""
+        source = "person" if "person" in self.live() else self.someone()
+        self.show_cards(source)
+
+        def takes(seconds: float = 3) -> tuple:
+            time.sleep(2.5)
+            before = self.busy()
+            time.sleep(seconds)
+            return tuple((now - then) / seconds * 100 for now, then in zip(self.busy(), before))
+        names = ("background blur", "framing")
+        first = takes()
+        for name in names:
+            self.act(EFFECTS[name][0][0], **EFFECTS[name][0][1])
+        self.crowds()
+        during = takes()
+        for name in names:
+            self.act(EFFECTS[name][2][0], **EFFECTS[name][2][1])
+        self.crowds()
+        after = takes()
+        text = "processor {0:.0f}, {1:.0f}, {2:.0f} %, graphics card {3:.1f}, {4:.1f}, {5:.1f} %".format(*(t[i] for i in (0, 1) for t in (first, during, after)))
+        if after[0] > first[0] * 1.3 + 6 or after[1] > first[1] * 1.3 + 2:
+            raise Trouble(f"the load stays up: {text}")
+        return text
+
+    def walk_in(self) -> str:
+        """Somebody else comes into the person's picture, or leaves."""
+        self.cameras.people = 3 - self.cameras.people
+        if self.cameras.people == 1:
+            self.left = time.monotonic()
+        time.sleep(1.2)  # the way in or out
+        return f"{self.cameras.people} there"
 
     def hide_with(self) -> str:
         self.hide_how = "wait" if self.hide_how == "blur" else "blur"
@@ -447,7 +803,8 @@ class Day:
         """Saves how a camera is while nothing on it is changed, and goes back to that later."""
         source = self.someone()
         if source in self.presets:
-            self.act("presets.apply", name="Preset 1")
+            # The cards only go to a camera that is just starting once it has
+            wait("The cards of the camera with the preset", lambda: self._takes("presets.apply", {"name": "Preset 1"}), 5)
             self.changed.pop(source, None)
             return f"applied to {source}"
         if self.changed.get(source):
@@ -477,7 +834,7 @@ class Day:
 
     def camera_gone(self) -> str:
         """A test camera stops answering for a while."""
-        source = self.dice.choice([s for s, *_ in self.shown() if s != "phone"] or ["orange"])
+        source = self.dice.choice([s for s in self.live() if s != "phone"] or ["orange"])
         self.cameras.away.add(source)
         gone = self.dice.choice([1, 5, 12])
         time.sleep(gone)
@@ -514,7 +871,7 @@ class Day:
         try:
             self.act(name, **does)
         except Trouble as e:
-            if "Not streaming" in str(e):
+            if "Not streaming" in str(e) or "can be nothing right now" in str(e):
                 return False
             raise
         return True
@@ -541,11 +898,21 @@ class Day:
 
     def steps(self) -> list:
         """(how often, name, what) of everything that can be done now."""
-        out = [(12 if not self.streaming else 4, "stream", self.start_stop), (3, "layout", self.pick_layout), (3, "camera", self.other_camera), (2, "Cameras window", self.cameras_window),
+        out = [(12 if not self.streaming else 4, "stream", self.start_stop), (3, "layout", self.pick_layout), (6, "camera", self.other_camera), (2, "Cameras window", self.cameras_window),
                (1, "wait screen", self.wait_screen), (1, "start animation", self.start_animation), (2, "look", self.look), (1, "language", self.language), (2, "window", self.window),
-               (1, "tray", self.tray), (1, "hide with", self.hide_with)]
-        if self.streaming:
-            out += [(7, "effect", self.effect), (3, "turn", self.turn), (1, "cinema", self.cinema), (2, "preset", self.use_preset), (5 if self.hidden else 2, "Blur now", self.hide),
+               (1, "tray", self.tray), (1, "hide with", self.hide_with), (1, "restart", self.restart)]
+        if self.spare():
+            out.append((3, "take out", self.take_out))
+        if any(self.extra.at(n) for n in (1, 2, 3)):
+            out.append((1, "remove the extra cameras", self.remove_cameras))
+        elif any(self.places.get(n) for n in (1, 2, 3)):
+            out.append((3, "set up", self.set_up))
+        if self.people:
+            if self.streaming and self.live() and not self.changed and not self.hides_crowds:
+                out.append((2, "load", self.load))
+            out += [(2, "hide crowds", self.crowds), (3 if "person" in self.live() else 1, "somebody else", self.walk_in)]
+        if self.streaming and self.live():
+            out += [(7, "effect", self.effect), (3, "turn", self.turn), (2, "auto colours", self.auto_colours), (1, "cinema", self.cinema), (2, "preset", self.use_preset), (5 if self.hidden else 2, "Blur now", self.hide),
                     (1, "preview", self.preview), (2, "camera gone", self.camera_gone)]
         if self.layout:
             out.append((3, "layout off", self.layout_off))
@@ -581,5 +948,14 @@ class Day:
             self.step(name, does)
 
     def end(self) -> None:
-        self.watch.ended = True
+        for watch in self.watches.values():
+            watch.ended = True
+        self.extra.ended = True
         self.cameras.close()
+
+
+def install(pack: Path, folder: Path) -> None:
+    """The vision download, as the app leaves it once it's unpacked and checked."""
+    name = pack.stem.rsplit("-", 1)[1]
+    zipfile.ZipFile(pack).extractall(folder / name)
+    (folder / name / ".verified").write_text(name)

@@ -2,12 +2,12 @@
 
 from day import Day
 
-# What may be left over at the end beyond the first look, which is taken once everything was used a little
-LIMITS = {"memory": (80, "MB"), "graphics memory": (110, "MB"), "files": (12, ""), "threads": (10, ""), "processor": (8, " %")}
+# What may be left over at the end beyond the first look, which is taken once everything was used a little. A virtual microphone takes 16 files, and stays
+LIMITS = {"memory": (80, "MB"), "graphics memory": (110, "MB"), "files": (20, ""), "threads": (10, ""), "processor": (8, " %")}
 
 
 def run(rig):
-    day = Day(rig, rig.args.seed)
+    day = Day(rig, rig.args.seed, home=rig.args.home)
     day.begin()
     try:
         day.use(seconds=None if rig.args.steps else 200, steps=rig.args.steps or 1000)
