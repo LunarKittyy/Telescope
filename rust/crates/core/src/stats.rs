@@ -417,10 +417,15 @@ impl SourceStats {
         if pace == 0 || gap_ns <= 2 * pace { 0 } else { gap_ns - pace }
     }
 
+    /// How long ago the newest picture came in, 0 before the first.
+    fn waiting(&self, now_ns: u64) -> u64 {
+        let last = self.arrived_at_ns.load(Ordering::Relaxed);
+        if last > 0 { now_ns.saturating_sub(last) } else { 0 }
+    }
+
     /// The time lost to pauses up to now_ns, the one going on included.
     fn paused_until(&self, now_ns: u64) -> u64 {
-        let last = self.arrived_at_ns.load(Ordering::Relaxed);
-        self.paused_ns.load(Ordering::Relaxed) + if last > 0 { self.pause(now_ns.saturating_sub(last)) } else { 0 }
+        self.paused_ns.load(Ordering::Relaxed) + self.pause(self.waiting(now_ns))
     }
 
     /// The decoder finished this many frames.
@@ -1174,6 +1179,7 @@ fn sample(e: &mut Entry, now_ns: u64) -> (SourceSnapshot, Work) {
         shed_fps: (missing.paced + missing.step_failed) as f32 / dt as f32,
         lost_fps: (missing.lost_on_link + missing.waiting_for_keyframe) as f32 / dt as f32,
         paused,
+        waiting: e.stats.waiting(now_ns) as f32 / 1e9,
         network: link.route == Route::Network,
         phone: meta.phone.clone(),
         phone_fresh: std::mem::take(&mut meta.phone_fresh),
@@ -1203,8 +1209,10 @@ fn sample(e: &mut Entry, now_ns: u64) -> (SourceSnapshot, Work) {
         },
     };
     // Overdue is counted against how fast the pictures really come, so a camera that slowed down in the dark isn't late
-    let made = if target_fps > 0.0 { target_fps.min(rates.received_fps.max(1.0)) } else { 0.0 };
-    e.stats.pace_ns.store(if made > 0.0 { (1e9 / made) as u64 } else { 0 }, Ordering::Relaxed);
+    if rates.received_fps > 0.0 {
+        let made = target_fps.min(rates.received_fps.max(1.0));
+        e.stats.pace_ns.store(if made > 0.0 { (1e9 / made) as u64 } else { 0 }, Ordering::Relaxed);
+    }
     (snapshot, work)
 }
 

@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::i18n::tr;
-use telescope_core::link::{Link, PhoneControl, PhoneSession, PhoneStatus, Resolution, RoutePreference, StreamFormat, StreamRequest};
+use telescope_core::link::{Link, PhoneControl, PhoneSession, PhoneStatus, Resolution, RoutePreference, StreamFormat, StreamRequest, UsbNote};
 use telescope_core::py::truthy;
 use telescope_core::source::{ControlClient, PairedPhone, RouteSpec, StreamSource};
 use telescope_core::ui::{IssueAction, IssueDoes, Until};
@@ -232,6 +232,7 @@ pub fn recovery_probed(host: &dyn SourceHost, source: &SourceRef, generation: u6
         return;
     }
     phone.link.accept_recovery(phone.id.as_deref(), res);
+    phone.inner.borrow_mut().last_look = Some(res.clone());
     let stopped_key = format!("stopped:{}", source.id_str());
     match res.status {
         PhoneStatus::NotPaired | PhoneStatus::LocalOnly | PhoneStatus::PhoneOutdated | PhoneStatus::DesktopOutdated => {
@@ -487,6 +488,8 @@ struct PhoneInner {
     recovery_gen: u64,
     /// Looks for the phone since the stream dropped.
     recovery_rounds: u32,
+    /// What the last of them found.
+    last_look: Option<Resolution>,
     recovery_route: Option<RouteSpec>,
     route_tries: u32,
     /// Recovery is opening the stream on a route: the next look waits for how that went.
@@ -1046,7 +1049,13 @@ impl SourceKind for PhoneKind {
         if matches!(&self.inner.borrow().route, Some(RouteSpec::Usb { serial }) if self.link.cable_keeps_dropping(serial)) {
             return tr("The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port.");
         }
-        tr("Open Telescope on it.")
+        let inner = self.inner.borrow();
+        let look = inner.last_look.as_ref().filter(|l| l.status == PhoneStatus::Unreachable);
+        match inner.route {
+            Some(RouteSpec::Network { .. }) if !look.is_some_and(|l| l.app_closed) => tr("Check that it's on the same network as this computer, with Telescope open."),
+            Some(RouteSpec::Usb { .. }) if look.is_some_and(|l| l.usb_note == Some(UsbNote::NoCable) && !l.app_closed) => tr("Check that the phone is plugged in or on the same network."),
+            _ => tr("Open Telescope on it."),
+        }
     }
     fn name(&self) -> String {
         self.phone().map_or_else(|| tr("the device"), |p| p.name)
@@ -1201,6 +1210,7 @@ impl SourceKind for PhoneKind {
             let mut inner = self.inner.borrow_mut();
             inner.recovery_route = None;
             inner.recovery_rounds = 0;
+            inner.last_look = None;
         }
         if let Some(session) = source.session() {
             self.probe(session.id);
@@ -2438,6 +2448,7 @@ mod tests {
 
     #[test]
     fn each_kind_of_source_says_what_to_do_when_its_gone() {
+        const SAME_NETWORK: &str = "Check that it's on the same network as this computer, with Telescope open.";
         struct Plain;
         impl SourceKind for Plain {
             fn name(&self) -> String {
@@ -2452,7 +2463,7 @@ mod tests {
         }
         assert_eq!(Plain.lost_hint(), "Check that the device is still on.");
         let (source, ..) = streaming();
-        assert_eq!(source.kind.lost_hint(), "Open Telescope on it.");
+        assert_eq!(source.kind.lost_hint(), SAME_NETWORK);
         let (offline, link, ..) = streaming();
         link.offline.store(true, Ordering::SeqCst);
         offline.kind.as_phone().unwrap().inner.borrow_mut().route = None;
@@ -2465,7 +2476,18 @@ mod tests {
         assert_eq!(offline.kind.lost_hint(), "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port.");
         offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(wifi());
         link.offline.store(false, Ordering::SeqCst);
-        assert_eq!(offline.kind.lost_hint(), "Open Telescope on it.", "the cable is no matter to a stream over Wi-Fi");
+        assert_eq!(offline.kind.lost_hint(), SAME_NETWORK, "the cable is no matter to a stream over Wi-Fi");
+        let found = |res: Resolution| {
+            offline.kind.as_phone().unwrap().inner.borrow_mut().last_look = Some(res);
+            offline.kind.lost_hint()
+        };
+        let nothing = || Resolution::new(PhoneStatus::Unreachable);
+        assert_eq!(found(nothing()), SAME_NETWORK, "its Wi-Fi may be gone");
+        assert_eq!(found(Resolution { app_closed: true, ..nothing() }), "Open Telescope on it.", "it is on the network");
+        link.dropping.store(false, Ordering::SeqCst);
+        offline.kind.as_phone().unwrap().inner.borrow_mut().route = Some(usb());
+        assert_eq!(found(Resolution { usb_note: Some(UsbNote::NoCable), ..nothing() }), "Check that the phone is plugged in or on the same network.");
+        assert_eq!(found(Resolution { usb_note: Some(UsbNote::AppClosed), ..nothing() }), "Open Telescope on it.");
         let browser = PluginKind::new(Arc::new(Mutex::new(Arc::new(Offered("x")))), None);
         assert_eq!(browser.lost_hint(), "Check that the device is still on.", "one that names nothing to check gets the usual");
     }

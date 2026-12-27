@@ -469,6 +469,30 @@ fn phone_refusal_is_shown() {
 }
 
 #[test]
+fn a_mic_the_phone_silences_says_so_until_the_sound_is_back() {
+    let polled = |silenced: bool| Event::PhonePolled { source_id: "phone".into(), session: 1, shown: true, state: json!({"cameras": [], "mic_silenced": silenced}) };
+    let mut r = Rig::new(backend());
+    r.set_config(json!({"enabled": true}));
+    r.start("phone");
+    r.event(polled(true));
+    assert_eq!(r.h.status(), tr(CONNECTING), "what is wrong with the connection comes first");
+    r.status_from_worker("ok", "");
+    assert_eq!((r.h.status(), r.h.text("status-kind")), (tr(PHONE_SILENT), "status_warn".into()));
+    assert_eq!(r.h.text("status-short"), "Silenced by the phone");
+    r.event(polled(false));
+    assert_eq!(r.h.status(), "");
+    r.event(polled(true));
+    assert_eq!(r.h.status(), tr(PHONE_SILENT));
+    r.toggle(false);
+    assert_eq!(r.h.status(), "", "a mic that is off has no problem");
+    r.toggle(true);
+    r.stop();
+    r.start("phone");
+    r.status_from_worker("ok", "");
+    assert_eq!(r.h.status(), "", "another stream starts without it");
+}
+
+#[test]
 fn setup_failure_is_shown() {
     let b = Arc::new(FakeBackend { prepare_err: "Couldn't create the virtual microphone: no pulse".into(), ..Default::default() });
     let mut r = Rig::new(b);

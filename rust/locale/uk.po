@@ -86,6 +86,9 @@ msgstr "Під час запуску комп'ютера з'явиться си�
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "Браузер зв'язався з цим комп'ютером, але ще не прийняв його сертифікат. Підтвердьте попередження."
 
+msgid "A call or another app on the phone is using the microphone, or the phone's microphone access is off."
+msgstr ""
+
 msgid "A command can't hold a key down. Pick another choice to copy its command."
 msgstr "Команда не може утримувати клавішу натиснутою. Виберіть інший варіант, щоб скопіювати його команду."
 
@@ -1101,6 +1104,9 @@ msgstr "Перевірити зараз"
 
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "Перевіряти раз на день наявність нових версій доданих плагінів, релізи яких публікуються на GitHub, і показувати їх тут. Нічого не завантажується."
+
+msgid "Check that it's on the same network as this computer, with Telescope open."
+msgstr ""
 
 msgid "Check that the app or camera is still streaming and on the same network"
 msgstr "Перевірте, чи програма або камера ще транслює і чи вони в одній мережі"
@@ -6551,6 +6557,9 @@ msgstr "Увійдіть безпосередньо на цьому комп'ю�
 
 msgid "Sign on another device"
 msgstr "Табличка на іншому пристрої"
+
+msgid "Silenced by the phone"
+msgstr ""
 
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Кумедні ефекти: клони, плащ-невидимка, малювання світлом, ретро-стилі та датамош."

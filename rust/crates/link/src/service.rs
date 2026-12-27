@@ -106,6 +106,8 @@ struct PresenceSearch {
     checked_generation: Option<u64>,
     last_check: f64,
     last_udp: Option<f64>,
+    /// What the last look for a dropped stream's phone said when it didn't find it.
+    found_nothing: Option<Resolution>,
     /// The app version its last presence announcement named.
     version: String,
     addresses: Vec<String>,
@@ -664,8 +666,19 @@ impl Link for LinkService {
     fn recovery_check(&self, source_id: Option<&str>) -> Resolution {
         self.shared.recovery_check(source_id, &|phone, pref| {
             let now = self.shared.now();
-            let due = self.searches.lock().unwrap().get_mut(&phone.id).is_none_or(|search| search.recovery_due(now));
-            if due { self.check(phone, pref) } else { Resolution::new(PhoneStatus::Unreachable) }
+            let mut last = None;
+            let due = self.searches.lock().unwrap().get_mut(&phone.id).is_none_or(|search| {
+                last = search.found_nothing.clone();
+                search.recovery_due(now)
+            });
+            if !due {
+                return last.unwrap_or(Resolution::new(PhoneStatus::Unreachable));
+            }
+            let res = self.check(phone, pref);
+            if let Some(search) = self.searches.lock().unwrap().get_mut(&phone.id) {
+                search.found_nothing = Some(res.clone()).filter(|r| r.status == PhoneStatus::Unreachable);
+            }
+            res
         })
     }
 

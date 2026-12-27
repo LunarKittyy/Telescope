@@ -14,6 +14,18 @@ class CameraGoneTest {
             listOf(1, 2, 3, 4, 5, null).map { CameraGone.ofReason(it) })
     }
 
+    @Test
+    fun `the notification says why there's no picture in place of the computer`() {
+        fun says(tooHot: Boolean = false, gone: CameraGone? = null, cameraOff: Boolean = false, micOn: Boolean = false) =
+            CameraStreamService.streamingNote(tooHot, gone, cameraOff, micOn)?.let { EnglishStrings.get(it) }
+        assertEquals(null, says(micOn = true))
+        assertEquals("Another app is using the camera. Streaming goes on when it's free.", says(gone = CameraGone.OTHER_APP, micOn = true))
+        assertEquals("Switch on Camera access in this phone's quick settings.", says(gone = CameraGone.ACCESS_OFF))
+        assertEquals("The phone is too hot. The stream is paused until it has cooled down.", says(tooHot = true))
+        assertEquals("Microphone is streaming, camera off", says(cameraOff = true, micOn = true))
+        assertEquals("Camera is off", says(cameraOff = true))
+    }
+
     private fun RetryWait.failing(tries: Int, from: Long): List<Long> {
         var now = from
         return List(tries) { next(now).also { now += it } }

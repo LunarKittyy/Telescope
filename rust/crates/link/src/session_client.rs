@@ -71,6 +71,8 @@ pub enum HelloStatus {
     Ok,
     /// Nothing answered.
     None,
+    /// The address turned the connection down at once: a device is there, with nothing on this port.
+    Closed,
     /// The phone has Local only on and answers only ping off USB (403).
     UsbOnly,
     /// Something answered over TLS, but not with the certificate this phone paired with: a reinstalled or other Telescope app, or any other TLS program.
@@ -156,6 +158,7 @@ impl SessionClient {
             Err(e) if https::pin_rejected(&e) => return self.who_answered(timeout),
             // A paired phone speaks TLS with its pin, so a plain HTTP listener here is something else (a recycled address, say)
             Err(e) if https::handshake_failed(&e) && plain_look(timeout) => return Hello::status(HelloStatus::NotTelescope),
+            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::ConnectionRefused => return Hello::status(HelloStatus::Closed),
             Err(_) => return Hello::status(HelloStatus::None),
         };
         let Some(phone_id) = body.get("phoneId").and_then(Value::as_str).filter(|id| !id.is_empty()) else {
@@ -435,7 +438,7 @@ mod tests {
     #[test]
     fn anything_but_a_hello_is_no_phone() {
         assert_eq!(phone(404, b"").1.hello(REQUEST_TIMEOUT).status, HelloStatus::None);
-        assert_eq!(SessionClient::new("http://127.0.0.1:1", PhoneAuth::new("tok", "")).hello(REQUEST_TIMEOUT).status, HelloStatus::None);
+        assert_eq!(SessionClient::new("http://127.0.0.1:1", PhoneAuth::new("tok", "")).hello(Duration::from_secs(5)).status, HelloStatus::Closed);
         assert_eq!(phone(200, b"[1]").1.hello(REQUEST_TIMEOUT).status, HelloStatus::None);
     }
 
@@ -500,7 +503,9 @@ mod tests {
             let timeout = Duration::from_millis(300);
             let status = client.hello_with(timeout, &|t| { probes.lock().unwrap().push(t); true }).status;
             assert_eq!(!probes.lock().unwrap().is_empty(), expect_probe, "port {port}");
-            assert_eq!(status, if expect_probe { HelloStatus::NotTelescope } else { HelloStatus::None }, "port {port}");
+            // Windows takes longer than this to say that a port is closed
+            let expected: &[HelloStatus] = if expect_probe { &[HelloStatus::NotTelescope] } else if port == refused { &[HelloStatus::Closed, HelloStatus::None] } else { &[HelloStatus::None] };
+            assert!(expected.contains(&status), "port {port}: {status:?}");
         }
     }
 

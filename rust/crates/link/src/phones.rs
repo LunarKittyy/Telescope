@@ -584,7 +584,7 @@ impl RouteResolver {
         let route = RouteSpec::Usb { serial: serial.to_string() };
         let client = (self.client)(&format!("https://127.0.0.1:{local}"), auth_of(phone));
         let hello = client.hello(crate::session_client::REQUEST_TIMEOUT);
-        if hello.status == HelloStatus::None {
+        if matches!(hello.status, HelloStatus::None | HelloStatus::Closed) {
             return self.old_port_phone_on_usb(phone, serial)
                 .map(|version| Resolution { route: Some(route), phone_version: version, ..Resolution::new(PhoneStatus::PhoneOutdated) });
         }
@@ -656,13 +656,13 @@ impl RouteResolver {
         if !hello.ok() {
             // Refused at once means the phone is up with nothing on this port: one not yet updated is on the old one. An address
             // that stayed silent for most of the wait isn't asked again, so a dead one doesn't take twice as long
-            if hello.status == HelloStatus::None && started.elapsed() < timeout / 2 {
+            if matches!(hello.status, HelloStatus::None | HelloStatus::Closed) && started.elapsed() < timeout / 2 {
                 let old = client_of(&format!("https://{ip}:{OLD_PING_PORT}"), auth_of(phone));
                 if let Some(version) = old_port_phone(&*old, phone, timeout) {
                     return Some(Resolution { route: Some(route), phone_version: version, ..Resolution::new(PhoneStatus::PhoneOutdated) });
                 }
             }
-            return None;
+            return (hello.status == HelloStatus::Closed).then(|| Resolution { app_closed: true, ..Resolution::new(PhoneStatus::Unreachable) });
         }
         if let Some(mismatch) = version_mismatch(&hello, route.clone()) {
             return Some(mismatch);
@@ -722,13 +722,15 @@ fn first_decided_ready(results: &[Option<Option<Resolution>>]) -> Option<Resolut
 
 /// Candidate order decides between several answers (the discovered address first); Ready wins, then the rest by how useful.
 fn pick_wifi_answer(results: Vec<Option<Option<Resolution>>>) -> Resolution {
+    // Only at the address it was last at: an older one can be another device's by now
+    let app_closed = matches!(results.first(), Some(Some(Some(first))) if first.app_closed);
     let answers: Vec<Resolution> = results.into_iter().flatten().flatten().collect();
     for wanted in [PhoneStatus::Ready, PhoneStatus::LocalOnly, PhoneStatus::NotPaired, PhoneStatus::PhoneOutdated, PhoneStatus::DesktopOutdated] {
         if let Some(answer) = answers.iter().find(|a| a.status == wanted) {
             return answer.clone();
         }
     }
-    Resolution { other_app: answers.iter().any(|a| a.other_app), other_telescope: answers.iter().any(|a| a.other_telescope), ..Resolution::new(PhoneStatus::Unreachable) }
+    Resolution { app_closed, other_app: answers.iter().any(|a| a.other_app), other_telescope: answers.iter().any(|a| a.other_telescope), ..Resolution::new(PhoneStatus::Unreachable) }
 }
 
 /// Why the connection isn't using USB, in the words the window shows.
@@ -764,6 +766,8 @@ pub(crate) mod tests {
         OtherCert,
         /// Answers without TLS, so not a Telescope app.
         Plain,
+        /// Turns the connection down.
+        Closed,
     }
 
     pub fn answers(id: &'static str, status: PingStatus, local_only: bool) -> Answer {
@@ -805,6 +809,9 @@ pub(crate) mod tests {
             }
             if matches!(a, Some(Answer::Plain)) {
                 return Hello::status(HelloStatus::NotTelescope);
+            }
+            if matches!(a, Some(Answer::Closed)) {
+                return Hello::status(HelloStatus::Closed);
             }
             if self.net.usb_only_hello.contains(&self.base) {
                 return Hello::status(HelloStatus::UsbOnly);
@@ -993,6 +1000,16 @@ pub(crate) mod tests {
             let res = resolver(&net, &[], true, &[]).0.resolve(&phone(), RoutePreference::Auto);
             assert_eq!((res.status, res.other_app, res.other_telescope), (PhoneStatus::Unreachable, false, true));
         }
+    }
+
+    #[test]
+    fn a_phone_with_the_app_closed_is_told_from_one_that_isnt_there() {
+        let at = |list: &[(&str, Answer)], discovered: &[&str]| resolver(&FakeNet::new(list), &[], true, discovered).0.resolve(&phone(), RoutePreference::Auto);
+        let closed = at(&[(WIFI, Answer::Closed)], &[]);
+        assert_eq!((closed.status, closed.app_closed), (PhoneStatus::Unreachable, true));
+        assert!(!at(&[], &[]).app_closed);
+        // An older address of the phone's can be another device's by now
+        assert!(!at(&[(WIFI, Answer::Closed)], &["192.168.1.77"]).app_closed);
     }
 
     #[test]

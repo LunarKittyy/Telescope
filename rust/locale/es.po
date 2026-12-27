@@ -86,6 +86,9 @@ msgstr "Al encender la computadora aparece una pantalla azul. Elige Enroll MOK, 
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "Un navegador se comunicó con esta computadora, pero todavía no aceptó su certificado. Toca para avanzar en la advertencia."
 
+msgid "A call or another app on the phone is using the microphone, or the phone's microphone access is off."
+msgstr ""
+
 msgid "A command can't hold a key down. Pick another choice to copy its command."
 msgstr "Un comando no puede mantener presionada una tecla. Elige otra opción para copiar su comando."
 
@@ -1100,6 +1103,9 @@ msgstr "Buscar ahora"
 
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "Busca una vez al día nuevas versiones de complementos agregados que publiquen lanzamientos en GitHub y muéstralas aquí. No se descarga nada."
+
+msgid "Check that it's on the same network as this computer, with Telescope open."
+msgstr ""
 
 msgid "Check that the app or camera is still streaming and on the same network"
 msgstr "Verifica que la app o la cámara sigan transmitiendo y estén en la misma red"
@@ -6539,6 +6545,9 @@ msgstr "Inicia sesión directamente en esta computadora para usar el cable sin a
 
 msgid "Sign on another device"
 msgstr "Letrero en otro dispositivo"
+
+msgid "Silenced by the phone"
+msgstr ""
 
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Efectos divertidos como clones, capa de invisibilidad, pintura con luz, estilos retro y datamosh."

@@ -87,6 +87,9 @@ msgstr ""
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr ""
 
+msgid "A call or another app on the phone is using the microphone, or the phone's microphone access is off."
+msgstr ""
+
 msgid "A command can't hold a key down. Pick another choice to copy its command."
 msgstr ""
 
@@ -1090,6 +1093,9 @@ msgid "Check now"
 msgstr ""
 
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
+msgstr ""
+
+msgid "Check that it's on the same network as this computer, with Telescope open."
 msgstr ""
 
 msgid "Check that the app or camera is still streaming and on the same network"
@@ -6529,6 +6535,9 @@ msgid "Sign in at this computer itself to use the cable without adb, because onl
 msgstr ""
 
 msgid "Sign on another device"
+msgstr ""
+
+msgid "Silenced by the phone"
 msgstr ""
 
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."

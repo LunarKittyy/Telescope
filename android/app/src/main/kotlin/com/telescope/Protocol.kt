@@ -191,6 +191,7 @@ data class V1State(
     val camera_off: Boolean = false,  // streaming the mic with the camera closed
     val camera_error_code: String? = null,  // why the camera didn't turn back on: "camera_in_use"
     val camera_gone: String? = null,  // "other_app", "access_off" or "failed" (CameraGone) while the stream carries on without it; it opens again once it can
+    val mic_silenced: Boolean = false,  // the mic records, but Android gives it silence: a call or another app has it, or microphone access is off (Android 10)
     val notes: Boolean = false,  // holds notes from the computer
     val notes_shown: Boolean = false,  // and they're on the screen right now
     val notes_closed: Boolean = false,  // closed on the phone; they stay off its screen until new text comes
@@ -212,12 +213,13 @@ data class ControlResult(
     val switch: Long? = null,  // for a numbered camera control: its number, which the frames' lens tags carry from then on
 )
 
-// GET /v1/changes answer: carries revs and origin, and orientation once the phone knows it.
+// GET /v1/changes answer: carries revs and origin, orientation once the phone knows it, and mic_silenced while it is.
 @Serializable
 data class ChangesResult(
     val revs: Map<String, Int>,
     val origin: Map<String, String>,
     val orientation: Int? = null,  // left out until the phone knows how it is held
+    val mic_silenced: Boolean = false,  // see V1State
 )
 
 @Serializable

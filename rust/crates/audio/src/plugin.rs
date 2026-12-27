@@ -32,6 +32,7 @@ const SETTING_UP: &str = n_("Setting up…");
 const CONNECTING: &str = n_("Connecting…");
 const DOWNLOADING: &str = n_("Downloading VB-Cable from vb-audio.com…");
 const NO_MIC_NOTE: &str = n_("Telescope doesn't pass on this camera's microphone. To use it, choose it as the microphone in the app that uses the camera.");
+const PHONE_SILENT: &str = n_("A call or another app on the phone is using the microphone, or the phone's microphone access is off.");
 const MIC_FIRST: &str = n_("Turn the microphone on to use this");
 const NO_MIC_TIP: &str = n_("This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead.");
 pub const METER_MS: u64 = 33;
@@ -119,6 +120,8 @@ fn short_of(text: &str, kind: &str, action_url: Option<&str>) -> String {
         String::new()
     } else if text == tr(NO_MIC_NOTE) {
         tr("No mic")
+    } else if text == tr(PHONE_SILENT) {
+        tr("Silenced by the phone")
     } else if text == tr(SETTING_UP) || text == tr(CONNECTING) {
         text.to_string()
     } else if text == tr(DOWNLOADING) {
@@ -355,6 +358,8 @@ pub struct MicrophonePlugin {
     noise_reduction: bool,
     /// Shown again when the panels come back to this mic's stream: (text, kind, action).
     said: (String, String, Option<(String, String)>),
+    /// The phone says Android gives it silence in place of the microphone.
+    phone_silent: bool,
     action_url: String,
     readout: String,
     /// The microphones the stream's phone says it has, as (id, name), and the one in use.
@@ -412,6 +417,7 @@ impl MicrophonePlugin {
             auto_level: false,
             noise_reduction: false,
             said: (String::new(), "dim".into(), None),
+            phone_silent: false,
             action_url: String::new(),
             readout: String::new(),
             inputs: Vec::new(),
@@ -477,6 +483,9 @@ impl MicrophonePlugin {
             text = if self.enabled { on_elsewhere(name) } else { String::new() };
             kind = "dim".into();
             action = None;
+        } else if self.phone_silent && self.worker.is_some() && text.is_empty() {
+            // Connected, so the meter alone would say it's working
+            (text, kind) = (tr(PHONE_SILENT), "warn".into());
         }
         self.action_url = action.as_ref().map(|a| a.1.clone()).unwrap_or_default();
         h.set_card(&json!({
@@ -964,6 +973,7 @@ impl MicrophonePlugin {
         if state.get("cameras").is_none() {
             return;
         }
+        self.set_phone_silent(h, state["mic_silenced"] == true);
         let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
         let inputs: Vec<(String, String)> = state.get("mics").and_then(Value::as_array).into_iter().flatten()
             .map(|mic| (text(mic, "id"), text(mic, "name"))).filter(|(id, _)| !id.is_empty()).collect();
@@ -982,7 +992,14 @@ impl MicrophonePlugin {
         self.show_inputs(h);
     }
 
+    fn set_phone_silent(&mut self, h: &mut dyn MicHost, silent: bool) {
+        if std::mem::replace(&mut self.phone_silent, silent) != silent {
+            self.reshow(h);
+        }
+    }
+
     fn forget_inputs(&mut self, h: &mut dyn MicHost) {
+        self.set_phone_silent(h, false);
         if !self.inputs.is_empty() {
             self.inputs.clear();
             self.input.clear();

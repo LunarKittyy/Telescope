@@ -5,16 +5,20 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
 import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
+import android.os.Build
 import androidx.core.content.ContextCompat
 import java.util.concurrent.atomic.AtomicBoolean
 
 // Records the microphone only while at least one listener is connected, and hands each 10 ms chunk
 // to [onChunk]. start() is idempotent; stop() ends recording.
-class AudioStreamer(private val context: Context, private val onChunk: (ByteArray) -> Unit) {
+class AudioStreamer(private val context: Context, onSilenced: (Boolean) -> Unit, private val onChunk: (ByteArray) -> Unit) {
+    private val silence = MicSilence(onSilenced)
     // One flag per recording: a stop() then quick start() mustn't let the old thread (mid-read) carry on beside the new one.
     private var running: AtomicBoolean? = null
     private var loop: MicLoop? = null
@@ -78,14 +82,32 @@ class AudioStreamer(private val context: Context, private val onChunk: (ByteArra
             record.release()
             return null  // another app has the mic
         }
+        val callback = watchSilence(record)
         return object : MicSource {
             override fun read(buf: ByteArray, off: Int, len: Int) = record.read(buf, off, len)
             override fun stop() { record.stop() }
             override fun release() {
+                if (Build.VERSION.SDK_INT >= 29 && callback != null) runCatching { record.unregisterAudioRecordingCallback(callback) }
+                silence.closed(record)
                 effects.forEach { runCatching { it.release() } }
                 record.release()
             }
         }
+    }
+
+    private fun watchSilence(record: AudioRecord): AudioManager.AudioRecordingCallback? {
+        if (Build.VERSION.SDK_INT < 29) return null
+        val callback = object : AudioManager.AudioRecordingCallback() {
+            override fun onRecordingConfigChanged(configs: List<AudioRecordingConfiguration>) {
+                configs.firstOrNull { it.clientAudioSessionId == record.audioSessionId }?.let { silence.changed(record, it.isClientSilenced) }
+            }
+        }
+        // Registered before the first look, so a change in between isn't missed
+        silence.opened(record) {
+            runCatching { record.registerAudioRecordingCallback(Runnable::run, callback) }
+            runCatching { record.activeRecordingConfiguration?.isClientSilenced }.getOrNull() == true
+        }
+        return callback
     }
 
     @Synchronized

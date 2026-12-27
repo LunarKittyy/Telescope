@@ -85,6 +85,9 @@ msgstr "En blå skärm visas när datorn startar. Välj Enroll MOK, tryck sedan 
 msgid "A browser reached this computer but hasn't accepted its certificate yet. Tap through the warning."
 msgstr "En webbläsare nådde den här datorn men har inte godkänt dess certifikat än. Tryck dig förbi varningen."
 
+msgid "A call or another app on the phone is using the microphone, or the phone's microphone access is off."
+msgstr ""
+
 msgid "A command can't hold a key down. Pick another choice to copy its command."
 msgstr "Ett kommando kan inte hålla en tangent nedtryckt. Välj ett annat alternativ för att kopiera dess kommando."
 
@@ -1099,6 +1102,9 @@ msgstr "Sök nu"
 
 msgid "Check once a day for new versions of added plugins that publish releases on GitHub and show them here. Nothing is downloaded."
 msgstr "Sök en gång om dagen efter nya versioner av tillagda tillägg som publicerar utgåvor på GitHub och visa dem här. Inget laddas ner."
+
+msgid "Check that it's on the same network as this computer, with Telescope open."
+msgstr ""
 
 msgid "Check that the app or camera is still streaming and on the same network"
 msgstr "Kontrollera att appen eller kameran fortfarande strömmar och är på samma nätverk"
@@ -6538,6 +6544,9 @@ msgstr "Logga in direkt vid den här datorn för att använda kabeln utan adb, e
 
 msgid "Sign on another device"
 msgstr "Skylt på en annan enhet"
+
+msgid "Silenced by the phone"
+msgstr ""
 
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Lekfulla effekter som kloner, osynlighetsmantel, ljusmålning, retrolook och datamosh."

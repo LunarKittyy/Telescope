@@ -103,6 +103,24 @@ class MicLoopTest {
         assertEquals(0, loop.reopens)
     }
 
+    @Test
+    fun `only the newest recording says whether the mic is silenced`() {
+        val heard = mutableListOf<Boolean>()
+        val silence = MicSilence { heard += it }
+        silence.opened("first") { false }
+        assertEquals(emptyList<Boolean>(), heard)
+        silence.changed("first", true)
+        silence.changed("first", true)
+        assertEquals(listOf(true), heard)
+        // Reopened during the call: the old one closing doesn't mean the sound is back
+        silence.opened("second") { true }
+        silence.closed("first")
+        silence.changed("first", false)
+        assertEquals(listOf(true), heard)
+        silence.closed("second")
+        assertEquals(listOf(true, false), heard)
+    }
+
     private companion object {
         const val AudioRecordErrorDeadObject = -6  // AudioRecord.ERROR_DEAD_OBJECT
     }

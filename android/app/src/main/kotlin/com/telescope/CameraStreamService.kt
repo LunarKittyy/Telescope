@@ -299,10 +299,28 @@ class CameraStreamService : Service() {
         private const val BUSY_STUCK_MS = 20_000L
         private const val WAKE_LOCK_MS = 12 * 60 * 60 * 1000L
 
-        fun streamingText(context: Context, cameraOff: Boolean, micOn: Boolean = true): String = when {
-            cameraOff && micOn -> context.getString(R.string.notif_mic_streaming)
-            cameraOff -> context.getString(R.string.notif_camera_off)
-            else -> routeText(context) ?: context.getString(R.string.notif_camera_streaming)
+        // What the running stream's notification says
+        fun streamingText(context: Context): String {
+            val service = instance
+            val note = streamingNote(service?.heatPaused == true, service?.cameraGone, service?.cameraOff == true, service?.audio?.recording == true)
+            return note?.let(context::getString) ?: routeText(context) ?: context.getString(R.string.notif_camera_streaming)
+        }
+
+        // What it says in place of the computer it streams to, if anything
+        fun streamingNote(tooHot: Boolean, gone: CameraGone?, cameraOff: Boolean, micOn: Boolean): Int? =
+            pausedText(tooHot, gone) ?: when {
+                cameraOff && micOn -> R.string.notif_mic_streaming
+                cameraOff -> R.string.notif_camera_off
+                else -> null
+            }
+
+        // Why a running stream has no picture, for the app and the notification
+        fun pausedText(tooHot: Boolean, gone: CameraGone?): Int? = when {
+            tooHot -> R.string.status_too_hot
+            gone == CameraGone.OTHER_APP -> R.string.status_camera_taken
+            gone == CameraGone.ACCESS_OFF -> R.string.status_camera_access_off
+            gone == CameraGone.FAILED -> R.string.status_camera_failed
+            else -> null
         }
 
         // "To newmoon over USB", once a computer is watching
@@ -1076,7 +1094,7 @@ class CameraStreamService : Service() {
 
     // Null when the mic is recording; otherwise the reason the desktop shows.
     private fun startAudio(): MicProblem? {
-        val mic = audio ?: AudioStreamer(this) { chunk -> server?.sendAudio(chunk) }.also { audio = it }
+        val mic = audio ?: AudioStreamer(this, { phoneControls?.setMicSilenced(it) }) { chunk -> server?.sendAudio(chunk) }.also { audio = it }
         if (!mic.permitted()) {
             // The setup card on the phone offers it from now on.
             getSharedPreferences(PREFS_SETUP, MODE_PRIVATE).edit().putBoolean(KEY_MIC_WANTED, true).apply()
@@ -1294,6 +1312,7 @@ class CameraStreamService : Service() {
                 thermalStatus.takeIf { thermalListener != null },
                 thermalHeadroom.takeIf { thermalListener != null },
             ),
+            mic_silenced = changes?.mic_silenced ?: false,
             notes = NotesBoard.hasNotes,
             notes_shown = NotesBoard.hasNotes && NotesBoard.shown,
             notes_closed = NotesBoard.hasNotes && NotesBoard.dismissed,
@@ -1533,7 +1552,7 @@ class CameraStreamService : Service() {
         val pi = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return asLiveUpdate(this, NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Telescope").setContentText(streamingText(this, cameraOff, audio?.recording == true))
+            .setContentTitle("Telescope").setContentText(streamingText(this))
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(lookColor(R.attr.tsAccent))
             .setColorized(false)
@@ -1544,7 +1563,7 @@ class CameraStreamService : Service() {
     @android.annotation.SuppressLint("MissingPermission")
     private fun showStreamNotification() {
         if (controller == null) return
-        if (covered) { WaitingService.showStreaming(this, true, cameraOff, audio?.recording == true); return }
+        if (covered) { WaitingService.showStreaming(this, true); return }
         if (!inForeground) return
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIF_ID, buildNotification())
     }

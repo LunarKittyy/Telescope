@@ -10,7 +10,7 @@ hint = "No microphone, echo or a thin voice"
 h1 = "No sound, or it sounds bad"
 lede = "Start with the microphone you picked in the other app. The phone's mic has its own name there."
 covers = ["rust/crates/audio/src"]
-checked = "48c6c1683"
+checked = "a7504c7d0"
 +++
 
 {% <first> %}
@@ -47,6 +47,7 @@ Quit the call app fully and open it again if it was already open.
 
 - Turn the mic on in the **Microphone** card.
 - Allow the microphone for Telescope on the phone.
+- End a call on the phone, close other apps that use its microphone and check that **Microphone access** is on in its quick settings.
 - Switch **Mute**{{ <button_icon name="mic" /> }} off. It's on the card and in the tray menu.
 
 {% <pictures> %}
