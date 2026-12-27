@@ -778,7 +778,7 @@ class CameraStreamService : Service() {
     // a surface to use instead of [surface]; refused: the session wouldn't take that one and used [surface] instead
     fun attachPreviewSurface(
         surface: Surface,
-        sized: ((String, android.util.Size) -> Surface?)? = null,
+        sized: ((String, android.util.Size, Boolean) -> Surface?)? = null,
         refused: (() -> Unit)? = null,
     ) {
         controller?.let { previewOwner = it; it.attachPreviewSurface(surface, sized, refused) }

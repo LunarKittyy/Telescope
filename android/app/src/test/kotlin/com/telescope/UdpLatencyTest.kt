@@ -101,6 +101,22 @@ class UdpLatencyTest {
     }
 
     @Test
+    fun `a hiccup is ridden out at any rate, as it is at 30 fps`() {
+        for (fps in listOf(30, 60, 120)) {
+            var now = 0L
+            var asks = 0
+            val q = UdpSendQueue(clock = { now }, onNeedKey = { asks++ })
+            val frames = fps / 5  // 200 ms with nothing going out
+            repeat(frames) { i ->
+                now = i * 1000L / fps
+                assertFalse(q.offer(ByteArray(10), key = i == 0), "$fps fps, frame $i")
+            }
+            repeat(frames) { assertTrue(q.poll(0) is UdpJob.Live) }
+            assertEquals(0, asks)
+        }
+    }
+
+    @Test
     fun `a stale backlog goes on from a keyframe that is still young instead of starting over`() {
         var now = 0L
         var asks = 0

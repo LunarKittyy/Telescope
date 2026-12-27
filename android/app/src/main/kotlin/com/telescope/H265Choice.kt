@@ -41,6 +41,7 @@ class H265Choice {
     private var framesUnanswered = 0  // camera frames since the last packet
     private var lastCapFps: Int? = null
     private var usualMs: Double? = null  // H.264's delay from the camera to the packet, from just before H.265 took over
+    private var usualGapMs = 0L  // and the time between the camera's frames then
 
     /** The computer takes H.265 or doesn't. Told yes again after a failure, it's tried once more. */
     @Synchronized
@@ -107,6 +108,7 @@ class H265Choice {
         }
         if (!wanted || !helps || nowMs < triedMs + SCARCE_MS || nowMs - sinceMs < WINDOW_MS) return Step.STAY
         usualMs = delay() ?: return Step.STAY
+        usualGapMs = gap()
         triedMs = nowMs  // one that can't be tried right now is asked for again later
         return Step.TRY
     }
@@ -119,8 +121,15 @@ class H265Choice {
         if (out.size < asked * KEEPS_UP) return SLOW
         val usual = usualMs ?: return null
         val now = delay() ?: return null
-        return LATE.takeIf { now > usual + maxOf(LATE_MS, 1000.0 / fps.coerceAtLeast(1)) }
+        val late = usual + maxOf(LATE_MS, 1000.0 / fps.coerceAtLeast(1))
+        if (now <= late) return null
+        // Slower frames (in the dark, or for heat) are exposed for longer and as many are on their way: that much later is the camera's doing
+        val slower = if (usualGapMs > 0) maxOf(1.0, gap().toDouble() / usualGapMs) else 1.0
+        return LATE.takeIf { now > late * slower }
     }
+
+    /** The time between the camera's frames lately: a longer one of them, so a change of pace isn't held against the encoder halfway. */
+    private fun gap(): Long = taken.zipWithNext { a, b -> b - a }.sorted().let { if (it.isEmpty()) 0L else it[it.size * 3 / 4] }
 
     /** The middle one of the delays lately, null with too few to say. */
     private fun delay(): Double? = out.mapNotNull { it.delayMs }.sorted().takeIf { it.size >= DELAYS }?.let { it[it.size / 2] }

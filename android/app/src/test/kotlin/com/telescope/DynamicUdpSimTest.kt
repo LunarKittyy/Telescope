@@ -137,7 +137,7 @@ class DynamicUdpSimTest {
                 rateBytes += size
                 frameNo++
                 if (!(waitingForKey && !key)) {
-                    if (frames.size >= UdpVideoClient.QUEUE) { frames.clear(); waitingForKey = true; wantKey = true; skips++ }
+                    if (frames.size >= UdpVideoClient.QUEUE || frames.size >= UdpVideoClient.STUCK_FRAMES && now - frames.first().atMs >= UdpVideoClient.STUCK_MS) { frames.clear(); waitingForKey = true; wantKey = true; skips++ }
                     else { frames.addLast(Queued(-1, size, key, now)); waitingForKey = false }
                 }
             }
