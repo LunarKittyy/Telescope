@@ -852,6 +852,10 @@ impl HostColour for Ctx<'_> {
         // The pipeline bakes the stages into a new LUT for the stream's step
         self.state.effects.push(Effect::FrameStep("colour".into()));
     }
+    fn set_left_colour_stage(&mut self, owner: &str, stage: Option<ColourStage>, order: i32, source_id: &str) {
+        self.state.colour.set_left_stage(owner, stage, order, source_id);
+        self.state.effects.push(Effect::ColourBehind);
+    }
     fn colour_split(&mut self, owner: &str, position: Option<f32>) {
         self.state.colour.set_split(owner, position);
         // A compare needs the picture from before the colour step kept for the preview

@@ -131,6 +131,8 @@ pub enum Effect {
     UseInPicture { source_id: Option<String>, on: bool },
     Tray(TrayAction),
     FrameStep(String),
+    /// A stream behind the panels has another colour stage.
+    ColourBehind,
     /// A plugin began hiding something: streams behind the panels run the steps they have on their last frame (Blur now follows them), before the shown stream's frame steps are asked for again.
     HideBehind,
     OpenSettings(String),

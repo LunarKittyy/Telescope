@@ -940,6 +940,8 @@ pub trait HostStills {
 /// The colour pipeline: every plugin's colour changes baked into one LUT per stream.
 pub trait HostColour {
     fn set_colour_stage(&mut self, owner: &str, stage: Option<ColourStage>, order: i32, source_id: Option<&str>);
+    /// A stage that wasn't ready when the panels left source_id's stream. It takes the place of the one the stream kept; nothing happens when they are back on it.
+    fn set_left_colour_stage(&mut self, owner: &str, stage: Option<ColourStage>, order: i32, source_id: &str);
     fn colour_split(&mut self, owner: &str, position: Option<f32>);
 }
 

@@ -175,6 +175,8 @@ struct Parsed {
 type LutCame = Option<(Option<(u128, u64)>, Result<Arc<CubeLut>, ReadError>)>;
 /// A LUT file read on its thread: which read it was, the path, and what came of it.
 type LutRead = (u64, String, LutCame);
+/// A camera the panels left while its LUT was read: which read that was, the camera and the rest of its grade.
+type LeftGrade = (u64, String, Grade);
 
 fn stamp(path: &Path) -> Option<(u128, u64)> {
     let meta = std::fs::metadata(path).ok()?;
@@ -210,6 +212,7 @@ pub struct ColourGradingPlugin {
     lut_gen: u64,
     lut_loading: bool,
     lut_slot: Arc<Mutex<Vec<LutRead>>>,
+    lut_left: Vec<LeftGrade>,
     stage_slot: Arc<Mutex<Option<(u64, ColourStage)>>>,
     /// 0 tone curves, 1 hue vs sat, 2 hue vs hue.
     curve: usize,
@@ -259,6 +262,7 @@ impl ColourGradingPlugin {
             lut_gen: 0,
             lut_loading: false,
             lut_slot: Arc::new(Mutex::new(Vec::new())),
+            lut_left: Vec::new(),
             stage_slot: Arc::default(),
             curve: 0,
             channel: 0,
@@ -454,10 +458,20 @@ impl ColourGradingPlugin {
         (self.grade.lut, self.lut_problem) = came.map_or_else(Default::default, |came| self.kept_read(&path, came));
     }
 
-    /// The LUT's read finished: it goes into the grade unless the file, the path or the switch changed since.
+    /// The LUT's read finished: it goes to the camera it was for, unless the file, the path or the switch changed since.
     fn lut_landed(&mut self, host: &mut dyn Host) {
         let done: Vec<LutRead> = std::mem::take(&mut *self.lut_slot.lock().unwrap_or_else(|e| e.into_inner()));
-        let Some((_, path, came)) = done.into_iter().find(|(generation, path, _)| *generation == self.lut_gen && *path == self.lut_path) else { return };
+        let mut mine = None;
+        for (generation, path, came) in done {
+            if let Some(i) = self.lut_left.iter().position(|(left, ..)| *left == generation) {
+                let (_, camera, grade) = self.lut_left.remove(i);
+                let grade = Grade { lut: self.kept_read(&path, came).0, ..grade };
+                host.set_left_colour_stage(OWNER, (!grade.is_identity()).then(|| build_stage(&grade)), 0, &camera);
+            } else if generation == self.lut_gen && path == self.lut_path {
+                mine = Some((path, came));
+            }
+        }
+        let Some((path, came)) = mine else { return };
         if !std::mem::take(&mut self.lut_loading) || !self.on {
             return;
         }
@@ -1177,6 +1191,15 @@ impl Plugin for ColourGradingPlugin {
         self.auto_abort(host);
         self.auto.ready = false;
         self.show_auto(host);
+    }
+
+    fn on_focus_lost(&mut self, host: &mut dyn Host) {
+        self.on_stream_stop(host);
+        let Some(camera) = host.focused_source_id() else { return };
+        self.lut_left.retain(|(_, left, _)| *left != camera);
+        if self.lut_loading {
+            self.lut_left.push((self.lut_gen, camera, self.grade.clone()));
+        }
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {

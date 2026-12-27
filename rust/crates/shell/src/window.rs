@@ -2479,6 +2479,7 @@ impl Window {
             }
             Effect::FrameStep(_) => self.refresh_frame_steps(),
             Effect::HideBehind => self.hide_behind(),
+            Effect::ColourBehind => self.colour_baked(),
             Effect::CameraOn { on, auto } => self.set_camera_on(on, auto),
             Effect::MicChanged => self.mic_changed(),
             Effect::SourceSelected => self.source_selected(),

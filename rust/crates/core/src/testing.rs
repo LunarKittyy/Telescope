@@ -181,6 +181,8 @@ pub struct FakeHost {
     pub dialogs: Vec<crate::host::FileDialog>,
     /// Every set_colour_stage, in order, as (owner, stage).
     pub colour_stages: Vec<(String, Option<ColourStage>)>,
+    /// The stages for streams behind the panels, by source.
+    pub left_colour_stages: Vec<(String, Option<ColourStage>)>,
     /// What each owner last put on change_packets.
     pub packets: HashMap<String, Option<Arc<dyn PacketStepFactory>>>,
     /// What plugin_config() answers, by plugin name.
@@ -986,6 +988,9 @@ impl HostColour for FakeHost {
     fn set_colour_stage(&mut self, owner: &str, stage: Option<ColourStage>, order: i32, _source_id: Option<&str>) {
         self.note(format!("set_colour_stage {owner} {} {order}", stage.is_some()));
         self.colour_stages.push((owner.to_string(), stage));
+    }
+    fn set_left_colour_stage(&mut self, _owner: &str, stage: Option<ColourStage>, _order: i32, source_id: &str) {
+        self.left_colour_stages.push((source_id.to_string(), stage));
     }
     fn colour_split(&mut self, owner: &str, position: Option<f32>) {
         self.note(format!("colour_split {owner} {position:?}"));
