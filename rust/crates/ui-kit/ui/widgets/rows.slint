@@ -116,8 +116,10 @@ export component StatusLine inherits Rectangle {
 export component VisionStatus inherits Unfolding {
     in property <string> text;
     in property <bool> download;
+    // The last download didn't work, and text says why
+    in property <bool> failed;
     // The short status and the button's words while there's a button, for a card that waits on something other than a download
-    in property <string> short: @tr("Download required");
+    in property <string> short: failed ? @tr("Download failed") : @tr("Download required");
     in property <string> action: @tr("Download");
     callback download-clicked;
     property <string> held-text;

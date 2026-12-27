@@ -462,9 +462,10 @@ impl SpoutSendPlugin {
                     short: tr("Background is off"), action: tr("Switch on"), does: Fix::SwitchOn,
                 };
             }
-            let (text, download) = telescope_core::vision::status_text(true, "", false, &host.vision_state(), &host.vision_pack());
+            let pack = host.vision_pack();
+            let (text, download) = telescope_core::vision::status_text(true, "", false, &host.vision_state(), &pack);
             if !text.is_empty() {
-                return if download { Note { text, short: tr("Download required"), action: tr("Download"), does: Fix::Download } } else { Note { text, ..Note::default() } };
+                return if download { Note { text, short: if pack.error.is_empty() { tr("Download required") } else { tr("Download failed") }, action: tr("Download"), does: Fix::Download } } else { Note { text, ..Note::default() } };
             }
         }
         if self.solid >= SOLID_LOOKS {

@@ -35,6 +35,7 @@ export component FunPackCard inherits Card {
     in property <string> problem;
     in property <string> vision-text;
     in property <bool> vision-download;
+    in property <bool> vision-failed;
     callback effect-picked(int);
     callback download-clicked;
     callback plate-clicked;
@@ -231,6 +232,7 @@ export component FunPackCard inherits Card {
         VisionStatus {
             text: vision-text;
             download: vision-download;
+            failed: vision-failed;
             download-clicked => { root.download-clicked(); }
         }
     }

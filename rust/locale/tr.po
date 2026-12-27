@@ -1960,6 +1960,9 @@ msgstr "İndir ve yükle"
 msgid "Download and switch on"
 msgstr "İndir ve aç"
 
+msgid "Download failed"
+msgstr ""
+
 #, python-brace-format
 msgid "Download failed: {error}"
 msgstr "İndirme başarısız oldu: {error}"

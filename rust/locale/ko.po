@@ -1957,6 +1957,9 @@ msgstr "다운로드 및 설치"
 msgid "Download and switch on"
 msgstr "다운로드 후 켜기"
 
+msgid "Download failed"
+msgstr ""
+
 #, python-brace-format
 msgid "Download failed: {error}"
 msgstr "다운로드 실패: {error}"

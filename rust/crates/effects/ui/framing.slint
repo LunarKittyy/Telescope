@@ -30,6 +30,7 @@ export component FramingCard inherits Card {
     in property <string> fits;
     in property <string> vision-text;
     in property <bool> vision-download;
+    in property <bool> vision-failed;
     callback switch-toggled-by-hand(bool);
     callback framing-moved(float);
     callback speed-moved(float);
@@ -228,6 +229,7 @@ export component FramingCard inherits Card {
         VisionStatus {
             text: vision-text;
             download: vision-download;
+            failed: vision-failed;
             download-clicked => { root.download-clicked(); }
         }
     }

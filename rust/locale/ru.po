@@ -1963,6 +1963,9 @@ msgstr "Скачать и установить"
 msgid "Download and switch on"
 msgstr "Скачать и включить"
 
+msgid "Download failed"
+msgstr ""
+
 #, python-brace-format
 msgid "Download failed: {error}"
 msgstr "Скачивание не удалось: {error}"

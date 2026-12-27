@@ -26,6 +26,7 @@ export component BackgroundCard inherits Card {
     in property <string> quality-tip;
     in property <string> cutout-text;
     in property <bool> cutout-download;
+    in property <bool> cutout-failed;
     // The window with the pictures to choose from
     property <bool> choosing;
     in property <[PictureTile]> pictures;
@@ -177,6 +178,7 @@ export component BackgroundCard inherits Card {
         VisionStatus {
             text: cutout-text;
             download: cutout-download;
+            failed: cutout-failed;
             download-clicked => { root.cutout-download-clicked(); }
         }
     }
