@@ -25,6 +25,20 @@ DBUS_CONFIG = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Confi
 <busconfig><type>session</type><listen>unix:path={bus}</listen><auth>EXTERNAL</auth><servicedir>{services}</servicedir>
 <policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>"""
 
+# A /dev with this computer's devices but its cameras, sound cards and USB ports, where the lab can add cameras of its own
+OWN_DEV = """mkdir {real}
+mount --rbind /dev {real}
+mount -t tmpfs -o mode=755 tmpfs /dev
+for node in {real}/*; do
+  there=/dev/${{node##*/}}
+  case $there in {camera}) ;; /dev/video*|/dev/v4l*|/dev/snd|/dev/bus) continue ;; esac
+  if [ -L "$node" ]; then cp -P "$node" "$there"
+  elif [ -d "$node" ]; then mkdir "$there"; mount --rbind "$node" "$there"
+  else touch "$there"; mount --bind "$node" "$there"; fi
+done
+umount -l {real}
+rmdir {real}"""
+
 
 class Trouble(Exception):
     """What went wrong, in one line. Inside a scenario it fails that scenario, outside one it ends the run."""
@@ -51,10 +65,10 @@ def run(*words, seconds: float = 30, **more) -> subprocess.CompletedProcess:
 
 def enter(command: list, camera: str | None) -> int:
     """Runs command in the closed room and gives its exit code. camera: the one real /dev/video node left visible."""
-    hide = [str(p) for p in Path("/dev").glob("video*") if str(p) != camera]
-    # Emptied for the lab, so no phone on a cable, sound card or window of this computer can be reached
-    empty = [f for f in (f"/run/user/{os.getuid()}", "/dev/snd", "/dev/bus/usb", "/sys/bus/usb/devices", "/tmp/.X11-unix") if Path(f).is_dir()]
-    script = "\n".join(["set -e", *(f"mount -t tmpfs tmpfs {f}" for f in empty), *(f"mount --bind /dev/null {p}" for p in hide), "hostname lab-computer", "ip link set lo up", 'exec "$@"'])
+    # Emptied for the lab, so no phone on a cable, sound card, window or camera settings of this computer can be reached
+    empty = [f for f in (f"/run/user/{os.getuid()}", "/sys/bus/usb/devices", "/sys/class/video4linux", "/tmp/.X11-unix", "/etc/modprobe.d", "/etc/modules-load.d") if Path(f).is_dir()]
+    script = "\n".join(["set -e", *(f"mount -t tmpfs tmpfs {f}" for f in empty), OWN_DEV.format(real=f"/run/user/{os.getuid()}/dev", camera=camera or "none"),
+                        "hostname lab-computer", "ip link set lo up", 'exec "$@"'])
     # A clean environment, or what this terminal was started from reaches the apps
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "USER", "TERM", "TMPDIR", "PYTHONPATH", "ANDROID_HOME", "ANDROID_SDK_ROOT", "TELESCOPE_RIG_FOLDER")}
     # The room ends when this pipe does, so also when this process is killed
@@ -288,16 +302,19 @@ class CameraFile:
 
     KEEP = 90
 
-    def __init__(self, folder: Path, library: Path | None = None):
-        """library: camera_file.c when it's compiled already."""
-        self.device, self.library = folder / "camera", library or self.compile(folder / "camera_file.so")
-        os.mkfifo(self.device)
-        self.env = {"LD_PRELOAD": str(self.library), "CAMERA_FILE": str(self.device)}
+    def __init__(self, device: Path, library: Path):
+        """library: camera_file.c when it's compiled already, or where to put it."""
+        self.device, self.library = device, library if library.exists() else self.compile(library)
+        if not device.exists():
+            os.mkfifo(device)
+        # Every camera whose path starts like this one's
+        self.env = {"LD_PRELOAD": str(self.library), "CAMERA_FILE": str(device).rstrip("0123456789")}
         self.frames, self.count, self.sizes, self.broken = [], 0, [], False
         self.lock = threading.Lock()
         # Open for writing too, so the pipe never ends when the app closes it
         self.pipe = os.open(self.device, os.O_RDWR)
         fcntl.fcntl(self.pipe, fcntl.F_SETPIPE_SZ, 1 << 20)
+        self.closed = False
         threading.Thread(target=self._read, daemon=True).start()
 
     @staticmethod
@@ -309,8 +326,8 @@ class CameraFile:
 
     def _read(self) -> None:
         size, buffer = None, b""
-        with os.fdopen(self.pipe, "rb", buffering=0, closefd=False) as pipe:
-            while True:
+        with os.fdopen(self.pipe, "rb", buffering=0) as pipe:
+            while not self.closed:
                 fresh = pipe.read(1 << 20)
                 if self.broken:
                     size, buffer, self.broken = None, b"", False
@@ -322,12 +339,20 @@ class CameraFile:
                         with self.lock:
                             self.sizes.append(size[:2])
                     elif size and len(buffer) >= size[3] and not b"TELESCOPE-CAMERA ".startswith(buffer[:17]):
+                        # A stop in the middle of a write leaves part of a picture in front of the next header, where the driver takes all of it or nothing
+                        if (cut := buffer.find(b"TELESCOPE-CAMERA ", 1, size[3])) > 0:
+                            buffer = buffer[cut:]
+                            continue
                         with self.lock:
                             self.count += 1
                             self.frames = [*self.frames[-self.KEEP:], (time.monotonic(), size, buffer[:size[3]])]
                         buffer = buffer[size[3]:]
                     else:
                         break
+
+    def close(self) -> None:
+        self.closed = True
+        os.write(self.pipe, b"\0")  # wakes the reader
 
     def restart(self) -> None:
         """The app is gone: half a picture it left mustn't be counted with the next one's."""

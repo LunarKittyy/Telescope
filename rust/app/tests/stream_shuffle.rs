@@ -454,6 +454,22 @@ fn start_streams_the_phone_that_is_shown_while_none_of_the_picked_cameras_is_the
     assert_eq!((show.going(), show.places()), (at(&[("webcam:desk", 0)]), picked));
 }
 
+/// Telescope's camera and one that is only in the joined picture, neither here yet at the start or only the second, with either one's cards on show at the last quit.
+#[test]
+fn a_camera_shown_until_the_picked_one_is_here_leaves_telescope_alone() {
+    let on_telescope = |show: &Show| show.r.w.state.borrow().grid.borrow().at(0).map(|c| c.source.clone());
+    for (picked, other) in [("webcam:desk", "webcam:desk"), ("webcam:door", "webcam:desk"), ("webcam:door", "pixel")] {
+        let show = Show::opened(&format!("shuffle-in-picture-{}-{}", &picked[7..], &other[other.len() - 4..]), json!({"selected_device": picked,
+            "plugin_configs": {"connection": {"phones": [{"id": "pixel", "name": "pixel", "token": "t"}], "selected_phone": picked}},
+            "cameras": [{"source": "webcam:door", "output": 0, "name": "Door"}, {"source": other, "output": null, "name": "Desk"}]}));
+        assert_eq!((show.selected().as_deref(), on_telescope(&show).as_deref()), (Some("pixel"), Some("webcam:door")));
+        ["webcam:desk", "webcam:door"].iter().for_each(|id| { show.r.offer(FakeSource::new(id)); });
+        show.r.pump();
+        assert_eq!((show.selected().as_deref(), on_telescope(&show).as_deref()), (Some(picked), Some("webcam:door")));
+        assert!(show.r.w.state.borrow().grid.borrow().only_in_picture(other));
+    }
+}
+
 /// A phone picked by hand takes the place of the camera that was picked, also when it's the one shown already.
 #[test]
 fn a_phone_picked_by_hand_takes_the_place_of_the_camera_that_isnt_there() {

@@ -61,7 +61,7 @@ class Session:
         video = threading.Thread(target=picture.write_video, args=(work / "camera.mp4",))
         video.start()
         self.lab.open()
-        self.camera = CameraDevice(self.args.camera) if self.args.camera else CameraFile(work)
+        self.camera = CameraDevice(self.args.camera) if self.args.camera else CameraFile(Path("/dev/video11"), work / "camera_file.so")
         self.phone = Phone(self.lab, self.args.apk.resolve(), work / "camera.mp4", self.args.image, self.args.memory, self.args.gpu)
         self.desktop = Desktop(self.lab, self.args.desktop.resolve(), self.camera)
         video.join()
@@ -137,6 +137,7 @@ class Session:
 
     failed = Trouble
     wait = staticmethod(wait)
+    now = staticmethod(time.monotonic)
 
     def pause(self, seconds: float) -> None:
         """Gives something that must not happen the time to."""

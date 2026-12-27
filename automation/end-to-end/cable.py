@@ -81,7 +81,7 @@ class Cable(Session):
         self.out = out
         self.lab = Machine(out / "lab")
         self.lab.open()
-        self.camera = CameraFile(self.lab.folder, HERE / "camera_file.so")
+        self.camera = CameraFile(self.lab.folder / "camera", HERE / "camera_file.so")
         self.phone = CablePhone(self.lab, REPO / "clip.h264")
         self.desktop = Desktop(self.lab, desktop, self.camera)
 

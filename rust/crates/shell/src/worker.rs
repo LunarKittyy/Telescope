@@ -2105,15 +2105,17 @@ impl Shared {
     }
 
     /// Up to which picture none goes to the virtual camera just opened: a stream that several cameras are put into there, and wasn't on the
-    /// camera before, made those without them, and one of them may be hidden in that picture.
+    /// camera before, made those without them, and one of them may be hidden in that picture. The other way round, one that carried several
+    /// cameras until it was moved here still has their joined picture, which isn't this camera's.
     fn not_for_here(&self) -> u64 {
         if !self.moved.load(Ordering::SeqCst) {
             return 0;
         }
         // No frame is on its way through the steps under this lock, and what comes after it knows of the move
         let mut publish = self.publish.lock().unwrap();
-        if publish.0.shows_others(&self.source_id) {
-            return self.slot.latest_picture().map_or(0, |(_, count)| count);
+        let several = publish.0.shows_others(&self.source_id);
+        if let Some((_, count)) = self.slot.latest_picture().filter(|(picture, _)| several || picture.metadata().layout_at().is_some()) {
+            return count;
         }
         self.moved.store(false, Ordering::SeqCst);
         0
@@ -3648,7 +3650,7 @@ mod tests {
     }
 
     /// Passes frames through, and says whether several cameras are in them.
-    struct SeveralCameras(bool);
+    struct SeveralCameras(Arc<AtomicBool>);
 
     impl FramePipeline for SeveralCameras {
         fn set_steps(&mut self, _steps: Vec<StagedStep>) {}
@@ -3656,21 +3658,24 @@ mod tests {
             frame
         }
         fn shows_others(&mut self, _source_id: &str) -> bool {
-            self.0
+            self.0.load(Ordering::SeqCst)
         }
         fn is_empty(&self) -> bool {
             false
         }
     }
 
-    /// What a worker sends the camera it was moved to: before its next frame, and once that is there.
-    fn sent_after_a_move(several: bool) -> (Vec<u8>, u8) {
+    /// What a worker sends the camera it was moved to: before its next frame, and once that is there. Told whether several cameras are in its frames before and after.
+    fn sent_after_a_move(before: bool, after: bool) -> (Vec<u8>, u8) {
         let (cams, log, go) = (Arc::new(Cams::default()), Log::default(), Arc::new(AtomicBool::new(false)));
         let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(10), flag(&go), Step::Frame(12), Step::Pause(Duration::from_secs(5))])]);
-        let w = start(WorkerSetup { slot: 4, ..setup(opener) }, Arc::new(WithPipeline(Box::new(move || Box::new(SeveralCameras(several))))), &cams, &log);
+        let several = Arc::new(AtomicBool::new(before));
+        let joins = several.clone();
+        let w = start(WorkerSetup { slot: 4, ..setup(opener) }, Arc::new(WithPipeline(Box::new(move || Box::new(SeveralCameras(joins.clone()))))), &cams, &log);
         wait_for(|| w.shared.slot.latest().is_some());
         w.set_parked(true);
         cams.sent.lock().unwrap().clear();
+        several.store(after, Ordering::SeqCst);
         w.move_to(0, (None, None), "Telescope");
         w.set_parked(false);
         wait_for(|| cams.life.lock().unwrap().last() == Some(&"open"));
@@ -3685,8 +3690,13 @@ mod tests {
 
     #[test]
     fn a_stream_moved_to_carry_several_cameras_sends_nothing_from_before() {
-        assert_eq!(sent_after_a_move(true), (vec![], 12), "its last picture was made without the others, and may show a hidden camera");
-        assert_eq!(sent_after_a_move(false).0.first(), Some(&10), "any other shows what it has at once");
+        assert_eq!(sent_after_a_move(false, true), (vec![], 12), "its last picture was made without the others, and may show a hidden camera");
+        assert_eq!(sent_after_a_move(false, false).0.first(), Some(&10), "any other shows what it has at once");
+    }
+
+    #[test]
+    fn a_stream_that_carried_several_cameras_sends_only_its_own_once_it_is_moved() {
+        assert_eq!(sent_after_a_move(true, false), (vec![], 12), "its last picture has the others in it, which don't go to this camera");
     }
 
     #[test]

@@ -1959,6 +1959,9 @@ msgstr "Ladda ner och installera"
 msgid "Download and switch on"
 msgstr "Ladda ner och slå på"
 
+msgid "Download failed"
+msgstr ""
+
 #, python-brace-format
 msgid "Download failed: {error}"
 msgstr "Nedladdningen misslyckades: {error}"

@@ -13,6 +13,7 @@ export component FaceExposureCard inherits Card {
     in property <string> follow-tip;
     in property <string> vision-text;
     in property <bool> vision-download;
+    in property <bool> vision-failed;
     callback switch-toggled-by-hand(bool);
     callback follow-clicked;
     callback download-clicked;
@@ -52,6 +53,7 @@ export component FaceExposureCard inherits Card {
             lead: held ? Theme.gap : 0px;
             text: vision-text;
             download: vision-download;
+            failed: vision-failed;
             download-clicked => { root.download-clicked(); }
         }
     }

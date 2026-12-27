@@ -205,6 +205,19 @@ fn a_running_fifth_camera_never_goes_to_a_virtual_camera_that_isnt_there() {
 }
 
 #[test]
+fn a_camera_picked_beside_the_picture_is_there_after_the_password_it_took() {
+    use std::sync::atomic::Ordering;
+    let r = opened("pic-pick-setup", joined(), true);
+    r.cameras.extras.store(0, Ordering::SeqCst);
+    stream(&r, 2);
+    pick(&r, 2, "third");
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(true)]).unwrap();
+    r.until("it streams there", |r| r.streaming().len() == 3);
+    assert_eq!(r.rows("camera-places")[2]["name"], "Third");
+}
+
+#[test]
 fn what_is_hidden_is_hidden_in_a_camera_that_is_only_in_the_picture_too() {
     let r = opened("pic-hide", joined(), true);
     stream(&r, 2);
@@ -677,6 +690,21 @@ fn switched_off_the_preview_is_the_picked_camera_again() {
     editor(&r, "take-off", vec![]);
     assert_eq!(r.w.preview_source().as_deref(), Some("oneplus"));
     assert!(r.w.state.borrow().preview_own_told);
+}
+
+/// The cards were OnePlus's when everything was stopped, which is only in the picture.
+#[test]
+fn switched_off_while_stopped_telescope_has_the_camera_picked_for_it() {
+    let r = opened("pic-off-stopped", joined(), true);
+    stream(&r, 2);
+    r.w.with_flow(|flow, host| flow.focus_stream(host, "oneplus"));
+    r.w.stop_all_streams();
+    r.pump();
+    assert_eq!(r.w.state.borrow().selected.as_deref(), Some("oneplus"));
+    editor(&r, "take-off", vec![]);
+    assert_eq!((places(&r)[0].as_str(), r.w.state.borrow().selected.as_deref()), ("Pixel", Some("pixel")));
+    stream(&r, 3);
+    is_going(&r, &[("pixel", 0)]);
 }
 
 /// A preset of the picture with these cameras in it, picked the way the Presets window does.

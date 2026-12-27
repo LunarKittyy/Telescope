@@ -174,7 +174,7 @@ impl Control {
         self
     }
 
-    /// Why vision can't work yet goes under it, with the Download button. The plugin says it through the facts vision-text and vision-download.
+    /// Why vision can't work yet goes under it, with the Download button. The plugin says it through the facts vision-text, vision-download and vision-failed.
     pub fn with_vision(mut self) -> Control {
         self.vision = true;
         self
@@ -282,7 +282,7 @@ impl Controls {
     pub fn page(mut self, ui: &str, title: &str, tip: &str, icon: &str, controls: Vec<Control>) -> Controls {
         for mut c in controls {
             if c.vision {
-                self.facts.extend([("vision-text".to_string(), json!("")), ("vision-download".to_string(), json!(false))]);
+                self.facts.extend([("vision-text".to_string(), json!("")), ("vision-download".to_string(), json!(false)), ("vision-failed".to_string(), json!(false))]);
             }
             if !c.problem.is_empty() {
                 self.facts.insert(property("problem", &c.key), json!(""));
@@ -629,7 +629,7 @@ impl Controls {
             let mut hangs = String::new();
             for c in tiles {
                 if c.vision {
-                    hangs += "VisionStatus { text: vision-text; download: vision-download; download-clicked => { root.download-clicked(); } }\n";
+                    hangs += "VisionStatus { text: vision-text; download: vision-download; failed: vision-failed; download-clicked => { root.download-clicked(); } }\n";
                 }
                 if !c.problem.is_empty() {
                     let why = property("problem", &c.key);

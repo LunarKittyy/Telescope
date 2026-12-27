@@ -9,6 +9,8 @@ python3 automation/end-to-end/rig.py run                  # every scenario, abou
 python3 automation/end-to-end/rig.py run stream torch --times 2
 python3 automation/end-to-end/rig.py list
 python3 automation/end-to-end/rig.py run a_day --seed 7 --steps 500   # a longer day with other steps
+python3 automation/end-to-end/rig.py run a_day first_download --vision Telescope-vision-linux-*.zip   # with the effects that find people
+python3 automation/end-to-end/rig.py run a_day --home 5.4.1   # the first day after an update
 python3 automation/end-to-end/rig.py long --for 2h        # one long stream, and what grew
 python3 automation/end-to-end/rig.py cable --vm "ssh tester@fedora-vm" --desktop Telescope-x86_64.AppImage   # a pretend USB phone, about 2 minutes
 ```
@@ -31,9 +33,15 @@ A scenario can use any profile: `rig.lab.wifi("thin-link")`, then `rig.lab.wifi(
 
 ## A day of use
 
-`a_day` keeps one desktop app open and does what a person does in a day, in a random order: start and stop, layouts with up to four cameras, effects, presets, wait screens, Blur now, settings, window sizes, sound, a phone that goes away. After every step it checks that the virtual camera shows the right cameras in the right places, live and not black, that no banner is left over and that the log has no error. The phone is one camera. The others are in `test_cameras.py`: each has its own colour and the time in its picture, which is how an old picture shows.
+`a_day` keeps one desktop app open and does what a person does in a day, in a random order. That's start and stop, layouts with up to four cameras, effects, presets, wait screens, Blur now, settings, window sizes, sound, a phone that goes away. Telescope #2 to #4 are set up, given to other cameras, taken away and removed while they are read. After every step it checks that the virtual camera shows the right cameras in the right places, live and not black, that no banner is left over and that the log has no error. The phone is one camera. The others are in `test_cameras.py`: each has its own colour and the time in its picture, which is how an old picture shows. A single picture of another camera is an error too, on any of the virtual cameras.
+
+`--vision` takes the download that finds people, a file of the releases. Background, Auto framing, Privacy blur and Expose for my face are then part of the day, on a fourth camera with one or two people in front of a striped wall. Once a wall is blurred or replaced, no picture may show its stripes. `--home 5.4.1` starts the day with the settings in `rust/fixtures/homes/5.4.1.json`.
 
 It prints a line for each step. What went wrong is in `day/found.txt` in the output folder, with a screenshot and the camera's picture. The same `--seed` does the same steps. A new control in the app gets a method in `day.py` and a line in `steps`.
+
+## The first download
+
+`first_download` gets the vision download from a pretend GitHub on this computer. It tries that without a network, cut off halfway, from two cards at once and slowly during a stream. The effects have to work right after it. It needs `--vision`.
 
 ## Long runs
 
@@ -53,6 +61,8 @@ The files it needs are copied over SSH. `cable_phone.py` connects a phone to the
 - `wifi.py` connects the emulator's network device to the computer's and delays or drops packets, using the link in `../smoothness/linkemu.py`.
 - `--gpu host` gives the emulator this computer's graphics card. With it, `phone_draws` checks the switches between phone and computer. Without it, the scenario checks that effects too heavy for the phone are refused.
 - `picture.py` finds the code in the pictures at the other end. It gives the frame's number, how the picture is turned, how far it's zoomed and its colours. The delay is worked out from the number and the time.
+- `extra_cameras.py` stands in for `pkexec` and `v4l2loopback-ctl`. With it the app adds and removes Telescope #2 to #4 without a driver. A scenario can refuse the password too.
+- `release.py` is the pretend GitHub, with a certificate only the app in the lab trusts.
 - `camera_file.c` replaces v4l2loopback and needs no driver. To go through a real one, give a spare device with `--camera /dev/video20`. That has to be added once as root (`v4l2loopback-ctl add -n "End to end" -x 1 /dev/video20`). The rig won't start while something uses the device and stops if another program opens it.
 
 ## Adding a scenario
@@ -71,6 +81,6 @@ Put a file in `scenarios/`. Its first line describes it and `run(rig)` has the s
 
 ## What it can't show
 
-Real lenses, focus, hardware encoders, heat, real Wi-Fi and the v4l2loopback driver (unless you give it a device).
+Real lenses, focus, hardware encoders, heat, real Wi-Fi and the v4l2loopback driver (unless you give it a device, which is Telescope's first camera only).
 
 The sleeping computer is a frozen app without a network. In a real sleep the app's timers and the graphics card stop too. The pretend USB phone doesn't run the phone app and has no adb. Android's question about the cable, phone makers' USB menus, damaged cables and Windows aren't covered.

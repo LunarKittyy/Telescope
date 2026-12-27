@@ -442,7 +442,7 @@ impl FiltersPlugin {
             }
         }
         let (text, download) = status_text(smoothing || !possible, "", false, &state, &pack);
-        self.controls.say(json!({"skin-available": possible, "vision-text": text, "vision-download": download}));
+        self.controls.say(json!({"skin-available": possible, "vision-text": text, "vision-download": download, "vision-failed": download && !pack.error.is_empty()}));
         self.controls.show(host);
     }
 }

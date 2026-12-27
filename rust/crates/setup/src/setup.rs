@@ -907,7 +907,7 @@ impl SetupPlugin {
 
     pub fn refresh_extras(&mut self, host: &mut dyn Host, text: Option<String>, kind: &str) {
         let extras: Vec<u32> = (1..self.outputs.max_slots()).filter(|n| self.outputs.slot_ready(*n)).collect();
-        let busy = host.stream_count() > 1;
+        let busy = extras.iter().any(|n| host.stream_on_camera(*n).is_some());
         let text = text.unwrap_or_else(|| extras.iter().map(|n| self.outputs.slot_label(*n)).collect::<Vec<_>>().join(", "));
         let p = &mut self.panel;
         p.extras = Line::new(text, kind);

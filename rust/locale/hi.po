@@ -1960,6 +1960,9 @@ msgstr "डाउनलोड और इंस्टॉल करें"
 msgid "Download and switch on"
 msgstr "डाउनलोड करें और चालू करें"
 
+msgid "Download failed"
+msgstr ""
+
 #, python-brace-format
 msgid "Download failed: {error}"
 msgstr "डाउनलोड विफल रहा: {error}"

@@ -690,10 +690,14 @@ fn extra_cameras_show_up_and_can_be_removed() {
     assert!(r.plugin.panel.extras_shown && !r.plugin.panel.extras_button);
 
     r.host.streaming = true;
-    r.host.streams = Some(2);
     *r.outputs.ready.lock().unwrap() = vec![1];
-    r.ui("devices", "shown", vec![]);
-    assert!(!r.plugin.panel.extras_enabled); // a stream still goes to one
+    // Several can stream for one picture on the first camera, and one alone can go to an extra one
+    for (streams, slot, free) in [(3, 0, true), (1, 1, false)] {
+        r.host.streams = Some(streams);
+        r.host.cameras = vec![(slot, "network:1".into(), None, None)];
+        r.ui("devices", "shown", vec![]);
+        assert_eq!((r.plugin.panel.extras_enabled, r.plugin.panel.extras_tip.contains("Stop the streams")), (free, !free), "{streams} streams, one on {slot}");
+    }
 }
 
 #[test]

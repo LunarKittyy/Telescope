@@ -179,6 +179,8 @@ pub fn status_text(active: bool, problem: &str, optional: bool, state: &str, pac
         (text, false)
     } else if state == MISSING && !pack.available {
         (if optional { String::new() } else { no_pack(cfg!(target_os = "macos")) }, false)
+    } else if state == MISSING && !pack.error.is_empty() {
+        (pack.error.clone(), true)
     } else if state == MISSING && optional {
         (tr("Cleaner edges with a one-time download (about {mb} MB).").field("mb", &mb), true)
     } else if state == MISSING {
@@ -352,7 +354,9 @@ mod tests {
         assert_eq!(status_text(true, "", false, MISSING, &none), (no_pack(cfg!(target_os = "macos")), false));
         assert_eq!((no_pack(false).as_str(), no_pack(true).as_str()), ("This doesn't work on this computer's processor.", "This isn't available on macOS yet."));
         assert_eq!(status_text(true, "", true, MISSING, &none), (String::new(), false));
-        let going = VisionPack { downloading: true, done: 50, size: 100, ..pack };
+        let failed = VisionPack { error: "The download failed.".into(), ..pack.clone() };
+        assert_eq!(status_text(true, "", false, MISSING, &failed), ("The download failed.".into(), true));
+        let going = VisionPack { downloading: true, done: 50, size: 100, ..failed };
         assert_eq!(status_text(true, "", false, MISSING, &going).0, "Downloading… 50%");
     }
 
