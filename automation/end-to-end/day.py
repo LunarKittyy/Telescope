@@ -129,9 +129,9 @@ class Day:
     def tiles(self, layout: str) -> list:
         return [t for t in LAYOUTS[layout] if t[0] != "phone" or self.phone_there]
 
-    def tall(self) -> None:
-        """Every card and setting in reach: what is scrolled away has no buttons."""
-        self.rig.lab.size_window("Telescope (dev)", 1500, 3000)
+    def tall(self, above: int = 900) -> None:
+        """Every card and setting in reach: what is scrolled away has no buttons. The preview is in the middle, which is what the screen shows."""
+        self.rig.lab.size_window("Telescope (dev)", 1500, 3000, above)
         time.sleep(0.5)
 
     # What there should be to see
@@ -146,8 +146,8 @@ class Day:
         """(source, x, y, width, height) of everything that should be in the picture."""
         return self.tiles(self.layout) if self.layout else [(self.main, 0, 0, 1, 1)]
 
-    def wrong(self) -> str:
-        """What is wrong with the virtual camera right now, or nothing."""
+    def wrong(self, window: bool = True) -> str:
+        """What is wrong with the virtual camera and the window's preview right now, or nothing."""
         now = time.monotonic()
         last = self.watch.since(now - 1.2)
         full = self.rig.camera.since(now - 1.2)
@@ -183,6 +183,15 @@ class Day:
             covered = self.layout == "Corner"
             if not covered and (old is None or not -0.3 < old < 1.5):
                 return f"{source}'s picture is {'unreadable' if old is None else f'{old:.1f} s old'}"
+        return self.preview_black(rgb) if window else ""
+
+    def preview_black(self, camera) -> str:
+        """The preview takes up a third of its column on the screen, and is dark only when the camera is."""
+        lit = lambda rgb: (rgb.max(axis=2) > 50).mean()
+        dark = lambda: lit(camera) > 0.5 and lit(self.rig.lab.screen()[::4, 500:1000:4]) < 0.05
+        if dark():
+            self.tall()  # KWin moves the window back now and then
+            return "the preview is black" if dark() else ""
         return ""
 
     @staticmethod
@@ -246,7 +255,10 @@ class Day:
         folder.mkdir(exist_ok=True)
         with open(folder / "found.txt", "a") as out:
             out.write(f"{time.strftime('%H:%M:%S')} {self.found[-1]}   [{'streaming ' + (self.layout or self.main) if self.streaming else 'stopped'}, hidden {self.hidden}, {self.changed}]\n")
+        self.rig.lab.screenshot(folder / f"{self.at}-preview.png")
+        self.tall(above=0)
         self.rig.lab.screenshot(folder / f"{self.at}-window.png")
+        self.tall()
         if frames := self.rig.camera.since(0):
             _, (w, h, _, _), data = frames[-1]
             Image.fromarray(picture.i420_to_rgb(data, w, h, 2)).save(folder / f"{self.at}-camera.png")
@@ -413,7 +425,7 @@ class Day:
         self.act("window.show_hide")
         gone = self.dice.choice([1, 4, 13])
         time.sleep(gone)
-        problem = self.wrong()
+        problem = self.wrong(window=False)
         self.act("window.show_hide")
         time.sleep(1)
         self.tall()
@@ -451,7 +463,7 @@ class Day:
         name = self.dice.choice(LANGUAGES)
         self.settings("General", "Language", name, close=False)
         time.sleep(2)
-        problem = self.wrong()
+        problem = self.wrong(window=False)  # Settings is in front
         # Its name is in that language now: the third list on the page, behind contrast and motion
         nodes = self.desktop.nodes()
         combos = [node for role, _, node in nodes[next(i for i, n in enumerate(nodes) if n[0] == "entry"):] if role == "combo box"]

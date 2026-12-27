@@ -240,9 +240,9 @@ class Lab:
         """Clicks the close button of every window whose title starts like this, as far as the apps can tell."""
         self._windows(title, "w.closeWindow();")
 
-    def size_window(self, title: str, width: int, height: int) -> None:
-        """Gives a window this size, also a bigger one than the screen: accessibility only has what's scrolled into view."""
-        self._windows(title, f"w.minimized = false; w.setMaximize(false, false); w.frameGeometry = {{x: 0, y: 0, width: {width}, height: {height}}};")
+    def size_window(self, title: str, width: int, height: int, above: int = 0) -> None:
+        """Gives a window this size, also a bigger one than the screen: accessibility only has what's scrolled into view. above: how much of it is over the screen's top."""
+        self._windows(title, f"w.minimized = false; w.setMaximize(false, false); w.frameGeometry = {{x: 0, y: {-above}, width: {width}, height: {height}}};")
 
     def _windows(self, title: str, does: str) -> None:
         script = self.folder / "windows.js"
@@ -254,12 +254,15 @@ class Lab:
         run(*kwin, "org.kde.kwin.Scripting.unloadScript", name)
 
     def screenshot(self, path: Path) -> None:
-        """The whole virtual screen, through KWin's own interface."""
+        from PIL import Image
+        Image.fromarray(self.screen()).save(path)
+
+    def screen(self):
+        """The whole virtual screen as RGB, through KWin's own interface."""
         import gi
         gi.require_version("Gio", "2.0")
         from gi.repository import Gio, GLib
         import numpy as np
-        from PIL import Image
         bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         read, write = os.pipe()
         fds = Gio.UnixFDList.new_from_array([write])
@@ -277,7 +280,7 @@ class Lab:
         pixels = np.frombuffer(b"".join(chunks), np.uint8)[:about["stride"] * about["height"]].reshape(about["height"], about["stride"])
         pixels = pixels[:, :about["width"] * 4].reshape(about["height"], about["width"], 4)[..., :3]
         # QImage's 16 to 18 are red first, 4 to 6 blue first
-        Image.fromarray(pixels if about["format"] >= 16 else pixels[..., ::-1]).save(path)
+        return pixels if about["format"] >= 16 else pixels[..., ::-1]
 
 
 class CameraFile:
