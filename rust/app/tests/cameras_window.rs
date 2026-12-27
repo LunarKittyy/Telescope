@@ -424,7 +424,7 @@ fn cameras_five_and_six_start_and_change_places_while_the_virtual_ones_are_set_u
     is_going(&r, &[("pixel", 0), ("p5", 4)]);
     assert_eq!(place(&r, 4)["problem"], "");
     let swap = |a: f64, b: f64| call(&r, "camera-swap", &[SValue::Number(a), SValue::Number(b)]);
-    // One that streams stays: there is no virtual camera to go to yet
+    // One that streams waits: there is no virtual camera to go to yet
     swap(1.0, 4.0);
     is_going(&r, &[("pixel", 0), ("p5", 4)]);
     assert_eq!(names(&r)[1], "OnePlus");
@@ -436,10 +436,43 @@ fn cameras_five_and_six_start_and_change_places_while_the_virtual_ones_are_set_u
     r.until("it streams", |r| going(r).len() == 3);
     is_going(&r, &[("pixel", 0), ("p5", 4), ("third", 5)]);
     r.cameras.held.store(false, Ordering::SeqCst);
-    r.until("the rest stream", |r| going(r).len() == 6);
-    let mut all = going(&r);
-    all.sort_by_key(|(_, n)| *n);
-    assert_eq!(all, [("pixel", 0), ("oneplus", 1), ("p6", 2), ("p4", 3), ("p5", 4), ("third", 5)].map(|(id, n)| (id.to_string(), n)));
+    // Nothing shows OnePlus where it is after the swap
+    let all = [("pixel", 0), ("p5", 1), ("p6", 2), ("p4", 3), ("third", 5)].map(|(id, n)| (id.to_string(), n));
+    r.until("the rest stream", |r| {
+        let mut now = going(r);
+        now.sort_by_key(|(_, n)| *n);
+        now == all
+    });
+    assert_eq!(place(&r, 4)["name"], "OnePlus");
+}
+
+/// The first camera to move to a second virtual camera, asked for while it streams.
+#[test]
+fn a_running_camera_moved_to_one_that_isnt_set_up_goes_there_after_the_password() {
+    let r = opened("cams-move-setup", json!({}));
+    r.start();
+    r.cameras.extras.store(0, Ordering::SeqCst);
+    pick(&r, 1, "pixel");
+    is_going(&r, &[("pixel", 0)]);
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(true)]).unwrap();
+    r.until("it is where it was put", |r| going(r) == [("pixel".to_string(), 1)]);
+    assert_eq!((names(&r), r.workers_made()), (vec![String::new(), "Pixel".into(), String::new(), String::new()], 1));
+}
+
+#[test]
+fn a_no_to_the_password_leaves_a_moved_camera_where_it_was() {
+    let r = opened("cams-move-no", json!({}));
+    r.start();
+    r.cameras.extras.store(0, Ordering::SeqCst);
+    pick(&r, 1, "pixel");
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(false)]).unwrap();
+    r.pump();
+    call(&r, "camera-set-up", &[SValue::Number(1.0)]);
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(true)]).unwrap();
+    r.until("they're set up", |r| r.cameras.extras.load(Ordering::SeqCst) > 0);
+    r.pump();
+    is_going(&r, &[("pixel", 0)]);
 }
 
 #[test]

@@ -25,6 +25,8 @@ pub(crate) struct SlotSetup {
     asking: Cell<bool>,
     /// While the extra cameras are being removed nothing starts on one: the ids that asked for one meanwhile.
     removing: RefCell<Option<Vec<String>>>,
+    /// What was asked of a virtual camera that isn't there yet and changed nothing so far, the last thing for each: done once it is.
+    after: RefCell<Vec<(u32, Rc<dyn Fn(&Rc<Window>)>)>>,
 }
 
 impl SlotSetup {
@@ -87,6 +89,15 @@ impl Window {
         }
     }
 
+    /// The same for a change in the Cameras window that has to wait for this virtual camera.
+    pub(crate) fn once_set_up(self: &Rc<Self>, slot: u32, does: impl Fn(&Rc<Window>) + 'static) {
+        let mut after = self.streams.slots.after.borrow_mut();
+        after.retain(|(other, _)| *other != slot);
+        after.push((slot, Rc::new(does)));
+        drop(after);
+        self.set_up_slots(None);
+    }
+
     /// The extra cameras are about to be removed, off this thread; `extras_removed` ends it.
     pub(crate) fn removing_extras(&self) {
         self.streams.slots.removing.borrow_mut().get_or_insert_default();
@@ -99,6 +110,9 @@ impl Window {
             flow.announce_idle_outputs(host, &[]);
             after.iter().for_each(|id| flow.start_next_to(host, id));
         });
+        // Each asks for them again
+        let waited = std::mem::take(&mut *self.streams.slots.after.borrow_mut());
+        waited.into_iter().for_each(|(_, does)| does(self));
     }
 
     /// The same for a camera that was only picked: asked for once.
@@ -160,6 +174,7 @@ impl Window {
     /// Nothing that waited for the extra cameras starts, now or with a banner's action of today when it's added some other day.
     fn slots_refused(&self) {
         self.streams.slots.refused.set(true);
+        self.streams.slots.after.borrow_mut().clear();
         self.streams.flow.borrow_mut().slots_refused();
         for id in self.streams.slots.finish() {
             self.streams.flow.borrow_mut().forget_before(&id);
@@ -191,6 +206,9 @@ impl Window {
             self.show_status(&focus);
         }
         if result.ok {
+            // First, so what starts now goes where its camera is by then
+            let waited = std::mem::take(&mut *self.streams.slots.after.borrow_mut());
+            waited.into_iter().filter(|(slot, _)| self.slot_is_ready(*slot)).for_each(|(_, does)| does(self));
             let waiting = self.streams.slots.finish();
             self.state.borrow_mut().banners.clear(Some("vcam"), None);
             self.with_flow(move |flow, host| flow.slots_ready(host, waiting));

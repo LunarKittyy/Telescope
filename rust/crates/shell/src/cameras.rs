@@ -333,8 +333,10 @@ impl Window {
     fn put_beside_picture(self: &Rc<Self>, output: u32, id: &str) {
         let grid = self.state.borrow().grid.clone();
         let from = grid.borrow().output_of(id);
-        if (self.is_streaming() && !self.slot_is_ready(output)) || from.is_some_and(|from| self.runs_into_nothing(output, from)) {
-            return self.set_up_slots(None);
+        let missing = Some(output).filter(|n| self.is_streaming() && !self.slot_is_ready(*n)).or_else(|| from.filter(|from| self.runs_into_nothing(output, *from)));
+        if let Some(missing) = missing {
+            let id = id.to_string();
+            return self.once_set_up(missing, move |w| w.put_camera(output, &id));
         }
         let picture = self.state.borrow().picture.clone();
         let takes_over = picture.on && output == 0;
@@ -462,8 +464,8 @@ impl Window {
         if a == b || a.max(b) >= MAX_STREAMS || (self.state.borrow().picture.on && a.min(b) == 0) {
             return;
         }
-        if self.runs_into_nothing(a, b) || self.runs_into_nothing(b, a) {
-            return self.set_up_slots(None);
+        if let Some((_, missing)) = [(a, b), (b, a)].into_iter().find(|(from, to)| self.runs_into_nothing(*from, *to)) {
+            return self.once_set_up(missing, move |w| w.swap_cameras(a, b));
         }
         // One that goes past the virtual cameras can have nothing to show it there, and one that comes from there can start
         let grid = self.state.borrow().grid.clone();

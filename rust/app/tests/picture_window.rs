@@ -205,6 +205,19 @@ fn a_running_fifth_camera_never_goes_to_a_virtual_camera_that_isnt_there() {
 }
 
 #[test]
+fn a_camera_picked_beside_the_picture_is_there_after_the_password_it_took() {
+    use std::sync::atomic::Ordering;
+    let r = opened("pic-pick-setup", joined(), true);
+    r.cameras.extras.store(0, Ordering::SeqCst);
+    stream(&r, 2);
+    pick(&r, 2, "third");
+    assert!(r.w.asks_for_slots());
+    r.w.ui.invoke("slots-answered", &[SValue::Bool(true)]).unwrap();
+    r.until("it streams there", |r| r.streaming().len() == 3);
+    assert_eq!(r.rows("camera-places")[2]["name"], "Third");
+}
+
+#[test]
 fn what_is_hidden_is_hidden_in_a_camera_that_is_only_in_the_picture_too() {
     let r = opened("pic-hide", joined(), true);
     stream(&r, 2);
