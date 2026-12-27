@@ -19,8 +19,8 @@ use telescope_media::FfmpegMedia;
 use telescope_shell::worker::{Opener, StreamWorker, WorkerSetup};
 
 const SIZE: (u32, u32) = (1280, 720);
-/// How bright each stream's clear picture is, and a hidden one.
-const CLEAR: [u8; 2] = [214, 110];
+/// How bright the stripes of each stream's clear picture are, which a blur makes one grey of, and a hidden one.
+const CLEAR: [[u8; 2]; 2] = [[230, 160], [145, 75]];
 const HIDDEN: u8 = 60;
 const ROUNDS: u64 = 8;
 
@@ -143,11 +143,13 @@ impl VideoOutput for Opened {
         let at = Instant::now();
         let frame = frame.materialise();
         let luma = &frame.data[..frame.width as usize * frame.height as usize];
-        let share = |value: u8| luma.iter().step_by(7).filter(|y| y.abs_diff(value) <= 3).count() as f64 / (luma.len() / 7) as f64;
-        // The last picture blurred whole shows nobody, though the flat greys here keep their brightness in it: no edge is left between the streams
-        let row = &luma[luma.len() * 4 / 5..][..frame.width as usize];
-        let blurred = row.iter().max().unwrap() - row.iter().min().unwrap() > 40 && row.windows(2).all(|y| y[0].abs_diff(y[1]) < 10);
-        self.0.sent.lock().unwrap().push((at, if blurred { [0.0; 2] } else { CLEAR.map(share) }, luma.iter().filter(|y| **y <= 20).count() as f64 / luma.len() as f64));
+        // Clear is where both of its stripes are next to each other
+        let share = |stripes: [u8; 2]| {
+            let windows = luma.chunks_exact(frame.width as usize).step_by(15).flat_map(|row| row.windows(20).step_by(10));
+            let clear = windows.clone().filter(|w| stripes.iter().all(|s| w.iter().filter(|y| y.abs_diff(*s) <= 3).count() >= 3)).count();
+            clear as f64 / windows.count() as f64
+        };
+        self.0.sent.lock().unwrap().push((at, CLEAR.map(share), luma.iter().filter(|y| **y <= 20).count() as f64 / luma.len() as f64));
         Ok(())
     }
     fn size(&self) -> (u32, u32) {
@@ -234,9 +236,7 @@ impl Rig {
         let (cameras, cues, stalls): ([Arc<Camera>; 2], [Arc<AtomicBool>; 2], [Arc<AtomicBool>; 2]) = Default::default();
         let mut workers = Vec::new();
         for (i, id) in ["a", "b"].into_iter().enumerate() {
-            // The encoder takes a grey as a screen has it
-            let grey = ((CLEAR[i] as f64 - 16.0) * 255.0 / 219.0).round() as u8;
-            let Some(packets) = telescope_media::test_h264(&[grey; 30], SIZE.0, SIZE.1, 30, false).map(Arc::new) else {
+            let Some(packets) = telescope_media::test_h264_stripes(CLEAR[i], 30, SIZE.0, SIZE.1).map(Arc::new) else {
                 eprintln!("no H.264 encoder; skipped");
                 return None;
             };
@@ -378,7 +378,8 @@ fn nothing_gets_out_before_its_turn(i: usize) {
                 std::thread::sleep(Duration::from_millis(100));
             }
             std::thread::sleep(Duration::from_millis(round * 7 % 33));
-            let then = rig.hide_later(i, Duration::from_millis(60));
+            // The longer one is more than a layout waits for the hidden picture, so that one shows this stream blurred
+            let then = rig.hide_later(i, Duration::from_millis(if round % 2 == 0 { 60 } else { 250 }));
             std::thread::sleep(Duration::from_millis(120));
             for camera in [0, i] {
                 let (n, last) = rig.cameras[camera].clear_after(i, then);

@@ -235,6 +235,13 @@ pub fn jpeg_yuv(y: u8, u: u8, v: u8, w: u32, h: u32) -> Vec<u8> {
     encode("mjpeg", &[y], (u, v), w, h, ff::AVPixelFormat::AV_PIX_FMT_YUVJ420P, &[]).and_then(|mut p| p.pop()).expect("FFmpeg always has its MJPEG encoder")
 }
 
+/// H.264 of upright stripes, a block wide each and as bright as these two in turn, framed as h264() is.
+pub fn h264_stripes(luma: [u8; 2], count: usize, w: u32, h: u32) -> Option<Vec<Vec<u8>>> {
+    let (name, opts) = low_delay(Standard::H264);
+    let plane = |_: usize, plane: usize, pw: usize, ph: usize| (0..pw * ph).map(|i| if plane == 0 { luma[i % pw / 16 % 2] } else { 128 }).collect();
+    Some(ended(Standard::H264, encode_with(name, count, w, h, ff::AVPixelFormat::AV_PIX_FMT_YUV420P, &opts, &plane)?))
+}
+
 /// H.264 of greys with noise on them so frames span several datagrams, a keyframe every `gop`, framed as h264() is.
 pub fn h264_noisy(values: &[u8], w: u32, h: u32, gop: u32) -> Option<Vec<Vec<u8>>> {
     let g = gop.to_string();
