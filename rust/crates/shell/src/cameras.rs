@@ -587,7 +587,11 @@ impl Window {
         let grid = self.state.borrow().grid.clone();
         let wanted = on || (self.cameras.editing.get() && !crate::asleep::is_away());
         if grid.borrow_mut().set_joined(on, wanted) {
-            self.with_flow(|flow, host| flow.follow_uses(host));
+            self.with_flow(|flow, host| {
+                flow.follow_uses(host);
+                // The cards may be those of a camera that was only in the picture, which would go out on its own in place of the one picked for that
+                flow.pick_from_grid(host);
+            });
         }
         self.refresh_tiles();
     }

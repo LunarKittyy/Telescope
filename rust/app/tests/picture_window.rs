@@ -692,6 +692,21 @@ fn switched_off_the_preview_is_the_picked_camera_again() {
     assert!(r.w.state.borrow().preview_own_told);
 }
 
+/// The cards were OnePlus's when everything was stopped, which is only in the picture.
+#[test]
+fn switched_off_while_stopped_telescope_has_the_camera_picked_for_it() {
+    let r = opened("pic-off-stopped", joined(), true);
+    stream(&r, 2);
+    r.w.with_flow(|flow, host| flow.focus_stream(host, "oneplus"));
+    r.w.stop_all_streams();
+    r.pump();
+    assert_eq!(r.w.state.borrow().selected.as_deref(), Some("oneplus"));
+    editor(&r, "take-off", vec![]);
+    assert_eq!((places(&r)[0].as_str(), r.w.state.borrow().selected.as_deref()), ("Pixel", Some("pixel")));
+    stream(&r, 3);
+    is_going(&r, &[("pixel", 0)]);
+}
+
 /// A preset of the picture with these cameras in it, picked the way the Presets window does.
 fn preset(r: &Rig, cameras: &[&str]) {
     let tiles: Vec<Value> = cameras.iter().enumerate().map(|(i, id)| tile(id, i as f64 * 0.2)).collect();
