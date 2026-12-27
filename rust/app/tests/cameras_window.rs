@@ -457,6 +457,18 @@ fn a_camera_taken_out_takes_what_said_its_virtual_camera_is_missing_with_it() {
     assert_eq!(r.banner("start"), None, "there is nothing left to set up for it");
 }
 
+/// Telescope #3 isn't set up, #2 streams and nothing goes to the first one.
+#[test]
+fn a_camera_whose_virtual_one_is_missing_starts_once_its_put_on_one_that_is_there() {
+    let r = opened("cams-missing-moved", json!({"cameras": [{"source": "pixel", "output": 1}, {"source": "oneplus", "output": 2}]}));
+    r.cameras.extras.store(1, Ordering::SeqCst);
+    start_all(&r, 1);
+    r.until("Start says why the other one didn't", |r| r.banner("start").is_some());
+    pick(&r, 0, "oneplus");
+    r.until("it streams there", |r| going(r) == [("pixel".to_string(), 1), ("oneplus".into(), 0)]);
+    assert_eq!(r.banner("start"), None);
+}
+
 /// The first camera to move to a second virtual camera, asked for while it streams.
 #[test]
 fn a_running_camera_moved_to_one_that_isnt_set_up_goes_there_after_the_password() {

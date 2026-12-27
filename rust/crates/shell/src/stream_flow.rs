@@ -1219,21 +1219,31 @@ impl StreamFlow {
         self.past_the_setup(host);
     }
 
-    /// Cameras that waited for a virtual camera, or couldn't start without one, and have gone where they need none: they start if anything shows them.
+    /// Cameras that waited for a virtual camera, or couldn't start without one, and have gone where they need none or one is there: they start if anything shows them.
     fn past_the_setup(&mut self, host: &mut dyn FlowHost) {
-        let past: Vec<String> = {
+        // Each with whether something shows it
+        let past: Vec<(String, bool)> = {
             let grid = self.grid.borrow();
-            grid.kept().into_iter().filter(|id| grid.past_cameras(id) || grid.only_in_picture(id)).collect()
+            grid.kept().into_iter().filter_map(|id| {
+                if grid.past_cameras(&id) || grid.only_in_picture(&id) {
+                    let used = grid.has_use(&id);
+                    return Some((id, used));
+                }
+                let there = self.without_slot.contains(&id) && grid.output_of(&id).is_some_and(|n| host.slot_ready(n));
+                there.then_some((id, true))
+            }).collect()
         };
         let mut start = false;
-        for id in &past {
+        for (id, used) in &past {
+            // Stop empties without_slot, so whoever is in it belongs with those that stream now
+            let failed = self.without_slot.contains(id) && !self.sessions.streams.is_empty();
             self.without_slot.retain(|other| other != id);
             if self.says_no_slot.remove(id) {
                 host.slot_came(id);
             }
-            let waited = host.stop_waiting(id) | self.after_setup.contains(id);
+            let waited = host.stop_waiting(id) | self.after_setup.contains(id) | failed;
             self.after_setup.retain(|other| other != id);
-            if waited && self.grid.borrow().has_use(id) {
+            if waited && *used {
                 self.start_soon(id);
                 start = true;
             }
