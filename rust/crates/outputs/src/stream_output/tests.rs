@@ -359,6 +359,37 @@ fn stream_output_camera_switch_falls_back_when_new_lens_lacks_the_size() {
 }
 
 #[test]
+fn a_picked_size_comes_back_after_a_lens_without_it() {
+    let (big, small) = (cam("0", &[(4096, 3072), (1920, 1080)]), cam("1", &[(1280, 720)]));
+    let (mut p, mut host) = phone_a();
+    start(&mut p, &mut host, "url");
+    p.on_phone_state(&mut host, &on_lens(&[(4096, 3072), (1920, 1080)], 4096, 3072));
+    pick_ratio_of(&mut p, &mut host, (16, 9));
+    pick_size(&mut p, &mut host, (1920, 1080));
+    p.on_event(&mut host, &Event::CameraSwitched { camera: small.clone() });
+    assert_eq!((p.sizes.current(), &p.get_config()["resolution"]), (Some((1280, 720)), &json!("1920 x 1080")));
+    host.calls.clear();
+    p.on_event(&mut host, &Event::CameraSwitched { camera: big.clone() });
+    assert_eq!(p.sizes.current(), Some((1920, 1080)));
+    assert!(sent(&host).contains(&json!({"action": "resolution", "width": 1920, "height": 1080})));
+
+    // Also when it stopped and started again on that lens
+    p.on_event(&mut host, &Event::CameraSwitched { camera: small.clone() });
+    p.on_stream_stop(&mut host);
+    assert_eq!(p.opening()["width"], 1920);
+    start(&mut p, &mut host, "url");
+    p.on_phone_state(&mut host, &json!({"cameras": [small.clone()], "stream_width": 1280, "stream_height": 720}));
+    p.on_event(&mut host, &Event::CameraSwitched { camera: big.clone() });
+    assert_eq!(p.sizes.current(), Some((1920, 1080)));
+
+    // What is picked on the smaller lens is the new pick
+    p.on_event(&mut host, &Event::CameraSwitched { camera: cam("1", &[(1280, 720), (640, 360)]) });
+    pick_size(&mut p, &mut host, (640, 360));
+    p.on_event(&mut host, &Event::CameraSwitched { camera: cam("0", &[(1920, 1080), (640, 360)]) });
+    assert_eq!(p.sizes.current(), Some((640, 360)));
+}
+
+#[test]
 fn a_lens_without_the_live_size_sends_the_size_it_falls_back_to() {
     let (mut p, mut host) = phone_a();
     start(&mut p, &mut host, "url");
