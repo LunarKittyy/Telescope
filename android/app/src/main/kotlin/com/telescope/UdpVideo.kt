@@ -463,7 +463,7 @@ class UdpSendQueue(
         var dropped = -1L
         val ask = lock.withLock {
             if (waitingForKey && !key || pausedUntilMs != Long.MIN_VALUE) return@withLock false
-            if (live.size >= capacity) {
+            if (live.size >= capacity || live.size >= UdpVideoClient.STUCK_FRAMES && clock() - live.peek()!!.atMs >= UdpVideoClient.STUCK_MS) {
                 dropped = ageOf(live.peek()!!, clock())
                 live.clear()
                 waitingForKey = true
@@ -901,7 +901,9 @@ class UdpVideoClient(
             if (peakBps <= 0) return pace.toInt()
             return minOf(pace, maxOf(video * PACE_FLOOR, peakBps * PACE_OVER_LINK)).toInt()
         }
-        const val QUEUE = 8              // frames waiting to go out; more and the link (or the phone) is stuck
+        const val QUEUE = 40             // frames waiting to go out, whatever their age: MAX_AGE_MS of them at 120 fps
+        const val STUCK_FRAMES = 8       // this many waiting, the oldest for this long, and the link (or the phone) is stuck
+        const val STUCK_MS = 230L
         const val MAX_AGE_MS = 300L      // a frame that waited this long isn't sent: the picture would show old video
         // The desktop gives up 250 ms after it noticed a loss (GIVE_UP_S in udp.rs), and the NACK has spent a delay and a trip by now
         const val REPAIR_TTL_MS = 200L

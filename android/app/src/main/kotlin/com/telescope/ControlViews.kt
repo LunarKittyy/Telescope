@@ -85,7 +85,8 @@ internal class ControlCell(context: Context, private val ink: Ink, private val i
     private val frames = Frames(this) { dt -> tone.step(dt); invalidate(); !tone.atRest }
     private val valuePaint = with(ink) { text(12f).shadowed() }
     private val boxPaint = with(ink) { stroke(2.1f).shadowed() }
-    private val boxText = with(ink) { text(9.5f, bold = true).shadowed() }
+    // Part of an icon, so it stays in its box however big the phone's text is
+    private val boxText = with(ink) { text(9.5f, bold = true).shadowed().apply { textSize = 9.5f * d } }
     private val box = RectF()
 
     var open = false

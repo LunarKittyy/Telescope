@@ -169,7 +169,7 @@ class CameraSessionController(
     @Volatile private var previewBase: Surface? = null
     // Told the lens and stream size each time a session is set up with the preview, so its buffer is the right size first.
     // It may answer with a surface to use in place of the one given; null keeps the given one.
-    @Volatile private var previewSized: ((String, android.util.Size) -> Surface?)? = null
+    @Volatile private var previewSized: ((String, android.util.Size, Boolean) -> Surface?)? = null
     // Told when the session refused what previewSized gave (Preview's GL pass): Preview then lets it go and draws plain
     @Volatile private var previewRefused: (() -> Unit)? = null
     // Set once a session refused Preview sharing the encoder's output: Preview then gets an output of its own
@@ -674,13 +674,18 @@ class CameraSessionController(
 
     @Volatile private var thermalSeen = 0  // bumped by every status, so a cool-down that waited sees a newer one
 
+    private fun overdriveRested() {
+        if (photoHold.hold("overdriveRested", ::overdriveRested)) return
+        if (!stopped && overdriveRuns() != overdriveActive) reopen("overdriveRested")
+    }
+
     private fun applyThermalStatus(status: Int) {
         if (photoHold.hold("thermal") { applyThermalStatus(status) }) return
         val before = cameraFps() to streamFps()
         thermalStatus = status
         checkSteps.run()
         overdriveRest.heat(overdriveActive, heatCap() != null, SystemClock.elapsedRealtime())?.let { rest ->
-            handler?.postDelayed({ if (!stopped && overdriveRuns() != overdriveActive) reopen("overdriveRested") }, rest)
+            handler?.postDelayed(::overdriveRested, rest)
         }
         val pause = HeatStep.paused(status, heatPaused)
         if (pause != heatPaused) {
@@ -957,7 +962,11 @@ class CameraSessionController(
         currentPhoneFps = fps
         forgetFrameRate()  // a new rate asked for: Dynamic starts from it
         // A new rate goes in the session's own setup too (see createSession), so the session is rebuilt for it
-        post { if (changed) rebuildForRate() else applyExposure(); encoder?.setBitrate(currentBitrate()) }
+        post {
+            gate?.budgetMs = stepsBudgetMs()
+            if (changed) rebuildForRate() else applyExposure()
+            encoder?.setBitrate(currentBitrate())
+        }
     }
     fun setFocusMode(mode: String) {
         val wasAfLock = currentAfLock
@@ -1290,7 +1299,7 @@ class CameraSessionController(
     // Adds extra output surface for live preview without interrupting MJPEG stream
     fun attachPreviewSurface(
         surface: Surface,
-        sized: ((String, android.util.Size) -> Surface?)? = null,
+        sized: ((String, android.util.Size, Boolean) -> Surface?)? = null,
         refused: (() -> Unit)? = null,
     ) {
         post { previewBase = surface; previewSurface = surface; previewSized = sized; previewRefused = refused; previewUnshared = false; reconfigureSession() }
@@ -1759,6 +1768,11 @@ class CameraSessionController(
 
     // Returns true when it has taken over (onComplete is then someone else's to call)
     private fun sessionFailed(op: String, e: Throwable?, onComplete: (() -> Unit)?): Boolean {
+        // On its way to H.265's surface, which is then what the camera refuses: photos and Preview were fine before it
+        if (outgoing != null && h265.running && previewSurface?.isValid != false) {
+            encoderFailed(e ?: IllegalStateException("$op: configure failed"), CodecFailure.CAMERA_CANT_FEED)
+            return false
+        }
         if (stillOutputs.isNotEmpty()) {
             // Photos don't get to break the stream: it goes back without them, and StillCapture shoots on its own
             stillOutputs = emptyList()
@@ -1798,7 +1812,7 @@ class CameraSessionController(
         val cam = currentCamera
         val base = previewBase
         if (base != null && cam != null) {
-            previewSurface = previewSized?.invoke(cam.id, android.util.Size(streamWidth, streamHeight)) ?: base
+            previewSurface = previewSized?.invoke(cam.id, android.util.Size(streamWidth, streamHeight), overdriveActive) ?: base
         }
         return listOfNotNull(outputSurface(), previewSurface)
     }

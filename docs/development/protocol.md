@@ -356,7 +356,7 @@ A Light stream always starts in H.264. While it runs it can change to H.265 and 
 - The phone changes when the bitrate has been at most half of what Auto gives the size and frame rate for 5 seconds. With more bits the two formats look alike. That covers a slow connection at any size, 4K at 60 fps (Auto stops at 30 Mbps) and a low bitrate picked by hand.
 - First it encodes 12 drawn pictures in H.265 while H.264 carries on. The camera moves over only if they all come out, in order and with parameter sets a decoder can read.
 - Dynamic, and Auto over Wi-Fi, follow the link the same way in both formats. A change of format keeps the bitrate and the frame rate they were at.
-- H.264 returns when the H.265 encoder stops, drops more than 15% of the frames, puts them out of order or needs over 20 ms (or a frame) more than H.264 did right before. `h265_error` is then `refused`, `stopped`, `silent`, `slow`, `late` or `reorders`.
+- H.264 returns when the H.265 encoder stops, drops more than 15% of the frames, puts them out of order or needs over 20 ms (or a frame) more than H.264 did right before. When the camera has slowed down since, that limit grows along with the time between its frames. `h265_error` is then `refused`, `stopped`, `silent`, `slow`, `late` or `reorders`.
 - Overdrive streams in H.264 only. `h265_helps` is `false` while it runs.
 - The desktop sends `0` when its graphics card fails at H.265 or is too slow for it. The processor only decodes the few pictures until H.264 arrives.
 - After a failure the desktop sends no `1` to that phone for a day, after the second one for a week and after that for 30 days. The rules are in `H265Choice.kt` and `rust/crates/shell/src/h265.rs`.

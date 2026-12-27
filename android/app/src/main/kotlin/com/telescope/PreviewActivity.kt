@@ -87,7 +87,7 @@ class PreviewActivity : LookActivity() {
     private var passHost: PreviewPassHost? = null
     private var overlay: PreviewOverlayView? = null
     private var level: LevelDriver? = null
-    private var previewSized: ((String, Size) -> Surface?)? = null
+    private var previewSized: ((String, Size, Boolean) -> Surface?)? = null
     private var focusAim = 0.5f to 0.5f  // the picture point magnify centres on: where focus was last put
     private var focusHeld = false
     private var aim = MagnifyAim()
@@ -314,7 +314,7 @@ class PreviewActivity : LookActivity() {
             val host = PreviewPassHost({ textureView.surfaceTexture }, ::rebuildPreview, options.gpuPass)
             passHost = host
             // The stream's size or lens can change under the preview, so its buffer, pass and crop follow each new session
-            val sized = { id: String, size: Size -> sessionSized(host, id, size) }
+            val sized = { id: String, size: Size, exact: Boolean -> sessionSized(host, id, size, exact) }
             previewSized = sized
             svc.attachPreviewSurface(surface, sized, host::refuse)
             setupLensPillsFromService(streamSize)
@@ -331,8 +331,8 @@ class PreviewActivity : LookActivity() {
     }
 
     // The camera thread is building a session for lens [id] at stream size [size]: the pass for its buffer, or null for the plain surface
-    private fun sessionSized(host: PreviewPassHost, id: String, size: Size): Surface? {
-        val buffer = bufferFor(id, size)
+    private fun sessionSized(host: PreviewPassHost, id: String, size: Size, exact: Boolean): Surface? {
+        val buffer = if (exact) size else bufferFor(id, size)
         val sensor = try {
             (getSystemService(CAMERA_SERVICE) as CameraManager).getCameraCharacteristics(id).get(CameraCharacteristics.SENSOR_ORIENTATION)
         } catch (_: Exception) { null }
@@ -777,10 +777,11 @@ class PreviewActivity : LookActivity() {
                 isClickable = true
                 isFocusable = true
                 minimumWidth = dp(76)
+                minimumHeight = dp(58)  // taller with big text, and all as tall as the tallest
                 setPadding(dp(14), dp(6), dp(14), dp(6))
                 setOnClickListener { onSelect(lens.id) }
                 speaksAsButton()
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(58), if (entries.size >= 3) 1f else 0f)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT, if (entries.size >= 3) 1f else 0f)
                     .apply { marginEnd = dp(8) }
             }
             tile.addView(TextView(this).apply {

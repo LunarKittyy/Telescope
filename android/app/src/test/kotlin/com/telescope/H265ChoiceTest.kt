@@ -9,8 +9,9 @@ import org.junit.jupiter.api.Test
 /** When a stream goes to H.265 and back, against encoders that do as they should and ones that don't. */
 class H265ChoiceTest {
     // A stream at 30 fps, moved on by hand: what the encoder does with each picture is the test's to say
-    private class Stream(val width: Int = 1920, val height: Int = 1080, val fps: Int = 30, var bitrate: Int = 3_000_000) {
+    private class Stream(val width: Int = 1920, val height: Int = 1080, var fps: Int = 30, var bitrate: Int = 3_000_000) {
         val choice = H265Choice().apply { allow(true) }
+        private val asked = fps  // the rate the camera is asked for, whatever it does
         var nowMs = 0L
         var delayMs = 25.0
         var drops: (Int) -> Boolean = { false }
@@ -23,7 +24,7 @@ class H265ChoiceTest {
             val until = nowMs + ms
             while (nowMs < until) {
                 nowMs += 1000L / fps
-                val step = choice.cameraFrame(nowMs, width, height, fps, bitrate, cap, alone)
+                val step = choice.cameraFrame(nowMs, width, height, asked, bitrate, cap, alone)
                 if (step != Step.STAY) {
                     steps += nowMs to step
                     choice.began(step == Step.TRY)
@@ -112,6 +113,23 @@ class H265ChoiceTest {
         val s = Stream().run(10_000)
         s.delayMs = 40.0
         assertEquals(listOf(Step.TRY), s.run(60_000).kinds)
+    }
+
+    @Test fun a_camera_that_slows_down_isnt_the_encoders_fault() {
+        // A dark room: frames half as often, exposed for longer and as many of them on their way as before
+        val s = Stream().apply { delayMs = 70.0 }.run(20_000)
+        s.fps = 15
+        s.delayMs = 170.0
+        s.run(20_000)
+        s.fps = 30
+        s.delayMs = 70.0
+        s.run(20_000)
+        assertEquals(listOf(Step.TRY), s.kinds)
+        // An encoder that is late is still found out in there
+        s.fps = 15
+        s.delayMs = 300.0
+        assertEquals(listOf(Step.TRY, Step.BACK), s.run(10_000).kinds)
+        assertEquals(H265Choice.LATE, s.choice.failure)
     }
 
     @Test fun a_photo_or_a_lower_rate_says_nothing_about_the_encoder() {
