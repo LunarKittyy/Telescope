@@ -5702,6 +5702,9 @@ msgstr "Роздільна здатність і частота кадрів"
 msgid "Restart"
 msgstr "Перезапустити"
 
+msgid "Restart Telescope"
+msgstr ""
+
 msgid "Restart Telescope in the language you picked."
 msgstr "Перезапустити Telescope вибраною мовою."
 
@@ -5716,6 +5719,9 @@ msgstr "Перезапустіть Telescope, щоб перемкнутися н
 
 msgid "Restart Telescope to use the graphics choices you made."
 msgstr "Перезапустіть Telescope, щоб застосувати вибрані налаштування графіки."
+
+msgid "Restart Telescope to use them. What you changed since it opened isn't kept."
+msgstr ""
 
 msgid "Restart Telescope with the graphics choices you made."
 msgstr "Перезапустіть Telescope з вибраними налаштуваннями графіки."
@@ -10005,6 +10011,12 @@ msgstr ""
 msgid "Your saved presets aren't deleted."
 msgstr ""
 
+msgid "Your settings are back"
+msgstr ""
+
+msgid "Your settings can't be reached"
+msgstr ""
+
 msgid "Your settings can't be saved"
 msgstr ""
 
@@ -10931,6 +10943,10 @@ msgstr "{file} або архів platform-tools ({file} *.zip)"
 #, python-brace-format
 msgid "{first} to {last}"
 msgstr "від {first} до {last}"
+
+#, python-brace-format
+msgid "{folder} doesn't answer. Check your network and the computer it's on. What you change now isn't kept."
+msgstr ""
 
 #, python-brace-format
 msgid "{fps} fps"

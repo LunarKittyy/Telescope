@@ -99,6 +99,18 @@ fn show_box(title: &str, text: &str, yes_no: bool) -> bool {
     }
 }
 
+/// What Windows says the drive at this root ("C:\\") is: 2 is removable, 4 is on a server. It answers without asking the server.
+#[cfg(windows)]
+pub fn drive_type(root: &str) -> u32 {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetDriveTypeW(root: *const u16) -> u32;
+    }
+    let wide: Vec<u16> = root.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: a NUL-terminated string that outlives the call
+    unsafe { GetDriveTypeW(wide.as_ptr()) }
+}
+
 /// How long something half-written lies untouched before it counts as left by a Telescope that was killed, and not as another one's work.
 const UNFINISHED: std::time::Duration = std::time::Duration::from_secs(3600);
 

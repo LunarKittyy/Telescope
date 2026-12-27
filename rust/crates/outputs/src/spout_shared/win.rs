@@ -7,7 +7,7 @@ use super::poll::{poll, Deadline, Polled};
 use super::protocol::{self, SharedTextureInfo};
 use crate::win::{got, owned, raw, wide, Locked, Mutex, ReadView};
 use ::windows::core::{Interface, PCWSTR};
-use ::windows::Win32::Foundation::{HANDLE, HMODULE};
+use ::windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, HANDLE, HMODULE};
 use ::windows::Win32::Graphics::Direct3D::{
     D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_UNKNOWN, D3D_FEATURE_LEVEL, D3D_FEATURE_LEVEL_10_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_11_0,
     D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, D3D_SRV_DIMENSION_TEXTURE2D,
@@ -21,7 +21,8 @@ use ::windows::Win32::Graphics::Direct3D11::{
 };
 use ::windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT, DXGI_FORMAT_R8_UNORM, DXGI_SAMPLE_DESC};
 use ::windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter, IDXGIDevice, IDXGIFactory1, IDXGIKeyedMutex, DXGI_ERROR_WAS_STILL_DRAWING};
-use ::windows::Win32::System::Threading::{OpenSemaphoreW, ReleaseSemaphore, MUTEX_MODIFY_STATE, SEMAPHORE_MODIFY_STATE, SYNCHRONIZATION_SYNCHRONIZE};
+use ::windows::Win32::System::Memory::{OpenFileMappingW, FILE_MAP_READ};
+use ::windows::Win32::System::Threading::{OpenMutexW, OpenSemaphoreW, ReleaseSemaphore, MUTEX_MODIFY_STATE, SEMAPHORE_MODIFY_STATE, SYNCHRONIZATION_SYNCHRONIZE};
 use std::ffi::c_void;
 use std::marker::PhantomData;
 use std::os::windows::io::OwnedHandle;
@@ -90,6 +91,23 @@ impl SharedMemory {
 pub fn sender_names() -> Option<Vec<String>> {
     let Some(list) = SharedMemory::open(protocol::NAMES_MAP) else { return Some(Vec::new()) };
     list.read(list.size()).map(|bytes| protocol::parse_names(&bytes))
+}
+
+/// Whether Windows says there is no object of that kind and name. Any other answer, "you may not" included, means there may be one.
+fn is_missing<T>(opened: ::windows::core::Result<T>) -> bool {
+    opened.is_err_and(|e| e.code() == ERROR_FILE_NOT_FOUND.to_hresult())
+}
+
+/// Whether nothing at all is left of the sender called `name`. Windows keeps a sender's memory, lock and counter for as long as any program has
+/// them open, and ends them with the last one, so a sender that runs always has its memory.
+fn has_ended(name: &str) -> bool {
+    let (memory, access, count) = (wide(name), wide(&protocol::access_mutex(name)), wide(&protocol::count_semaphore(name)));
+    // SAFETY: the names are NUL-terminated and outlive the calls; a handle that is returned is ours, and closed at once
+    unsafe {
+        is_missing(OpenFileMappingW(FILE_MAP_READ.0, false, PCWSTR(memory.as_ptr())).map(|h| owned(h)))
+            && is_missing(OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, PCWSTR(access.as_ptr())).map(|h| owned(h)))
+            && is_missing(OpenSemaphoreW(SYNCHRONIZATION_SYNCHRONIZE, false, PCWSTR(count.as_ptr())).map(|h| owned(h)))
+    }
 }
 
 /// The path a sender of ours gives as its program.

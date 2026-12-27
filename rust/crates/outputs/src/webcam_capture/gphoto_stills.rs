@@ -884,7 +884,8 @@ fn save_as(folder: &Path, stem: &str, shots: &[Shot], covered: &dyn Fn() -> bool
 
 /// Where a photo goes when its own folder doesn't take it: Telescope's own folder, else a private one in temp. Each is made once it's its turn.
 fn spare_folders(temp: &Path) -> impl Iterator<Item = PathBuf> + use<'_> {
-    let own = if cfg!(test) { None } else { telescope_core::config::config_path().parent().map(|p| p.join("photos")) };
+    // The folder standing in for a server that is away gets emptied
+    let own = if cfg!(test) || telescope_core::away::now().is_some() { None } else { telescope_core::config::config_path().parent().map(|p| p.join("photos")) };
     // Someone else on this computer can have the first name already
     let mut names = (1..10).map(|n| if n == 1 { "Telescope photos".to_string() } else { format!("Telescope photos {n}") }).map(|name| temp.join(name));
     let private = move || names.find(|folder| telescope_core::system::private_folder(folder).is_ok());

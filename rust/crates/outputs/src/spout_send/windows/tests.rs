@@ -4,7 +4,7 @@ use super::*;
 use crate::spout_shared::poll::Deadline;
 use crate::spout_shared::win::testing::noise;
 use crate::spout_shared::protocol::{parse_names, ACTIVE_MAP, NAME_LEN};
-use crate::spout_shared::win::sender::{HeldAccess, StaleList};
+use crate::spout_shared::win::sender::{HeldAccess, StaleList, PLACES};
 use crate::spout_shared::win::{open_shared_texture, sender_info, sender_names, FrameCounter, Info, SharedMemory};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -135,6 +135,38 @@ fn a_name_left_in_the_list_by_a_program_that_ended_is_taken_over_once() {
     assert_eq!(sender_names().expect("the list").iter().filter(|n| *n == name).count(), 1);
     drop(sender);
     assert!(!sender_names().expect("the list").contains(&name.to_string()));
+}
+
+#[test]
+fn a_full_list_gives_up_the_names_of_ended_programs_and_no_others() {
+    let _turn = turn();
+    let running = backend().open("Telescope test running", 16, 16).expect("a sender");
+    let others = sender_names().expect("the list").len();
+    let left: Vec<String> = (others..PLACES).map(|n| format!("Telescope test ended {n}")).collect();
+    // A receiver still has the first one's memory open, so its sender may be there too
+    let held = crate::win::View::create(&left[0], 280).expect("the memory of a sender");
+    let _stale: Vec<StaleList> = left.iter().map(|name| StaleList::with(name)).collect();
+    assert_eq!(sender_names().expect("the list").len(), PLACES);
+    let sender = backend().open("Telescope test new", 16, 16).expect("a place in a full list");
+    let names = sender_names().expect("the list");
+    assert_eq!(names[others - 1..], ["Telescope test running", left[0].as_str(), "Telescope test new"]);
+    drop((sender, held));
+    // Taken off for the other tests
+    for name in &left[..1] {
+        drop(backend().open(name, 16, 16).expect("a sender over the stale name"));
+    }
+    drop(running);
+}
+
+#[test]
+fn a_full_list_of_running_senders_is_left_alone() {
+    let _turn = turn();
+    let free = PLACES - sender_names().expect("the list").len();
+    let senders: Vec<_> = (0..free).map(|n| backend().open(&format!("Telescope test full {n}"), 16, 16).expect("a sender")).collect();
+    let before = sender_names();
+    assert_eq!(backend().open("Telescope test one more", 16, 16).err().as_deref(), Some("Spout's list of senders is full"));
+    assert_eq!(sender_names(), before);
+    drop(senders);
 }
 
 #[test]

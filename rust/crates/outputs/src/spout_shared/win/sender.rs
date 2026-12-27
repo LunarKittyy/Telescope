@@ -21,6 +21,8 @@ use std::os::windows::io::OwnedHandle;
 
 /// How many names Spout's sender list holds when the first sender makes it.
 const LIST_CAPACITY: usize = 10;
+/// How long nothing may be left of a sender before its name goes from a full list.
+const ENDED_FOR: std::time::Duration = std::time::Duration::from_millis(500);
 /// The DXGI number of the texture's format, B8G8R8A8_UNORM.
 const FORMAT: u32 = 87;
 
@@ -144,42 +146,64 @@ impl TextureSender {
         Ok(true)
     }
 
-    /// Adds the name to the sender list.
+    /// Adds the name to the sender list, in the place of one that ended without taking its name off if there is no other.
     fn list_name(&mut self) -> Result<(), String> {
+        if !self.take_place()? {
+            self.drop_ended_names();
+            if !self.take_place()? {
+                return Err("Spout's list of senders is full".to_string());
+            }
+        }
+        self.listed = true;
+        Ok(())
+    }
+
+    /// Writes the name at the end of the list; false when all places are taken.
+    fn take_place(&mut self) -> Result<bool, String> {
         let name = self.name.clone();
         self.list
             .locked(|mut memory| {
                 // Spout's default of ten, though the mapping is a page long, so no sender takes a place a program with the default would not have
                 let slots = LIST_CAPACITY.min(memory.len() / protocol::NAME_LEN);
-                let names = protocol::parse_names(&memory.to_vec(0, memory.len()));
+                let list = memory.to_vec(0, memory.len());
                 // A name listed with no sender behind it (its program ended before taking it off) is ours to take over
-                if names.contains(&name) {
-                    return Ok(());
+                if protocol::parse_names(&list).contains(&name) {
+                    return true;
                 }
-                if names.len() >= slots {
-                    return Err("Spout's list of senders is full".to_string());
+                let taken = protocol::places_taken(&list);
+                if taken >= slots {
+                    return false;
                 }
-                let at = names.len() * protocol::NAME_LEN;
-                memory.fill(at, protocol::NAME_LEN, 0);
-                memory.write(at, name.as_bytes());
-                Ok(())
+                memory.fill(taken * protocol::NAME_LEN, protocol::NAME_LEN, 0);
+                memory.write(taken * protocol::NAME_LEN, name.as_bytes());
+                true
             })
-            .ok_or("Spout's list of senders is busy")??;
-        self.listed = true;
-        Ok(())
+            .ok_or_else(|| "Spout's list of senders is busy".to_string())
+    }
+
+    /// Takes the names off the list that no program has anything open for, now and a moment later: a sender that is just starting lists its
+    /// name shortly before it makes its memory.
+    fn drop_ended_names(&mut self) {
+        let Some(names) = self.list.locked(|memory| protocol::parse_names(&memory.to_vec(0, memory.len()))) else { return };
+        let mut ended: Vec<String> = names.into_iter().filter(|name| super::has_ended(name)).collect();
+        if ended.is_empty() {
+            return;
+        }
+        std::thread::sleep(ENDED_FOR);
+        let _ = self.list.locked(|mut memory| {
+            ended.retain(|name| super::has_ended(name));
+            let left = protocol::without_names(&memory.to_vec(0, memory.len()), &ended);
+            memory.write(0, &left);
+        });
+        log::info!("Took senders that ended off Spout's full list: {}", ended.join(", "));
     }
 
     /// Takes the name off the sender list, closing the gap.
     fn unlist_name(&mut self) {
-        let name = self.name.clone();
+        let name = [self.name.clone()];
         let _ = self.list.locked(|mut memory| {
-            let mut names = protocol::parse_names(&memory.to_vec(0, memory.len()));
-            let Some(at) = names.iter().position(|n| *n == name) else { return };
-            names.remove(at);
-            memory.fill(0, memory.len(), 0);
-            for (i, n) in names.iter().enumerate() {
-                memory.write(i * protocol::NAME_LEN, n.as_bytes());
-            }
+            let left = protocol::without_names(&memory.to_vec(0, memory.len()), &name);
+            memory.write(0, &left);
         });
     }
 
@@ -284,6 +308,10 @@ impl StaleList {
         StaleList { _list: list }
     }
 }
+
+/// The senders' names in the list, for tests that fill it.
+#[cfg(test)]
+pub const PLACES: usize = LIST_CAPACITY;
 
 /// A receiver that holds a sender's access mutex, as OBS does while it reads the picture, until it is dropped.
 #[cfg(test)]

@@ -621,6 +621,7 @@ fn the_mac_start_check_compiles_before_it_starts_the_app() {
 
 /// Where a program may use the system's temp folder itself, and how often. Tests take `telescope_core::testing::scratch_dir`, whose folders go when the test ends.
 const TEMP_FOLDER: &[(&str, usize, &str)] = &[
+    ("crates/core/src/away.rs", 1, "settings while their server is away"),
     ("app/src/cli.rs", 1, "a profile that isn't there"),
     ("app/src/dev.rs", 1, "the dev app's profile"),
     ("app/src/main.rs", 1, "whether it runs from inside a zip"),

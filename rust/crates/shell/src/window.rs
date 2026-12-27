@@ -1392,6 +1392,11 @@ impl Window {
         use crate::banners::Pressed;
         use telescope_core::ui::IssueDoes;
         match pressed {
+            Pressed::Action(_) if key == crate::shell::SETTINGS_AWAY => {
+                if !self.restart_app() {
+                    self.state.borrow_mut().offer_settings_again();
+                }
+            }
             Pressed::Action(IssueDoes::OpenSettings { tab }) => {
                 if key == "plugins_off" {
                     let s = self.state.borrow_mut();
@@ -1578,6 +1583,14 @@ impl Window {
         let now = std::time::Instant::now();
         if now.duration_since(self.tidied.get()) >= TIDY_EVERY {
             self.tidied.set(now);
+            let said = self.state.borrow().banners.issue(crate::shell::SETTINGS_AWAY).cloned();
+            let back = self.state.borrow_mut().settings_are_back();
+            if back && self.restart_app() {
+                return;
+            }
+            if self.state.borrow().banners.issue(crate::shell::SETTINGS_AWAY) != said.as_ref() {
+                self.process();
+            }
             // A change made outside save_now(), like a plugin's switch, while the settings' server was away
             if !self.save_timer.running() && self.state.borrow().file.holds_changes() {
                 self.schedule_save();
@@ -2765,6 +2778,9 @@ impl Window {
         }
         let again = telescope_core::system::start_command().and_then(|mut argv| {
             argv.push("--restarted".to_string());
+            if self.state.borrow().shown == Some(false) {
+                argv.push("--minimized".to_string());
+            }
             (app_hooks().relaunch)(&argv)
         });
         match again {

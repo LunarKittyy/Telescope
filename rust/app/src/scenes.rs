@@ -2395,6 +2395,27 @@ pub fn all() -> Vec<Scene> {
         })),
         ..Setup::window(Some(services_with(quiet(), Changes::default())), main_window_config(true), WIDTH_THREE_COL, 700.0)
     }));
+    // A start without the server the settings are on, and the server back
+    for (id, back) in [("banner-settings-away", false), ("banner-settings-back", true)] {
+        scenes.push(Scene::new(id, move || Setup {
+            page: Page::WindowTop,
+            then: Some(Box::new(move |w| {
+                let mut state = w.state.borrow_mut();
+                let away = telescope_core::away::Away::new(r"\\server\home\AppData\Telescope");
+                state.away = Some(away.clone());
+                state.say_settings_are_away();
+                if back {
+                    away.come_back();
+                    state.settings_are_back();
+                }
+                drop(state);
+                telescope_shell::scenes::hold_still(w);
+                w.process();
+                wait(w, 1000);
+            })),
+            ..Setup::window(Some(services_with(quiet(), Changes::default())), main_window_config(true), WIDTH_THREE_COL, 700.0)
+        }));
+    }
     // The Presets window: as it opens, in the smallest main window, with a preset deleted, and with a hundred of them
     for (id, size) in [("presets-window", (WIDTH_THREE_COL, 900.0)), ("presets-window-small", SMALLEST), ("presets-window-deleted", (WIDTH_THREE_COL, 900.0)), ("presets-window-hundred", (WIDTH_THREE_COL, 900.0))] {
         scenes.push(Scene::new(id, move || {
