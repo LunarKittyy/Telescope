@@ -414,7 +414,8 @@ impl Window {
                 return;
             }
             grid.borrow_mut().remove(id);
-            self.state.borrow_mut().banners.forget_start_problem(id);
+            // Nothing waits there for a virtual camera any more, and the banner that says so goes too
+            self.state.borrow_mut().banners.source_is_back(id);
             self.schedule_save();
         }
         self.with_flow(move |flow, host| {

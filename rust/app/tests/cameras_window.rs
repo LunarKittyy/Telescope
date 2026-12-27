@@ -446,6 +446,17 @@ fn cameras_five_and_six_start_and_change_places_while_the_virtual_ones_are_set_u
     assert_eq!(place(&r, 4)["name"], "OnePlus");
 }
 
+#[test]
+fn a_camera_taken_out_takes_what_said_its_virtual_camera_is_missing_with_it() {
+    let r = with_two("cams-out-missing");
+    r.cameras.extras.store(0, Ordering::SeqCst);
+    r.start();
+    r.until("Start says why one didn't", |r| r.banner("start").is_some());
+    call(&r, "camera-remove", &[SValue::Number(2.0)]);
+    r.pump();
+    assert_eq!(r.banner("start"), None, "there is nothing left to set up for it");
+}
+
 /// The first camera to move to a second virtual camera, asked for while it streams.
 #[test]
 fn a_running_camera_moved_to_one_that_isnt_set_up_goes_there_after_the_password() {
