@@ -153,10 +153,13 @@ impl LinkService {
         self.tunnels.finish_quitting();
     }
 
-    /// Removes the adb forwards a killed Telescope left behind, on a thread.
-    pub fn remove_left_forwards(folder: std::path::PathBuf) {
+    /// Removes the adb forwards and the unfinished download of adb a killed Telescope left behind, on a thread.
+    pub fn clear_after_kill(folder: std::path::PathBuf) {
         telescope_core::forwards::keep_in(folder.clone());
-        std::thread::spawn(move || telescope_core::forwards::remove_left(&folder, &Adb::ask));
+        std::thread::spawn(move || {
+            telescope_core::forwards::remove_left(&folder, &Adb::ask);
+            crate::adb_download::downloaded_dir().parent().into_iter().for_each(crate::adb_download::clear_leftovers);
+        });
     }
 
     /// The app is being ended by the system: removes every adb forward it has open, without the rest of a shutdown.

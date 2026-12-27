@@ -479,6 +479,16 @@ pub fn remove(vision_dir: &Path, keep: Option<&str>) -> Result<(), String> {
     prune(vision_dir, keep.as_slice())
 }
 
+/// What a download is called until it's checked and in place.
+fn is_unfinished(name: &str) -> bool {
+    name.starts_with('.') && (name.ends_with(".zip.part") || name.ends_with(".unpacking"))
+}
+
+/// Removes what a Telescope that was killed during a download left in these folders, on a thread.
+pub fn clear_unfinished(folders: [PathBuf; 2]) -> std::thread::JoinHandle<()> {
+    std::thread::spawn(move || folders.iter().for_each(|folder| telescope_core::system::clear_unfinished(folder, is_unfinished)))
+}
+
 /// After an install or download: delete older packs, all but keep, and leftovers of unfinished downloads, but only what Telescope makes itself (a pack
 /// folder is named by 16 hex characters). Anything else in the folder, such as a zip the person chose to install, stays.
 fn prune(vision_dir: &Path, keep: &[&str]) -> Result<(), String> {
@@ -492,8 +502,7 @@ fn prune(vision_dir: &Path, keep: &[&str]) -> Result<(), String> {
         let name = entry.file_name().to_string_lossy().into_owned();
         let path = entry.path();
         let is_pack = path.is_dir() && name.len() == 16 && name.chars().all(|c| c.is_ascii_hexdigit());
-        let is_temp = name.starts_with('.') && (name.ends_with(".zip.part") || name.ends_with(".unpacking"));
-        if keep.contains(&name.as_str()) || !(is_pack || is_temp) {
+        if keep.contains(&name.as_str()) || !(is_pack || is_unfinished(&name)) {
             continue;
         }
         let gone = if path.is_dir() { std::fs::remove_dir_all(&path) } else { std::fs::remove_file(&path) };

@@ -99,6 +99,21 @@ fn show_box(title: &str, text: &str, yes_no: bool) -> bool {
     }
 }
 
+/// How long something half-written lies untouched before it counts as left by a Telescope that was killed, and not as another one's work.
+const UNFINISHED: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// Removes what a killed Telescope left half-written in a folder: the entries `ours` says are Telescope's temporary ones and nothing has touched for an hour.
+pub fn clear_unfinished(folder: &Path, ours: impl Fn(&str) -> bool) {
+    let Ok(entries) = std::fs::read_dir(folder) else { return };
+    for entry in entries.flatten().filter(|e| ours(&e.file_name().to_string_lossy())) {
+        let old = entry.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age > UNFINISHED);
+        if old {
+            let path = entry.path();
+            let _ = if entry.file_type().is_ok_and(|t| t.is_dir()) { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) };
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::file_url_for;
