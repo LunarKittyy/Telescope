@@ -8,7 +8,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{mpsc, Mutex};
 use std::time::Duration;
 
 pub const CONFIG_VERSION: i64 = 3;
@@ -143,6 +143,14 @@ struct SetAside {
     refusing: bool,
     /// Kept from the start's read on, only in the app that holds the settings.
     seen: Option<Seen>,
+    /// On a server, on Windows: it can stop answering, so nothing waits for it long and changes made meanwhile are held.
+    on_server: bool,
+    /// What load_strict() last gave out, for finding what a held change changed.
+    given: Option<Value>,
+    /// The settings with changes that aren't in the file yet.
+    held: Option<Value>,
+    /// The last look at the drive that got no answer in time.
+    asking: Option<std::thread::JoinHandle<()>>,
 }
 
 /// What a start with an unusable file has to say.
@@ -162,6 +170,58 @@ enum Mode {
     Start,
 }
 
+/// Opens something only the drive itself can answer. Windows opens a file it had open lately from memory, with the server long gone, so
+/// there it's a new file that goes when it's closed.
+#[cfg(windows)]
+fn ask_drive(path: &Path) -> io::Result<fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const DELETE: u32 = 0x0001_0000;
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x0400_0000;
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".ask");
+    let mut new = fs::OpenOptions::new();
+    new.write(true).create(true).access_mode(GENERIC_WRITE | DELETE).custom_flags(FILE_FLAG_DELETE_ON_CLOSE);
+    new.open(path.with_file_name(name))
+}
+
+#[cfg(not(windows))]
+fn ask_drive(path: &Path) -> io::Result<fs::File> {
+    fs::OpenOptions::new().write(true).open(path)
+}
+
+/// Whether path is on a server, a mapped drive or a link to one included. Only asked on Windows, where a server that went away holds up each
+/// call for up to a minute. A drive in the computer that has to spin up first is waited for, as is everything on Linux and macOS.
+fn on_server(path: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let real = || path.ancestors().find_map(|p| fs::canonicalize(p).ok());
+    // One where nothing can be looked up, down to the drive itself, isn't there now and may be a mapped one
+    cfg!(windows) && real().is_none_or(|real| matches!(real.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::UNC(..) | Prefix::VerbatimUNC(..))))
+}
+
+/// now, with everything that differs between base and changed as changed has it.
+fn carry_over(base: &Value, changed: &Value, now: &Value) -> Value {
+    if now == base {
+        return changed.clone();
+    }
+    let (Value::Object(b), Value::Object(c), Value::Object(n)) = (base, changed, now) else {
+        return if changed == base { now.clone() } else { changed.clone() };
+    };
+    let mut out = n.clone();
+    out.retain(|k, _| c.contains_key(k) || !b.contains_key(k));
+    for (k, changed) in c.iter().filter(|(k, v)| b.get(*k) != Some(v)) {
+        let value = match (b.get(k), n.get(k)) {
+            (Some(base), Some(now)) => carry_over(base, changed, now),
+            _ => changed.clone(),
+        };
+        out.insert(k.clone(), value);
+    }
+    Value::Object(out)
+}
+
+/// How long a server may take to answer before a save is put off.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(1);
+
 static SET_ASIDE: Mutex<Option<HashMap<PathBuf, SetAside>>> = Mutex::new(None);
 
 fn with_set_aside<T>(path: &Path, f: impl FnOnce(&mut SetAside) -> T) -> T {
@@ -180,13 +240,37 @@ impl ConfigFile {
 
     /// load_config(): the settings, or a fresh start when the file is missing, unreadable or unusable (set aside first).
     pub fn load(&self) -> Value {
-        self.read(Mode::Lenient).unwrap_or_else(|_| empty())
+        if !self.on_server() {
+            return self.read(Mode::Lenient).unwrap_or_else(|_| empty());
+        }
+        let now = self.read_or_recall(Mode::Lenient).unwrap_or_else(|_| empty());
+        with_set_aside(&self.path, |s| match (&s.given, &s.held) {
+            (Some(given), Some(held)) => carry_over(given, held, &now),
+            _ => now,
+        })
+    }
+
+    fn on_server(&self) -> bool {
+        with_set_aside(&self.path, |s| s.on_server)
+    }
+
+    /// read(), or what this app last read or wrote while the server doesn't answer.
+    fn read_or_recall(&self, mode: Mode) -> io::Result<Value> {
+        let bytes = match self.in_time(|path| read_if_there(path, &|root| root.exists()), ANSWERS_WITHIN) {
+            Ok(Ok(bytes)) => Some(bytes),
+            Ok(Err(e)) if e.kind() == io::ErrorKind::NotFound => None,
+            _ => with_set_aside(&self.path, |s| s.seen.as_ref().and_then(|seen| seen.bytes.clone())),
+        };
+        self.read_with(mode, &|_| bytes.clone().ok_or_else(|| io::ErrorKind::NotFound.into()), &std::thread::sleep)
     }
 
     /// load() for the start, when what the app holds comes from this read: a file that can't be read then isn't saved over later.
     pub fn load_at_start(&self) -> Value {
         with_set_aside(&self.path, |s| s.seen = Some(Seen::default()));
-        self.read(Mode::Start).unwrap_or_else(|_| empty())
+        let cfg = self.read(Mode::Start).unwrap_or_else(|_| empty());
+        let on_server = on_server(&self.path);
+        with_set_aside(&self.path, |s| s.on_server = on_server);
+        cfg
     }
 
     fn device(&self) -> Option<u64> {
@@ -218,12 +302,24 @@ impl ConfigFile {
     }
 
     /// load_config(strict=True): an error when the file is there but can't be read, for callers about to save over it.
+    /// While a server doesn't answer it's what the app knows, and a change saved on it is held until the server is back.
     pub fn load_strict(&self) -> io::Result<Value> {
         self.notice_other_settings();
         if with_set_aside(&self.path, |s| s.unread) {
             return Err(io::Error::other("the settings file couldn't be read when Telescope started"));
         }
-        self.read(Mode::Strict)
+        if !self.on_server() {
+            return self.read(Mode::Strict);
+        }
+        let now = self.read_or_recall(Mode::Strict)?;
+        Ok(with_set_aside(&self.path, |s| {
+            if let (Some(given), Some(held)) = (&s.given, &s.held) {
+                s.held = Some(carry_over(given, held, &now));
+            }
+            let cfg = s.held.clone().unwrap_or_else(|| now.clone());
+            s.given = Some(now);
+            cfg
+        }))
     }
 
     /// After a start that couldn't read the file: None if it did read it, else the file read again, for the app to take in instead of
@@ -233,12 +329,74 @@ impl ConfigFile {
         if !with_set_aside(&self.path, |s| s.unread) {
             return None;
         }
+        if let Err(e) = self.answers() {
+            return Some(Err(e));
+        }
         let read = self.read(Mode::Strict);
         if read.is_ok() {
             self.note_seen(fs::read(&self.path).ok());
             with_set_aside(&self.path, |s| s.unread = false);
         }
         Some(read)
+    }
+
+    /// An error when the settings are on a server that doesn't answer: each call would wait up to a minute, and saves come from the window's thread.
+    fn answers(&self) -> io::Result<()> {
+        if self.on_server() { self.answers_within(ANSWERS_WITHIN) } else { Ok(()) }
+    }
+
+    fn answers_within(&self, within: Duration) -> io::Result<()> {
+        self.in_time(|path| ask_drive(&fs::canonicalize(path).unwrap_or_else(|_| path.into())), within).map(drop)
+    }
+
+    /// False while the settings are on a server that doesn't answer, for what else the app looks up beside them.
+    pub fn drive_answers(&self) -> bool {
+        self.answers().is_ok()
+    }
+
+    /// Whether changes wait for the server to answer again. Every load has them, and the next save that works writes them.
+    pub fn holds_changes(&self) -> bool {
+        with_set_aside(&self.path, |s| s.held.is_some())
+    }
+
+    /// Gives a server that doesn't answer this long to do it, for the last save before quitting; pause waits, and is passed in for tests.
+    pub fn wait_for_drive(&self, within: Duration, pause: &mut dyn FnMut(Duration)) {
+        const STEP: Duration = Duration::from_millis(50);
+        if !self.on_server() {
+            return;
+        }
+        let mut waited = Duration::ZERO;
+        while waited < within && with_set_aside(&self.path, |s| s.asking.as_ref().is_some_and(|asking| !asking.is_finished())) {
+            pause(STEP);
+            waited += STEP;
+        }
+        if let Err(e) = self.answers_within(within.saturating_sub(waited)) {
+            log::error!("Gave up on saving the last changes to {} after {} s: {e}", self.path.display(), within.as_secs());
+        }
+    }
+
+    /// Makes the settings look as if they were on a server that stopped answering until the sender is dropped, for tests.
+    #[doc(hidden)]
+    pub fn stop_answering(&self) -> mpsc::Sender<()> {
+        with_set_aside(&self.path, |s| s.on_server = true);
+        let (back, waits) = mpsc::channel::<()>();
+        let _ = self.in_time(move |_| { let _ = waits.recv(); }, Duration::ZERO);
+        back
+    }
+
+    /// Does `ask` on its own thread and gives up on it after `within`. Until that thread is through, every later call fails at once.
+    fn in_time<T: Send + 'static>(&self, ask: impl FnOnce(&Path) -> T + Send + 'static, within: Duration) -> io::Result<T> {
+        let late = || io::Error::new(io::ErrorKind::TimedOut, "the drive it is on doesn't answer");
+        if with_set_aside(&self.path, |s| s.asking.as_ref().is_some_and(|asking| !asking.is_finished())) {
+            return Err(late());
+        }
+        let (tell, told) = mpsc::channel();
+        let path = self.path.clone();
+        let asking = std::thread::Builder::new().name("settings-drive".into()).spawn(move || drop(tell.send(ask(&path))))?;
+        told.recv_timeout(within).map_err(|_| {
+            with_set_aside(&self.path, |s| s.asking = Some(asking));
+            late()
+        })
     }
 
     fn read(&self, mode: Mode) -> io::Result<Value> {
@@ -342,7 +500,7 @@ impl ConfigFile {
         }
     }
 
-    /// save, with what went wrong for a caller that shows it.
+    /// save, with what went wrong for a caller that shows it. Changes held for a server count as saved (see holds_changes).
     pub fn try_save(&self, cfg: &mut Value) -> io::Result<()> {
         if with_set_aside(&self.path, |s| s.discarding) {
             // Counts as saved, so nothing retries or complains while the app shuts down
@@ -355,11 +513,24 @@ impl ConfigFile {
         if let Value::Object(map) = cfg {
             map.insert("version".into(), CONFIG_VERSION.into());
         }
+        if !self.on_server() || with_set_aside(&self.path, |s| s.given.is_none()) {
+            return self.write(cfg);
+        }
+        // Held first and then written, so a server that goes away anywhere in between loses nothing
+        with_set_aside(&self.path, |s| s.held = Some(cfg.clone()));
+        if let Err(e) = self.answers().and_then(|_| self.load_strict()).and_then(|cfg| self.write(&cfg)) {
+            log::warn!("Holding changes until {} can be written: {e}", self.path.display());
+        }
+        Ok(())
+    }
+
+    fn write(&self, cfg: &Value) -> io::Result<()> {
         let text = json::dumps(cfg, Style::CONFIG);
         // Python writes the file in text mode, which turns each newline into the platform's
         let text = if cfg!(windows) { text.replace('\n', "\r\n") } else { text };
         self.write_atomically(text.as_bytes())?;
         self.note_seen(Some(text.into_bytes()));
+        with_set_aside(&self.path, |s| (s.given, s.held) = (None, None));
         Ok(())
     }
 

@@ -265,6 +265,7 @@ impl<'a> Waiter<'a> {
             for socket in self.sockets {
                 let _ = poller.delete(socket);
             }
+            telescope_core::socket::collect_ended(&poller, &mut self.events);
         }
     }
 

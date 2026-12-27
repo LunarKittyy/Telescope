@@ -257,7 +257,17 @@ impl Body<'_> {
 impl Drop for DeadlineSocket {
     fn drop(&mut self) {
         let _ = self.stop.poller.delete(&self.stop.socket);
+        collect_ended(&self.stop.poller, &mut self.events);
         self.stop.stop();
+    }
+}
+
+/// Call it once the sockets are deleted from a poller that goes too. On Windows each wait that was cut off keeps a handle and its memory for
+/// good unless the poller picks it up (upstream-bugs.md: polling leaves a handle behind).
+pub fn collect_ended(poller: &Poller, events: &mut Events) {
+    if cfg!(windows) {
+        events.clear();
+        let _ = poller.wait(events, Some(Duration::ZERO));
     }
 }
 
@@ -267,4 +277,51 @@ fn connect_pending(error: &io::Error) -> bool {
         return true;
     }
     error.kind() == ErrorKind::WouldBlock
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    /// Handles this process has open (Windows), or files (Linux).
+    fn open_handles() -> usize {
+        #[cfg(windows)]
+        {
+            use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessHandleCount};
+            let mut count = 0;
+            // SAFETY: the pseudo handle of this process is always valid and count is an out value
+            unsafe { GetProcessHandleCount(GetCurrentProcess(), &mut count) }.expect("the handle count");
+            count as usize
+        }
+        #[cfg(target_os = "linux")]
+        return std::fs::read_dir("/proc/self/fd").expect("the open files").count();
+        #[cfg(not(any(windows, target_os = "linux")))]
+        0
+    }
+
+    #[test]
+    fn connections_that_end_leave_no_handles_open() {
+        const ROUNDS: usize = 200;
+        let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let address = listener.local_addr().unwrap();
+        let connect = || DeadlineSocket::connect(address, Instant::now() + Duration::from_secs(5), &OpenStop::default()).expect("a connection");
+        let once = |elsewhere: bool| {
+            let mut socket = connect();
+            let _phone = listener.accept().expect("the other end");
+            let waited = socket.read_until(&mut [0], Some(Instant::now() + Duration::from_millis(1)));
+            assert_eq!(waited.unwrap_err().kind(), ErrorKind::TimedOut);
+            if elsewhere {
+                std::thread::spawn(move || drop(socket)).join().unwrap();
+            }
+        };
+        for elsewhere in [false, true] {
+            once(elsewhere); // what the first one makes for good
+            let before = open_handles();
+            (0..ROUNDS).for_each(|_| once(elsewhere));
+            let more = open_handles().saturating_sub(before);
+            // Other tests of this program open some of their own meanwhile
+            assert!(more < ROUNDS / 2, "{more} handles more after {ROUNDS} connections (dropped on another thread: {elsewhere})");
+        }
+    }
 }

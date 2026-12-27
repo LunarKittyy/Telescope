@@ -1955,7 +1955,7 @@ impl State {
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
-        if self.file.save(&mut cfg) {
+        if self.file.save(&mut cfg) && !self.file.holds_changes() {
             self.save_worked();
             self.unsaved_profiles.clear();
             self.unsaved_copies.clear();
@@ -2824,6 +2824,24 @@ mod tests {
         s.file.refuse_saves(true);
         assert!(!s.save_now());
         assert_eq!(notes(&s), 2);
+    }
+
+    #[test]
+    fn a_change_held_for_the_settings_server_shows_the_banner_until_a_save_gets_through() {
+        let mut s = state();
+        s.file.load_at_start();
+        let back = s.file.stop_answering();
+        s.file.update(|cfg| crate::switches::set_optional_on(cfg, "scrcpy", true));
+        assert!(!s.save_now() && s.banners.issue(SAVE_FAILED).is_some(), "the window tries again");
+        drop(back);
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !s.save_now() {
+            assert!(std::time::Instant::now() < until, "it never noticed the server is back");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(s.banners.issue(SAVE_FAILED).is_none() && !s.file.holds_changes());
+        let file: Value = serde_json::from_str(&std::fs::read_to_string(s.file.path()).unwrap()).unwrap();
+        assert_eq!(file["plugins"]["on"], json!(["scrcpy"]));
     }
 
     #[test]

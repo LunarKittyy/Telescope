@@ -561,3 +561,130 @@ fn saves_never_share_a_temp_file() {
     assert!(f.save(&mut cfg));
     assert_eq!(std::fs::read_to_string(&other).unwrap(), "half");
 }
+
+/// A settings file on a server, as the app holds it after its start.
+fn on_a_server(text: &[u8]) -> ConfigFile {
+    let (_, f) = file_with(text);
+    f.load_at_start();
+    with_set_aside(f.path(), |s| s.on_server = true);
+    f
+}
+
+/// The value at /plugin_configs/a/<k> in the file itself.
+fn saved(f: &ConfigFile, k: &str) -> Value {
+    f.read(Mode::Lenient).unwrap()["plugin_configs"]["a"][k].clone()
+}
+
+/// Waits until the drive's return got through to the thread that asked it.
+fn until_it_answers(f: &ConfigFile) {
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    while !f.drive_answers() {
+        assert!(std::time::Instant::now() < until, "it never noticed the drive is back");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn a_server_that_doesnt_answer_is_asked_once() {
+    let f = on_a_server(br#"{"version": 3, "plugin_configs": {}}"#);
+    until_it_answers(&f);
+    let (back, waits) = mpsc::channel::<()>();
+    let gone = f.in_time(move |_| { let _ = waits.recv(); }, Duration::from_millis(50));
+    assert_eq!(gone.unwrap_err().kind(), io::ErrorKind::TimedOut);
+    f.in_time::<()>(|_| panic!("asked again"), Duration::ZERO).unwrap_err();
+    drop(back);
+    until_it_answers(&f);
+}
+
+#[test]
+fn a_one_shot_change_is_held_while_the_server_is_away_and_goes_with_the_next_save() {
+    let f = on_a_server(br#"{"version": 3, "plugin_configs": {"a": {"k": 1, "other": 1, "gone": 1}}}"#);
+    let back = f.stop_answering();
+    assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["k"] = json!(2)));
+    assert!(f.update(|cfg| { cfg["plugin_configs"]["a"].as_object_mut().unwrap().remove("gone"); }), "and a second one on top");
+    assert!(f.holds_changes() && saved(&f, "k") == json!(1));
+    assert_eq!(f.load()["plugin_configs"]["a"], json!({"k": 2, "other": 1}), "the app goes on with both");
+    // What another program saved meanwhile stays
+    fs::write(f.path(), br#"{"version": 3, "plugin_configs": {"a": {"k": 1, "other": 5, "gone": 1}}}"#).unwrap();
+    drop(back);
+    until_it_answers(&f);
+    assert_eq!(f.load()["plugin_configs"]["a"], json!({"k": 2, "other": 5}));
+    let mut next = f.load_strict().unwrap();
+    assert!(f.save(&mut next) && !f.holds_changes());
+    assert_eq!((saved(&f, "k"), saved(&f, "other"), saved(&f, "gone")), (json!(2), json!(5), Value::Null));
+}
+
+#[test]
+fn a_change_back_to_the_old_value_is_a_change_too() {
+    let f = on_a_server(br#"{"version": 3, "plugin_configs": {"a": {"k": 1}}}"#);
+    until_it_answers(&f);
+    fs::write(f.path(), br#"{"version": 3, "plugin_configs": {"a": {"k": 2}}}"#).unwrap();
+    assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["k"] = json!(1)) && !f.holds_changes());
+    assert_eq!(saved(&f, "k"), json!(1));
+}
+
+#[test]
+fn the_last_save_waits_for_a_server_that_takes_3_s() {
+    let f = on_a_server(br#"{"version": 3, "plugin_configs": {"a": {"k": 1}}}"#);
+    let mut back = Some(f.stop_answering());
+    assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["k"] = json!(2)));
+    let mut waited = Duration::ZERO;
+    f.wait_for_drive(Duration::from_secs(15), &mut |step| {
+        waited += step;
+        if waited == Duration::from_secs(3) {
+            back = None;
+            // The thread that asked ends now, which the clock of this test doesn't cover
+            while with_set_aside(f.path(), |s| s.asking.as_ref().is_some_and(|asking| !asking.is_finished())) {
+                std::thread::yield_now();
+            }
+        }
+    });
+    assert_eq!(waited, Duration::from_secs(3));
+    let mut last = f.load_strict().unwrap();
+    assert!(f.save(&mut last) && !f.holds_changes());
+    assert_eq!(saved(&f, "k"), json!(2));
+}
+
+#[test]
+fn the_last_save_gives_up_on_a_server_that_stays_away() {
+    let f = on_a_server(br#"{"version": 3, "plugin_configs": {}}"#);
+    let _away = f.stop_answering();
+    let mut waited = Duration::ZERO;
+    f.wait_for_drive(Duration::from_secs(15), &mut |step| waited += step);
+    assert_eq!(waited, Duration::from_secs(15));
+}
+
+#[test]
+fn a_disk_in_the_computer_is_never_given_a_limit() {
+    let (_, f) = file_with(br#"{"version": 3, "plugin_configs": {}}"#);
+    f.load_at_start();
+    assert!(!f.on_server(), "{:?}", fs::canonicalize(f.path()));
+}
+
+#[test]
+fn asking_whether_the_drive_answers_leaves_the_file_alone() {
+    let (dir, f) = file_with(b"kept");
+    f.answers_within(Duration::from_secs(20)).unwrap();
+    assert_eq!(fs::read(f.path()).unwrap(), b"kept");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "and nothing beside it");
+    let missing = file_in(&dir.join("none"));
+    missing.answers_within(Duration::from_secs(20)).unwrap();
+    assert!(!missing.path().exists());
+}
+
+#[test]
+fn while_the_drive_doesnt_answer_a_look_at_the_settings_gets_the_last_ones() {
+    let (_, f) = file_with(br#"{"version": 3, "plugin_configs": {"a": {"k": 1}}}"#);
+    let k = |cfg: Value| cfg["plugin_configs"]["a"]["k"].clone();
+    f.load_at_start();
+    let back = f.stop_answering();
+    // Another program's change, which only a read of the file itself would find
+    fs::write(f.path(), br#"{"version": 3, "plugin_configs": {"a": {"k": 2}}}"#).unwrap();
+    assert_eq!(k(f.load()), json!(1), "the file was read though the drive doesn't answer");
+    drop(back);
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    while k(f.load()) != json!(2) {
+        assert!(std::time::Instant::now() < until, "it never noticed the drive is back");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}

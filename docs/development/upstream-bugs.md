@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/link/src/https.rs rust/crates/shell/src/parent.rs rust/crates/shell/src/covered.js rust/crates/link/src/adb.rs rust/crates/core/src/gpu_pick.rs; checked: 532e11545 -->
+<!-- covers: rust/crates/link/src/https.rs rust/crates/shell/src/parent.rs rust/crates/shell/src/covered.js rust/crates/link/src/adb.rs rust/crates/core/src/gpu_pick.rs rust/crates/core/src/socket.rs; checked: 532e11545 -->
 # Upstream bugs
 
 Bugs in Android, adb, winit or other dependencies that Telescope works around. Every line of a workaround carries the bug ID in a comment to let `git grep <ID>` find all of it even after the line numbers below drift.
@@ -95,3 +95,13 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Workaround:** `rust/vendor/wgpu-hal` frees the buffers above 80 when an encoder is reset and trims its pool. Ordinary and animated frames use 66 at most and don't reach that limit.
 - **Code:** `reset_all` in [`rust/vendor/wgpu-hal/src/vulkan/command.rs`](../../rust/vendor/wgpu-hal/src/vulkan/command.rs)
 - **Fixed when:** a wgpu release frees them.
+
+## polling
+
+### polling leaves a handle behind
+
+- **Bug:** on Windows, a poller that is dropped right after its sockets were deleted never picks up the waits that were cut off. Each keeps one handle and some memory until the program ends. Seen in 3.11.0. The code in 3.12.0 is the same.
+- **Symptom:** Telescope looks for iTunes' service every few seconds, for iPhones on a cable. Without iTunes each try left a handle, about 12 a minute, also with nothing streaming.
+- **Workaround:** the poller gets one more wait of no length before it goes.
+- **Code:** `collect_ended` in [`rust/crates/core/src/socket.rs`](../../rust/crates/core/src/socket.rs)
+- **Fixed when:** `connections_that_end_leave_no_handles_open` passes on Windows without `collect_ended`.

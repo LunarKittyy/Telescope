@@ -131,6 +131,12 @@ fn invalid(text: &str) -> InstallError {
 
 type Rename = Box<dyn Fn(&Path, &Path) -> io::Result<()> + Send + Sync>;
 
+/// What each plugins folder held when it was last looked through.
+fn last_found() -> std::sync::MutexGuard<'static, std::collections::HashMap<PathBuf, Vec<Installed>>> {
+    static LAST: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<PathBuf, Vec<Installed>>>> = std::sync::LazyLock::new(Default::default);
+    LAST.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// The plugins folder with the settings its switches are kept in and the names the built-in plugins already take.
 pub struct PluginFolder {
     pub folder: PathBuf,
@@ -163,6 +169,16 @@ impl PluginFolder {
 
     /// Every plugin folder, by name, with whether it's on and why it can't load. A plugin being written stands in for an installed copy.
     pub fn find_installed(&self) -> Vec<Installed> {
+        // The window's thread asks once an hour and with Settings open; on a server that went away the folder would hold it up for a minute
+        if !self.switches.file.drive_answers() {
+            return last_found().get(&self.folder).cloned().unwrap_or_default();
+        }
+        let found = self.look_through();
+        last_found().insert(self.folder.clone(), found.clone());
+        found
+    }
+
+    fn look_through(&self) -> Vec<Installed> {
         let dev: Vec<Installed> = self.dev_folders.iter().map(|p| self.inspect(p, &Default::default(), false, true)).collect();
         let Ok(entries) = fs::read_dir(&self.folder) else { return dev };
         let enabled = self.switches.added();

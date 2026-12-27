@@ -112,6 +112,9 @@ pub fn reset_file(old: &Value) -> Value {
 impl State {
     /// Resets the settings file (after setting a copy aside) and drops every save until the restart the caller does next; undo_reset() if that fails.
     pub fn reset_all_settings(&mut self) -> io::Result<()> {
+        if !self.file.drive_answers() {
+            return Err(io::Error::new(io::ErrorKind::TimedOut, "the drive the settings are on doesn't answer"));
+        }
         let old = self.file.load_strict()?;
         let copy = self.file.copy_aside("before-reset")?;
         self.file.try_save(&mut reset_file(&old))?;
