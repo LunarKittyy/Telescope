@@ -2,7 +2,7 @@
 
 #[test]
 fn the_specimen_sheet_draws_both_looks() {
-    let dir = std::env::temp_dir().join(format!("telescope-specimen-{}", std::process::id()));
+    let dir = telescope_core::testing::scratch_dir("specimen").join("new");
     assert_eq!(telescope_shell::specimen::render(&dir), Ok(8));
     let mut sizes = Vec::new();
     for name in ["new.png", "classic.png", "oled.png", "light.png", "tips-new.png", "tips-classic.png", "tips-oled.png", "tips-light.png"] {
@@ -17,5 +17,4 @@ fn the_specimen_sheet_draws_both_looks() {
         assert_ne!(sizes[a], sizes[b], "the looks differ");
         assert_ne!(sizes[4 + a], sizes[4 + b], "and so do the tooltip sheets");
     }
-    let _ = std::fs::remove_dir_all(&dir);
 }

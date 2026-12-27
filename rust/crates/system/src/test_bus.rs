@@ -9,6 +9,7 @@ impl Bus {
     /// None where dbus-daemon isn't installed.
     pub fn start() -> Option<Bus> {
         let mut child = Command::new("dbus-daemon").args(["--session", "--nofork", "--print-address"])
+            .arg(format!("--address=unix:path={}", telescope_core::testing::scratch_dir("bus").join("bus").display()))
             .stdout(Stdio::piped()).spawn().ok()?;
         let mut address = String::new();
         BufReader::new(child.stdout.take()?).read_line(&mut address).ok()?;

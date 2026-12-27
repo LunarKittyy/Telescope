@@ -350,9 +350,7 @@ fn wait_for(what: &str, mut ok: impl FnMut() -> bool) {
 }
 
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("telescope-dslr-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    dir
+    telescope_core::testing::scratch_dir(&format!("dslr-{name}")).join("new")
 }
 
 /// Starts a photo and gives (the progress states heard, the end) once it's over.
@@ -418,7 +416,6 @@ fn a_photo_is_taken_saved_and_the_live_view_comes_back() {
     assert_eq!(state.lock().unwrap().settings["viewfinder"].2, "1");
     drop(cap);
     assert!(state.lock().unwrap().closed);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -446,7 +443,6 @@ fn a_photo_the_camera_cant_take_ends_with_why_and_live_view_carries_on() {
     let again = take(&stills, json!({"format": "jpeg"}), &dir, yes()).unwrap();
     assert_eq!(read_until_done(&mut cap, &again)["ok"], json!(true));
     drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -465,7 +461,6 @@ fn a_long_exposure_doesnt_make_a_silent_camera() {
     assert_eq!(done["ok"], json!(true), "{done}");
     cap.read().expect("frames after it");
     drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -526,7 +521,6 @@ fn a_self_timer_counts_down_before_the_shutter_and_a_stream_that_stops_ends_it()
     assert_eq!((done["ok"].clone(), done["code"].clone()), (json!(false), json!("interrupted")));
     assert_eq!(state.lock().unwrap().captures, captures, "the shutter never opened");
     drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -566,7 +560,6 @@ fn a_photo_whose_picture_goes_hidden_before_the_shutter_never_opens_it() {
     let done = read_until_done(&mut cap, &go(Arc::new(AtomicBool::new(false)), 0));
     assert_eq!(done["ok"], json!(true), "{done}");
     drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -596,7 +589,6 @@ fn two_photos_in_the_same_second_dont_overwrite_each_other() {
     // Same second or not, the second never takes the first's name
     assert_ne!(first, second);
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -610,7 +602,6 @@ fn a_raw_and_its_jpeg_share_a_name_when_the_name_of_one_is_taken() {
         let names: Vec<_> = files.iter().map(|f| f.file_name().unwrap().to_string_lossy().into_owned()).collect();
         assert_eq!(names, ["Telescope_20261123_010203 (2).nef", "Telescope_20261123_010203 (2).jpg"], "with {taken} there already");
         assert_eq!(std::fs::read(dir.join(taken)).unwrap(), b"old");
-        let _ = std::fs::remove_dir_all(dir);
     }
 }
 
@@ -766,7 +757,6 @@ fn a_photo_that_comes_after_the_wait_is_saved_and_the_card_is_told_it_was_late()
     assert_eq!(files.len(), 1);
     assert_eq!(std::fs::read(&files[0]).unwrap(), vec![1; 8], "the camera's file is on disk");
     drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -790,7 +780,6 @@ fn the_end_of_the_process_waits_for_a_photo_the_camera_is_taking() {
     assert_eq!(files.len(), 1, "{files:?}");
     assert_eq!(std::fs::read(&files[0]).unwrap(), vec![1; 8]);
     drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -817,7 +806,6 @@ fn a_photo_that_comes_late_with_a_file_missing_still_keeps_the_file_that_came() 
     }
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
     drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -1036,7 +1024,6 @@ fn a_photo_covered_while_it_is_written_leaves_no_file_behind() {
             }
         }
     }
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -1054,7 +1041,6 @@ fn a_photo_is_written_as_a_part_file_that_is_renamed_when_whole() {
     assert!(seen.lock().unwrap().iter().any(|names| names.iter().any(|n| n.ends_with(".part"))), "{:?}", seen.lock().unwrap());
     assert_eq!(std::fs::read(&files[0]).unwrap(), vec![7; 4]);
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no part file left");
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 /// The whole real-camera run in a minute or two: live view, then a JPEG, a RAW and a RAW and JPEG photo on a 3 s timer. DSLR_TEST_DIR keeps the files.
@@ -1239,7 +1225,6 @@ fn timed_out_overrides_restore_on_the_camera_thread_and_report_late_failures() {
     assert_eq!(late["files"].as_array().unwrap().len(), 1);
     assert!(log(&state).ends_with(&["iso=400".into(), "viewfinder=1".into()]));
     drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -1315,7 +1300,6 @@ fn cancelling_a_photo_discards_its_late_files_but_reports_restore_failures() {
         } else {
             assert!(late.is_none());
         }
-        let _ = std::fs::remove_dir_all(dir);
     }
     drop(cap);
 }
@@ -1337,7 +1321,6 @@ fn a_photo_whose_stream_stops_after_the_shutter_is_saved_when_it_comes() {
     wait_for("the late photo", || taken.states.lock().unwrap().iter().any(|p| p["state"] == "late" && p["files"].as_array().unwrap().len() == 1));
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
     drop(cap);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -1384,7 +1367,6 @@ fn cancellation_discards_a_photo_already_handed_to_the_waiter() {
     assert_eq!(done["code"], "interrupted");
     assert_eq!(done["files"], json!([]));
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
-    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

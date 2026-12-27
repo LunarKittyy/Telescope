@@ -804,7 +804,7 @@ fn adb_connect_output_is_read() {
 #[test]
 fn the_pairing_step_is_offered_and_answers_a_bad_form() {
     let mut host = telescope_core::testing::FakeHost::default();
-    let mut plugin = ScrcpyPlugin::new(Adb { find: || None, serve: || () }, std::env::temp_dir());
+    let mut plugin = ScrcpyPlugin::new(Adb { find: || None, serve: || () }, telescope_core::testing::scratch_dir("scrcpy-plugin"));
     plugin.setup(&mut host);
     let offered = host.events.iter().find_map(|e| match e {
         Event::SourceKindOffered { offer } if offer.id == PAIR_KIND => Some(offer.clone()),
@@ -822,7 +822,7 @@ fn the_pairing_step_is_offered_and_answers_a_bad_form() {
 #[test]
 fn the_pairing_step_says_what_it_is_doing_and_stops_when_it_has_an_answer() {
     let mut host = telescope_core::testing::FakeHost::default();
-    let mut plugin = ScrcpyPlugin::new(Adb { find: || None, serve: || () }, std::env::temp_dir());
+    let mut plugin = ScrcpyPlugin::new(Adb { find: || None, serve: || () }, telescope_core::testing::scratch_dir("scrcpy-plugin"));
     plugin.setup(&mut host);
     let busy = |host: &telescope_core::testing::FakeHost| host.events.iter().filter_map(|e| match e {
         Event::SourceStepBusy { kind, text } if kind == PAIR_KIND => Some(text.clone()),

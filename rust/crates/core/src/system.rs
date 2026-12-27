@@ -487,7 +487,7 @@ mod appimage_tests {
 
     #[test]
     fn the_runtimes_variables_only_count_for_a_program_inside_that_mount() {
-        let file = std::env::temp_dir().join(format!("telescope-appimage-{}", std::process::id()));
+        let file = crate::testing::scratch_dir("appimage").join("t.AppImage");
         std::fs::write(&file, "x").unwrap();
         let exe = Path::new("/tmp/.mount_TelescAbCdEf/telescope-rs");
         let found = |f: &Path, m: &str, e: &Path| appimage_from(Some(f.into()), Some(m.into()), Some(e));

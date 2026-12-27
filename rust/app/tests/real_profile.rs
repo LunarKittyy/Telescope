@@ -11,10 +11,7 @@ use telescope_core::config::DEV_PROFILE_ENV;
 static ENV: Mutex<()> = Mutex::new(());
 
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("telescope-realprofile-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    telescope_core::testing::scratch_dir(&format!("realprofile-{name}"))
 }
 
 fn slashes(p: &Path) -> String {

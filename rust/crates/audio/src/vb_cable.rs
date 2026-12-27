@@ -268,10 +268,7 @@ pub(crate) mod tests {
     }
 
     pub fn scratch(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("telescope-vbc-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        d
+        telescope_core::testing::scratch_dir(&format!("vbc-{name}"))
     }
 
     fn downloaded(dir: &Path) -> PathBuf {

@@ -289,8 +289,7 @@ mod tests {
 
     #[test]
     fn a_source_that_cant_be_read_stops_extract_before_any_catalogue_changes() {
-        let dir = std::env::temp_dir().join(format!("telescope-texts-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = telescope_core::testing::scratch_dir("texts").join("new");
         std::fs::create_dir_all(dir.join(LOCALE)).unwrap();
         std::fs::write(dir.join(MANIFEST), r#"{"name":"demo"}"#).unwrap();
         std::fs::write(dir.join("main.lua"), "tr('Hello')\n").unwrap();
@@ -302,6 +301,5 @@ mod tests {
         assert!(extract(&target).unwrap_err().contains("broken.lua"));
         assert_eq!(std::fs::read_to_string(&po).unwrap(), before);
         assert!(!target.template().exists());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

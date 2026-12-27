@@ -700,10 +700,7 @@ mod tests {
     use std::cell::RefCell;
 
     fn tmp(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("telescope-move-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+        telescope_core::testing::scratch_dir(&format!("move-{name}"))
     }
 
     fn write(path: &Path, data: &str) {
@@ -791,7 +788,7 @@ mod tests {
 
     #[test]
     fn the_installer_runs_silently_and_the_installed_copy_is_started() {
-        let (root, old, new) = two_copies("setup");
+        let (_root, old, new) = two_copies("setup");
         write(&new.join(update_guard::JOURNAL), "{}"); // from that folder's own in-app updates
         let seen = RefCell::new(Vec::new());
         let run = |argv: &[String]| { *seen.borrow_mut() = argv.to_vec(); SetupRun::Exited(0) };
@@ -801,7 +798,6 @@ mod tests {
         assert_eq!(result.relaunch, [new.join(EXE_NAME).to_string_lossy().into_owned(), "--after-update".into(), MOVED_FROM.into(), old.to_string_lossy().into_owned()]);
         assert!(!new.join(update_guard::JOURNAL).exists(), "the fresh install must not be rolled back to an old journal");
         assert_eq!(pending_move(&new), Some(old.clone()));
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -817,7 +813,6 @@ mod tests {
         install_with_setup(Path::new("Setup.exe"), &old, 200, &SetupEnv { run: &run, locate: &locate, installed_build: &|_| None, folders: std::slice::from_ref(&desktop) }).unwrap();
         assert_eq!(seen.borrow().last().map(String::as_str), Some("/MERGETASKS=desktopicon"));
         assert_eq!(shortcuts_to(&old.join(EXE_NAME), &[desktop]).len(), 1);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -827,12 +822,11 @@ mod tests {
         let bytes: Vec<u8> = std::iter::once(0u8).chain(exe.to_string_lossy().encode_utf16().flat_map(u16::to_le_bytes)).collect();
         std::fs::write(root.join("a.lnk"), bytes).unwrap();
         assert_eq!(shortcuts_to(&exe, std::slice::from_ref(&root)).len(), 1);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
     fn a_failed_installer_leaves_this_copy_alone_and_says_why() {
-        let (root, old, new) = two_copies("setup-fail");
+        let (_root, old, new) = two_copies("setup-fail");
         let locate = || Some(new.clone());
         let fail = |run: &dyn Fn(&[String]) -> SetupRun| install_with_setup(Path::new("Setup.exe"), &old, 200, &SetupEnv { run, locate: &locate, installed_build: &|_| None, folders: &[] }).unwrap_err().0;
         assert!(fail(&|_| SetupRun::TimedOut).contains("took too long"));
@@ -842,12 +836,11 @@ mod tests {
         let nowhere = || None;
         let e = install_with_setup(Path::new("Setup.exe"), &old, 200, &SetupEnv { run: &|_| SetupRun::Exited(0), locate: &nowhere, installed_build: &|_| None, folders: &[] }).unwrap_err();
         assert!(e.0.contains("wasn't where expected"));
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
     fn a_newer_installed_copy_is_not_overwritten_by_an_older_build() {
-        let (root, old, new) = two_copies("setup-newer");
+        let (_root, old, new) = two_copies("setup-newer");
         let ran = RefCell::new(false);
         let run = |_: &[String]| { *ran.borrow_mut() = true; SetupRun::Exited(0) };
         let locate = || Some(new.clone());
@@ -865,7 +858,6 @@ mod tests {
             assert!(*ran.borrow());
             *ran.borrow_mut() = false;
         }
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -877,12 +869,11 @@ mod tests {
 
     #[test]
     fn installing_over_the_same_folder_moves_nothing() {
-        let (root, old, _new) = two_copies("setup-same");
+        let (_root, old, _new) = two_copies("setup-same");
         let locate = || Some(old.clone());
         let result = install_with_setup(Path::new("Setup.exe"), &old, 200, &SetupEnv { run: &|_| SetupRun::Exited(0), locate: &locate, installed_build: &|_| None, folders: &[] }).unwrap();
         assert_eq!(result.relaunch.len(), 2);
         assert!(!old.join(PENDING_MOVE).exists());
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -892,12 +883,11 @@ mod tests {
         assert_eq!(pending_move(&root), None);
         assert!(!root.join(PENDING_MOVE).exists());
         assert_eq!(pending_move(&root), None);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
     fn the_replaced_copy_goes_but_a_users_own_files_stay() {
-        let (root, old, new) = two_copies("remove");
+        let (_root, old, new) = two_copies("remove");
         write(&old.join("Telescope.apk"), "apk");
         write(&old.join("platform-tools/adb.exe"), "adb");
         write(&old.join("platform-tools/mine.txt"), "a SDK file");
@@ -918,7 +908,6 @@ mod tests {
         assert!(!old.join(EXE_NAME).exists() && new.join(PENDING_MOVE).exists());
         assert!(!finish_move(&old, &new, &[]));
         assert!(!new.join(PENDING_MOVE).exists());
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -934,7 +923,6 @@ mod tests {
         assert!(remove_unzipped_copy(&old, &new, 1, Duration::ZERO, std::slice::from_ref(&desktop)));
         assert!(!old.exists());
         assert!(!desktop.join("Telescope.lnk").exists(), "it started the exe that just went");
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -947,17 +935,15 @@ mod tests {
         let empty = root.join("empty");
         std::fs::create_dir_all(&empty).unwrap();
         assert!(!remove_unzipped_copy(&empty, &new, 1, Duration::ZERO, &[]), "no Telescope in it");
-        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
     fn a_marker_in_the_old_copy_stops_it_being_offered_the_same_build_again() {
-        let (root, old, _new) = two_copies("marker");
+        let (_root, old, _new) = two_copies("marker");
         mark_started_elsewhere(0, &old);
         assert!(!old.join(update_guard::FAILED).exists());
         mark_started_elsewhere(131, &old);
         assert_eq!(update_guard::failed_build(&old), Some(131));
-        std::fs::remove_dir_all(&root).unwrap();
     }
 }
 

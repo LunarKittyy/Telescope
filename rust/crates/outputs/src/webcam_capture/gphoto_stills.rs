@@ -922,7 +922,8 @@ fn save_somewhere(folder: &Path, shots: &[Shot], covered: &dyn Fn() -> bool, tra
         other => return other,
     };
     let left = &shots[files.len()..];
-    for spare in spare_folders(&std::env::temp_dir()) {
+    let temp = if cfg!(test) { telescope_core::testing::scratch_dir("dslr-spare") } else { std::env::temp_dir() };
+    for spare in spare_folders(&temp) {
         match save_transformed(&spare, left, covered, transform) {
             Ok(more) => {
                 log::warn!("the photo is in {} instead", spare.display());

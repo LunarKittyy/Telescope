@@ -167,8 +167,7 @@ fn raw_and_dng_files_are_byte_identical() {
     let t = PhotoTransform { flip_h: true, rotation: 90, zoom: 3.0, ..Default::default() };
     let raw = b"II\x2a\0raw sensor data";
     assert_eq!(apply_bytes(raw, &t).unwrap(), raw);
-    let folder = std::env::temp_dir().join(format!("telescope-photo-raw-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = crate::testing::scratch_dir("photo-raw");
     for extension in ["dng", "dng.part", "NEF.part"] {
         let file = folder.join(format!("photo.{extension}"));
         let original = jpeg(32, 32, Subsampling::S444);
@@ -176,12 +175,11 @@ fn raw_and_dng_files_are_byte_identical() {
         apply_file(&file, &t).unwrap();
         assert_eq!(std::fs::read(&file).unwrap(), original);
     }
-    std::fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]
 fn unsupported_non_raw_photo_is_rejected_without_changing_bytes() {
-    let file = std::env::temp_dir().join(format!("telescope-photo-unsupported-{}.png.part", std::process::id()));
+    let file = crate::testing::scratch_dir("photo-unsupported").join("a.png.part");
     let original = b"\x89PNG\r\n\x1a\n not a photo that can be turned";
     std::fs::write(&file, original).unwrap();
     assert!(apply_file(&file, &PhotoTransform::default()).is_err());
@@ -683,8 +681,7 @@ fn a_heic_is_turned_by_its_properties_and_everything_still_lines_up() {
 
 #[test]
 fn a_heic_file_is_changed_on_disk_and_a_damaged_one_is_left_alone() {
-    let folder = std::env::temp_dir().join(format!("telescope-photo-heic-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = crate::testing::scratch_dir("photo-heic");
     let file = folder.join("IMG_1.heic.part");
     let original = heic(Some(1), None, true, false, 0);
     std::fs::write(&file, &original).unwrap();
@@ -698,7 +695,6 @@ fn a_heic_file_is_changed_on_disk_and_a_damaged_one_is_left_alone() {
     std::fs::write(&file, &original[..original.len() - 40]).unwrap();
     assert!(apply_file(&file, &PhotoTransform { rotation: 90, ..Default::default() }).is_err());
     assert_eq!(std::fs::read(&file).unwrap(), &original[..original.len() - 40]);
-    std::fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]

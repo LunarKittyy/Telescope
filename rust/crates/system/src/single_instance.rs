@@ -838,8 +838,7 @@ mod tests {
               mut accept: impl FnMut(&dyn Fn() -> std::io::Result<Conn>) -> std::io::Result<Conn> + Send + 'static) -> Running {
             let Acquired::Lock(lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
             let (raised, actions) = (Arc::new(Mutex::new(0)), Arc::new(Mutex::new(Vec::new())));
-            let dir = std::env::temp_dir().join(format!("telescope-si-{name}-{}", std::process::id()));
-            std::fs::create_dir_all(&dir).unwrap();
+            let dir = telescope_core::testing::scratch_dir(&format!("si-{name}"));
             let control_key = key(&control_key_path(&dir.join("telescope_config.json")));
             let (r, a) = (raised.clone(), actions.clone());
             serve(move || accept(&|| lock.accept()), move || {
@@ -892,8 +891,7 @@ mod tests {
     fn mcp_running(name: &str, on: Arc<std::sync::atomic::AtomicBool>) -> McpRunning {
         let address = test_address(name);
         let Acquired::Lock(lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
-        let dir = std::env::temp_dir().join(format!("telescope-si-{name}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = telescope_core::testing::scratch_dir(&format!("si-{name}"));
         let key = write_control_key(&control_key_path(&dir.join("telescope_config.json")));
         let raised = Arc::new(Mutex::new(0));
         let r = raised.clone();
@@ -1140,7 +1138,7 @@ mod tests {
 
     #[test]
     fn an_action_with_nothing_running() {
-        let dir = std::env::temp_dir().join(format!("telescope-si-idle-{}", std::process::id()));
+        let dir = telescope_core::testing::scratch_dir("si-idle").join("new");
         assert_eq!(send_action(&test_address("idle"), &dir.join("no-key"), &json!({"list": true})), (false, "Telescope isn't running.".into()));
     }
 
@@ -1168,7 +1166,7 @@ mod tests {
         let Acquired::Lock(lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
         let raised = Arc::new(Mutex::new(0));
         let r = raised.clone();
-        let dir = std::env::temp_dir().join(format!("telescope-si-{}", std::process::id()));
+        let dir = telescope_core::testing::scratch_dir("si").join("new");
         let key_path = control_key_path(&dir.join("telescope_config.json"));
         let key = write_control_key(&key_path);
         assert_eq!(key.as_ref().map(String::len), Some(64));
@@ -1191,8 +1189,7 @@ mod tests {
     #[test]
     fn nothing_listening_means_not_running_and_bad_words_are_refused() {
         let address = test_address("none");
-        let dir = std::env::temp_dir().join(format!("telescope-si-none-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = telescope_core::testing::scratch_dir("si-none");
         let key_path = dir.join(".control-key");
         std::fs::write(&key_path, "k").unwrap();
         assert_eq!(send_action(&address, &key_path, &json!({"list": true})), (false, "Telescope isn't running.".into()));

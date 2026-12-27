@@ -164,8 +164,7 @@ fn only_a_matching_result_reply_turns_the_connection_into_a_pipe() {
 #[test]
 fn speaks_to_the_daemons_unix_socket() {
     use std::os::unix::net::UnixListener;
-    let dir = std::env::temp_dir().join(format!("telescope-usbmux-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = telescope_core::testing::scratch_dir("usbmux");
     let path = dir.join("usbmuxd");
     let _ = std::fs::remove_file(&path);
     let listener = UnixListener::bind(&path).unwrap();
@@ -180,7 +179,6 @@ fn speaks_to_the_daemons_unix_socket() {
     });
     assert!(matches!(connect_error(&Daemon::Unix(path.clone())), Error::NoDevice));
     peer.join().unwrap();
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

@@ -389,7 +389,6 @@ pub(crate) mod tests {
         daemon: std::process::Child,
         pub(crate) address: String,
         calls: Calls,
-        config: std::path::PathBuf,
     }
 
     #[cfg(target_os = "linux")]
@@ -397,7 +396,6 @@ pub(crate) mod tests {
         fn drop(&mut self) {
             let _ = self.daemon.kill();
             let _ = self.daemon.wait();
-            let _ = std::fs::remove_file(&self.config);
         }
     }
 
@@ -409,13 +407,13 @@ pub(crate) mod tests {
         }
     }
 
-    /// The bus the daemon is made with: its own, on a socket in the temp folder, so it needs no desktop session (no XDG_RUNTIME_DIR, no logind, no
+    /// The bus the daemon is made with: its own, on a socket in a folder of the test's own, so it needs no desktop session (no XDG_RUNTIME_DIR, no logind, no
     /// system bus configuration or activation), and open to any caller.
     #[cfg(target_os = "linux")]
     const BUS_CONFIG: &str = r#"<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
 <busconfig>
   <type>session</type>
-  <listen>unix:tmpdir=/tmp</listen>
+  <listen>unix:path={bus}</listen>
   <auth>EXTERNAL</auth>
   <policy context="default">
     <allow send_destination="*" eavesdrop="true"/>
@@ -430,21 +428,20 @@ pub(crate) mod tests {
     #[cfg(target_os = "linux")]
     pub(crate) fn portal_bus() -> Option<(FakePortal, zbus::blocking::Connection)> {
         use std::io::BufRead;
-        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let config = std::env::temp_dir().join(format!("telescope-bus-{}-{}.conf", std::process::id(), NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
-        std::fs::write(&config, BUS_CONFIG).ok()?;
+        let folder = telescope_core::testing::scratch_dir("bus");
+        let config = folder.join("bus.conf");
+        std::fs::write(&config, BUS_CONFIG.replace("{bus}", &folder.join("bus").to_string_lossy())).ok()?;
         let config_arg = format!("--config-file={}", config.display());
         let daemon = match std::process::Command::new("dbus-daemon").args([config_arg.as_str(), "--nofork", "--print-address"])
             .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn() {
             Ok(d) => d,
             Err(e) => {
                 eprintln!("no private bus: dbus-daemon doesn't start ({e})");
-                let _ = std::fs::remove_file(&config);
                 return None;
             }
         };
         // From here on every way out kills the daemon (FakePortal's drop)
-        let mut portal = FakePortal { daemon, address: String::new(), calls: Default::default(), config };
+        let mut portal = FakePortal { daemon, address: String::new(), calls: Default::default() };
         let out = portal.daemon.stdout.take()?;
         // The address comes as the daemon's first line; waiting on it is bounded, so a daemon that never gets that far is a skipped test and not a hung one
         let (said, heard) = std::sync::mpsc::channel();

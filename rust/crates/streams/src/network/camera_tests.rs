@@ -431,7 +431,7 @@ mod pretend {
     impl Pretend {
         fn run(args: &[&str]) -> (Child, BufReader<ChildStdout>) {
             let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../docs/development/pretend_camera.py");
-            let mut child = Command::new("python3").args(["-B", script]).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).spawn().expect("python3 starts");
+            let mut child = Command::new("python3").env("TMPDIR", telescope_core::testing::scratch_dir("pretend-camera")).args(["-B", script]).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).spawn().expect("python3 starts");
             let said = BufReader::new(child.stdout.take().unwrap());
             (child, said)
         }

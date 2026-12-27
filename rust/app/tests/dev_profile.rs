@@ -22,10 +22,7 @@ struct Probe {
 }
 
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("telescope-devprofile-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    telescope_core::testing::scratch_dir(&format!("devprofile-{name}"))
 }
 
 /// What the app would use with this profile (None: the real app's).

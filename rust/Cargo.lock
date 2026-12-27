@@ -6138,6 +6138,9 @@ dependencies = [
 [[package]]
 name = "telescope-ui-kit"
 version = "0.1.0"
+dependencies = [
+ "telescope-core",
+]
 
 [[package]]
 name = "telescope-vision"

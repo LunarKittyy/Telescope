@@ -222,8 +222,7 @@ mod tests {
 
     #[test]
     fn a_uaccess_rule_counts_only_for_who_sits_at_the_computer() {
-        let dir = std::env::temp_dir().join(format!("telescope-rules-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = telescope_core::testing::scratch_dir("rules");
         let dirs = [dir.as_path()];
         assert_eq!(access_in(&dirs, 1000, || Some(1000)), NoRule);
         std::fs::write(dir.join("70-telescope-aoa.rules"), OURS).unwrap();
@@ -235,12 +234,11 @@ mod tests {
         std::fs::write(dir.join("71-open.rules"), r#"ATTR{idVendor}=="18d1", MODE="0666""#).unwrap();
         assert_ne!(before, stamp_of(&dirs, Some(1000)));
         assert_eq!(access_in(&dirs, 1000, || None), Allowed);
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
     fn a_rule_masked_in_a_folder_that_comes_first_gives_nothing() {
-        let dir = std::env::temp_dir().join(format!("telescope-masked-{}", std::process::id()));
+        let dir = telescope_core::testing::scratch_dir("masked").join("new");
         let (etc, lib) = (dir.join("etc"), dir.join("lib"));
         std::fs::create_dir_all(&etc).unwrap();
         std::fs::create_dir_all(&lib).unwrap();
@@ -249,7 +247,6 @@ mod tests {
         assert_eq!(access_in(&dirs, 1000, || None), Allowed);
         std::os::unix::fs::symlink("/dev/null", etc.join("51-open.rules")).unwrap();
         assert_eq!(access_in(&dirs, 1000, || None), NoRule);
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

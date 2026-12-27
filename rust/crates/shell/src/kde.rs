@@ -238,9 +238,7 @@ mod tests {
     const CLASSIC: Scheme = Scheme { bar: [18, 21, 25], ink: [231, 234, 239], quiet: [161, 171, 184], accent: [170, 156, 245] };
 
     fn folder(label: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("telescope-kde-{label}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
+        telescope_core::testing::scratch_dir(&format!("kde-{label}")).join("new")
     }
 
     #[test]
@@ -270,7 +268,6 @@ mod tests {
         assert!(a.is_absolute() && a.extension().is_some_and(|e| e == "colors"), "{a:?}");
         assert_eq!(std::fs::read_to_string(&a).unwrap(), NEW.colors());
         assert_eq!(std::fs::read_to_string(&b).unwrap(), CLASSIC.colors());
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -280,7 +277,6 @@ mod tests {
         let mut names: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
         assert_eq!(names.len(), 1, "{names:?}");
         assert_eq!(path.file_name().unwrap().to_string_lossy(), names.remove(0));
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -293,7 +289,6 @@ mod tests {
         let before = std::fs::metadata(&path).unwrap().modified().unwrap();
         publish(&dir, &NEW).unwrap();
         assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), before);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
@@ -303,7 +298,6 @@ mod tests {
         let file = dir.join("file");
         std::fs::write(&file, "").unwrap();
         assert!(publish(&file.join("inside"), &NEW).is_err());
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

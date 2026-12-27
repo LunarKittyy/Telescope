@@ -3566,7 +3566,7 @@ mod tests {
             ..Setup::window(Some(services(quiet())), main_window_config(true), size.0, size.1)
         });
         let scenes = [scene];
-        let out = std::env::temp_dir().join("telescope-tab-scenes");
+        let out = telescope_core::testing::scratch_dir("tab-scenes");
         let (_, failed) = telescope_shell::scenes::render(&scenes, &[1.0], &out).unwrap();
         assert!(failed.is_empty() || failed.iter().all(|f| f.contains("nothing drawn")), "{failed:?}");
     }
@@ -3593,7 +3593,7 @@ mod tests {
             })),
             ..Setup::window(Some(services(quiet())), main_window_config(true), size.0, size.1)
         });
-        let out = std::env::temp_dir().join("telescope-tab-scenes");
+        let out = telescope_core::testing::scratch_dir("tab-scenes");
         let (_, failed) = telescope_shell::scenes::render(&[scene], &[1.0], &out).unwrap();
         assert!(failed.is_empty() || failed.iter().all(|f| f.contains("nothing drawn")), "{failed:?}");
     }

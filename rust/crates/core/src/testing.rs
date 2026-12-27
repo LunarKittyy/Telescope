@@ -11,39 +11,73 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Once};
 use std::time::Duration;
-#[cfg(unix)]
-use std::sync::Once;
+
+/// Set to anything, it keeps the folders of `scratch_dir`, to look into a failure.
+pub const KEEP_FOLDERS: &str = "TELESCOPE_KEEP_TEST_FOLDERS";
+/// What the folders of `scratch_dir` start with, before the id of the process that made them.
+const SCRATCH: &str = "telescope-test-";
 
 /// Folders scratch_dir made in this process; removed when it exits.
-static SCRATCH: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+#[cfg(unix)]
+static MADE: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 #[cfg(unix)]
 extern "C" fn remove_scratch_dirs() {
-    if let Ok(mut dirs) = SCRATCH.lock() {
+    if let Ok(mut dirs) = MADE.lock() {
         for dir in dirs.drain(..) {
-            let _ = std::fs::remove_dir_all(&dir);
+            // A thread that still writes into it can get in the way
+            let _ = (0..20).any(|_| !dir.exists() || std::fs::remove_dir_all(&dir).is_ok());
         }
     }
 }
 
-/// A new empty folder under the system's temp folder, unique to this call, removed when the test process exits.
+/// Whether the process that made this folder of `scratch_dir` has ended.
+#[cfg(unix)]
+fn is_left(pid: i32, _folder: &std::fs::DirEntry) -> bool {
+    // SAFETY: signal 0 only asks whether the process is there
+    pid > 0 && unsafe { libc::kill(pid, 0) } == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)
+}
+
+/// Nothing runs at a process's exit on Windows, so there every folder waits here for an hour, longer than any test takes.
+#[cfg(not(unix))]
+fn is_left(_pid: i32, folder: &std::fs::DirEntry) -> bool {
+    folder.metadata().and_then(|m| m.modified()).is_ok_and(|at| at.elapsed().is_ok_and(|age| age > Duration::from_secs(3600)))
+}
+
+/// Removes the folders of earlier test processes that couldn't do it themselves, like ones that were killed.
+fn sweep_scratch_dirs() {
+    for entry in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let pid = name.to_str().and_then(|n| n.strip_prefix(SCRATCH)?.split_once('-')?.0.parse().ok());
+        if pid.is_some_and(|pid| is_left(pid, &entry)) {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+/// A new empty folder under the system's temp folder, unique to this call, removed when the test process exits, whether the test passed or not.
 pub fn scratch_dir(label: &str) -> PathBuf {
     static N: AtomicU64 = AtomicU64::new(0);
-    #[cfg(unix)]
-    static REGISTER: Once = Once::new();
-    let dir = std::env::temp_dir().join(format!("telescope-test-{}-{label}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+    static FIRST: Once = Once::new();
+    let dir = std::env::temp_dir().join(format!("{SCRATCH}{}-{label}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
+    if std::env::var_os(KEEP_FOLDERS).is_none() {
+        FIRST.call_once(|| {
+            sweep_scratch_dirs();
+            #[cfg(unix)]
+            // SAFETY: the callback is a plain function over a static that ignores every error, so it can't unwind into the C runtime
+            unsafe {
+                libc::atexit(remove_scratch_dirs);
+            }
+        });
+        #[cfg(unix)]
+        if let Ok(mut dirs) = MADE.lock() {
+            dirs.push(dir.clone());
+        }
+    }
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    #[cfg(unix)]
-    // SAFETY: the callback is a plain function over a static that ignores every error, so it can't unwind into the C runtime
-    REGISTER.call_once(|| unsafe {
-        libc::atexit(remove_scratch_dirs);
-    });
-    if let Ok(mut dirs) = SCRATCH.lock() {
-        dirs.push(dir.clone());
-    }
     dir
 }
 
@@ -1155,7 +1189,40 @@ pub fn settings_round_trip(plugin: &mut dyn Plugin, host: &mut dyn Host) {
 
 #[cfg(test)]
 mod tests {
-    use super::Share;
+    use super::*;
+
+    /// A test of this file run again as its own process, which makes a scratch folder in `temp` and ends in this way. Gives how many are there after.
+    #[cfg(unix)]
+    fn left_after(temp: &std::path::Path, end: &str, keep: bool) -> usize {
+        let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+        command.args(["--exact", "testing::tests::a_scratch_folder_goes_with_its_process", "--nocapture"]).env("TELESCOPE_TEST_END", end).env("TMPDIR", temp).env_remove(KEEP_FOLDERS);
+        if keep {
+            command.env(KEEP_FOLDERS, "1");
+        }
+        assert!(!command.output().unwrap().status.success(), "it ends as asked");
+        std::fs::read_dir(temp).unwrap().count()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_scratch_folder_goes_with_its_process() {
+        if let Ok(end) = std::env::var("TELESCOPE_TEST_END") {
+            std::fs::write(scratch_dir("made").join("file"), "x").unwrap();
+            if end == "killed" {
+                std::process::abort();
+            }
+            panic!("a test that fails");
+        }
+        let temp = scratch_dir("temp");
+        assert_eq!(left_after(&temp, "failed", false), 0);
+        assert_eq!(left_after(&temp, "killed", false), 1, "nothing runs in a process that's killed");
+        // Neither a running test's nor anything with another name
+        let others = [format!("{SCRATCH}{}-running-0", std::process::id()), format!("{SCRATCH}notes"), "telescope-me".into()].map(|name| temp.join(name));
+        others.iter().for_each(|other| std::fs::create_dir(other).unwrap());
+        assert_eq!(left_after(&temp, "failed", false), others.len(), "the next start takes the killed one's");
+        assert!(others.iter().all(|other| other.exists()));
+        assert_eq!(left_after(&temp, "failed", true), others.len() + 1, "kept when asked to");
+    }
 
     #[test]
     fn shares_deal_out_every_case_once() {

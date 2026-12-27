@@ -424,7 +424,7 @@ mod tests {
     #[test]
     fn a_mapping_of_a_file_gives_no_view() {
         let name = "Telescope test mapping of a file";
-        let path = std::env::temp_dir().join(format!("telescope-mapping-{}", std::process::id()));
+        let path = telescope_core::testing::scratch_dir("mapping").join("file");
         std::fs::write(&path, [7u8; 4096]).expect("a file");
         let file = std::fs::File::options().read(true).write(true).open(&path).expect("the file");
         let n = wide(name);

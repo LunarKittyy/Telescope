@@ -530,9 +530,7 @@ mod tests {
 
     impl Fake {
         fn new(name: &str, script: &str) -> Fake {
-            let dir = std::env::temp_dir().join(format!("telescope-gphoto-{name}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            std::fs::create_dir_all(&dir).unwrap();
+            let dir = telescope_core::testing::scratch_dir(&format!("gphoto-{name}"));
             for (file, frame) in [("a", jpeg(b'A', 4)), ("b", jpeg(b'B', 4)), ("c", jpeg(b'C', 4)), ("z", jpeg(b'Z', 1))] {
                 std::fs::write(dir.join(file), &frame).unwrap();
                 // As bash's own printf takes it

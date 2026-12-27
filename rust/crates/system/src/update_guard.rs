@@ -804,10 +804,7 @@ mod appimage_tests {
     }
 
     fn folder(name: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("telescope-appimage-guard-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&p);
-        std::fs::create_dir_all(&p).unwrap();
-        p
+        telescope_core::testing::scratch_dir(&format!("appimage-guard-{name}"))
     }
 
     /// old.AppImage in a folder, a download beside it, and the folder it's in.
@@ -1007,10 +1004,7 @@ mod tests {
     }
 
     fn root(name: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("telescope-guard-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&p);
-        std::fs::create_dir_all(&p).unwrap();
-        p
+        telescope_core::testing::scratch_dir(&format!("guard-{name}"))
     }
 
     #[cfg(any(unix, windows))]
@@ -1125,7 +1119,6 @@ mod tests {
             assert_eq!(read(&app.join("lib-130/python311.dll")), "py 130");
         }
         assert_eq!(before_the_journal, 1, "only the first move comes before the journal");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     fn manifest(build: i64) -> Vec<u8> {
@@ -1163,7 +1156,6 @@ mod tests {
         // The old version's clean-up takes the failed one's leftovers, lib folders and all
         clean_up_after_update(&app, Some(130));
         assert!(!app.join(FAILED_EXE_NAME).exists() && !app.join("lib-131").exists());
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1179,7 +1171,6 @@ mod tests {
         assert!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO).is_some());
         assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
         assert_eq!(failed_build(&app), Some(131));
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1193,7 +1184,6 @@ mod tests {
         assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
         assert!(read_journal(&app).is_none());
         assert_eq!(failed_build(&app), None);
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1209,7 +1199,6 @@ mod tests {
         assert_eq!(read(&app.join("lib-project/main.rs")), "a user's own folder");
         assert!(app.join("lib-130").exists() && app.join("lib-x1").exists());
         assert!(!app.join("lib-129").exists());
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[cfg(not(windows))]
@@ -1225,7 +1214,6 @@ mod tests {
         }
         clean_up_after_update(&app, None);
         assert_eq!(std::fs::read_dir(&app).unwrap().count(), 0);
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1244,7 +1232,6 @@ mod tests {
         assert_eq!(read(&app.join("Telescope.apk")), "apk 131");
         assert!(!app.join(STAGING_DIR).exists());
         assert!(!app.join(OLD_EXE_NAME).exists() && !app.join("lib-130").exists());
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1256,7 +1243,6 @@ mod tests {
         assert_eq!(recover(&app, Duration::ZERO, &|| true, Duration::ZERO), None);
         assert_eq!(read(&app.join(EXE_NAME)), "exe 131"); // not rolled back under the running copy
         assert_eq!(read_journal(&app), before);
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1270,7 +1256,6 @@ mod tests {
         assert_eq!(recover(&app, Duration::ZERO, &running, TRIAL_GRACE), None);
         assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
         assert_eq!(failed_build(&app), None);
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     /// The id of a process that has already exited.
@@ -1298,7 +1283,6 @@ mod tests {
         assert!(began.elapsed() < Duration::from_secs(10), "neither start waited for a copy that was already gone");
         assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
         assert_eq!(failed_build(&app), Some(131));
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[cfg(unix)]
@@ -1322,7 +1306,6 @@ mod tests {
         // The slow first start carries on regardless (renamed, still 131) and gets as far as its clean-up
         clean_up_after_update(&app, Some(131));
         assert_eq!(read(&app.join("lib-130/python311.dll")), "py 130"); // the exe in place still starts
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1347,7 +1330,6 @@ mod tests {
             assert!(read_journal(&app).is_none());
             assert_eq!(failed_build(&app), Some(131), "k={k}");
         }
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1363,7 +1345,6 @@ mod tests {
         assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
         assert_eq!(read(&app.join(FAILED_EXE_NAME)), "exe 131");
         assert!(read_journal(&app).is_none());
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1383,7 +1364,6 @@ mod tests {
         let mut stuck = |s: &Path, d: &Path| if d == target && s.ends_with(OLD_EXE_NAME) { Err(io::Error::from_raw_os_error(5)) } else { rename(s, d) };
         assert!(roll_back(&app, &journal, true, &mut stuck).is_err());
         assert_eq!(read(&target), "exe 131", "the new exe is still there to start");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1395,7 +1375,6 @@ mod tests {
         assert!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO).is_some());
         assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
         assert_eq!(failed_build(&app), None, "an installer's own failure doesn't hide the build from the updater");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1436,7 +1415,6 @@ mod tests {
         let journal = read_journal(&app).unwrap();
         assert!(finish_swap(&app, &journal, &mut Vec::new(), &mut hopeless).is_err());
         assert!(app.join(PREVIOUS_DIR).join("ui-kit/ui-kit.slint").exists(), "the only copy is kept for the roll-back");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1465,7 +1443,6 @@ mod tests {
         assert_eq!(read(&app.join("avcodec-62.dll")), "codec 130");
         assert_eq!(read(&app.join("ui-kit/ui-kit.slint")), "kit 130");
         assert!(!app.join(PREVIOUS_DIR).exists());
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1480,7 +1457,6 @@ mod tests {
         assert_eq!(result.skipped, vec!["held.dll".to_string()]);
         assert_eq!(read(&held), "held 130");
         assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1502,7 +1478,6 @@ mod tests {
         assert!(result.skipped.is_empty(), "{:?}", result.skipped);
         assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
         assert_eq!(read(&app.join("ui-kit/extra.slint")), "extra 131");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1522,7 +1497,6 @@ mod tests {
         install_windows(&archive, &app, 131, &mut scanned).unwrap();
         assert_eq!((busy, gaps), (0, 0), "the old exe stays in place through every retry");
         assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1536,7 +1510,6 @@ mod tests {
         install_windows(&archive, &app, 131, &mut old_windows).unwrap();
         assert_eq!(read(&target), "exe 131");
         assert_eq!(read(&app.join(OLD_EXE_NAME)), "exe 130");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1547,7 +1520,6 @@ mod tests {
         install_windows(&archive, &app, 131, &mut rename).unwrap();
         assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
         assert_eq!(read(&app.join(OLD_EXE_NAME)), "exe 130");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1559,7 +1531,6 @@ mod tests {
         let mut stuck = |s: &Path, d: &Path| if d == target && s.ends_with(READY_EXE_NAME) { Err(io::Error::from_raw_os_error(5)) } else { rename(s, d) };
         let _ = install_windows(&archive, &app, 131, &mut stuck);
         assert_eq!(read(&target), "exe 130");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[cfg(unix)]
@@ -1581,7 +1552,6 @@ mod tests {
         assert!(!lib.join("VCRUNTIME140.dll").exists(), "and one held file doesn't stop the rest");
         clean_up_after_update(&base, None);
         assert!(!lib.exists());
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[cfg(not(windows))]
@@ -1602,7 +1572,6 @@ mod tests {
         std::fs::remove_file(app.join(FAILED)).unwrap();
         std::fs::remove_file(data.join("Telescope/venv/.telescope-requirements")).unwrap();
         assert_eq!(python_venv_left(&app, Some(131), &data), None, "not someone's own folder");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1612,7 +1581,6 @@ mod tests {
         clean_up_after_update(&app, Some(131));
         assert_eq!(read(&app.join(OLD_EXE_NAME)), "exe 130");
         assert!(app.join("lib-130").exists());
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1623,7 +1591,6 @@ mod tests {
         let running = || still_running.borrow_mut().next().unwrap();
         assert_eq!(recover(&app, Duration::from_secs(5), &running, Duration::ZERO), None);
         assert_eq!(read_journal(&app).unwrap()["started"], true);
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     // ── Linux ─────────────────────────────────────────────────────────────────
@@ -1783,7 +1750,6 @@ mod tests {
             }
         }
         assert_eq!(before_the_journal, 1, "only the first move comes before the journal");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1818,7 +1784,6 @@ mod tests {
             checked += 1;
         }
         assert!(checked >= 3, "cut-short swaps were exercised: {checked}");
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1846,7 +1811,6 @@ mod tests {
             assert_eq!(tree(&app), old_tree(), "k={k}");
             assert!(read_journal(&app).is_none() && failed_build(&app) == Some(131), "k={k}");
         }
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1863,7 +1827,6 @@ mod tests {
         assert_eq!(relaunch, Some(vec![start.to_string_lossy().into_owned()]));
         assert_eq!(tree(&app), old_tree()); // including the module 131 dropped, and without the file 131 added
         assert_eq!(failed_build(&app), Some(131));
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1882,7 +1845,6 @@ mod tests {
         assert_eq!(tree(&app), old_tree());
         assert!(read_journal(&app).is_none());
         assert_eq!(failed_build(&app), None);
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     // ── A logout during the first start is not a failed start: tests/terminate.rs, with real signals ──
@@ -1895,7 +1857,6 @@ mod tests {
         write_journal(&base, &json!({"platform": "linux", "state": "trial", "started": true})).unwrap();
         confirm(&base);
         assert!(read_journal(&base).is_none());
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1956,7 +1917,6 @@ mod tests {
         let mine = std::fs::read_to_string("/proc/self/stat").unwrap();
         let my_session = mine.rsplit(')').next().unwrap().split_whitespace().nth(3).unwrap().to_string();
         assert_ne!(fields[3], my_session);
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -1968,7 +1928,6 @@ mod tests {
             write(&base.join("start.sh"), "#!/bin/sh");
             assert_eq!(relaunch_command(&base, false), vec![base.join("start.sh").to_string_lossy().to_string()]);
         }
-        std::fs::remove_dir_all(&base).unwrap();
     }
 }
 
@@ -2035,7 +1994,6 @@ mod launcher_tests {
         let (code, out) = run(&dir, None);
         assert!(code == 0 && out.contains("telescope-rs started") && !out.contains("LOOPED"), "{code} {out}");
         assert_eq!(read_journal(&dir).unwrap()["state"], "trial");
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -2047,7 +2005,6 @@ mod launcher_tests {
         let (code, out) = run(&dir, None);
         assert!(code != 0 && out.contains("cut short") && !out.contains("LOOPED"), "{code} {out}");
         assert_eq!(std::fs::read_to_string(dir.join("count")).unwrap().trim(), "1");
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     const PROGRAM: &str = "#!/usr/bin/env bash\necho \"telescope-rs started $(cat lib/marker)\"\n";
@@ -2099,7 +2056,6 @@ mod launcher_tests {
             let (code, out) = run(&app, Some(needs_lib(&dir)));
             assert!(code == 0 && out.contains("telescope-rs started 13"), "k={k} {code} {out}");
         }
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]
@@ -2113,7 +2069,6 @@ mod launcher_tests {
         let (code, out) = run(&app, Some(needs_lib(&dir)));
         assert!(code == 0 && out.contains("telescope-rs started 130"), "{code} {out}");
         assert!(!app.join(JOURNAL).exists());
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -2136,7 +2091,6 @@ mod launcher_tests {
         assert_eq!(read_journal(&app).unwrap()["state"], "trial", "{out}");
         assert_eq!(std::fs::read_to_string(app.join(PREVIOUS_DIR).join("b")).unwrap(), "old", "{out}");
         assert_eq!(std::fs::read_to_string(app.join("a")).unwrap(), "old", "{out}");
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -2157,6 +2111,5 @@ mod launcher_tests {
         let (_, out) = run(&dir, Some(format!("{}:{}", tools.display(), std::env::var("PATH").unwrap_or_default())));
         assert!(out.contains("old launcher"), "{out}");
         assert!(!log.exists(), "start.sh was removed before it was replaced");
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
