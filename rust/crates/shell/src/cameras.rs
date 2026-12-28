@@ -510,6 +510,12 @@ impl Window {
                 self.tell_picture("camera-added", vec![id.into()]);
             }
         }
+        let grid = self.state.borrow().grid.clone();
+        // Its card has what it takes to connect it, like the Browser camera's link
+        if !self.is_streaming() && grid.borrow().holds(id) {
+            self.with_flow(|flow, host| if !flow.sessions.waking { host.select_device(Some(id)) });
+            self.process();
+        }
         true
     }
 

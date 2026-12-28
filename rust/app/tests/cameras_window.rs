@@ -301,7 +301,33 @@ fn a_source_added_from_a_place_goes_there() {
     r.emit(telescope_core::event::Event::AddSourceClosed);
     r.pump();
     assert_eq!(names(&r), ["Pixel", "New phone", "", ""]);
-    assert_eq!(r.link.picked_now().as_deref(), Some("pixel"));
+    assert_eq!(r.link.picked_now().as_deref(), Some("new"), "its cards are shown");
+    r.w.toggle_stream();
+    r.until("both stream", |r| r.workers_made() == 2);
+    r.pump();
+    is_going(&r, &[("new", 1), ("pixel", 0)]);
+}
+
+#[test]
+fn a_source_added_while_nothing_streams_is_the_one_the_cards_show() {
+    let tile = |id: &str| json!({"source_id": id, "name": id, "x": 0.0, "y": 0.0, "w": 0.5, "h": 1.0});
+    for on in [false, true] {
+        let both = json!({"name": "Both", "tiles": [tile("pixel"), tile("third")]});
+        let r = Rig::seeded(if on { "cams-add-shown-picture" } else { "cams-add-shown" }, json!({"selected_device": "pixel", "plugins": {"on": ["composite"]},
+            "cameras": [{"source": "pixel", "output": 0}, {"source": "third", "output": 1}],
+            "plugin_configs": {"composite": {"on": on, "layout": both, "layouts": [both]}}}), |link, _| {
+            link.pair("third", "Third");
+            vec![Box::new(telescope_effects::composite_plugin::CompositePlugin::new()) as Box<dyn Plugin>, Box::new(Asks(link.clone()))]
+        });
+        r.w.open_cameras();
+        call(&r, "camera-add", &[SValue::Number(2.0)]);
+        r.emit(telescope_core::event::Event::SelectSource { source_id: "oneplus".into() });
+        r.emit(telescope_core::event::Event::AddSourceClosed);
+        r.pump();
+        assert_eq!(r.w.state.borrow().picture.on, on);
+        assert_eq!(names(&r), [if on { "One picture" } else { "Pixel" }, "Third", "OnePlus", ""]);
+        assert_eq!(r.link.picked_now().as_deref(), Some("oneplus"), "with a layout on: {on}");
+    }
 }
 
 /// The source picker as Connection does it: a pick goes to the host first.
