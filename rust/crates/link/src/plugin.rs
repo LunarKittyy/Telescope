@@ -25,7 +25,7 @@ use telescope_core::host::{FileDialog, FileDialogKind, Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::link::{CablePhone, FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, UsbDevice,
                            UsbHello};
-use telescope_core::output::{Outputs, SetupAction, SetupResult, SETUP_CANCELLED, V4L2_PHONE_DEV};
+use telescope_core::output::{Outputs, SetupAction, SetupResult, SETUP_CANCELLED};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo};
 use telescope_core::source::{PairedPhone, RouteSpec};
 use telescope_core::version::site_page;
@@ -3537,12 +3537,11 @@ impl Plugin for ConnectionPlugin {
             return true;
         }
         if status.taken {
-            let command = "sudo modprobe -r v4l2loopback";
+            let again = IssueDoes::StartAgain { source_id: source_id.map(str::to_string), before: None };
             host.show_issue("start", Issue {
                 title: tr("Virtual camera is set up differently"),
-                text: tr("Another app loaded v4l2loopback with other settings and without {device}. Close that app and run this command to give Telescope control:")
-                    .field("device", V4L2_PHONE_DEV),
-                actions: vec![copy_action(command)], kind: "err".into(), details: command.into(), tell_dismiss: false,
+                text: tr("An app is using a virtual camera that was set up without Telescope's. Close every app that uses one, such as OBS or a video call, then try again."),
+                actions: vec![IssueAction { label: tr("Try again"), does: again }], kind: "err".into(), details: String::new(), tell_dismiss: false,
             }, Until::Connected);
             return false;
         }
@@ -4248,10 +4247,8 @@ mod tests {
         assert!(!e.start(true));
         let issue = e.start_issue().unwrap();
         assert_eq!(issue.title, "Virtual camera is set up differently");
-        assert_eq!(issue.details, "sudo modprobe -r v4l2loopback");
-        assert!(issue.text.contains(V4L2_PHONE_DEV));
-        assert_eq!(issue.actions[0].label, "Copy command");
-        assert!(matches!(&issue.actions[0].does, IssueDoes::OpenUrl { url } if url == "copy:sudo modprobe -r v4l2loopback"));
+        assert!(issue.text.contains("such as OBS") && issue.details.is_empty());
+        assert!(matches!(&issue.actions[0].does, IssueDoes::StartAgain { .. }), "closing the app is enough");
 
         e.host.issues.clear();
         // Loaded by someone else, but Telescope's camera can be added: the same question as with nothing loaded

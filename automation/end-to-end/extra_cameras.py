@@ -15,6 +15,8 @@ exec "$@"
 """
 CTL = """#!/bin/sh
 case $1 in
+--help)
+  echo "  or:  v4l2loopback-ctl add [OPTIONS]" ;;
 add)
   n=20
   while [ -e /dev/video$n ]; do n=$((n + 1)); done
@@ -43,6 +45,7 @@ class ExtraCameras:
         self.folder = lab.folder / "extra-cameras"
         self.folder.mkdir(exist_ok=True)
         self.remove_all()
+        Path("/dev/v4l2loopback").touch()  # the driver can add cameras while it runs
         for name, text in (("pkexec", PKEXEC), ("v4l2loopback-ctl", CTL), ("xdg-open", OPEN)):
             tool = self.folder / name
             tool.write_text(text)

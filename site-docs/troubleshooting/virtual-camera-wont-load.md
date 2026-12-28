@@ -126,6 +126,14 @@ You can also close the other app, click **Unload** under **Virtual camera & phon
 {{ <picture src="steps/module-unload.webp" alt="The Virtual camera card in settings with Unload marked" /> }}
 {% </pictures> %}
 
+{% <upcoming version="5.5.0"> %}
+You don't need `v4l2loopback-utils` or **Unload** for this any more. Close every app that uses a virtual camera, then click **Try again**.
+
+**"The v4l2loopback on this computer can only change its cameras while nothing uses them."** Ubuntu 24.04, Mint 22 and other distros with v4l2loopback 0.12 can't add or remove a camera while the module runs. Telescope loads the module again for that, which only works while no app has a virtual camera open. Stop all streams, close the apps the message names and try again.
+
+To avoid that, pick all your cameras before you start the first stream. The extra virtual cameras are then set up with it.
+{% </upcoming> %}
+
 ## "Failed: still in use" when you change the canvas size {#in-use}
 
 OBS or another app has the camera open. Close every app that uses it and apply the size again.

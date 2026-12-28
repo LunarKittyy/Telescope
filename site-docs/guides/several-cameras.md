@@ -36,6 +36,8 @@ Start the first one as usual. Then click the plus button{{ <button_icon name="pl
 The first time, Telescope adds a virtual camera for each extra one (**Telescope #2** to **#4**) and shows a password prompt on Linux or a permission prompt on Windows.
 
 {% <upcoming version="5.5.0"> %}
+Ubuntu 24.04 and Mint 22 can only add virtual cameras [while nothing uses one](@/troubleshooting/virtual-camera-wont-load.md#differently). Pick all your cameras before you start the first one there, or stop all streams first.
+
 **Cameras**{{ <button_icon name="grid" /> }} replaces the plus button and is there before you start. It opens a window with a place for each virtual camera. Click an empty one to pick what goes to it and press **Start streaming** to start them all. Your picks are saved.
 
 When a camera can't start, its place shows why and the others start anyway. Drag one picture onto another to swap them, or select it with Tab and press an arrow key.

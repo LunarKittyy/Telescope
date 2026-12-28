@@ -384,6 +384,12 @@ msgstr "ИИ-приложение подключено к Telescope через M
 msgid "An AI app is connected."
 msgstr "ИИ-приложение подключено."
 
+msgid "An app is using a virtual camera that was set up without Telescope's. Close every app that uses one, such as OBS or a video call, then check again."
+msgstr ""
+
+msgid "An app is using a virtual camera that was set up without Telescope's. Close every app that uses one, such as OBS or a video call, then try again."
+msgstr ""
+
 msgid "An app is using the camera"
 msgstr "Приложение использует камеру"
 
@@ -441,13 +447,6 @@ msgstr "Камеру использует другое приложение"
 
 msgid "Another app is using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "Веб-камеру использует другое приложение. Отключи веб-камеру в нем, затем начни трансляцию здесь."
-
-#, python-brace-format
-msgid "Another app loaded v4l2loopback with other settings and without {device}. Close that app and run this command to give Telescope control:"
-msgstr "Другое приложение загрузило v4l2loopback с другими настройками и без {device}. Закрой то приложение и выполни эту команду, чтобы передать управление Telescope:"
-
-msgid "Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again."
-msgstr "Другое приложение загрузило v4l2loopback без камеры Telescope. Закрой это приложение, выполни команду и проверь ещё раз."
 
 msgid "Another app may be using the webcam. Close the webcam in that app, then start streaming here."
 msgstr "Возможно, веб-камеру использует другое приложение. Отключи веб-камеру в нем, затем начни трансляцию здесь."
@@ -1304,11 +1303,18 @@ msgstr "Вечеринка клонов"
 msgid "Close"
 msgstr "Закрыть"
 
+msgid "Close every app that uses a virtual camera, such as OBS or a video call, and try again."
+msgstr ""
+
 msgid "Close the list"
 msgstr ""
 
 msgid "Close the setup guide"
 msgstr "Закрыть руководство по настройке"
+
+#, python-brace-format
+msgid "Close {apps} and try again."
+msgstr ""
 
 msgid "Closed on the phone"
 msgstr "Закрыт на телефоне"
@@ -6970,6 +6976,13 @@ msgstr "Сначала останови все камеры, кроме одно
 msgid "Stop all streams"
 msgstr "Остановить все трансляции"
 
+msgid "Stop all streams and try again."
+msgstr ""
+
+#, python-brace-format
+msgid "Stop all streams, close {apps} and try again."
+msgstr ""
+
 msgid "Stop drawing the preview without changing the camera output."
 msgstr "Перестать отрисовывать предпросмотр, не меняя выходной поток камеры."
 
@@ -8601,6 +8614,9 @@ msgstr "Не удалось прочитать информацию об обн�
 msgid "The update wasn't installed while {file} is in use. Try again after a restart."
 msgstr "Обновление не было установлено, так как файл {file} занят. Попробуй снова после перезагрузки."
 
+msgid "The v4l2loopback on this computer can only change its cameras while nothing uses them."
+msgstr ""
+
 msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
 msgstr ""
 
@@ -8974,9 +8990,6 @@ msgstr "Этот перевод - черновик, некоторые фраз�
 
 msgid "This update wasn't installed because it can't start on this computer."
 msgstr "Это обновление не установлено, потому что оно не может запуститься на этом компьютере."
-
-msgid "This v4l2loopback can't add cameras while it runs (v4l2loopback-ctl is missing). Install v4l2loopback-utils or a newer v4l2loopback, then try again."
-msgstr "Эта версия v4l2loopback не умеет добавлять камеры на лету (отсутствует v4l2loopback-ctl). Установи v4l2loopback-utils или более свежую версию v4l2loopback, затем попробуй снова."
 
 msgid "This version"
 msgstr "Текущая версия"
@@ -10785,21 +10798,22 @@ msgctxt "search"
 msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
 msgstr "usb кабель adb адб аксессуар правило udev разрешение напрямую быстрее задержка linux телефон usb cable adb accessory udev rule permission direct faster latency linux phone"
 
+#, python-brace-format
+msgid "v4l2loopback can't have more than {n} cameras. Remove some of the others first."
+msgstr ""
+
+msgid "v4l2loopback couldn't add the cameras"
+msgstr ""
+
+msgid "v4l2loopback couldn't remove them (an app may still have one open)"
+msgstr ""
+
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopback не установлен. Установи его через пакетный менеджер (v4l2loopback-dkms в Debian/Ubuntu/Arch, v4l2loopback через RPM Fusion в Fedora/Nobara), затем попробуй снова."
 
 msgctxt "search"
 msgid "v4l2loopback linux virtual camera driver load unload check status not ready /dev/video missing fix modprobe"
 msgstr "v4l2loopback linux виртуальная камера драйвер модуль ядра загрузить выгрузить проверить статус не готово отсутствует исправить modprobe virtual camera driver load unload check status not ready /dev/video missing fix"
-
-msgid "v4l2loopback-ctl add failed"
-msgstr "ошибка v4l2loopback-ctl add"
-
-msgid "v4l2loopback-ctl delete failed (an app may still have one open)"
-msgstr "ошибка v4l2loopback-ctl delete (возможно, устройство еще открыто в каком-то приложении)"
-
-msgid "v4l2loopback-ctl is missing. Unloading the module, or a restart, removes them too."
-msgstr "v4l2loopback-ctl отсутствует. Выгрузка модуля или перезагрузка также удалит их."
 
 msgctxt "search"
 msgid "volume loudness"
@@ -10878,10 +10892,6 @@ msgstr "{device} уже существует и не является устро
 #, python-brace-format
 msgid "{device} is held at {width}x{height} by an app reading it"
 msgstr "Устройство {device} удерживается в разрешении {width}x{height} читающим его приложением"
-
-#, python-brace-format
-msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
-msgstr "{device} отсутствует, так как модуль v4l2loopback уже загружен с другими настройками. Закрой все приложения, использующие виртуальную камеру, нажми «Выгрузить», а затем «Загрузить»."
 
 #, python-brace-format
 msgid "{device} with {app}"
@@ -11521,6 +11531,13 @@ msgstr "∞"
 
 #~ msgid "Another app is using the webcam. Close it there and it starts here."
 #~ msgstr "Веб-камеру использует другое приложение. Закрой его там, и трансляция начнется здесь."
+
+#, python-brace-format
+#~ msgid "Another app loaded v4l2loopback with other settings and without {device}. Close that app and run this command to give Telescope control:"
+#~ msgstr "Другое приложение загрузило v4l2loopback с другими настройками и без {device}. Закрой то приложение и выполни эту команду, чтобы передать управление Telescope:"
+
+#~ msgid "Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again."
+#~ msgstr "Другое приложение загрузило v4l2loopback без камеры Telescope. Закрой это приложение, выполни команду и проверь ещё раз."
 
 #~ msgid "Another app may be using it. Close it there and it starts here."
 #~ msgstr "Возможно, устройство используется другим приложением. Закрой его там, и трансляция начнется здесь."
@@ -13935,6 +13952,9 @@ msgstr "∞"
 #~ msgid "This plugin has technical limitations that will likely never get resolved. Do not expect it to work perfectly."
 #~ msgstr "У этого плагина есть технические ограничения, которые вряд ли когда-либо будут устранены. Не ожидай от него идеальной работы."
 
+#~ msgid "This v4l2loopback can't add cameras while it runs (v4l2loopback-ctl is missing). Install v4l2loopback-utils or a newer v4l2loopback, then try again."
+#~ msgstr "Эта версия v4l2loopback не умеет добавлять камеры на лету (отсутствует v4l2loopback-ctl). Установи v4l2loopback-utils или более свежую версию v4l2loopback, затем попробуй снова."
+
 #, python-brace-format
 #~ msgid "This version of Telescope encrypts the connection to {phone}, which needs a new pairing. Click Add device and scan the code again."
 #~ msgstr "Эта версия Telescope шифрует соединение с {phone}, поэтому нужно новое сопряжение. Нажми «Добавить устройство» и отсканируй код заново."
@@ -14530,6 +14550,15 @@ msgstr "∞"
 #~ msgid "v4l2loopback is loaded, but without {device}: another app set it up with other settings. Close that app and run this to hand it over to Telescope:"
 #~ msgstr "Модуль v4l2loopback загружен, но без {device}: другое приложение настроило его с иными параметрами. Закрой то приложение и выполни команду, чтобы передать управление Telescope:"
 
+#~ msgid "v4l2loopback-ctl add failed"
+#~ msgstr "ошибка v4l2loopback-ctl add"
+
+#~ msgid "v4l2loopback-ctl delete failed (an app may still have one open)"
+#~ msgstr "ошибка v4l2loopback-ctl delete (возможно, устройство еще открыто в каком-то приложении)"
+
+#~ msgid "v4l2loopback-ctl is missing. Unloading the module, or a restart, removes them too."
+#~ msgstr "v4l2loopback-ctl отсутствует. Выгрузка модуля или перезагрузка также удалит их."
+
 #~ msgctxt "search"
 #~ msgid "white balance wb green magenta"
 #~ msgstr "баланс белого бб оттенок зеленый пурпурный white balance wb green magenta"
@@ -14545,6 +14574,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "{app} is using it. Close it there and it starts here."
 #~ msgstr "Устройство используется приложением {app}. Закрой его там, и трансляция начнется здесь."
+
+#, python-brace-format
+#~ msgid "{device} is missing since v4l2loopback is already loaded with other settings. Close any app using a virtual camera, click Unload and then Load."
+#~ msgstr "{device} отсутствует, так как модуль v4l2loopback уже загружен с другими настройками. Закрой все приложения, использующие виртуальную камеру, нажми «Выгрузить», а затем «Загрузить»."
 
 #, python-brace-format
 #~ msgid "{device} is set to the {format} pixel format, which Telescope can't write to it. Close the apps using it, or reload v4l2loopback without keep_format."
