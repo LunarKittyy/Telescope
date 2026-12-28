@@ -108,6 +108,10 @@ The **Keyboard shortcuts**{{ <button_icon name="keyboard" /> }} tab in Settings 
 
 Each shortcut has its own settings. One key can raise exposure by 1 while another lowers it by 0.3. A switch can toggle or work only while the key is held, like **Mute** as push to talk.
 
+{% <upcoming version="5.5.0"> %}
+With two or more cameras, shortcuts for the camera, its picture and its effects also have a **Camera** list. **The one in the preview** works like shortcuts did before. A camera you pick there has to be streaming. If it hasn't streamed since Telescope started and only one other camera does, simple ones like the torch or exposure run on that camera and the status bar names it.
+{% </upcoming> %}
+
 **Notify when one runs** shows a quick confirmation while Telescope is in the background. It's off by default.
 
 Shortcuts also work while another app is in front:
@@ -121,6 +125,10 @@ Shortcuts also work while another app is in front:
 {% <fold title="Running actions from the command line"> %}
 Right-click a shortcut and pick **Copy command line**, or use `telescope --action ID name=value`, for example `telescope --action microphone.mute mode=toggle`. `--list-actions` lists every action.
 {% </fold> %}
+
+{% <upcoming version="5.5.0"> %}
+Add `camera=NAME` to run an action on one camera, like `telescope --action camera.torch mode=on camera="Desk phone"`.
+{% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}
 ## Using it without a mouse or with a screen reader {#without-a-mouse}
