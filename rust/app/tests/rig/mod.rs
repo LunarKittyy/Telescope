@@ -411,6 +411,7 @@ pub struct FakeWorker {
     pub log: Log,
     pub stopped: AtomicBool,
     pub parked_now: AtomicBool,
+    pub only_carries: AtomicBool,
     pub tries: AtomicU32,
     pub arrival: Mutex<f32>,
     pub settled: AtomicU32,
@@ -485,6 +486,9 @@ impl FakeWorker {
 }
 
 impl VideoWorker for FakeWorker {
+    fn only_carries(&self, on: bool) {
+        self.only_carries.store(on, Ordering::SeqCst);
+    }
     fn source_id(&self) -> Option<&str> {
         Some(self.source.as_str()).filter(|s| !s.is_empty())
     }
@@ -784,7 +788,7 @@ pub fn worker_maker(made: Arc<Mutex<Vec<Arc<FakeWorker>>>>) -> WorkerMaker {
         let worker = Arc::new(FakeWorker {
             url: Mutex::new(setup.url), width: setup.width, height: setup.height, fps: setup.fps, canvas: setup.canvas,
             camera_slot: setup.slot, source: setup.source_id, events, slot, log: Log::default(), stopped: AtomicBool::new(false),
-            parked_now: AtomicBool::new(false), tries: AtomicU32::new(0), arrival: Mutex::new(0.0), settled: AtomicU32::new(0),
+            only_carries: AtomicBool::new(false), parked_now: AtomicBool::new(false), tries: AtomicU32::new(0), arrival: Mutex::new(0.0), settled: AtomicU32::new(0),
             steps: Mutex::default(), first_steps: setup.steps.iter().map(|s| s.owner.clone()).collect(), staged: Mutex::new(setup.steps), size: Mutex::new(None),
             refuses_hand_over: AtomicBool::new(false), declines_hand_over: AtomicBool::new(false), opener: Mutex::new(setup.opener), handed: Mutex::new(None), packets: telescope_media::packets::Tap::new(), after_the_others,
             hang_stop: AtomicBool::new(false), steps_at: AtomicU64::new(0), hid_at: AtomicU64::new(0),

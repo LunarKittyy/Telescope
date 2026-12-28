@@ -1986,6 +1986,10 @@ impl FramePipeline for Pipeline {
         covered_by.is_none() && self.steps.iter().any(|e| !e.skipped() && e.composes(source_id))
     }
 
+    fn shows_itself(&mut self, source_id: &str) -> bool {
+        self.cover == Some(None) && !self.steps.iter().any(|e| !e.skipped() && e.composes(source_id))
+    }
+
     fn forget_history(&mut self) {
         self.forget_due = true;
         // A gap in the frames is one in what the balance hears too
@@ -4947,8 +4951,9 @@ pub(crate) mod tests {
     fn a_frame_said_to_show_no_others_is_the_one_that_gets_covered() {
         let mut p = Pipeline::new();
         p.set_steps(vec![step("wait", FrameStage::Cover, CoversOnce(true, false))]);
-        assert!(!p.shows_others("phone"));
+        assert!(!p.shows_others("phone") && !p.shows_itself("phone"));
         assert_eq!(p.process(grey(8, 8, 100), &NoContext).data[0], 5, "it isn't asked again for the same frame");
+        assert!(!p.shows_others("phone") && p.shows_itself("phone"), "nothing covers the one after it");
         assert_eq!(p.process(grey(8, 8, 100), &NoContext).data[0], 100, "but it is for the next");
     }
 

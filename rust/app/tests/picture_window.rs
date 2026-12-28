@@ -96,6 +96,17 @@ fn places(r: &Rig) -> Vec<String> {
 }
 
 #[test]
+fn a_camera_nobody_picked_for_telescope_only_carries_the_picture_there() {
+    let r = opened("pic-only-carries", json!([{"source": "pixel"}, {"source": "oneplus", "output": 1}]), true);
+    stream(&r, 2);
+    let carries = |id: &str| (0..r.workers_made()).map(|n| r.worker(n)).rfind(|w| w.source_id() == Some(id)).unwrap().only_carries.load(std::sync::atomic::Ordering::SeqCst);
+    is_going(&r, &[("pixel", 0), ("oneplus", 1)]);
+    assert_eq!((carries("pixel"), carries("oneplus")), (true, false));
+    pick(&r, 0, "pixel");
+    assert_eq!((is_on(&r), carries("pixel")), (false, false), "it goes there by itself now");
+}
+
+#[test]
 fn it_is_picked_for_telescope_and_goes_out_only_once_it_is_shown() {
     let r = opened("pic-pick", two(), false);
     stream(&r, 2);
