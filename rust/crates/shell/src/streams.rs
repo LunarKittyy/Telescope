@@ -1491,9 +1491,9 @@ impl Window {
             let has_worker = st.session.as_ref().is_some_and(|x| x.worker.is_some());
             let (state, kind) = if st.recovering {
                 (tr("Reconnecting"), "status_warn")
-            } else if covered && (st.connected || !has_worker) {
+            } else if !has_worker || covered && st.connected {
                 (tr("Camera off"), "status_dim")
-            } else if st.connected || !has_worker {
+            } else if st.connected {
                 (tr("Live"), "status_ok")
             } else if st.status.1 == "warn" {
                 (tr("Waiting"), "status_warn")

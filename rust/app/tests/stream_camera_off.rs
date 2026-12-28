@@ -499,6 +499,13 @@ fn a_camera_turned_off_stays_off_when_another_one_joins() {
     r.pump();
     assert!(r.source("pixel").camera_off() && r.source("pixel").session().unwrap().worker.is_none());
     assert_eq!(r.workers_made(), 2, "only the new one has a picture");
+    r.worker(1).says("ok", "Streaming");
+    r.w.open_cameras();
+    r.pump();
+    let says = |row: &std::collections::BTreeMap<String, String>| (row["state"].clone(), row["kind"].clone());
+    let (off, live) = (("Camera off".to_string(), "status_dim".to_string()), ("Live".to_string(), "status_ok".to_string()));
+    assert_eq!([says(&r.tile("pixel").unwrap()), says(&r.tile("oneplus").unwrap())], [off.clone(), live.clone()]);
+    assert_eq!([0, 1].map(|n| says(&r.rows("camera-places")[n])), [off, live]);
 }
 
 #[test]
