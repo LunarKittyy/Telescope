@@ -584,6 +584,9 @@ fn ended(mut child: std::process::Child, limit: Duration, cancelled: &dyn Fn() -
     None
 }
 
+/// The old window stays open meanwhile, so a slow computer gets the time: 23 s on two slow cores with nothing else going on.
+const SAVE_WINDOW_WAIT: Duration = Duration::from_secs(90);
+
 /// Has the version that was just put in compile this person's window, so that its first start only reads it. That start does it itself when this fails.
 pub(crate) fn save_window(relaunch: &[String], cancelled: &dyn Fn() -> bool) {
     use std::process::{Command, Stdio};
@@ -592,7 +595,7 @@ pub(crate) fn save_window(relaunch: &[String], cancelled: &dyn Fn() -> bool) {
     command.args(flags).args(["save-windows", "mine"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
-    let saved = command.spawn().is_ok_and(|child| ended(child, Duration::from_secs(20), cancelled).is_some_and(|status| status.success()));
+    let saved = command.spawn().is_ok_and(|child| ended(child, SAVE_WINDOW_WAIT, cancelled).is_some_and(|status| status.success()));
     if !saved {
         log::info!("The new version's window wasn't compiled ahead, its first start does it");
     }

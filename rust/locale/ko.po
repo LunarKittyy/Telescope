@@ -7597,6 +7597,9 @@ msgstr ""
 msgid "Telescope is still running"
 msgstr "Telescope가 계속 실행 중이에요"
 
+msgid "Telescope is still starting"
+msgstr ""
+
 msgid "Telescope is streaming"
 msgstr "Telescope 스트리밍 중"
 
@@ -8765,6 +8768,9 @@ msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "이 카메라의 마이크는 Telescope를 거치지 않아요. 대신 카메라를 쓰는 앱에서 이 마이크를 직접 선택하세요."
+
+msgid "This can take a minute on a slow computer."
+msgstr ""
 
 #. added under "Starting Telescope…" while the app starts on Windows. The scan is Windows checking new program files
 msgid "This can take a minute while Windows runs a security scan."

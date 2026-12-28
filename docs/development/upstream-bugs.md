@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/link/src/https.rs rust/crates/shell/src/parent.rs rust/crates/shell/src/covered.js rust/crates/link/src/adb.rs rust/crates/core/src/gpu_pick.rs rust/crates/core/src/socket.rs; checked: 532e11545 -->
+<!-- covers: rust/crates/link/src/https.rs rust/crates/shell/src/parent.rs rust/crates/shell/src/covered.js rust/crates/link/src/adb.rs rust/crates/core/src/gpu_pick.rs rust/crates/core/src/socket.rs rust/crates/outputs/src/pipewire/ffi.rs; checked: 532e11545 -->
 # Upstream bugs
 
 Bugs in Android, adb, winit or other dependencies that Telescope works around. Every line of a workaround carries the bug ID in a comment to let `git grep <ID>` find all of it even after the line numbers below drift.
@@ -13,6 +13,16 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Symptom:** on USB the end of a Light frame can wait for the desktop's delayed ACK, 40 ms. A frame then arrives 40 ms late with the next one right behind it, which reads as an 80 ms gap and a skipped frame about once a second.
 - **Workaround:** on Linux the desktop sets `TCP_QUICKACK` after each read from a loopback address. Windows has none. A loopback test on Windows 11 with the same write pattern (a frame's body, then a short tail right behind it) showed no wait, 0.03 ms with or without `SIO_TCP_SET_ACK_FREQUENCY`. Windows seems to ack loopback at once. Not tried with a phone over USB.
 - **Code:** `ack_now` in [`rust/crates/link/src/https.rs`](../../rust/crates/link/src/https.rs)
+
+## PipeWire
+
+### A blocking invoke leaves the loop locked in PipeWire 1.0
+
+- **Bug:** `pw_loop_invoke` with `block` set, called without the thread loop's lock, returns with that lock held (seen on 1.0.5, which Ubuntu 24.04 and Mint 22 ship).
+- **Symptom:** the thread that dropped a stream kept the lock and `pw_thread_loop_stop` waited for ever. Telescope froze while closing once the microphone had been on.
+- **Workaround:** `loop_drain` never sets `block`. It queues a call and waits for that on a channel of its own.
+- **Code:** [`rust/crates/outputs/src/pipewire/ffi.rs`](../../rust/crates/outputs/src/pipewire/ffi.rs)
+- **Fixed when:** no supported distro ships PipeWire 1.0 any more.
 
 ## winit
 

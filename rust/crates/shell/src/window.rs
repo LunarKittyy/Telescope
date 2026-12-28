@@ -2832,7 +2832,7 @@ fn open_url(url: &str) {
     telescope_core::launch::open_url(url);
 }
 
-pub use crate::tray::{quit_and_wait, raise, restart};
+pub use crate::tray::{closing_at, opening, quit_and_wait, raise, restart};
 use crate::tray::{Stage, RUN};
 
 /// Lets go of the window build() registered, once it's shut down (the scene renders build one after another).

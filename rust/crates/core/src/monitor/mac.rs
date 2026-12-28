@@ -147,3 +147,7 @@ fn available_memory() -> Option<u64> {
 pub(super) fn power_saver() -> Option<bool> {
     None
 }
+
+pub fn process_started(_pid: u32) -> Option<u64> {
+    None
+}

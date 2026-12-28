@@ -7601,6 +7601,9 @@ msgstr ""
 msgid "Telescope is still running"
 msgstr ""
 
+msgid "Telescope is still starting"
+msgstr ""
+
 msgid "Telescope is streaming"
 msgstr ""
 
@@ -8740,6 +8743,9 @@ msgid "This camera needs a newer version of Telescope."
 msgstr ""
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
+msgstr ""
+
+msgid "This can take a minute on a slow computer."
 msgstr ""
 
 #. added under "Starting Telescope…" while the app starts on Windows. The scan is Windows checking new program files

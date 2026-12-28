@@ -71,6 +71,23 @@ impl Run {
     }
 }
 
+/// Whether the window is still on its way up.
+pub fn opening() -> bool {
+    *RUN.0.lock().unwrap_or_else(|e| e.into_inner()) == Stage::Opening
+}
+
+/// The plugin whose shutdown is running, for the log of a quit that gets stuck.
+static CLOSING: Mutex<String> = Mutex::new(String::new());
+
+pub(crate) fn closing(plugin: &str) {
+    *CLOSING.lock().unwrap_or_else(|e| e.into_inner()) = plugin.to_string();
+}
+
+/// What quitting is at: a plugin's name, or "" before and after them.
+pub fn closing_at() -> String {
+    CLOSING.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// The system is ending Telescope (a logout, a shutdown): quits as the tray's Quit does and waits for it. For any thread but the window's.
 pub fn quit_and_wait(wait: Duration) {
     RUN.quit_and_wait(|| {
