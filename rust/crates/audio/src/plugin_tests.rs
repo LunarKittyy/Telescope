@@ -826,10 +826,17 @@ fn diagnostics_say_off_and_on() {
 fn the_mute_key_toggles_holds_and_says_what_it_did() {
     let mut r = Rig::new(backend());
     let mut host = telescope_core::testing::FakeHost::new();
-    assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "toggle"})), None); // off: nothing to mute
-    assert_eq!(r.p.why_not(&mut host, "microphone.mute", &json!({})).as_deref(), Some("Turn the microphone on to use this"));
+    // With the mic off it is remembered, pressed again it still mutes, and only a live mic can be unmuted
+    for mode in ["toggle", "toggle", "on"] {
+        assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": mode})).as_deref(), Some("Mute: muted"));
+    }
+    for mode in ["off", "hold"] {
+        assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": mode})), None);
+        assert_eq!(r.p.why_not(&mut host, "microphone.mute", &json!({"mode": mode})).as_deref(), Some("Turn the microphone on to use this"));
+    }
     r.set_config(json!({"enabled": true}));
-    assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "toggle"})).as_deref(), Some("Mute: muted"));
+    r.start("phone");
+    assert!(r.worker().lock().unwrap().muted, "it comes on muted");
     assert_eq!(r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "off"})).as_deref(), Some("Mute: unmuted"));
     // push to talk while muted: held, it unmutes; let go, it mutes again
     r.p.run_action(&mut host, "microphone.mute", &json!({"mode": "on"}));
@@ -1117,8 +1124,9 @@ fn reset_puts_the_sound_settings_back_and_keeps_the_switch_and_mute() {
     r.ui("gain-moved", vec![json!(5)]);
     assert!(r.p.reset_shown() && r.h.on("reset-shown"));
     r.ui("reset-clicked", vec![]);
-    assert_eq!(r.p.get_config(), config(true, 0, false, false));
-    assert!(r.p.muted, "mute stays");
+    let mut muted = config(true, 0, false, false);
+    muted["muted"] = json!(true);
+    assert_eq!(r.p.get_config(), muted, "mute stays");
     let w = r.worker();
     assert!(w.lock().unwrap().gain == 1.0 && !w.lock().unwrap().auto_level);
     assert!(!r.p.reset_shown() && !r.h.on("reset-shown"));
@@ -1156,7 +1164,7 @@ fn an_undo_switches_the_microphone_back_too() {
     r.p.put_back(&mut host, &before).unwrap();
     assert_eq!(r.p.get_config(), before);
     // On another camera's stream by now, it's that one's
-    r.set_config(json!({"enabled": true}));
+    r.p.run_action(&mut host, "microphone.on", &json!({"mode": "on"})).unwrap();
     r.start("phone");
     host.focused = Some("webcam:b".into());
     r.p.put_back(&mut host, &before).unwrap();
@@ -1293,4 +1301,45 @@ fn the_microphone_starts_by_itself_once_vb_cables_setup_is_through() {
     look(&mut r);
     assert_eq!(r.made(), 1);
     assert!(!r.h.on("fix-shown"), "nothing left to install");
+}
+
+#[test]
+fn a_mute_outlives_telescope_and_no_other_cameras_settings_bring_or_lift_one() {
+    let mut r = Rig::new(backend());
+    r.set_config(json!({"enabled": true}));
+    r.ui("mute-toggled", vec![json!(true)]);
+    let saved = r.p.get_config();
+    let mut next = MicrophonePlugin::new(backend(), None);
+    next.set_config(&json!({"enabled": false})).unwrap();
+    next.set_config(&saved).unwrap();
+    assert!(next.muted, "after a crash too");
+    let mut host = telescope_core::testing::FakeHost::new();
+    next.on_plugins_ready(&mut host);
+    next.set_config(&json!({"enabled": true})).unwrap();
+    assert!(next.muted);
+    next.run_action(&mut host, "microphone.mute", &json!({"mode": "off"})).unwrap();
+    next.set_config(&saved).unwrap();
+    assert!(!next.muted && next.get_config().get("muted").is_none());
+}
+
+#[test]
+fn a_key_that_never_came_up_leaves_the_mic_silent() {
+    let mut host = telescope_core::testing::FakeHost::new();
+    let (hold, lost) = (json!({"mode": "hold"}), json!({"mode": "hold", "lost": true}));
+    for (before, held, after) in [(false, true, true), (true, false, true)] {
+        let mut r = Rig::new(backend());
+        r.set_config(json!({"enabled": true}));
+        r.ui("mute-toggled", vec![json!(before)]);
+        r.p.run_action(&mut host, "microphone.mute", &hold);
+        assert_eq!(r.p.muted, held);
+        r.p.release_action(&mut host, "microphone.mute", &lost);
+        assert_eq!(r.p.muted, after);
+    }
+    // Mute pressed in the window while a push to mute is held stays when that key comes up
+    let mut r = Rig::new(backend());
+    r.set_config(json!({"enabled": true}));
+    r.p.run_action(&mut host, "microphone.mute", &hold);
+    r.ui("mute-toggled", vec![json!(true)]);
+    r.p.release_action(&mut host, "microphone.mute", &hold);
+    assert!(r.p.muted);
 }

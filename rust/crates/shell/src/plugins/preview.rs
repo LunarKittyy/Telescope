@@ -16,6 +16,7 @@ const IDLE_TEXT: &str = "Not streaming";
 const IDLE_MIC_TEXT: &str = "Not streaming";
 const WAITING_TEXT: &str = "Waiting for the first frame\u{2026}";
 const CAMERA_OFF_TEXT: &str = "Camera off\n\nThe phone's mic is still streaming.\nStopping the stream ends the mic too.";
+const ALL_OFF_TEXT: &str = "Camera and mic off";
 // Broken by hand like the rest: the stage doesn't wrap, and these are its longest lines
 const CAMERA_OFF_AUTO_TEXT: &str = "Camera off\n\nNo app was using the camera,\nso Telescope turned the camera off.\nThe phone's mic is still streaming, and the camera\nturns on again when an app opens it.";
 
@@ -104,6 +105,7 @@ pub struct Preview {
     start_step: i32,
     /// It takes long enough to say what it waits for.
     start_slow: bool,
+    mic_off: bool,
 }
 
 /// How long a start goes on without a word.
@@ -141,7 +143,7 @@ impl Preview {
             return tr(IDLE_TEXT);
         }
         if !host.is_camera_on() {
-            return tr(if host.is_camera_off_auto() { CAMERA_OFF_AUTO_TEXT } else { CAMERA_OFF_TEXT });
+            return tr(if self.mic_off { ALL_OFF_TEXT } else if host.is_camera_off_auto() { CAMERA_OFF_AUTO_TEXT } else { CAMERA_OFF_TEXT });
         }
         tr(WAITING_TEXT)
     }
@@ -468,7 +470,8 @@ impl Plugin for Preview {
                 let slow = source.is_some_and(|s| s.out_of_room(&snapshot.app.effort));
                 return self.pace(host, slow, snapshot.app.effort.preview_halved, source.map_or(0, |s| s.target_fps), telescope_core::time::monotonic_ns());
             }
-            Event::CameraOnChanged { .. } | Event::MicChanged { .. } => {}
+            Event::MicChanged { enabled, .. } => self.mic_off = !enabled,
+            Event::CameraOnChanged { .. } => {}
             Event::StreamStartBegan => {
                 (self.start_step, self.start_slow) = (1, false);
                 host.schedule(QUIET_START_MS, START_TIMER);

@@ -24,6 +24,7 @@ pub const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
 pub const ENDED_BY_ITSELF: &str = "an error (the worker ended by itself)";
 pub const QUITTING: &str = "quitting";
 pub const SOURCE_GONE: &str = "its plugin source going away";
+pub const PHONE_GONE: &str = "the phone stopping or disconnecting";
 
 /// A stream hook to call on plugins.
 #[derive(Clone, Debug, PartialEq)]
@@ -317,8 +318,8 @@ impl StreamFlow {
 
     /// The panels move to a source about to stream next to the others.
     fn show_next(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
-        if self.sessions.focus.as_ref().is_some_and(|f| f.camera_off()) {
-            self.set_camera_on(host, true, true); // one camera off is for the mic alone; with two it would just be confusing
+        if self.sessions.focus.as_ref().is_some_and(|f| f.camera_off() && f.state.borrow().camera_off_auto) {
+            self.set_camera_on(host, true, true); // the rule is for one camera. One somebody turned off stays off, whoever joins
         }
         self.move_focus(host, source); // its own settings first, so it starts with them
     }
@@ -352,7 +353,10 @@ impl StreamFlow {
         self.start_id = source.id.clone();
         host.forget_problem(source.id_str());
         let next_to_others = self.sessions.streams.iter().any(|s| !Rc::ptr_eq(s, &source));
-        if source.camera_off() && (next_to_others || !host.mic_enabled() || !source.kind.mic_alone()) {
+        let (auto, comes_back) = { let st = source.state.borrow(); (st.camera_off_auto, st.keep_slot.is_some()) };
+        // Only a new start of a camera alone needs a picture for want of a mic. One that comes back, or runs next to others, stays off
+        let needs_picture = if next_to_others { auto } else { !comes_back && !host.mic_enabled() };
+        if source.camera_off() && (needs_picture || !source.kind.mic_alone()) {
             let mut st = source.state.borrow_mut();
             (st.camera_off, st.camera_off_auto) = (false, false);
             drop(st);
@@ -561,7 +565,7 @@ impl StreamFlow {
         }
         host.set_start_button(true);
         if source.camera_off() {
-            self.show_camera_off(host);
+            self.show_camera_off(host, source);
         } else {
             host.source_status(source, &tr("Connecting..."), "dim");
         }
@@ -1079,9 +1083,7 @@ impl StreamFlow {
         host.clear_pending_resolution(source);
         host.set_behind(false, source);
         self.tell(host, source, Hook::CameraOff);
-        if same(&self.sessions.focus, source) {
-            self.show_camera_off(host);
-        }
+        self.show_camera_off(host, source);
     }
 
     fn camera_on_now(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
@@ -1106,13 +1108,16 @@ impl StreamFlow {
     /// With the camera off, the phone is back or the mic moved to another route.
     pub fn mic_reconnected(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
         self.stream_reconnected(host, source);
-        self.show_camera_off(host);
+        self.show_camera_off(host, source);
     }
 
-    fn show_camera_off(&self, host: &mut dyn FlowHost) {
-        let source = self.active_source(host);
-        host.show_camera_off();
-        host.source_status(&source, &tr("Streaming the mic, camera off"), "ok");
+    /// Says what a stream with its camera off still sends.
+    pub fn show_camera_off(&self, host: &mut dyn FlowHost, source: &SourceRef) {
+        if same(&self.sessions.focus, source) {
+            host.show_camera_off();
+        }
+        let says = if host.mic_enabled() { tr("Streaming the mic, camera off") } else { tr("Camera and mic off") };
+        host.source_status(source, &says, "ok");
         source.kind.watch_alive();
     }
 
@@ -1524,7 +1529,9 @@ impl StreamFlow {
         }
         let camera_was_off = source.camera_off();
         if !self.sessions.restarting {
-            let mic_only = self.remembers_mic_only(&source) && host.mic_enabled();
+            // One turned off by hand is still off when an automatic start brings back a stream nobody stopped
+            let by_hand = { let st = source.state.borrow(); st.camera_off && !st.camera_off_auto };
+            let mic_only = (self.remembers_mic_only(&source) && host.mic_enabled()) || (by_hand && [ENDED_BY_ITSELF, SOURCE_GONE, PHONE_GONE].contains(&why));
             self.sessions.canvas_restart = false; // stopped for real: a canvas resize under way doesn't start it again
             let mut st = source.state.borrow_mut();
             st.camera_off = mic_only; // a stream started mic only stays that way, any other starts with the camera on

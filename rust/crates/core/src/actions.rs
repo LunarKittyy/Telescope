@@ -51,7 +51,8 @@ pub fn toggle_wanted(params: &Value, is_on: bool, held: &mut Option<bool>) -> bo
     }
 }
 
-/// A held key came back up: where the switch was before the hold, to put it back there (None when it wasn't a hold).
+/// A held key came back up: where the switch was before the hold, to put it back there (None when it wasn't a hold). With `"lost": true` in
+/// its params the key came up by itself, for example since the window lost the keyboard: what hides or mutes stays as it is then.
 pub fn hold_released(params: &Value, held: &mut Option<bool>) -> Option<bool> {
     if params.get("mode").and_then(Value::as_str) != Some("hold") {
         return None;

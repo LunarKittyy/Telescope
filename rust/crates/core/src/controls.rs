@@ -43,6 +43,8 @@ pub struct Control {
     under: Option<String>,
     header: bool,
     vision: bool,
+    /// It hides something: a shortcut turns it on whatever state the card is in, and only a hand turns it off.
+    hides: bool,
     keywords: String,
     /// What each option of a choice does, for the tools that list settings (not translated). The options' names when they aren't given.
     options_about: Vec<String>,
@@ -61,7 +63,7 @@ pub struct Control {
 fn control(key: &str, label: &str, kind: Kind, default: Value) -> Control {
     Control {
         key: key.into(), label: label.into(), kind, default, tip: String::new(), about: String::new(), icon: String::new(), heading: String::new(),
-        shortcut: None, needs: Vec::new(), under: None, header: false, vision: false, keywords: String::new(), options_about: Vec::new(), unlisted: false, tile: None, segments: None, problem: String::new(), page: 0,
+        shortcut: None, needs: Vec::new(), under: None, header: false, vision: false, hides: false, keywords: String::new(), options_about: Vec::new(), unlisted: false, tile: None, segments: None, problem: String::new(), page: 0,
     }
 }
 
@@ -177,6 +179,12 @@ impl Control {
     /// Why vision can't work yet goes under it, with the Download button. The plugin says it through the facts vision-text, vision-download and vision-failed.
     pub fn with_vision(mut self) -> Control {
         self.vision = true;
+        self
+    }
+
+    /// For a switch that hides something: its shortcut turns it on on a dimmed card too, and a held key that is lost leaves it on.
+    pub fn hides(mut self) -> Control {
+        self.hides = true;
         self
     }
 
@@ -509,8 +517,16 @@ impl Controls {
             }
             _ => return None,
         };
+        self.forget_hold(&key);
         self.changed(host, &key);
         Some(key)
+    }
+
+    /// What somebody sets by hand stays when a key held for it comes up.
+    fn forget_hold(&mut self, key: &str) {
+        if let Some((id, _)) = self.of(key).and_then(|c| c.shortcut.clone()) {
+            self.held.remove(&id);
+        }
     }
 
     fn changed(&mut self, host: &mut dyn Host, key: &str) {
@@ -542,7 +558,15 @@ impl Controls {
 
     /// For `Plugin::run_action`: what to say and the control that changed, if one did. A dimmed card's shortcuts do nothing.
     pub fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<(String, Option<String>)> {
-        let c = self.controls.iter().find(|c| c.shortcut.as_ref().is_some_and(|(i, _)| i == id)).filter(|_| self.active())?.clone();
+        let c = self.controls.iter().find(|c| c.shortcut.as_ref().is_some_and(|(i, _)| i == id))?.clone();
+        // "on" and a switch that is off now end up on
+        let turns_on = params["mode"] == "on" || (params["mode"] != "off" && c.default.is_boolean() && !self.on(&c.key));
+        if !self.active() && !(c.hides && turns_on) {
+            return None;
+        }
+        if params["mode"] != "hold" {
+            self.held.remove(id);
+        }
         let label = tr(&c.shortcut.as_ref()?.1);
         let (said, value) = match &c.kind {
             Kind::Switch | Kind::Button => {
@@ -565,9 +589,11 @@ impl Controls {
 
     /// For `Plugin::release_action`: the switch that went back when its held key came up.
     pub fn release_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
-        let key = self.controls.iter().find(|c| c.shortcut.as_ref().is_some_and(|(i, _)| i == id))?.key.clone();
+        let c = self.controls.iter().find(|c| c.shortcut.as_ref().is_some_and(|(i, _)| i == id))?;
+        let (key, hides) = (c.key.clone(), c.hides);
         let before = actions::hold_released(params, self.held.get_mut(id)?)?;
-        if self.active() { self.moved(host, &key, json!(before)) } else { None }
+        let allowed = if hides { before || (self.active() && params["lost"] != true) } else { self.active() };
+        if allowed { self.moved(host, &key, json!(before)) } else { None }
     }
 
     fn moved(&mut self, host: &mut dyn Host, key: &str, value: Value) -> Option<String> {

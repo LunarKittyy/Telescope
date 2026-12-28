@@ -439,23 +439,24 @@ fn a_shortcut_says_on_when_the_mic_moves_to_the_shown_camera() {
 }
 
 #[test]
-fn a_shortcut_that_cant_move_the_mic_doesnt_say_its_off() {
+fn a_key_that_switches_the_mic_turns_off_one_behind_the_panels() {
     let m = two_cams("mic-shortcut-cant");
-    m.r.w.state.borrow_mut().streams.restarting = true;
-    assert_eq!((m.act("microphone.on", "toggle"), m.running()), (None, vec!["http://pixel/v1/audio".into()]));
+    assert_eq!((m.act("microphone.on", "toggle").as_deref(), m.running()), (Some("Phone mic: off"), vec![]));
 }
 
 #[test]
-fn a_key_let_go_while_the_mic_moves_over_leaves_it_off() {
+fn a_key_held_to_silence_the_mic_never_moves_it() {
     let m = two_cams("mic-key-let-go");
     m.act("microphone.on", "hold");
+    m.settle();
+    assert!(m.running().is_empty());
     {
         let mut state = m.r.w.state.borrow_mut();
         let i = state.index("microphone").unwrap();
         state.call(i, |p, host| p.release_action(host, "microphone.on", &json!({"mode": "hold"})));
     }
     m.settle();
-    assert!(m.running().is_empty());
+    assert_eq!(m.running(), ["http://pixel/v1/audio"], "back where it was");
 }
 
 #[test]

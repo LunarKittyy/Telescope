@@ -7,8 +7,8 @@ use telescope_core::settings::{SettingKind, SettingSpec};
 use telescope_shell::host::Ctx;
 use telescope_shell::shell::{Effect, State};
 
-/// Those with no step in the picture, or one that reads the settings itself on every frame (3D and One picture).
-const NO_STEP_TO_SWAP: [&str; 6] = ["stream_output", "preview", "notes", "microphone", "stereo", "composite"];
+/// Those with no step in the picture, or one that reads the settings itself on every frame (Privacy blur, 3D and One picture).
+const NO_STEP_TO_SWAP: [&str; 7] = ["privacy_blur", "stream_output", "preview", "notes", "microphone", "stereo", "composite"];
 
 /// Every built-in plugin, set up and with nothing left to do.
 fn everything(name: &str) -> State {

@@ -474,15 +474,29 @@ fn the_camera_coming_on_during_the_mics_hand_over_keeps_the_video_on_the_streams
 }
 
 #[test]
-fn switching_the_mic_off_brings_the_camera_back() {
+fn switching_the_mic_off_leaves_the_camera_off() {
     let r = on_air("camera-mic-gone");
     r.w.set_camera_on(false, false);
     r.pump();
     r.w.state.borrow_mut().apply_device_profile(Some("pixel"), &json!({"devices": {"pixel": {"plugin_configs": {"microphone": {"enabled": false}}}}}));
     r.emit(Event::MicChanged { enabled: false, muted: false });
     r.pump();
-    assert!(r.host_says_camera_on());
-    assert_eq!(r.workers_made(), 2);
+    assert!(!r.host_says_camera_on() && r.workers_made() == 1);
+    assert_eq!(r.text("status"), "Camera and mic off");
+    r.w.with_flow(|flow, host| flow.reconnect_stream(host, None));
+    r.pump();
+    assert!(!r.host_says_camera_on() && r.workers_made() == 1, "nor does a reconnect show anybody");
+}
+
+#[test]
+fn a_camera_turned_off_stays_off_when_another_one_joins() {
+    let r = on_air("camera-off-joined");
+    r.w.set_camera_on(false, false);
+    r.pump();
+    r.add("oneplus");
+    r.pump();
+    assert!(r.source("pixel").camera_off() && r.source("pixel").session().unwrap().worker.is_none());
+    assert_eq!(r.workers_made(), 2, "only the new one has a picture");
 }
 
 #[test]

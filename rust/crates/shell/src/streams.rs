@@ -5,7 +5,7 @@ use telescope_core::i18n::Fields;
 use crate::cameras::look_fields;
 use crate::session::{Source, SourceRef, Worker};
 use crate::sources::{limited_by_camera, on_alive, on_camera_check, on_phone_state, recovery_probed, show_heat, start_action, Answer, PhoneKind, PlanNow, PluginKind, Report, Run, SourceHost, StreamPlan};
-use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow, ENDED_BY_ITSELF, QUITTING, SOURCE_GONE};
+use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow, ENDED_BY_ITSELF, PHONE_GONE, QUITTING, SOURCE_GONE};
 use crate::texts::fill;
 use crate::window::{with_window, Window};
 use crate::worker::{Running, StreamWorker, VideoWorker, WorkerEvent, WorkerMaker, WorkerSetup};
@@ -420,12 +420,12 @@ impl Window {
         self.with_flow(move |flow, host| flow.set_camera_on(host, on, auto));
     }
 
-    /// _on_mic_changed: with neither, the stream would carry nothing.
+    /// The mic went on or off, which a stream with its camera off says. The camera stays off: turning the mic off never shows anybody.
     pub(crate) fn mic_changed(self: &Rc<Self>) {
         self.sync_camera();
-        let (enabled, camera_off) = { let st = self.state.borrow(); (st.mic.0, st.streams.camera_off) };
-        if !enabled && camera_off {
-            self.set_camera_on(true, false);
+        let source = self.active_source();
+        if source.camera_off() && source.has_session() && !source.recovering() {
+            self.with_flow(|flow, host| flow.show_camera_off(host, &source));
         }
     }
 
@@ -2154,7 +2154,7 @@ impl SourceHost for Rc<Window> {
         let s = source.clone();
         let taking_photo = self.state.borrow().stills.iter().any(|(_, _, id)| id == source.id_str());
         self.with_flow(move |flow, host| {
-            flow.stop_reason = if taking_photo { "taking a photo" } else { "the phone stopping or disconnecting" };
+            flow.stop_reason = if taking_photo { "taking a photo" } else { PHONE_GONE };
             flow.stop(host, false, Some(s), false);
         });
     }

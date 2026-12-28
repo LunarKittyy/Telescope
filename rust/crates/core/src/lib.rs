@@ -32,6 +32,7 @@ pub mod fuzzy;
 pub mod h264;
 pub mod hold;
 pub mod host;
+pub mod hush;
 pub mod i18n;
 pub mod image;
 pub mod joined;

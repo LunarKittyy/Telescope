@@ -3,7 +3,7 @@
 //! Windows lets an app claim a key outright (RegisterHotKey, hotkeys_windows.rs); on Linux the GlobalShortcuts portal
 //! does it (hotkeys_portal.rs), where the desktop asks the user to confirm and may bind another key. Elsewhere there's
 //! no backend, and `telescope --action` bound in the desktop's own settings stands in. Backends tell the plugin about
-//! presses through its poster: Event::Posted with token HOTKEY and {"kind": "pressed" | "released" | "changed", "id"}.
+//! presses through its poster: Event::Posted with token HOTKEY and {"kind": "pressed" | "released" | "lost" | "changed", "id"}.
 
 use serde_json::json;
 use std::sync::Arc;
@@ -44,6 +44,10 @@ impl Signals {
     }
     pub fn released(&self, id: &str) {
         self.0.post(HOTKEY, json!({"kind": "released", "id": id}));
+    }
+    /// The system let go of a key that is held: whether it's still down can't be known.
+    pub fn lost(&self, id: &str) {
+        self.0.post(HOTKEY, json!({"kind": "lost", "id": id}));
     }
     pub fn changed(&self) {
         self.0.post(HOTKEY, json!({"kind": "changed"}));
