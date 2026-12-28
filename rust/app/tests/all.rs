@@ -2,6 +2,7 @@
 mod accessibility;
 mod adjusting_every_camera;
 mod adjustments_shots;
+mod always_mutes;
 mod appearance_render;
 mod architecture;
 mod background_edges_render;

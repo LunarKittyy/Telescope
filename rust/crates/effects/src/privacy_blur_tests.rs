@@ -679,7 +679,15 @@ fn keys_do_what_the_card_does() {
     rig.plugin.release_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "hold"}));
     assert!(!rig.plugin.controls.on("now"));
     rig.event(Event::PhonesChanged { count: 0 });
-    assert!(rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({})).is_none());
+    // Without a camera it's remembered for the one that comes, and only showing waits for one
+    assert_eq!(rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({})).unwrap(), "Blur now: on");
+    assert!(rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "off"})).is_none() && rig.plugin.active);
+    // A held key that never came up leaves the picture hidden
+    rig.event(Event::PhonesChanged { count: 1 });
+    rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "off"}));
+    rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "hold"}));
+    rig.plugin.release_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "hold", "lost": true}));
+    assert!(rig.plugin.active);
 }
 
 #[test]

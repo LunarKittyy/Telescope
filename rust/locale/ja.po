@@ -894,6 +894,9 @@ msgstr ""
 msgid "Camera access is switched off on {phone}"
 msgstr ""
 
+msgid "Camera and mic off"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "カメラのフレームレート"
 
@@ -9158,6 +9161,12 @@ msgstr "ワイヤレス デバッグをオンにし、スマートフォンを�
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "まずスマートフォン マイクをオンにしてください。カメラがオフの場合、マイクのみがストリーミングされます。"
 
+msgid "Turn the camera back on."
+msgstr ""
+
+msgid "Turn the camera off for every app. The sound carries on."
+msgstr ""
+
 msgid "Turn the effect off and set every slider back to default."
 msgstr "エフェクトをオフにし、すべてのスライダーをデフォルトに戻します。"
 
@@ -10974,6 +10983,10 @@ msgstr "{items}と{last}"
 #, python-brace-format
 msgid "{keys} already does \"{action}\". Pick another key."
 msgstr "{keys}は既に「{action}」に割り当てられています。別のキーを選択してください。"
+
+#, python-brace-format
+msgid "{keys} stopped working in other apps. Look in Settings under Shortcuts."
+msgstr ""
 
 #, python-brace-format
 msgid "{label}: decrease by {amount}"

@@ -87,7 +87,7 @@ impl<U: User32> Registrar<U> {
         }
         self.by_number.clear();
         for id in self.held.drain().map(|(id, _)| id).collect::<Vec<_>>() {
-            self.signals.released(&id);
+            self.signals.lost(&id);
         }
     }
 

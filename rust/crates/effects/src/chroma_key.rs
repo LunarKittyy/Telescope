@@ -878,7 +878,8 @@ impl Plugin for ChromaKeyPlugin {
             return;
         }
         if let Some(before) = actions::hold_released(params, &mut self.held) {
-            if before != self.on && self.paired.on() {
+            // Nobody let go of a key that is lost, and going off would show the room
+            if before != self.on && self.paired.on() && (before || params["lost"] != true) {
                 self.set_on(host, before);
             }
         }

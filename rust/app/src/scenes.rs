@@ -2268,6 +2268,29 @@ pub fn all() -> Vec<Scene> {
     scenes.push(Scene::new("tiles-nine", || tile_row(9, (WIDTH_THREE_COL, 900.0))));
     scenes.push(Scene::new("tiles-nine-narrow", || tile_row(9, SMALLEST)));
     scenes.push(Scene::new("tiles-four", || tile_row(4, (WIDTH_THREE_COL, 900.0))));
+    // Two that stream with the camera off for both
+    scenes.push(Scene::new("cameras-off", || {
+        let mut config = mic_config();
+        config["cameras_off"] = json!(true);
+        config["cameras"] = CAMERA_PHONES[..2].iter().enumerate().map(|(n, (id, name))| json!({"source": id, "output": n, "name": name})).collect();
+        config["plugin_configs"]["onboarding"] = json!({"streamed": true, "picked": true});
+        let changes = Changes { vcam_ready: true, four_cameras: Some(4), ..Changes::default() };
+        Setup {
+            page: Page::WindowTop,
+            every_optional: false,
+            then: Some(Box::new(|w| {
+                telescope_shell::scenes::hold_still(w);
+                w.state.borrow_mut().streams.streaming = true;
+                start_stream(w, "phone-1", None);
+                w.emit(telescope_core::Event::StreamConnected { source_id: "phone-1".into() });
+                w.process();
+                let screen = telescope_outputs::wait_screen::default_screen(640, 360);
+                telescope_shell::scenes::cover_all_cameras(w, &[CAMERA_PHONES[0].1, CAMERA_PHONES[1].1], (screen.width, screen.height, &screen.data));
+                wait(w, 400);
+            })),
+            ..Setup::window(Some(services_with(quiet(), changes)), config, WIDTH_THREE_COL, 900.0)
+        }
+    }));
     // Two that stream in a window too small for tall pictures
     scenes.push(Scene::new("cameras-running-narrow", || cameras_window(2, 3, SMALLEST)));
     // Only the first virtual camera is set up, the question about the others over it, over the main window alone, and in the smallest window at the largest text

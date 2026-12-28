@@ -328,6 +328,18 @@ fn starting_for_an_app_turns_a_mic_only_camera_on_first() {
 }
 
 #[test]
+fn a_covered_stream_started_for_an_app_stops_after_it_lets_go() {
+    let mut r = Rig::watching();
+    r.watched(true);
+    r.stream_runs();
+    (r.host.camera_off, r.host.camera_covered) = (true, true);
+    r.watched(false);
+    assert!(r.counting());
+    r.fire();
+    assert_eq!(r.stops(), 1);
+}
+
+#[test]
 fn an_app_opening_the_camera_just_after_the_window_comes_back_waits_for_a_fresh_check() {
     // Hidden, the phone wasn't checked: the ready from before it was hidden says nothing about now
     let mut r = Rig::watching();

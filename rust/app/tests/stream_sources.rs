@@ -40,7 +40,7 @@ fn tiles(r: &Rig) -> Vec<String> {
 }
 
 #[test]
-fn a_browser_camera_streams_with_its_camera_on() {
+fn a_browser_camera_turned_off_streams_on_under_the_wait_screen() {
     let r = with_mic("browser-camera-on");
     r.offer(FakeSource::new("browser"));
     r.pick("browser");
@@ -48,12 +48,16 @@ fn a_browser_camera_streams_with_its_camera_on() {
     assert!(!r.w.state.borrow().streams.can_turn_off.0, "only a phone can keep its mic going alone");
     r.w.set_camera_on(false, false);
     r.pump();
-    assert!(r.host_says_camera_on() && changes(&r).is_empty());
+    assert_eq!((r.host_says_camera_on(), changes(&r)), (false, vec!["false".to_string()]));
     r.start();
     r.pump();
     assert_eq!(r.workers_made(), 1);
     assert!((r.worker(0).opener.lock().unwrap())(&Default::default()).is_ok(), "it reads from the source itself");
-    assert!(!r.w.state.borrow().streams.can_turn_off.0);
+    assert!(!r.w.state.borrow().streams.can_turn_off.0 && r.w.state.borrow().streams.covered);
+    r.w.set_camera_on(true, false);
+    r.pump();
+    assert!(r.host_says_camera_on() && !r.w.state.borrow().streams.covered);
+    assert_eq!(r.workers_made(), 1, "the same stream");
 }
 
 #[test]

@@ -312,6 +312,8 @@ pub struct Streams {
     pub starting: bool,
     pub restarting: bool,
     pub camera_off: bool,
+    /// It's off for every picture that goes out (CameraCover), and the stream shown runs on under that.
+    pub covered: bool,
     /// A rule turned the camera off, not the person.
     pub camera_off_auto: bool,
     /// Whether the camera can go off now, and why not.
@@ -602,6 +604,7 @@ pub struct State {
     standing_in: bool,
     /// The stream flow's mic_only: the sources whose next stream starts with the camera off.
     pub mic_only: Rc<RefCell<std::collections::BTreeSet<String>>>,
+    pub camera_cover: Rc<crate::camera_cover::CameraCover>,
     /// Sources only remembered once their settings change (a browser).
     pub changes_only: Vec<String>,
     pub save_failure_notified: bool,
@@ -784,6 +787,7 @@ impl State {
             waits_for: None,
             standing_in: false,
             mic_only: Rc::default(),
+            camera_cover: Rc::default(),
             changes_only: Vec::new(),
             save_failure_notified: false,
             away: telescope_core::away::now().cloned(),
@@ -1482,6 +1486,9 @@ impl State {
         }
         *self.slot_memory.borrow_mut() = window.output_slots.iter().filter_map(|(id, slot)| Some((id.clone(), u32::try_from(slot.as_u64()?).ok()?))).collect();
         *self.mic_only.borrow_mut() = profiles::mic_only(cfg);
+        if cfg[profiles::CAMERAS_OFF] == true {
+            self.cover_cameras(true);
+        }
         self.selected = window.selected_device.clone();
         self.bar.load(window.bar_pins.clone());
         self.saved_layout = window.card_layout.clone();
@@ -1606,11 +1613,14 @@ impl State {
         }
     }
 
-    /// The microphone is saved as off for every camera that streams or had it, but the one whose settings the plugin has now.
+    /// The microphone is saved as off for the cameras that stream, start next or had it since Telescope started, but the one whose settings the plugin
+    /// has now. Any other keeps its own.
     fn switch_mics_off(&mut self) {
         let now = self.settings_now();
         let has_it = self.streams.main.as_ref().map(|m| m.0.clone()).or_else(|| self.selected.clone());
-        let sections = self.had_mic.iter().chain(&self.streams.ids).collect::<std::collections::BTreeSet<_>>().into_iter().filter(|id| Some(*id) != has_it.as_ref()).filter_map(|id| {
+        let next = self.grid.borrow().sources();
+        let ids = self.had_mic.iter().chain(&self.streams.ids).chain(&next).chain(&self.selected).collect::<std::collections::BTreeSet<_>>();
+        let sections = ids.into_iter().filter(|id| Some(*id) != has_it.as_ref()).filter_map(|id| {
             let mut config = profiles::device_plugin_configs(&now, Some(id)).remove("microphone").filter(|c| c["enabled"] == true)?;
             config["enabled"] = json!(false);
             Some(PluginSection { plugin: "microphone".into(), device: Some(id.clone()), config })
@@ -1853,6 +1863,13 @@ impl State {
         self.sync_hidden_flags();
     }
 
+    /// The camera goes off for every picture that goes out, or on again.
+    pub(crate) fn cover_cameras(&mut self, on: bool) {
+        self.camera_cover.set(on);
+        self.set_hiding(crate::camera_cover::OWNER, None, on);
+        self.effects.push(if on { Effect::HideBehind } else { Effect::FrameStep(crate::camera_cover::OWNER.into()) });
+    }
+
     /// The flag a photo on this stream reads from its own thread.
     pub fn hidden_flag(&mut self, source_id: &str) -> Arc<std::sync::atomic::AtomicBool> {
         self.sync_hidden_flags();
@@ -1984,6 +2001,11 @@ impl State {
             }
             steps.push(StagedStep { owner: "colour".into(), stage: FrameStage::Colour, step });
         }
+        let mut cover = self.camera_cover.step();
+        if let telescope_core::frame::FrameStep::Cpu(inner) = cover.step {
+            cover.step = telescope_core::frame::FrameStep::Cpu(if comparing { Box::new(DropsBeforeWhenHiding { inner, before: self.colour_before.clone(), pending: pending.clone() }) } else { inner });
+        }
+        steps.push(cover);
         steps.extend(plugin_steps);
         if comparing && !unwatched {
             let publish = PublishBefore { pending, before: self.colour_before.clone() };
@@ -2077,6 +2099,7 @@ impl State {
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
+        profiles::set_cameras_off(&mut cfg, self.camera_cover.on());
         if self.file.save(&mut cfg) && !self.file.holds_changes() {
             self.save_worked();
             self.unsaved_profiles.clear();
@@ -4715,8 +4738,8 @@ mod tests {
         let warm = telescope_core::host::ColourStage::new(2, Arc::new(telescope_core::colour::lattice(2).iter().map(|v| v * 0.5).collect()), None);
         s.colour.set_stage("grade", Some(warm), 0, None);
         let mut steps = s.pipeline_steps(None);
-        assert_eq!(steps.iter().map(|st| st.owner.as_str()).collect::<Vec<_>>(), ["view", "colour", "transforms"], "the stages sort them");
-        let FrameStep::Cpu(step) = &mut steps[2].step else { panic!("the plugin's own") };
+        assert_eq!(steps.iter().map(|st| st.owner.as_str()).collect::<Vec<_>>(), ["view", "colour", "camera_off", "transforms"], "the stages sort them");
+        let FrameStep::Cpu(step) = &mut steps[3].step else { panic!("the plugin's own") };
         let mut frame = Frame::new(1, 1, PixelFormat::Rgba, vec![0; 4]);
         step.process(&mut frame, &NoCtx);
         assert_eq!(frame.data[0], 1);
@@ -5011,7 +5034,7 @@ mod tests {
         // as the pipeline sorts them by stage (a stable sort), the grade's own step comes ahead of the plugin's in the colour stage
         let mut sorted: Vec<(&str, FrameStage)> = steps.iter().map(|st| (st.owner.as_str(), st.stage)).collect();
         sorted.sort_by_key(|(_, stage)| *stage);
-        assert_eq!(sorted, [("filters", FrameStage::Effects), ("colour", FrameStage::Colour), ("filters", FrameStage::Colour)]);
+        assert_eq!(sorted, [("filters", FrameStage::Effects), ("colour", FrameStage::Colour), ("filters", FrameStage::Colour), ("camera_off", FrameStage::Privacy)]);
     }
 
     #[test]

@@ -77,7 +77,7 @@ impl Shared {
         let mut i = self.inner.lock().unwrap();
         let session = i.session.take();
         for id in std::mem::take(&mut i.pressed) {
-            self.signals.released(&id);
+            self.signals.lost(&id);
         }
         session
     }
@@ -444,7 +444,8 @@ impl Worker {
                             let session = shared.inner.lock().unwrap().session.clone();
                             session.is_some() && header.path().map(|p| p.as_str()) == session.as_deref()
                         }
-                        Some("NameOwnerChanged") => msg.body().deserialize::<(String, String, String)>().is_ok_and(|(_, _, new)| !new.is_empty()),
+                        // One that only went away is started again by the first call of the rebind
+                        Some("NameOwnerChanged") => shared.inner.lock().unwrap().session.is_some(),
                         _ => false,
                     };
                     if lost {
@@ -1022,7 +1023,7 @@ mod tests {
         assert!(wait_for(|| kinds(&s.posted) == ["pressed"]));
         // The key is let go while the portal is away: no Deactivated will ever come for that session
         s.portal.close_session();
-        assert!(wait_for(|| kinds(&s.posted) == ["pressed", "released"]));
+        assert!(wait_for(|| kinds(&s.posted) == ["pressed", "lost"]));
         assert!(wait_for(|| s.portal.count("BindShortcuts") == 2 && working(&s.backend, "b1")));
         s.backend.stop();
     }

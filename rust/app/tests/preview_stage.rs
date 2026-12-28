@@ -883,7 +883,7 @@ fn camera_tip(s: &Stage, text: &str) -> bool {
 fn the_camera_button_turns_the_camera_off_and_says_so() {
     let s = with_mic("stage-camera-button", true);
     s.r.w.emit(Event::MicChanged { enabled: true, muted: false });
-    assert!(s.on("camera-on") && s.on("camera-enabled"));
+    assert!(s.on("camera-on"));
     s.press_button("Device camera");
     s.r.pump();
     assert!(!s.on("camera-on"), "the click reached the camera");
@@ -895,16 +895,17 @@ fn the_camera_button_turns_the_camera_off_and_says_so() {
 }
 
 #[test]
-fn the_camera_can_only_go_off_with_the_mic_on() {
+fn without_the_mic_the_camera_goes_off_for_every_app() {
     let s = with_mic("stage-camera-needs-mic", false);
     s.r.w.emit(Event::MicChanged { enabled: false, muted: false });
     s.r.pump();
-    assert!(!s.on("camera-enabled"));
-    assert!(s.text("camera-tip").contains("mic"), "{}", s.text("camera-tip"));
-    assert!(camera_tip(&s, &s.text("camera-tip")));
+    assert!(s.text("camera-tip").contains("every app"), "{}", s.text("camera-tip"));
     s.press_button("Device camera");
     s.r.pump();
-    assert!(s.on("camera-on"), "a disabled button does nothing");
+    assert!(!s.on("camera-on"), "nothing streams yet, and it's remembered");
+    s.press_button("Device camera");
+    s.r.pump();
+    assert!(s.on("camera-on"));
 }
 
 #[test]

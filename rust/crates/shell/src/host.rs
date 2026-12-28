@@ -363,6 +363,12 @@ impl HostCamera for Ctx<'_> {
     fn is_camera_on(&self) -> bool {
         !self.state.streams.camera_off
     }
+    fn is_camera_covered(&self) -> bool {
+        self.state.streams.covered
+    }
+    fn is_every_camera_off(&self) -> bool {
+        self.state.camera_cover.on()
+    }
     fn is_camera_off_auto(&self) -> bool {
         self.state.streams.camera_off_auto
     }
@@ -371,7 +377,8 @@ impl HostCamera for Ctx<'_> {
     }
     fn set_camera_on(&mut self, on: bool, auto: bool) {
         // Asked from inside a plugin, so it happens after this call; a plugin reading it back has the answer now
-        self.state.streams.camera_off = !on;
+        let covered = on && auto && self.state.camera_cover.on();
+        (self.state.streams.camera_off, self.state.streams.covered) = (!on || covered, covered);
         self.state.streams.camera_off_auto = !on && auto;
         self.state.effects.push(Effect::CameraOn { on, auto });
     }

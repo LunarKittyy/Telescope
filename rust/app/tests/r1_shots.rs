@@ -190,9 +190,9 @@ fn file_card_shots() {
     let at = text.find(head).unwrap() + head.len();
     let source = format!("{}\n    out property <length> shot-height: 340px;\n    height: 340px;{}\nexport {{ Theme }}", &text[..at], &text[at..]);
     let preview: Card = (source, "PreviewCard".into(), json!({}));
-    let chin = json!({"stage-text": "Camera off", "camera-off": true, "camera-on": false, "camera-enabled": true, "toggle-text": "Hide", "skeleton-shown": true, "skeleton-on": true, "lenses-enabled": true, "smooth-on": true});
+    let chin = json!({"stage-text": "Camera off", "camera-off": true, "camera-on": false, "toggle-text": "Hide", "skeleton-shown": true, "skeleton-on": true, "lenses-enabled": true, "smooth-on": true});
     shoot(&dir, "preview-camera-off", &preview, 520.0, &[chin], &nothing);
-    let idle = json!({"stage-text": "Start streaming to see the picture", "camera-on": true, "camera-enabled": true, "toggle-text": "Hide", "lenses-enabled": true});
+    let idle = json!({"stage-text": "Start streaming to see the picture", "camera-on": true, "toggle-text": "Hide", "lenses-enabled": true});
     shoot(&dir, "preview-idle", &preview, 520.0, &[idle], &nothing);
     // The bar under the window, streaming and not
     file_card(&dir, "footer-streaming", "crates/shell/ui/frame.slint", "Footer", "status: \"Streaming 1920 \u{d7} 1080 at 30 fps to Telescope\"; camera: \"Telescope\"; size: \"1920 \u{d7} 1080\"; fps: \"30\"; net: \"12.4 Mbps\";", (900.0, 56.0));

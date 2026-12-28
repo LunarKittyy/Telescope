@@ -232,6 +232,9 @@ pub struct FakeHost {
     pub window_active: bool,
     /// The phone's camera is off (set_camera_on(false) turns it off too).
     pub camera_off: bool,
+    pub camera_covered: bool,
+    /// run_action panics for this one.
+    pub panics_on: String,
     /// What background_streams() lists.
     pub background: Vec<BackgroundStream>,
     /// What camera_name() knows, and the stream carries_picture() is true for.
@@ -593,6 +596,9 @@ impl HostCamera for FakeHost {
     fn is_camera_on(&self) -> bool {
         !self.camera_off
     }
+    fn is_camera_covered(&self) -> bool {
+        self.camera_covered
+    }
     fn is_camera_off_auto(&self) -> bool {
         self.camera_off && self.camera_off_auto
     }
@@ -677,6 +683,7 @@ impl HostShell for FakeHost {
     }
     fn run_action(&mut self, plugin: &str, id: &str, params: &Value) -> Option<String> {
         self.note(format!("run_action {plugin} {id} {params}"));
+        assert_ne!(id, self.panics_on, "asked to panic");
         let there = params["camera"].as_str().filter(|camera| self.focused.as_deref() != Some(*camera));
         if let (Some(camera), Some((name, config))) = (there, self.action_effects.get(id).cloned()) {
             self.configs_at.insert((camera.to_string(), name), config);

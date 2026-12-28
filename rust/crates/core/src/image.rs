@@ -695,6 +695,28 @@ pub fn soft_patches(frame: &Frame, w: u32, h: u32) -> Option<Frame> {
     Some(Frame::new(w, h, PixelFormat::I420, out))
 }
 
+/// The frame's own picture turned into soft_patches, in the format it has. One whose pixels aren't all there goes grey.
+pub fn make_patches(frame: &mut Frame) {
+    let (w, h) = (frame.width as usize, frame.height as usize);
+    let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
+    let planes = match frame.format {
+        PixelFormat::I420 => vec![(w, h, 1), (cw, ch, 1), (cw, ch, 1)],
+        PixelFormat::Nv12 => vec![(w, h, 1), (cw, ch, 2)],
+        PixelFormat::Bgra | PixelFormat::Rgba => vec![(w, h, 4)],
+    };
+    let small = ((w / 16).clamp(1, 16), (h / 16).clamp(1, 16));
+    let mut out = vec![128; frame.format.size(frame.width, frame.height)];
+    let mut at = 0;
+    for (w, h, bytes) in planes {
+        let end = at + w * h * bytes;
+        if let Some(plane) = frame.data.get(at..end).filter(|p| !p.is_empty()) {
+            resize_linear_into(&shrunk(plane, w, h, bytes, small.0, small.1), small.0, small.1, bytes, &mut out[at..end], w * bytes, (0, 0, w, h));
+        }
+        at = end;
+    }
+    frame.replace_data(out);
+}
+
 /// The frame as grey (what grey_of makes of its R, G, B) shrunk by area to w x h, from the luma plane alone when the frame is YUV.
 pub fn small_grey(frame: &Frame, w: usize, h: usize) -> Option<Vec<u8>> {
     let (fw, fh) = (frame.width as usize, frame.height as usize);

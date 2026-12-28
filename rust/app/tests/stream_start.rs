@@ -164,7 +164,7 @@ fn start_builds_worker_pipeline_and_notifies_plugins() {
     assert_eq!((worker.width, worker.height, worker.fps), (Some(1280), Some(720), 25));
     assert_eq!(worker.canvas, (Some(1920), Some(1080)));
     assert_eq!(*worker.url.lock().unwrap(), url);
-    assert_eq!(worker.first_steps, ["stepper"], "steps are in before the first frame");
+    assert_eq!(worker.first_steps, ["camera_off", "stepper"], "steps are in before the first frame");
     assert_eq!(r.link.logged("open pixel with tok"), 1, "the worker and the controls share the session, on the phone's token");
     r.pump();
     assert_eq!(r.heard().iter().filter(|l| l.contains("stream_started")).collect::<Vec<_>>(), [&format!("panel stream_started {url}"), &format!("setup stream_started {url}")]);

@@ -180,16 +180,14 @@ impl Window {
 
     /// What was clicked in the tray since last asked: the icon toggles the window, the menu does what it says.
     pub fn poll_tray(self: &Rc<Self>) {
-        let mut clicks = Vec::new();
-        self.with_tray(|t| {
-            while let Some(c) = t.poll_click() {
-                clicks.push(c);
-            }
-        });
         if take_raise() {
             self.show_window();
         }
-        for click in clicks {
+        loop {
+            // The next one is only asked for once this one is done, so what it muted on arrival stays muted until then
+            let mut click = None;
+            self.with_tray(|t| click = t.poll_click());
+            let Some(click) = click else { break };
             match click.as_str() {
                 "" if self.ui.window().is_visible() => self.hide_window(),
                 "" | SHOW => self.show_window(),

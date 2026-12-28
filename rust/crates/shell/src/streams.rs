@@ -5,7 +5,7 @@ use telescope_core::i18n::Fields;
 use crate::cameras::look_fields;
 use crate::session::{Source, SourceRef, Worker};
 use crate::sources::{limited_by_camera, on_alive, on_camera_check, on_phone_state, recovery_probed, show_heat, start_action, Answer, PhoneKind, PlanNow, PluginKind, Report, Run, SourceHost, StreamPlan};
-use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow, ENDED_BY_ITSELF, QUITTING, SOURCE_GONE};
+use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow, ENDED_BY_ITSELF, PHONE_GONE, QUITTING, SOURCE_GONE};
 use crate::texts::fill;
 use crate::window::{with_window, Window};
 use crate::worker::{Running, StreamWorker, VideoWorker, WorkerEvent, WorkerMaker, WorkerSetup};
@@ -391,9 +391,11 @@ impl Window {
         let plugin_source = source.kind.as_phone().is_none();
         // Idle without a mic, a remembered mic only starts with the camera, so it reads as on until the mic is back
         let off = off && (source.has_session() || flow.sessions.waking || host.mic_enabled());
+        let covered = flow.cover.on();
         let streams = &mut self.state.borrow_mut().streams;
-        (streams.camera_off, streams.camera_off_auto, streams.can_turn_off, streams.plugin_source) = (off, auto, can_turn_off, plugin_source);
-        off
+        (streams.camera_off, streams.camera_off_auto, streams.can_turn_off, streams.plugin_source) = (off || covered, auto, can_turn_off, plugin_source);
+        streams.covered = covered && !off;
+        off || covered
     }
 
     /// (id, name) of everything a camera can stream from, the hidden ones left out.
@@ -420,12 +422,14 @@ impl Window {
         self.with_flow(move |flow, host| flow.set_camera_on(host, on, auto));
     }
 
-    /// _on_mic_changed: with neither, the stream would carry nothing.
+    /// The mic went on or off, which a stream with its camera off says. The camera stays off: turning the mic off never shows anybody.
     pub(crate) fn mic_changed(self: &Rc<Self>) {
         self.sync_camera();
-        let (enabled, camera_off) = { let st = self.state.borrow(); (st.mic.0, st.streams.camera_off) };
-        if !enabled && camera_off {
-            self.set_camera_on(true, false);
+        let source = self.active_source();
+        if source.camera_off() && source.has_session() && !source.recovering() {
+            self.with_flow(|flow, host| flow.show_camera_off(host, &source));
+        } else if self.state.borrow().streams.covered && source.has_session() {
+            self.show_status(&source);
         }
     }
 
@@ -1426,8 +1430,13 @@ impl Window {
         }
         // The Connection card says how far connecting has got
         self.set("spoken-status", if kind == "dim" { String::new() } else { msg.to_string() });
+        let off = { let st = self.state.borrow(); (kind == "ok" && st.camera_cover.on()).then_some(st.mic.0) };
         let kind = match kind { "warn" => "status_warn", "err" => "status_err", _ => "status_dim" };
-        self.set("status", msg.to_string());
+        self.set("status", match off {
+            Some(true) => tr("Camera off"),
+            Some(false) => tr("Camera and mic off"),
+            None => msg.to_string(),
+        });
         self.set("status-kind", kind);
     }
 
@@ -1476,11 +1485,14 @@ impl Window {
     pub fn refresh_tiles(&self) {
         let flow = self.streams.flow.borrow();
         let s = &flow.sessions;
+        let covered = flow.cover.on();
         let mut entries: Vec<(SourceRef, u32, String, &str)> = s.streams.iter().map(|src| {
             let st = src.state.borrow();
             let has_worker = st.session.as_ref().is_some_and(|x| x.worker.is_some());
             let (state, kind) = if st.recovering {
                 (tr("Reconnecting"), "status_warn")
+            } else if covered && (st.connected || !has_worker) {
+                (tr("Camera off"), "status_dim")
             } else if st.connected || !has_worker {
                 (tr("Live"), "status_ok")
             } else if st.status.1 == "warn" {
@@ -1531,8 +1543,8 @@ impl Window {
                     // Translators: under the joined picture's tile, when no virtual camera shows it
                     ("output".to_string(), SValue::String(if nowhere { tr("not going out") } else { goes_to(0) }.into())),
                     ("stop-label".to_string(), SValue::String(Default::default())),
-                    ("state".to_string(), SValue::String(if nowhere { tr(crate::cameras::NO_CARRIER) } else { String::new() }.into())),
-                    ("kind".to_string(), SValue::String(if nowhere { "status_warn" } else { "status_ok" }.into())),
+                    ("state".to_string(), SValue::String(if nowhere { tr(crate::cameras::NO_CARRIER) } else if covered { tr("Camera off") } else { String::new() }.into())),
+                    ("kind".to_string(), SValue::String(if nowhere { "status_warn" } else if covered { "status_dim" } else { "status_ok" }.into())),
                     ("focused".to_string(), SValue::Bool(false)),
                     ("joined".to_string(), SValue::Bool(true)),
                     ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::from(layouts)))),
@@ -1603,7 +1615,11 @@ impl Window {
         let big = cameras.then(|| self.camera_picture_size()).flatten();
         for src in &flow.sessions.streams {
             let Some(stream) = self.worker_of(src) else { continue };
-            let latest = stream.inner.slot().latest_picture();
+            let slot = stream.inner.slot();
+            if flow.cover.on() && slot.owes_hiding(None) {
+                continue; // its last picture is from before the camera went off, for as long as nothing newer comes
+            }
+            let latest = slot.latest_picture();
             let on_place = big.filter(|_| self.place_shown(src).is_some()).unwrap_or(THUMB);
             match own.as_ref().filter(|_| src.slot() == 0) {
                 Some(own) => {
@@ -1613,6 +1629,14 @@ impl Window {
                 None => self.ask_thumbnail(worker, src.id_str(), latest, on_place),
             }
         }
+    }
+
+    /// The pictures on the tiles and places go, also those being made: they're from before the camera went off or on.
+    fn forget_thumbnails(&self) {
+        self.streams.thumbs.borrow_mut().clear();
+        self.streams.thumb_asked.borrow_mut().clear();
+        self.streams.thumb_runs.borrow_mut().clear();
+        self.streams.tile_ids.borrow_mut().clear(); // so the row is made again
     }
 
     /// Has a picture made small for a tile or a place, once for each frame.
@@ -2185,7 +2209,7 @@ impl SourceHost for Rc<Window> {
         let s = source.clone();
         let taking_photo = self.state.borrow().stills.iter().any(|(_, _, id)| id == source.id_str());
         self.with_flow(move |flow, host| {
-            flow.stop_reason = if taking_photo { "taking a photo" } else { "the phone stopping or disconnecting" };
+            flow.stop_reason = if taking_photo { "taking a photo" } else { PHONE_GONE };
             flow.stop(host, false, Some(s), false);
         });
     }
@@ -2371,6 +2395,10 @@ impl FlowHost for Host<'_> {
         self.w.set("net-tone", "");
         self.w.set("net", "-");
         self.w.set_status(&tr("Not streaming"), "dim");
+    }
+    fn cover_cameras(&mut self, on: bool) {
+        self.w.state.borrow_mut().cover_cameras(on);
+        self.w.forget_thumbnails();
     }
     fn show_camera_off(&mut self) {
         self.w.set("fps", "-");

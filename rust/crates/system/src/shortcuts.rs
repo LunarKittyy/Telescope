@@ -25,18 +25,46 @@ use telescope_core::actions::{self, PhoneAction, PHONE_ACTIONS};
 use telescope_core::event::Event;
 use telescope_core::fuzzy::{self, Doc};
 use telescope_core::host::{Host, Poster};
+use telescope_core::hush::{self, Early};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::plugin::{Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::ui::{ActionSpec, KeyInput, SettingsSection, ShortcutEntry, SlintSource, UiEvent, UiSpec};
 
 const REMOTE: &str = "remote";
+/// A key the system took back has this long to come back by itself, as after a sleep, before somebody is told.
+const DEAD: &str = "dead";
+const DEAD_MS: u64 = 3000;
 
 #[derive(Default)]
 struct Remote {
     poster: Option<Arc<dyn Poster>>,
     next: u64,
     waiting: HashMap<u64, Sender<Value>>,
+    /// What a request closed as it came in, until the window has run it.
+    closed: HashMap<u64, Vec<Early>>,
+}
+
+/// What each global shortcut runs (action, mode), and what the presses still on their way to the window have closed.
+#[derive(Default)]
+struct Arrivals {
+    runs: HashMap<String, (String, String)>,
+    closed: Vec<(String, Vec<Early>)>,
+}
+
+/// Passes the system's key presses on, and closes at once what they mute or hide: the window may be busy or wait for a slow drive.
+struct AtOnce(Arc<dyn Poster>, Arc<Mutex<Arrivals>>);
+
+impl Poster for AtOnce {
+    fn post(&self, token: &str, data: Value) {
+        if token == HOTKEY && data["kind"] == "pressed" {
+            let mut arrivals = self.1.lock().unwrap_or_else(|e| e.into_inner());
+            let id = data["id"].as_str().unwrap_or("").to_string();
+            let closed = arrivals.runs.get(&id).map(|(action, mode)| hush::arrived(action, mode)).unwrap_or_default();
+            arrivals.closed.push((id, closed));
+        }
+        self.0.post(token, data);
+    }
 }
 
 /// Hands `--action` requests from the lock's thread to the plugin on the window's thread and waits for the answer
@@ -47,6 +75,10 @@ pub struct RemoteActions(Arc<Mutex<Remote>>);
 impl RemoteActions {
     /// From the single-instance thread: run request on the window's thread, waiting up to 5 s.
     pub fn handle(&self, request: Value) -> Value {
+        self.within(request, Duration::from_secs(5))
+    }
+
+    fn within(&self, request: Value, time: Duration) -> Value {
         let (tx, rx) = channel();
         let (poster, id) = {
             let mut r = self.0.lock().unwrap();
@@ -56,10 +88,12 @@ impl RemoteActions {
             r.next += 1;
             let id = r.next;
             r.waiting.insert(id, tx);
+            let mode = request["params"]["mode"].as_str().unwrap_or("toggle");
+            r.closed.insert(id, hush::arrived(request["action"].as_str().unwrap_or(""), mode));
             (poster, id)
         };
         poster.post(REMOTE, json!({"id": id, "request": request}));
-        let answer = rx.recv_timeout(Duration::from_secs(5));
+        let answer = rx.recv_timeout(time);
         self.0.lock().unwrap().waiting.remove(&id);
         answer.unwrap_or_else(|_| json!({"ok": false, "text": tr("Telescope didn't answer in time.")}))
     }
@@ -191,6 +225,9 @@ pub struct ShortcutsPlugin {
     held: HashMap<String, Source>,
     /// Binding id: the scan code of the key that pressed it inside Telescope (0 when the system gave none).
     held_scan: HashMap<String, u32>,
+    arrivals: Arc<Mutex<Arrivals>>,
+    /// The global shortcuts that worked since the system was last handed them.
+    worked: HashSet<String>,
     /// Binding id: what a held one ran with where it names a camera, to let go of it on the camera it went to.
     held_there: HashMap<String, (String, Value)>,
     /// The shortcut editor is open: keys are being pressed to pick one.
@@ -225,7 +262,7 @@ impl ShortcutsPlugin {
     pub fn with_backend(remote: RemoteActions, factory: BackendFactory) -> ShortcutsPlugin {
         ShortcutsPlugin {
             remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(), cameras: Vec::new(), phone_plugins: Default::default(),
-            backend: None, started: false, held: HashMap::new(), held_scan: HashMap::new(), held_there: HashMap::new(), editing: false, last_global: None, recent: HashMap::new(),
+            backend: None, started: false, held: HashMap::new(), held_scan: HashMap::new(), arrivals: Arc::default(), worked: HashSet::new(), held_there: HashMap::new(), editing: false, last_global: None, recent: HashMap::new(),
             refused: None, missing: HashMap::new(), editor: None, removed: BTreeMap::new(), section_made: false, note_override: None, menu: None, from_menu: None, launch: Box::new(spawn_detached),
         }
     }
@@ -237,7 +274,7 @@ impl ShortcutsPlugin {
         self.started = true;
         self.sync_actions(host);
         if let (Some(factory), Some(poster)) = (self.factory.take(), self.poster.clone()) {
-            self.backend = factory(Signals(poster));
+            self.backend = factory(Signals(Arc::new(AtOnce(poster, self.arrivals.clone()))));
         }
         self.apply(host);
     }
@@ -271,9 +308,7 @@ impl ShortcutsPlugin {
 
     pub fn set_bindings(&mut self, host: &mut dyn Host, bindings: Vec<Binding>) {
         // Held keys come up against the bindings they went down on: a removed binding's release would find nothing once the list is replaced
-        for id in self.held.keys().cloned().collect::<Vec<_>>() {
-            self.release(host, &id);
-        }
+        self.lose_held(host);
         let raw = Value::Array(bindings.iter().map(Binding::to_json).collect());
         self.bindings = clean_bindings(&raw);
         host.schedule_save();
@@ -321,9 +356,7 @@ impl ShortcutsPlugin {
 
     /// Hand the global bindings to the system; the rest are matched as keys come in.
     fn apply(&mut self, host: &mut dyn Host) {
-        for id in self.held.keys().cloned().collect::<Vec<_>>() {
-            self.release(host, &id);
-        }
+        self.lose_held(host);
         self.missing = self.bindings.iter().filter(|b| self.started && !self.has_action(&b.action))
             .filter_map(|b| Some((b.action.clone(), why_missing(host, &b.action)?))).collect();
         self.apply_backend();
@@ -331,6 +364,7 @@ impl ShortcutsPlugin {
     }
 
     fn apply_backend(&mut self) {
+        self.tell_arrivals();
         if let (true, Some(_)) = (self.started, self.backend.as_ref()) {
             let skip = clashes(&self.bindings);
             let hotkeys: Vec<Hotkey> = self.bindings.iter()
@@ -343,6 +377,7 @@ impl ShortcutsPlugin {
                 if let Some(backend) = self.backend.as_mut() {
                     backend.apply(&hotkeys);
                 }
+                self.worked.clear();
                 self.last_global = Some(hotkeys);
             }
         }
@@ -399,7 +434,10 @@ impl ShortcutsPlugin {
 
     fn press(&mut self, host: &mut dyn Host, id: &str, source: Source, repeat: bool, scan: u32) -> Option<String> {
         let binding = self.bindings.iter().find(|b| b.id == id)?.clone();
-        if source == Source::Global && self.editing {
+        if source == Source::Global && self.editing && host.window_active() {
+            if let Some(b) = self.backend.as_mut() {
+                b.suspend(true); // they were taken back while another app was in front
+            }
             // The user is pressing keys to pick one, not to run them
             return None;
         }
@@ -452,11 +490,52 @@ impl ShortcutsPlugin {
         Some(said)
     }
 
+    /// The global keys that worked and don't any more, so somebody would press a dead mute key.
+    fn dead_keys(&mut self) -> Vec<(String, String)> {
+        let Some(backend) = &self.backend else { return Vec::new() };
+        let mut dead = Vec::new();
+        for b in self.bindings.iter().filter(|b| b.global) {
+            match backend.status(&b.id) {
+                Some(st) if st.working => drop(self.worked.insert(b.id.clone())),
+                Some(_) if self.worked.contains(&b.id) => dead.push((b.id.clone(), b.keys.clone())),
+                _ => {}
+            }
+        }
+        dead
+    }
+
+    /// Says once which keys are still dead.
+    fn tell_dead_keys(&mut self, host: &mut dyn Host) {
+        let dead = self.dead_keys();
+        if !dead.is_empty() {
+            let keys: Vec<&str> = dead.iter().map(|(_, keys)| keys.as_str()).collect();
+            host.tell(&tr("{keys} stopped working in other apps. Look in Settings under Shortcuts.").field("keys", keys.join(", ")));
+            dead.iter().for_each(|(id, _)| {
+                self.worked.remove(id);
+            });
+        }
+    }
+
+    /// What the system's keys run, for a press that comes while the window is busy.
+    fn tell_arrivals(&self) {
+        let runs = self.bindings.iter().filter(|b| b.global)
+            .map(|b| (b.id.clone(), (b.action.clone(), b.params.get("mode").and_then(Value::as_str).unwrap_or("toggle").to_string()))).collect();
+        self.arrivals.lock().unwrap_or_else(|e| e.into_inner()).runs = runs;
+    }
+
     fn is_held(&self, id: &str) -> bool {
         self.held.contains_key(id)
     }
 
-    fn release(&mut self, host: &mut dyn Host, id: &str) {
+    /// Every held key counts as up, though nobody let go of it.
+    fn lose_held(&mut self, host: &mut dyn Host) {
+        for id in self.held.keys().cloned().collect::<Vec<_>>() {
+            self.release(host, &id, true);
+        }
+    }
+
+    /// lost: the key didn't come up as far as anybody knows, so nothing is unmuted or shown for it.
+    fn release(&mut self, host: &mut dyn Host, id: &str, lost: bool) {
         self.held_scan.remove(id);
         let there = self.held_there.remove(id);
         if self.held.remove(id).is_none() {
@@ -464,12 +543,19 @@ impl ShortcutsPlugin {
         }
         self.sync_actions(host);
         let Some(binding) = self.bindings.iter().find(|b| b.id == id) else { return };
-        if let Some((plugin, params)) = there {
+        if let Some((plugin, mut params)) = there {
+            if lost {
+                params["lost"] = json!(true);
+            }
             return host.release_action(&plugin, &binding.action, &params);
         }
         let Some((Some(plugin), action)) = self.action(&binding.action).cloned() else { return };
         if action.on_release {
-            host.release_action(&plugin, &action.id, &Value::Object(full_params(&action, &binding.params)));
+            let mut params = Value::Object(full_params(&action, &binding.params));
+            if lost {
+                params["lost"] = json!(true);
+            }
+            host.release_action(&plugin, &action.id, &params);
         }
     }
 
@@ -481,7 +567,7 @@ impl ShortcutsPlugin {
             let on_key = |b: &Binding| key.is_none_or(|k| keys::parse(&b.keys).is_some_and(|c| c.key.eq_ignore_ascii_case(k)));
             let same_scan = scan != 0 && self.held_scan.get(&id) == Some(&scan);
             if self.bindings.iter().find(|b| b.id == id).is_none_or(on_key) || same_scan {
-                self.release(host, &id);
+                self.release(host, &id, key.is_none());
             }
         }
     }
@@ -538,10 +624,21 @@ impl ShortcutsPlugin {
         let id = data["id"].as_str().unwrap_or("");
         match data["kind"].as_str() {
             Some("pressed") => {
+                // Held until this returns, whichever way it does
+                let _closed = {
+                    let mut arrivals = self.arrivals.lock().unwrap_or_else(|e| e.into_inner());
+                    arrivals.closed.iter().position(|(closed, _)| closed == id).map(|at| arrivals.closed.remove(at))
+                };
                 self.press(host, id, Source::Global, false, 0);
             }
-            Some("released") => self.release(host, id),
-            Some("changed") => self.refresh(host),
+            Some("released") => self.release(host, id, false),
+            Some("lost") => self.release(host, id, true),
+            Some("changed") => {
+                self.refresh(host);
+                if !self.dead_keys().is_empty() {
+                    host.schedule(DEAD_MS, DEAD);
+                }
+            }
             _ => {}
         }
     }
@@ -1391,8 +1488,13 @@ impl Plugin for ShortcutsPlugin {
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
+        // First, as a plugin that panicked can do it again below: nobody is left to finish a press
+        {
+            let mut remote = self.remote.0.lock().unwrap_or_else(|e| e.into_inner());
+            (remote.poster, remote.closed) = (None, HashMap::new());
+            *self.arrivals.lock().unwrap_or_else(|e| e.into_inner()) = Arrivals::default();
+        }
         host.set_shortcut_menu(None);
-        self.remote.0.lock().unwrap().poster = None;
         if let Some(backend) = self.backend.as_mut() {
             backend.stop();
         }
@@ -1425,6 +1527,12 @@ impl Plugin for ShortcutsPlugin {
 
     fn on_keys_lost(&mut self, host: &mut dyn Host) {
         self.release_app_keys(host, None, 0);
+        if self.editing {
+            // An editor left open behind a call app must not leave the keys dead there
+            if let Some(b) = self.backend.as_mut() {
+                b.suspend(false);
+            }
+        }
     }
 
     fn settings(&self) -> Vec<telescope_core::settings::SettingSpec> {
@@ -1449,6 +1557,7 @@ impl Plugin for ShortcutsPlugin {
     }
 
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), telescope_core::plugin::ConfigRejected> {
+        self.lose_held(host);
         self.set_config(cfg)?;
         self.refresh(host);
         Ok(())
@@ -1471,10 +1580,6 @@ impl Plugin for ShortcutsPlugin {
         run_own(host, id, params)
     }
 
-    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
-        crate::remote::why_own(host, id)
-    }
-
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         if let Event::TimerFired { owner, token } = event {
             if owner == "shortcuts" && token == COPIED {
@@ -1482,6 +1587,8 @@ impl Plugin for ShortcutsPlugin {
                     e.copied = false;
                 }
                 self.refresh(host);
+            } else if owner == "shortcuts" && token == DEAD {
+                self.tell_dead_keys(host);
             } else if owner == "shortcuts" && token == FROM_MENU {
                 if let Some(binding) = self.from_menu.take() {
                     self.open_editor(host, binding);
@@ -1509,8 +1616,11 @@ impl Plugin for ShortcutsPlugin {
                 return;
             }
             if token == REMOTE {
+                let id = data["id"].as_u64().unwrap_or(0);
+                // Held until the request is through, whichever way that ends and also when nobody waits for the answer any more
+                let _closed = self.remote.0.lock().unwrap().closed.remove(&id);
                 let answer = self.run_remote(host, &data["request"]);
-                self.remote.reply(data["id"].as_u64().unwrap_or(0), answer);
+                self.remote.reply(id, answer);
             } else if token == HOTKEY {
                 self.on_hotkey(host, data);
             }
@@ -2102,13 +2212,17 @@ mod tests {
     #[test]
     fn global_presses_are_ignored_while_the_editor_records_a_key() {
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true)]), false, true);
+        host.window_active = true;
         ui(&mut plugin, &mut host, "add", json!([]));
         plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
         assert!(!plugin.on_key(&mut host, &key("m", true, true)));
         assert!(ran(&host).is_empty());
+        host.window_active = false;
+        plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
+        assert_eq!(ran(&host).len(), 1, "an editor left open behind the call");
         ui(&mut plugin, &mut host, "cancel", json!([]));
         plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
-        assert_eq!(ran(&host).len(), 1);
+        assert_eq!(ran(&host).len(), 2);
     }
 
     #[test]
@@ -2209,7 +2323,103 @@ mod tests {
         plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
         plugin.set_bindings(&mut host, Vec::new());
         assert_eq!(ran(&host), [r#"run_action microphone microphone.mute {"mode":"hold"}"#,
-                                r#"release_action microphone microphone.mute {"mode":"hold"}"#]);
+                                r#"release_action microphone microphone.mute {"mode":"hold","lost":true}"#]);
+    }
+
+    #[test]
+    fn a_global_key_the_desktop_takes_back_is_told_unless_it_returns_by_itself() {
+        let (mut plugin, mut host, seen) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true)]), false, true);
+        let is = |plugin: &mut ShortcutsPlugin, host: &mut FakeHost, working: bool| {
+            seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(working, String::new()));
+            plugin.on_hotkey(host, &json!({"kind": "changed"}));
+        };
+        let waited = |plugin: &mut ShortcutsPlugin, host: &mut FakeHost| plugin.on_event(host, &Event::TimerFired { owner: "shortcuts".into(), token: DEAD.into() });
+        let told = |host: &FakeHost| host.told.len();
+        is(&mut plugin, &mut host, false);
+        waited(&mut plugin, &mut host);
+        let before = told(&host);
+        is(&mut plugin, &mut host, true);
+        is(&mut plugin, &mut host, false);
+        is(&mut plugin, &mut host, true);
+        waited(&mut plugin, &mut host);
+        assert_eq!(told(&host), before, "it never worked, or works again after the sleep");
+        is(&mut plugin, &mut host, false);
+        waited(&mut plugin, &mut host);
+        waited(&mut plugin, &mut host);
+        assert_eq!(told(&host), before + 1, "once: {:?}", host.told);
+    }
+
+    #[test]
+    fn a_press_mutes_before_the_window_gets_to_it() {
+        let hush = Arc::new(hush::Hush::default());
+        hush::offer(&hush, &[("test.early", "off")]);
+        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "test.early", json!({}), true)]), false, true);
+        plugin.tell_arrivals();
+        let posted = Arc::new(Mutex::new(Vec::new()));
+        struct Later(Arc<Mutex<Vec<Value>>>);
+        impl Poster for Later {
+            fn post(&self, _token: &str, data: Value) {
+                self.0.lock().unwrap().push(data);
+            }
+        }
+        Signals(Arc::new(AtOnce(Arc::new(Later(posted.clone())), plugin.arrivals.clone()))).pressed("a");
+        assert!(hush.hushed(), "the window hasn't come to it");
+        let data = posted.lock().unwrap()[0].clone();
+        plugin.on_hotkey(&mut host, &data);
+        assert!(!hush.hushed(), "from here on it's what the plugin decided");
+    }
+
+    /// Whether a press of camera.torch is still closing what it closes.
+    fn early() -> (Arc<hush::Hush>, ShortcutsPlugin, FakeHost) {
+        let hush = Arc::new(hush::Hush::default());
+        hush::offer(&hush, &[("camera.torch", "off")]);
+        let (plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "camera.torch", json!({}), true)]), false, true);
+        plugin.tell_arrivals();
+        host.action_answers.insert("camera.torch".into(), Some("Early: on".into()));
+        (hush, plugin, host)
+    }
+
+    struct Kept(Mutex<Vec<Value>>);
+
+    impl Poster for Kept {
+        fn post(&self, _token: &str, data: Value) {
+            self.0.lock().unwrap().push(data);
+        }
+    }
+
+    #[test]
+    fn a_press_that_panics_doesnt_leave_it_closed() {
+        let (hush, mut plugin, mut host) = early();
+        host.panics_on = "camera.torch".into();
+        let kept = Arc::new(Kept(Mutex::default()));
+        AtOnce(kept.clone(), plugin.arrivals.clone()).post(HOTKEY, json!({"kind": "pressed", "id": "a"}));
+        assert!(hush.hushed());
+        let data = kept.0.lock().unwrap()[0].clone();
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| plugin.on_hotkey(&mut host, &data))).is_err());
+        assert!(!hush.hushed());
+        // The host then switches the plugin off, with presses on their way
+        let at_once = AtOnce(kept, plugin.arrivals.clone());
+        at_once.post(HOTKEY, json!({"kind": "pressed", "id": "a"}));
+        plugin.shutdown(&mut host);
+        assert!(!hush.hushed());
+        at_once.post(HOTKEY, json!({"kind": "pressed", "id": "a"}));
+        assert!(!hush.hushed(), "nobody is there to finish it");
+    }
+
+    #[test]
+    fn a_request_nobody_answers_in_time_is_closed_until_the_window_gets_to_it_and_no_longer() {
+        let (hush, mut plugin, mut host) = early();
+        let kept = Arc::new(Kept(Mutex::default()));
+        plugin.remote.0.lock().unwrap().poster = Some(kept.clone());
+        let ask = |plugin: &ShortcutsPlugin| plugin.remote.within(json!({"action": "camera.torch"}), Duration::from_millis(1));
+        assert_eq!(ask(&plugin)["ok"], false);
+        assert!(hush.hushed(), "it still runs once the window is back");
+        let data = kept.0.lock().unwrap()[0].clone();
+        plugin.on_event(&mut host, &Event::Posted { owner: "shortcuts".into(), token: REMOTE.into(), data });
+        assert!(!hush.hushed());
+        ask(&plugin);
+        plugin.shutdown(&mut host);
+        assert!(!hush.hushed());
     }
 
     #[test]
@@ -2891,9 +3101,12 @@ mod tests {
         host.actions = vec![("camera_control".into(), torch())];
         assert!(plugin.press(&mut host, "a", Source::App, false, 0).is_some());
         cameras_on(&mut host, &BOTH); // the one it names comes on while the key is down
-        plugin.release(&mut host, "a");
+        plugin.release(&mut host, "a", false);
+        assert!(plugin.press(&mut host, "a", Source::App, false, 0).is_some());
+        plugin.lose_held(&mut host);
         let released: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("release_action")).collect();
-        assert_eq!(released, [r#"release_action camera_control camera.torch {"mode":"hold","camera":"pixel"}"#]);
+        assert_eq!(released, [r#"release_action camera_control camera.torch {"mode":"hold","camera":"pixel"}"#,
+                              r#"release_action camera_control camera.torch {"mode":"hold","camera":"oneplus","lost":true}"#]);
     }
 
     #[test]
