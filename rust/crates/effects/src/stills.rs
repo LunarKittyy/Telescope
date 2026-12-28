@@ -380,7 +380,7 @@ const FOCUS_POLL: &str = "focus_poll";
 
 /// Keeps a Focus slider's dot following the lens. The stream's state only comes at its start and after a change, so while the slider
 /// can be seen the card asks the phone itself, and each answer arrives as a PhonePolled for the shown stream.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct FocusPoll {
     window_hidden: bool,
     folded: bool,

@@ -85,6 +85,9 @@ impl Ctx<'_> {
     fn hand_config(&mut self, name: &str, cfg: &Value, whole: bool) {
         if let Some(i) = self.state.index(name) {
             let cfg = cfg.clone();
+            if self.state.is_visiting() && !self.state.come_along(i, None) {
+                return self.state.hand_config_elsewhere(i, &cfg, |state| Ctx { state, me: self.me.clone() }.hand_config(name, &cfg, whole));
+            }
             self.state.note_config_baseline(i);
             let rejected = self.state.call(i, |p, host| if whole { p.put_back(host, &cfg) } else { p.apply_preset(host, &cfg) });
             // A preset moves settings whether or not the plugin saves for it
@@ -137,9 +140,27 @@ impl HostSettings for Ctx<'_> {
         self.hand_config(name, cfg, true);
     }
     fn setting_revision(&self, plugin: &str, key: &str) -> u64 {
+        let scope = self.state.index(plugin).and_then(|i| self.state.setting_scope(i));
+        self.setting_revision_at(scope.as_deref(), plugin, key)
+    }
+    fn setting_revision_at(&self, camera: Option<&str>, plugin: &str, key: &str) -> u64 {
         let Some(i) = self.state.index(plugin) else { return 0 };
-        let scope = self.state.setting_scope(i);
+        let scope = camera.filter(|_| self.state.slots[i].info.device_local).map(String::from);
         self.state.slots[i].moved.iter().filter(|(s, path, _)| *s == scope && telescope_core::settings::paths_overlap(path, key)).map(|(_, _, at)| *at).max().unwrap_or(0)
+    }
+    fn config_at(&self, camera: &str, plugin: &str) -> Option<Value> {
+        let slot = &self.state.slots[self.state.index(plugin)?];
+        if !slot.info.device_local {
+            return None;
+        }
+        if !self.state.is_behind(camera) {
+            return self.state.plugin_config(plugin);
+        }
+        let mut config = slot.defaults.clone();
+        if let (Value::Object(config), Value::Object(saved)) = (&mut config, self.device_config(Some(camera), plugin)) {
+            config.extend(saved);
+        }
+        Some(config)
     }
     fn preset_plugins(&self) -> Vec<String> {
         self.state.slots.iter().filter(|s| s.info.in_presets && !s.info.name.is_empty()).map(|s| s.info.name.clone()).collect()
@@ -256,6 +277,9 @@ impl HostStreams for Ctx<'_> {
     }
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.state.streams.background.clone()
+    }
+    fn has_streamed(&self, source_id: &str) -> bool {
+        self.state.streams.streamed.contains(source_id)
     }
     fn camera_name(&self, source_id: &str) -> Option<String> {
         self.state.source_names.get(source_id).cloned()
@@ -377,6 +401,9 @@ impl HostSources for Ctx<'_> {
 
 impl HostShell for Ctx<'_> {
     fn show_issue(&mut self, key: &str, issue: Issue, until: Until) {
+        if self.state.is_quiet() {
+            return;
+        }
         // An added plugin's banner always carries its name in the key, whatever key it asked for, so the window can say who it is from
         let key = match self.state.index(&self.me).filter(|&i| self.state.slots[i].info.added) {
             Some(_) if telescope_core::ui::issue_owner(key).is_none_or(|(owner, _)| owner != self.me) => telescope_core::ui::added_issue_key(&self.me, key),
@@ -385,6 +412,9 @@ impl HostShell for Ctx<'_> {
         self.state.banners.show_from(&self.me, &key, issue, until);
     }
     fn clear_issue(&mut self, key: Option<&str>, issue: Option<&Issue>) {
+        if self.state.is_quiet() {
+            return;
+        }
         self.state.banners.clear(key, issue);
     }
     fn send_notification(&mut self, title: &str, body: &str, urgent: bool) {
@@ -428,15 +458,29 @@ impl HostShell for Ctx<'_> {
     fn shortcut_actions(&self) -> Vec<(String, ActionSpec)> {
         self.state.slots.iter().flat_map(|s| s.actions.iter().map(|a| (s.info.name.clone(), a.clone()))).collect()
     }
+    fn actions_at(&mut self, plugin: &str, camera: &str) -> Vec<ActionSpec> {
+        let Some(i) = self.state.index(plugin).filter(|_| plugin != self.me) else { return Vec::new() };
+        if !self.state.is_behind(camera) {
+            return self.state.slots[i].actions.clone();
+        }
+        self.state.at_camera(i, camera, None, |p, _| p.actions()).0.unwrap_or_default()
+    }
     fn run_action(&mut self, plugin: &str, id: &str, params: &Value) -> Option<String> {
         if plugin == self.me {
             return None;
         }
         let i = self.state.index(plugin)?;
-        let said = self.state.call(i, |p, host| p.run_action(host, id, params)).flatten();
+        let held = self.state.held_switches.iter().position(|h| h.plugin == plugin && h.id == id && h.params == *params).map(|at| self.state.held_switches.remove(at));
+        let (said, copy) = match self.state.behind_for(params) {
+            Some(camera) => {
+                let (said, copy) = self.state.at_camera(i, &camera, held.and_then(|h| h.copy), |p, host| p.run_action(host, id, params));
+                (said.flatten(), copy)
+            }
+            None => (self.state.call(i, |p, host| p.run_action(host, id, params)).flatten(), None),
+        };
         let info = &self.state.slots[i].info;
         if said.is_some() && params["mode"] == "hold" && info.device_local && info.follows_focus {
-            self.state.held_switches.push((plugin.into(), id.into(), params.clone()));
+            self.state.held_switches.push(crate::shell::Held { plugin: plugin.into(), id: id.into(), params: params.clone(), copy });
         }
         said
     }
@@ -445,7 +489,10 @@ impl HostShell for Ctx<'_> {
             return None;
         }
         let i = self.state.index(plugin)?;
-        self.state.call(i, |p, host| p.why_not(host, id, params)).flatten()
+        match self.state.behind_for(params) {
+            Some(camera) => self.state.at_camera(i, &camera, None, |p, host| p.why_not(host, id, params)).0.flatten(),
+            None => self.state.call(i, |p, host| p.why_not(host, id, params)).flatten(),
+        }
     }
     fn plugin_off(&self, name: &str) -> Option<String> {
         self.state.builtins.iter().find(|b| b.name == name && !self.has_plugin(name)).map(|b| telescope_core::i18n::tr(&b.title))
@@ -457,10 +504,21 @@ impl HostShell for Ctx<'_> {
         if plugin == self.me {
             return;
         }
-        self.state.held_switches.retain(|(p, a, _)| (p.as_str(), a.as_str()) != (plugin, id));
-        if let Some(i) = self.state.index(plugin) {
-            self.state.call(i, |p, host| p.release_action(host, id, params));
+        let held = self.state.held_switches.iter().position(|h| h.plugin == plugin && h.id == id && h.params["camera"] == params["camera"]).map(|at| self.state.held_switches.remove(at));
+        if held.is_some() || self.state.behind_for(params).is_none() {
+            let mut held = held.unwrap_or(crate::shell::Held { plugin: plugin.into(), id: id.into(), params: params.clone(), copy: None });
+            // Whether the key came up by itself is only known now
+            if params["lost"] == true {
+                held.params["lost"] = Value::Bool(true);
+            }
+            self.state.release(held);
         }
+    }
+    fn is_elsewhere(&self) -> bool {
+        self.state.is_visiting()
+    }
+    fn redo_elsewhere(&mut self, camera: &str) {
+        self.state.effects.push(Effect::RedoElsewhere { plugin: self.me.clone(), camera: camera.into() });
     }
     fn window_active(&self) -> bool {
         self.state.window_active
@@ -564,6 +622,9 @@ impl HostUi for Ctx<'_> {
 
 impl HostView for Ctx<'_> {
     fn hold_for_lens(&mut self, lens: Option<&str>) {
+        if self.state.is_visiting() {
+            return;
+        }
         let st = &mut *self.state;
         st.vc.hold_for_lens(&st.view, lens);
     }
@@ -574,21 +635,33 @@ impl HostView for Ctx<'_> {
         self.state.view_aspect()
     }
     fn set_view(&mut self, change: ViewChange) {
+        if self.state.keeps_view() {
+            return;
+        }
         let st = &mut *self.state;
         let said = st.vc.set_view(&mut st.view, &change, crate::shell::now_s());
         st.apply_said(said);
     }
     fn take_view(&mut self, owner: &str) -> bool {
+        if self.state.is_visiting() {
+            return false;
+        }
         let (took, said) = self.state.vc.take(owner);
         self.state.apply_said(said);
         took
     }
     fn steer_view(&mut self, owner: &str, zoom: f32, pan_x: f32, pan_y: f32) {
+        if self.state.is_visiting() {
+            return;
+        }
         let st = &mut *self.state;
         let said = st.vc.steer(&mut st.view, owner, zoom, pan_x, pan_y, crate::shell::now_s());
         st.apply_said(said);
     }
     fn release_view(&mut self, owner: &str) {
+        if self.state.is_visiting() {
+            return;
+        }
         let st = &mut *self.state;
         let said = st.vc.release(&mut st.view, owner, crate::shell::now_s());
         st.apply_said(said);
@@ -605,6 +678,9 @@ impl HostVision for Ctx<'_> {
         self.state.vision.as_ref().map_or_else(|| telescope_core::vision::OFF.into(), |v| v.state())
     }
     fn want_people(&mut self, owner: &str, on: bool) {
+        if self.state.is_visiting() {
+            return;
+        }
         if let Some(vision) = &self.state.vision {
             vision.want_people(owner, on);
         }
@@ -618,6 +694,9 @@ impl HostVision for Ctx<'_> {
         self.state.sync_idle();
     }
     fn want_heads(&mut self, owner: &str, on: bool) {
+        if self.state.is_visiting() {
+            return;
+        }
         if let Some(vision) = &self.state.vision {
             vision.want_heads(owner, on);
         }
@@ -653,6 +732,9 @@ impl HostFrames for Ctx<'_> {
         self.state.frames.clone().unwrap_or_else(|| Arc::new(NoFrames))
     }
     fn want_frames(&mut self, owner: &str, on: bool) {
+        if self.state.is_visiting() {
+            return;
+        }
         if on {
             self.state.frame_wants.insert(owner.to_string());
         } else {
@@ -661,6 +743,9 @@ impl HostFrames for Ctx<'_> {
         self.state.sync_idle();
     }
     fn want_frame_history(&mut self, owner: &str, frames: usize) {
+        if self.state.is_visiting() {
+            return;
+        }
         if frames > 0 {
             self.state.frame_history.insert(owner.to_string(), frames);
         } else {
@@ -672,6 +757,9 @@ impl HostFrames for Ctx<'_> {
 
 impl HostMotion for Ctx<'_> {
     fn watch_motion(&mut self, owner: &str, zones: &[[f32; 4]], sensitivity: u32) {
+        if self.state.is_visiting() {
+            return;
+        }
         self.state.motion.watch(owner, &telescope_core::motion::widen(zones), i64::from(sensitivity));
         self.state.sync_idle();
     }
@@ -682,12 +770,21 @@ impl HostMotion for Ctx<'_> {
 
 impl HostPreview for Ctx<'_> {
     fn set_preview_message(&mut self, owner: &str, source_id: Option<&str>, message: Option<PreviewMessage>) {
+        if self.state.is_visiting() {
+            return;
+        }
         self.state.set_preview_message(owner, source_id, message);
     }
     fn add_preview_layer(&mut self, owner: &str, layer: PreviewLayer) {
+        if self.state.is_visiting() {
+            return;
+        }
         self.state.layers.insert(owner.to_string(), layer);
     }
     fn remove_preview_layer(&mut self, owner: &str) {
+        if self.state.is_visiting() {
+            return;
+        }
         self.state.passes.retain(|(o, _)| o != owner);
         self.state.layers.remove(owner);
         self.state.preview_dirty.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -696,12 +793,18 @@ impl HostPreview for Ctx<'_> {
         self.state.preview_dirty.store(true, std::sync::atomic::Ordering::SeqCst);
     }
     fn add_preview_pass(&mut self, owner: &str, pass: Arc<dyn telescope_core::preview::PreviewPass>) {
+        if self.state.is_visiting() {
+            return;
+        }
         self.state.passes.retain(|(o, _)| o != owner);
         self.state.passes.push((owner.to_string(), pass));
         self.state.preview_dirty.store(true, std::sync::atomic::Ordering::SeqCst);
     }
     /// Only on a stream the preview card shows.
     fn pick_on_preview(&mut self, owner: &str, kind: PickKind, start: Option<[[f32; 2]; 4]>, hint: &str) -> bool {
+        if self.state.is_visiting() {
+            return false;
+        }
         if !self.is_streaming() || !self.has_plugin("preview") {
             return false;
         }
@@ -710,14 +813,23 @@ impl HostPreview for Ctx<'_> {
         true
     }
     fn finish_pick(&mut self, owner: &str) -> bool {
+        if self.state.is_visiting() {
+            return false;
+        }
         let st = &mut *self.state;
         st.overlays.finish_pick(&st.view, Some(owner), &st.bus)
     }
     fn cancel_pick(&mut self, owner: &str) {
+        if self.state.is_visiting() {
+            return;
+        }
         let st = &mut *self.state;
         st.overlays.cancel_pick(Some(owner), &st.bus);
     }
     fn set_preview_warp(&mut self, owner: &str, matrix: Option<[f32; 9]>) {
+        if self.state.is_visiting() {
+            return;
+        }
         self.state.overlays.set_warp(owner, matrix);
     }
     fn unwarp(&self, u: f64, v: f64) -> (f64, f64) {
@@ -727,6 +839,9 @@ impl HostPreview for Ctx<'_> {
         self.focused_source_id().is_none_or(|shown| self.state.preview_shows_own(&shown))
     }
     fn preview_composited(&mut self, owner: &str, source_id: Option<&str>) {
+        if self.state.is_visiting() {
+            return;
+        }
         let shows_own = self.preview_shows_own_picture();
         match source_id {
             Some(s) => self.state.preview_composited.insert(owner.to_string(), s.to_string()),
@@ -735,6 +850,9 @@ impl HostPreview for Ctx<'_> {
         self.preview_source_changed(shows_own);
     }
     fn preview_follows(&mut self, owner: &str, source_id: Option<&str>, target: Option<&str>) {
+        if self.state.is_visiting() {
+            return;
+        }
         let shows_own = self.preview_shows_own_picture();
         let now = source_id.zip(target).map(|(s, t)| (s.to_string(), t.to_string()));
         let before = match &now {
@@ -838,6 +956,9 @@ impl HostStills for Ctx<'_> {
         self.state.picture_hidden_for(&id)
     }
     fn set_hiding(&mut self, owner: &str, source_id: Option<&str>, on: bool) {
+        if self.state.is_quiet() {
+            return;
+        }
         self.state.set_hiding(owner, source_id, on);
         // The streams behind the panels hide first, so what another stream combines from them is never clear
         if on && !self.state.effects.contains(&Effect::HideBehind) {
@@ -851,15 +972,24 @@ impl HostStills for Ctx<'_> {
 
 impl HostColour for Ctx<'_> {
     fn set_colour_stage(&mut self, owner: &str, stage: Option<ColourStage>, order: i32, source_id: Option<&str>) {
+        if self.state.is_quiet() {
+            return;
+        }
         self.state.colour.set_stage(owner, stage, order, source_id);
         // The pipeline bakes the stages into a new LUT for the stream's step
         self.state.effects.push(Effect::FrameStep("colour".into()));
     }
     fn set_left_colour_stage(&mut self, owner: &str, stage: Option<ColourStage>, order: i32, source_id: &str) {
+        if self.state.is_quiet() {
+            return;
+        }
         self.state.colour.set_left_stage(owner, stage, order, source_id);
         self.state.effects.push(Effect::ColourBehind);
     }
     fn colour_split(&mut self, owner: &str, position: Option<f32>) {
+        if self.state.is_visiting() {
+            return;
+        }
         self.state.colour.set_split(owner, position);
         // A compare needs the picture from before the colour step kept for the preview
         self.state.effects.push(Effect::FrameStep("colour".into()));
@@ -868,6 +998,9 @@ impl HostColour for Ctx<'_> {
 
 impl HostSensors for Ctx<'_> {
     fn want_sensors(&mut self, owner: &str, kinds: &[String]) {
+        if self.state.is_visiting() {
+            return;
+        }
         if let Some(sensors) = self.state.link.as_ref().and_then(|l| l.sensors()) {
             sensors.want(owner, kinds);
         }
@@ -896,6 +1029,9 @@ impl HostPackets for Ctx<'_> {
     }
     /// Each change reaches the stream on its own, so taking a step off and on again gives it a fresh one.
     fn change_packets(&mut self, owner: &str, factory: Option<Arc<dyn PacketStepFactory>>) {
+        if self.state.is_visiting() {
+            return;
+        }
         let makers = &mut self.state.packet_makers.0;
         match (makers.iter().position(|(o, _)| o == owner), factory) {
             (Some(i), Some(f)) => makers[i].1 = f,
@@ -911,11 +1047,16 @@ impl HostPackets for Ctx<'_> {
 
 impl Host for Ctx<'_> {
     fn emit(&mut self, event: Event) {
-        self.state.bus.emit(event);
+        if let Some(event) = self.state.say_there(event) {
+            self.state.bus.emit(event);
+        }
     }
     fn share(&mut self, owner: &str, name: &str, value: Option<Value>) -> Result<(), String> {
         if owner != self.me {
             return Err(format!("{} can't share as {owner}", self.me));
+        }
+        if self.state.is_visiting() {
+            return Ok(());
         }
         if let Some(key) = self.state.registry.set(owner, name, value)? {
             self.state.bus.emit(Event::SharedChanged { key });
@@ -938,9 +1079,13 @@ impl Host for Ctx<'_> {
         self.state.effects.push(Effect::CancelSchedule { plugin: self.me.clone(), token: token.into() });
     }
     fn poster(&self) -> Option<Arc<dyn telescope_core::host::Poster>> {
-        Some(Arc::new(crate::shell::PluginPoster { owner: self.me.clone(), posts: self.state.posts.clone() }))
+        // Nobody would be there to take a copy's post
+        (!self.state.is_visiting()).then(|| Arc::new(crate::shell::PluginPoster { owner: self.me.clone(), posts: self.state.posts.clone() }) as Arc<dyn telescope_core::host::Poster>)
     }
     fn want_stats(&mut self, owner: &str, on: bool) {
+        if self.state.is_visiting() {
+            return;
+        }
         telescope_core::stats::Hub::shared().want(owner, on);
         // Measuring every plugin's time is no use on a stream that has stopped making frames
         let key = format!("stats:{owner}");
@@ -952,6 +1097,9 @@ impl Host for Ctx<'_> {
         self.state.sync_idle();
     }
     fn want_system(&mut self, owner: &str, on: bool) {
+        if self.state.is_visiting() {
+            return;
+        }
         telescope_core::stats::Hub::shared().want_system(owner, on);
     }
     fn set_effects_step_down(&mut self, on: bool) {

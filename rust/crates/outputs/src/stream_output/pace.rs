@@ -159,7 +159,7 @@ pub struct Reading {
     pub strained: bool,
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Pace {
     /// The plan in place of the first one.
     at: Option<Plan>,

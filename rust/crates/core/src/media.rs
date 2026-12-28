@@ -756,6 +756,8 @@ pub trait FramePipeline: Send {
     fn set_steps(&mut self, steps: Vec<StagedStep>);
     /// `owner`'s steps swapped for these, the others left as they are with what they hold.
     fn replace_steps(&mut self, _owner: &str, _stage: crate::frame::FrameStage, _steps: Vec<crate::frame::FrameStep>) {}
+    /// The same for an owner with steps at several stages, each going behind the ones of `after` in its stage.
+    fn replace_staged(&mut self, _owner: &str, _steps: Vec<(crate::frame::FrameStage, crate::frame::FrameStep)>, _after: &[String]) {}
     fn process(&mut self, frame: Frame, ctx: &dyn FrameContext) -> Frame;
     /// Keep a card picture when supported; existing pipelines still return their RAM frame.
     fn process_picture(&mut self, frame: Frame, ctx: &dyn FrameContext) -> PipelineFrame {

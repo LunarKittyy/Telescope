@@ -6,7 +6,7 @@
 
 use crate::chroma_matte;
 use crate::cpu::{rgb_at, Rgb};
-use crate::shared::{hex, hsv_to_rgb, no_pictures, parse_hex, read_soon, rgb_to_hsv, with_props, Paired, PictureReader, Wanted, FILE_WAIT};
+use crate::shared::{frame_while_used, hex, hsv_to_rgb, no_pictures, parse_hex, read_soon, rgb_to_hsv, with_props, LateFiles, Paired, PictureReader, Wanted, FILE_WAIT};
 use serde_json::{json, Map, Value};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -205,6 +205,7 @@ type Landed = (u64, String, Option<Frame>);
 /// Posted by the thread that read the picture.
 const POST_PICTURE: &str = "picture_read";
 
+#[derive(Clone)]
 pub struct ChromaKeyPlugin {
     on: bool,
     screen: &'static str,
@@ -234,6 +235,7 @@ pub struct ChromaKeyPlugin {
     reader: PictureReader,
     /// Where a read of the saved picture is done: on a thread, with the host's poster to say it landed.
     poster: Option<Arc<dyn Poster>>,
+    late: LateFiles<Frame>,
     /// Which read counts: the newest one started, and whether it's still out.
     read_gen: u64,
     reading: bool,
@@ -290,6 +292,7 @@ impl ChromaKeyPlugin {
             last: Arc::new(Mutex::new(None)),
             reader,
             poster: None,
+            late: LateFiles::new(frame_while_used),
             read_gen: 0,
             reading: false,
             looking: false,
@@ -527,6 +530,13 @@ impl ChromaKeyPlugin {
 
     /// The same for the settings' picture, on a thread that is only waited for a moment: the rest comes with picture_landed.
     fn load_saved_picture(&mut self, path: &str) {
+        if self.late.is_copy() {
+            // settle_picture gets it, if it's shown at all
+            self.picture_path = path.to_string();
+            self.take_picture(None);
+            (self.has_picture, self.picture_problem) = (!path.is_empty(), String::new());
+            return;
+        }
         let Some(poster) = self.poster.clone().filter(|_| !path.is_empty()) else { return self.load_picture(path) };
         self.picture_path = path.to_string();
         self.take_picture(None);
@@ -615,6 +625,10 @@ impl ChromaKeyPlugin {
             self.read_gen += 1;
             self.reading = false;
             self.read_failed = false;
+        } else if self.late.is_copy() {
+            // The colour is behind until the file is read
+            let (reader, path) = (self.reader.clone(), self.picture_path.clone());
+            self.picture = self.late.get(&self.picture_path, move || reader(&path).ok().filter(|f| f.width > 0 && f.height > 0)).flatten();
         } else if self.picture.is_none() && !self.reading && !self.read_failed && !self.read_on_thread() {
             self.picture = self.read_picture();
             if self.picture.is_none() {
@@ -673,9 +687,14 @@ impl Plugin for ChromaKeyPlugin {
         }
     }
 
+    fn copy(&self, camera: &str) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(ChromaKeyPlugin { picking: false, last: Arc::default(), landed: Arc::default(), poster: None, late: self.late.at(camera), ..self.clone() }))
+    }
+
     fn setup(&mut self, host: &mut dyn Host) {
         host.set_ui_props("card", &ChromaKeyPlugin::fixed_props());
         self.poster = host.poster();
+        self.late.poster = self.poster.clone();
         self.show(host);
     }
 
@@ -697,6 +716,7 @@ impl Plugin for ChromaKeyPlugin {
         if let Some(on) = self.paired.hear(event) {
             host.set_ui_props("card", &json!({"active": on}));
         }
+        self.late.on_event(host, NAME, event);
         match event {
             Event::CutOutWanted { source_id, on } => {
                 if self.wanted.set(source_id, *on).0 && self.on {
@@ -873,6 +893,9 @@ impl Plugin for ChromaKeyPlugin {
         }
         let key = self.key_colour()?;
         self.settle_picture();
+        if let (Some(picture), "picture") = (&self.picture, self.background) {
+            self.late.know(&self.picture_path, picture);
+        }
         let keys = self.keys_texture(key);
         // One stand-in for every step, for the same reason as the keys
         static NO_PICTURE: std::sync::LazyLock<Frame> = std::sync::LazyLock::new(|| Frame::new(1, 1, PixelFormat::Rgba, vec![0, 0, 0, 255]));

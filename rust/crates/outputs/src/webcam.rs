@@ -399,6 +399,8 @@ pub struct WebcamPlugin {
     states: HashMap<String, (String, String)>,
     modes: HashMap<String, String>,
     selected_key: String,
+    /// The one on the card while a preset goes to another (turn_to).
+    on_card: Option<String>,
     /// Which of several cameras of one name each is, by key (tell_apart).
     numbers: HashMap<String, u32>,
     stopped: bool,
@@ -440,7 +442,7 @@ impl WebcamPlugin {
     pub fn new(scan: Scanner, controls_for: ControlsFor, system: System) -> WebcamPlugin {
         WebcamPlugin {
             scan, controls_for, system, shared: Arc::default(), poster: None, controls: HashMap::new(), backends: HashMap::new(),
-            sources: HashMap::new(), states: HashMap::new(), modes: HashMap::new(), selected_key: String::new(), numbers: HashMap::new(), stopped: false, pace: Default::default(), shown_rows: None, shown_tiles: None, held: None, jogged: None,
+            sources: HashMap::new(), states: HashMap::new(), modes: HashMap::new(), selected_key: String::new(), on_card: None, numbers: HashMap::new(), stopped: false, pace: Default::default(), shown_rows: None, shown_tiles: None, held: None, jogged: None,
             switched: HashMap::new(), refused: false, actions_made_from: String::new(), dslr_poster: Arc::default(),
         }
     }
@@ -1049,6 +1051,9 @@ impl WebcamPlugin {
     }
 
     fn render(&mut self, host: &mut dyn Host) {
+        if self.on_card.is_some() {
+            return;
+        }
         let streaming = self.sources.get(&self.selected_key).is_some_and(|s| host.is_streaming_from(Some(&s.id())));
         let mut props = self.props(streaming);
         let rows = props["rows"].as_array().cloned().unwrap_or_default();
@@ -1090,6 +1095,19 @@ impl Plugin for WebcamPlugin {
             in_presets: true,
             ..PluginInfo::default()
         }
+    }
+
+    fn turn_to(&mut self, camera: Option<&str>) -> bool {
+        let Some(id) = camera else {
+            self.selected_key = self.on_card.take().unwrap_or_default();
+            return true;
+        };
+        let shown = std::mem::replace(&mut self.selected_key, id.strip_prefix(SOURCE_PREFIX).unwrap_or("").into());
+        self.on_card.get_or_insert(shown);
+        if self.shared.device(&self.selected_key).is_some() {
+            self.read_controls(&self.selected_key.clone());
+        }
+        true
     }
 
     fn setup(&mut self, host: &mut dyn Host) {

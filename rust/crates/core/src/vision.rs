@@ -133,6 +133,11 @@ impl Uprights {
         self.behind.remove(source_id)
     }
 
+    /// The view of a stream behind the panels was changed there.
+    pub fn set_behind(&mut self, source_id: &str, upright: Upright) {
+        self.behind.insert(source_id.to_string(), upright);
+    }
+
     pub fn is_behind(&self, source_id: &str) -> bool {
         self.behind.contains_key(source_id)
     }

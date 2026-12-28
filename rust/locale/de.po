@@ -1808,6 +1808,9 @@ msgstr "Dunklere Schrift auf hellerem Papier"
 msgid "Datamosh"
 msgstr "Datamosh"
 
+msgid "Datamosh only works on the camera in the preview"
+msgstr ""
+
 msgid "Datamosh smear"
 msgstr "Datamosh-Verschmieren"
 
@@ -3955,6 +3958,10 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+#, python-brace-format
+msgid "More than one camera is called {name}. Use one of these ids: {ids}"
 msgstr ""
 
 msgid "Morning light"
@@ -6479,6 +6486,9 @@ msgstr "Einstellungen anzeigen"
 msgid "Show stripes on areas that are about to clip to white."
 msgstr "Streifen auf Bereichen zeigen, die fast weiß übersteuern."
 
+msgid "Show that camera in the preview to mark the sheet"
+msgstr ""
+
 msgid "Show the next tooltip sooner"
 msgstr "Nächste Kurzinfo früher anzeigen"
 
@@ -8216,6 +8226,9 @@ msgstr ""
 msgid "The older layout of that name is gone after this."
 msgstr ""
 
+msgid "The one in the preview"
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "Auf dem Smartphone ist bereits eine neuere Telescope-App vorhanden."
 
@@ -8729,6 +8742,10 @@ msgid "There's room for {n} layouts. Delete one first."
 msgstr ""
 
 msgid "These are the same for every layout."
+msgstr ""
+
+#, python-brace-format
+msgid "These can also name a camera that isn't in the preview: {cards}"
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -9895,6 +9912,9 @@ msgstr "Wird ausgeführt..."
 msgid "Works away from home on a device that's signed in to your Tailscale."
 msgstr ""
 
+msgid "Works on this camera while the preview shows another one too"
+msgstr ""
+
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "Die Einstellung nach /etc/modprobe.d/ und /etc/modules-load.d/ schreiben, damit das Modul nach einem Neustart lädt."
 
@@ -10085,6 +10105,9 @@ msgstr "Auf diesem Computer gezoomt"
 
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "Auf diesem Computer gezoomt, da dieses Objektiv nicht zoomen kann"
+
+msgid "a camera that's gone"
+msgstr ""
 
 msgid "a local socket"
 msgstr "ein lokaler Socket"
@@ -10874,6 +10897,10 @@ msgid "{camera} has an effect on that doesn't work with Cut out."
 msgstr ""
 
 #, python-brace-format
+msgid "{camera} isn't on"
+msgstr ""
+
+#, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr ""
 
@@ -11389,6 +11416,14 @@ msgstr "{tools} erforderlich. Es ist in pulseaudio-utils enthalten, was auch mit
 #, python-brace-format
 msgid "{value} (no longer available)"
 msgstr "{value} (nicht mehr verfügbar)"
+
+#, python-brace-format
+msgid "{what} ({camera})"
+msgstr ""
+
+#, python-brace-format
+msgid "{what} ({camera}). {missed} isn't on."
+msgstr ""
 
 #, python-brace-format
 msgid "{wheel} colour"

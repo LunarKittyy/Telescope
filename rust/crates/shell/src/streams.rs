@@ -45,7 +45,7 @@ pub struct ShellWorker {
     steps_due: Cell<bool>,
     /// The plugins' packet step makers, shared with Streams: set_packets hands the tap those of the owners it's given.
     makers: Rc<RefCell<crate::shell::PacketMakers>>,
-    /// The LUT a bake last gave it behind the panels.
+    /// The LUT it was given last.
     lut: RefCell<Option<Arc<Baked>>>,
 }
 
@@ -439,11 +439,13 @@ impl Window {
     }
 
     /// _on_resolution_pending: the phone has to reopen its camera, so the frame rate says it's waiting.
-    pub(crate) fn resolution_pending(self: &Rc<Self>, width: u32, height: u32) {
-        let source = self.active_source();
+    pub(crate) fn resolution_pending(self: &Rc<Self>, width: u32, height: u32, source_id: Option<&str>) {
+        let source = source_id.map_or_else(|| self.active_source(), |id| self.source(Some(id)));
         source.state.borrow_mut().pending_resolution = Some((width, height));
-        self.streams.fps_tone_timer.stop();
-        self.set("fps-tone", "warn");
+        if source_id.is_none() || self.is_shown(&source) {
+            self.streams.fps_tone_timer.stop();
+            self.set("fps-tone", "warn");
+        }
         let (me, id) = (Rc::downgrade(self), source.id.clone());
         self.streams.resolution_timers.borrow_mut().entry(source.id_str().into()).or_default().start(slint::TimerMode::SingleShot, RESOLUTION_WAIT, move || {
             if let Some(w) = me.upgrade() {
@@ -476,10 +478,11 @@ impl Window {
         }
     }
 
-    /// _settle_stream: the phone is restarting its camera, so the shown stream isn't judged until it's back.
-    pub(crate) fn settle_stream(self: &Rc<Self>) {
-        let focus = self.streams.flow.borrow().sessions.focus.clone();
-        if let Some(worker) = focus.and_then(|f| self.worker_of(&f)) {
+    /// _settle_stream: the phone is restarting its camera, so this stream (the shown one without an id) isn't judged until it's back.
+    pub(crate) fn settle_stream(self: &Rc<Self>, source_id: Option<&str>) {
+        let sessions = &self.streams.flow.borrow().sessions;
+        let source = source_id.map_or_else(|| sessions.focus.clone(), |id| sessions.find(Some(id)));
+        if let Some(worker) = source.and_then(|f| self.worker_of(&f)) {
             worker.inner.settle();
         }
     }
@@ -511,6 +514,8 @@ impl Window {
             st.had_mic.insert(id);
         }
         st.streams.live = s.streams.iter().filter(|x| x.has_session()).map(|x| x.id_str().to_string()).collect();
+        let live = st.streams.live.clone();
+        st.streams.streamed.extend(live);
         // A stream with a camera of its own takes photos through it, and tells when what it can take changes
         let bus = st.bus.sender();
         let installed: Vec<(String, Arc<dyn telescope_core::source::SourceStills>)> = s.streams.iter().filter(|x| x.has_session()).filter_map(|src| {
@@ -534,6 +539,7 @@ impl Window {
         st.streams.waking_id = s.wake_source.as_ref().filter(|_| s.waking).map(|w| w.id_str().to_string());
         st.sync_preview_source();
         st.streams.url = s.focus.as_ref().and_then(|f| f.session()).map(|x| x.url);
+        st.streams.urls = s.streams.iter().filter_map(|x| Some((x.id_str().to_string(), x.session()?.url))).collect();
         st.streams.background = s.streams.iter().filter(|x| !crate::session::same(&s.focus, x))
             .map(|x| telescope_core::host::BackgroundStream { source_id: x.id_str().to_string(), name: x.kind.name(), session: x.session().map_or(0, |s| s.id) }).collect();
         st.streams.running = s.streams.iter().map(|x| {
@@ -695,7 +701,16 @@ impl Window {
     /// A stopped plugin's steps leave the streams behind the panels, the rest kept.
     pub(crate) fn drop_steps_behind(self: &Rc<Self>, owner: &str) {
         for w in self.streams.workers.borrow().iter().filter(|w| !w.live.get()) {
-            w.inner.replace_owner_steps(owner, telescope_core::frame::FrameStage::default(), Vec::new());
+            w.inner.replace_owner_steps(crate::worker::OwnerSteps { owner: owner.into(), ..Default::default() });
+        }
+    }
+
+    /// What copies of plugins made for streams behind the panels goes to them.
+    pub(crate) fn take_steps_behind(&self) {
+        for behind in std::mem::take(&mut self.state.borrow_mut().steps_behind) {
+            if let Some(w) = self.streams.workers.borrow().iter().find(|w| !w.live.get() && w.inner.source_id() == Some(&behind.source)) {
+                w.inner.replace_owner_steps(behind.steps);
+            }
         }
     }
 
@@ -703,8 +718,12 @@ impl Window {
     pub fn refresh_frame_steps(self: &Rc<Self>) {
         let live: Vec<Rc<ShellWorker>> = self.streams.workers.borrow().iter().filter(|w| w.live.get()).cloned().collect();
         for w in live {
-            let steps = self.state.borrow_mut().pipeline_steps(w.inner.source_id());
+            let (lut, steps) = {
+                let mut state = self.state.borrow_mut();
+                (state.colour.lut(w.inner.source_id()), state.pipeline_steps(w.inner.source_id()))
+            };
             w.inner.set_steps(steps);
+            *w.lut.borrow_mut() = lut;
         }
     }
 
@@ -724,19 +743,31 @@ impl Window {
         }
     }
 
-    /// A colour bake finished. A stream behind the panels takes its own LUT and keeps the rest of the steps it had, as
+    /// A colour bake finished: the streams whose LUT it was take it. One behind the panels keeps the rest of the steps it had, as
     /// Python's frames look their LUT up each time.
     pub fn colour_baked(self: &Rc<Self>) {
-        self.refresh_frame_steps();
+        if self.streams.workers.borrow().iter().any(|w| w.live.get() && self.has_another_lut(w).is_some()) {
+            self.refresh_frame_steps();
+        }
+        self.colours_behind();
+    }
+
+    /// The LUT of the stream's colour stages when it isn't the one the stream has.
+    fn has_another_lut(&self, w: &ShellWorker) -> Option<Option<Arc<Baked>>> {
+        let lut = self.state.borrow_mut().colour.lut(w.inner.source_id());
+        let same = match (&*w.lut.borrow(), &lut) {
+            (Some(old), Some(new)) => Arc::ptr_eq(old, new),
+            (None, None) => true,
+            _ => false,
+        };
+        (!same).then_some(lut)
+    }
+
+    /// The streams behind the panels whose LUT is another one now take it, the shown one is left alone.
+    pub(crate) fn colours_behind(self: &Rc<Self>) {
         let behind: Vec<Rc<ShellWorker>> = self.streams.workers.borrow().iter().filter(|w| !w.live.get()).cloned().collect();
         for w in behind {
-            let lut = self.state.borrow_mut().colour.lut(w.inner.source_id());
-            let same = match (&*w.lut.borrow(), &lut) {
-                (Some(old), Some(new)) => Arc::ptr_eq(old, new),
-                (None, None) => true,
-                _ => false,
-            };
-            if !same {
+            if let Some(lut) = self.has_another_lut(&w) {
                 w.inner.set_colour(lut.iter().map(|l| l.frame_step()).collect());
                 *w.lut.borrow_mut() = lut;
             }
@@ -2360,8 +2391,8 @@ impl FlowHost for Host<'_> {
     fn save_profile(&mut self, source_id: Option<&str>, plugins: &[String]) {
         self.w.state.borrow_mut().save_profile(source_id, plugins);
     }
-    fn let_go(&mut self) {
-        self.w.state.borrow_mut().let_go();
+    fn let_go(&mut self, next: Option<&str>) {
+        self.w.state.borrow_mut().let_go(next);
     }
     fn apply_device_profile(&mut self, source_id: Option<&str>, plugins: &[String]) {
         self.w.state.borrow_mut().apply_profile(source_id, plugins);

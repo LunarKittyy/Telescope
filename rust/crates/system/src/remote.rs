@@ -17,6 +17,112 @@ pub(crate) fn choice(name: &str, label: &str, default: &str, choices: &[(&str, S
            "choices": choices.iter().map(|(v, l)| json!([v, l])).collect::<Vec<_>>()})
 }
 
+/// The param that names the camera an action is for, by its source's id. It is no param of the action's own: about_one_camera() says which take it.
+pub(crate) const CAMERA: &str = "camera";
+
+/// The camera these params name, "" for the one in the preview.
+pub(crate) fn camera_in(params: &Map<String, Value>) -> &str {
+    params.get(CAMERA).and_then(Value::as_str).unwrap_or("")
+}
+
+/// Every camera an action could be for, as (id, name), those the person uses first.
+pub(crate) fn cameras(host: &dyn Host) -> Vec<(String, String)> {
+    let mut all: Vec<(String, String)> = host.cameras().into_iter().map(|c| (c.id, c.name)).collect();
+    for c in host.running_cameras() {
+        if !all.iter().any(|(id, _)| *id == c.source_id) {
+            all.push((c.source_id, c.name));
+        }
+    }
+    all
+}
+
+/// The id of the camera called `name` (its id will do too), or which there are.
+pub(crate) fn camera_called(host: &dyn Host, name: &str) -> Result<String, String> {
+    let all = cameras(host);
+    let same = |text: &str| text.trim().to_lowercase() == name.trim().to_lowercase();
+    let named: Vec<&String> = all.iter().filter(|(id, _)| id == name).chain(all.iter().filter(|(id, n)| id != name && same(n))).map(|(id, _)| id).collect();
+    match named.as_slice() {
+        [id] => Ok(id.to_string()),
+        [id, ..] if *id == name => Ok(id.to_string()),
+        [] => {
+            let options = if all.is_empty() { tr("nothing right now") } else { all.iter().map(|(_, n)| n.as_str()).collect::<Vec<_>>().join(" | ") };
+            Err(tr("{name} can be {options}, not {value}.").field("name", CAMERA).field("options", options).field("value", format!("'{name}'")))
+        }
+        ids => Err(tr("More than one camera is called {name}. Use one of these ids: {ids}").field("name", format!("'{name}'")).field("ids", ids.iter().map(|id| id.as_str()).collect::<Vec<_>>().join(" | "))),
+    }
+}
+
+/// An action where it is going to run.
+#[derive(Clone)]
+pub(crate) struct Place {
+    pub owner: Option<String>,
+    pub action: ActionSpec,
+    /// The camera it was asked for, by id and name. None: whichever is in the preview.
+    camera: Option<(String, String)>,
+    /// The one that was asked for and isn't on, when that is another.
+    missed: Option<String>,
+}
+
+impl Place {
+    /// The params it runs with, the camera among them.
+    pub fn with(&self, params: Map<String, Value>) -> Value {
+        let mut params = params;
+        match &self.camera {
+            Some((id, _)) => params.insert(CAMERA.into(), json!(id)),
+            None => params.remove(CAMERA),
+        };
+        Value::Object(params)
+    }
+
+    pub fn camera_id(&self) -> Option<&str> {
+        self.camera.as_ref().map(|(id, _)| id.as_str())
+    }
+
+    /// "Torch: on (Pixel 8)", so an answer says which camera it was.
+    pub fn said(&self, text: String) -> String {
+        match (&self.camera, &self.missed) {
+            (Some((_, name)), Some(missed)) => tr("{what} ({camera}). {missed} isn't on.").field("what", text).field("camera", name).field("missed", missed),
+            (Some((_, name)), None) => tr("{what} ({camera})").field("what", text).field("camera", name),
+            _ => text,
+        }
+    }
+}
+
+/// Where action `id` runs with these params, or why it can't. `found` is the action as the camera in the preview has it, `called` what the camera was
+/// called when the params were made.
+pub(crate) fn place(host: &mut dyn Host, found: Option<(Option<String>, ActionSpec)>, id: &str, params: &Map<String, Value>, called: &str) -> Option<Result<Place, String>> {
+    let wanted = camera_in(params).to_string();
+    if wanted.is_empty() || !actions::about_one_camera(id) {
+        return found.map(|(owner, action)| Ok(Place { owner, action, camera: None, missed: None }));
+    }
+    let running = host.running_cameras();
+    let ids: Vec<&str> = running.iter().map(|c| c.source_id.as_str()).collect();
+    let owner = found.as_ref().and_then(|(owner, _)| owner.clone()).unwrap_or_else(|| actions::owner_of(id).to_string());
+    let label = found.as_ref().map(|(_, a)| a.label.clone()).or_else(|| actions::PHONE_ACTIONS.iter().find(|a| a.id == id).map(|a| tr(a.label)));
+    let label = label.unwrap_or_else(|| id.to_string());
+    let name = host.camera_name(&wanted).or_else(|| Some(called.to_string()).filter(|n| !n.is_empty())).unwrap_or_else(|| wanted.clone());
+    let Some(target) = actions::camera_for(id, &wanted, &ids, host.has_streamed(&wanted)) else {
+        return Some(Err(actions::slider_text(&label, &tr("{camera} isn't on").field("camera", &name))));
+    };
+    let its_name = running.iter().find(|c| c.source_id == target).map_or_else(|| target.to_string(), |c| c.name.clone());
+    let missed = (target != wanted).then_some(name);
+    let Some(action) = host.actions_at(&owner, target).into_iter().find(|a| a.id == id) else {
+        let why = host.plugin_off(&owner).map(|p| trn_open("{plugins} is turned off", "{plugins} are turned off", 1).field("plugins", p))
+            .or_else(|| host.why_not(&owner, id, &json!({CAMERA: target}))).unwrap_or_else(|| tr("This camera doesn't have this control"));
+        return Some(Err(tr("{what} ({camera})").field("what", actions::slider_text(&label, &why)).field("camera", its_name)));
+    };
+    Some(Ok(Place { owner: Some(owner), action, camera: Some((target.to_string(), its_name)), missed }))
+}
+
+/// Runs it: what to say about it, or None when it can't right now.
+pub(crate) fn run(host: &mut dyn Host, place: &Place, params: &Value) -> Option<String> {
+    let said = match &place.owner {
+        None => run_own(host, &place.action.id, params),
+        Some(owner) => host.run_action(owner, &place.action.id, params),
+    };
+    said.map(|text| place.said(text))
+}
+
 /// The app's own actions, which belong to no card (create_actions).
 pub(crate) fn own_actions() -> Vec<ActionSpec> {
     let streaming = [("toggle", tr("Start or stop")), ("start", tr("Start")), ("stop", tr("Stop"))];
@@ -156,6 +262,10 @@ pub(crate) fn full_params(action: &ActionSpec, params: &Map<String, Value>) -> M
         let Some(name) = p["name"].as_str() else { continue };
         out.insert(name.into(), clean_value(p, params.get(name)));
     }
+    // Kept even where it isn't offered: the action is never for another camera than it was made for
+    if !camera_in(params).is_empty() && actions::about_one_camera(&action.id) {
+        out.insert(CAMERA.into(), json!(camera_in(params)));
+    }
     out
 }
 
@@ -261,9 +371,10 @@ pub(crate) fn why_refused(host: &mut dyn Host, plugin: Option<&str>, action: &Ac
 }
 
 /// why_refused(), or that it can't be used when nothing says why.
-pub(crate) fn refusal(host: &mut dyn Host, plugin: Option<&str>, action: &ActionSpec, params: &Value) -> String {
-    why_refused(host, plugin, action, params)
-        .unwrap_or_else(|| tr("{action} can't be used right now (no device, or the control is off).").field("action", &action.label))
+pub(crate) fn refusal(host: &mut dyn Host, place: &Place, params: &Value) -> String {
+    let why = why_refused(host, place.owner.as_deref(), &place.action, params)
+        .unwrap_or_else(|| tr("{action} can't be used right now (no device, or the control is off).").field("action", &place.action.label));
+    place.said(why)
 }
 
 /// A saved choice that isn't in the list anymore (a deleted preset), as the editor names it.
@@ -291,28 +402,56 @@ pub(crate) fn why_missing(host: &mut dyn Host, id: &str) -> Option<String> {
 pub fn handle_remote(host: &mut dyn Host, request: &Value) -> Value {
     let actions = all_actions(host);
     if request["list"].as_bool() == Some(true) {
-        return json!({"ok": true, "text": list_text(&actions)});
+        let mut text = list_text(&actions);
+        let names: Vec<String> = cameras(host).into_iter().map(|(_, name)| name).collect();
+        if names.len() > 1 {
+            // Once at the end: it would double the list to say it for each
+            let groups = actions.iter().filter(|(_, a)| actions::about_one_camera(&a.id)).fold(Vec::<&str>::new(), |mut groups, (_, a)| {
+                if !groups.contains(&a.group.as_str()) {
+                    groups.push(&a.group);
+                }
+                groups
+            });
+            text.push_str(&format!("\n\n{}\n    {CAMERA}={}", tr("These can also name a camera that isn't in the preview: {cards}").field("cards", groups.join(", ")), names.join(" | ")));
+        }
+        return json!({"ok": true, "text": text});
     }
     let wanted = request["action"].as_str().unwrap_or("");
-    let Some((plugin, action)) = actions.into_iter().find(|(_, a)| a.id == wanted) else {
+    let mut params = request["params"].as_object().cloned().unwrap_or_default();
+    let named = match params.get(CAMERA) {
+        Some(name) if actions::about_one_camera(wanted) => name.as_str().map_or_else(|| name.to_string(), String::from),
+        _ => String::new(),
+    };
+    if !named.is_empty() {
+        match camera_called(host, &named) {
+            Ok(id) => params.insert(CAMERA.into(), json!(id)),
+            Err(text) => return json!({"ok": false, "text": text}),
+        };
+    } else if actions::about_one_camera(wanted) {
+        params.remove(CAMERA);
+    }
+    let found = actions.into_iter().find(|(_, a)| a.id == wanted);
+    let Some(place) = place(host, found, wanted, &params, &named) else {
         if let Some(why) = why_missing(host, wanted) {
             return json!({"ok": false, "text": why});
         }
         let shown = match &request["action"] { Value::String(s) => format!("'{s}'"), Value::Null => "None".into(), v => v.to_string() };
         return json!({"ok": false, "text": tr("No action called {action}. telescope --list-actions lists them.").field("action", &shown)});
     };
-    let params = request["params"].as_object().cloned().unwrap_or_default();
-    let full = match checked_params(&action, &params, false) {
-        Ok(full) => Value::Object(full),
+    let checked = place.and_then(|place| {
+        if place.camera.is_some() {
+            params.remove(CAMERA);
+        }
+        let full = checked_params(&place.action, &params, false)?;
+        Ok((place.with(full), place))
+    });
+    let (full, place) = match checked {
+        Ok(checked) => checked,
         Err(text) => return json!({"ok": false, "text": text}),
     };
-    let said = match &plugin {
-        None => run_own(host, &action.id, &full),
-        Some(owner) => host.run_action(owner, &action.id, &full),
-    };
-    match said {
+    match run(host, &place, &full) {
         Some(text) => json!({"ok": true, "text": text}),
-        None => json!({"ok": false, "text": refusal(host, plugin.as_deref(), &action, &full)}),
+        None => json!({"ok": false, "text": refusal(host, &place, &full)}),
     }
 }
 

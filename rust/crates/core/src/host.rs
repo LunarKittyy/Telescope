@@ -519,6 +519,14 @@ pub trait HostSettings {
     fn setting_revision(&self, _plugin: &str, _key: &str) -> u64 {
         0
     }
+    /// setting_revision for this camera, shown or not.
+    fn setting_revision_at(&self, _camera: Option<&str>, plugin: &str, key: &str) -> u64 {
+        self.setting_revision(plugin, key)
+    }
+    /// A plugin's settings for this camera, shown or not. None for a plugin whose settings are the same for every camera.
+    fn config_at(&self, _camera: &str, _plugin: &str) -> Option<Value> {
+        None
+    }
     /// The plugins that are running, as (name, title).
     fn running_plugins(&self) -> Vec<(String, String)> {
         Vec::new()
@@ -633,6 +641,10 @@ pub trait HostStreams {
     fn running_cameras(&self) -> Vec<RunningCamera> {
         Vec::new()
     }
+    /// Whether this source streams or has streamed since Telescope started.
+    fn has_streamed(&self, source_id: &str) -> bool {
+        self.is_streaming_from(Some(source_id))
+    }
     /// What a source is called now, streaming or not. None for one that isn't there.
     fn camera_name(&self, _source_id: &str) -> Option<String> {
         None
@@ -715,6 +727,10 @@ pub trait HostShell {
     fn switch_on_plugin(&mut self, _name: &str) {}
     /// Every plugin's actions, in registration order, as (plugin, action).
     fn shortcut_actions(&self) -> Vec<(String, crate::ui::ActionSpec)>;
+    /// One plugin's actions as they are on this camera, shown or not: its lenses, its presets, its ranges.
+    fn actions_at(&mut self, plugin: &str, _camera: &str) -> Vec<crate::ui::ActionSpec> {
+        self.shortcut_actions().into_iter().filter(|(p, _)| p == plugin).map(|(_, a)| a).collect()
+    }
     /// Runs another plugin's action as a key would (Shortcuts and `--action` use it): what to say about it, or None
     /// when it can't right now.
     fn run_action(&mut self, _plugin: &str, _id: &str, _params: &Value) -> Option<String> {
@@ -733,6 +749,12 @@ pub trait HostShell {
     fn tell(&mut self, _text: &str) {}
     /// The key held for another plugin's action came back up (Plugin::release_action).
     fn release_action(&mut self, _plugin: &str, _id: &str, _params: &Value) {}
+    /// Whether an action runs now for a camera the panels don't show, so nothing can be done on the preview.
+    fn is_elsewhere(&self) -> bool {
+        false
+    }
+    /// A file one of this plugin's copies couldn't wait for is there: another copy makes that camera's picture with it (Plugin::redo).
+    fn redo_elsewhere(&mut self, _camera: &str) {}
     /// Whether one of Telescope's windows is the one in front (QApplication.activeWindow()).
     fn window_active(&self) -> bool {
         false

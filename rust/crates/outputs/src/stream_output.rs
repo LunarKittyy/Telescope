@@ -121,7 +121,7 @@ pub fn closest_size(wh: (u32, u32), sizes: impl IntoIterator<Item = (u32, u32)>)
 }
 
 /// The two drop-downs that pick the size: shapes, then the sizes of the shape picked.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Sizes {
     ratios: Vec<(u32, u32)>,
     by_ratio: HashMap<(u32, u32), Vec<(u32, u32)>>,
@@ -197,7 +197,7 @@ impl Sizes {
 }
 
 /// A source that runs its own picture format (its state says `own_format`): nothing goes to it unless someone picks it.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Own {
     rates: Vec<u32>,
     fps: Option<u32>,
@@ -247,6 +247,7 @@ fn overdrive_modes(cam: &Value) -> Vec<OverdriveMode> {
         .filter(|(_, rates)| !rates.is_empty()).collect()
 }
 
+#[derive(Clone)]
 pub struct StreamOutputPlugin {
     own: Option<Own>,
     picks: Picks,
@@ -1381,6 +1382,10 @@ impl Plugin for StreamOutputPlugin {
             device_local: true,
             ..PluginInfo::default()
         }
+    }
+
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(self.clone()))
     }
 
     fn card(&mut self) -> Option<CardSpec> {

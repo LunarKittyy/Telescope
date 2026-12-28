@@ -84,6 +84,10 @@ struct Behind {
     sent: Option<PhoneZoom>,
     sent_ratio_at: f64,
     manual: View,
+    /// The view as it was, and what had taken it ("" for nothing).
+    view: View,
+    owner: String,
+    desktop: (f64, f64, f64),
     reported: Option<(PhoneZoom, (f32, f32, f32))>,
     cameras: Vec<Value>,
     family: Option<ZoomFamily>,
@@ -337,6 +341,39 @@ impl ViewController {
         out
     }
 
+    /// A controller for a camera behind the panels as they left it, its view, and whether that is known. The one here isn't touched.
+    pub(crate) fn for_visit(&self, source_id: &str, session: u64, state: Option<&Value>) -> (ViewController, View, bool) {
+        let mut vc = ViewController { source: Some(source_id.into()), session, engaged: self.engaged, ..ViewController::new() };
+        let Some(k) = self.behind.get(source_id) else { return (vc, View::default(), false) };
+        (vc.manual, vc.owner) = (k.manual.clone(), k.owner.clone());
+        if k.session == session {
+            (vc.caps, vc.crop_tags, vc.sent, vc.sent_ratio_at, vc.reported) = (k.caps.clone(), k.crop_tags, k.sent, k.sent_ratio_at, k.reported);
+            (vc.cameras, vc.family, vc.zoom_auto, vc.desktop) = (k.cameras.clone(), k.family.clone(), k.zoom_auto, k.desktop);
+        } else if let Some(state) = state {
+            // It started again behind the panels, so its phone was told nothing yet
+            vc.phone_state(&k.view, state, 0.0);
+            vc.sent = None;
+        }
+        (vc, k.view.clone(), true)
+    }
+
+    /// What a visit left there is what the panels come back to.
+    pub(crate) fn end_visit(&mut self, source_id: &str, mut there: ViewController, view: &View) {
+        there.focus_lost(view, 0.0);
+        self.behind.extend(there.behind.remove(source_id).map(|kept| (source_id.to_string(), kept)));
+    }
+
+    /// What a plugin that comes to this stream needs to hear of its view.
+    pub(crate) fn now(&self, view: &View) -> Vec<Event> {
+        let status = match self.view_status() { Said::Emit(event) => Some(event), _ => None };
+        status.into_iter().chain([Event::ViewTaken { owner: self.owner.clone() }, Event::ViewChanged { view: view.clone() }]).collect()
+    }
+
+    /// The framing the stream has when nothing steers it, which can be the phone's own and not what is saved.
+    pub(crate) fn adopted_now(&self, view: &View) -> Option<Event> {
+        self.owner.is_empty().then_some(Event::ViewAdopted { zoom: view.zoom, pan_x: view.pan_x, pan_y: view.pan_y })
+    }
+
     pub fn stream_stop(&mut self, view: &View, now: f64) -> Vec<Said> {
         if let Some(id) = &self.source {
             self.behind.remove(id);
@@ -353,6 +390,9 @@ impl ViewController {
                 sent: self.sent,
                 sent_ratio_at: self.sent_ratio_at,
                 manual: self.manual.clone(),
+                view: view.clone(),
+                owner: self.owner.clone(),
+                desktop: self.desktop,
                 reported: self.reported,
                 cameras: self.cameras.clone(),
                 family: self.family.clone(),

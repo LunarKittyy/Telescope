@@ -633,6 +633,7 @@ impl Lenses {
     }
 }
 
+#[derive(Clone)]
 pub struct CameraControl {
     /// The ranges and lenses the shortcut actions were last made from.
     actions_made_from: String,
@@ -733,7 +734,7 @@ pub struct CameraControl {
 }
 
 /// Bodies for the phone, events for the bus and saves asked for, in order.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Outbox {
     bodies: Vec<Value>,
     events: Vec<Event>,
@@ -2598,6 +2599,10 @@ impl Plugin for CameraControl {
             frame_stage: FrameStage::Effects,
             ..Default::default()
         }
+    }
+
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(self.clone()))
     }
 
     fn card(&mut self) -> Option<CardSpec> {

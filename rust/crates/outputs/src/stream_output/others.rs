@@ -83,7 +83,7 @@ struct Makes {
     held_back: bool,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Others {
     /// Which streams' pictures each plugin puts in which stream's, and how big (Event::PicturesUsed).
     used: HashMap<String, (String, BTreeMap<String, f32>)>,

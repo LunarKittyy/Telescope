@@ -9,6 +9,7 @@ use telescope_core::i18n::Fields;
 use crate::shared::Paired;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use telescope_core::actions::{self, Choice};
 use telescope_core::event::Event;
 use telescope_core::hold::{self, Hold, Tick, TICK_MS};
@@ -93,6 +94,10 @@ struct Tile {
     tip: String,
 }
 
+/// A bracket being taken that is to be merged: the request, what to save, the JPEG quality, what kind of merge and how many photos.
+type Merge = (RequestId, String, u8, crate::bracket_merge::Kind, usize, crate::bracket_merge::Reservation);
+
+#[derive(Clone)]
 pub struct PhotosPlugin {
     choices: Choices,
     customize_open: bool,
@@ -108,13 +113,13 @@ pub struct PhotosPlugin {
     /// The stream the card last showed, which the picks above were made on.
     source: Option<String>,
     last_saved: Vec<String>,
-    /// The photos being taken (one per phone, each with its own end) and the folder dialog being shown.
-    taking: Vec<RequestId>,
+    /// The photos being taken (one per phone, each with its own end, also for a camera behind the panels) and the folder dialog being shown.
+    taking: Arc<Mutex<Vec<RequestId>>>,
     /// The photo whose picture of the press is saved already, which its progress leaves on the card.
     at_once: Option<RequestId>,
     asked: Option<RequestId>,
-    /// The brackets being taken that are to be merged: the request, what to save, the JPEG quality and what kind of merge.
-    merges: Vec<(RequestId, String, u8, crate::bracket_merge::Kind, usize, crate::bracket_merge::Reservation)>,
+    /// The brackets being taken that are to be merged.
+    merges: Arc<Mutex<Vec<Merge>>>,
     /// The newest photo asked for: a merge of an older one finishing later doesn't take Open folder back to its photos.
     latest_take: Option<RequestId>,
     status: (String, &'static str),
@@ -147,10 +152,10 @@ impl PhotosPlugin {
             camera_picks: [None, None],
             source: None,
             last_saved: Vec::new(),
-            taking: Vec::new(),
+            taking: Arc::default(),
             at_once: None,
             asked: None,
-            merges: Vec::new(),
+            merges: Arc::default(),
             latest_take: None,
             status: (String::new(), "status_dim"),
             paired: Paired::default(),
@@ -729,9 +734,9 @@ impl PhotosPlugin {
         match host.take_still(&options, &self.folder, None) {
             Some(id) => {
                 if let Some((mode, reservation)) = merge {
-                    self.merges.push((id, mode.to_string(), int(&self.choices, "quality", 95).clamp(50, 100) as u8, self.merge_kind(), Self::shots_expected(&options), reservation));
+                    self.merges.lock().unwrap().push((id, mode.to_string(), int(&self.choices, "quality", 95).clamp(50, 100) as u8, self.merge_kind(), Self::shots_expected(&options), reservation));
                 }
-                self.taking.push(id);
+                self.taking.lock().unwrap().push(id);
                 self.latest_take = Some(id);
                 self.show_status(host, tr("Taking the photo…"), "status_dim");
                 self.refresh(host);
@@ -846,6 +851,10 @@ impl Plugin for PhotosPlugin {
         }
     }
 
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(PhotosPlugin { held: None, focus_poll: FocusPoll::default(), ..self.clone() }))
+    }
+
     fn setup(&mut self, host: &mut dyn Host) {
         host.set_ui_props("card", &self.all_props(host));
     }
@@ -857,7 +866,7 @@ impl Plugin for PhotosPlugin {
 
     fn shutdown(&mut self, host: &mut dyn Host) {
         self.release_hold(host);
-        self.merges.clear();
+        self.merges.lock().unwrap().clear();
     }
 
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
@@ -891,7 +900,7 @@ impl Plugin for PhotosPlugin {
             }
             // A photo that came after its request had ended (a very long exposure): the camera saved it and says so
             Event::RequestProgress { data, .. } if data.get("state").and_then(Value::as_str) == Some("late") => self.late(host, data),
-            Event::RequestProgress { request, data } if self.taking.contains(request) => {
+            Event::RequestProgress { request, data } if self.taking.lock().unwrap().contains(request) => {
                 let int = |key: &str| data.get(key).and_then(Value::as_i64).unwrap_or(0);
                 if data.get("state").and_then(Value::as_str) == Some("at_once") {
                     self.saved_at_once(host, *request, data);
@@ -900,14 +909,17 @@ impl Plugin for PhotosPlugin {
                     self.progress(host, data);
                 }
             }
-            Event::RequestDone { request, data, .. } if self.taking.contains(request) => {
-                self.taking.retain(|r| r != request);
+            Event::RequestDone { request, data, .. } if self.taking.lock().unwrap().contains(request) => {
+                self.taking.lock().unwrap().retain(|r| r != request);
                 if self.at_once == Some(*request) {
                     self.at_once = None;
                 }
                 self.done(host, data);
-                if let Some(at) = self.merges.iter().position(|(r, ..)| r == request) {
-                    let (_, mode, quality, kind, expected, reservation) = self.merges.remove(at);
+                let merge = {
+                    let mut merges = self.merges.lock().unwrap();
+                    merges.iter().position(|(r, ..)| r == request).map(|at| merges.remove(at))
+                };
+                if let Some((_, mode, quality, kind, expected, reservation)) = merge {
                     if data.get("ok").and_then(Value::as_bool) == Some(true) {
                         let files = self.last_saved.clone();
                         self.start_merge(host, &files, &mode, quality, kind, *request, expected, reservation);

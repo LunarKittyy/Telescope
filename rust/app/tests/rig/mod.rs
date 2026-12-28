@@ -12,7 +12,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
 use telescope_core::event::Event;
-use telescope_core::frame::{Frame, FrameStep, PixelFormat};
+use telescope_core::frame::{Frame, FrameStage, FrameStep, PixelFormat};
 use telescope_core::host::Host;
 use telescope_core::link::{Link, PairingOffer, PhoneControl, PhoneSensors, PhoneSession, PhoneStatus, PhoneStills, Resolution, RoutePrefs, StreamFormat, StreamRequest, StreamTarget, Unreachable};
 use telescope_core::media::{Codec, FeedEnd, FeedStopper, FrameSlot, Packet, PacketTap, StagedStep, VideoFeed};
@@ -506,8 +506,23 @@ impl VideoWorker for FakeWorker {
         self.steps.lock().unwrap().push(steps.iter().map(|s| s.owner.clone()).collect());
         *self.staged.lock().unwrap() = steps;
     }
+    fn replace_owner_steps(&self, steps: telescope_shell::worker::OwnerSteps) {
+        let telescope_shell::worker::OwnerSteps { owner, steps, after } = steps;
+        let mut staged = self.staged.lock().unwrap();
+        staged.retain(|s| s.owner != owner);
+        for (stage, step) in steps {
+            let at = staged.iter().rposition(|s| s.stage < stage || s.stage == stage && (s.owner == owner || after.contains(&s.owner))).map_or(0, |i| i + 1);
+            staged.insert(at, StagedStep { owner: owner.clone(), stage, step });
+        }
+        self.steps.lock().unwrap().push(staged.iter().map(|s| s.owner.clone()).collect());
+    }
     fn set_colour(&self, steps: Vec<FrameStep>) {
         note(&self.log, format!("colour {}", steps.len()));
+        let mut staged = self.staged.lock().unwrap();
+        staged.retain(|s| s.stage != FrameStage::Colour || s.owner != "colour");
+        staged.sort_by_key(|s| s.stage);
+        let at = staged.iter().position(|s| s.stage >= FrameStage::Colour).unwrap_or(staged.len());
+        staged.splice(at..at, steps.into_iter().map(|step| StagedStep { owner: "colour".into(), stage: FrameStage::Colour, step }));
     }
     fn update_output(&self, width: Option<Option<u32>>, height: Option<Option<u32>>, fps: Option<u32>) {
         note(&self.log, format!("update_output {width:?} {height:?} {fps:?}"));

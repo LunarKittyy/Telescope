@@ -1805,6 +1805,9 @@ msgstr "浅色纸面深色字迹"
 msgid "Datamosh"
 msgstr "Datamosh"
 
+msgid "Datamosh only works on the camera in the preview"
+msgstr ""
+
 msgid "Datamosh smear"
 msgstr "Datamosh 拖影"
 
@@ -3948,6 +3951,10 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+#, python-brace-format
+msgid "More than one camera is called {name}. Use one of these ids: {ids}"
 msgstr ""
 
 msgid "Morning light"
@@ -6467,6 +6474,9 @@ msgstr "显示设置"
 msgid "Show stripes on areas that are about to clip to white."
 msgstr "在即将过曝发白的区域显示斑马纹。"
 
+msgid "Show that camera in the preview to mark the sheet"
+msgstr ""
+
 msgid "Show the next tooltip sooner"
 msgstr "更快显示下一条提示"
 
@@ -8200,6 +8210,9 @@ msgstr ""
 msgid "The older layout of that name is gone after this."
 msgstr ""
 
+msgid "The one in the preview"
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "手机上已安装更新版本的 Telescope 应用。"
 
@@ -8712,6 +8725,10 @@ msgid "There's room for {n} layouts. Delete one first."
 msgstr ""
 
 msgid "These are the same for every layout."
+msgstr ""
+
+#, python-brace-format
+msgid "These can also name a camera that isn't in the preview: {cards}"
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -9878,6 +9895,9 @@ msgstr "正在处理..."
 msgid "Works away from home on a device that's signed in to your Tailscale."
 msgstr ""
 
+msgid "Works on this camera while the preview shows another one too"
+msgstr ""
+
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "将设置写入 /etc/modprobe.d/ 和 /etc/modules-load.d/，以便重启后自动加载内核模块。"
 
@@ -10067,6 +10087,9 @@ msgstr "在这台电脑上缩放"
 
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "因当前镜头无法变焦，已在这台电脑上缩放"
+
+msgid "a camera that's gone"
+msgstr ""
 
 msgid "a local socket"
 msgstr "本地套接字"
@@ -10856,6 +10879,10 @@ msgid "{camera} has an effect on that doesn't work with Cut out."
 msgstr ""
 
 #, python-brace-format
+msgid "{camera} isn't on"
+msgstr ""
+
+#, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr ""
 
@@ -11362,6 +11389,14 @@ msgstr "需要 {tools}。其包含在 pulseaudio-utils 中，也可在 PipeWire 
 #, python-brace-format
 msgid "{value} (no longer available)"
 msgstr "{value}（已不再可用）"
+
+#, python-brace-format
+msgid "{what} ({camera})"
+msgstr ""
+
+#, python-brace-format
+msgid "{what} ({camera}). {missed} isn't on."
+msgstr ""
 
 #, python-brace-format
 msgid "{wheel} colour"

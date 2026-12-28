@@ -5,7 +5,7 @@ use crate::cpu::Rgb;
 use crate::imgops::{blur_quick, compose, Gray};
 use crate::peek;
 use crate::room_picture::{self, RoomPicture};
-use crate::shared::{no_pictures, read_soon, thumb_of, with_props, Paired, PictureReader, Wanted, FILE_WAIT};
+use crate::shared::{no_pictures, read_soon, thumb_of, while_used, with_props, LateFiles, Paired, PictureReader, Wanted, FILE_WAIT};
 use crate::vision_row;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -754,6 +754,7 @@ impl Step {
     }
 }
 
+#[derive(Clone)]
 pub struct BackgroundPlugin {
     mode: usize,
     blur: i64,
@@ -783,6 +784,7 @@ pub struct BackgroundPlugin {
     read: Arc<Mutex<Vec<PictureRead>>>,
     picks: u64,
     poster: Option<Arc<dyn Poster>>,
+    late: LateFiles<Arc<Rgb>>,
     /// set_config has no host: the card hears the settings with the next hook that has one.
     pending: bool,
     /// The Blur bubble is up: the sample is blurred again whenever the strength moves.
@@ -860,6 +862,7 @@ impl BackgroundPlugin {
             read: Arc::default(),
             picks: 0,
             poster: None,
+            late: LateFiles::new(while_used),
             pending: true,
             peeking: false,
             told_hiding: None,
@@ -1121,6 +1124,12 @@ impl BackgroundPlugin {
         self.picks += 1;
         self.picture_path = path.to_string();
         self.room = RoomPicture::of(path);
+        if self.late.is_copy() {
+            // frame_step gets it, if it's shown at all
+            self.picture = self.room.as_ref().and_then(|room| room.ready());
+            self.picture_problem.clear();
+            return;
+        }
         if let Some(room) = &self.room {
             // Until it's drawn the one before stays
             self.picture = room.ready().or(self.picture.take());
@@ -1172,8 +1181,13 @@ impl Plugin for BackgroundPlugin {
         }
     }
 
+    fn copy(&self, camera: &str) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(BackgroundPlugin { finders: Finders::default(), read: Arc::default(), poster: None, late: self.late.at(camera), ..self.clone() }))
+    }
+
     fn setup(&mut self, host: &mut dyn Host) {
         self.poster = host.poster();
+        self.late.poster = self.poster.clone();
         host.set_ui_props("card", &BackgroundPlugin::fixed_props());
         self.show(host);
     }
@@ -1200,6 +1214,7 @@ impl Plugin for BackgroundPlugin {
         if self.retell_hiding {
             self.report_hiding(host);
         }
+        self.late.on_event(host, NAME, event);
         match event {
             Event::CutOutWanted { source_id, on } => self.cut_out_wanted(host, "", source_id, *on),
             Event::CutOutWantedBy { owner, source_id, on } => self.cut_out_wanted(host, owner, source_id, *on),
@@ -1388,6 +1403,15 @@ impl Plugin for BackgroundPlugin {
     fn frame_step(&mut self) -> Option<FrameStep> {
         // Blur that only a cut-out switched on isn't the chosen mode, and its step stops by itself
         let mode = if self.auto_on { 0 } else { self.mode };
+        if MODES[mode].0 == "picture" && self.room.is_none() && !self.picture_path.is_empty() {
+            if self.late.is_copy() {
+                // Blurred until the file is read
+                let (reader, path) = (self.reader.clone(), self.picture_path.clone());
+                self.picture = self.late.get(&self.picture_path, move || read_with(&reader, &path)).flatten();
+            } else if let Some(picture) = &self.picture {
+                self.late.know(&self.picture_path, picture);
+            }
+        }
         let settings = Settings { mode, blur: self.blur, edges: self.edges, cut_in: self.cut_in, picture: self.picture.clone(), room: self.room.clone(), high_quality: self.high_quality };
         if mode == 0 {
             // What was kept goes with the last step that uses it

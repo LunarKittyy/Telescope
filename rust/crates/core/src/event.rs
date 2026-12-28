@@ -442,6 +442,17 @@ events! {
     "shared_changed" => SharedChanged { key: String },
 }
 
+impl Event {
+    /// Whether this can go to every plugin from a camera the panels don't show: it says which camera it is about, or is for one plugin alone.
+    pub fn names_a_camera(&self) -> bool {
+        if matches!(self, Event::Custom { .. } | Event::Posted { .. } | Event::RequestDone { .. } | Event::SettingsTouched { .. }) {
+            return true;
+        }
+        let fields = serde_json::to_value(self).unwrap_or_default();
+        fields["source_id"].as_str().is_some_and(|id| !id.is_empty())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
