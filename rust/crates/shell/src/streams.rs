@@ -507,9 +507,6 @@ impl Window {
         st.streams.restarting = s.restarting;
         st.streams.show(s.focus.as_ref().map(|f| f.id_str().to_string()));
         st.streams.main = flow.main_stream();
-        if let Some((id, _)) = st.streams.main.clone() {
-            st.had_mic.insert(id);
-        }
         st.streams.live = s.streams.iter().filter(|x| x.has_session()).map(|x| x.id_str().to_string()).collect();
         // A stream with a camera of its own takes photos through it, and tells when what it can take changes
         let bus = st.bus.sender();

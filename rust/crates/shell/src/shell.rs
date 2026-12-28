@@ -596,8 +596,6 @@ pub struct State {
     pub(crate) reset_pending: Option<Option<std::path::PathBuf>>,
     /// Settings of phones the panels left while the file couldn't be written: saved again with the next save, and handed back if their phone comes back first.
     unsaved_profiles: Vec<PluginSection>,
-    /// The cameras the microphone was with since Telescope started.
-    pub had_mic: std::collections::BTreeSet<String>,
     /// Somebody switched the microphone off and it hasn't been on since.
     pub mic_put_off: bool,
     /// Phones whose settings were copied to a new id: the old entries go once a save has written the new pairing.
@@ -770,7 +768,6 @@ impl State {
             said_back: false,
             reset_pending: None,
             unsaved_profiles: Vec::new(),
-            had_mic: Default::default(),
             mic_put_off: false,
             forget_after_save: Vec::new(),
             unsaved_copies: Vec::new(),
@@ -1564,11 +1561,11 @@ impl State {
         }
     }
 
-    /// The microphone is saved as off for every camera that streams or had it, but the one whose settings the plugin has now.
+    /// The microphone is saved as off for every camera but the one whose settings the plugin has now: off is off, after a restart too.
     fn switch_mics_off(&mut self) {
         let now = self.settings_now();
         let has_it = self.streams.main.as_ref().map(|m| m.0.clone()).or_else(|| self.selected.clone());
-        let sections = self.had_mic.iter().chain(&self.streams.ids).collect::<std::collections::BTreeSet<_>>().into_iter().filter(|id| Some(*id) != has_it.as_ref()).filter_map(|id| {
+        let sections = now["devices"].as_object().into_iter().flatten().map(|(id, _)| id).filter(|id| Some(*id) != has_it.as_ref()).filter_map(|id| {
             let mut config = profiles::device_plugin_configs(&now, Some(id)).remove("microphone").filter(|c| c["enabled"] == true)?;
             config["enabled"] = json!(false);
             Some(PluginSection { plugin: "microphone".into(), device: Some(id.clone()), config })

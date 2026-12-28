@@ -895,6 +895,9 @@ msgstr ""
 msgid "Camera access is switched off on {phone}"
 msgstr ""
 
+msgid "Camera and mic off"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "Kamera kare hızı"
 
@@ -4904,11 +4907,17 @@ msgstr "Telefon uygulaması güncellendi. Telefonda Telescope'u aç."
 msgid "Phone camera"
 msgstr "Telefon kamerası"
 
+msgid "Phone camera: every picture is blurred now"
+msgstr ""
+
 msgid "Phone camera: off"
 msgstr "Telefon kamerası: kapalı"
 
 msgid "Phone camera: on"
 msgstr "Telefon kamerası: açık"
+
+msgid "Phone camera: the stream was stopped"
+msgstr ""
 
 msgid "Phone mic"
 msgstr "Telefon mikrofonu"
@@ -10965,6 +10974,10 @@ msgstr "{items} ve {last}"
 #, python-brace-format
 msgid "{keys} already does \"{action}\". Pick another key."
 msgstr "{keys} zaten \"{action}\" işlemini yapıyor. Başka bir tuş seç."
+
+#, python-brace-format
+msgid "{keys} stopped working in other apps. Look in Settings under Shortcuts."
+msgstr ""
 
 #, python-brace-format
 msgid "{label}: decrease by {amount}"

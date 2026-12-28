@@ -895,6 +895,9 @@ msgstr ""
 msgid "Camera access is switched off on {phone}"
 msgstr ""
 
+msgid "Camera and mic off"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "Frequenza fotogrammi fotocamera"
 
@@ -4904,11 +4907,17 @@ msgstr "L'app del telefono è aggiornata. Apri Telescope sul telefono."
 msgid "Phone camera"
 msgstr "Fotocamera del telefono"
 
+msgid "Phone camera: every picture is blurred now"
+msgstr ""
+
 msgid "Phone camera: off"
 msgstr "Fotocamera del telefono: non attiva"
 
 msgid "Phone camera: on"
 msgstr "Fotocamera del telefono: attiva"
+
+msgid "Phone camera: the stream was stopped"
+msgstr ""
 
 msgid "Phone mic"
 msgstr "Microfono del telefono"
@@ -10965,6 +10974,10 @@ msgstr "{items} e {last}"
 #, python-brace-format
 msgid "{keys} already does \"{action}\". Pick another key."
 msgstr "{keys} esegue già \"{action}\". Scegli un altro tasto."
+
+#, python-brace-format
+msgid "{keys} stopped working in other apps. Look in Settings under Shortcuts."
+msgstr ""
 
 #, python-brace-format
 msgid "{label}: decrease by {amount}"

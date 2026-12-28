@@ -29,7 +29,9 @@ Its plugin is switched off. Click the settings button{{ <button_icon name="slide
 Its control is greyed out or hidden right now. That happens without a phone, with a manual slider while Auto is on, or with **Mute**{{ <button_icon name="mic" /> }} while the mic is off.
 
 {% <upcoming version="5.5.0"> %}
-**Mute** is the exception: it mutes the live mic whichever camera is on screen.
+**Mute** and **Blur now** also work while the mic is off, the camera is starting or the phone is reconnecting. The mic then comes on muted and the picture blurred.
+
+A **Phone camera** shortcut can't turn off one camera while several are streaming or while the mic is off. It then blurs every picture. With the **Privacy blur** plugin off, it stops the stream.
 {% </upcoming> %}
 
 Hover a greyed out control on the **Camera** card to see why.

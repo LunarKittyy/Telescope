@@ -895,6 +895,9 @@ msgstr ""
 msgid "Camera access is switched off on {phone}"
 msgstr ""
 
+msgid "Camera and mic off"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "कैमरा फ़्रेम रेट"
 
@@ -4904,11 +4907,17 @@ msgstr "फ़ोन ऐप अपडेट हो गया. फ़ोन प�
 msgid "Phone camera"
 msgstr "फ़ोन कैमरा"
 
+msgid "Phone camera: every picture is blurred now"
+msgstr ""
+
 msgid "Phone camera: off"
 msgstr "फ़ोन कैमरा: बंद"
 
 msgid "Phone camera: on"
 msgstr "फ़ोन कैमरा: चालू"
+
+msgid "Phone camera: the stream was stopped"
+msgstr ""
 
 msgid "Phone mic"
 msgstr "फ़ोन का माइक"
@@ -10965,6 +10974,10 @@ msgstr "{items} और {last}"
 #, python-brace-format
 msgid "{keys} already does \"{action}\". Pick another key."
 msgstr "{keys} पहले से \"{action}\" करता है. कोई दूसरी की चुनें."
+
+#, python-brace-format
+msgid "{keys} stopped working in other apps. Look in Settings under Shortcuts."
+msgstr ""
 
 #, python-brace-format
 msgid "{label}: decrease by {amount}"

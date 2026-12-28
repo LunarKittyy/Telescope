@@ -32,6 +32,9 @@ use telescope_core::settings::{off_default, reset_config};
 use telescope_core::ui::{ActionSpec, KeyInput, SettingsSection, ShortcutEntry, SlintSource, UiEvent, UiSpec};
 
 const REMOTE: &str = "remote";
+/// A key the system took back has this long to come back by itself, as after a sleep, before somebody is told.
+const DEAD: &str = "dead";
+const DEAD_MS: u64 = 3000;
 
 #[derive(Default)]
 struct Remote {
@@ -211,6 +214,8 @@ pub struct ShortcutsPlugin {
     /// Binding id: the scan code of the key that pressed it inside Telescope (0 when the system gave none).
     held_scan: HashMap<String, u32>,
     arrivals: Arc<Mutex<Arrivals>>,
+    /// The global shortcuts that worked since the system was last handed them.
+    worked: HashSet<String>,
     /// The shortcut editor is open: keys are being pressed to pick one.
     editing: bool,
     /// What the system was last handed, so a same list isn't rebound.
@@ -243,7 +248,7 @@ impl ShortcutsPlugin {
     pub fn with_backend(remote: RemoteActions, factory: BackendFactory) -> ShortcutsPlugin {
         ShortcutsPlugin {
             remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(), phone_plugins: Default::default(),
-            backend: None, started: false, held: HashMap::new(), held_scan: HashMap::new(), arrivals: Arc::default(), editing: false, last_global: None, recent: HashMap::new(),
+            backend: None, started: false, held: HashMap::new(), held_scan: HashMap::new(), arrivals: Arc::default(), worked: HashSet::new(), editing: false, last_global: None, recent: HashMap::new(),
             refused: None, missing: HashMap::new(), editor: None, removed: BTreeMap::new(), section_made: false, note_override: None, menu: None, from_menu: None, launch: Box::new(spawn_detached),
         }
     }
@@ -334,6 +339,7 @@ impl ShortcutsPlugin {
                 if let Some(backend) = self.backend.as_mut() {
                     backend.apply(&hotkeys);
                 }
+                self.worked.clear();
                 self.last_global = Some(hotkeys);
             }
         }
@@ -437,6 +443,32 @@ impl ShortcutsPlugin {
             host.send_notification("Telescope", &said, false);
         }
         Some(said)
+    }
+
+    /// The global keys that worked and don't any more, so somebody would press a dead mute key.
+    fn dead_keys(&mut self) -> Vec<(String, String)> {
+        let Some(backend) = &self.backend else { return Vec::new() };
+        let mut dead = Vec::new();
+        for b in self.bindings.iter().filter(|b| b.global) {
+            match backend.status(&b.id) {
+                Some(st) if st.working => drop(self.worked.insert(b.id.clone())),
+                Some(_) if self.worked.contains(&b.id) => dead.push((b.id.clone(), b.keys.clone())),
+                _ => {}
+            }
+        }
+        dead
+    }
+
+    /// Says once which keys are still dead.
+    fn tell_dead_keys(&mut self, host: &mut dyn Host) {
+        let dead = self.dead_keys();
+        if !dead.is_empty() {
+            let keys: Vec<&str> = dead.iter().map(|(_, keys)| keys.as_str()).collect();
+            host.tell(&tr("{keys} stopped working in other apps. Look in Settings under Shortcuts.").field("keys", keys.join(", ")));
+            dead.iter().for_each(|(id, _)| {
+                self.worked.remove(id);
+            });
+        }
     }
 
     /// What the system's keys run, for a press that comes while the window is busy.
@@ -548,7 +580,12 @@ impl ShortcutsPlugin {
             }
             Some("released") => self.release(host, id, false),
             Some("lost") => self.release(host, id, true),
-            Some("changed") => self.refresh(host),
+            Some("changed") => {
+                self.refresh(host);
+                if !self.dead_keys().is_empty() {
+                    host.schedule(DEAD_MS, DEAD);
+                }
+            }
             _ => {}
         }
     }
@@ -1426,6 +1463,8 @@ impl Plugin for ShortcutsPlugin {
                     e.copied = false;
                 }
                 self.refresh(host);
+            } else if owner == "shortcuts" && token == DEAD {
+                self.tell_dead_keys(host);
             } else if owner == "shortcuts" && token == FROM_MENU {
                 if let Some(binding) = self.from_menu.take() {
                     self.open_editor(host, binding);
@@ -2154,6 +2193,61 @@ mod tests {
         plugin.set_bindings(&mut host, Vec::new());
         assert_eq!(ran(&host), [r#"run_action microphone microphone.mute {"mode":"hold"}"#,
                                 r#"release_action microphone microphone.mute {"mode":"hold","lost":true}"#]);
+    }
+
+    #[test]
+    fn a_global_key_the_desktop_takes_back_is_told_unless_it_returns_by_itself() {
+        let (mut plugin, mut host, seen) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true)]), false, true);
+        let is = |plugin: &mut ShortcutsPlugin, host: &mut FakeHost, working: bool| {
+            seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(working, String::new()));
+            plugin.on_hotkey(host, &json!({"kind": "changed"}));
+        };
+        let waited = |plugin: &mut ShortcutsPlugin, host: &mut FakeHost| plugin.on_event(host, &Event::TimerFired { owner: "shortcuts".into(), token: DEAD.into() });
+        let told = |host: &FakeHost| host.told.len();
+        is(&mut plugin, &mut host, false);
+        waited(&mut plugin, &mut host);
+        let before = told(&host);
+        is(&mut plugin, &mut host, true);
+        is(&mut plugin, &mut host, false);
+        is(&mut plugin, &mut host, true);
+        waited(&mut plugin, &mut host);
+        assert_eq!(told(&host), before, "it never worked, or works again after the sleep");
+        is(&mut plugin, &mut host, false);
+        waited(&mut plugin, &mut host);
+        waited(&mut plugin, &mut host);
+        assert_eq!(told(&host), before + 1, "once: {:?}", host.told);
+    }
+
+    #[test]
+    fn a_press_mutes_before_the_window_gets_to_it() {
+        let hush = Arc::new(hush::Hush::default());
+        hush::offer(&hush, &[("test.early", "off")]);
+        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "test.early", json!({}), true)]), false, true);
+        plugin.tell_arrivals();
+        let posted = Arc::new(Mutex::new(Vec::new()));
+        struct Later(Arc<Mutex<Vec<Value>>>);
+        impl Poster for Later {
+            fn post(&self, _token: &str, data: Value) {
+                self.0.lock().unwrap().push(data);
+            }
+        }
+        Signals(Arc::new(AtOnce(Arc::new(Later(posted.clone())), plugin.arrivals.clone()))).pressed("a");
+        assert!(hush.hushed(), "the window hasn't come to it");
+        let data = posted.lock().unwrap()[0].clone();
+        plugin.on_hotkey(&mut host, &data);
+        assert!(!hush.hushed(), "from here on it's what the plugin decided");
+    }
+
+    #[test]
+    fn a_camera_that_cant_go_off_is_blurred_and_without_the_blur_its_stream_stops() {
+        let (_, mut host, _) = make(json!([]), false, true);
+        host.streaming = true;
+        host.action_answers.insert("privacy_blur.now".into(), Some("Blur now: on".into()));
+        let off = json!({"action": "streaming.camera", "params": {"mode": "off"}});
+        assert_eq!(handle_remote(&mut host, &off)["text"], json!("Phone camera: every picture is blurred now"));
+        assert!(host.calls.iter().any(|c| c == r#"run_action privacy_blur privacy_blur.now {"mode":"on"}"#), "{:?}", host.calls);
+        host.action_answers.insert("privacy_blur.now".into(), None);
+        assert_eq!(handle_remote(&mut host, &off)["text"], json!("Phone camera: the stream was stopped"));
     }
 
     #[test]

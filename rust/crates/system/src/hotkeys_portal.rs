@@ -444,7 +444,8 @@ impl Worker {
                             let session = shared.inner.lock().unwrap().session.clone();
                             session.is_some() && header.path().map(|p| p.as_str()) == session.as_deref()
                         }
-                        Some("NameOwnerChanged") => msg.body().deserialize::<(String, String, String)>().is_ok_and(|(_, _, new)| !new.is_empty()),
+                        // One that only went away is started again by the first call of the rebind
+                        Some("NameOwnerChanged") => shared.inner.lock().unwrap().session.is_some(),
                         _ => false,
                     };
                     if lost {

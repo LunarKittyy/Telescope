@@ -894,6 +894,9 @@ msgstr ""
 msgid "Camera access is switched off on {phone}"
 msgstr ""
 
+msgid "Camera and mic off"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr "카메라 프레임 레이트"
 
@@ -4895,11 +4898,17 @@ msgstr "휴대폰 앱이 업데이트되었어요. 휴대폰에서 Telescope를 
 msgid "Phone camera"
 msgstr "휴대폰 카메라"
 
+msgid "Phone camera: every picture is blurred now"
+msgstr ""
+
 msgid "Phone camera: off"
 msgstr "휴대폰 카메라: 끔"
 
 msgid "Phone camera: on"
 msgstr "휴대폰 카메라: 켬"
+
+msgid "Phone camera: the stream was stopped"
+msgstr ""
 
 msgid "Phone mic"
 msgstr "휴대폰 마이크"
@@ -10947,6 +10956,10 @@ msgstr "{items} 및 {last}"
 #, python-brace-format
 msgid "{keys} already does \"{action}\". Pick another key."
 msgstr "{keys} 키는 이미 \"{action}\" 동작에 사용 중이에요. 다른 키를 선택하세요."
+
+#, python-brace-format
+msgid "{keys} stopped working in other apps. Look in Settings under Shortcuts."
+msgstr ""
 
 #, python-brace-format
 msgid "{label}: decrease by {amount}"
