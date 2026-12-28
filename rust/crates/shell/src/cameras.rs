@@ -1054,7 +1054,9 @@ mod tests {
         let there = std::sync::Arc::new(std::sync::Mutex::new(std::sync::Arc::new(crate::streams::NoSource) as std::sync::Arc<dyn telescope_core::source::StreamSource>));
         w.streams.plugin_sources.borrow_mut().insert("b".into(), there);
         assert!(w.place(1).can_set_up && w.place(1).problem == tr("This virtual camera isn't set up yet."), "{}", w.place(1).problem);
+        w.set_status(&tr("Setting up more virtual cameras…"), "dim");
         w.pretend_slots_failed();
-        assert!(w.place(1).problem.contains("v4l2loopback-utils") && w.place(1).can_set_up, "{}", w.place(1).problem);
+        assert_eq!(w.ui.get_property("status").unwrap(), text(tr("Not streaming")), "the setup is over");
+        assert!(w.place(1).problem.contains("Close OBS") && w.place(1).can_set_up, "{}", w.place(1).problem);
     }
 }

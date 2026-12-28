@@ -204,13 +204,15 @@ impl Window {
 
     /// For the scenes: more virtual cameras couldn't be set up.
     pub(crate) fn pretend_slots_failed(self: &Rc<Self>) {
-        self.on_slots_ready(SetupResult { ok: false, message: tr("This v4l2loopback can't add cameras while it runs (v4l2loopback-ctl is missing). Install v4l2loopback-utils or a newer v4l2loopback, then try again."), command: None });
+        let message = format!("{} {}", tr("Close {apps} and try again.").field("apps", "OBS"), tr("The v4l2loopback on this computer can only change its cameras while nothing uses them."));
+        self.on_slots_ready(SetupResult { ok: false, message, command: None });
     }
 
     fn on_slots_ready(self: &Rc<Self>, result: SetupResult) {
         let focus = self.streams.flow.borrow().sessions.focus.clone();
-        if let Some(focus) = focus {
-            self.show_status(&focus);
+        match focus {
+            Some(focus) => self.show_status(&focus),
+            None => self.set_status(&tr("Not streaming"), "dim"),
         }
         *self.streams.slots.failed.borrow_mut() = (!result.ok && result.message != SETUP_CANCELLED).then(|| result.message.clone());
         if result.ok {
