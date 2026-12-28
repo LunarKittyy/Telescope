@@ -206,6 +206,7 @@ fn what_changed_while_the_disk_was_full_is_there_again_and_saved_once_there_is_r
         let saved: Value = serde_json::from_slice(&std::fs::read(file.path()).unwrap()).unwrap();
         ["pixel", "oneplus"].map(|id| saved["devices"][id]["plugin_configs"]["panel"]["zoom"].clone())
     };
+    assert_eq!(zooms(&r), [json!(2), json!(3)], "written before saving is refused");
     r.w.state.borrow().file.refuse_saves(true);
     r.configure("panel", json!({"zoom": 5}));
     focus(&r, "pixel");
