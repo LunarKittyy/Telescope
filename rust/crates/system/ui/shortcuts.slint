@@ -305,6 +305,11 @@ callback param-committed(int, string);
         // window's size, see-through, and the frame inside follows its rows in the same frame
         width: WindowBox.cover-w(min(root.width, 520px));
         height: WindowBox.cover-h(editor-frame.preferred-height);
+        // Measures the longest name of the settings below
+        names := VerticalLayout {
+            visible: false;
+            for p in params: Text { text: p.label; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; accessible-role: none; }
+        }
         editor-frame := DialogFrame {
             takes-focus: false;
             // BindingEditor's minimum width
@@ -404,33 +409,37 @@ callback param-committed(int, string);
                     named: true;
                     label: p.label;
                     tip: p.tip;
-                    if !p.number: ChoiceField {
-                        compact: true;
-                        y: (parent.height - self.height) / 2;
-                        caption: p.label;
-                        placeholder: @tr("Choose");
-                        items: p.items;
-                        current: p.current;
-                        picked(c) => { root.param-picked(p.at, c); }
-                    }
-                    if p.number: NumberField {
-                        y: (parent.height - self.height) / 2;
-                        horizontal-stretch: 1;
-                        value: p.text;
-                        keeps-focus: true;
-                        label: p.unit == "" ? p.label : p.label + ", " + p.unit;
-                        edited(t) => { root.param-edited(p.at, t); }
-                        committed(t) => { root.param-committed(p.at, t); }
-                        step(d) => { root.param-step(p.at, d); }
-                    }
-                    if p.unit != "": Text {
-                        text: p.unit;
-                        font-family: Theme.font;
-                        font-size: Theme.body;
-                        font-weight: Theme.w-label;
-                        color: Theme.ink2;
-                        vertical-alignment: center;
-                        accessible-role: none;
+                    HorizontalLayout {
+                        // What the longest name leaves, so the boxes of all the rows line up
+                        width: editor-frame.width - Theme.u(42) - clamp(names.preferred-width, Theme.u(40), Theme.u(80));
+                        spacing: Theme.u(4);
+                        if !p.number: ChoiceField {
+                            compact: true;
+                            horizontal-stretch: 1;
+                            caption: p.label;
+                            placeholder: @tr("Choose");
+                            items: p.items;
+                            current: p.current;
+                            picked(c) => { root.param-picked(p.at, c); }
+                        }
+                        if p.number: NumberField {
+                            horizontal-stretch: 1;
+                            value: p.text;
+                            keeps-focus: true;
+                            label: p.unit == "" ? p.label : p.label + ", " + p.unit;
+                            edited(t) => { root.param-edited(p.at, t); }
+                            committed(t) => { root.param-committed(p.at, t); }
+                            step(d) => { root.param-step(p.at, d); }
+                        }
+                        if p.unit != "": Text {
+                            text: p.unit;
+                            font-family: Theme.font;
+                            font-size: Theme.body;
+                            font-weight: Theme.w-label;
+                            color: Theme.ink2;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
                     }
                 }
                 if !root.picking: RailRow {

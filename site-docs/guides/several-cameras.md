@@ -81,7 +81,7 @@ All of this is in the **Cameras** window. Click **Telescope** there and pick **S
 {% <upcoming version="5.5.0"> %}
 **Save as** is now called **Save as new**. The layouts are in a list beside the picture. Click one to open it and change it before anyone sees it. If you'd rather have it show at once, turn on **Show a layout as soon as it's clicked**. Shortcuts and the tile in the main window always switch right away.
 
-The keyboard button{{ <button_icon name="keyboard" /> }} under the list gives a layout its own shortcut.
+The keyboard button{{ <button_icon name="keyboard" /> }} under the list gives a layout its own shortcut. A shortcut can also be for [one of your cameras](@/guides/presets-and-shortcuts.md#more).
 {% </upcoming> %}
 
 With two saved layouts you can also turn on **Auto director**, which switches to your desk when it sees your hands there.

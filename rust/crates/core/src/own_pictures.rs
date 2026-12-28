@@ -52,6 +52,7 @@ fn plain(path: &str) -> PathBuf {
 pub type Lookup = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
 
 /// Which files of a list are gone, as far as anyone looked.
+#[derive(Clone)]
 pub struct Missing {
     there: Lookup,
     gone: BTreeSet<String>,

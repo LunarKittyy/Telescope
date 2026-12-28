@@ -720,11 +720,8 @@ impl Window {
         }
     }
 
-    /// Keeps what Host::cameras answers. True when the picture's plugin has to hear that it's another list.
+    /// Keeps what Host::cameras answers. True when it's another list, which the plugins that show it have to hear.
     pub(crate) fn tell_cameras(&self) -> bool {
-        if self.picture_plugin().is_none() {
-            return false;
-        }
         let on = self.state.borrow().picture.on;
         let mut cameras: Vec<CameraInfo> = self.source_choices().into_iter().map(|(id, name)| {
             let place = self.place_of_source(&id);

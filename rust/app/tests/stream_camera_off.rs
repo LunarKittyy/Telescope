@@ -536,6 +536,7 @@ fn covered(r: &Rig) -> bool {
 fn with_two_cameras_the_camera_goes_off_for_both_and_the_sound_carries_on() {
     let r = on_air("camera-two");
     r.add("oneplus");
+    r.emit(Event::MicChanged { enabled: true, muted: false });
     r.worker(1).says("ok", "Streaming");
     r.pump();
     assert!(!can_turn_off(&r).0 && !covered(&r));

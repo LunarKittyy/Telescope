@@ -552,7 +552,7 @@ struct Shared {
     /// The hiding (FrameSlot::hiding_epoch) the steps in the pipeline were handed over after: a frame that goes through them owes any later one.
     hides_up_to: AtomicU64,
     /// Steps of single plugins to swap from the next frame on, the others left as they are: (owner, stage, steps).
-    next_owner_steps: Mutex<Vec<(String, telescope_core::frame::FrameStage, Vec<telescope_core::frame::FrameStep>)>>,
+    next_owner_steps: Mutex<Vec<OwnerSteps>>,
     /// How many times the stream's view had turned when the steps in the pipeline were handed over (Ctx::view_epoch).
     view_epoch: AtomicU64,
     /// How many times the steps that hide things were run on the frame already out (hide_cached), so frames made before that can be told from the ones after.
@@ -611,6 +611,14 @@ struct Shared {
     handover_thread: Mutex<Option<std::thread::JoinHandle<()>>>,
 }
 
+/// One plugin's steps for a stream behind the panels, each at its stage, and whose steps go before them within a stage.
+#[derive(Default)]
+pub struct OwnerSteps {
+    pub owner: String,
+    pub steps: Vec<(telescope_core::frame::FrameStage, FrameStep)>,
+    pub after: Vec<String>,
+}
+
 /// A running stream's worker as the window uses it: StreamWorker, or a test's stand-in.
 pub trait VideoWorker: Send + Sync {
     fn source_id(&self) -> Option<&str>;
@@ -620,8 +628,8 @@ pub trait VideoWorker: Send + Sync {
     fn set_colour(&self, steps: Vec<FrameStep>);
     /// Steps it already has began hiding something (Blur now on the shown stream): they run on the last frame it made, which goes out in its place.
     fn hide_behind(&self) {}
-    /// One plugin's steps swapped from the next frame on, the others kept (a plugin that stopped, on a stream behind the panels).
-    fn replace_owner_steps(&self, _owner: &str, _stage: telescope_core::frame::FrameStage, _steps: Vec<FrameStep>) {}
+    /// One plugin's steps swapped from the next frame on, the others kept (on a stream behind the panels).
+    fn replace_owner_steps(&self, _steps: OwnerSteps) {}
     fn update_output(&self, width: Option<Option<u32>>, height: Option<Option<u32>>, fps: Option<u32>);
     /// The phone sends at another rate from now on, with the virtual camera left open at the one it has.
     fn judge_by(&self, _fps: u32) {}
@@ -673,8 +681,8 @@ impl VideoWorker for StreamWorker {
     fn hide_behind(&self) {
         StreamWorker::hide_behind(self);
     }
-    fn replace_owner_steps(&self, owner: &str, stage: telescope_core::frame::FrameStage, steps: Vec<FrameStep>) {
-        StreamWorker::replace_owner_steps(self, owner, stage, steps);
+    fn replace_owner_steps(&self, steps: OwnerSteps) {
+        StreamWorker::replace_owner_steps(self, steps);
     }
     fn update_output(&self, width: Option<Option<u32>>, height: Option<Option<u32>>, fps: Option<u32>) {
         StreamWorker::update_output(self, width, height, fps);
@@ -839,9 +847,9 @@ impl StreamWorker {
         self.shared.hide_behind();
     }
 
-    /// Swap one plugin's steps from the next frame on, the others left as they are (a plugin that stopped, on a stream behind the panels).
-    pub fn replace_owner_steps(&self, owner: &str, stage: telescope_core::frame::FrameStage, steps: Vec<telescope_core::frame::FrameStep>) {
-        self.shared.next_owner_steps.lock().unwrap().push((owner.to_string(), stage, steps));
+    /// Swap one plugin's steps from the next frame on, the others left as they are (on a stream behind the panels).
+    pub fn replace_owner_steps(&self, steps: OwnerSteps) {
+        self.shared.next_owner_steps.lock().unwrap().push(steps);
     }
 
     /// Swap the colour step from the next frame on, the other steps left as they are (a LUT baked for a stream behind the panels).
@@ -1513,8 +1521,8 @@ impl Shared {
             pipeline.replace_steps("colour", telescope_core::frame::FrameStage::Colour, steps);
             changed = true;
         }
-        for (owner, stage, steps) in std::mem::take(&mut *self.next_owner_steps.lock().unwrap()) {
-            pipeline.replace_steps(&owner, stage, steps);
+        for OwnerSteps { owner, steps, after } in std::mem::take(&mut *self.next_owner_steps.lock().unwrap()) {
+            pipeline.replace_staged(&owner, steps, &after);
             changed = true;
         }
         // The decoder's speed trial compares delivery rates, which these steps change

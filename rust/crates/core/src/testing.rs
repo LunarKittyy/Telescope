@@ -328,6 +328,11 @@ pub struct FakeHost {
     pub cameras: Vec<(u32, String, Option<u32>, Option<u32>)>,
     /// What cameras() answers: every source there is.
     pub all_cameras: Vec<crate::joined::CameraInfo>,
+    /// Sources has_streamed() is true for besides the ones that stream.
+    pub streamed: Vec<String>,
+    /// What config_at() and actions_at() answer for a camera, by (camera, plugin).
+    pub configs_at: HashMap<(String, String), Value>,
+    pub actions_there: HashMap<(String, String), Vec<ActionSpec>>,
     /// What show_picture() last said.
     pub picture: Option<crate::joined::PictureNow>,
     /// Streams is_streaming_from() says run, besides the focused one while streaming.
@@ -434,6 +439,9 @@ impl HostSettings for FakeHost {
     fn reduced_motion(&self) -> (bool, bool) {
         self.reduced_motion
     }
+    fn config_at(&self, camera: &str, plugin: &str) -> Option<Value> {
+        self.configs_at.get(&(camera.to_string(), plugin.to_string())).cloned()
+    }
     fn preset_plugins(&self) -> Vec<String> {
         self.preset_plugins.clone()
     }
@@ -524,6 +532,9 @@ impl HostStreams for FakeHost {
     }
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.background.clone()
+    }
+    fn has_streamed(&self, source_id: &str) -> bool {
+        self.streamed.iter().any(|id| id == source_id) || self.running.iter().any(|c| c.source_id == source_id)
     }
     fn camera_name(&self, source_id: &str) -> Option<String> {
         self.names.get(source_id).cloned()
@@ -666,10 +677,17 @@ impl HostShell for FakeHost {
     fn shortcut_actions(&self) -> Vec<(String, ActionSpec)> {
         self.actions.clone()
     }
+    fn actions_at(&mut self, plugin: &str, camera: &str) -> Vec<ActionSpec> {
+        let there = self.actions_there.get(&(camera.to_string(), plugin.to_string())).cloned();
+        there.unwrap_or_else(|| self.actions.iter().filter(|(p, _)| p == plugin).map(|(_, a)| a.clone()).collect())
+    }
     fn run_action(&mut self, plugin: &str, id: &str, params: &Value) -> Option<String> {
         self.note(format!("run_action {plugin} {id} {params}"));
         assert_ne!(id, self.panics_on, "asked to panic");
-        if let Some((name, config)) = self.action_effects.get(id).cloned() {
+        let there = params["camera"].as_str().filter(|camera| self.focused.as_deref() != Some(*camera));
+        if let (Some(camera), Some((name, config))) = (there, self.action_effects.get(id).cloned()) {
+            self.configs_at.insert((camera.to_string(), name), config);
+        } else if let Some((name, config)) = self.action_effects.get(id).cloned() {
             let old = self.plugin_configs.insert(name.clone(), config.clone()).unwrap_or(Value::Null);
             self.moved(&name, &old, &config);
         }

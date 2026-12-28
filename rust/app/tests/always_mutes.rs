@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use telescope_core::plugin::{Plugin, Switched};
 use telescope_core::ui::UiEvent;
 use telescope_core::Event;
+use telescope_effects::chroma_key::ChromaKeyPlugin;
 use telescope_effects::privacy_blur::PrivacyBlurPlugin;
 use telescope_shell::stream_flow::ENDED_BY_ITSELF;
 use telescope_system::hotkeys::{Hotkey, HotkeyBackend, HotkeyStatus, Signals};
@@ -41,12 +42,18 @@ const BOUND: [(&str, &str, &str); 9] = [
     ("blur", "privacy_blur.now", "toggle"), ("blurhold", "privacy_blur.now", "hold"), ("camera", "streaming.camera", "toggle"), ("cameraoff", "streaming.camera", "off"),
 ];
 
+/// (id, action) of keys to hold that name oneplus.
+const THERE: [(&str, &str); 4] = [("chromathere", "chroma_key.on"), ("mutethere", "microphone.mute"), ("micthere", "microphone.on"), ("blurthere", "privacy_blur.now")];
+
 impl Desk {
     fn new(name: &str) -> Desk {
         let bindings: Vec<Value> = BOUND.iter().enumerate()
             .map(|(i, (id, action, mode))| json!({"id": id, "keys": format!("Ctrl+Alt+F{}", i + 1), "action": action, "params": {"mode": mode}, "global": true})).collect();
+        let there = THERE.iter().enumerate()
+            .map(|(i, (id, action))| json!({"id": id, "keys": format!("Ctrl+Shift+F{}", i + 1), "action": action, "params": {"mode": "hold", "camera": "oneplus"}, "global": true}));
+        let bindings: Vec<Value> = bindings.into_iter().chain(there).collect();
         let on = json!({"plugin_configs": {"microphone": {"enabled": true}}});
-        let config = state_with(json!({"selected_device": "pixel", "plugins": {"on": ["privacy_blur"]}, "devices": {"pixel": on, "oneplus": on}, "plugin_configs": {"shortcuts": {"bindings": bindings}}}));
+        let config = state_with(json!({"selected_device": "pixel", "plugins": {"on": ["privacy_blur", "chroma_key"]}, "devices": {"pixel": on, "oneplus": on}, "plugin_configs": {"shortcuts": {"bindings": bindings}}}));
         let (mic, workers, backend) = microphone();
         let (keys, remote) = (Arc::<Mutex<Option<Signals>>>::default(), RemoteActions::default());
         let (taken, shortcuts) = (keys.clone(), remote.clone());
@@ -55,7 +62,7 @@ impl Desk {
                 *taken.lock().unwrap() = Some(signals);
                 Some(Box::new(Keys))
             }));
-            vec![Box::new(mic) as Box<dyn Plugin>, Box::new(PrivacyBlurPlugin::new()), Box::new(keys)]
+            vec![Box::new(mic) as Box<dyn Plugin>, Box::new(PrivacyBlurPlugin::new()), Box::new(ChromaKeyPlugin::new()), Box::new(keys)]
         });
         r.emit(Event::PhonesChanged { count: 2 });
         let desk = Desk { m: Mic { r, workers, backend }, keys, remote, joined: Default::default() };
@@ -231,6 +238,37 @@ fn is_live_without_a_press(what: &str, state: usize) {
     let live = std::cell::Cell::new(false);
     desk.goes_on(&|_| live.set(live.get() || (desk.m.heard() && desk.seen())));
     assert!(live.get() || desk.m.r.streaming().is_empty());
+}
+
+#[test]
+fn a_held_key_for_another_camera_that_came_up_by_itself_shows_and_unmutes_nothing() {
+    let covers_the_room = |desk: &Desk| {
+        let mut on = false;
+        desk.plugin("shortcuts", |_, host| {
+            // The camera the panels are on has its settings in the plugin
+            let shown = host.focused_source_id().as_deref() == Some("oneplus");
+            let config = if shown { host.plugin_config("chroma_key").unwrap() } else { host.device_config(Some("oneplus"), "chroma_key") };
+            on = config["on"] == true;
+        });
+        on
+    };
+    for shown in ["pixel", "oneplus"] {
+        for (id, _) in THERE {
+            let desk = Desk::new("lost-there");
+            desk.both();
+            desk.m.focus(shown);
+            assert!(desk.m.heard() && desk.seen() && !covers_the_room(&desk));
+            desk.key(id);
+            let hidden = |desk: &Desk| (desk.m.heard(), desk.seen(), covers_the_room(desk));
+            let held = hidden(&desk);
+            assert_ne!(held, (true, true, false), "{id} with the panels on {shown}");
+            desk.keys.lock().unwrap().as_ref().unwrap().lost(id);
+            desk.m.settle();
+            assert_eq!(hidden(&desk), held, "{id} with the panels on {shown}");
+            desk.m.focus(if shown == "pixel" { "oneplus" } else { "pixel" });
+            assert_eq!(hidden(&desk), held, "{id}, then the panels moved");
+        }
+    }
 }
 
 /// One test for each state, which run next to each other.

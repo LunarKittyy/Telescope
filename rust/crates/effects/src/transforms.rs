@@ -131,6 +131,7 @@ fn turned(rotation: Option<i32>, turn: i32) -> Option<i32> {
     }
 }
 
+#[derive(Clone)]
 pub struct TransformsPlugin {
     flip_h: bool,
     flip_v: bool,
@@ -872,6 +873,10 @@ impl Plugin for TransformsPlugin {
             device_local: true,
             ..Default::default()
         }
+    }
+
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(self.clone()))
     }
 
     fn setup(&mut self, host: &mut dyn Host) {

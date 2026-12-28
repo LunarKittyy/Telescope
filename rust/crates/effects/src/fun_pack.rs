@@ -445,6 +445,7 @@ impl HubState {
     }
 }
 
+#[derive(Clone)]
 pub struct FunPackPlugin {
     /// Which leg each stick figure is drawn with while theirs overlap
     legs: Vec<Option<bool>>,
@@ -856,6 +857,13 @@ impl Plugin for FunPackPlugin {
         }
     }
 
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
+        let look = self.hub.state.lock().unwrap().look.clone();
+        let state = HubState { look, grab: None, mailbox: Vec::new(), focused: String::new(), view: None, stale_sent: false, poster: None };
+        let mosh = Arc::new(Mutex::new(*self.mosh.lock().unwrap()));
+        Some(Box::new(FunPackPlugin { hub: Arc::new(Hub { state: Mutex::new(state), runner: Mutex::default() }), mosh, counting: None, ..self.clone() }))
+    }
+
     fn setup(&mut self, host: &mut dyn Host) {
         self.catch_up(host);
         host.set_ui_props("card", &FunPackPlugin::fixed_props());
@@ -958,9 +966,13 @@ impl Plugin for FunPackPlugin {
         ]
     }
 
-    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+    fn why_not(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         if !self.paired.on() {
             return self.paired.why();
+        }
+        let mosh = EFFECTS.iter().find(|(k, _)| *k == "mosh").map(|(_, t)| *t);
+        if id == "fun_pack.effect" && host.is_elsewhere() && params["option"].as_str() == mosh {
+            return Some(tr("Datamosh only works on the camera in the preview"));
         }
         let wants: &[&str] = match id {
             "fun_pack.plate" => &fx::PLATE,
@@ -993,7 +1005,7 @@ impl Plugin for FunPackPlugin {
         match id {
             "fun_pack.effect" => {
                 let shown: Vec<String> = EFFECTS.iter().map(|(_, t)| tr(t)).collect();
-                let options: Vec<Choice> = EFFECTS.iter().zip(&shown).map(|((_, t), s)| Choice { value: t, shown: s, enabled: true }).collect();
+                let options: Vec<Choice> = EFFECTS.iter().zip(&shown).map(|((k, t), s)| Choice { value: t, shown: s, enabled: *k != "mosh" || !host.is_elsewhere() }).collect();
                 let (said, pick) = actions::choice_target(params, &options, Some(self.effect_index()), true)?;
                 if pick {
                     self.on_effect(host, said);

@@ -362,6 +362,9 @@ impl Bakery {
     }
 }
 
+/// The shown stages at one moment (ColourPipeline::shown_stages).
+pub struct ShownStages(Vec<Entry>);
+
 /// The window's colour step (HostColour): the stages of the stream the panels show and of single streams, the compare
 /// line, and the LUT baked from them. New stages are baked on a thread of their own (a 65-point bake can take a tenth of a
 /// second), so a dragged slider never holds anything up, and a stream keeps the LUT it had until the new one is there.
@@ -451,6 +454,22 @@ impl ColourPipeline {
         } else {
             self.left.remove(source_id);
         }
+    }
+
+    /// The shown stages change places with the ones this stream was left with, while a plugin is at a camera behind the panels.
+    pub fn trade_left(&mut self, source_id: &str) {
+        if let Some(left) = self.left.get_mut(source_id) {
+            std::mem::swap(&mut self.shown, left);
+        }
+    }
+
+    pub fn shown_stages(&self) -> ShownStages {
+        ShownStages(self.shown.clone())
+    }
+
+    /// Puts back what shown_stages gave, the same stages and not new ones to bake.
+    pub fn set_shown_stages(&mut self, stages: ShownStages) {
+        self.shown = stages.0;
     }
 
     /// An owner's stage that wasn't ready when the panels left this stream. Nothing happens when they are back on it or it stopped.

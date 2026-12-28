@@ -175,6 +175,24 @@ pub struct ConfigRejected(pub String);
 pub trait Plugin: Send {
     fn info(&self) -> PluginInfo;
 
+    /// A second one of it, to run one shortcut for this camera, which the panels don't show, and be thrown away: it gets that camera's settings, and shares nothing
+    /// that the shown camera's picture reads. None for a plugin that only works on the camera shown.
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
+        None
+    }
+
+    /// A copy is asked for the picture of its camera again, since a file it couldn't wait for is there now (Host::redo_elsewhere).
+    fn redo(&mut self, host: &mut dyn Host) {
+        host.refresh_frame_step();
+    }
+
+    /// For one that keeps the settings of all its cameras itself: a preset is for this camera, which the panels don't show, until None says it's about theirs again.
+    /// False for any other plugin.
+    fn turn_to(&mut self, _camera: Option<&str>) -> bool {
+        false
+    }
+
+
     /// Its card and Settings sections as a table of controls. With one, the hooks below that a card needs already do their work: a plugin that writes its own on_event,
     /// on_ui, run_action or release_action passes the call to the same method of its Controls first.
     fn card_controls_mut(&mut self) -> Option<&mut Controls> {

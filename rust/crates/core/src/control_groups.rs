@@ -167,6 +167,34 @@ pub fn refresh_live(kept: &mut Option<Value>, polled: &Value) {
     }
 }
 
+/// Puts a control that was just sent into the kept state of its camera, so what comes next before the phone answers starts from there.
+pub fn note_sent(kept: &mut Option<Value>, body: &Value) {
+    use serde_json::json;
+    let Some(Value::Object(kept)) = kept else { return };
+    let value = &body["value"];
+    let number = value.as_f64().or_else(|| value.as_str()?.parse().ok());
+    let mut put = |fields: &[(&str, Value)]| fields.iter().filter(|(_, v)| !v.is_null()).for_each(|(k, v)| { kept.insert(k.to_string(), v.clone()); });
+    match body["action"].as_str().unwrap_or_default() {
+        name @ ("torch" | "ois" | "black_level_lock" | "low_light" | "ae_lock" | "awb_lock" | "af_lock") => put(&[(name, json!(number == Some(1.0)))]),
+        name @ ("ae_comp" | "nr_mode" | "edge_mode" | "focus_distance") => put(&[(name, json!(number))]),
+        name @ ("stabilization" | "anti_flicker" | "aperture") => put(&[(name, value.clone())]),
+        "focus_mode" => put(&[("focus_mode", value.clone()), ("af_lock", json!(false))]),
+        "focus_point" => put(&[("focus_mode", json!("point"))]),
+        "auto" => put(&[("auto", json!(true)), ("ae_lock", json!(false)), ("exposure_half", json!(""))]),
+        "exposure_hold" => put(&[("auto", json!(false))]),
+        "exposure" => put(&[("auto", json!(false)), ("iso", body["iso"].clone()), ("shutter_ns", body["shutter"].clone()), ("exposure_half", json!(body["half"].as_str().unwrap_or("")))]),
+        "wb_auto" => put(&[("wb_manual", json!(false)), ("wb_mode", json!("auto")), ("awb_lock", json!(false))]),
+        "wb_hold" => put(&[("wb_manual", json!(true)), ("wb_mode", json!("hold"))]),
+        "wb_kelvin" => put(&[("wb_manual", json!(true)), ("wb_mode", json!("kelvin")), ("wb_kelvin", body["kelvin"].clone()), ("wb_tint", body["tint"].clone())]),
+        "camera" => {
+            for camera in kept.get_mut("cameras").and_then(Value::as_array_mut).into_iter().flatten().filter(|c| c.is_object()) {
+                camera["current"] = json!(camera["id"] == body["id"]);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

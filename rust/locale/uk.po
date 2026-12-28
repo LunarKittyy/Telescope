@@ -1814,6 +1814,9 @@ msgstr "Темніші написи на світлішому папері"
 msgid "Datamosh"
 msgstr "Датамош"
 
+msgid "Datamosh only works on the camera in the preview"
+msgstr ""
+
 msgid "Datamosh smear"
 msgstr "Змазування датамошу"
 
@@ -3965,6 +3968,10 @@ msgid "More for {name}"
 msgstr ""
 
 msgid "More on this camera"
+msgstr ""
+
+#, python-brace-format
+msgid "More than one camera is called {name}. Use one of these ids: {ids}"
 msgstr ""
 
 msgid "Morning light"
@@ -6494,6 +6501,9 @@ msgstr "Показати налаштування"
 msgid "Show stripes on areas that are about to clip to white."
 msgstr "Показувати смужки на ділянках, що ось-ось засвітяться до білого."
 
+msgid "Show that camera in the preview to mark the sheet"
+msgstr ""
+
 msgid "Show the next tooltip sooner"
 msgstr "Показувати наступну підказку раніше"
 
@@ -8235,6 +8245,9 @@ msgstr ""
 msgid "The older layout of that name is gone after this."
 msgstr ""
 
+msgid "The one in the preview"
+msgstr ""
+
 msgid "The phone already has a newer Telescope app."
 msgstr "На телефоні вже встановлено новіший додаток Telescope."
 
@@ -8749,6 +8762,10 @@ msgid "There's room for {n} layouts. Delete one first."
 msgstr ""
 
 msgid "These are the same for every layout."
+msgstr ""
+
+#, python-brace-format
+msgid "These can also name a camera that isn't in the preview: {cards}"
 msgstr ""
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
@@ -9921,6 +9938,9 @@ msgstr "Виконується..."
 msgid "Works away from home on a device that's signed in to your Tailscale."
 msgstr ""
 
+msgid "Works on this camera while the preview shows another one too"
+msgstr ""
+
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "Записати параметр у /etc/modprobe.d/ та /etc/modules-load.d/, щоб модуль завантажувався після перезавантаження."
 
@@ -10112,6 +10132,9 @@ msgstr "Масштабовано на цьому комп'ютері"
 
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "Масштабовано на цьому комп'ютері, оскільки цей об'єктив не масштабує"
+
+msgid "a camera that's gone"
+msgstr ""
 
 msgid "a local socket"
 msgstr "локальний сокет"
@@ -10901,6 +10924,10 @@ msgid "{camera} has an effect on that doesn't work with Cut out."
 msgstr ""
 
 #, python-brace-format
+msgid "{camera} isn't on"
+msgstr ""
+
+#, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr ""
 
@@ -11429,6 +11456,14 @@ msgstr "Потрібен {tools}. Він є в pulseaudio-utils, який пра
 #, python-brace-format
 msgid "{value} (no longer available)"
 msgstr "{value} (більше недоступно)"
+
+#, python-brace-format
+msgid "{what} ({camera})"
+msgstr ""
+
+#, python-brace-format
+msgid "{what} ({camera}). {missed} isn't on."
+msgstr ""
 
 #, python-brace-format
 msgid "{wheel} colour"
