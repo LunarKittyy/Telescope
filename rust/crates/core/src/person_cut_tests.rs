@@ -285,6 +285,40 @@ fn while_behind_someone_who_moved_gets_a_new_answer_and_no_turned_look() {
 }
 
 #[test]
+fn a_new_answer_counts_where_it_moved_or_two_in_a_row_agree() {
+    let mut new = [250, 250, 250, 120];
+    hold_back(&mut new, &[0; 4], &[0, 220, 0, 100], &[0.0, 0.0, STILL, 0.0]);
+    assert_eq!(new, [0, 250, 250, 120]);
+}
+
+#[test]
+fn while_behind_one_answer_alone_changes_nothing_that_stands_still() {
+    for (shift, effort, at_once) in [(0.0, 2, false), (0.0, 0, true), (0.1, 2, true)] {
+        let mut finder = PersonFinder::default();
+        // On the figure, and only once it moved
+        let spot = 120 * WIDTH + WIDTH / 2 + if shift > 0.0 { 50 } else { 0 };
+        let mut shown = |n: u64, shift: f32, missed: bool| {
+            // Small, so the view stays the whole picture
+            let mut frame = figure(640, 360, shift);
+            frame.time_ns = n * 33_000_000;
+            // Due for a look, and not at another way up
+            (finder.used, finder.way_up.ready) = (10, false);
+            if missed {
+                for i in (0..9).flat_map(|row| (0..9).map(move |x| spot + row * WIDTH + x)) {
+                    (finder.sure[i], finder.answered.1[i]) = (0, 0);
+                }
+            }
+            assert!(finder.find(&frame, &PersonCut::default(), effort));
+            finder.sure[spot] > 178
+        };
+        shown(0, 0.0, false);
+        // The last answer had a hole there
+        assert_eq!(shown(1, shift, true), at_once, "moved by {shift} at effort {effort}");
+        assert!(shown(2, shift, false), "the second one says so too, moved by {shift} at effort {effort}");
+    }
+}
+
+#[test]
 fn a_model_that_is_sure_of_itself_is_still_tried_another_way_when_a_second_look_is_not() {
     let mut up = WayUp { certain: 0.95, ready: true, ..WayUp::default() };
     assert_eq!(up.next(0, false), 0);

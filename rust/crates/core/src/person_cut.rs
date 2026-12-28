@@ -49,6 +49,8 @@ const LEAD: f32 = 0.1;
 const POOR: f32 = 0.5;
 /// How many second looks in a row have to say upright before that is gone back to.
 const DOUBTS: u8 = 2;
+/// Two answers in a row that differ by at most this much (of 255) agree.
+const AGREE: u8 = 51;
 /// How long the ways up are left alone after none of the others was better.
 const REST_NS: u64 = 1_000_000_000;
 
@@ -358,8 +360,8 @@ pub struct PersonFinder {
     /// What the model last said, and for how many pictures that has been used.
     sure: Vec<u8>,
     used: u32,
-    /// The colours of the picture it said that of.
-    answered: [Vec<u8>; 3],
+    /// The colours of the picture it said that of, and its answer before any of it was held back.
+    answered: ([Vec<u8>; 3], Vec<u8>),
     /// The last picture at a quarter of its size, for a blur to start from.
     quarter: Option<([Vec<u8>; 3], (usize, usize))>,
     /// What the edge is drawn from: how much of a pixel is person as a line of Y, U and V (0 to 1 each) and an offset, how far that line is to be trusted, and the mask.
@@ -667,8 +669,9 @@ impl PersonFinder {
             (Some(old), Some(quarter)) if old != view && before.is_some_and(|(_, of, _)| of == size) => {
                 self.last = (seen_in(&quarter, view), moved_to(&self.last.1, old, view));
                 // Only an answer moves the view, so that was the picture before this one
-                self.answered.clone_from(&self.last.0);
-                self.sure = moved_to(&self.sure.iter().map(|v| f32::from(*v)).collect::<Plane>(), old, view).into_iter().map(|v| (v + 0.5) as u8).collect();
+                let there = |sure: &[u8]| moved_to(&sure.iter().map(|v| f32::from(*v)).collect::<Plane>(), old, view).into_iter().map(|v| (v + 0.5) as u8).collect();
+                self.answered = (self.last.0.clone(), there(&self.answered.1));
+                self.sure = there(&self.sure);
             }
             _ => {}
         }
@@ -682,11 +685,10 @@ impl PersonFinder {
             self.look_again(seconds, view, effort);
             return true;
         }
-        let calm = |moved: &Plane| (moved.iter().filter(|m| **m >= MOVED).count() as f32) < CALM * moved.len() as f32;
-        if !follows || self.used > u32::from(effort.max(u8::from(moved.as_ref().is_some_and(calm)))) {
+        if !follows || self.used > u32::from(effort.max(u8::from(moved.as_deref().is_some_and(calm)))) {
             // Behind, the last answer is some pictures old and would stay for as many again
-            let outdated = effort > 0 && follows && !calm(&self.moved(&self.changed(&self.answered)));
-            self.look(frame.time_ns, changed.as_deref(), outdated, size);
+            let since = (effort > 0 && follows).then(|| self.moved(&self.changed(&self.answered.0)));
+            self.look(frame.time_ns, changed.as_deref(), since.as_deref(), size);
             self.used = 0;
         }
         self.now.1 = shares_of(&self.sure);
@@ -743,9 +745,9 @@ impl PersonFinder {
         }
     }
 
-    /// Runs the model, the person stood up for it. A look at another way up leaves the last answer unless it is upright and no worse, so the first picture gets none. It's told nothing.
-    fn look(&mut self, now_ns: u64, changed: Option<&[f32]>, outdated: bool, size: (u32, u32)) {
-        let way = if changed.is_some() { self.way_up.next(now_ns, outdated) } else { self.way_up.way() };
+    /// Runs the model, the person stood up for it. A look at another way up leaves the last answer unless it is upright and no worse, so the first picture gets none. It's told nothing. `since` is by how much each place moved since the last answer, given while behind.
+    fn look(&mut self, now_ns: u64, changed: Option<&[f32]>, since: Option<&[f32]>, size: (u32, u32)) {
+        let way = if changed.is_some() { self.way_up.next(now_ns, since.is_some_and(|since| !calm(since))) } else { self.way_up.way() };
         let (w, h) = self.grid();
         let stood = if way % 2 == 1 { (h, w) } else { (w, h) };
         let other = way != self.way_up.way();
@@ -755,12 +757,15 @@ impl PersonFinder {
         let sure = turned::<1, u8>(sure, stood, (4 - way) % 4);
         let person = self.view.and_then(|view| person_in(&sure, view));
         if self.way_up.heard(way, certain, person, now_ns) {
-            self.sure = sure;
+            let before = std::mem::replace(&mut self.answered, (self.now.0.clone(), sure.clone())).1;
+            let kept = std::mem::replace(&mut self.sure, sure);
             if other {
                 self.start_anew();
                 return;
             }
-            self.answered.clone_from(&self.now.0);
+            if let Some(since) = since {
+                hold_back(&mut self.sure, &kept, &before, since);
+            }
             if self.nobody {
                 self.sure.fill(0);
             }
@@ -1179,6 +1184,20 @@ avx2_too! {
             *o = f32::from(u16::from(y).max(2 * u16::from(if u > v { u } else { v })));
         }
         out
+    }
+}
+
+/// Whether so little moves that someone sits and talks.
+fn calm(moved: &[f32]) -> bool {
+    (moved.iter().filter(|m| **m >= MOVED).count() as f32) < CALM * moved.len() as f32
+}
+
+/// Where nothing moved since the last answer a new one only counts once two in a row agree, or the cutout blinks. Until then what was `kept` stays.
+fn hold_back(new: &mut [u8], kept: &[u8], before: &[u8], since: &[f32]) {
+    for (((new, kept), before), since) in new.iter_mut().zip(kept).zip(before).zip(since) {
+        if *since < STILL && new.abs_diff(*before) > AGREE {
+            *new = *kept;
+        }
     }
 }
 
