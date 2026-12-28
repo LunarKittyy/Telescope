@@ -34,6 +34,9 @@ object Overdrive {
     fun runs(offered: List<OverdriveSize>, width: Int, height: Int, fps: Int): Boolean =
         offered.any { it.width == width && it.height == height && fps in it.rates }
 
+    /** Whether pictures may take the way through a FrameGate: at the mode's full rate a phone may give only its encoder every one of them, and the gate every second. */
+    fun takesGate(active: Boolean, fps: Int): Boolean = !active || fps < CAMERA_FPS
+
     /** The lens as the mode leaves it. What can't be set by hand is then held with Camera2's locks, like on a lens that never could. */
     fun lens(cam: CameraEntry): CameraEntry =
         cam.copy(supportsManualSensor = false, supportsManualWB = false, supportsManualFocus = false)
