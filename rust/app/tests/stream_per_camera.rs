@@ -257,6 +257,30 @@ fn a_stop_right_behind_a_pick_stops_the_camera_picked() {
 }
 
 #[test]
+fn a_camera_of_the_layout_picked_while_the_others_start_takes_no_ones_place() {
+    let (tell, told) = std::sync::mpsc::channel();
+    let r = with("pick-while-starting", vec![Box::new(Remote(tell))]);
+    {
+        let state = r.w.state.borrow();
+        let mut grid = state.grid.borrow_mut();
+        grid.show(None, Some("pixel"));
+        grid.keep_in_picture("oneplus");
+        grid.set_joined(true, true);
+    }
+    let posts = r.w.state.borrow().posts.clone();
+    r.w.toggle_stream();
+    posts.push("remote", "pick", json!("oneplus"));
+    r.w.process();
+    assert_eq!(told.try_iter().collect::<Vec<_>>(), ["true"]);
+    r.until("both stream", |r| r.streaming().len() == 2);
+    r.pump();
+    assert_eq!(r.w.state.borrow().grid.borrow().at(0).map(|c| c.source.clone()).as_deref(), Some("pixel"));
+    assert_eq!(r.shown().as_deref(), Some("oneplus"));
+    r.w.stop_all_streams();
+    r.pump();
+}
+
+#[test]
 fn a_preset_from_before_per_camera_effects_applies_to_the_shown_camera() {
     let r = per_camera("preset-old");
     r.w.state.borrow().file.save(&mut json!({

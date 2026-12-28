@@ -597,9 +597,12 @@ impl StreamFlow {
 
     /// Whether this source is starting, or is about to.
     fn is_coming(&self, source_id: &str) -> bool {
-        let s = &self.sessions;
-        s.is_waking(Some(source_id)) || s.start_later.iter().any(|id| id == source_id) || s.restart_later.contains(source_id)
-            || self.all.as_ref().is_some_and(|all| all.left.iter().any(|id| id == source_id))
+        self.sessions.is_waking(Some(source_id)) || self.sessions.restart_later.contains(source_id) || self.next_up().any(|id| id == source_id)
+    }
+
+    /// The sources that start by themselves once the start under way is through.
+    pub fn next_up(&self) -> impl Iterator<Item = &String> {
+        self.sessions.start_later.iter().chain(self.all.iter().flat_map(|all| &all.left))
     }
 
     /// An extra virtual camera a source goes to is where it goes again when it comes back by itself.
@@ -740,6 +743,13 @@ impl StreamFlow {
             return true;
         }
         self.show_later = None;
+        if let Some(id) = source_id.filter(|id| self.next_up().any(|next| next == id)) {
+            match &mut self.all {
+                Some(all) => all.shown = Some(id.into()),
+                None => self.show_later = Some(id.into()),
+            }
+            return true;
+        }
         let s = &self.sessions;
         let Some(old) = (if s.waking { &s.wake_source } else { &s.focus }).clone() else { return false };
         let several = self.grid.borrow().len() > 1;

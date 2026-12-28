@@ -329,6 +329,8 @@ pub struct Streams {
     pub waking_id: Option<String>,
     pub waking: bool,
     pub preparing: bool,
+    /// The streams that start by themselves after that one.
+    pub next_up: Vec<String>,
     /// Which camera each stream that's up feeds, as other apps list it, and the size it opened at.
     pub cameras: Vec<CameraUse>,
     /// Phone streams that could move to another route now: up, not recovering, not moving already, and with a worker

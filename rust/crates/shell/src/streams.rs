@@ -540,6 +540,7 @@ impl Window {
         }).collect();
         st.streams.running.sort_by_key(|c| s.focus.as_ref().is_none_or(|f| f.id_str() != c.source_id));
         (st.streams.waking, st.streams.preparing) = (s.waking, s.preparing);
+        st.streams.next_up = flow.next_up().cloned().collect();
         if st.streams.small != flow.small {
             st.streams.small = flow.small.clone();
         }
@@ -2241,6 +2242,7 @@ impl FlowHost for Host<'_> {
             // A start that just came to nothing still reads as waking there, and Connection would leave the pick and its settings to the flow
             (st.streams.streaming, st.streams.starting, st.streams.waking, st.streams.waking_id) = (false, false, false, None);
             st.streams.ids.clear();
+            st.streams.next_up.clear();
             st.picks_itself = true;
             st.bus.emit(Event::SelectSource { source_id: source_id.unwrap_or("").to_string() });
             st.deliver_events();
