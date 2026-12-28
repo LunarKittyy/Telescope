@@ -33,6 +33,8 @@ const LIGHTER: &str = "lighter_stream";
 const A_PICKED: &str = "use_picked";
 /// Being behind says nothing for this long after the stream was made lighter: the readings still show the time before.
 const SETTLES_NS: u64 = 20_000_000_000;
+/// A stream's first seconds, and the ones after its size changed, say little about whether the computer keeps up.
+const STARTS_NS: u64 = 10_000_000_000;
 /// The banner's button that switches Hardware acceleration on.
 const A_CARD: &str = "hardware_on";
 /// Dynamic has lowered the bitrate when it is under this share of the highest it has been this stream.
@@ -621,6 +623,8 @@ pub struct AdjustmentsPlugin {
     costs: Vec<Cost>,
     /// When a stream was last made lighter (or heavier again), which makes room for all of them.
     lightened: Option<u64>,
+    /// When a picture last changed its size or came back, after the first time of several close together.
+    changed: Option<(u64, u64)>,
     /// The cameras the banner about that names, and the banner as it was last shown.
     lighter: Vec<String>,
     shown_lighter: Option<Issue>,
@@ -646,7 +650,7 @@ impl AdjustmentsPlugin {
     pub fn new(media: Arc<dyn Media>) -> AdjustmentsPlugin {
         AdjustmentsPlugin {
             media, switches: switches(), held_full: false, held_bodies: false, held_card: false, held: BTreeSet::new(), h265_rests: BTreeMap::new(), told_fixed: false, told_size: false,
-            running: Vec::new(), cameras: BTreeMap::new(), computer: Computer::default(), costs: Vec::new(), lightened: None, lighter: Vec::new(), shown_lighter: None, shown: None,
+            running: Vec::new(), cameras: BTreeMap::new(), computer: Computer::default(), costs: Vec::new(), lightened: None, changed: None, lighter: Vec::new(), shown_lighter: None, shown: None,
             rows: Vec::new(), lines: Vec::new(), dismissed: None, quiet_since: None, last_shed: 0.0, list_open: false, window_shown: true, asking: false, last_cause: None,
         }
     }
@@ -829,6 +833,9 @@ impl AdjustmentsPlugin {
             decoding_slow: decoding.hardware_slow,
         };
         let was_behind = self.any_behind();
+        // The whole computer feels a start, and it's judged anew after. A banner that's up stays while it's true
+        let new = snapshot.sources.iter().any(|s| s.seconds < STARTS_NS / 1_000_000_000);
+        let starting = self.shown.is_none() && (new || self.just_changed(now));
         let (mut sources, mut behind, mut slow_decoders, mut shed) = (Vec::new(), Vec::new(), Vec::new(), 0.0f32);
         for RunningCamera { source_id, .. } in &self.running {
             let Some(camera) = self.cameras.get_mut(source_id) else { continue };
@@ -836,7 +843,7 @@ impl AdjustmentsPlugin {
             camera.measured = source.is_some();
             let source = source.filter(|_| !camera.lost);
             camera.status = source.map(status_line);
-            camera.behind = falling_behind(camera.behind, source, &self.computer.effort);
+            camera.behind = falling_behind(camera.behind && !starting, source, &self.computer.effort);
             camera.card_off = source.is_some_and(|s| card_is_off(host, s, &decoding));
             let Some(source) = source else { continue };
             sources.push(source);
@@ -863,7 +870,7 @@ impl AdjustmentsPlugin {
             }
             // The stream gets lighter by itself first, which is the better answer while it helps
             let settling = self.lightened.is_some_and(|at| now.saturating_sub(at) < SETTLES_NS);
-            if self.dismissed.is_none() && (self.shown.is_some() || !settling) {
+            if self.dismissed.is_none() && !starting && (self.shown.is_some() || !settling) {
                 let slow = if slow_decoders.is_empty() { SlowPart::Effects } else {
                     let card_off = behind.iter().any(|id| self.cameras[id].card_off);
                     SlowPart::Decoder { card_off, h265: slow_decoders.iter().all(|s| s.h265_on_processor) }
@@ -894,6 +901,16 @@ impl AdjustmentsPlugin {
         if self.window_shown {
             self.refresh(host);
         }
+    }
+
+    fn picture_changed(&mut self, now: u64) {
+        let first = self.changed.filter(|(_, last)| now.saturating_sub(*last) < STARTS_NS).map_or(now, |(first, _)| first);
+        self.changed = Some((first, now));
+    }
+
+    /// Not for much longer when the sizes keep changing, or a computer that never keeps up would go unsaid.
+    fn just_changed(&self, now: u64) -> bool {
+        self.changed.is_some_and(|(first, last)| now.saturating_sub(last) < STARTS_NS && now.saturating_sub(first) < 2 * STARTS_NS)
     }
 
     fn any_behind(&self) -> bool {
@@ -1113,7 +1130,11 @@ impl Plugin for AdjustmentsPlugin {
             Event::StreamStopped => self.stopped(host),
             Event::DeviceChanged { .. } | Event::StreamsChanged { .. } => self.cameras_changed(host),
             Event::StreamLost { source_id } => self.set_lost(host, source_id, true),
-            Event::StreamConnected { source_id } => self.set_lost(host, source_id, false),
+            Event::StreamConnected { source_id } => {
+                self.picture_changed(monotonic_ns());
+                self.set_lost(host, source_id, false);
+            }
+            Event::FrameSizeChanged { .. } => self.picture_changed(monotonic_ns()),
             Event::WindowShown { shown } => {
                 self.window_shown = *shown;
                 self.refresh(host);
