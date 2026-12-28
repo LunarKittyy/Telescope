@@ -2262,6 +2262,9 @@ pub fn all() -> Vec<Scene> {
         let label = format!("Telescope #2, {}", CAMERA_PHONES[1].1);
         Setup { page: Page::ControlTip { label, from: (40.0, 30.0), size: (560.0, 420.0) }, ..cameras_window(5, 3, (WIDTH_THREE_COL, 900.0)) }
     }));
+    // Adding the others failed, and the banner about it is behind the window
+    scenes.push(Scene::new("cameras-set-up-failed", || cameras_window(8, 3, (WIDTH_THREE_COL, 900.0))));
+    scenes.push(Scene::new("cameras-set-up-failed-narrow", || cameras_window(8, 3, SMALLEST)));
     scenes.push(Scene::new("cameras-set-up-question", || Setup { page: Page::WindowTop, ..cameras_window(6, 3, (WIDTH_THREE_COL, 900.0)) }));
     scenes.push(Scene::new("slots-question", || Setup { page: Page::WindowTop, ..cameras_window(7, 3, (WIDTH_THREE_COL, 900.0)) }));
     scenes.push(Scene::new("cameras-set-up-question-narrow", || {

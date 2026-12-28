@@ -2173,7 +2173,7 @@ impl SourceHost for Rc<Window> {
     }
 }
 
-struct NoSource;
+pub(crate) struct NoSource;
 
 impl StreamSource for NoSource {
     fn id(&self) -> String {

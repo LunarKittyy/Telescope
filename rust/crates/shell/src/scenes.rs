@@ -851,6 +851,7 @@ pub fn arrange_cameras(w: &std::rc::Rc<window::Window>, how: u8) {
             let _ = w.ui.invoke("camera-pick", &[V::Number(0.0)]);
         }
         6 | 7 => w.set_up_slots(None),
+        8 => w.pretend_slots_failed(),
         _ => {}
     }
 }
