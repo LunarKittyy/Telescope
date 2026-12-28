@@ -5,7 +5,7 @@ use telescope_core::i18n::Fields;
 use crate::cameras::look_fields;
 use crate::session::{Source, SourceRef, Worker};
 use crate::sources::{limited_by_camera, on_alive, on_camera_check, on_phone_state, recovery_probed, show_heat, start_action, Answer, PhoneKind, PlanNow, PluginKind, Report, Run, SourceHost, StreamPlan};
-use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow};
+use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow, ENDED_BY_ITSELF, QUITTING, SOURCE_GONE};
 use crate::texts::fill;
 use crate::window::{with_window, Window};
 use crate::worker::{Running, StreamWorker, VideoWorker, WorkerEvent, WorkerMaker, WorkerSetup};
@@ -1305,7 +1305,7 @@ impl Window {
         log::warn!("{}: The stream worker ended by itself", crate::session::stream_label(source));
         let s = source.clone();
         self.with_flow(move |flow, host| {
-            flow.stop_reason = "an error (the worker ended by itself)";
+            flow.stop_reason = ENDED_BY_ITSELF;
             flow.stop(host, true, Some(s), false);
         });
         let title = if background {
@@ -1828,7 +1828,7 @@ impl Window {
         let waiting = self.streams.flow.borrow().sessions.pending.as_ref().is_some_and(|p| p.id.as_deref() == Some(id));
         if waiting || self.streams.flow.borrow().sessions.is_streaming_from(Some(id)) {
             self.with_flow(|flow, host| {
-                flow.stop_reason = "its plugin source going away";
+                flow.stop_reason = SOURCE_GONE;
                 flow.stop_stream(host, Some(id));
             });
         }
@@ -2126,7 +2126,7 @@ impl Window {
     }
 
     pub fn stop_streams_for_quit_by(self: &Rc<Self>, deadline: std::time::Instant) {
-        self.stop_all_because("quitting");
+        self.stop_all_because(QUITTING);
         // Its thread may be on the graphics card, and nobody sees another picture
         drop(self.streams.thumb_worker.take());
         for source in self.streams.sources.borrow().values() {

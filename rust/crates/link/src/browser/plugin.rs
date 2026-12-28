@@ -447,6 +447,12 @@ impl StreamSource for BrowserSource {
         self.shared.post(POST_PREPARE, json!({"id": self.id}));
         false
     }
+    fn stopped_by_hand(&self) {
+        // One cut off by a new link isn't held any more, and whoever opens that link goes live
+        if self.feed.held() {
+            self.feed.set_stopped(true);
+        }
+    }
     fn open_feed(&self) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let (codec, video) = BrowserVideo::open(self.feed.clone()).ok_or_else(waiting_text)?;
         Ok((codec, Box::new(video)))
@@ -532,6 +538,8 @@ pub struct BrowserCameraPlugin {
     links: Links,
     pub hub: Arc<BrowserHub>,
     shared: Arc<Shared>,
+    /// What stopped() was when the settings were last saved.
+    saved_stopped: Vec<String>,
     /// Browsers that may still join: the host thread sets it, the server's reads and takes from it.
     room: Arc<AtomicI64>,
     /// The first camera, then the added ones.
@@ -574,7 +582,7 @@ impl BrowserCameraPlugin {
                                              label: String::new(), named: Mutex::default() });
         BrowserCameraPlugin {
             make_server, clock: Box::new(unix_now), addresses: Box::new(addresses), names: Box::new(NoNames), links: Links::default(),
-            hub, shared, room, cameras: vec![first], started: Vec::new(), joining: false, join_again: false, cutting: false,
+            hub, shared, room, saved_stopped: Vec::new(), cameras: vec![first], started: Vec::new(), joining: false, join_again: false, cutting: false,
             known: Vec::new(), from_older: false, server: None, problem: String::new(), selected_id: String::new(), size: DEFAULT_SIZE.into(),
             fps: DEFAULT_FPS, address: String::new(), picked: String::new(), candidates: Vec::new(),
         }
@@ -858,7 +866,17 @@ impl BrowserCameraPlugin {
         })
     }
 
+    /// The cameras somebody stopped, which stay stopped when Telescope is opened again.
+    fn stopped(&self) -> Vec<String> {
+        self.cameras.iter().filter(|c| c.feed.stopped()).map(|c| c.id.clone()).collect()
+    }
+
     fn render(&mut self, h: &mut dyn BrowserHost) {
+        let stopped = self.stopped();
+        if stopped != self.saved_stopped {
+            self.saved_stopped = stopped;
+            h.schedule_save();
+        }
         let props = self.props(h);
         h.set_card(&props);
     }
@@ -944,7 +962,9 @@ impl BrowserCameraPlugin {
         for camera in &self.cameras {
             camera.feed.set_camera(&h.stream_output(&camera.id));
             let streams = h.is_streaming_from(&camera.id);
-            camera.feed.set_stopped(!streams && (camera.feed.held() || camera.feed.stopped()));
+            if streams {
+                camera.feed.set_stopped(false);
+            }
             camera.feed.set_held(streams);
         }
     }
@@ -1327,6 +1347,10 @@ impl BrowserCameraPlugin {
         if !devices.is_empty() {
             out["devices"] = Value::Object(devices);
         }
+        let stopped = self.stopped();
+        if !stopped.is_empty() {
+            out["stopped"] = json!(stopped);
+        }
         // An earlier version's list, until ready() has made cameras of it
         if !self.known.is_empty() {
             let known: Map<String, Value> = self.known.iter().map(|(bid, s)| (bid.clone(), json!({"name": s.name, "seen": s.seen}))).collect();
@@ -1540,11 +1564,18 @@ impl Plugin for BrowserCameraPlugin {
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
         self.load(cfg);
+        // Not from a preset, which says nothing about what runs
+        for id in cfg.get("stopped").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+            if let Some(camera) = self.camera(id) {
+                camera.feed.set_stopped(true);
+            }
+        }
+        self.saved_stopped = self.stopped();
         Ok(())
     }
 
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
-        self.set_config(cfg)?;
+        self.load(cfg);
         self.render(&mut Hosted(host));
         Ok(())
     }

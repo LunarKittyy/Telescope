@@ -60,7 +60,7 @@ Saved browsers
 {% <upcoming version="5.5.0"> %}
 Each camera has a separate link that works after Telescope restarts, until you press **New link** or remove the camera. Bookmark the **Link** on the card to connect again without scanning. Anyone who has it can send video to your computer.
 
-Where it can, **Link** uses the computer's name (ending in `.local`) and keeps working when the address changes. Otherwise it uses the IP address. **Other links** can be opened for the **IP address**, with a list if the computer has several, and with Tailscale running for a **Tailscale** link that works away from home. A page that's left open connects again after a lost connection or when Telescope starts again. If you stopped the camera in Telescope, it stays stopped until you start it there or tap **Start** on the page.
+Where it can, **Link** uses the computer's name (ending in `.local`) and keeps working when the address changes. Otherwise it uses the IP address. **Other links** can be opened for the **IP address**, with a list if the computer has several, and with Tailscale running for a **Tailscale** link that works away from home. A page that's left open connects again after a lost connection or when Telescope starts again. If you stopped the camera in Telescope, it stays stopped until you start it there or tap **Start** on the page, even if you close Telescope in between.
 
 For another camera, pick **Browser camera** under **Add a source** again. If two devices open the same link, the camera goes to the one that opened it last. This replaces the list of saved browsers.
 

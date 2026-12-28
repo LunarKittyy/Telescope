@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use telescope_core::event::Event;
-use telescope_core::host::Host;
+use telescope_core::host::{Host, RequestId};
 use telescope_core::media::{Codec, FeedEnd, FeedStopper, Packet, VideoFeed};
 use telescope_core::plugin::{Plugin, PluginInfo};
 use telescope_core::source::{ControlClient, StreamSource};
@@ -235,6 +235,80 @@ fn a_browser_stopped_here_stays_stopped_until_its_started_here() {
     r.pump();
     reconnect(&r, &b, SOURCE_ID, "Chrome on Android");
     assert!(r.streaming().is_empty());
+}
+
+/// A browser streams by itself to Telescope's camera.
+fn alone(name: &str) -> (Rig, Browsers) {
+    let (r, b) = window(name);
+    pick(&r, SOURCE_ID);
+    arrive(&r, &b, SOURCE_ID, "Chrome on Android");
+    r.until("the browser streams", |r| streams_from(r, SOURCE_ID));
+    r.pump();
+    (r, b)
+}
+
+#[test]
+fn a_browser_whose_stream_ended_with_an_error_goes_live_when_it_connects_again() {
+    let (r, b) = alone("browser-ended-by-itself");
+    r.worker(0).says("idle", "Not streaming");
+    r.until("the stream is gone", |r| r.streaming().is_empty());
+    r.pump();
+    reconnect(&r, &b, SOURCE_ID, "Chrome on Android");
+    r.until("it streams again", |r| streams_from(r, SOURCE_ID));
+}
+
+#[test]
+fn a_browser_whose_restart_failed_goes_live_when_it_connects_again() {
+    let (r, b) = alone("browser-restart-failed");
+    *r.cameras.fails.lock().unwrap() = Some(("modprobe failed".into(), String::new()));
+    r.cameras.gone.store(true, Ordering::SeqCst);
+    r.w.restart_canvas("panel", RequestId(1), true);
+    r.until("the restart came to nothing", |r| r.streaming().is_empty());
+    r.pump();
+    *r.cameras.fails.lock().unwrap() = None;
+    r.cameras.gone.store(false, Ordering::SeqCst);
+    reconnect(&r, &b, SOURCE_ID, "Chrome on Android");
+    r.until("it streams again", |r| streams_from(r, SOURCE_ID));
+}
+
+#[test]
+fn a_browser_that_was_away_for_hours_goes_live_when_it_connects_again() {
+    let (r, b) = alone("browser-away-for-hours");
+    let feed = b.hub.feed(SOURCE_ID).unwrap();
+    feed.disconnect(feed.generation());
+    r.worker(0).says("reconnecting", "Stream dropped - reconnecting");
+    r.pump();
+    r.skip(3 * 3_600_000);
+    assert!(!feed.stopped());
+    arrive(&r, &b, SOURCE_ID, "Chrome on Android");
+    r.until("it streams", |r| streams_from(r, SOURCE_ID));
+    assert!(feed.page_config().1.get("stopped").is_none());
+}
+
+#[test]
+fn a_plugin_that_goes_away_stops_no_browser_for_the_next_time() {
+    let (r, b) = alone("browser-plugin-off");
+    r.w.remove_plugin_source(SOURCE_ID);
+    r.until("its stream is gone", |r| r.streaming().is_empty());
+    assert!(!b.hub.feed(SOURCE_ID).unwrap().stopped());
+}
+
+#[test]
+fn quitting_stops_no_browser_for_the_next_time() {
+    let (r, b) = alone("browser-quit");
+    r.w.stop_streams_for_quit();
+    r.pump();
+    assert!(!b.hub.feed(SOURCE_ID).unwrap().stopped());
+}
+
+#[test]
+fn a_browser_stopped_before_quitting_stays_stopped() {
+    let (r, b) = alone("browser-stop-and-quit");
+    r.w.stop_all_streams();
+    r.pump();
+    r.w.stop_streams_for_quit();
+    r.pump();
+    assert!(b.hub.feed(SOURCE_ID).unwrap().stopped());
 }
 
 #[test]

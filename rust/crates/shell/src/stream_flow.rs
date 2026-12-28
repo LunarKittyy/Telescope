@@ -20,6 +20,10 @@ use telescope_core::plugin::StreamInfo;
 pub const MAX_SLOTS: u32 = telescope_core::output::MAX_SLOTS;
 /// Before any stream has said how big the camera is (most phones stream 1080p).
 pub const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
+/// Why a stream stopped, where nobody asked for that.
+pub const ENDED_BY_ITSELF: &str = "an error (the worker ended by itself)";
+pub const QUITTING: &str = "quitting";
+pub const SOURCE_GONE: &str = "its plugin source going away";
 
 /// A stream hook to call on plugins.
 #[derive(Clone, Debug, PartialEq)]
@@ -1487,6 +1491,9 @@ impl StreamFlow {
             self.small.remove(source.id_str());
         }
         source.kind.stopped(&source, remote_stop, session.is_some() || was_waking);
+        if remote_stop && (session.is_some() || was_waking) && ![ENDED_BY_ITSELF, QUITTING, SOURCE_GONE].contains(&why) {
+            source.kind.stopped_by_hand();
+        }
         if let Some(session) = session {
             if let Some(worker) = session.worker {
                 host.end_worker(worker);
