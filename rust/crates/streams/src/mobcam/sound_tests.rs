@@ -270,7 +270,9 @@ fn another_size(standard: Standard) {
         *phone.video.lock().unwrap() = size.clone();
         app.play_to_flash();
         let until = Instant::now() + Duration::from_millis(400);
-        while Instant::now() < until {
+        // A busy computer has heard less by then than what is looked at below
+        while Instant::now() < until || app.heard.lock().unwrap().len() < from + 45_600 {
+            assert!(until.elapsed() < Duration::from_secs(20), "the sound stopped after the change");
             app.show_next();
         }
         let late = offsets(&app.flashes[app.flashes.len() - 1..], &app.beeps.lock().unwrap(), app.began, 0);
