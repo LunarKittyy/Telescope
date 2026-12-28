@@ -966,7 +966,7 @@ fn the_feed_hands_a_stream_every_frame_in_order() {
     let (codec, mut video) = BrowserVideo::open(run.feed()).unwrap();
     assert_eq!(codec, Codec::H264);
     for n in 0..5u8 {
-        rtc.video(&[0, 0, 0, 1, 0x41, n], 1000);
+        rtc.video(&[0, 0, 0, 1, if n == 0 { 0x65 } else { 0x41 }, n], 1000);
     }
     let got: Vec<u8> = (0..5).map(|_| video.read().unwrap().data[5]).collect();
     assert_eq!(got, [0, 1, 2, 3, 4]);
