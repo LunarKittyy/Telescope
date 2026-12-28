@@ -184,6 +184,11 @@ fn info(source: &Source, session: &StreamSession) -> StreamInfo {
     StreamInfo { source_id: source.id_str().into(), url: session.url.clone(), session: session.id }
 }
 
+/// Its picture stopped so long ago that its virtual camera got the wait screen (StreamFlow::park).
+fn gone_a_while(source: &SourceRef) -> bool {
+    source.recovering() && source.session().and_then(|s| s.worker).is_some_and(|w| w.parked())
+}
+
 impl StreamFlow {
     pub fn new() -> StreamFlow {
         StreamFlow { next_session_id: 1, ..StreamFlow::default() }
@@ -1289,10 +1294,12 @@ impl StreamFlow {
             start.iter().filter(|id| grid.holds(id) && !leaves(&host.source_by_id(Some(id))) && host.source_there(id)).find_map(|id| Some((last.clone(), id.clone(), grid.output_of(id)?)))
         });
         let makes_way = |s: &SourceRef| heir.as_ref().is_some_and(|(last, ..)| Rc::ptr_eq(last, s));
+        // The joined picture isn't drawn on a camera that is gone while it has another
+        let cant_carry = |s: &SourceRef| { let grid = self.grid.borrow(); grid.joined() && grid.output_of(s.id_str()).is_none_or(|n| n == 0) && gone_a_while(s) };
         let places: Vec<(SourceRef, Option<u32>)> = {
             let grid = self.grid.borrow();
             self.sessions.streams.iter().filter(|s| !makes_way(s)).map(|s| {
-                let place = if leaves(s) || grid.only_in_picture(s.id_str()) { None } else { Some(grid.output_of(s.id_str()).unwrap_or_else(|| s.slot())) };
+                let place = if leaves(s) || grid.only_in_picture(s.id_str()) || cant_carry(s) { None } else { Some(grid.output_of(s.id_str()).unwrap_or_else(|| s.slot())) };
                 (s.clone(), place)
             }).collect()
         };
@@ -1302,9 +1309,9 @@ impl StreamFlow {
         let mut own: Vec<(SourceRef, u32)> = places.iter().filter_map(|(s, place)| Some((s.clone(), (*place)?))).collect();
         own.sort_by_key(|(s, _)| self.grid.borrow().output_of(s.id_str()).is_none()); // before any that joined by itself
         // With no other camera to carry the picture, one past the virtual cameras does, unless its own stream is sent on
-        let needs_carrier = self.grid.borrow().joined() && !own.iter().any(|(_, n)| *n == 0) && !places.iter().any(|(s, place)| place.is_none() && !leaves(s));
+        let needs_carrier = self.grid.borrow().joined() && !own.iter().any(|(_, n)| *n == 0) && !places.iter().any(|(s, place)| place.is_none() && !leaves(s) && !cant_carry(s));
         if needs_carrier {
-            let carrier = own.iter_mut().filter(|(s, n)| goes_nowhere(*n) && !self.grid.borrow().is_sent(s.id_str())).min_by_key(|(s, _)| s.slot());
+            let carrier = own.iter_mut().filter(|(s, n)| goes_nowhere(*n) && !self.grid.borrow().is_sent(s.id_str()) && !gone_a_while(s)).min_by_key(|(s, _)| s.slot());
             if let Some((_, n)) = carrier {
                 *n = 0;
             }
@@ -1318,7 +1325,7 @@ impl StreamFlow {
         let carries = self.grid.borrow().joined() && !taken.contains(&0);
         let rest: Vec<SourceRef> = places.iter().map(|(s, _)| s).filter(|s| !moves.iter().any(|(m, _)| Rc::ptr_eq(m, s))).cloned().collect();
         // The one that carries the picture already goes on doing that
-        let carrier = rest.iter().filter(|s| carries && !leaves(s)).min_by_key(|s| s.slot()).cloned();
+        let carrier = rest.iter().filter(|s| carries && !leaves(s)).min_by_key(|s| (cant_carry(s), s.slot())).cloned();
         for source in rest {
             let to = if carrier.as_ref().is_some_and(|c| Rc::ptr_eq(c, &source)) {
                 0
@@ -1381,7 +1388,7 @@ impl StreamFlow {
         let joined = self.grid.borrow().joined();
         let free = joined && !self.sessions.restarting && !self.sessions.stopping_all && !self.sessions.streams.iter().any(|s| s.slot() == 0);
         let next = self.sessions.streams.iter().filter(|s| free && goes_nowhere(s.slot()) && !self.grid.borrow().is_sent(s.id_str()));
-        if let Some(next) = next.max_by_key(|s| s.slot()).cloned() {
+        if let Some(next) = next.max_by_key(|s| (!gone_a_while(s), s.slot())).cloned() {
             self.move_streams(host, &[(next, 0)]);
         }
     }
@@ -1574,6 +1581,9 @@ impl StreamFlow {
         if let Some(phone) = source.kind.as_phone() {
             phone.refresh_version(session.id);
         }
+        if self.grid.borrow().joined() && session.worker.as_ref().is_some_and(|w| w.parked()) {
+            self.settle(host, &[], &[]); // another camera may have carried the joined picture meanwhile
+        }
         if let Some(worker) = session.worker.as_ref().filter(|w| w.parked()) {
             self.free_vcam_for(host, &[source.slot()]); // the wait screen lets go before the stream takes the camera back
             worker.set_parked(false);
@@ -1585,13 +1595,16 @@ impl StreamFlow {
     }
 
     /// A stream gone a while: its virtual camera gets the wait screen instead of the last frame, until it's back.
-    pub fn park(&self, host: &mut dyn FlowHost, source: &SourceRef) {
+    pub fn park(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
         let Some(worker) = source.session().and_then(|s| s.worker) else { return };
         if !source.recovering() || worker.parked() {
             return;
         }
         log::info!("{} has been gone a while; the virtual camera shows the wait screen", source.kind.name());
         worker.set_parked(true);
+        if self.grid.borrow().joined() {
+            self.settle(host, &[], &[]);
+        }
         self.announce_idle_outputs(host, &[]);
     }
 }

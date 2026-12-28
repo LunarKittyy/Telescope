@@ -342,6 +342,33 @@ fn the_main_window_has_a_tile_for_it_that_switches_layouts() {
 }
 
 #[test]
+fn a_layout_goes_out_on_another_camera_while_the_one_that_carries_it_is_gone() {
+    use telescope_shell::worker::WorkerEvent;
+    let r = opened("pic-carrier-gone", json!([{"source": "pixel", "output": 0}, {"source": "oneplus"}, {"source": "third", "output": 1}]), true);
+    stream(&r, 3);
+    is_going(&r, &[("pixel", 0), ("third", 1), ("oneplus", NOWHERE)]);
+    let gone = || {
+        r.worker(0).says("ok", "Streaming");
+        r.pump();
+        r.worker(0).says("reconnecting", "Stream dropped - reconnecting");
+        r.pump();
+        r.w.with_flow(|flow, host| flow.park(host, &r.source("pixel")));
+    };
+    gone();
+    is_going(&r, &[("pixel", NOWHERE + 1), ("third", 1), ("oneplus", 0)]);
+    assert!(!r.worker(2).is_parked());
+    r.worker(0).event(WorkerEvent::Reconnected);
+    is_going(&r, &[("pixel", 0), ("third", 1), ("oneplus", NOWHERE)]);
+    assert!(!r.worker(0).is_parked() && !r.worker(2).is_parked());
+    // Off while it's gone, Telescope is still that camera's
+    gone();
+    telescope_shell::host::Ctx { state: &mut r.w.state.borrow_mut(), me: "shortcuts".into() }.run_action("composite", "composite.on", &json!({"op": "off"}));
+    r.w.process();
+    r.until("only the two with a virtual camera are left", |r| r.streaming().len() == 2);
+    is_going(&r, &[("pixel", 0), ("third", 1)]);
+}
+
+#[test]
 fn its_tile_says_when_no_camera_carries_it_any_more_and_drops_the_old_picture() {
     let r = opened("pic-tile-gone", json!([{"source": "pixel", "output": 0}, {"source": "oneplus", "output": 1}, {"source": "third", "output": 2}]), true);
     r.w.ui.show().unwrap();

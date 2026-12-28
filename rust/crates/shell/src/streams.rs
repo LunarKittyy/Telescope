@@ -2073,10 +2073,7 @@ impl Window {
         let source = self.source(Some(sid).filter(|s| !s.is_empty()));
         match what {
             "park" => {
-                let flow = self.streams.flow.borrow();
-                let mut host = Host { w: self };
-                flow.park(&mut host, &source);
-                drop(flow);
+                self.with_flow(|flow, host| flow.park(host, &source));
                 self.process();
             }
             "unreachable" => {
