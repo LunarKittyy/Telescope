@@ -363,6 +363,26 @@ fn a_dialog_of_a_card_out_of_view_is_still_read() {
 }
 
 #[test]
+fn a_card_folded_since_last_time_leaves_the_keys_to_the_window() {
+    let folder = telescope_core::testing::scratch_dir("a11y-folded-keys");
+    std::fs::write(folder.join(CONFIG_FILENAME), serde_json::json!({"version": 3, "collapsed": ["photos/Photos"]}).to_string()).unwrap();
+    let w = build(&folder);
+    w.ui.show().unwrap();
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+    w.process();
+    let focused = || telescope_shell::input::focused_box(&w.ui).map(|(_, _, width, height)| (width, height));
+    let size = w.ui.window().size().to_logical(w.ui.window().scale_factor());
+    assert_eq!(focused(), Some((size.width, size.height)));
+
+    // The control with the focus goes away: the next key still finds the window
+    let inner = i_slint_core::window::WindowInner::from_pub(w.ui.window());
+    *inner.focus_item.borrow_mut() = Default::default();
+    telescope_shell::input::keep_focus(&w.ui);
+    assert_eq!(focused(), Some((size.width, size.height)));
+    w.shut_down();
+}
+
+#[test]
 fn the_zoom_slider_reads_its_value_with_units() {
     let w = build(&telescope_core::testing::scratch_dir("a11y-zoom"));
     w.ui.window().set_size(slint::LogicalSize::new(1300.0, 9000.0));
