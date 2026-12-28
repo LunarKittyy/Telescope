@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-COLOURS = {"orange": (225, 120, 30), "pink": (205, 50, 160), "teal": (30, 150, 160), "person": (45, 80, 200)}
+COLOURS = {"orange": (225, 120, 30), "pink": (205, 50, 160), "teal": (30, 150, 160), "person": (45, 80, 200), "olive": (150, 150, 40), "red": (200, 40, 40)}
 PORT, FPS = 8099, 20
 WIDTH, HEIGHT, CELL, ACROSS, BITS = 640, 360, 40, 8, 16
 LEFT, TOP = 160, 100  # of the cells

@@ -11,6 +11,7 @@ python3 automation/end-to-end/rig.py list
 python3 automation/end-to-end/rig.py run a_day --seed 7 --steps 500   # a longer day with other steps
 python3 automation/end-to-end/rig.py run a_day first_download --vision Telescope-vision-linux-*.zip   # with the effects that find people
 python3 automation/end-to-end/rig.py run a_day --home 5.4.1   # the first day after an update
+python3 automation/end-to-end/rig.py run a_day --no-phone     # a day without the emulator, which needs 2 GB less memory
 python3 automation/end-to-end/rig.py long --for 2h        # one long stream, and what grew
 python3 automation/end-to-end/rig.py cable --vm "ssh tester@fedora-vm" --desktop Telescope-x86_64.AppImage   # a pretend USB phone, about 2 minutes
 ```
@@ -24,6 +25,7 @@ Linux with `/dev/kvm` and unprivileged user namespaces, 5 GB of free memory, and
 - the Android SDK with `emulator`, `platform-tools` and `system-images;android-36;google_apis;x86_64` (`--image` takes another one)
 - `kwin_wayland`, `pipewire`, `wireplumber`, `pactl`, `parec`, `dnsmasq`, `dbus-daemon`, `gdbus`, at-spi2 and a C compiler
 - Python 3.12 or newer with av, numpy, Pillow and PyGObject
+- for `a_day` also `ffmpeg` with SRT, GStreamer with its PipeWire plugin, `pw-dump`, libei and Chromium or Chrome
 
 ## Bad networks
 
@@ -35,9 +37,13 @@ A scenario can use any profile: `rig.lab.wifi("thin-link")`, then `rig.lab.wifi(
 
 `a_day` keeps one desktop app open and does what a person does in a day, in a random order. That's start and stop, layouts with up to four cameras, effects, presets, wait screens, Blur now, settings, window sizes, sound, a phone that goes away. Telescope #2 to #4 are set up, given to other cameras, taken away and removed while they are read. After every step it checks that the virtual camera shows the right cameras in the right places, live and not black, that no banner is left over and that the log has no error. The phone is one camera. The others are in `test_cameras.py`: each has its own colour and the time in its picture, which is how an old picture shows. A single picture of another camera is an error too, on any of the virtual cameras.
 
+Two more cameras are added during the day like a person would, in the **Cameras** window. One is an app that sends picture and sound over SRT or RTMP, the other a Chromium with the browser camera's link open. They drop out for a while.
+
+The other ways out are checked for what arrives. A program takes the picture through PipeWire, the sound is listened to, photos and stacks have to open and show the right camera and nothing may be left half written. The On Air sign is read in a browser, a pretend smart home hub is told and a headset's page has to show both eyes. Layouts are put together with the mouse in the editor and have to look the same on the virtual camera, also after an undo. Presets are saved, renamed, copied, deleted and applied, also while their camera is away. Shortcuts, `--action` and the MCP server work at the same moment as somebody in the window.
+
 `--vision` takes the download that finds people, a file of the releases. Background, Auto framing, Privacy blur and Expose for my face are then part of the day, on a fourth camera with one or two people in front of a striped wall. Once a wall is blurred or replaced, no picture may show its stripes. `--home 5.4.1` starts the day with the settings in `rust/fixtures/homes/5.4.1.json`.
 
-It prints a line for each step. What went wrong is in `day/found.txt` in the output folder, with a screenshot and the camera's picture. The same `--seed` does the same steps. A new control in the app gets a method in `day.py` and a line in `steps`.
+It prints a line for each step. What went wrong is in `day/found.txt` in the output folder, with a screenshot and the camera's picture. The same `--seed` does the same steps. `--often "by hand"` does the step with that name ten times as often. A new control in the app gets a method and a line in `steps` of `day.py`. Outputs are in `day_outputs.py`, layouts and presets in `day_picture.py`, sources, Settings and plugins in `day_setup.py`.
 
 ## The first download
 
@@ -58,6 +64,8 @@ The files it needs are copied over SSH. `cable_phone.py` connects a phone to the
 - `lab.py` sets up a separate network, screen, message bus and sound server with Linux namespaces. The computer's own cameras, sound cards, USB ports and running Telescope are out of reach in there. It all closes with the command.
 - `phone.py` starts the emulator. Its Wi-Fi is that network and both apps find each other on it like on a home network. Its back camera plays a video that `picture.py` draws. It reads and taps the screen through `uiautomator`.
 - `desktop.py` presses buttons and reads texts through accessibility, like a screen reader, and uses `--action` for the rest.
+- `hand.py` moves the mouse and types, through the same way into KWin a remote desktop uses.
+- `more_cameras.py` has the app that sends its picture and the browser.
 - `wifi.py` connects the emulator's network device to the computer's and delays or drops packets, using the link in `../smoothness/linkemu.py`.
 - `--gpu host` gives the emulator this computer's graphics card. With it, `phone_draws` checks the switches between phone and computer. Without it, the scenario checks that effects too heavy for the phone are refused.
 - `picture.py` finds the code in the pictures at the other end. It gives the frame's number, how the picture is turned, how far it's zoomed and its colours. The delay is worked out from the number and the time.

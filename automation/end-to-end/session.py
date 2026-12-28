@@ -50,7 +50,8 @@ class Session:
     def open(self) -> None:
         for name in self.args.scenarios:
             load(name)
-        for what, path in (("desktop app", self.args.desktop), ("phone app", self.args.apk), ("emulator", self.args.sdk / "emulator" / "emulator"), ("Android image", self.args.sdk / self.args.image)):
+        phone = [] if self.args.no_phone else [("phone app", self.args.apk), ("emulator", self.args.sdk / "emulator" / "emulator"), ("Android image", self.args.sdk / self.args.image)]
+        for what, path in [("desktop app", self.args.desktop), *phone]:
             if not path.exists():
                 raise Trouble(f"there's no {what} at {path}, see README.md")
         work = self.out / "lab"
@@ -255,7 +256,7 @@ class Session:
                 results.append({"scenario": name, "turn": turn + 1, "verdict": verdict, "seconds": round(time.monotonic() - began, 1), "problem": problem, "notes": self.notes})
                 print(f"{verdict:5} {name:{width}}  {results[-1]['seconds']:5.1f} s  {'; '.join(filter(None, [problem, *self.notes]))}", flush=True)
                 (self.out / "results.json").write_text(json.dumps(results, indent=1))
-                if self.lab.running["emulator"].poll() is not None:
+                if not self.args.no_phone and self.lab.running["emulator"].poll() is not None:
                     raise Trouble(f"the emulator quit during {name}")
         count = {v: sum(r["verdict"] == v for r in results) for v in ("pass", "known", "FAIL")}
         print(f"{count['pass']} passed, {count['known']} known, {count['FAIL']} failed. Screenshots and logs are in {self.out}")
@@ -285,12 +286,14 @@ class Session:
         return problems
 
     def _evidence(self, folder: Path) -> list:
-        self.phone.screenshot(folder / "phone.png")
         self.lab.screenshot(folder / "desktop.png")
         if frames := self.camera.since(0):
             from PIL import Image
             _, (w, h, _, _), data = frames[-1]
             Image.fromarray(picture.i420_to_rgb(data, w, h)).save(folder / "virtual-camera.png")
+        if self.args.no_phone:
+            return []
+        self.phone.screenshot(folder / "phone.png")
         self.phone.save_log(folder / "phone.log")
         return [f"the phone app crashed: {line}" for line in self.phone.crashes()[:1]]
 
@@ -305,6 +308,8 @@ class Session:
             log = self.desktop.log.read_text(errors="replace")
             (folder / "desktop.log").write_text(log)
             problems += [f"the desktop panicked: {line}" for line in log.splitlines() if "CRASH panic" in line][:1]
+        if self.args.no_phone:
+            return problems
         if left := self.phone.forwards():
             problems.append(f"{len(left)} adb forwards left after the desktop quit: {left[0]}")
         self.phone.kill()

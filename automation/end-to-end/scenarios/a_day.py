@@ -7,11 +7,12 @@ LIMITS = {"memory": (80, "MB"), "graphics memory": (110, "MB"), "files": (20, ""
 
 
 def run(rig):
-    day = Day(rig, rig.args.seed, home=rig.args.home)
+    day = Day(rig, rig.args.seed, phone=not rig.args.no_phone, home=rig.args.home)
     day.begin()
     try:
         day.use(seconds=None if rig.args.steps else 200, steps=rig.args.steps or 1000)
-        before, after = day.before, day.rest()
+        after = day.rest()
+        before = day.before if day.before_of == day.started else after  # the last start may not have seen enough use to compare
     finally:
         day.end()
     rig.notes.append(f"{day.at} steps, " + ", ".join(f"{what} {before[what]:.0f} to {now:.0f}{LIMITS[what][1]}" for what, now in after.items()))
