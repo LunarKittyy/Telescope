@@ -111,7 +111,8 @@ class Setup:
 
     def page_stopped(self) -> bool:
         """Whether the browser camera's page is open while its stream is stopped."""
-        return "red" in self.more and not self.more["red"].away and not (self.streaming and "red" in self.live())
+        carries = self.layout and self.main == "red"  # a layout can go out with the camera picked for Telescope
+        return "red" in self.more and not self.more["red"].away and not (self.streaming and ("red" in self.live() or carries))
 
     def stays_stopped(self) -> None:
         """A page that connects again by itself doesn't start a camera that was stopped, and says so."""

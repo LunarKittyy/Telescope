@@ -152,6 +152,8 @@ class Kinds:
     def no_layout(self) -> str:
         self.act("composite.on", mode="off")
         self.layout = None
+        if not self.live():
+            self.streaming = False  # nothing else was out, and the next layout doesn't start by itself
         return "layout off"
 
     def shown_soon(self) -> bool:
@@ -274,6 +276,7 @@ class Kinds:
 
     def sound_server(self) -> str:
         """PipeWire is restarted, as an update or somebody with a sound problem does."""
+        self.excused = "the sound server let go of it"
         gone = self.dice.choice([0, 0, 3])
         self.drop_readers()
         self.rig.lab.restart_sound(gone)

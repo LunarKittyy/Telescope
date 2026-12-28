@@ -342,6 +342,8 @@ class Day(Outputs, Picture, Setup, Kinds):
             if self.changed.get(source) or crowd:
                 continue
             part = rgb[int(y * h / 2):int((y + down) * h / 2), int(x * w / 2):int((x + across) * w / 2)]
+            if w * across < 400:
+                continue  # a program's picture is small, and a tile's corner in it is mostly its edge
             if source == "phone":
                 if not clear(0, 0, 1, 1):
                     continue
@@ -369,7 +371,8 @@ class Day(Outputs, Picture, Setup, Kinds):
     def phone_in(frame, x=0, y=0, across=1, down=1):
         _, (w, h, _, _), data = frame
         rgb = picture.i420_to_rgb(data, w, h, 2)
-        seen = picture.find(rgb[int(y * h / 2):int((y + down) * h / 2), int(x * w / 2):int((x + across) * w / 2)])
+        edge = 2 if across < 1 else 0  # a row of the tile under it would count as one of the code's squares
+        seen = picture.find(rgb[int(y * h / 2) + edge:int((y + down) * h / 2) - edge, int(x * w / 2) + edge:int((x + across) * w / 2) - edge])
         return seen if seen and seen.number is not None else None
 
     def sources_in(self, frame, shown: list, before=None) -> str:
@@ -416,7 +419,11 @@ class Day(Outputs, Picture, Setup, Kinds):
                 if problem:
                     time.sleep(5 if self.hides_crowds else 2)  # Privacy blur counts for a while before it hides or shows
                     again = self.wrong()
-                    problem = f"right at first, then {problem}{'' if again else ', for a moment'}"
+                    if not again and waits_for_processor() > 30 and re.search(r"different pictures|pictures a second|is frozen|no pictures", problem):
+                        print(f"{self.at:4} busy  for a moment: {problem}", flush=True)
+                        problem = ""
+                    else:
+                        problem = f"right at first, then {problem}{'' if again else ', for a moment'}"
             if not problem and self.dice.random() < 0.3:
                 # A camera that was away may still be connecting again, which its last picture doesn't show
                 until = time.monotonic() + 8
@@ -492,6 +499,10 @@ class Day(Outputs, Picture, Setup, Kinds):
             if frames := (self.extra.at(slot) if slot else self.rig.camera).since(0):
                 _, (w, h, _, _), data = frames[-1]
                 Image.fromarray(picture.i420_to_rgb(data, w, h, 2)).save(folder / f"{self.at}-camera{slot or ''}.png")
+        for source, watch in self.program_watches.items():
+            if frames := watch.camera.since(0):
+                _, (w, h, _, _), data = frames[-1]
+                Image.fromarray(picture.i420_to_rgb(data, w, h, 2)).save(folder / f"{self.at}-program-{source}.png")
 
     def new_log(self) -> list:
         """Errors and panics since the last look, and the banners that came up."""
