@@ -13,6 +13,9 @@ def run(rig):
     try:
         day.use(seconds=None if rig.args.steps else 200, steps=rig.args.steps or 1000)
         after = day.rest()
+        # Memory is given back some seconds after the last stream ends
+        if day.before_of == day.started and after["memory"] - day.before["memory"] > LIMITS["memory"][0]:
+            after = day.rest()
         before = day.before if day.before_of == day.started and day.more_cameras() <= day.before_with else after  # the last start or set of cameras may not have seen enough use to compare
     finally:
         day.end()
