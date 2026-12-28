@@ -698,6 +698,17 @@ fn extra_cameras_show_up_and_can_be_removed() {
         r.ui("devices", "shown", vec![]);
         assert_eq!((r.plugin.panel.extras_enabled, r.plugin.panel.extras_tip.contains("Stop the streams")), (free, !free), "{streams} streams, one on {slot}");
     }
+
+    // With the tab still open
+    for (slots, free) in [(vec![], true), (vec![0, 1], false), (vec![0], true)] {
+        r.host.cameras = slots.iter().map(|slot| (*slot, format!("network:{slot}"), None, None)).collect();
+        r.plugin.on_event(&mut r.host, &Event::StreamsChanged { count: slots.len() as u32 });
+        assert_eq!((r.plugin.panel.extras_enabled, r.plugin.panel.extras_tip.contains("Stop the streams")), (free, !free), "streams on {slots:?}");
+        assert_eq!(r.plugin.camera_props()["extras-enabled"], json!(free));
+    }
+    r.ui("virtual-camera", "extras-clicked", vec![]);
+    r.plugin.on_event(&mut r.host, &Event::StreamsChanged { count: 0 });
+    assert!(!r.plugin.panel.extras_enabled && r.plugin.panel.extras.text == "Removing…", "a stream that stops meanwhile changes nothing");
 }
 
 #[test]

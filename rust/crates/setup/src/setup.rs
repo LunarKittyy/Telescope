@@ -907,13 +907,19 @@ impl SetupPlugin {
 
     pub fn refresh_extras(&mut self, host: &mut dyn Host, text: Option<String>, kind: &str) {
         let extras: Vec<u32> = (1..self.outputs.max_slots()).filter(|n| self.outputs.slot_ready(*n)).collect();
-        let busy = extras.iter().any(|n| host.stream_on_camera(*n).is_some());
         let text = text.unwrap_or_else(|| extras.iter().map(|n| self.outputs.slot_label(*n)).collect::<Vec<_>>().join(", "));
         let p = &mut self.panel;
         p.extras = Line::new(text, kind);
         p.extras_shown = !extras.is_empty() || kind != "status_dim";
         p.extras_button = !extras.is_empty();
-        p.extras_enabled = !extras.is_empty() && !busy && !p.removing;
+        self.sync_extras_button(host);
+    }
+
+    /// Remove works while no stream goes to an extra camera. The line next to it stays, such as "Removing…".
+    fn sync_extras_button(&mut self, host: &mut dyn Host) {
+        let busy = (1..self.outputs.max_slots()).any(|n| host.stream_on_camera(n).is_some());
+        let p = &mut self.panel;
+        p.extras_enabled = p.extras_button && !busy && !p.removing;
         p.extras_tip = if busy {
             tr("Stop the streams going to them first.")
         } else {
@@ -1563,6 +1569,10 @@ impl Plugin for SetupPlugin {
             }
             Event::StreamStartBegan | Event::StreamStarted { .. } => self.clear_usb_offer(host),
             Event::StreamStopped => self.update_usb_offer(host),
+            Event::StreamsChanged { .. } => {
+                self.sync_extras_button(host);
+                self.refresh(host, &["virtual-camera"]);
+            }
             Event::Posted { owner, token, data } if owner == NAME => {
                 let sections = self.on_posted(host, token, data);
                 if matches!(token.as_str(), "uc-done" | "v4l-loaded" | "v4l-unloaded" | "persisted" | "removed-all") {
