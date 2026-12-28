@@ -13,7 +13,7 @@ use telescope_core::adb::{self, Device, Limits};
 use telescope_core::forwards;
 use telescope_core::media::OpenStop;
 
-const SERVER: &[u8] = include_bytes!("../../scrcpy/scrcpy-server-v5.1");
+const SERVER: &[u8] = include_bytes!("../../scrcpy/scrcpy-server-v5.2");
 const LIST_TIME: Duration = Duration::from_secs(15);
 const PUSH_TIME: Duration = Duration::from_secs(20);
 const SHORT_TIME: Duration = Duration::from_secs(5);

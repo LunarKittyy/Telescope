@@ -65,11 +65,15 @@ def update(new: str) -> int:
 
     # Every place is found before anything is written
     edits = {}
-    for path, around in PLACES:
+    had = hashlib.sha256((FOLDER / f"scrcpy-server-v{old}").read_bytes()).hexdigest()
+    swaps = [(path, around.format(old), around.format(new)) for path, around in PLACES]
+    # The test that pins the bundled server's checksum
+    swaps.append((PROTOCOL.with_name("tests.rs"), f'("{old}", "{had}")', f'("{new}", "{found}")'))
+    for path, before, after in swaps:
         text = edits.get(path) or path.read_text(encoding="utf-8")
-        if around.format(old) not in text:
-            raise SystemExit(f"Nothing changed. {path.relative_to(ROOT)} has no {around.format(old)!r}.")
-        edits[path] = text.replace(around.format(old), around.format(new))
+        if before not in text:
+            raise SystemExit(f"Nothing changed. {path.relative_to(ROOT)} has no {before!r}.")
+        edits[path] = text.replace(before, after)
 
     files = {path: text.encode() for path, text in edits.items()} | {FOLDER / name: server, FOLDER / "LICENSE": licence}
     changed = []

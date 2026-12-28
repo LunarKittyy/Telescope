@@ -220,7 +220,7 @@ fn settings_are_kept_for_each_phone() {
 fn the_vendored_server_is_the_released_one() {
     let digest = ring::digest::digest(&ring::digest::SHA256, adb::server_bytes());
     let hex: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
-    assert_eq!((protocol::VERSION, hex.as_str()), ("5.1", "7adb82c9634e015df3b34d7eef44a2a0fde4cd2a5d302a886e438e47f15c1739"));
+    assert_eq!((protocol::VERSION, hex.as_str()), ("5.2", "24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56"));
 }
 
 /// Stands in for the server behind a forward: nothing listens at first, then it takes the video and control sockets and sends video.
@@ -358,7 +358,7 @@ fn a_wireless_phone_adb_dropped_is_connected_again_and_streams() {
     drop(feed);
     let calls = calls(&folder);
     let start = calls.lines().find(|l| l.contains("video_source=camera")).unwrap();
-    for part in ["-s 10.0.0.2:5555 shell CLASSPATH=/data/local/tmp/telescope-scrcpy.jar", "com.genymobile.scrcpy.Server 5.1", "audio=false",
+    for part in ["-s 10.0.0.2:5555 shell CLASSPATH=/data/local/tmp/telescope-scrcpy.jar", "com.genymobile.scrcpy.Server 5.2", "audio=false",
                  "control=true", "tunnel_forward=true", "camera_id=1", "camera_size=1920x1440", "camera_fps=30", "capture_orientation=270"] {
         assert!(start.contains(part), "{part} in {start}");
     }
