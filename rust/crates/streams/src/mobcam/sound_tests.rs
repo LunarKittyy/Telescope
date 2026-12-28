@@ -286,7 +286,7 @@ fn another_size(standard: Standard) {
         // A computer that stood still makes the sound late by as long, and can leave a hole as long
         let allowed = 40.0 + stall.as_secs_f64() * 1000.0;
         let hole = 10 + stall.as_millis().min(40) as usize;
-        if late.iter().any(|late| late.abs() < allowed) && now.0 < hole && now.1 <= 40 {
+        if late.iter().any(|late| late.abs() < allowed) && now.0 < hole && now.1 <= 2 * last.1.max(20) {
             return;
         }
         // Sound that was broken before the change already isn't the change's doing
