@@ -341,17 +341,16 @@ impl Codec {
         self.copier.usable()
     }
 
-    /// Whether the next pictures may stay on the card for import (VA-API only); the pool is sized at the first picture, so a decoder started without the wish copies to memory until it is opened again.
+    /// Whether the next pictures may stay on the card for import; the pool is sized at the first picture, so room for them is made in every stream before anything wants it.
     #[cfg(surfaces)]
     pub(crate) fn surfaces(&mut self, wish: bool) {
-        // On Windows the room is made for every stream: the camera opens after the first picture, and a plain stream's pictures are kept for it then
-        let room_for_camera = cfg!(windows) && !self.fit_room;
-        if (wish || room_for_camera) && !self.surface_room && self.hw == Some(import_mod::HW) {
+        // The camera can open and frame steps can move to the card after the first picture, and the pool can't grow then
+        if (wish || !self.fit_room) && !self.surface_room && self.hw == Some(import_mod::HW) {
             // SAFETY: the context is live, and the pool isn't made yet while it holds no hardware frames context
             unsafe {
                 if (*self.ctx).hw_frames_ctx.is_null() {
                     (*self.ctx).extra_hw_frames = 1 + import_mod::MAX_HELD as i32;
-                    if wish {
+                    if wish || cfg!(target_os = "linux") {
                         self.surface_room = true;
                     }
                     self.fit_room = true;
