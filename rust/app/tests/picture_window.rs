@@ -873,3 +873,47 @@ fn a_shortcut_pressed_on_and_off_again_at_once_starts_no_camera() {
     r.w.process();
     r.until("on again it has its camera", |r| r.streaming().len() == 2);
 }
+
+/// Why a source can't be picked for a place, "" when it can.
+fn why_not(r: &Rig, n: u32, id: &str) -> String {
+    call(r, "camera-pick", &[SValue::Number(n.into())]);
+    let why = r.rows("camera-choices").iter().find(|c| c["id"] == id).expect("it's in the list")["why"].clone();
+    call(r, "camera-pick", &[SValue::Number(-1.0)]);
+    why
+}
+
+const NEEDS_ONE: &str = "The picture needs a camera that has no virtual camera of its own.";
+
+#[test]
+fn the_last_camera_that_can_carry_the_picture_stays_there_whether_it_has_telescope_or_nothing() {
+    for (name, cameras) in [("pic-last-own", json!([{"source": "oneplus", "output": 1}, {"source": "pixel", "output": 0}])), ("pic-last-only", json!([{"source": "oneplus", "output": 1}, {"source": "pixel"}]))] {
+        let r = opened(name, cameras, true);
+        stream(&r, 2);
+        assert_eq!((why_not(&r, 2, "pixel").as_str(), why_not(&r, 1, "pixel").as_str()), (NEEDS_ONE, ""), "{name}");
+        // Where another one is, that carries the picture from then on
+        pick(&r, 1, "pixel");
+        let carried = r.w.streams.flow.borrow().sessions.streams.iter().any(|s| s.id_str() == "oneplus" && s.slot() != 1);
+        assert!(carried && places(&r)[1] == "Pixel" && r.rows("camera-places")[0]["problem"].is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn a_camera_the_layout_doesnt_show_carries_the_picture_after_the_last_one_took_its_place() {
+    let r = opened("pic-last-hidden", json!([{"source": "third", "output": 1}, {"source": "pixel"}]), true);
+    stream(&r, 2);
+    pick(&r, 1, "pixel");
+    is_going(&r, &[("pixel", 1), ("third", 0)]);
+}
+
+#[test]
+fn the_only_camera_under_the_picture_is_neither_dragged_nor_taken_from_a_place_past_the_virtual_ones() {
+    let r = opened("pic-last-past", json!([{"source": "pixel", "output": 1}, {"source": "third", "output": 4}]), true);
+    stream(&r, 2);
+    assert_eq!((r.rows("camera-places")[4]["can-remove"].as_str(), why_not(&r, 2, "third").as_str()), ("false", NEEDS_ONE));
+    call(&r, "camera-swap", &[SValue::Number(4.0), SValue::Number(2.0)]);
+    call(&r, "camera-remove", &[SValue::Number(4.0)]);
+    assert_eq!(places(&r)[4], "Third");
+    // Dragged onto another camera it changes places with that one, which carries the picture then
+    call(&r, "camera-swap", &[SValue::Number(4.0), SValue::Number(1.0)]);
+    assert_eq!((places(&r)[1].as_str(), places(&r)[4].as_str()), ("Third", "Pixel"));
+}
