@@ -548,7 +548,7 @@ component StreamLine inherits HeldRow {
                     enabled: !stream.needed;
                     label: @tr("Take out");
                     tip: @tr("Take out");
-                    tip-detail: stream.needed ? @tr("The picture needs a camera that has no virtual camera of its own.") : @tr("Stop this camera.");
+                    tip-detail: stream.needed ? @tr("The layout goes out through this camera. First add another one that is only in the layout.") : @tr("Stop this camera.");
                     clicked => { root.leave-clicked(); }
                 }
             }

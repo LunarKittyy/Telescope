@@ -8167,6 +8167,9 @@ msgstr "Bản dựng nightly mới nhất là {version}."
 msgid "The latest stable build is {version}."
 msgstr "Bản dựng ổn định mới nhất là {version}."
 
+msgid "The layout goes out through this camera. First add another one that is only in the layout."
+msgstr ""
+
 msgid "The level needs a phone's motion sensors."
 msgstr "Thước thủy cần có cảm biến chuyển động của điện thoại."
 
