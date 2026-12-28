@@ -2410,6 +2410,11 @@ impl FlowHost for Host<'_> {
         st.index("microphone").is_some_and(|i| st.slots[i].stopped.is_none())
             && st.plugin_config("microphone").is_some_and(|c| c.get("enabled") == Some(&Value::Bool(true)))
     }
+    fn mic_saved_on(&self, source_id: &str) -> bool {
+        let st = self.w.state.borrow();
+        st.index("microphone").is_some_and(|i| st.slots[i].stopped.is_none())
+            && crate::profiles::device_plugin_configs(&st.settings_now(), Some(source_id)).get("microphone").is_some_and(|c| c["enabled"] == true)
+    }
     fn apply_state(&mut self, session_id: u64, state: &Value, source: &SourceRef) {
         let (w, source, state) = (self.w.clone(), source.clone(), state.clone());
         slint::Timer::single_shot(Duration::ZERO, move || w.apply_state(&source, session_id, state));

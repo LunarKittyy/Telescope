@@ -76,6 +76,17 @@ struct Mic {
 }
 
 impl Mic {
+    /// The Start and Stop button.
+    fn press_start_stop(&self) {
+        self.r.w.toggle_stream();
+        self.settle();
+    }
+
+    fn until_streaming(&self, ids: [&str; 2]) {
+        self.r.until("both streaming", |r| ids.iter().all(|id| r.streaming().iter().any(|s| s == id)));
+        self.settle();
+    }
+
     /// A property of the mic's card, as the window has it.
     fn prop(&self, name: &str) -> SValue {
         let ui = &self.r.w.ui;
@@ -130,11 +141,20 @@ impl Mic {
     }
 }
 
+/// two_cams with both in the grid, as a window with several cameras has them.
+fn two_in_the_grid(name: &str) -> Mic {
+    let m = two_cams(name);
+    for (id, place) in [("pixel", 0), ("oneplus", 1)] {
+        m.r.w.state.borrow().grid.borrow_mut().put(id, place);
+    }
+    m
+}
+
 /// pixel streams and has the mic; oneplus started next to it and has the panels.
 fn two_cams(name: &str) -> Mic {
     let (backend, workers) = (Arc::new(Backend::default()), Arc::new(Running::default()));
     let (b, made) = (backend.clone(), workers.clone());
-    let r = Rig::with(name, move |_, heard| {
+    let r = Rig::with(name, move |link, heard| {
         let make_worker: MakeWorker = Box::new(move |url, _open, _sink, _status| {
             let mut all = made.0.lock().unwrap();
             all.push((url.to_string(), false));
@@ -142,7 +162,7 @@ fn two_cams(name: &str) -> Mic {
         });
         let mic = MicrophonePlugin::new(b, Some(Arc::new(Routes) as Arc<dyn AudioRoutes>))
             .with_parts(make_worker, Box::new(|job| job()), Box::new(String::new));
-        vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, Box::new(mic)]
+        vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, Box::new(mic), Box::new(rig::Picker(link.clone()))]
     });
     r.emit(Event::PhonesChanged { count: 2 }); // the card is greyed out until then
     r.pump();
@@ -255,4 +275,59 @@ fn the_mic_can_move_to_a_camera_once_it_streams_not_while_it_starts() {
     assert!(m.flag("toggle-enabled"));
     m.toggle(true);
     assert_eq!((m.main().as_deref(), m.enabled()), (Some("third"), true));
+}
+
+#[test]
+fn after_stop_and_start_the_mic_is_on_for_the_camera_it_was_on_for() {
+    for shown in ["pixel", "oneplus"] {
+        let m = two_in_the_grid("mic-stop-start");
+        m.focus(shown);
+        m.press_start_stop();
+        assert!(m.running().is_empty());
+        m.press_start_stop();
+        m.until_streaming(["pixel", "oneplus"]);
+        assert_eq!(m.running(), ["http://pixel/v1/audio"], "with {shown} on the panels");
+        assert_eq!((m.r.shown().as_deref(), m.main().as_deref()), (Some(shown), Some("pixel")));
+        assert_ne!(m.saved("oneplus"), true, "only one of them has it");
+    }
+}
+
+#[test]
+fn a_stop_in_the_middle_of_a_start_leaves_the_picked_camera_and_its_mic() {
+    let m = two_in_the_grid("mic-stop-in-start");
+    m.focus("pixel");
+    m.press_start_stop();
+    m.r.link.hold_wakes_of("oneplus", true);
+    m.press_start_stop();
+    m.r.until("the first one", |r| r.streaming() == ["pixel"]);
+    m.settle();
+    assert_eq!(m.r.shown().as_deref(), Some("oneplus"), "it starts with its own settings");
+    let taken_away = m.backend.torn_down.load(Ordering::SeqCst);
+    m.press_start_stop();
+    m.r.link.hold_wakes_of("oneplus", false);
+    m.settle();
+    assert!(m.r.streaming().is_empty());
+    assert_eq!(m.r.w.state.borrow().selected.as_deref(), Some("pixel"));
+    m.press_start_stop();
+    m.until_streaming(["pixel", "oneplus"]);
+    assert_eq!(m.running(), ["http://pixel/v1/audio"]);
+    assert_eq!(m.backend.torn_down.load(Ordering::SeqCst), taken_away, "apps keep the same microphone throughout");
+}
+
+#[test]
+fn a_restart_of_another_camera_never_switches_its_mic_on() {
+    let m = two_in_the_grid("mic-restart");
+    m.toggle(true); // on for oneplus
+    m.focus("pixel");
+    m.r.stop(Some("oneplus"));
+    m.settle();
+    m.toggle(false); // it was handed to pixel, where somebody switches it off
+    m.r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
+    m.until_streaming(["pixel", "oneplus"]);
+    m.focus("oneplus");
+    m.toggle(false);
+    m.r.w.state.borrow().file.save(&mut { let mut cfg = m.r.w.state.borrow().file.load(); cfg["devices"]["pixel"]["plugin_configs"]["microphone"]["enabled"] = json!(true); cfg });
+    m.r.w.with_flow(|flow, host| flow.reconnect_stream(host, Some("pixel")));
+    m.until_streaming(["pixel", "oneplus"]);
+    assert_eq!((m.main().as_deref(), m.running().len()), (Some("oneplus"), 0));
 }
