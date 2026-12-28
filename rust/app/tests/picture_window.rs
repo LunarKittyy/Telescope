@@ -909,6 +909,34 @@ fn the_last_camera_that_can_carry_the_picture_stays_there_whether_it_has_telesco
 }
 
 #[test]
+fn the_editor_doesnt_take_out_the_last_camera_that_can_carry_the_picture() {
+    use slint::Model;
+    let only = [("pic-trash-only", json!([{"source": "oneplus", "output": 1}, {"source": "pixel"}])), ("pic-trash-own", json!([{"source": "oneplus", "output": 1}, {"source": "pixel", "output": 0}]))];
+    for (name, cameras) in only {
+        let r = opened(name, cameras, true);
+        stream(&r, 2);
+        call(&r, "picture-edit", &[]);
+        let row = |name: &str| {
+            let Some(SValue::Model(rows)) = r.w.ui_property("composite", "editor", "streams") else { panic!("the list") };
+            let its = |i: usize, key: &str| match rows.row_data(i) { Some(SValue::Struct(row)) => row.get_field(key).cloned(), _ => None };
+            let at = (0..rows.row_count()).find(|i| its(*i, "text") == Some(SValue::String(name.into()))).expect("it's in the list");
+            (at, its(at, "needed") == Some(SValue::Bool(true)))
+        };
+        // Out of the picture, but it's still drawn on that camera
+        editor(&r, "stream-toggled", vec![json!(row("Pixel").0), json!(false)]);
+        assert_eq!((row("Pixel").1, row("OnePlus").1), (true, false), "{name}");
+        editor(&r, "take-out", vec![json!(row("Pixel").0)]);
+        assert!(r.streaming().contains(&"pixel".to_string()), "{name}");
+        // With another one that has no virtual camera of its own it can go
+        editor(&r, "add-camera", vec![json!(0)]);
+        r.until("another one streams", |r| r.streaming().contains(&"third".to_string()));
+        assert!(!row("Pixel").1, "{name}");
+        editor(&r, "take-out", vec![json!(row("Pixel").0)]);
+        r.until("it's out", |r| !r.streaming().contains(&"pixel".to_string()));
+    }
+}
+
+#[test]
 fn a_camera_the_layout_doesnt_show_carries_the_picture_after_the_last_one_took_its_place() {
     let r = opened("pic-last-hidden", json!([{"source": "third", "output": 1}, {"source": "pixel"}]), true);
     stream(&r, 2);

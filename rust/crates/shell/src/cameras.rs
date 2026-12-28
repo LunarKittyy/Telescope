@@ -254,6 +254,12 @@ impl Window {
         state.picture.on && !grid.takes(0) && grid.carriers() == [id]
     }
 
+    /// Whether taking `id` out would leave the picture that is out with no camera to go out on.
+    fn is_needed(&self, id: &str) -> bool {
+        let under_it = { let state = self.state.borrow(); let grid = state.grid.borrow(); state.picture.on && grid.output_of(id) == Some(0) };
+        self.carries_alone(id) || (under_it && !self.can_carry_without(id, 0))
+    }
+
     /// Whether the picture can still go out once `id`, the camera it's drawn on, has gone to `output`.
     fn can_carry_without(&self, id: &str, output: u32) -> bool {
         let state = self.state.borrow();
@@ -695,7 +701,7 @@ impl Window {
         } else {
             // The one it's drawn on has a place of its own once the picture isn't there
             let carries = self.state.borrow().picture.on && grid.borrow().output_of(id) == Some(0);
-            if !grid.borrow().only_in_picture(id) && !grid.borrow().past_cameras(id) && !(carries && self.can_carry_without(id, 0)) {
+            if self.is_needed(id) || (!carries && !grid.borrow().only_in_picture(id) && !grid.borrow().past_cameras(id)) {
                 return;
             }
             grid.borrow_mut().remove(id);
@@ -726,14 +732,14 @@ impl Window {
             let own = place.flatten().filter(|n| !(on && *n == 0) && !goes_nowhere(*n)).map(|n| self.output_name(n)).unwrap_or_default();
             let running = self.streams.flow.borrow().sessions.is_streaming_from(Some(&id));
             let placed = self.state.borrow().grid.borrow().output_of(&id).is_some();
-            CameraInfo { look: self.source_look(&id), place: own, placed, used, running, there: true, name, id }
+            CameraInfo { look: self.source_look(&id), place: own, placed, used, running, there: true, needed: self.is_needed(&id), name, id }
         }).collect();
         // Those that are gone for now, like an unplugged webcam
         let kept = self.state.borrow().grid.borrow().kept();
         for id in kept.into_iter().filter(|id| !cameras.iter().any(|c| c.id == *id)).collect::<Vec<_>>() {
             let place = self.place_of_source(&id).flatten().filter(|n| !(on && *n == 0) && !goes_nowhere(*n)).map(|n| self.output_name(n)).unwrap_or_default();
             let placed = self.state.borrow().grid.borrow().output_of(&id).is_some();
-            cameras.push(CameraInfo { name: self.camera_name(&id), look: self.source_look(&id), place, placed, used: true, running: false, there: false, id });
+            cameras.push(CameraInfo { name: self.camera_name(&id), look: self.source_look(&id), place, placed, used: true, running: false, there: false, needed: self.is_needed(&id), id });
         }
         cameras.sort_by_key(|c| !c.used);
         let mut state = self.state.borrow_mut();

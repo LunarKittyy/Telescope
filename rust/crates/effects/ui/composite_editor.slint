@@ -36,8 +36,9 @@ export struct StreamRow {
     on: bool,
     locked: bool,
     picked: bool,
-    // It can be taken out of here altogether
+    // It can be taken out of here altogether, but not while the picture has no other camera to go out on
     leaves: bool,
+    needed: bool,
 }
 
 export struct LayoutRow {
@@ -544,9 +545,10 @@ component StreamLine inherits HeldRow {
                     height: Theme.u(14);
                     bare: true;
                     icon: Icons.trash;
+                    enabled: !stream.needed;
                     label: @tr("Take out");
                     tip: @tr("Take out");
-                    tip-detail: @tr("Stop this camera.");
+                    tip-detail: stream.needed ? @tr("The picture needs a camera that has no virtual camera of its own.") : @tr("Stop this camera.");
                     clicked => { root.leave-clicked(); }
                 }
             }
