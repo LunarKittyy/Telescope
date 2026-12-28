@@ -4506,8 +4506,9 @@ msgstr "À l'antenne"
 msgid "On air when"
 msgstr "À l'antenne lorsque"
 
-msgid "On elsewhere"
-msgstr "Activé ailleurs"
+#, python-brace-format
+msgid "On for {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "On for {name}. Turning the microphone on here turns it off for {name}."
@@ -12710,6 +12711,9 @@ msgstr "∞"
 
 #~ msgid "Older version"
 #~ msgstr "Version antérieure"
+
+#~ msgid "On elsewhere"
+#~ msgstr "Activé ailleurs"
 
 #, python-brace-format
 #~ msgid "On for {name}. Turning it on here turns it off there."

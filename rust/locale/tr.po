@@ -4506,8 +4506,9 @@ msgstr "Yayında"
 msgid "On air when"
 msgstr "Yayında olma koşulu"
 
-msgid "On elsewhere"
-msgstr "Başka yerde açık"
+#, python-brace-format
+msgid "On for {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "On for {name}. Turning the microphone on here turns it off for {name}."
@@ -12710,6 +12711,9 @@ msgstr "∞"
 
 #~ msgid "Older version"
 #~ msgstr "Eski sürüm"
+
+#~ msgid "On elsewhere"
+#~ msgstr "Başka yerde açık"
 
 #, python-brace-format
 #~ msgid "On for {name}. Turning it on here turns it off there."

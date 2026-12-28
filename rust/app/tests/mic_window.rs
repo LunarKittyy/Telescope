@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition};
 use slint_interpreter::Value as SValue;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use telescope_audio::backend::{MicBackend, Problem};
@@ -50,9 +51,9 @@ impl AudioRoutes for Routes {
     }
 }
 
-/// Each worker's url and whether it stopped, and the level every worker reports.
+/// Each worker's url and whether it stopped, the level every worker reports, and which are muted.
 #[derive(Default)]
-struct Running(Mutex<Vec<(String, bool)>>, Mutex<(f32, f32, bool)>);
+struct Running(Mutex<Vec<(String, bool)>>, Mutex<(f32, f32, bool)>, Mutex<BTreeMap<usize, bool>>);
 
 struct Worker(Arc<Running>, usize);
 
@@ -63,7 +64,9 @@ impl MicWorker for Worker {
     }
     fn hand_over(&self, _url: &str, _open: Opener) {}
     fn set_gain(&self, _gain: f32) {}
-    fn set_muted(&self, _on: bool) {}
+    fn set_muted(&self, on: bool) {
+        self.0.2.lock().unwrap().insert(self.1, on);
+    }
     fn set_limit(&self, _on: bool) {}
     fn set_auto_level(&self, _on: bool) {}
     fn set_noise_reduction(&self, _on: bool) {}
@@ -117,6 +120,28 @@ impl Mic {
     fn settle(&self) {
         self.r.w.process();
         self.r.pump();
+    }
+
+    /// Whether any microphone can be heard now.
+    fn heard(&self) -> bool {
+        let muted = self.workers.2.lock().unwrap();
+        self.workers.0.lock().unwrap().iter().enumerate().any(|(i, (_, stopped))| !stopped && !muted.get(&i).copied().unwrap_or(false))
+    }
+
+    /// Whether these cameras' saved settings have the microphone on, as an earlier day left it.
+    fn left<const N: usize>(&self, cameras: [(&str, bool); N]) {
+        let mut state = self.r.w.state.borrow_mut();
+        state.save_now();
+        let mut cfg = state.file.load();
+        for (id, on) in cameras {
+            cfg["devices"][id]["plugin_configs"]["microphone"]["enabled"] = json!(on);
+        }
+        assert!(state.file.save(&mut cfg));
+    }
+
+    fn start_next(&self, id: &str) {
+        self.r.w.with_flow(|flow, host| flow.add_stream(host, id));
+        self.settle();
     }
 
     fn running(&self) -> Vec<String> {
@@ -318,21 +343,109 @@ fn a_stop_in_the_middle_of_a_start_leaves_the_picked_camera_and_its_mic() {
 }
 
 #[test]
+fn off_by_hand_is_off_for_every_camera_that_had_the_mic() {
+    for all_stop in [false, true] {
+        let m = two_in_the_grid("mic-off-by-hand");
+        m.toggle(true); // on for oneplus
+        m.r.stop(Some("oneplus"));
+        m.settle();
+        assert_eq!(m.running(), ["http://pixel/v1/audio"], "handed on");
+        m.toggle(false);
+        if all_stop {
+            m.press_start_stop();
+            m.press_start_stop();
+        } else {
+            m.start_next("oneplus");
+        }
+        m.until_streaming(["pixel", "oneplus"]);
+        assert!(m.running().is_empty() && !m.enabled(), "oneplus comes back");
+        assert_eq!((m.saved("pixel"), m.saved("oneplus")), (json!(false), json!(false)));
+        m.focus("oneplus");
+        m.toggle(true);
+        assert_eq!(m.running(), ["http://oneplus/v1/audio"], "a hand switches it on again");
+    }
+}
+
+#[test]
+fn a_camera_from_an_earlier_day_doesnt_bring_back_a_mic_somebody_switched_off() {
+    for by_hand in [true, false] {
+        let m = two_in_the_grid("mic-earlier-day");
+        m.focus("pixel");
+        m.toggle(false);
+        if !by_hand {
+            m.toggle(true); // on again and off with its camera's settings: not by hand
+            m.press_start_stop();
+            m.left([("pixel", false)]);
+            m.r.w.state.borrow_mut().finish_switch(Some("pixel"), false);
+            m.press_start_stop();
+            m.until_streaming(["pixel", "oneplus"]);
+        }
+        m.r.link.pair("third", "Third");
+        m.left([("third", true)]);
+        m.start_next("third");
+        m.r.until("the third stream", |r| r.streaming().contains(&"third".to_string()));
+        m.settle();
+        assert_eq!(m.running().len(), !by_hand as usize, "by hand: {by_hand}");
+    }
+}
+
+#[test]
 fn a_restart_of_another_camera_never_switches_its_mic_on() {
     let m = two_in_the_grid("mic-restart");
-    m.toggle(true); // on for oneplus
     m.focus("pixel");
-    m.r.stop(Some("oneplus"));
-    m.settle();
-    m.toggle(false); // it was handed to pixel, where somebody switches it off
-    m.r.w.with_flow(|flow, host| flow.add_stream(host, "oneplus"));
-    m.until_streaming(["pixel", "oneplus"]);
-    m.focus("oneplus");
     m.toggle(false);
-    m.r.w.state.borrow().file.save(&mut { let mut cfg = m.r.w.state.borrow().file.load(); cfg["devices"]["pixel"]["plugin_configs"]["microphone"]["enabled"] = json!(true); cfg });
-    m.r.w.with_flow(|flow, host| flow.reconnect_stream(host, Some("pixel")));
+    m.left([("oneplus", true)]);
+    m.r.w.with_flow(|flow, host| flow.reconnect_stream(host, Some("oneplus")));
     m.until_streaming(["pixel", "oneplus"]);
-    assert_eq!((m.main().as_deref(), m.running().len()), (Some("oneplus"), 0));
+    assert_eq!((m.main().as_deref(), m.running().len()), (Some("pixel"), 0));
+}
+
+#[test]
+fn a_muted_mic_stays_muted_after_stop_and_start() {
+    for shown in ["pixel", "oneplus"] {
+        let m = two_in_the_grid("mic-muted");
+        m.r.w.state.borrow_mut().ui_event("microphone", UiEvent { ui: "card".into(), callback: "mute-toggled".into(), args: vec![json!(true)] });
+        m.focus(shown);
+        assert!(!m.heard());
+        m.press_start_stop();
+        m.press_start_stop();
+        m.until_streaming(["pixel", "oneplus"]);
+        assert_eq!(m.running(), ["http://pixel/v1/audio"]);
+        assert!(!m.heard(), "with {shown} on the panels");
+    }
+}
+
+#[test]
+fn a_mic_left_on_for_a_camera_goes_live_with_it_and_the_other_card_says_so() {
+    for (pixel, picked, gets) in [(false, "pixel", "oneplus"), (true, "pixel", "pixel"), (true, "oneplus", "oneplus"), (true, "pixel", "pixel")] {
+        let m = two_in_the_grid("mic-left-on");
+        m.focus(picked);
+        m.press_start_stop();
+        m.left([("pixel", pixel), ("oneplus", true)]);
+        m.r.w.state.borrow_mut().finish_switch(Some(picked), false); // reads what was saved
+        m.press_start_stop();
+        m.until_streaming(["pixel", "oneplus"]);
+        assert_eq!(m.running(), [format!("http://{gets}/v1/audio")], "pixel {pixel}, {picked} picked");
+        assert_eq!(m.r.shown().as_deref(), Some(picked));
+        if gets != picked {
+            assert!(!m.flag("on") && m.status().starts_with("On for OnePlus"), "{}", m.status());
+            if let Ok(to) = std::env::var("MIC_SHOT") {
+                let picture = telescope_shell::offscreen::draw(m.r.w.ui.window(), 1280.0, 900.0, 3.0).unwrap();
+                image::save_buffer(to, &picture.rgba, picture.width, picture.height, image::ColorType::Rgba8).unwrap();
+            }
+        }
+    }
+}
+
+#[test]
+fn a_source_without_an_id_has_no_saved_mic() {
+    let m = two_in_the_grid("mic-no-id");
+    m.left([("oneplus", true)]);
+    let mut cfg = m.r.w.state.borrow().file.load();
+    cfg["devices"][""] = cfg["devices"]["oneplus"].clone();
+    cfg["plugin_configs"]["microphone"] = json!({"enabled": true});
+    assert!(m.r.w.state.borrow().file.save(&mut cfg));
+    m.r.w.with_flow(|_, host| assert!(host.mic_saved_on("oneplus") && !host.mic_saved_on("")));
 }
 
 #[test]

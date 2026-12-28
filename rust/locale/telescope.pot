@@ -4497,7 +4497,8 @@ msgstr ""
 msgid "On air when"
 msgstr ""
 
-msgid "On elsewhere"
+#, python-brace-format
+msgid "On for {name}"
 msgstr ""
 
 #, python-brace-format

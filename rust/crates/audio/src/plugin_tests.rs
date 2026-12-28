@@ -844,6 +844,35 @@ fn the_mute_key_toggles_holds_and_says_what_it_did() {
 }
 
 #[test]
+fn a_mic_switched_off_while_it_is_handed_on_stays_off() {
+    let mut r = two_cams(backend());
+    r.h.streams = 1;
+    r.stop();
+    assert!(r.p.handing_on);
+    r.p.set_switched_on(&mut telescope_core::testing::FakeHost::new(), false, &Value::Null); // before the next camera's settings are in
+    r.set_config(json!({"enabled": false}));
+    assert!(!r.p.enabled);
+}
+
+#[test]
+fn every_way_to_switch_the_mic_off_by_hand_says_so() {
+    let ways: [fn(&mut MicrophonePlugin, &mut telescope_core::testing::FakeHost); 4] = [
+        |p, h| p.on_toggled(&mut Hosted(h), false),
+        |p, h| p.set_switched_on(h, false, &Value::Null),
+        |p, h| p.put_back(h, &json!({"enabled": false})).unwrap(),
+        |p, h| drop(p.run_action(h, "microphone.on", &json!({"mode": "off"}))),
+    ];
+    for (i, way) in ways.into_iter().enumerate() {
+        let mut r = two_cams(backend());
+        let mut host = telescope_core::testing::FakeHost::new();
+        assert!(r.p.enabled);
+        r.p.elsewhere = None;
+        way(&mut r.p, &mut host);
+        assert!(!r.p.enabled && host.events.contains(&Event::MicSwitched { on: false }), "way {i}: {:?}", host.events);
+    }
+}
+
+#[test]
 fn letting_go_of_a_held_key_puts_the_mic_back_after_the_panels_moved() {
     let mut r = two_cams(backend());
     let mut host = telescope_core::testing::FakeHost::new();
@@ -1076,7 +1105,7 @@ fn the_compact_label_follows_the_status_in_any_language() {
     });
     assert_eq!(short_of(&tr(DOWNLOADING), "dim", None), "Wird geladen…");
     assert_eq!(short_of(&tr(CONNECTING), "dim", None), tr(CONNECTING));
-    assert_eq!(short_of("something else", "dim", None), tr("On elsewhere"));
+    assert_eq!(short_of("something else", "dim", None), "something else");
 }
 
 #[test]
