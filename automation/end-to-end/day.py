@@ -69,6 +69,7 @@ class Watch:
 
     def __init__(self, camera):
         self.camera, self.seen, self.ended = camera, [], False
+        self.rooms = []  # the last pictures with the wall in them
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
@@ -82,6 +83,8 @@ class Watch:
                     few = luma[8::23, 8::25]  # not in step with what an effect draws
                     row = luma[[h // 9, h * 8 // 9], ::4].tobytes()  # the thing that moves goes along here
                     self.seen = [*self.seen[-4000:], Look(at, (w, h), float(few.mean()), float(few.std()), few.tobytes(), hash(row), self._whose(data, w, h), test_cameras.wall_seen(data, w, h))]
+                    if self.seen[-1].wall > 0.002:
+                        self.rooms = [*self.rooms[-3:], (at, (w, h), data)]
             time.sleep(0.2)
 
     @staticmethod
@@ -466,7 +469,8 @@ class Day(Outputs, Picture, Setup, Kinds):
                 problems.append(f"{name}{len(black)} black pictures")
             # The cutout holds on to somebody who walked out for up to a second, with the room where they were
             if no_wall and (clear := [s for s in seen if s.wall > (0.04 if 0 < s.at - self.left < 2.5 else 0.002)]):
-                problems.append(f"{name}{len(clear)} pictures with the room behind the person, {clear[0].at - began:.2f} s after the step began")
+                problems.append(f"{name}{len(clear)} pictures with the room behind the person, {clear[0].at - began:.2f} s after the step began, {max(s.wall for s in clear):.4f} of it")
+                self.keep_rooms(slot, watch, began)
             meant = before[slot] | ({s for s, *_ in self.shown(slot)} if slot not in self.ids else set())
             if self.joined_alone > began and not slot:
                 meant.add("red")
@@ -475,6 +479,14 @@ class Day(Outputs, Picture, Setup, Kinds):
             if not joined and (strange := [s for s in seen if s.whose and s.whose not in meant]):
                 problems.append(f"{name}{len(strange)} pictures of {strange[0].whose}, which doesn't go there")
         return problems
+
+    def keep_rooms(self, slot, watch: Watch, began: float) -> None:
+        """Saves the pictures that had the person's room in them, which are gone from the camera by now."""
+        folder = self.rig.out / "day"
+        folder.mkdir(exist_ok=True)
+        for at, (w, h), data in watch.rooms:
+            if at >= began:
+                Image.fromarray(picture.i420_to_rgb(data, w, h, 1)).save(folder / f"{self.at}-room-{slot}-{at - began:.2f}.png")
 
     def keep_screen(self, what: str) -> None:
         folder = self.rig.out / "day"
