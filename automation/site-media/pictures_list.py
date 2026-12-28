@@ -45,7 +45,6 @@ app("sources-eye-off", "sources-settings", "Show Integrated Camera in the picker
 app("module-load", "setup-module-not-loaded", "Load", margin=5)
 app("module-buttons", "setup-module-not-loaded", ["Load", "Unload"], margin=5)
 app("module-startup", "setup-module-not-loaded", "Load when the computer starts", margin=5, row=True)
-app("module-unload", "setup-module-ready", "Unload", margin=5)
 app("copy-diagnostics", "r2set-about-narrow", ("Copy", {"area": "AboutSettings"}))
 app("report-a-bug", "r2set-about-narrow", "Report a bug")
 app("graphics-card", "r2set-video-narrow", "Graphics card", h=324)

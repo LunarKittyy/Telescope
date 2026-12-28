@@ -182,6 +182,26 @@ pub fn camera_holders(device: &str, own_pid: u32, proc_root: &str) -> Vec<u32> {
     found
 }
 
+/// The number and name of each v4l2loopback camera, lowest number first.
+pub fn loopbacks_in(sysfs: &str) -> Vec<(u32, String)> {
+    let mut found: Vec<(u32, String)> = std::fs::read_dir(sysfs).into_iter().flatten().flatten().filter(|e| e.path().join("max_openers").exists()).filter_map(|e| {
+        let number = e.file_name().to_string_lossy().strip_prefix("video")?.parse().ok()?;
+        Some((number, std::fs::read_to_string(e.path().join("name")).ok()?.trim().to_string()))
+    }).collect();
+    found.sort();
+    found
+}
+
+/// Whether own_pid has one of these cameras open, and the names of the other programs that do.
+pub fn users_of(numbers: &[u32], own_pid: u32, proc_root: &str) -> (bool, Vec<String>) {
+    let pids: std::collections::BTreeSet<u32> = numbers.iter().flat_map(|n| camera_holders(&format!("/dev/video{n}"), 0, proc_root)).collect();
+    let mut names: Vec<String> = pids.iter().filter(|pid| **pid != own_pid)
+        .filter_map(|pid| Some(std::fs::read_to_string(format!("{proc_root}/{pid}/comm")).ok()?.trim().to_string())).collect();
+    names.sort();
+    names.dedup();
+    (pids.contains(&own_pid), names)
+}
+
 /// How often to look for OBS at the camera.
 const OBS_SCAN: std::time::Duration = std::time::Duration::from_secs(4);
 
@@ -394,6 +414,15 @@ mod tests {
         assert!(check_format("/dev/video11", want, &pix(4, 2, V4L2_PIX_FMT_YUV420, 8)).is_err());
         let why = check_format("/dev/video11", want, &pix(8, 4, V4L2_PIX_FMT_YUV420, 8)).unwrap_err().to_string();
         assert!(why.contains("8x4"), "{why}");
+    }
+
+    #[test]
+    fn only_loopback_cameras_are_listed_by_number() {
+        let dir = sysfs(&[("video11", "Telescope", ""), ("video2", "OBS Virtual Camera", ""), ("video0", "Webcam", "")]);
+        for node in ["video11", "video2"] {
+            std::fs::write(dir.join(node).join("max_openers"), "10\n").unwrap();
+        }
+        assert_eq!(loopbacks_in(&dir.to_string_lossy()), [(2, "OBS Virtual Camera".to_string()), (11, "Telescope".to_string())]);
     }
 
     #[test]

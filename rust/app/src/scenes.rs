@@ -1867,6 +1867,20 @@ pub fn all() -> Vec<Scene> {
             })),
             ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
         }),
+        // More virtual cameras on a driver that has to load again for them, while a stream and OBS hold one
+        Scene::new("banner-cameras-in-use", || Setup {
+            then: Some(Box::new(|w| {
+                telescope_shell::scenes::show_banner(w, "vcam", telescope_core::ui::Issue {
+                    title: tr("Couldn't add more virtual cameras"),
+                    text: format!("{} {}", tr("Stop all streams, close {apps} and try again.").field("apps", "obs"),
+                                  tr("The v4l2loopback on this computer can only change its cameras while nothing uses them.")),
+                    actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
+                });
+                wait(w, 600);
+                telescope_shell::scenes::hold_still(w);
+            })),
+            ..Setup::window(Some(services(quiet())), main_window_config(true), WIDTH_TWO_COL, 900.0)
+        }),
         // The decoder can't keep up on the processor, with a card that could decode
         Scene::new("banner-slow-decoder", || Setup {
             then: Some(Box::new(|w| {

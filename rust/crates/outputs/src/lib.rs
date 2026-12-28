@@ -446,7 +446,7 @@ impl Outputs for VirtualCameras {
                 _ => String::new(),
             };
             let ready = v4l2::main_camera_ready_in(v4l2::SYSFS, setup.devices_ready());
-            return SetupStatus { installed, loaded, ready, taken: loaded && !ready && !setup.can_add(), obs_node: std::path::Path::new(linux_setup::OBS_DEV).exists(), persisted: setup.persisted(), usb_rule: setup.usb_rule_installed(),
+            return SetupStatus { installed, loaded, ready, taken: loaded && !ready && !setup.can_add() && setup.in_use(), obs_node: std::path::Path::new(linux_setup::OBS_DEV).exists(), persisted: setup.persisted(), usb_rule: setup.usb_rule_installed(),
                                  secure_boot: secure_boot.name().into(), enrol_command,
                                  install_command: if installed { String::new() } else { setup.install_command() }, ..SetupStatus::default() };
         }
@@ -463,8 +463,13 @@ impl Outputs for VirtualCameras {
         #[cfg(target_os = "linux")]
         {
             let setup = linux_setup::Setup { sys: &linux_setup::Real };
+            // Without a way to add one the module is loaded again, which takes every camera to be free
+            let let_go = || (setup.module_loaded() && !setup.can_add()).then(|| self.release_devices());
             return match action {
-                SetupAction::Load { persist, extras } => setup.install(persist, extras),
+                SetupAction::Load { persist, extras } => {
+                    let _released = let_go();
+                    setup.install(persist, extras)
+                }
                 SetupAction::Reload => {
                     let _released = self.release_devices();
                     setup.reload()
@@ -476,8 +481,9 @@ impl Outputs for VirtualCameras {
                 SetupAction::Persist { on: true } => setup.persist_enable((1..MAX_SLOTS).any(|n| self.slot_ready(n))),
                 SetupAction::Persist { on: false } => setup.persist_disable(),
                 SetupAction::AddSlots => {
-                    let labels: Vec<String> = (1..MAX_SLOTS).filter(|n| !self.slot_ready(*n)).map(slot_label).collect();
-                    setup.add_devices(&labels)
+                    let missing: Vec<u32> = (1..MAX_SLOTS).filter(|n| !self.slot_ready(*n)).collect();
+                    let _released = let_go();
+                    setup.add_devices(&missing)
                 }
                 SetupAction::RemoveSlots => {
                     let devices: Vec<String> = (1..MAX_SLOTS).filter_map(|n| self.node(n)).collect();

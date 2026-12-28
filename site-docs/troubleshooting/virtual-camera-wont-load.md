@@ -118,13 +118,13 @@ If the setup checklist shows **Blocked by Secure Boot**, that means the same thi
 
 ## "Virtual camera is set up differently" {#differently}
 
-Another app, often OBS's own virtual camera, loaded the module with other settings and Telescope can't add its camera next to that one. It needs `v4l2loopback-ctl` for that. On Debian, Ubuntu and Arch, install `v4l2loopback-utils` and click **Start streaming**{{ <button_icon name="play" /> }} again.
+Another app, often OBS's own virtual camera, loaded the module without Telescope's camera and is still using it. Close that app, then click **Start streaming**{{ <button_icon name="play" /> }} again.
 
-You can also close the other app, click **Unload** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings (or run `sudo modprobe -r v4l2loopback`), then click **Start streaming**{{ <button_icon name="play" /> }} again.
+## "The v4l2loopback on this computer can only change its cameras while nothing uses them" {#older}
 
-{% <pictures> %}
-{{ <picture src="steps/module-unload.webp" alt="The Virtual camera card in settings with Unload marked" /> }}
-{% </pictures> %}
+Ubuntu 24.04, Mint 22 and other distros with v4l2loopback 0.12 can't add or remove a camera while the module runs. Telescope loads the module again for that, which only works while no app has a virtual camera open. Stop all streams, close the apps the message names and any others that use a virtual camera, then try again.
+
+To avoid that, pick all your cameras before you start the first stream. The extra virtual cameras are then set up with it.
 
 ## "Failed: still in use" when you change the canvas size {#in-use}
 
