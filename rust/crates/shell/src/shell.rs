@@ -2178,6 +2178,15 @@ impl State {
         }
     }
 
+    /// What the newest start or stop of everything that is still to be carried out wants. None without one.
+    pub(crate) fn asked_to_stream(&self) -> Option<bool> {
+        self.effects.iter().rev().find_map(|e| match e {
+            Effect::Start { .. } => Some(true),
+            Effect::StopAll => Some(false),
+            _ => None,
+        })
+    }
+
     /// Hands every queued event to every plugin, in order; events emitted while delivering go after. Then each post
     /// from a plugin's threads goes to that plugin alone. Past DELIVERY_BATCH the rest waits for the next loop turn.
     pub fn deliver_events(&mut self) {

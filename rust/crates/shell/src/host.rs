@@ -195,11 +195,12 @@ impl HostSettings for Ctx<'_> {
 }
 
 impl HostStreams for Ctx<'_> {
+    // A start or stop happens after the call that asked for it; a plugin reading it back has the answer now
     fn is_streaming(&self) -> bool {
-        self.state.streams.streaming
+        self.state.streams.streaming && self.state.asked_to_stream() != Some(false)
     }
     fn is_starting(&self) -> bool {
-        self.state.streams.starting
+        self.state.asked_to_stream().unwrap_or(self.state.streams.starting)
     }
     fn is_restarting(&self) -> bool {
         self.state.streams.restarting
