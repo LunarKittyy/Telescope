@@ -213,6 +213,46 @@ mod tests {
     }
 
     #[test]
+    fn the_first_picture_after_a_pause_is_never_one_from_before_it() {
+        let Ok(connection) = Connection::shared() else { return eprintln!("skipped: PipeWire isn't running") };
+        let other = Connection::connect().expect("a second connection should work");
+        let name = format!("Telescope send pause test {}", std::process::id());
+        let mut sender = backend().unwrap().open(&name, 64, 36).expect("the source should open");
+        let until = Instant::now() + Duration::from_secs(8);
+        let node = loop {
+            if let Some(node) = connection.nodes().into_iter().find(|n| n.props.iter().any(|(k, v)| k == "node.description" && *v == name)) {
+                break node;
+            }
+            assert!(Instant::now() < until, "the source never showed in PipeWire");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let picture = |n: u8| vec![n; 64 * 36 * 4];
+        // Beside the sender, and as another program has it
+        for reads in [&connection, &other] {
+            let mut reader = crate::pipewire::VideoConsumer::open(reads, node.id, "Telescope send pause reader").expect("the source should open for reading");
+            let until = Instant::now() + Duration::from_secs(8);
+            while reader.next(Duration::from_millis(100)).unwrap().is_none() {
+                sender.send(&picture(1)).unwrap();
+                assert!(Instant::now() < until, "no picture arrived");
+            }
+            let mut old = Vec::new();
+            for round in 0..12 {
+                // A reader that takes none for a moment, as on a busy computer
+                let mut send = || (0..4).for_each(|n| sender.send(&picture(10 + n)).unwrap());
+                if Arc::ptr_eq(reads, &connection) { send() } else { other.locked(send) }
+                while reader.next(Duration::from_millis(60)).unwrap().is_some() {}
+                sender.send(&picture(200)).unwrap();
+                let first = reader.next(Duration::from_millis(500)).unwrap().map(|frame| frame.data[0]);
+                if first != Some(200) {
+                    old.push((round, first));
+                }
+                while reader.next(Duration::from_millis(20)).unwrap().is_some() {}
+            }
+            assert!(old.is_empty(), "round and what came first: {old:?}");
+        }
+    }
+
+    #[test]
     fn a_picture_of_the_wrong_size_is_refused() {
         let Ok(_) = Connection::shared() else { return eprintln!("skipped: PipeWire isn't running") };
         let name = format!("Telescope send size test {}", std::process::id());
