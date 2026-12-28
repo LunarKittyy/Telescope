@@ -1206,8 +1206,11 @@ impl MicrophonePlugin {
                 Some(group_label(tr("Mute"), if self.muted { tr("muted") } else { tr("unmuted") }))
             }
             "microphone.on" => {
-                if !self.enabled && params["mode"] == "off" {
-                    self.switch(h, false); // a camera still to start may be saved with it on
+                if params["mode"] == "off" {
+                    // Whichever camera has it, and also with it off: a camera still to start may be saved with it on
+                    self.held_on_from = None;
+                    self.switch(h, false);
+                    self.show_toggle(h);
                     return Some(group_label(tr("Phone mic"), tr("off")));
                 }
                 if self.mic_of().is_none() || (self.elsewhere.is_some() && !h.is_up(h.focused_source_id().as_deref())) {
@@ -1217,14 +1220,15 @@ impl MicrophonePlugin {
                 let mode = params.get("mode").and_then(Value::as_str).unwrap_or("toggle");
                 let want = match mode {
                     "on" => true,
-                    "off" => false,
                     "hold" => !*self.held_on_from.get_or_insert(checked),
                     _ => !checked,
                 };
                 if want != checked {
                     self.on_toggled(h, want);
                 }
-                Some(group_label(tr("Phone mic"), if self.here() { tr("on") } else { tr("off") }))
+                // It's about to be on here while it moves over, and couldn't if it's still live for another camera
+                let on = self.here() || self.taking;
+                (on || !self.enabled).then(|| group_label(tr("Phone mic"), if on { tr("on") } else { tr("off") }))
             }
             "microphone.gain" => {
                 if !self.here() {
@@ -1265,7 +1269,7 @@ impl MicrophonePlugin {
             "microphone.on" => {
                 if let Some(before) = self.held_on_from.take() {
                     // The mic the key was held for, even if the panels show another camera by now
-                    if self.enabled != before {
+                    if (self.enabled || self.taking) != before {
                         self.switch(h, before);
                         self.show_toggle(h);
                     }
@@ -1406,9 +1410,10 @@ impl Plugin for MicrophonePlugin {
         actions
     }
 
-    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         match (id, &self.elsewhere) {
             ("microphone.mute", _) => (!self.enabled).then(|| tr(MIC_FIRST)),
+            ("microphone.on", _) if params["mode"] == "off" => None,
             _ if self.mic_of().is_none() => Some(tr(NO_MIC_TIP)),
             ("microphone.on", other) => other.is_some().then(|| tr("Not streaming")),
             (_, Some((_, name))) if self.enabled => Some(on_elsewhere(name)),

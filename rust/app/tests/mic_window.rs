@@ -139,6 +139,12 @@ impl Mic {
         self.settle();
     }
 
+    /// A shortcut's action, and what it answers.
+    fn act(&self, id: &str, mode: &str) -> Option<String> {
+        let mut state = self.r.w.state.borrow_mut();
+        telescope_shell::host::Ctx { state: &mut state, me: "shortcuts".into() }.run_action("microphone", id, &json!({"mode": mode}))
+    }
+
     fn settle(&self) {
         self.r.w.process();
         self.r.pump();
@@ -404,6 +410,68 @@ fn a_stop_in_the_middle_of_a_start_leaves_a_camera_picked_before_its_turn() {
 }
 
 #[test]
+fn turn_off_switches_the_mic_off_whichever_camera_has_it() {
+    for starting in [false, true] {
+        let m = two_cams("mic-turn-off");
+        if starting {
+            m.r.stop(Some("oneplus"));
+            m.settle();
+            let source = m.r.source("oneplus");
+            m.r.w.with_flow(|flow, host| flow.move_focus(host, &source)); // shown before its stream is up
+            m.settle();
+        }
+        assert_eq!((m.main().as_deref(), m.r.shown().as_deref()), (Some("pixel"), Some("oneplus")));
+        assert_eq!(m.act("microphone.on", "off").as_deref(), Some("Phone mic: off"));
+        m.settle();
+        assert!(m.running().is_empty() && m.status().is_empty() && !m.flag("on"), "{}", m.status());
+        assert_eq!((m.saved("pixel"), m.r.w.state.borrow().mic_put_off), (json!(false), true));
+    }
+}
+
+#[test]
+fn a_shortcut_says_on_when_the_mic_moves_to_the_shown_camera() {
+    for mode in ["on", "toggle", "hold"] {
+        let m = two_cams("mic-shortcut-moves");
+        assert_eq!(m.act("microphone.on", mode).as_deref(), Some("Phone mic: on"), "{mode}");
+        m.settle();
+        assert_eq!(m.running(), ["http://oneplus/v1/audio"]);
+    }
+}
+
+#[test]
+fn a_shortcut_that_cant_move_the_mic_doesnt_say_its_off() {
+    let m = two_cams("mic-shortcut-cant");
+    m.r.w.state.borrow_mut().streams.restarting = true;
+    assert_eq!((m.act("microphone.on", "toggle"), m.running()), (None, vec!["http://pixel/v1/audio".into()]));
+}
+
+#[test]
+fn a_key_let_go_while_the_mic_moves_over_leaves_it_off() {
+    let m = two_cams("mic-key-let-go");
+    m.act("microphone.on", "hold");
+    {
+        let mut state = m.r.w.state.borrow_mut();
+        let i = state.index("microphone").unwrap();
+        state.call(i, |p, host| p.release_action(host, "microphone.on", &json!({"mode": "hold"})));
+    }
+    m.settle();
+    assert!(m.running().is_empty());
+}
+
+#[test]
+fn muted_means_nobody_is_heard_whichever_camera_has_the_mic() {
+    let m = two_cams("mic-mute-elsewhere");
+    assert_eq!(m.act("microphone.mute", "on").as_deref(), Some("Mute: muted"));
+    assert!(!m.heard(), "the panels show the other camera");
+    m.act("microphone.on", "on"); // it moves over, on a new worker
+    m.settle();
+    assert!(m.running() == ["http://oneplus/v1/audio"] && !m.heard());
+    m.r.stop(Some("oneplus"));
+    m.settle();
+    assert!(m.running() == ["http://pixel/v1/audio"] && !m.heard());
+}
+
+#[test]
 fn a_mic_switched_off_during_a_start_doesnt_come_on_with_a_later_camera() {
     let m = two_in_the_grid("mic-off-in-start");
     m.focus("oneplus");
@@ -413,7 +481,7 @@ fn a_mic_switched_off_during_a_start_doesnt_come_on_with_a_later_camera() {
     m.r.until("the first one", |r| r.streaming() == ["oneplus"]);
     m.settle();
     assert!(!m.enabled(), "the mic's camera is still starting");
-    telescope_shell::host::Ctx { state: &mut m.r.w.state.borrow_mut(), me: "shortcuts".into() }.run_action("microphone", "microphone.on", &json!({"mode": "off"}));
+    assert_eq!(m.act("microphone.on", "off").as_deref(), Some("Phone mic: off"));
     m.r.link.hold_wakes_of("pixel", false);
     m.until_streaming(["pixel", "oneplus"]);
     assert!(m.running().is_empty());
