@@ -25,7 +25,7 @@ pub fn builtins(services: Option<&Services>, bus: &BusSender) -> Vec<Box<dyn Plu
             let status = outputs.setup_status();
             let blocked = !status.secure_boot.is_empty();
             let installed = status.installed && !blocked && !status.taken;
-            let command = if status.taken { "sudo modprobe -r v4l2loopback".into() } else if blocked { status.enrol_command } else { status.install_command };
+            let command = if status.taken { String::new() } else if blocked { status.enrol_command } else { status.install_command };
             onboarding::VcamState { ready: installed, installed, command, taken: status.taken, secure_boot: status.secure_boot }
         }) as onboarding::VcamCheck
     });

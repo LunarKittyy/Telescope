@@ -219,7 +219,7 @@ impl Onboarding {
                     tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Enrol the key, then restart."), secure_boot),
                 "not_enrolled" => (tr("Blocked by Secure Boot"),
                     tr("Secure Boot doesn't trust the key v4l2loopback is signed with yet. Run this, choose a password, restart and pick Enroll MOK on the blue screen."), secure_boot),
-                _ if self.vcam.taken => (tr("Set up differently"), tr("Another app loaded v4l2loopback without Telescope's camera. Close that app, run this command, then check again."),
+                _ if self.vcam.taken => (tr("Set up differently"), tr("An app is using a virtual camera that was set up without Telescope's. Close every app that uses one, such as OBS or a video call, then check again."),
                     (tr("How to fix it"), "troubleshooting/virtual-camera-wont-load/#differently")),
                 _ => (tr("Not installed"), tr(LINUX_INSTALL_HINT), (tr("What to install on your distro"), "troubleshooting/virtual-camera-wont-load/#package")),
             };
@@ -799,8 +799,8 @@ mod tests {
         assert_eq!(env.step(0)["command"], command);
         assert!(env.step(0)["url"].as_str().unwrap().ends_with("#secure-boot"), "a link to the steps");
         assert_eq!(env.step(0)["button"], "Check again");
-        linux_vcam(&mut env, VcamState { taken: true, command: "sudo modprobe -r v4l2loopback".into(), ..Default::default() });
-        assert_eq!((env.step(0)["text"].as_str(), env.step(0)["command"].as_str()), (Some("Set up differently"), Some("sudo modprobe -r v4l2loopback")));
+        linux_vcam(&mut env, VcamState { taken: true, ..Default::default() });
+        assert_eq!((env.step(0)["text"].as_str(), env.step(0)["command"].as_str()), (Some("Set up differently"), Some("")));
         linux_vcam(&mut env, VcamState { secure_boot: "pending".into(), ..Default::default() });
         assert_eq!(env.step(0)["text"], "Restart to finish");
         linux_vcam(&mut env, VcamState { command: "sudo apt install v4l2loopback-dkms".into(), ..Default::default() });
