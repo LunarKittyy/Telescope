@@ -46,7 +46,8 @@ class H264Encoder(
     // High compresses better than Baseline at the same bitrate; with no B-frames it adds no delay either
     enum class Profile(val wire: String) { HIGH("high"), BASELINE("baseline"), ANY("auto"), MAIN("main") }
 
-    data class Attempt(val extras: Set<Extra>, val profile: Profile)
+    // level: say one with the profile. Android's older encoders refuse a profile without it
+    data class Attempt(val extras: Set<Extra>, val profile: Profile, val level: Boolean = false)
 
     companion object {
         private const val MIME = MediaFormat.MIMETYPE_VIDEO_AVC
@@ -67,8 +68,27 @@ class H264Encoder(
             Attempt(emptySet(), Profile.ANY),
         )
 
-        // H.265 has one profile that every viewer takes: the same settings, each once
-        val H265_ATTEMPTS: List<Attempt> = ATTEMPTS.filter { it.profile == Profile.HIGH }.map { it.copy(profile = Profile.MAIN) }
+        // H.265 has one profile that every viewer takes: the same settings, each once, and last with a level
+        val H265_ATTEMPTS: List<Attempt> = ATTEMPTS.filter { it.profile == Profile.HIGH }.map { it.copy(profile = Profile.MAIN) } +
+            Attempt(emptySet(), Profile.MAIN, level = true)
+
+        // H.265's levels in the Main tier, as its standard has them
+        private class Level(val code: Int, val pixels: Int, val pixelsPerSecond: Long, val bitrate: Int)
+        private val H265_LEVELS = listOf(
+            Level(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel3, 552_960, 16_588_800, 6_000_000),
+            Level(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel31, 983_040, 33_177_600, 10_000_000),
+            Level(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel4, 2_228_224, 66_846_720, 12_000_000),
+            Level(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel41, 2_228_224, 133_693_440, 20_000_000),
+            Level(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel5, 8_912_896, 267_386_880, 25_000_000),
+            Level(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel51, 8_912_896, 534_773_760, 40_000_000),
+            Level(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel52, 8_912_896, 1_069_547_520, 60_000_000),
+        )
+
+        /** The lowest H.265 level a stream like this fits in, or the highest one. */
+        fun h265Level(width: Int, height: Int, fps: Int, bitrate: Int): Int {
+            val pixels = width * height
+            return (H265_LEVELS.firstOrNull { pixels <= it.pixels && pixels.toLong() * fps <= it.pixelsPerSecond && bitrate <= it.bitrate } ?: H265_LEVELS.last()).code
+        }
 
         // Before Android 11 there is no KEY_LATENCY, so attempts that differ only by it are the same one and aren't tried twice
         fun attemptsFor(sdk: Int, format: LightFormat = LightFormat.H264): List<Attempt> =
@@ -228,6 +248,8 @@ class H264Encoder(
         }
         codec = opened.first
         inputSurface = opened.second
+        // Android raises a low bitrate as an encoder is set up (its "minimum quality"), which a thin link can't carry
+        setBitrate(bitrate)
     }
 
     // The H.265 one by name: a phone may list a software encoder first
@@ -310,6 +332,7 @@ class H264Encoder(
                 }
                 Profile.MAIN -> {
                     setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.HEVCProfileMain)
+                    if (attempt.level) setInteger(MediaFormat.KEY_LEVEL, h265Level(width, height, fps, bitrate))
                     setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
                 }
                 Profile.ANY -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
