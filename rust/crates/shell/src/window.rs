@@ -1487,6 +1487,7 @@ impl Window {
             return self.process(); // the picture's plugin hears of it
         }
         self.show_cameras();
+        self.sync_carriers();
         self.sync_preview_wake();
         self.show_banners();
         self.show_bar();

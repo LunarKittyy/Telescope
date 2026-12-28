@@ -776,6 +776,10 @@ pub trait FramePipeline: Send {
     fn shows_others(&mut self, _source_id: &str) -> bool {
         false
     }
+    /// Whether the next frame shows this stream's own picture alone: no step lays out others' and none covers it. Asked right after shows_others.
+    fn shows_itself(&mut self, _source_id: &str) -> bool {
+        false
+    }
     /// The next frame follows a gap (the steps were not run for a while): every step that keeps pictures of its own starts again.
     fn forget_history(&mut self) {}
     /// True once after pictures stopped being worked on in memory a while ago: what that freed can go back to the system.
