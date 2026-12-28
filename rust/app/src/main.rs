@@ -41,6 +41,7 @@ mod locale {
 use std::path::PathBuf;
 use std::sync::Arc;
 use telescope_core::config::DEV_PROFILE_ENV;
+use telescope_core::i18n::tr;
 use telescope_core::services::Services;
 
 /// Until the rewrite replaces the Python app, a source build keeps its settings in its own profile unless asked not to. A stamped
@@ -80,8 +81,48 @@ fn chosen_language() -> String {
 /// Loads the language before any window or dialog is built, from the catalogs in the program (TELESCOPE_LOCALE_DIR names a folder of
 /// .po files to try instead), once the profile is settled.
 fn start_language() {
-    register_languages();
-    telescope_core::i18n::start(&chosen_language());
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| {
+        register_languages();
+        telescope_core::i18n::start(&chosen_language());
+    });
+}
+
+/// How long a start goes without a word before it says it's still at it.
+const SLOW_START: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Set once there's a window (or a message in its place) to look at.
+static SOMETHING_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A start that takes a while says so, once, as nothing else shows it until its window is up. Windows has the splash for that.
+fn say_when_slow() {
+    std::thread::spawn(|| {
+        std::thread::sleep(SLOW_START);
+        say_still_starting();
+    });
+}
+
+fn say_still_starting() {
+    use telescope_core::system::Notifier;
+    if cfg!(windows) || SOMETHING_SHOWN.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    start_language();
+    telescope_system::Desktop.notify(&tr("Telescope is still starting"), &tr("This can take a minute on a slow computer."), false);
+}
+
+/// How long the process may take to end once its window is closing, on top of a photo that's still being saved.
+const CLOSE_LIMIT: std::time::Duration = std::time::Duration::from_secs(40);
+
+/// The window is about to go: later launches wait for this copy to end, and it does end, even when something in it is stuck.
+fn closing() {
+    telescope_system::single_instance::leaving();
+    std::thread::spawn(|| {
+        std::thread::sleep(CLOSE_LIMIT);
+        telescope_outputs::webcam_capture::gphoto_stills::finish_photos(std::time::Duration::from_secs(35));
+        log::error!("Closing got stuck (at: {}), ending without the rest", telescope_shell::window::closing_at());
+        telescope_core::system::end_now(telescope_shell::window::exit_code());
+    });
 }
 
 fn register_languages() {
@@ -383,6 +424,11 @@ fn start_logging() {
 
 /// Log to the desktop log file and keep panics in it (diagnostics.install), once the profile is settled.
 fn start_diagnostics() {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(open_diagnostics);
+}
+
+fn open_diagnostics() {
     let version = telescope_system::version::display_version();
     // An AppImage's folder is often Downloads, where nobody expects a log link to turn up
     let link_folder = telescope_core::system::appimage().is_none().then(app_dir);
@@ -467,6 +513,7 @@ fn take_lock(wait: bool, remote: &telescope_system::shortcuts::RemoteActions, sp
     let address = si::Address::current();
     let acquired = si::acquire(&address, std::time::Duration::from_secs(if wait { 30 } else { 0 }));
     let si::Acquired::Lock(lock) = acquired else {
+        SOMETHING_SHOWN.store(true, std::sync::atomic::Ordering::SeqCst);
         close_splash(splash);
         if let Some((title, text)) = si::notice(&acquired, &address) {
             // Quitting without a word looks like a crash when the lock is held by something that isn't Telescope
@@ -477,13 +524,21 @@ fn take_lock(wait: bool, remote: &telescope_system::shortcuts::RemoteActions, sp
         }
         return None;
     };
+    telescope_system::update_guard::note_start(&app_dir());
     telescope_core::away::start_empty();
     // Straight away: an --action from a sign-in script mustn't find the last run's key
     let key = si::write_control_key(&si::control_key_path(&telescope_core::config::config_path()));
     let remote = remote.clone();
     // The MCP server's connections ride the same socket and key; they're turned away while its plugin is off
     let mcp = telescope_system::mcp::McpHandle::global();
-    si::listen_with_mcp(lock, telescope_shell::window::raise, move |request| remote.handle(request), move || telescope_system::mcp::accept(&mcp), key);
+    let raised = || {
+        // Clicked again while the first one is still loading
+        if telescope_shell::window::opening() {
+            say_still_starting();
+        }
+        telescope_shell::window::raise();
+    };
+    si::listen_with_mcp(lock, raised, move |request| remote.handle(request), move || telescope_system::mcp::accept(&mcp), key);
     Some(())
 }
 
@@ -715,7 +770,17 @@ fn main() {
     let remote = telescope_system::shortcuts::RemoteActions::default();
     if words.is_empty() {
         let (dir, channel) = (app_dir(), telescope_system::version::channel());
-        let guard = || telescope_system::update_guard::guard_start(&dir, after_update);
+        use_own_profile();
+        if !minimized {
+            say_when_slow();
+        }
+        let guard = || {
+            // What the guard does about an update belongs in the log, which otherwise opens later
+            if telescope_system::update_guard::read_journal(&dir).is_some() {
+                start_diagnostics();
+            }
+            telescope_system::update_guard::guard_start(&dir, after_update)
+        };
         let left = || cfg!(windows) && telescope_system::winapp::left_its_folder(&dir, channel);
         match settle_start(guard, left) {
             Start::Done => return,
@@ -730,9 +795,7 @@ fn main() {
             }
             Start::Go => {}
         }
-        // Only a window start, so a bridge or a command ending on SIGTERM never confirms the build. The profile goes first, since choosing it
-        // sets an environment variable, which can't race the signal thread started next.
-        use_own_profile();
+        // Only a window start, so a bridge or a command ending on SIGTERM never confirms the build
         telescope_system::update_guard::confirm_on_terminate(app_dir());
     }
     // Once an update is settled, and before the rest loads, which is most of a first start's wait
@@ -900,6 +963,7 @@ static CRASHED_ON: std::sync::Mutex<Option<telescope_core::gpu_marker::Card>> = 
 
 /// The window has shown: a failure from here on has the window to say it. The card is cleared by the window's second picture, not here.
 fn window_shown() {
+    SOMETHING_SHOWN.store(true, std::sync::atomic::Ordering::SeqCst);
     let crashed = CRASHED_ON.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(card) = crashed.filter(|_| cfg!(windows)) {
         // Its own thread: the box waits for OK, and the window must keep drawing meanwhile
@@ -916,10 +980,7 @@ fn leave(code: i32) {
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
     #[cfg(unix)]
-    // SAFETY: _exit only ends the process, and everything that needs saving has been by now
-    unsafe {
-        libc::_exit(code)
-    }
+    telescope_core::system::end_now(code);
     #[cfg(not(unix))]
     if code != 0 {
         std::process::exit(code);

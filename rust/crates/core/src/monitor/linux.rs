@@ -227,3 +227,10 @@ fn gpu_busy() -> Option<f32> {
     }
     busiest.map(|b| b.clamp(0.0, 100.0))
 }
+
+pub fn process_started(pid: u32) -> Option<u64> {
+    let text = String::from_utf8_lossy(&std::fs::read(format!("/proc/{pid}/stat")).ok()?).into_owned();
+    // One that has ended stays listed until its parent asks after it
+    let ended = text.rsplit(')').next()?.trim_start().starts_with(['Z', 'X']);
+    parse_pid_stat(&text).filter(|_| !ended).map(|stat| stat.start)
+}

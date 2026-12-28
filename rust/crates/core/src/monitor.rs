@@ -32,6 +32,11 @@ pub fn memory_available_mb() -> Option<u64> {
     os::memory_mb()?.1
 }
 
+/// When the process with this id started, in the system's own count, which tells it from a later one given the same id; None once it has ended (and always on a Mac).
+pub fn process_started(pid: u32) -> Option<u64> {
+    os::process_started(pid)
+}
+
 /// How many busy programs a reading names.
 const TOP: usize = 3;
 /// One program using more than this much of the whole computer is the likely reason for a slow stream.

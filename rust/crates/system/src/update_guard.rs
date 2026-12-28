@@ -30,6 +30,8 @@ pub const FAILED_EXE_NAME: &str = "TelescopeDesktop.failed.exe";
 pub const LIB_PREFIX: &str = "lib-";
 /// A new version's first start may take this long to take the lock.
 pub const TRIAL_GRACE: Duration = Duration::from_secs(30);
+/// The same while its process is known to be running: a slow computer can take minutes, and only one that hangs takes this long.
+const HANG_GRACE: Duration = if cfg!(test) { Duration::from_secs(2) } else { Duration::from_secs(300) };
 
 /// How files move: fs::rename (os.replace) normally, something that fails on cue in tests.
 pub type Mover<'a> = &'a mut dyn FnMut(&Path, &Path) -> io::Result<()>;
@@ -447,15 +449,17 @@ fn recover_as(directory: &Path, wait: Duration, running_elsewhere: &dyn Fn() -> 
         if state == "trial" && started && journal["retried"].as_bool() != Some(true) {
             // Nothing says the first start failed: it may have been killed while the window was still coming up (a slow scan of the new exe,
             // a shutdown). It gets one more start before the build is rolled back and not offered again
-            write_journal_with(directory, &with(&journal, json!({"retried": true, "started_at": now(), "started_pid": std::process::id()})), mv)?;
+            log::warn!("The update's first start ended before its window was up; it gets one more");
+            write_journal_with(directory, &with(&with(&journal, this_start()), json!({"retried": true})), mv)?;
             return Ok(None);
         }
         if state == "rolling_back" || (state == "trial" && started) {
+            log::warn!("Going back to the version before the update to build {}: it didn't get as far as its window", journal["to_build"]);
             roll_back(directory, &journal, journal["blame"].as_bool() != Some(false), mv)?;
             return Ok(Some(relaunch_command(directory, false)));
         }
         if state == "trial" {
-            write_journal_with(directory, &with(&journal, json!({"started": true, "started_at": now(), "started_pid": std::process::id()})), mv)?;
+            write_journal_with(directory, &with(&journal, this_start()), mv)?;
         }
         Ok(None)
     })();
@@ -471,6 +475,35 @@ fn appimage_name() -> Option<String> {
 /// Whether a journal is this copy's. An AppImage's lies in whatever folder holds the file, which can also hold another AppImage or an unpacked tarball.
 fn is_ours(journal: &Value, appimage: Option<&str>) -> bool {
     journal["appimage"].as_str() == appimage
+}
+
+/// What a journal says of this process's start on trial.
+fn this_start() -> Value {
+    let pid = std::process::id();
+    json!({"started": true, "started_at": now(), "started_pid": pid, "started_process": telescope_core::monitor::process_started(pid)})
+}
+
+/// The copy that has the lock is the one on trial from here on: another may have started first and left it the window, or the old version still held the lock when the guard looked.
+pub fn note_start(directory: &Path) {
+    note_start_as(directory, crate::version::build());
+}
+
+fn note_start_as(directory: &Path, build: i64) {
+    let ours = |j: &Value| j["state"] == "trial" && j["to_build"].as_i64() == Some(build) && is_ours(j, appimage_name().as_deref());
+    if let Some(journal) = read_journal(directory).filter(ours) {
+        if let Err(e) = write_journal(directory, &with(&journal, this_start())) {
+            log::warn!("Couldn't note the update's first start: {e}");
+        }
+    }
+}
+
+/// Whether the start a journal names is still running; None when it can't be told (a Mac, a journal without it, this very process).
+fn start_running(journal: &Value) -> Option<bool> {
+    let pid = journal["started_pid"].as_u64().and_then(|pid| u32::try_from(pid).ok()).filter(|pid| *pid != std::process::id())?;
+    match journal["started_process"].as_u64() {
+        Some(started) => Some(telescope_core::monitor::process_started(pid) == Some(started)),
+        None => process_gone(pid.into()).then_some(false),
+    }
 }
 
 /// Whether the process with this id is certainly gone (Linux: a start that crashed; elsewhere unknown, so not).
@@ -492,16 +525,20 @@ fn process_gone(pid: u64) -> bool {
 /// recorded its process id and is gone has crashed, so there's nothing to wait for.
 fn first_start_still_loading(journal: &Value, running_elsewhere: &dyn Fn() -> bool, grace: Duration) -> bool {
     let Some(started_at) = journal["started_at"].as_f64() else { return false };
-    if journal["started_pid"].as_u64().is_some_and(process_gone) && !running_elsewhere() {
-        return false;
-    }
-    while now() - started_at < grace.as_secs_f64() {
+    loop {
         if running_elsewhere() {
             return true;
         }
+        let grace = match start_running(journal) {
+            Some(false) => return false,
+            Some(true) => grace.max(HANG_GRACE),
+            None => grace,
+        };
+        if now() - started_at >= grace.as_secs_f64() {
+            return false;
+        }
         std::thread::sleep(Duration::from_millis(250));
     }
-    running_elsewhere()
 }
 
 /// The new version started fine: stop being ready to roll it back. Its leftovers go with the next clean-up.
@@ -1278,6 +1315,76 @@ mod tests {
         assert!(began.elapsed() < Duration::from_secs(10), "neither start waited for a copy that was already gone");
         assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
         assert_eq!(failed_build(&app), Some(131));
+    }
+
+    /// The new version's first start in a process of its own, still loading.
+    #[cfg(target_os = "linux")]
+    fn loading(label: &str) -> (PathBuf, std::process::Child) {
+        let app = updated_windows_app(&root(label));
+        let child = std::process::Command::new("sleep").arg("60").spawn().unwrap();
+        let started = json!({"started": true, "started_at": now(), "started_pid": child.id(), "started_process": telescope_core::monitor::process_started(child.id())});
+        write_journal(&app, &with(&read_journal(&app).unwrap(), started)).unwrap();
+        (app, child)
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn clicking_again_and_again_while_a_slow_computer_loads_the_new_version_leaves_it_alone() {
+        let (app, mut child) = loading("slow");
+        let before = read_journal(&app);
+        for _ in 0..3 {
+            let began = Instant::now();
+            // It takes the lock long after the grace a start without a known process gets
+            let running = || began.elapsed() > Duration::from_millis(300);
+            assert_eq!(recover(&app, Duration::ZERO, &running, Duration::ZERO), None);
+        }
+        let _ = (child.kill(), child.wait());
+        assert_eq!(read_journal(&app), before, "no try counted against it");
+        assert_eq!(read(&app.join(EXE_NAME)), "exe 131");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_new_version_that_hangs_or_crashes_while_loading_is_still_taken_back() {
+        let (app, mut child) = loading("hangs");
+        let began = Instant::now();
+        assert_eq!(recover(&app, Duration::ZERO, &nobody, Duration::ZERO), None, "one more start");
+        assert!(began.elapsed() < HANG_GRACE + Duration::from_secs(5));
+        assert_eq!(read_journal(&app).unwrap()["retried"], true);
+        let again = json!({"started_pid": child.id(), "started_process": telescope_core::monitor::process_started(child.id())});
+        write_journal(&app, &with(&read_journal(&app).unwrap(), again)).unwrap();
+        child.kill().unwrap();
+        // Ended but not asked after yet, so its id is still there
+        assert!(recover(&app, Duration::ZERO, &nobody, TRIAL_GRACE).is_some(), "rolled back");
+        child.wait().unwrap();
+        assert_eq!(read(&app.join(EXE_NAME)), "exe 130");
+    }
+
+    #[test]
+    fn a_process_with_an_ended_ones_id_is_not_taken_for_it() {
+        let Some(mine) = telescope_core::monitor::process_started(std::process::id()) else { return };
+        let parent = json!({"started_pid": 4_000_000_000u64, "started_process": mine});
+        assert_eq!(start_running(&parent), Some(false));
+        #[cfg(target_os = "linux")]
+        {
+            let one = telescope_core::monitor::process_started(1).unwrap();
+            assert_eq!(start_running(&json!({"started_pid": 1, "started_process": one})), Some(true));
+            assert_eq!(start_running(&json!({"started_pid": 1, "started_process": one + 1})), Some(false));
+        }
+    }
+
+    #[test]
+    fn the_copy_that_gets_the_lock_is_the_one_on_trial() {
+        let app = updated_windows_app(&root("noted"));
+        let before = read_journal(&app).unwrap();
+        note_start_as(&app, 130);
+        assert_eq!(read_journal(&app).unwrap(), before, "the old version isn't on trial");
+        note_start_as(&app, 131);
+        let journal = read_journal(&app).unwrap();
+        assert_eq!((journal["started"].as_bool(), journal["started_pid"].as_u64()), (Some(true), Some(std::process::id().into())));
+        confirm(&app);
+        note_start_as(&app, 131);
+        assert_eq!(read_journal(&app), None, "a confirmed one stays confirmed");
     }
 
     #[cfg(unix)]
