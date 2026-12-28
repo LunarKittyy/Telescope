@@ -503,6 +503,10 @@ struct Shared {
     slot_number: AtomicU32,
     /// It goes to another virtual camera and hasn't sent it anything yet.
     moved: AtomicBool,
+    /// It's on its virtual camera only to carry the picture of several cameras (Worker::only_carries).
+    only_carries: AtomicBool,
+    /// The newest picture is the stream's own alone. Changed under the lock of `published`.
+    itself: AtomicBool,
     canvas: Mutex<(Option<u32>, Option<u32>)>,
     source_id: String,
     vision: Option<VisionFeed>,
@@ -632,6 +636,8 @@ pub trait VideoWorker: Send + Sync {
     fn set_parked(&self, parked: bool);
     /// Another virtual camera, and the size of the picture there, once it's unparked again.
     fn move_to(&self, _slot: u32, _canvas: (Option<u32>, Option<u32>), _label: &str) {}
+    /// Whether it's on the first virtual camera, if at all, only to carry the picture of several cameras: its own alone never goes there.
+    fn only_carries(&self, _on: bool) {}
     fn retarget(&self, url: &str, opener: Opener);
     fn can_hand_over(&self) -> bool;
     fn set_opener(&self, opener: Opener);
@@ -697,6 +703,9 @@ impl VideoWorker for StreamWorker {
     fn move_to(&self, slot: u32, canvas: (Option<u32>, Option<u32>), label: &str) {
         StreamWorker::move_to(self, slot, canvas, label);
     }
+    fn only_carries(&self, on: bool) {
+        self.shared.only_carries.store(on, Ordering::SeqCst);
+    }
     fn retarget(&self, url: &str, opener: Opener) {
         StreamWorker::retarget(self, url, opener);
     }
@@ -756,7 +765,7 @@ impl StreamWorker {
         let hides_up_to = slot.hiding_epoch();
         let shared = Arc::new(Shared {
             label: Mutex::new(setup.label), url: Mutex::new(setup.url), opener: Mutex::new(setup.opener), waiting_text: setup.waiting_text, media, outputs, events,
-            slot_number: AtomicU32::new(setup.slot), moved: AtomicBool::new(false), canvas: Mutex::new(setup.canvas), source_id: setup.source_id, vision: setup.vision, hardware: setup.hardware_decode, hardware_default: setup.hardware_default,
+            slot_number: AtomicU32::new(setup.slot), moved: AtomicBool::new(false), only_carries: AtomicBool::new(false), itself: AtomicBool::new(false), canvas: Mutex::new(setup.canvas), source_id: setup.source_id, vision: setup.vision, hardware: setup.hardware_decode, hardware_default: setup.hardware_default,
             plugin_source: setup.plugin_source, size: Mutex::new((setup.width, setup.height)),
             fps: AtomicU32::new(setup.fps.max(1)), stop: AtomicBool::new(false),
             restart_vcam: Flag::default(), camera_fps: AtomicU32::new(0), retry_now: AtomicBool::new(false), nudge: Flag::default(), waits, failed_tries: AtomicU32::new(0),
@@ -1209,7 +1218,7 @@ impl Shared {
             return false;
         };
         // A frame whose crop isn't known while the phone's is changing: the picture before it stays up a moment longer
-        let Some((mut out, entered, others, hiding)) = prepared else {
+        let Some((mut out, entered, others, itself, hiding)) = prepared else {
             self.stats.dropped(DropReason::Paced, 1);
             return false;
         };
@@ -1239,6 +1248,7 @@ impl Shared {
                 self.hidings.fetch_add(1, Ordering::SeqCst);
             }
             out.set_layout_at(others);
+            self.itself.store(itself, Ordering::SeqCst);
             // stamped with the epoch it was made under, not the one it comes out in
             self.publish_hiding(out, entered, hiding, others.is_some());
             *published += 1;
@@ -1487,7 +1497,7 @@ impl Shared {
 
     /// _prepare: the steps as they are now, the frame at its size, and the frame through the steps.
     /// Hands back the epoch the pipeline was in when the steps began on the frame too, FrameSlot::hidings then for a frame that can show other streams, and what hides in it; None for a frame to hold back (ViewGate::for_frame_checked).
-    fn prepare(&self, pipeline: &mut dyn FramePipeline, seq: u64, frame: Frame) -> Option<(telescope_core::media::PipelineFrame, u64, Option<u64>, Hiding)> {
+    fn prepare(&self, pipeline: &mut dyn FramePipeline, seq: u64, frame: Frame) -> Option<(telescope_core::media::PipelineFrame, u64, Option<u64>, bool, Hiding)> {
         let next_steps = self.next_steps.lock().unwrap().take();
         let replaced = next_steps.is_some() | self.steps_replaced.swap(false, Ordering::SeqCst);
         if let Some((steps, epoch, hides_up_to)) = next_steps {
@@ -1579,9 +1589,10 @@ impl Shared {
         let mut ctx = Ctx { stop: &self.stop, source_id: self.source_id.clone(), vision: self.vision.as_ref().map(|f| f.service.clone()), view_epoch: self.view_epoch.load(Ordering::SeqCst), entry_epoch: entered, slot: &self.slot, layout: None, hurried: false, superseded: None };
         // Both read first: whatever begins to hide while the steps run is taken for not in this frame. The cover is decided before what hides is read, so that has it
         let others = pipeline.shows_others(&self.source_id).then(|| self.slot.hidings());
+        let itself = pipeline.shows_itself(&self.source_id);
         let hiding = pipeline.hiding(&ctx);
         ctx.layout = others;
-        Some((pipeline.process_picture(frame, &ctx), entered, others, hiding))
+        Some((pipeline.process_picture(frame, &ctx), entered, others, itself, hiding))
     }
 
     /// Whether the frame steps and vision are paused: only the main camera's stream, once an app has not read the camera and nothing has
@@ -2253,9 +2264,10 @@ impl Shared {
                 self.slot.wait_newer(seen, timeout);
             }
             // The count is read with the frame, under the lock publishing takes, or a frame published in between would be counted as skipped now and again when it goes out
-            let (latest, published_at, hid, owed) = {
+            let (latest, published_at, hid, owed, not_joined) = {
                 let published = self.published.lock().unwrap();
-                (self.slot.latest_picture(), *published, self.hidings_so_far(), self.owes_hiding())
+                let not_joined = slot_number == 0 && self.itself.load(Ordering::SeqCst) && self.only_carries.load(Ordering::SeqCst);
+                (self.slot.latest_picture(), *published, self.hidings_so_far(), self.owes_hiding(), not_joined)
             };
             // The camera reads pixels. A card picture of another size than the camera's is fitted on the card and only the camera's size comes back; any other
             // is landed whole, by the stream before it goes out once this has asked (one that came before that is landed here, with no lock held)
@@ -2269,6 +2281,9 @@ impl Shared {
             let mut ready: Option<(Frame, u64)> = None;
             // A picture from before a hiding isn't taken while it owes that, or it would still go out ahead of the hidden one
             let newest = latest.as_ref().map_or(seen, |(_, count)| *count);
+            if not_joined {
+                seen = newest;
+            }
             if let Some((picture, count)) = latest.filter(|(_, count)| !owed && *count != seen) {
                 lands_whole = !picture.fits_on_card(want_now.0, want_now.1) && picture.picture().is_some_and(|p| p.in_place().is_none());
                 // A frame a plugin replaced in the slot has its number and other pixels, so it is never fitted from the picture it replaced
@@ -3652,6 +3667,25 @@ mod tests {
     /// Passes frames through, and says whether several cameras are in them.
     struct SeveralCameras(Arc<AtomicBool>);
 
+    #[test]
+    fn a_stream_that_only_carries_several_cameras_never_sends_its_own_picture() {
+        for only_carries in [true, false] {
+            let (cams, log, go) = (Arc::new(Cams::default()), Log::default(), Arc::new(AtomicBool::new(false)));
+            let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(10), flag(&go), Step::Frame(12), Step::Pause(Duration::from_secs(5))])]);
+            let several = Arc::new(AtomicBool::new(true));
+            let joins = several.clone();
+            let w = start(setup(opener), Arc::new(WithPipeline(Box::new(move || Box::new(SeveralCameras(joins.clone()))))), &cams, &log);
+            VideoWorker::only_carries(&w, only_carries);
+            wait_for(|| cams.sent.lock().unwrap().contains(&10));
+            several.store(false, Ordering::SeqCst);
+            go.store(true, Ordering::SeqCst);
+            wait_for(|| w.shared.itself.load(Ordering::SeqCst));
+            std::thread::sleep(Duration::from_millis(150));
+            assert_eq!(cams.sent.lock().unwrap().contains(&12), !only_carries);
+            w.stop();
+        }
+    }
+
     impl FramePipeline for SeveralCameras {
         fn set_steps(&mut self, _steps: Vec<StagedStep>) {}
         fn process(&mut self, frame: Frame, _ctx: &dyn FrameContext) -> Frame {
@@ -3659,6 +3693,9 @@ mod tests {
         }
         fn shows_others(&mut self, _source_id: &str) -> bool {
             self.0.load(Ordering::SeqCst)
+        }
+        fn shows_itself(&mut self, _source_id: &str) -> bool {
+            !self.0.load(Ordering::SeqCst)
         }
         fn is_empty(&self) -> bool {
             false

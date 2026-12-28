@@ -624,6 +624,15 @@ impl Window {
         self.refresh_tiles();
     }
 
+    /// Tells each stream whether nobody picked it for a virtual camera, so Telescope gets the joined picture from it and nothing else.
+    pub(crate) fn sync_carriers(&self) {
+        let grid = self.state.borrow().grid.clone();
+        let grid = grid.borrow();
+        for w in self.streams.workers.borrow().iter() {
+            w.inner.only_carries(w.inner.source_id().is_some_and(|id| grid.only_in_picture(id) || grid.past_cameras(id)));
+        }
+    }
+
     /// Only the stream the preview draws wakes the window. Run after every pass over the events, and by the housekeeping timer for whatever changes it outside one.
     pub(crate) fn sync_preview_wake(&self) {
         let shown = self.preview_worker().map(|w| w.id);
