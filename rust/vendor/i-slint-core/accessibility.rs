@@ -126,7 +126,12 @@ pub fn accessible_descendents(root_item: &ItemRc) -> impl Iterator<Item = ItemRc
 /// The item that stands for `item` in the accessibility tree: `item` itself when it is accessible,
 /// otherwise its closest accessible ancestor. The walk stops at a popup boundary.
 pub fn nearest_accessible_item(mut item: ItemRc) -> ItemRc {
-    while !item.is_accessible() {
+    // Telescope patch: a pop-up goes under something that is in view, or it would be left out with what it belongs to
+    let popup = item.window_adapter().is_some_and(|window| {
+        let inner = crate::window::WindowInner::from_pub(window.window());
+        inner.active_popups().iter().any(|p| p.parent_item.upgrade().is_some_and(|parent| parent == item))
+    });
+    while !item.is_accessible() || (popup && !item.is_visible()) {
         let Some(parent) = item.parent_item(ParentItemTraversalMode::StopAtPopups) else { break };
         item = parent;
     }
