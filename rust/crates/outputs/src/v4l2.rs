@@ -193,10 +193,11 @@ pub fn loopbacks_in(sysfs: &str) -> Vec<(u32, String)> {
 }
 
 /// Whether own_pid has one of these cameras open, and the names of the other programs that do.
-pub fn users_of(numbers: &[u32], own_pid: u32, proc_root: &str) -> (bool, Vec<String>) {
-    let pids: std::collections::BTreeSet<u32> = numbers.iter().flat_map(|n| camera_holders(&format!("/dev/video{n}"), 0, proc_root)).collect();
+pub fn users_at(devices: &[String], own_pid: u32, proc_root: &str) -> (bool, Vec<String>) {
+    let pids: std::collections::BTreeSet<u32> = devices.iter().flat_map(|d| camera_holders(d, 0, proc_root)).collect();
     let mut names: Vec<String> = pids.iter().filter(|pid| **pid != own_pid)
-        .filter_map(|pid| Some(std::fs::read_to_string(format!("{proc_root}/{pid}/comm")).ok()?.trim().to_string())).collect();
+        .filter_map(|pid| Some(std::fs::read_to_string(format!("{proc_root}/{pid}/comm")).ok()?.trim().to_string()))
+        .map(|name| if is_obs(&name) { "OBS".into() } else { name }).collect();
     names.sort();
     names.dedup();
     (pids.contains(&own_pid), names)
@@ -205,9 +206,14 @@ pub fn users_of(numbers: &[u32], own_pid: u32, proc_root: &str) -> (bool, Vec<St
 /// How often to look for OBS at the camera.
 const OBS_SCAN: std::time::Duration = std::time::Duration::from_secs(4);
 
+/// Whether a program's name in /proc is OBS's.
+fn is_obs(comm: &str) -> bool {
+    matches!(comm, "obs" | ".obs-wrapped")
+}
+
 /// Whether OBS and no other app has device open. Only looks through what processes hold once one called OBS runs, so it's cheap without it.
 fn obs_alone(device: &str, own_pid: u32, proc_root: &str) -> bool {
-    let is_obs = |pid: &str| std::fs::read_to_string(format!("{proc_root}/{pid}/comm")).is_ok_and(|name| matches!(name.trim(), "obs" | ".obs-wrapped"));
+    let is_obs = |pid: &str| std::fs::read_to_string(format!("{proc_root}/{pid}/comm")).is_ok_and(|name| self::is_obs(name.trim()));
     let Ok(entries) = std::fs::read_dir(proc_root) else { return false };
     if !entries.flatten().any(|e| e.file_name().to_str().is_some_and(|pid| pid.bytes().all(|b| b.is_ascii_digit()) && is_obs(pid))) {
         return false;
@@ -423,6 +429,17 @@ mod tests {
             std::fs::write(dir.join(node).join("max_openers"), "10\n").unwrap();
         }
         assert_eq!(loopbacks_in(&dir.to_string_lossy()), [(2, "OBS Virtual Camera".to_string()), (11, "Telescope".to_string())]);
+    }
+
+    #[test]
+    fn the_programs_at_a_camera_are_named_once_and_telescope_apart() {
+        let proc = telescope_core::testing::scratch_dir("vcam-users-proc");
+        for (pid, name) in [("1", "telescope"), ("20", "obs"), ("21", ".obs-wrapped"), ("30", "zoom")] {
+            std::fs::create_dir_all(proc.join(pid).join("fd")).unwrap();
+            std::fs::write(proc.join(pid).join("comm"), format!("{name}\n")).unwrap();
+            std::os::unix::fs::symlink("/dev/null", proc.join(pid).join("fd").join("5")).unwrap();
+        }
+        assert_eq!(users_at(&["/dev/null".into()], 1, &proc.to_string_lossy()), (true, vec!["OBS".to_string(), "zoom".to_string()]));
     }
 
     #[test]

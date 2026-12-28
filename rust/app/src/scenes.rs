@@ -1872,7 +1872,7 @@ pub fn all() -> Vec<Scene> {
             then: Some(Box::new(|w| {
                 telescope_shell::scenes::show_banner(w, "vcam", telescope_core::ui::Issue {
                     title: tr("Couldn't add more virtual cameras"),
-                    text: format!("{} {}", tr("Stop all streams, close {apps} and try again.").field("apps", "obs"),
+                    text: format!("{} {}", tr("Stop all streams, close {apps} and try again.").field("apps", "OBS"),
                                   tr("The v4l2loopback on this computer can only change its cameras while nothing uses them.")),
                     actions: Vec::new(), kind: "warn".into(), details: String::new(), tell_dismiss: false,
                 });

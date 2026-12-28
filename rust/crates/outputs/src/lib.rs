@@ -446,7 +446,7 @@ impl Outputs for VirtualCameras {
                 _ => String::new(),
             };
             let ready = v4l2::main_camera_ready_in(v4l2::SYSFS, setup.devices_ready());
-            return SetupStatus { installed, loaded, ready, taken: loaded && !ready && !setup.can_add() && setup.in_use(), obs_node: std::path::Path::new(linux_setup::OBS_DEV).exists(), persisted: setup.persisted(), usb_rule: setup.usb_rule_installed(),
+            return SetupStatus { installed, loaded, ready, taken: loaded && !ready && setup.taken(), obs_node: std::path::Path::new(linux_setup::OBS_DEV).exists(), persisted: setup.persisted(), usb_rule: setup.usb_rule_installed(),
                                  secure_boot: secure_boot.name().into(), enrol_command,
                                  install_command: if installed { String::new() } else { setup.install_command() }, ..SetupStatus::default() };
         }
