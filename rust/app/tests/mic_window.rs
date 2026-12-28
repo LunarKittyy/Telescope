@@ -1,7 +1,8 @@
 //! Two cameras: the real Microphone plugin in the window, moved by the window's own flow.
+use crate::browser_camera_window::{self, arrive, reconnect, Browsers};
 use crate::rig;
 
-use rig::{Listener, Rig};
+use rig::{FakeLink, Listener, Rig};
 use i_slint_backend_testing::ElementHandle;
 use serde_json::{json, Value};
 use slint::platform::{PointerEventButton, WindowEvent};
@@ -13,9 +14,13 @@ use std::sync::{Arc, Mutex};
 use telescope_audio::backend::{MicBackend, Problem};
 use telescope_audio::plugin::{AudioRoutes, MakeWorker, MicWorker, MicrophonePlugin};
 use telescope_audio::worker::{OpenSink, Opener};
-use telescope_core::plugin::Plugin;
+use telescope_core::host::{Host, HostShell as _};
+use telescope_core::plugin::{Plugin, PluginInfo};
 use telescope_core::ui::UiEvent;
 use telescope_core::Event;
+use telescope_link::browser::plugin::SOURCE_ID;
+
+const BROWSER_AUDIO: &str = "http://browser/v1/audio";
 
 #[derive(Default)]
 struct Backend {
@@ -72,6 +77,23 @@ impl MicWorker for Worker {
     fn set_noise_reduction(&self, _on: bool) {}
     fn take_level(&self) -> (f32, f32, bool) {
         *self.0.1.lock().unwrap()
+    }
+}
+
+/// The picker as Connection has it: a pick with nothing streaming brings that camera's settings.
+struct Picks(Arc<FakeLink>);
+
+impl Plugin for Picks {
+    fn info(&self) -> PluginInfo {
+        PluginInfo { name: "picks".into(), title: "picks".into(), ..Default::default() }
+    }
+    fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
+        let (Event::SelectSource { source_id } | Event::SourceShown { source_id }) = event else { return };
+        let new = Some(source_id.clone()).filter(|s| !s.is_empty());
+        let prev = std::mem::replace(&mut *self.0.picked.lock().unwrap(), new.clone());
+        if matches!(event, Event::SelectSource { .. }) && prev != new {
+            host.switch_device(prev.as_deref(), new.as_deref());
+        }
     }
 }
 
@@ -178,19 +200,41 @@ fn two_in_the_grid(name: &str) -> Mic {
     m
 }
 
+/// The real plugin, the workers it makes and its backend.
+fn microphone() -> (MicrophonePlugin, Arc<Running>, Arc<Backend>) {
+    let (backend, workers) = (Arc::new(Backend::default()), Arc::new(Running::default()));
+    let made = workers.clone();
+    let make_worker: MakeWorker = Box::new(move |url, _open, _sink, _status| {
+        let mut all = made.0.lock().unwrap();
+        all.push((url.to_string(), false));
+        Box::new(Worker(made.clone(), all.len() - 1))
+    });
+    let mic = MicrophonePlugin::new(backend.clone(), Some(Arc::new(Routes) as Arc<dyn AudioRoutes>))
+        .with_parts(make_worker, Box::new(|job| job()), Box::new(String::new));
+    (mic, workers, backend)
+}
+
+/// A phone streams next to a browser camera, which has the mic and the panels.
+fn phone_and_browser(name: &str) -> (Mic, Browsers) {
+    let (mic, workers, backend) = microphone();
+    let (r, b) = browser_camera_window::window_with(name, vec![Box::new(mic)]);
+    r.emit(Event::PhonesChanged { count: 2 });
+    r.start();
+    r.w.with_flow(|flow, host| flow.add_stream(host, SOURCE_ID));
+    arrive(&r, &b, SOURCE_ID, "Chrome on Android");
+    let m = Mic { r, workers, backend };
+    m.until_streaming(["pixel", SOURCE_ID]);
+    m.focus(SOURCE_ID);
+    m.toggle(true);
+    assert_eq!(m.running(), [BROWSER_AUDIO]);
+    (m, b)
+}
+
 /// pixel streams and has the mic; oneplus started next to it and has the panels.
 fn two_cams(name: &str) -> Mic {
-    let (backend, workers) = (Arc::new(Backend::default()), Arc::new(Running::default()));
-    let (b, made) = (backend.clone(), workers.clone());
+    let (mic, workers, backend) = microphone();
     let r = Rig::with(name, move |link, heard| {
-        let make_worker: MakeWorker = Box::new(move |url, _open, _sink, _status| {
-            let mut all = made.0.lock().unwrap();
-            all.push((url.to_string(), false));
-            Box::new(Worker(made.clone(), all.len() - 1))
-        });
-        let mic = MicrophonePlugin::new(b, Some(Arc::new(Routes) as Arc<dyn AudioRoutes>))
-            .with_parts(make_worker, Box::new(|job| job()), Box::new(String::new));
-        vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, Box::new(mic), Box::new(rig::Picker(link.clone()))]
+        vec![Box::new(Listener::new("panel", heard)) as Box<dyn Plugin>, Box::new(mic), Box::new(Picks(link.clone()))]
     });
     r.emit(Event::PhonesChanged { count: 2 }); // the card is greyed out until then
     r.pump();
@@ -340,6 +384,70 @@ fn a_stop_in_the_middle_of_a_start_leaves_the_picked_camera_and_its_mic() {
     m.until_streaming(["pixel", "oneplus"]);
     assert_eq!(m.running(), ["http://pixel/v1/audio"]);
     assert_eq!(m.backend.torn_down.load(Ordering::SeqCst), taken_away, "apps keep the same microphone throughout");
+}
+
+#[test]
+fn a_stop_in_the_middle_of_a_start_leaves_a_camera_picked_before_its_turn() {
+    let m = two_in_the_grid("mic-picked-in-start");
+    m.focus("pixel");
+    m.press_start_stop();
+    m.r.link.hold_wakes_of("pixel", true);
+    m.r.w.toggle_stream();
+    m.r.w.with_flow(|flow, host| assert!(flow.pick_source(host, Some("oneplus"))));
+    m.settle();
+    m.press_start_stop();
+    m.r.link.hold_wakes_of("pixel", false);
+    m.settle();
+    assert!(m.r.streaming().is_empty() && m.running().is_empty());
+    assert_eq!(m.r.w.state.borrow().selected.as_deref(), Some("oneplus"));
+    assert_eq!((m.saved("pixel"), m.saved("oneplus")), (json!(true), json!(false)));
+}
+
+#[test]
+fn a_mic_switched_off_during_a_start_doesnt_come_on_with_a_later_camera() {
+    let m = two_in_the_grid("mic-off-in-start");
+    m.focus("oneplus");
+    m.press_start_stop();
+    m.r.link.hold_wakes_of("pixel", true);
+    m.press_start_stop();
+    m.r.until("the first one", |r| r.streaming() == ["oneplus"]);
+    m.settle();
+    assert!(!m.enabled(), "the mic's camera is still starting");
+    telescope_shell::host::Ctx { state: &mut m.r.w.state.borrow_mut(), me: "shortcuts".into() }.run_action("microphone", "microphone.on", &json!({"mode": "off"}));
+    m.r.link.hold_wakes_of("pixel", false);
+    m.until_streaming(["pixel", "oneplus"]);
+    assert!(m.running().is_empty());
+}
+
+#[test]
+fn a_browser_stopped_here_and_started_again_brings_no_mic_back_that_was_switched_off() {
+    for off in [true, false] {
+        let (m, b) = phone_and_browser("mic-browser-stopped");
+        m.r.stop(Some(SOURCE_ID));
+        reconnect(&m.r, &b, SOURCE_ID, "Chrome on Android");
+        assert_eq!((m.r.streaming(), m.running()), (vec!["pixel".to_string()], vec!["http://pixel/v1/audio".to_string()]));
+        if off {
+            m.toggle(false);
+        }
+        m.start_next(SOURCE_ID);
+        m.until_streaming(["pixel", SOURCE_ID]);
+        assert_eq!(m.running(), if off { vec![] } else { vec!["http://pixel/v1/audio"] });
+    }
+}
+
+#[test]
+fn a_removed_camera_leaves_no_mic_on_behind() {
+    for shown in ["pixel", SOURCE_ID] {
+        let (m, _b) = phone_and_browser("mic-camera-removed");
+        m.focus(shown);
+        m.r.stop(Some(SOURCE_ID)); // Remove stops it first
+        m.r.emit(Event::ForgetSourceRequested { source_id: SOURCE_ID.into() });
+        m.settle();
+        assert_eq!((m.r.streaming(), m.running()), (vec!["pixel".to_string()], vec!["http://pixel/v1/audio".to_string()]));
+        assert_eq!(m.saved(SOURCE_ID), Value::Null, "with {shown} on the panels");
+        m.toggle(false);
+        assert_eq!(m.saved(SOURCE_ID), Value::Null, "with {shown} on the panels, switched off after");
+    }
 }
 
 #[test]

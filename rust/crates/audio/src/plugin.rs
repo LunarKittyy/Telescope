@@ -1206,6 +1206,10 @@ impl MicrophonePlugin {
                 Some(group_label(tr("Mute"), if self.muted { tr("muted") } else { tr("unmuted") }))
             }
             "microphone.on" => {
+                if !self.enabled && params["mode"] == "off" {
+                    self.switch(h, false); // a camera still to start may be saved with it on
+                    return Some(group_label(tr("Phone mic"), tr("off")));
+                }
                 if self.mic_of().is_none() || (self.elsewhere.is_some() && !h.is_up(h.focused_source_id().as_deref())) {
                     return None;
                 }

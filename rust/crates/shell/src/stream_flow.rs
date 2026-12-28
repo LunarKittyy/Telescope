@@ -1446,7 +1446,8 @@ impl StreamFlow {
 
     /// Stop every stream, and a start still waking a phone (the Stop button).
     pub fn stop_all(&mut self, host: &mut dyn FlowHost, remote_stop: bool) {
-        let picked = self.all.as_ref().and_then(|all| all.shown.clone());
+        let picked = self.show_later.take().or_else(|| self.all.as_ref().and_then(|all| all.shown.clone()));
+        let waits = picked.clone().filter(|id| self.next_up().any(|next| next == id));
         if self.sessions.pending.is_some() {
             self.drop_pending(host);
         }
@@ -1478,6 +1479,9 @@ impl StreamFlow {
             let stays = Self::stays(host);
             host.save_profile(main.id.as_deref(), &stays);
             host.apply_device_profile(shown.id.as_deref(), &stays);
+        }
+        if waits.is_some() {
+            self.show_after_all(host, waits.as_deref()); // picked before its turn came
         }
         self.after_stop(host);
     }
