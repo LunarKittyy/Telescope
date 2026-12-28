@@ -131,11 +131,15 @@ class DynamicBitrate(startBps: Int, ceilingBps: Int) {
     private val window = ArrayDeque<Sample>()
     private val stalled = ArrayDeque<Boolean>()  // alongside window: nothing went out in that sample
 
-    /** A new size or frame rate: same link, another ceiling. */
+    /** A new size or frame rate: same link, another ceiling. [startBps] is what a new stream would start at. */
     @Synchronized
-    fun rebound(ceilingBps: Int) {
+    fun rebound(ceilingBps: Int, startBps: Int = 0) {
         val newCeiling = ceilingBps.coerceAtLeast(floor)
         if (newCeiling == ceiling) return
+        // Only the smaller size held it down, not the link: climbing from there would take most of a minute
+        if (newCeiling > ceiling && bitrate >= rounded(ceiling.toDouble())) {
+            target = maxOf(target, if (capacity > 0) minOf(startBps.toDouble(), capacity) else startBps.toDouble())
+        }
         ceiling = newCeiling
         target = target.coerceIn(floor.toDouble(), ceiling.toDouble())
         bitrate = rounded(target)

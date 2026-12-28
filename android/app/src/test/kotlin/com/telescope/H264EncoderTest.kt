@@ -1,5 +1,6 @@
 package com.telescope
 
+import android.media.MediaCodecInfo
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -40,6 +41,25 @@ class H264EncoderTest {
         assertTrue(old.none { H264Encoder.Extra.ENCODER_LATENCY in it.extras })
         assertEquals(H264Encoder.ATTEMPTS, H264Encoder.attemptsFor(30))
         assertEquals(H264Encoder.ATTEMPTS.size - 2, old.size)
+    }
+
+    @Test
+    fun `H265 is asked for with a level last, for encoders that refuse a profile alone`() {
+        for (sdk in listOf(29, 30)) {
+            val attempts = H264Encoder.attemptsFor(sdk, LightFormat.H265)
+            assertEquals(H264Encoder.Attempt(emptySet(), H264Encoder.Profile.MAIN, level = true), attempts.last())
+            assertTrue(attempts.dropLast(1).none { it.level })
+        }
+    }
+
+    @Test
+    fun `the H265 level is the lowest one the size, the rate and the bitrate fit in`() {
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel31, H264Encoder.h265Level(1280, 720, 30, 1_500_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel4, H264Encoder.h265Level(1920, 1080, 30, 2_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel41, H264Encoder.h265Level(1920, 1080, 60, 2_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel41, H264Encoder.h265Level(1920, 1080, 30, 15_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel5, H264Encoder.h265Level(3840, 2160, 30, 8_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel52, H264Encoder.h265Level(7680, 4320, 60, 8_000_000))
     }
 
     @Test

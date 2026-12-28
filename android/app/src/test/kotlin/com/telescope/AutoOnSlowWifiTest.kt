@@ -58,7 +58,7 @@ class AutoOnSlowWifiTest {
             encoded = 0
             rate.update(nowMs, dynamic.bitrate, W, H, dynamic.lastStallCutMs)?.let {
                 rates += it
-                dynamic.rebound(H264Stream.defaultBitrate(W, H, it))
+                dynamic.rebound(H264Stream.defaultBitrate(W, H, it), H264Stream.defaultBitrate(W, H, it))
             }
         }
     }
