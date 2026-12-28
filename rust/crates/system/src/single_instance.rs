@@ -311,65 +311,81 @@ fn acquire_within(address: &Address, wait: Duration, leaving_wait: Duration) -> 
             Err(_) => break,
         }
     }
-    match ask_to_show(address).as_slice() {
-        b"ok" => Acquired::Raised,
-        b"wait" => {
-            while began.elapsed() < leaving_wait {
-                if let Ok(lock) = Lock::bind(address) {
-                    return Acquired::Lock(lock);
+    let mut asked = ask(address);
+    let (mut leaving, mut since, said) = (asked.1, began, asked.0 == b"wait");
+    let mut ended: Option<Instant> = None;
+    loop {
+        match asked.0.as_slice() {
+            b"ok" => return Acquired::Raised,
+            b"other" => return Acquired::OtherUser,
+            b"wait" => {
+                if asked.1 != leaving {
+                    // Another launch took over meanwhile and is on its way out too: that one gets its own time
+                    (leaving, since) = (asked.1, Instant::now());
                 }
-                // Another launch that was told to wait may have taken over by now, and is the one to show
-                if ask_to_show(address) == b"ok" {
-                    return Acquired::Raised;
+                // Only the process that said just now that it's still leaving, so never a launch that took over
+                if since.elapsed() >= leaving_wait && ended.is_none() {
+                    if !leaving.is_some_and(end_stuck) {
+                        return Acquired::Taken;
+                    }
+                    ended = Some(Instant::now());
                 }
-                std::thread::sleep(Duration::from_millis(100));
             }
-            end_stuck(address)
+            // No answer before anyone said it's leaving; after that it may be ending just now
+            _ if !said || since.elapsed() >= leaving_wait + ENDED_WAIT => return Acquired::Taken,
+            _ => {}
         }
-        b"other" => Acquired::OtherUser,
-        _ => Acquired::Taken,
-    }
-}
-
-/// The copy with the lock closed its window long ago and still hasn't ended, so nothing of it is left to lose: it's ended, and its lock taken.
-#[cfg(target_os = "linux")]
-fn end_stuck(address: &Address) -> Acquired {
-    let Some(pid) = holder(address) else { return Acquired::Taken };
-    log::warn!("The Telescope before this one is stuck closing, ending it");
-    // SAFETY: kill takes two numbers
-    unsafe { libc::kill(pid, libc::SIGKILL) };
-    let began = Instant::now();
-    while began.elapsed() < Duration::from_secs(10) {
+        if ended.is_some_and(|at| at.elapsed() >= ENDED_WAIT) {
+            return Acquired::Taken;
+        }
         if let Ok(lock) = Lock::bind(address) {
             return Acquired::Lock(lock);
         }
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(100));
+        asked = ask(address);
     }
-    Acquired::Taken
+}
+
+/// How long the lock of a copy that was ended may take to come free.
+const ENDED_WAIT: Duration = Duration::from_secs(10);
+
+/// Ends a copy that closed its window long ago and still runs, with nothing left to lose. False where that can't be done.
+#[cfg(target_os = "linux")]
+fn end_stuck(pid: i32) -> bool {
+    log::warn!("The Telescope before this one is stuck closing, ending it");
+    // SAFETY: kill takes two numbers
+    unsafe { libc::kill(pid, libc::SIGKILL) };
+    true
 }
 
 #[cfg(not(target_os = "linux"))]
-fn end_stuck(_address: &Address) -> Acquired {
-    Acquired::Taken
+fn end_stuck(_pid: i32) -> bool {
+    false
 }
 
-/// The process that has the lock, if it's another one of this user's.
+/// The process at the other end, if it's another one of this user's.
 #[cfg(target_os = "linux")]
-fn holder(address: &Address) -> Option<libc::pid_t> {
+fn holder(conn: &Conn) -> Option<i32> {
     use std::os::fd::AsRawFd;
-    let Ok(Conn::Unix(conn)) = connect(address, Duration::from_secs(2)) else { return None };
+    let Conn::Unix(conn) = conn else { return None };
     let mut peer = libc::ucred { pid: 0, uid: 0, gid: 0 };
     let mut size = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
     // SAFETY: the socket is open, and `peer` has room for the `size` bytes asked for
     let told = unsafe { libc::getsockopt(conn.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, (&raw mut peer).cast(), &mut size) } == 0;
-    (told && peer.pid > 1 && peer.uid == uid() && peer.pid != std::process::id() as libc::pid_t).then_some(peer.pid)
+    (told && peer.pid > 1 && peer.uid == uid() && peer.pid != std::process::id() as i32).then_some(peer.pid)
 }
 
-/// What the copy that has the lock answers a raise with; empty when it doesn't.
-fn ask_to_show(address: &Address) -> Vec<u8> {
+#[cfg(not(target_os = "linux"))]
+fn holder(_conn: &Conn) -> Option<i32> {
+    None
+}
+
+/// What the copy that has the lock answers a raise with, empty when it doesn't, and which process that is where the system says.
+fn ask(address: &Address) -> (Vec<u8>, Option<i32>) {
     let mut reply = [0u8; 5];
-    let mut got = 0;
+    let (mut got, mut from) = (0, None);
     if let Ok(mut c) = connect(address, Duration::from_secs(2)) {
+        from = holder(&c);
         let mut msg = RAISE.to_vec();
         msg.extend_from_slice(user_token().as_bytes());
         if c.write_all(&msg).is_ok() {
@@ -381,7 +397,7 @@ fn ask_to_show(address: &Address) -> Vec<u8> {
             }
         }
     }
-    reply[..got].to_vec()
+    (reply[..got].to_vec(), from)
 }
 
 /// What to tell someone whose start didn't get the lock (_other_user_notice, _port_taken_notice): (title, text).
@@ -820,34 +836,56 @@ mod tests {
         assert_eq!(*raised.lock().unwrap(), 0);
     }
 
-    // The holder is a process of its own: this test's program again, which closes its window and never ends
+    /// This test's program again as another copy at `name`: "stuck" closed its window and never ends, "waits" is a launch that waits for it.
+    #[cfg(target_os = "linux")]
+    fn another_copy(name: &str, role: &str) -> std::process::Child {
+        std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", "single_instance::tests::launches_waiting_for_a_stuck_copy_end_that_one_only"])
+            .env("TELESCOPE_TEST_COPY", format!("{role} {name}")).stdout(std::process::Stdio::null()).spawn().unwrap()
+    }
+
+    #[cfg(target_os = "linux")]
+    fn be_that_copy(role: &str, address: &Address) -> ! {
+        let leaves = role == "stuck";
+        let lock = match if leaves { acquire(address, Duration::ZERO) } else { acquire_within(address, Duration::ZERO, Duration::from_millis(1500)) } {
+            Acquired::Lock(lock) => lock,
+            Acquired::Raised => std::process::exit(3),
+            _ => std::process::exit(4),
+        };
+        loop {
+            answer_as(&AtomicBool::new(leaves), &mut lock.accept().unwrap(), &|| {}, None, None, None);
+        }
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
-    fn a_copy_stuck_closing_is_ended_and_replaced() {
-        const HOLDS: &str = "TELESCOPE_TEST_HOLDS_THE_LOCK";
-        if let Ok(name) = std::env::var(HOLDS) {
-            let lock = Lock::bind(&Address::Abstract(name)).unwrap();
-            loop {
-                answer_as(&AtomicBool::new(true), &mut lock.accept().unwrap(), &|| panic!("its window has gone"), None, None, None);
-            }
+    fn launches_waiting_for_a_stuck_copy_end_that_one_only() {
+        if let Ok(copy) = std::env::var("TELESCOPE_TEST_COPY") {
+            let (role, name) = copy.split_once(' ').unwrap();
+            be_that_copy(role, &Address::Abstract(name.into()));
         }
         let address = test_address("stuck");
         let Address::Abstract(name) = &address else { unreachable!() };
-        let test = "single_instance::tests::a_copy_stuck_closing_is_ended_and_replaced";
-        let mut stuck = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", test]).env(HOLDS, name).stdout(std::process::Stdio::null()).spawn().unwrap();
+        let mut stuck = another_copy(name, "stuck");
         let began = Instant::now();
-        while ask_to_show(&address) != b"wait" {
+        while ask(&address) != (b"wait".to_vec(), Some(stuck.id() as i32)) {
             assert!(began.elapsed() < Duration::from_secs(20), "it never held the lock");
             std::thread::sleep(Duration::from_millis(20));
         }
-        let limit = Duration::from_millis(500);
         let began = Instant::now();
-        let got = acquire_within(&address, Duration::ZERO, limit);
-        let gone = stuck.try_wait().unwrap().is_some();
-        let _ = stuck.kill();
-        let _ = stuck.wait();
-        assert!(matches!(got, Acquired::Lock(_)) && gone);
-        assert!(began.elapsed() >= limit, "it had its time first");
+        let mut launches = [(); 3].map(|()| another_copy(name, "waits"));
+        let left = |launches: &mut [std::process::Child]| launches.iter_mut().filter_map(|l| l.try_wait().unwrap()).map(|s| s.code()).collect::<Vec<_>>();
+        while left(&mut launches).len() < 2 && began.elapsed() < Duration::from_secs(20) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let (took, codes, gone, last) = (began.elapsed(), left(&mut launches), stuck.try_wait().unwrap().is_some(), ask(&address));
+        for copy in launches.iter_mut().chain([&mut stuck]) {
+            let _ = copy.kill();
+            let _ = copy.wait();
+        }
+        assert_eq!(codes, [Some(3), Some(3)], "the others showed the one that took over");
+        assert_eq!(last.0, b"ok", "which is still there");
+        assert!(launches.iter().any(|l| Some(l.id() as i32) == last.1) && gone);
+        assert!(took >= Duration::from_millis(1500), "the stuck one had its time first");
     }
 
     #[cfg(target_os = "linux")]
@@ -855,7 +893,7 @@ mod tests {
     fn this_copy_never_ends_itself() {
         let address = test_address("own");
         let _lock = Lock::bind(&address).unwrap();
-        assert_eq!(holder(&address), None);
+        assert_eq!(holder(&connect(&address, Duration::from_secs(2)).unwrap()), None);
     }
 
     #[test]
@@ -1125,7 +1163,7 @@ mod tests {
             }).collect();
             let began = Instant::now();
             assert_eq!(send_action(&run.address, &run.key_path(), &json!({"action": "torch"})), (true, "Torch: on".into()));
-            assert_eq!(ask_to_show(&run.address), b"ok");
+            assert_eq!(ask(&run.address).0, b"ok");
             assert_eq!(run.raises(), 1);
             assert!(began.elapsed() < Duration::from_secs(1), "{name} took {:?}", began.elapsed());
             drop(quiet);
