@@ -734,8 +734,9 @@ class CameraSessionController(
             else -> H264Stream.dynamicCeiling(streamWidth, streamHeight, streamFps(), H264Encoder.maxBitrate)
         }
         // Kept across a new size or rate: the link is the same one.
-        val d = dynamic?.also { it.rebound(ceiling) }
-            ?: DynamicBitrate(H264Stream.defaultBitrate(streamWidth, streamHeight, currentPhoneFps), ceiling)
+        val start = H264Stream.defaultBitrate(streamWidth, streamHeight, currentPhoneFps)
+        val d = dynamic?.also { it.rebound(ceiling, start) }
+            ?: DynamicBitrate(start, ceiling)
                 .also { dynamic = it }
         return d.bitrate
     }
