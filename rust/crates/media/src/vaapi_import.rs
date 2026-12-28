@@ -1076,20 +1076,29 @@ mod tests {
     }
 
     #[test]
-    fn a_decoder_opened_for_a_stream_with_no_card_step_keeps_its_small_pool_and_never_leaves_pictures_on_the_card() {
+    fn a_decoder_opened_with_no_card_step_leaves_pictures_on_the_card_once_one_arrives() {
         use telescope_core::media::{Decoder, Packet};
+        if Gpu::shared().is_none() {
+            return eprintln!("no graphics card; skipped");
+        }
         let Ok(mut decoder) = crate::h264::H264::new(telescope_core::h264::Standard::H264, true, None) else { return eprintln!("no decoder; skipped") };
         if decoder.hw().is_none() {
             return eprintln!("no VA-API device; skipped");
         }
-        let Some(packets) = testenc::h264(&[70, 120, 180], 256, 144, 1) else { return eprintln!("no H.264 encoder; skipped") };
+        let Some(packets) = testenc::h264(&[70, 120, 180, 120, 70, 120, 180, 120], 256, 144, 1) else { return eprintln!("no H.264 encoder; skipped") };
         let wish = Arc::new(AtomicBool::new(false));
         decoder.set_surface_wish(wish.clone());
+        // Every picture is held, as steps that fall behind would, so the pool needs its room
+        let mut held = Vec::new();
         for (i, data) in packets.into_iter().enumerate() {
-            // A card step that arrives later finds a pool with no room for pictures kept on the card
-            wish.store(i > 0, Ordering::Relaxed);
+            wish.store(i > 1, Ordering::Relaxed);
             let Some(frame) = decoder.decode(&Packet { data, time_ns: 0 }).newest else { continue };
-            assert!(frame.surface().is_none(), "picture {i} was left on the card");
+            assert!(decoder.hardware(), "picture {i}: the decoder left the card");
+            assert_eq!(frame.surface().is_some(), i > 1 && held.len() < MAX_HELD, "picture {i}");
+            if frame.surface().is_some() {
+                held.push(frame);
+            }
         }
+        assert_eq!(held.len(), MAX_HELD);
     }
 }
