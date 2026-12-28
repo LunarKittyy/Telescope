@@ -1296,6 +1296,9 @@ impl StreamFlow {
         let makes_way = |s: &SourceRef| heir.as_ref().is_some_and(|(last, ..)| Rc::ptr_eq(last, s));
         // The joined picture isn't drawn on a camera that is gone while it has another
         let cant_carry = |s: &SourceRef| { let grid = self.grid.borrow(); grid.joined() && grid.output_of(s.id_str()).is_none_or(|n| n == 0) && gone_a_while(s) };
+        // Nor on one that is sent on by itself, unless it's on there already and has nobody to hand it to
+        let sent = |s: &SourceRef| self.grid.borrow().is_sent(s.id_str());
+        let may_carry = |s: &SourceRef| s.slot() == 0 || !sent(s);
         let places: Vec<(SourceRef, Option<u32>)> = {
             let grid = self.grid.borrow();
             self.sessions.streams.iter().filter(|s| !makes_way(s)).map(|s| {
@@ -1309,7 +1312,7 @@ impl StreamFlow {
         let mut own: Vec<(SourceRef, u32)> = places.iter().filter_map(|(s, place)| Some((s.clone(), (*place)?))).collect();
         own.sort_by_key(|(s, _)| self.grid.borrow().output_of(s.id_str()).is_none()); // before any that joined by itself
         // With no other camera to carry the picture, one past the virtual cameras does, unless its own stream is sent on
-        let needs_carrier = self.grid.borrow().joined() && !own.iter().any(|(_, n)| *n == 0) && !places.iter().any(|(s, place)| place.is_none() && !leaves(s) && !cant_carry(s));
+        let needs_carrier = self.grid.borrow().joined() && !own.iter().any(|(_, n)| *n == 0) && !places.iter().any(|(s, place)| place.is_none() && !leaves(s) && !cant_carry(s) && may_carry(s));
         if needs_carrier {
             let carrier = own.iter_mut().filter(|(s, n)| goes_nowhere(*n) && !self.grid.borrow().is_sent(s.id_str()) && !gone_a_while(s)).min_by_key(|(s, _)| s.slot());
             if let Some((_, n)) = carrier {
@@ -1325,7 +1328,7 @@ impl StreamFlow {
         let carries = self.grid.borrow().joined() && !taken.contains(&0);
         let rest: Vec<SourceRef> = places.iter().map(|(s, _)| s).filter(|s| !moves.iter().any(|(m, _)| Rc::ptr_eq(m, s))).cloned().collect();
         // The one that carries the picture already goes on doing that
-        let carrier = rest.iter().filter(|s| carries && !leaves(s)).min_by_key(|s| (cant_carry(s), s.slot())).cloned();
+        let carrier = rest.iter().filter(|s| carries && !leaves(s) && may_carry(s)).min_by_key(|s| (cant_carry(s), sent(s), s.slot())).cloned();
         for source in rest {
             let to = if carrier.as_ref().is_some_and(|c| Rc::ptr_eq(c, &source)) {
                 0
@@ -2946,6 +2949,28 @@ mod tests {
         flow.grid.borrow_mut().set_joined(false, true);
         flow.follow_uses(&mut host);
         assert_eq!(slots(&flow), [("a", 4), ("b", 5)]);
+    }
+
+    #[test]
+    fn a_camera_that_is_sent_on_already_doesnt_carry_a_picture_that_comes_on() {
+        let (mut flow, mut host) = setup();
+        stand(&mut host, "c");
+        fill(&flow, &[("c", 2)]);
+        flow.grid.borrow_mut().keep_in_picture("a");
+        flow.grid.borrow_mut().keep_in_picture("b");
+        flow.grid.borrow_mut().set_sent(["a".to_string()].into());
+        flow.start_all(&mut host, true);
+        go_on(&mut flow, &mut host);
+        let carrier = |flow: &StreamFlow| slots(flow).into_iter().find(|(_, slot)| *slot == 0).map(|(id, _)| id.to_string());
+        assert_eq!((slots(&flow).len(), carrier(&flow)), (2, None));
+        flow.grid.borrow_mut().set_joined(true, true);
+        flow.follow_uses(&mut host);
+        go_on(&mut flow, &mut host);
+        assert_eq!((slots(&flow).len(), carrier(&flow).as_deref()), (3, Some("b")));
+        // One that is sent on only once it carries the picture hands that to another
+        flow.grid.borrow_mut().set_sent(["b".to_string()].into());
+        flow.follow_uses(&mut host);
+        assert_eq!(carrier(&flow).as_deref(), Some("a"));
     }
 
     #[test]
