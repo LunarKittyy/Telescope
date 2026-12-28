@@ -188,13 +188,18 @@ mod tests {
         }
 
         fn say(&self, records: &[Record]) {
+            self.say_for(records, 4500);
+        }
+
+        /// For so many seconds, 0 to say goodbye.
+        fn say_for(&self, records: &[Record], seconds: u32) {
             let mut message = [0, 0, 0x84, 0, 0, 0, 0, records.len() as u8, 0, 0, 0, 0].to_vec();
             for (of, what, data) in records {
                 message.extend(name(of));
                 // Only a pointer is shared by several devices
                 let class: u16 = if *what == POINTER { 1 } else { 0x8001 };
                 message.extend([what.to_be_bytes(), class.to_be_bytes()].concat());
-                message.extend(4500u32.to_be_bytes());
+                message.extend(seconds.to_be_bytes());
                 message.extend((data.len() as u16).to_be_bytes());
                 message.extend(data);
             }
@@ -300,22 +305,24 @@ mod tests {
     #[test]
     fn a_search_keeps_a_limited_number_of_names_and_has_room_again() {
         const KIND: &str = "_telescope-many._tcp.local.";
-        let (Some(phones), Some(search)) = (quiet(), quiet()) else { return };
-        let _events = search.browse(KIND).unwrap();
-        for n in 0..450 {
-            let mut service = ServiceInfo::new(KIND, &format!("phone {n}"), "telescope-many.local.", "127.0.0.1", 5000, None).unwrap();
-            service.set_requires_probe(false);
-            // Its queue of commands is short
-            while phones.register(service.clone()).is_err() {
-                std::thread::sleep(Duration::from_millis(1));
-            }
-        }
-        until("never filled up", 20, || count(&search, "cached-ptr") >= 400);
+        let Some(search) = quiet() else { return };
+        let (_events, others) = (search.browse(KIND).unwrap(), Others::new());
+        // Each is said until it was heard, since a busy computer loses messages
+        let all = |seconds: u32| (0..450).for_each(|n| others.say_for(&[pointer(KIND, &format!("phone {n}.{KIND}"))], seconds));
+        until("never filled up", 20, || {
+            all(4500);
+            count(&search, "cached-ptr") >= 400
+        });
         std::thread::sleep(Duration::from_millis(500));
         assert_eq!(count(&search, "cached-ptr"), 400);
-        // Says goodbye for each
-        let _ = phones.shutdown();
-        until("still full", 20, || count(&search, "cached-ptr") == 0);
+        until("still full", 40, || {
+            all(0);
+            // One that said goodbye goes a second later
+            (0..30).any(|_| {
+                std::thread::sleep(Duration::from_millis(100));
+                count(&search, "cached-ptr") == 0
+            })
+        });
         let _ = search.shutdown();
     }
 }
