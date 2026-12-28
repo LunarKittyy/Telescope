@@ -456,13 +456,17 @@ pub fn write_control_key(path: &Path) -> Option<String> {
 /// For `telescope --action`: hands request ({"action", "params"} or {"list": true}) to the running copy. Returns
 /// (ok, text to print).
 pub fn send_action(address: &Address, key_path: &Path, request: &Value) -> (bool, String) {
+    send_action_within(address, key_path, request, Duration::from_secs(8))
+}
+
+fn send_action_within(address: &Address, key_path: &Path, request: &Value, wait: Duration) -> (bool, String) {
     let not_running = || (false, tr("Telescope isn't running."));
     let Ok(key) = std::fs::read(key_path) else { return not_running() };
     let mut body = request.clone();
     body["key"] = json!(String::from_utf8_lossy(&key).trim());
     let mut payload = ACTION.to_vec();
     payload.extend_from_slice(body.to_string().as_bytes());
-    let Ok(mut c) = connect(address, Duration::from_secs(8)) else { return not_running() };
+    let Ok(mut c) = connect(address, wait) else { return not_running() };
     if c.write_all(&payload).is_err() {
         return not_running();
     }
@@ -473,6 +477,8 @@ pub fn send_action(address: &Address, key_path: &Path, request: &Value) -> (bool
         match c.read(&mut chunk) {
             Ok(0) => break,
             Ok(n) => reply.extend_from_slice(&chunk[..n]),
+            // It runs, but its window is held up or has others to answer first
+            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => return (false, tr("Telescope didn't answer in time.")),
             Err(_) => return not_running(),
         }
     }
@@ -1254,6 +1260,16 @@ mod tests {
     fn an_action_with_nothing_running() {
         let dir = telescope_core::testing::scratch_dir("si-idle").join("new");
         assert_eq!(send_action(&test_address("idle"), &dir.join("no-key"), &json!({"list": true})), (false, "Telescope isn't running.".into()));
+    }
+
+    #[test]
+    fn an_action_for_one_that_is_too_busy_doesnt_say_it_isnt_running() {
+        let address = test_address("busy");
+        let Acquired::Lock(_lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
+        let key_path = telescope_core::testing::scratch_dir("si-busy").join(".control-key");
+        std::fs::write(&key_path, "k").unwrap();
+        let answer = send_action_within(&address, &key_path, &json!({"list": true}), Duration::from_millis(100));
+        assert_eq!(answer, (false, "Telescope didn't answer in time.".into()));
     }
 
     #[test]

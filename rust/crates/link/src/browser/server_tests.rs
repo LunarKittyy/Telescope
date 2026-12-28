@@ -448,6 +448,9 @@ fn an_offer_is_answered_and_the_browsers_video_and_mic_come_out() {
 
     b.text(json!({"type": "hello", "browser": "Safari", "system": "<iPhone>", "model": "\u{202e}Slim", "mic_error": ""}));
     assert!(wait(|| feed.device() == Device { browser: "Safari".into(), system: "iPhone".into(), model: "Slim".into() }, FIVE));
+    assert!(!feed.take_tapped());
+    b.text(json!({"type": "hello", "browser": "Safari", "system": "iPhone", "model": "Slim", "mic_error": "", "tapped": true}));
+    assert!(wait(|| feed.take_tapped(), FIVE) && !feed.take_tapped());
 
     assert_eq!(b.offer("offer-sdp"), json!({"type": "answer", "sdp": "answer to offer-sdp", "max_kbps": max_kbps_for(1280, 720, 30)}));
     let rtc = run.last();

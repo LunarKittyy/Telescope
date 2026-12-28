@@ -34,12 +34,16 @@ class Mcp:
     """An AI app that reads and changes settings, over the program's own `mcp` command."""
 
     def __init__(self, desktop):
-        self.number = 0
+        self.number, self.turn = 0, threading.Lock()
         self.app = subprocess.Popen([str(desktop.program), "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={**desktop.lab.env, **desktop.env}, text=True)
         self._ask("initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name": "the day", "version": "1"})
         self.app.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
 
     def _ask(self, method: str, **params):
+        with self.turn:
+            return self._answer(method, params)
+
+    def _answer(self, method: str, params: dict):
         self.number += 1
         self.app.stdin.write(json.dumps({"jsonrpc": "2.0", "id": self.number, "method": method, "params": params}) + "\n")
         self.app.stdin.flush()
@@ -105,13 +109,20 @@ class Setup:
         else:
             self.cameras.away.discard(source)
 
-    def shut_stopped_page(self) -> None:
-        """The page of a browser camera nobody uses connects again after sleep or a lost network, and that starts it. It stays shut until it's picked again."""
-        if "red" in self.more and "red" not in self.live():
-            self.go_away("red")
+    def page_stopped(self) -> bool:
+        """Whether the browser camera's page is open while its stream is stopped."""
+        carries = self.layout and self.main == "red"  # a layout can go out with the camera picked for Telescope
+        return "red" in self.more and not self.more["red"].away and not (self.streaming and ("red" in self.live() or carries))
+
+    def stays_stopped(self) -> None:
+        """A page that connects again by itself doesn't start a camera that was stopped, and says so."""
+        wait("The page of the stopped browser camera saying so", lambda: "stopped on the computer" in self.more["red"].says(), 45)
+        time.sleep(2)
+        if "stopped on the computer" not in (said := self.more["red"].says()):
+            raise Trouble(f"the page of the stopped browser camera says '{said}'")
 
     def joins(self) -> None:
-        """A browser camera starts streaming as soon as it's there, by itself. It's stopped again when nothing is meant to stream."""
+        """A browser camera starts streaming as soon as somebody taps Start on its page. It's stopped again when nothing is meant to stream."""
         if self.streaming or "red" not in self.more or self.more["red"].away:
             return
         wait("The browser camera starting to stream by itself", lambda: self.desktop.can_press("Stop streaming"), 15)
@@ -187,11 +198,13 @@ class Setup:
         source = self.dice.choice(self.unused_sources())
         self.settings("Sources", f"More for {self.names[source]}", "Remove", "Remove")
         self.more.pop(source).close()
-        self.ids.pop(source)
+        gone = self.ids.pop(source)
         self.names.pop(source)
-        if source != "red":  # the first browser camera stays to be added again, with how it was
-            self.changed.pop(source, None)
-            self.presets.pop(source, None)
+        self.changed.pop(source, None)
+        self.presets.pop(source, None)
+        time.sleep(1.5)
+        if left := self.config()["devices"].get(gone):
+            raise Trouble(f"{source} is removed, and its settings are still there: {str(left)[:200]}")
         self.shared.discard(source)
         self.drop_reader(source)
         return source

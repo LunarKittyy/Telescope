@@ -43,6 +43,12 @@ impl StreamRef {
         unsafe { (self.lib.stream_dequeue_buffer)(self.raw) }
     }
 
+    /// Takes back every queued buffer that no cycle has handed on yet.
+    pub fn flush(&self) {
+        // SAFETY: raw is the live stream
+        unsafe { (self.lib.stream_flush)(self.raw, false) };
+    }
+
     /// Hands a buffer back.
     ///
     /// # Safety

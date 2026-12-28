@@ -34,7 +34,7 @@ const black = document.getElementById("black");
 const wakeHint = document.getElementById("wake-hint");
 const blackStatus = document.getElementById("black-status");
 
-let config = { width: 1280, height: 720, fps: 30, audio: false, max_kbps: 4000, camera: "" };
+let config = { width: 1280, height: 720, fps: 30, audio: false, max_kbps: 4000, camera: "", stopped: false };
 let facing = "user";
 let camera = null;  // the video track
 let cameraProblem = "";  // why the camera didn't open again, until one does
@@ -48,6 +48,7 @@ let mediaGen = 0;  // bumped by each open and by Stop, so a camera that opens la
 let micError = "";
 let ws = null;
 let running = false;
+let startTapped = false;  // Start was tapped and the computer hasn't heard: only that takes a camera live again that was stopped there
 let retries = 0;
 let retryTimer = null;
 let openTimer = null;  // gives up a connect that hangs
@@ -88,6 +89,10 @@ function showConnected() {
   }
   if (cameraProblem) {
     show(cameraProblem, "err");
+    return;
+  }
+  if (config.stopped) {
+    show("Connected, but stopped on the computer. Start this camera there to go live again.");
     return;
   }
   show(config.camera ? `Streaming as ${config.camera}` : "Connected to your computer", "ok");
@@ -458,7 +463,7 @@ async function explainOffline(attempt) {
 }
 
 function sendHello() {
-  send({ type: "hello", ...whoami(), mic_error: micError });
+  send({ type: "hello", ...whoami(), mic_error: micError, tapped: startTapped });
 }
 
 function send(msg) {
@@ -467,9 +472,9 @@ function send(msg) {
 
 function applyConfig(msg) {
   const changed = msg.width !== config.width || msg.height !== config.height || msg.fps !== config.fps;
-  const named = (msg.camera || "") !== (config.camera || "");
+  const named = (msg.camera || "") !== (config.camera || "") || !!msg.stopped !== config.stopped;
   config = { width: msg.width | 0 || 1280, height: msg.height | 0 || 720, fps: msg.fps | 0 || 30, audio: !!msg.audio,
-             max_kbps: msg.max_kbps | 0 || 4000, camera: typeof msg.camera === "string" ? msg.camera : "" };
+             max_kbps: msg.max_kbps | 0 || 4000, camera: typeof msg.camera === "string" ? msg.camera : "", stopped: !!msg.stopped };
   if (named && pc && pc.connectionState === "connected") showConnected();
   updateMicSender();
   if (changed && camera) resize();
@@ -549,6 +554,7 @@ function preferCodecs(transceiver) {
 
 async function onAnswer(msg) {
   clearTimeout(answerTimer);
+  startTapped = false;
   const peer = pc;
   if (!peer || typeof msg.sdp !== "string") return;
   try {
@@ -649,7 +655,7 @@ async function sendStats() {
   if (!out || sender !== videoSender) return;
   const fps = Math.round(out.framesPerSecond || 0);
   const limit = out.qualityLimitationReason === "cpu" || out.qualityLimitationReason === "bandwidth" ? out.qualityLimitationReason : "";
-  rateEl.textContent = `${out.frameWidth}×${out.frameHeight}` + (fps ? ` at ${fps} fps` : "");
+  rateEl.textContent = config.stopped ? "" : `${out.frameWidth}×${out.frameHeight}` + (fps ? ` at ${fps} fps` : "");
   send({ type: "stats", width: out.frameWidth, height: out.frameHeight, fps, limit });
 }
 
@@ -833,7 +839,7 @@ async function start() {
     show(cameraError(err), "err");
     return;
   }
-  running = true;
+  running = startTapped = true;
   prepareBlackVideo();
   startBtn.hidden = true;
   stopBtn.hidden = darkBtn.hidden = false;

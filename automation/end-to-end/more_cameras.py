@@ -174,5 +174,9 @@ class BrowserCamera:
             wait("The camera page's Start button", lambda: self.tab.ask("document.readyState == 'complete' && !document.getElementById('start').hidden"), 15)
             self.tab.ask("document.getElementById('start').click()")
 
+    def says(self) -> str:
+        """What the page says about its connection."""
+        return self.tab.ask("document.getElementById('status').textContent")
+
     def close(self) -> None:
         self.away = True

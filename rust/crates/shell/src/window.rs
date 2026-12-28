@@ -1462,7 +1462,13 @@ impl Window {
         self.sync_camera(); // the events below may be about it, and plugins read it back
         for _ in 0..50 {
             self.show_bar();
-            self.state.borrow_mut().deliver_events();
+            {
+                let mut state = self.state.borrow_mut();
+                let within = state.carrying_out;
+                state.carrying_out |= !state.effects.is_empty();
+                state.deliver_events();
+                state.carrying_out = within;
+            }
             let queued = self.state.borrow().effects.len();
             if queued == 0 {
                 break;
@@ -1476,7 +1482,9 @@ impl Window {
                     }
                     state.effects.remove(0)
                 };
+                let within = std::mem::replace(&mut self.state.borrow_mut().carrying_out, true);
                 self.apply(next);
+                self.state.borrow_mut().carrying_out = within;
             }
         }
         if self.sync_camera() {

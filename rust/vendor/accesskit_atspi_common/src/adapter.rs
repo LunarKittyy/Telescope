@@ -111,9 +111,12 @@ impl<'a> AdapterChangeHandler<'a> {
         }
     }
 
-    fn remove_subtree(&mut self, node: &Node) {
+    // Telescope patch: what was below it and is still to be seen, in another place or as another control with its id, stays on the bus
+    fn remove_subtree(&mut self, node: &Node, now: &TreeState) {
         for child in node.filtered_children(&filter) {
-            self.remove_subtree(&child);
+            if now.node_by_id(child.id()).is_none_or(|child| filter(&child) != FilterResult::Include) {
+                self.remove_subtree(&child, now);
+            }
         }
         self.remove_node(node);
     }
@@ -297,7 +300,7 @@ impl TreeChangeHandler for AdapterChangeHandler<'_> {
                 }
             } else if filter_old == FilterResult::Include {
                 if filter_new == FilterResult::ExcludeSubtree {
-                    self.remove_subtree(old_node);
+                    self.remove_subtree(old_node, new_node.tree_state);
                 } else {
                     self.remove_node(old_node);
                 }

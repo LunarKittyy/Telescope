@@ -150,6 +150,32 @@ fn a_value_in_words_and_open_or_shut_reach_a_screen_reader() {
 }
 
 #[test]
+fn a_control_stays_when_what_it_was_in_goes() {
+    if !alone("a_control_stays_when_what_it_was_in_goes") {
+        return;
+    }
+    let (reader, app) = reader();
+    let mut window = open("Telescope");
+    wait_for("the app says hello", true, || app.lock().unwrap().is_some());
+    let app = app.lock().unwrap().clone().unwrap();
+    wait_for("the window's paths", 5, || paths(&reader, &app));
+    let named = |role: Role, name: &str, children: &[u64]| {
+        let mut node = Node::new(role);
+        node.set_label(name);
+        node.set_children(children.iter().map(|n| NodeId(*n)).collect::<Vec<_>>());
+        node
+    };
+    let mut show = |nodes: Vec<(NodeId, Node)>| window.update_if_active(|| TreeUpdate { nodes, tree: None, tree_id: TreeId::ROOT, focus: NodeId(0) });
+    show(vec![(NodeId(0), named(Role::Window, "Telescope", &[1, 4])), (NodeId(4), named(Role::Group, "Cameras", &[5])), (NodeId(5), named(Role::Button, "Add", &[]))]);
+    wait_for("the window with a group", 5, || paths(&reader, &app));
+    // The group is out of sight and its button's id belongs to one beside it, as with Slint, which gives a gone component's id to the next one
+    let mut hidden = named(Role::Group, "Cameras", &[]);
+    hidden.set_hidden();
+    show(vec![(NodeId(0), named(Role::Window, "Telescope", &[1, 4, 5])), (NodeId(4), hidden), (NodeId(5), named(Role::Button, "Done", &[]))]);
+    wait_for("the window, Stop and Done", 4, || paths(&reader, &app));
+}
+
+#[test]
 fn a_closed_window_leaves_nothing_for_screen_readers_behind() {
     if !alone("a_closed_window_leaves_nothing_for_screen_readers_behind") {
         return;

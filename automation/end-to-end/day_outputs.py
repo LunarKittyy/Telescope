@@ -243,6 +243,12 @@ class Outputs:
         for _ in range(count - 1):
             time.sleep(0.2)
             self.act("photos.take")
+        # A slow phone still at the one before says so and takes no other
+        until = time.monotonic() + 1.5
+        while count > 1 and time.monotonic() < until:
+            if self.desktop.find("The phone is already taking a photo"):
+                count = 0
+        said, count = count == 0, count or 1
         done = lambda: len(made := self.new_files("", before)) >= count and not any(p.suffix == ".part" or not p.stat().st_size for p in made)
         wait(f"{count} photos on the computer", done, 40)
         time.sleep(3)  # the frame of the video that was there first makes way for the photo
@@ -255,7 +261,7 @@ class Outputs:
                 raise Trouble(f"{path.name} is {sizes[-1]}: a frame of the video, not a photo")
             if picture.find(its) is None:
                 raise Trouble(f"{path.name} doesn't show what the phone filmed")
-        if len(made) != count:
+        if len(made) != count and not said:
             raise Trouble(f"{len(made)} files after {count} photos: {', '.join(p.name for p in made)}")
         return f"{count}, {', '.join(sizes)}"
 

@@ -13,11 +13,12 @@ def run(rig):
     try:
         day.use(seconds=None if rig.args.steps else 200, steps=rig.args.steps or 1000)
         after = day.rest()
-        before = day.before if day.before_of == day.started else after  # the last start may not have seen enough use to compare
+        before = day.before if day.before_of == day.started and day.more_cameras() <= day.before_with else after  # the last start or set of cameras may not have seen enough use to compare
     finally:
         day.end()
     rig.notes.append(f"{day.at} steps, " + ", ".join(f"{what} {before[what]:.0f} to {now:.0f}{LIMITS[what][1]}" for what, now in after.items()))
-    day.found += [f"{what} went from {before[what]:.0f} to {now:.0f}{LIMITS[what][1]}" for what, now in after.items() if now - before[what] > LIMITS[what][0]]
+    slack = 60 if day.at < 60 else 0  # MB: a short day hasn't used everything once when it's first looked at
+    day.found += [f"{what} went from {before[what]:.0f} to {now:.0f}{LIMITS[what][1]}" for what, now in after.items() if now - before[what] > LIMITS[what][0] + (slack if what == "memory" else 0)]
     day.found += day.growth()
     if day.found:
         raise rig.failed(f"{len(day.found)} things went wrong, see day/found.txt: {'; '.join(day.found[:4])}")
