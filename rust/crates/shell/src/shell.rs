@@ -8,7 +8,7 @@ use crate::layout::{CardLayout, Panels, Region};
 use crate::{profiles, switches};
 use serde_json::{json, Map, Value};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 use telescope_core::colour::ColourPipeline;
@@ -369,14 +369,11 @@ pub struct CameraUse {
 /// Posts waiting for the host thread, and how to wake it.
 #[derive(Default)]
 pub struct Posts {
-    queue: std::sync::Mutex<Vec<(String, String, Value)>>,
+    queue: std::sync::Mutex<VecDeque<(String, String, Value)>>,
     /// Events for one plugin from a thread of the host's own (a photo's progress), delivered after the posts.
-    events: std::sync::Mutex<Vec<(String, Event)>>,
+    events: std::sync::Mutex<VecDeque<(String, Event)>>,
     waker: std::sync::Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
-
-/// What's been posted: (owner, token, data) and (owner, event).
-type Taken = (Vec<(String, String, Value)>, Vec<(String, Event)>);
 
 impl Posts {
     pub fn set_waker(&self, waker: impl Fn() + Send + Sync + 'static) {
@@ -384,24 +381,32 @@ impl Posts {
     }
 
     pub fn push(&self, owner: &str, token: &str, data: Value) {
-        self.queue.lock().unwrap_or_else(|e| e.into_inner()).push((owner.into(), token.into(), data));
-        let waker = self.waker.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        if let Some(w) = waker {
-            w();
-        }
+        self.queue.lock().unwrap_or_else(|e| e.into_inner()).push_back((owner.into(), token.into(), data));
+        self.wake();
     }
 
     /// An event for plugin `owner` alone, from any thread.
     pub fn push_event(&self, owner: &str, event: Event) {
-        self.events.lock().unwrap_or_else(|e| e.into_inner()).push((owner.into(), event));
+        self.events.lock().unwrap_or_else(|e| e.into_inner()).push_back((owner.into(), event));
+        self.wake();
+    }
+
+    fn wake(&self) {
         let waker = self.waker.lock().unwrap_or_else(|e| e.into_inner()).clone();
         if let Some(w) = waker {
             w();
         }
     }
 
-    fn take(&self) -> Taken {
-        (std::mem::take(&mut *self.queue.lock().unwrap_or_else(|e| e.into_inner())), std::mem::take(&mut *self.events.lock().unwrap_or_else(|e| e.into_inner())))
+    /// The oldest post, or with none left the oldest event, and who it's for.
+    fn next(&self) -> Option<(String, Event)> {
+        let post = self.queue.lock().unwrap_or_else(|e| e.into_inner()).pop_front();
+        post.map(|(owner, token, data)| (owner.clone(), Event::Posted { owner, token, data }))
+            .or_else(|| self.events.lock().unwrap_or_else(|e| e.into_inner()).pop_front())
+    }
+
+    fn is_empty(&self) -> bool {
+        self.queue.lock().unwrap_or_else(|e| e.into_inner()).is_empty() && self.events.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
     }
 }
 
@@ -537,6 +542,8 @@ pub struct State {
     start_cfg: Option<Value>,
     pub bus: EventBus,
     pub effects: Vec<Effect>,
+    /// The window still has effects to carry out: posts wait until it has.
+    pub(crate) carrying_out: bool,
     pub packet_makers: PacketMakers,
     /// The picked source (Connection's selected_device), whose device profile the panels show.
     pub selected: Option<String>,
@@ -719,6 +726,7 @@ impl State {
             file,
             bus,
             effects: Vec::new(),
+            carrying_out: false,
             packet_makers: PacketMakers::default(),
             selected: None,
             streams: Streams::default(),
@@ -2188,10 +2196,12 @@ impl State {
     }
 
     /// Hands every queued event to every plugin, in order; events emitted while delivering go after. Then each post
-    /// from a plugin's threads goes to that plugin alone. Past DELIVERY_BATCH the rest waits for the next loop turn.
+    /// from a plugin's threads goes to that plugin alone, once the effects of the one before are carried out. Past DELIVERY_BATCH the rest waits for the next loop turn.
     pub fn deliver_events(&mut self) {
         self.stop_late();
         let mut budget = DELIVERY_BATCH;
+        // The effects there were before the last post
+        let mut before = None;
         loop {
             while let Some(event) = (budget > 0).then(|| self.bus.next()).flatten() {
                 budget -= 1;
@@ -2309,20 +2319,18 @@ impl State {
                 self.bus.wake();
                 return;
             }
-            let (posts, events) = self.posts.take();
-            if posts.is_empty() && events.is_empty() {
-                break;
+            // What the one before asked of the window happens first, or an action right behind another would find everything as it was
+            if (self.carrying_out || before.is_some_and(|before| self.effects.len() > before)) && !self.posts.is_empty() {
+                self.posts.wake();
+                return;
             }
-            for (owner, token, data) in posts {
-                self.deliver_to(&owner, &Event::Posted { owner: owner.clone(), token, data });
-            }
-            for (owner, event) in events {
-                self.photo_message_event(&event);
-                self.photo_restore_event(&event);
-                self.still_ended(&event);
-                self.late_photo_notice(&owner, &event);
-                self.deliver_to(&owner, &event);
-            }
+            before = Some(self.effects.len());
+            let Some((owner, event)) = self.posts.next() else { break };
+            self.photo_message_event(&event);
+            self.photo_restore_event(&event);
+            self.still_ended(&event);
+            self.late_photo_notice(&owner, &event);
+            self.deliver_to(&owner, &event);
         }
     }
 
