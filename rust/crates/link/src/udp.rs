@@ -869,6 +869,7 @@ impl UdpFeed {
                             skipped: Arc::new(AtomicU32::new(0)), heard: now, opened_host: host, again: VecDeque::new() };
         udp.hello(now, true);
         self.udp = Some(udp);
+        telescope_core::stats::note_transport(telescope_core::stats::Transport::Udp); // a feed before this one may have ended on TCP
         Ok(())
     }
 
@@ -1875,6 +1876,7 @@ mod tests {
 
     #[test]
     fn a_phone_whose_pictures_just_came_over_udp_is_not_taken_for_a_firewall() {
+        use telescope_core::stats::Transport;
         let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         forget_failures();
         let open = |phone: &FakePhone| UdpFeed::open(&url(phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
@@ -1887,8 +1889,13 @@ mod tests {
             feed.first_frame_s = 0.1;
             feed.read()
         };
-        assert_eq!(first_read().err(), Some(FeedEnd::Closed));
+        let hub = telescope_core::stats::Hub::new();
+        let _counting = telescope_core::stats::bind(&hub.register("phone", 1));
+        let way = || hub.snapshot().sources[0].link.transport;
+        assert_eq!((first_read().err(), way()), (Some(FeedEnd::Closed), Transport::Tcp));
         assert!(!udp_failed("127.0.0.1"));
+        drop(open(&fake_phone(vec![], Behaviour { silent: true, ..Default::default() })));
+        assert_eq!(way(), Transport::Udp);
         assert!(first_read().is_ok() && udp_failed("127.0.0.1"), "a firewall after all");
         forget_failures();
     }
