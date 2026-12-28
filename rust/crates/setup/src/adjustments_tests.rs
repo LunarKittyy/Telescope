@@ -72,18 +72,64 @@ fn kinds(seen: &Seen) -> Vec<Kind> {
 
 /// A stream that has run for a while, `shed` of its 30 frames a second thinned out and the steps taking `step_ms`.
 fn stream(shed: u64) -> Snapshot {
+    seconds_of(&[shed; 12]).pop().unwrap()
+}
+
+/// A stream from its first second on, with a reading each second and so many of its 30 frames thinned out in each.
+fn seconds_of(shed: &[u64]) -> Vec<Snapshot> {
     let hub = Hub::new();
     let stats = hub.register("phone", 0);
     stats.set_target_fps(30);
     let began = telescope_core::time::monotonic_ns();
-    let mut last = hub.snapshot_at(began, None, None);
-    for second in 1..=8 {
+    hub.snapshot_at(began, None, None);
+    (1..).zip(shed).map(|(second, shed)| {
         stats.received(30, 250_000);
         stats.decoded(30);
-        stats.dropped(DropReason::Paced, shed);
-        last = hub.snapshot_at(began + second * SECOND, None, None);
+        stats.dropped(DropReason::Paced, *shed);
+        hub.snapshot_at(began + second * SECOND, None, None)
+    }).collect()
+}
+
+/// The second of `shed` in which the banner first shows. `sizes`: the seconds in which the picture changes its size.
+fn first_banner(shed: &[u64], sizes: &[u64]) -> Option<u64> {
+    let (mut p, mut host) = plugin();
+    (1..).zip(seconds_of(shed)).find_map(|(second, mut snap)| {
+        snap.app.effort = lightest();
+        if sizes.contains(&second) {
+            p.picture_changed(second * SECOND);
+        }
+        p.on_stats_at(&mut host, &snap, second * SECOND);
+        host.issues.iter().any(|(key, _)| key == BANNER).then_some(second)
+    })
+}
+
+#[test]
+fn a_slow_start_or_change_of_size_isnt_falling_behind_but_what_goes_on_is() {
+    let shed = |spells: &[(u64, u64)]| (1..60).map(|s| if spells.iter().any(|&(from, to)| (from..to).contains(&s)) { 10 } else { 0 }).collect::<Vec<u64>>();
+    assert_eq!(first_banner(&shed(&[(1, 6)]), &[1]), None, "a slow start");
+    // A few frames are still late after it, too few for a banner of their own
+    let nearly: Vec<u64> = (1..60).map(|s| if s < 6 { 10 } else { 1 }).collect();
+    assert_eq!(first_banner(&nearly, &[1]), None);
+    assert_eq!(first_banner(&shed(&[(30, 35)]), &[30]), None, "a change of size");
+    assert_eq!(first_banner(&shed(&[(20, 24), (26, 31)]), &[20, 26]), None, "two of them");
+    assert!(first_banner(&shed(&[(1, 60)]), &[1]).is_some_and(|s| (10..=12).contains(&s)), "never keeps up");
+    assert!(first_banner(&shed(&[(30, 60)]), &[30]).is_some_and(|s| (40..=42).contains(&s)));
+    assert!(first_banner(&shed(&[(30, 60)]), &[]).is_some_and(|s| s <= 34), "nothing changed, so it's said as soon as ever");
+    let often: Vec<u64> = (30..60).step_by(3).collect();
+    assert!(first_banner(&shed(&[(30, 60)]), &often).is_some_and(|s| (49..=52).contains(&s)), "sizes that keep changing don't hide it for good");
+}
+
+#[test]
+fn the_pictures_size_and_a_stream_that_comes_back_start_the_wait() {
+    for event in [Event::FrameSizeChanged { source_id: "phone".into(), width: 1280, height: 720 }, Event::StreamConnected { source_id: "phone".into() }] {
+        let (mut p, mut host) = plugin();
+        let now = telescope_core::time::monotonic_ns();
+        p.on_event(&mut host, &event);
+        behind_with(&mut p, &mut host, 6, None, now + SECOND);
+        assert!(host.issues.is_empty(), "{event:?}");
+        behind_with(&mut p, &mut host, 6, None, now + STARTS_NS + SECOND);
+        assert_eq!(host.issues.len(), 1, "{event:?}");
     }
-    last
 }
 
 struct NoScaler;
@@ -713,7 +759,7 @@ fn slow_decoder() -> Snapshot {
     let _counting = telescope_core::stats::bind(&stats);
     let began = telescope_core::time::monotonic_ns();
     let mut last = Snapshot::default();
-    for second in 1..=4 {
+    for second in 1..=12 {
         stats.received(11, 100_000);
         stats.decoded(11);
         telescope_core::stats::note_decoder_busy(990_000_000);

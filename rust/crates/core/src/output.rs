@@ -173,7 +173,7 @@ pub struct SetupStatus {
     pub loaded: bool,
     /// Slot 0's camera exists, so a stream can go to it.
     pub ready: bool,
-    /// Linux: the module is loaded without that camera and it can't be added beside the others (no v4l2loopback-ctl).
+    /// Linux: the module is loaded without that camera and it can't be now, since the driver has to load again for it and an app uses a camera.
     #[serde(default)]
     pub taken: bool,
     /// Linux: there's a camera at the node Telescope sets up for OBS.
