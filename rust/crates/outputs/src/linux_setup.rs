@@ -580,13 +580,10 @@ impl Setup<'_> {
         if self.stays_held() {
             return Err(failed(self.busy_text()));
         }
-        // Browsers like Chromium leave out a camera that can be written to as well, which Telescope's are without this
-        let own = |name: &str| (0..crate::MAX_SLOTS).any(|slot| slot_labels(slot).iter().any(|l| l == name));
-        let cameras: Vec<Camera> = cameras.iter().map(|c| Camera { exclusive: c.exclusive || own(&c.name), ..c.clone() }).collect();
         let mut steps = vec![Step::Run("modprobe -r v4l2loopback".into())];
         if !cameras.is_empty() {
             steps.push(Step::Pause("sleep 0.5".into()));
-            steps.push(Step::Apply(vec![load_cameras(&cameras)], vec![load_cameras(now)]));
+            steps.push(Step::Apply(vec![load_cameras(cameras)], vec![load_cameras(now)]));
             steps.push(Step::Pause("udevadm settle --timeout=10".into()));
         }
         Ok(steps)
@@ -599,7 +596,8 @@ impl Setup<'_> {
         for &slot in slots.iter().filter(|n| !now.iter().any(|c| slot_labels(**n).contains(&c.name))) {
             let free = |n: &u32| !cameras.iter().any(|c| c.number == *n) && !self.sys.exists(&node(*n));
             let Some(number) = (11 + slot..256).find(free) else { continue };
-            cameras.push(Camera { number, name: slot_label(slot), exclusive: true });
+            // As a driver that can add cameras gets them: -x 1 for the first one only
+            cameras.push(Camera { number, name: slot_label(slot), exclusive: slot == 0 });
         }
         if cameras.len() > MOST_CAMERAS {
             return Err(failed(tr("v4l2loopback can't have more than {n} cameras. Remove some of the others first.").field("n", MOST_CAMERAS)));
@@ -1407,7 +1405,7 @@ mod tests {
         old_driver(OBS_AND_US, "10,11,-1,-1,-1,-1,-1,-1", "Y,N,N,N,N,N,N,N", held)
     }
 
-    const ALL_FIVE: &str = "devices=5 video_nr=10,11,12,13,14 card_label='OBS Virtual Camera,Telescope,Telescope #2,Telescope #3,Telescope #4' exclusive_caps=1,1,1,1,1";
+    const ALL_FIVE: &str = "devices=5 video_nr=10,11,12,13,14 card_label='OBS Virtual Camera,Telescope,Telescope #2,Telescope #3,Telescope #4' exclusive_caps=1,0,0,0,0";
 
     #[test]
     fn a_tool_that_only_prints_its_help_or_a_driver_without_its_control_device_cant_add() {
@@ -1429,11 +1427,11 @@ mod tests {
 
     #[test]
     fn telescopes_own_camera_joins_the_one_obs_loaded_on_an_old_driver() {
-        for (extras, more) in [(false, ""), (true, ",Telescope #2,Telescope #3,Telescope #4")] {
+        for (extras, more, caps) in [(false, "", "1,1"), (true, ",Telescope #2,Telescope #3,Telescope #4", "1,1,0,0,0")] {
             let f = old_driver(&[(0, OBS_LABEL)], "-1,-1,-1,-1,-1,-1,-1,-1", "Y,N,N,N,N,N,N,N", 0);
             assert_eq!(setup(&f).install(true, extras).message, "Telescope");
             let s = only_call(&f);
-            assert!(s.contains(&format!("card_label='OBS Virtual Camera,Telescope{more}' exclusive_caps=1,1")) && s.contains("video_nr=0,11"), "{s}");
+            assert!(s.contains(&format!("card_label='OBS Virtual Camera,Telescope{more}' exclusive_caps={caps} ")) && s.contains("video_nr=0,11"), "{s}");
             assert!(s.find("modprobe v4l2loopback").unwrap() < s.find(PERSIST_MODPROBE_CONF).unwrap(), "no boot files unless it loaded: {s}");
         }
     }
@@ -1480,7 +1478,7 @@ mod tests {
         let f = old_driver(&[(0, "Foo, Inc Cam"), (11, "Telescope")], "-1,11,-1", "N,N,N", 0);
         assert!(setup(&f).add_devices(&[1]).ok);
         let s = script_of(&f);
-        assert!(s.contains("card_label='Foo Inc Cam,Telescope,Telescope #2' exclusive_caps=0,1,1"), "{s}");
+        assert!(s.contains("card_label='Foo Inc Cam,Telescope,Telescope #2' exclusive_caps=0,0,0"), "{s}");
         assert!(s.contains("card_label='Foo Inc Cam,Telescope' exclusive_caps=0,0"), "the way back too: {s}");
     }
 
@@ -1490,7 +1488,7 @@ mod tests {
         let f = old_driver(&five, "10,11,12,13,14,-1,-1,-1", "Y,N,N,N,N,N,N,N", 0);
         assert!(setup(&f).remove_devices(&[12, 13, 14].map(node)).ok);
         let s = script_of(&f);
-        assert!(s.contains("modprobe v4l2loopback devices=2 video_nr=10,11 card_label='OBS Virtual Camera,Telescope' exclusive_caps=1,1"), "{s}");
+        assert!(s.contains("modprobe v4l2loopback devices=2 video_nr=10,11 card_label='OBS Virtual Camera,Telescope' exclusive_caps=1,0"), "{s}");
         let f = old_driver(&[(12, "Telescope #2")], "12,-1", "N,N", 0);
         assert!(setup(&f).remove_devices(&[node(12)]).ok);
         assert_eq!(script_of(&f), "modprobe -r v4l2loopback", "none left");
