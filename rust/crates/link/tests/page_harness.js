@@ -497,6 +497,42 @@ const scenarios = {
     assert.strictEqual(page.socket().of("offer").length, 1);
   },
 
+  // Stopped there, the page is connected without looking live, and only Start on the page asks the computer to go live again
+  async a_camera_stopped_on_the_computer_says_so() {
+    const page = await connectedPage();
+    const config = { type: "config", width: 1280, height: 720, fps: 30, audio: false, max_kbps: 4000 };
+    const status = () => page.element("status").textContent;
+    assert.strictEqual(page.socket().of("hello")[0].tapped, true);
+    page.socket().message({ ...config, camera: "Telescope" });
+    assert.strictEqual(status(), "Streaming as Telescope");
+    page.world.stats = { a: { type: "outbound-rtp", kind: "video", frameWidth: 1280, frameHeight: 720, framesPerSecond: 30 } };
+    page.runTimer(page.value("statsTimer"));
+    await page.flush();
+    page.socket().message({ ...config, stopped: true });
+    assert.ok(status().includes("stopped on the computer"), status());
+    await page.value("sendStats()");
+    await page.flush();
+    assert.strictEqual(page.element("rate").textContent, "");
+
+    page.socket().closed(1006);
+    page.runTimer(page.value("retryTimer"));
+    page.socket().open();
+    await page.flush();
+    assert.strictEqual(page.socket().of("hello")[0].tapped, false);
+    page.socket().message({ ...config, stopped: true });
+    page.socket().message({ type: "answer", sdp: "answer" });
+    await page.flush();
+    page.peer().state("connected");
+    assert.ok(status().includes("stopped on the computer"), status());
+    page.socket().message({ ...config, camera: "Telescope" });
+    assert.strictEqual(status(), "Streaming as Telescope", "started on the computer");
+
+    page.click("stop");
+    await page.click("start");
+    page.socket().open();
+    assert.strictEqual(page.socket().of("hello")[0].tapped, true);
+  },
+
   // The page shows and reports what really goes out
   async stats_report_what_is_sent() {
     const page = await connectedPage();

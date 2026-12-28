@@ -111,6 +111,10 @@ struct State {
     settings: (u32, u32, u32),
     settings_seq: u64,
     camera: String,
+    /// Somebody tapped Start on the page for this connection. False for one the page made again by itself.
+    tapped: bool,
+    /// Its stream was stopped, and it stays that way until somebody starts it.
+    stopped: bool,
 }
 
 /// Frames and audio from whichever browser is connected; thread-safe. A connection is a generation: a newer one takes
@@ -150,6 +154,7 @@ impl BrowserFeed {
         s.resync = false;
         s.device = Device::default();
         s.mic_error.clear();
+        s.tapped = false;
         s.codec.clear();
         s.rtc_error.clear();
         s.sent = Sent::default();
@@ -244,6 +249,11 @@ impl BrowserFeed {
         }
     }
 
+    pub fn note_tapped(&self, gen: u64) {
+        let mut s = self.lock();
+        s.tapped |= gen == s.gen;
+    }
+
     pub fn note_rtc(&self, gen: u64, codec: &str, error: &str) {
         let mut s = self.lock();
         if gen == s.gen {
@@ -267,6 +277,9 @@ impl BrowserFeed {
                              "max_kbps": super::rtc::max_kbps_for(width, height, fps)});
         if !s.camera.is_empty() {
             cfg["camera"] = json!(s.camera);
+        }
+        if s.stopped {
+            cfg["stopped"] = json!(true);
         }
         (s.settings_seq, cfg)
     }
@@ -334,6 +347,24 @@ impl BrowserFeed {
             s.camera = name.into();
             s.settings_seq += 1;
         }
+    }
+
+    /// Its page says that it's stopped, and connects without going live.
+    pub fn set_stopped(&self, stopped: bool) {
+        let mut s = self.lock();
+        if s.stopped != stopped {
+            s.stopped = stopped;
+            s.settings_seq += 1;
+        }
+    }
+
+    pub fn stopped(&self) -> bool {
+        self.lock().stopped
+    }
+
+    /// Whether Start was tapped on the page since this was last asked.
+    pub fn take_tapped(&self) -> bool {
+        std::mem::take(&mut self.lock().tapped)
     }
 
     /// The connected browser's generation, waiting up to timeout for one; None if nothing connected.
@@ -467,8 +498,8 @@ impl BrowserHub {
         if let Some(feed) = &self.single {
             return Some((feed.clone(), connect.then(|| feed.connect())));
         }
-        // A camera a stream is on, or one taking over its own connection, has its place already
-        if !self.feed(bid).is_some_and(|f| f.held() || f.connected()) && !(self.can_join)(bid) {
+        // A camera a stream is on, or one taking over its own connection, has its place already, and a stopped one takes none
+        if !self.feed(bid).is_some_and(|f| f.held() || f.connected() || f.stopped()) && !(self.can_join)(bid) {
             return None;
         }
         let mut feeds = self.feeds_lock();

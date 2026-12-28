@@ -420,18 +420,70 @@ fn each_camera_streams_to_a_virtual_camera_of_its_own() {
 }
 
 #[test]
-fn a_stopped_camera_waits_until_its_device_connects_again() {
+fn a_stopped_camera_stays_stopped_when_its_page_connects_again() {
     let mut r = Rig::new();
     r.select(SOURCE_ID);
     let (feed, gen) = r.arrive(SOURCE_ID, "");
+    r.changed();
     r.host.stop_stream(SOURCE_ID); // the x on its tile
     r.changed();
     assert_eq!(r.host.starts, [SOURCE_ID]);
     assert!(r.source(SOURCE_ID).prepare(true), "Start streams it again");
+    assert_eq!(feed.page_config().1["stopped"], true);
 
     feed.disconnect(gen);
     r.plugin.on_server_changed(&mut r.host);
     assert!(r.host.sources.contains_key(SOURCE_ID), "the camera stays in the picker");
+    r.arrive(SOURCE_ID, "");
+    r.changed();
+    assert_eq!(r.host.starts, [SOURCE_ID]);
+    assert_eq!(feed.page_config().1["stopped"], true);
+
+    assert!(r.source(SOURCE_ID).prepare(true), "Start needs nobody at the page");
+    r.host.streams.push(SOURCE_ID.into());
+    r.changed();
+    assert!(feed.page_config().1.get("stopped").is_none());
+}
+
+#[test]
+fn a_stopped_camera_goes_live_with_start_on_its_page() {
+    let mut r = Rig::new();
+    r.select(SOURCE_ID);
+    r.arrive(SOURCE_ID, "");
+    r.changed();
+    r.host.stop_stream(SOURCE_ID);
+    r.changed();
+    let (feed, gen) = r.arrive(SOURCE_ID, "");
+    assert_eq!(r.host.starts, [SOURCE_ID]);
+    feed.note_tapped(gen);
+    r.plugin.on_server_changed(&mut r.host);
+    assert_eq!(r.host.starts, [SOURCE_ID, SOURCE_ID]);
+}
+
+#[test]
+fn a_start_while_the_page_is_away_ends_the_stop() {
+    let mut r = Rig::new();
+    r.select(SOURCE_ID);
+    let (feed, gen) = r.arrive(SOURCE_ID, "");
+    r.changed();
+    r.host.stop_stream(SOURCE_ID);
+    r.changed();
+    feed.disconnect(gen);
+    r.plugin.on_server_changed(&mut r.host);
+    assert!(!r.source(SOURCE_ID).prepare(true));
+    r.pump();
+    r.arrive(SOURCE_ID, "");
+    assert_eq!(r.host.starts, [SOURCE_ID, SOURCE_ID]);
+}
+
+#[test]
+fn a_new_link_isnt_held_up_by_the_stop_of_the_old_one() {
+    let mut r = Rig::new();
+    r.select(SOURCE_ID);
+    r.arrive(SOURCE_ID, "");
+    r.changed();
+    r.plugin.new_link(&mut r.host);
+    r.changed();
     r.arrive(SOURCE_ID, "");
     assert_eq!(r.host.starts, [SOURCE_ID, SOURCE_ID]);
 }

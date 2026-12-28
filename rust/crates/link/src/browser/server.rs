@@ -218,6 +218,9 @@ impl Shared {
                 let word = |key: &str| telescope_core::names::clean_name(&clean(msg.get(key), 40));
                 let device = Device { browser: word("browser"), system: word("system"), model: word("model") };
                 feed.note_hello(gen, device, &clean(msg.get("mic_error"), 160));
+                if msg.get("tapped") == Some(&Value::Bool(true)) {
+                    feed.note_tapped(gen);
+                }
                 (self.on_change)();
                 None
             }

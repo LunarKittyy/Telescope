@@ -939,25 +939,28 @@ impl BrowserCameraPlugin {
         self.render(h);
     }
 
-    /// Which cameras stream and what each page is told it streams to.
+    /// Which cameras stream and what each page is told: what it streams to, or that its stream was stopped.
     fn note_streams(&mut self, h: &dyn BrowserHost) {
         for camera in &self.cameras {
             camera.feed.set_camera(&h.stream_output(&camera.id));
-            camera.feed.set_held(h.is_streaming_from(&camera.id));
+            let streams = h.is_streaming_from(&camera.id);
+            camera.feed.set_stopped(!streams && (camera.feed.held() || camera.feed.stopped()));
+            camera.feed.set_held(streams);
         }
     }
 
     fn update_room(&mut self, h: &dyn BrowserHost) {
         // One let in since the last count counts before it streams
         let waiting = self.cameras.iter().filter(|c| {
-            c.feed.connected() && !h.is_streaming_from(&c.id)
+            c.feed.connected() && !h.is_streaming_from(&c.id) && !c.feed.stopped()
                 && self.started_gen(&c.id) != Some(c.feed.generation()) // stopped here: it doesn't come back by itself
         }).count() as i64;
         let starting = i64::from(h.is_starting()); // a start under way has a camera coming too
         self.room.store(MAX_STREAMS - i64::from(h.stream_count()) - starting - waiting, Ordering::SeqCst);
     }
 
-    /// A browser that just connected starts streaming, the way opening the app on a phone would.
+    /// A browser that just connected starts streaming, the way opening the app on a phone would. One whose camera was stopped waits until
+    /// somebody starts it, here or on its page.
     fn join_waiting(&mut self, h: &mut dyn BrowserHost) {
         if self.cutting {
             return;
@@ -973,7 +976,7 @@ impl BrowserCameraPlugin {
         self.join_again = false;
         for camera in self.cameras.clone() {
             let (id, feed) = (&camera.id, &camera.feed);
-            if !feed.connected() || self.started_gen(id) == Some(feed.generation()) {
+            if !feed.connected() || feed.stopped() || self.started_gen(id) == Some(feed.generation()) {
                 continue;
             }
             if h.is_streaming_from(id) {
@@ -1130,15 +1133,17 @@ impl BrowserCameraPlugin {
         self.started.retain(|(id, _)| *id != camera.id);
         self.cutting = false;
         self.note_streams(h);
+        // Whoever opens the new link isn't held up by the end of this one
+        camera.feed.set_held(false);
+        camera.feed.set_stopped(false);
         self.update_room(h);
     }
 
     /// At Start with a camera nothing is connected to: the server has to be up, or a browser has nowhere to connect. The
     /// source said it waits already.
     pub fn prepare(&mut self, h: &mut dyn BrowserHost, id: &str) {
-        if self.camera(id).is_none() {
-            return;
-        }
+        let Some(camera) = self.camera(id) else { return };
+        camera.feed.set_stopped(false);
         if !self.start_server(h) {
             self.shared.set_waiting(None);
             self.render(h);
@@ -1169,6 +1174,9 @@ impl BrowserCameraPlugin {
     fn stop_waiting(&mut self, h: &mut dyn BrowserHost) {
         if let Some(id) = self.shared.waiting() {
             self.shared.set_waiting(None);
+            if let Some(camera) = self.camera(&id) {
+                camera.feed.set_stopped(true);
+            }
             if !h.is_streaming_from(&id) {
                 h.stop_stream(&id); // its waiting tile goes
             }
@@ -1204,6 +1212,9 @@ impl BrowserCameraPlugin {
         }
         self.name_cameras(h);
         self.note_streams(h);
+        for camera in self.cameras.iter().filter(|c| c.feed.take_tapped()) {
+            camera.feed.set_stopped(false);
+        }
         self.update_room(h);
         self.join_waiting(h);
         self.render(h);
