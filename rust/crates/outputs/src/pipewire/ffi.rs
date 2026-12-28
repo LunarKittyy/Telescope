@@ -4,7 +4,9 @@
 //! layouts were checked against the PipeWire 1.6 headers with a C probe.
 
 use std::ffi::{c_char, c_int, c_void};
+use std::sync::mpsc::{channel, Sender};
 use std::sync::OnceLock;
+use std::time::Duration;
 
 pub const SPA_ID_INVALID: u32 = u32::MAX;
 pub const PW_DIRECTION_INPUT: c_int = 0;
@@ -322,9 +324,15 @@ pub unsafe fn core_sync(core: *mut c_void, seq: c_int) {
 /// What spa_loop_methods.invoke runs on the loop thread.
 type InvokeFunc = unsafe extern "C" fn(*mut c_void, bool, u32, *const c_void, usize, *mut c_void) -> c_int;
 
-unsafe extern "C" fn nothing(_loop: *mut c_void, _async: bool, _seq: u32, _data: *const c_void, _size: usize, _user: *mut c_void) -> c_int {
+/// The loop thread got to a drain's call; `user` is the sender loop_drain handed over with it.
+unsafe extern "C" fn reached(_loop: *mut c_void, _async: bool, _seq: u32, _data: *const c_void, _size: usize, user: *mut c_void) -> c_int {
+    // SAFETY: a queued call runs once, and loop_drain leaves the box to it
+    let _ = unsafe { Box::from_raw(user.cast::<Sender<()>>()) }.send(());
     0
 }
+
+/// How long a drain waits for the loop thread, which only a stuck one takes.
+const DRAIN_WAIT: Duration = Duration::from_secs(5);
 
 /// The head of spa_interface (type, version) and its callbacks (funcs, data), which is where a spa_loop starts.
 #[repr(C)]
@@ -345,7 +353,8 @@ struct LoopMethods {
     invoke: Option<unsafe extern "C" fn(*mut c_void, InvokeFunc, u32, *const c_void, usize, bool, *mut c_void) -> c_int>,
 }
 
-/// pw_loop_invoke with a do-nothing function and block set: returns once the loop thread has run everything queued to it before, such as a pw_stream_trigger_process.
+/// Returns once the loop thread has run everything queued to it before, such as a pw_stream_trigger_process. It waits here and not with pw_loop_invoke's
+/// block: PipeWire 1.0 takes the thread loop's lock for the caller after such a wait, which then never gives it back.
 /// Needs: `pw_loop` must be a live pw_loop, and the thread loop must not be locked by the caller (the loop thread would wait for it and never run the call).
 pub unsafe fn loop_drain(pw_loop: *mut c_void) {
     // SAFETY: a pw_loop starts with `system`, then `loop`, a pointer to the spa_loop whose interface head is LoopInterface
@@ -360,8 +369,15 @@ pub unsafe fn loop_drain(pw_loop: *mut c_void) {
     }
     // SAFETY: funcs is a spa_loop_methods table
     if let Some(invoke) = unsafe { (*interface.funcs).invoke } {
-        // SAFETY: the method's signature is spa_loop_methods.invoke
-        unsafe { invoke(interface.data, nothing, 0, std::ptr::null(), 0, true, std::ptr::null_mut()) };
+        let (send, wait) = channel::<()>();
+        let user = Box::into_raw(Box::new(send));
+        // SAFETY: the method's signature is spa_loop_methods.invoke, and the box is the call's from here
+        if unsafe { invoke(interface.data, reached, 0, std::ptr::null(), 0, false, user.cast()) } < 0 {
+            // SAFETY: a call that wasn't queued never runs, so the box is still this function's
+            drop(unsafe { Box::from_raw(user) });
+        } else if wait.recv_timeout(DRAIN_WAIT).is_err() {
+            log::warn!("PipeWire's thread didn't answer");
+        }
     }
 }
 
@@ -512,6 +528,41 @@ pub unsafe fn dict_pairs(dict: *const SpaDict) -> Vec<(String, String)> {
 #[cfg(test)]
 mod hook_tests {
     use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    /// A pw_loop that runs what it's asked on a thread of its own, or refuses it.
+    fn drained(refuses: bool) -> bool {
+        unsafe extern "C" fn invoke(ran: *mut c_void, func: InvokeFunc, _seq: u32, _data: *const c_void, _size: usize, block: bool, user: *mut c_void) -> c_int {
+            assert!(!block, "PipeWire 1.0 would leave its lock with the caller");
+            if ran.is_null() {
+                return -libc::EPIPE;
+            }
+            // SAFETY: the test's flag outlives the drain, and the call runs once
+            let (ran, user) = (unsafe { &*ran.cast::<AtomicBool>() }, user as usize);
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(30));
+                ran.store(true, Ordering::SeqCst);
+                // SAFETY: as above
+                unsafe { func(std::ptr::null_mut(), true, 0, std::ptr::null(), 0, user as *mut c_void) }
+            });
+            0
+        }
+        static RAN: AtomicBool = AtomicBool::new(false);
+        RAN.store(false, Ordering::SeqCst);
+        let methods = LoopMethods { version: 0, add_source: std::ptr::null(), update_source: std::ptr::null(), remove_source: std::ptr::null(), invoke: Some(invoke) };
+        let data = if refuses { std::ptr::null_mut() } else { (&raw const RAN).cast_mut().cast::<c_void>() };
+        let interface = LoopInterface { kind: std::ptr::null(), version: 0, funcs: &methods, data };
+        let pw_loop: [*const LoopInterface; 2] = [std::ptr::null(), &interface];
+        // SAFETY: laid out as a pw_loop's first two fields, and nothing holds a lock
+        unsafe { loop_drain(pw_loop.as_ptr().cast_mut().cast()) };
+        RAN.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn draining_waits_for_the_loop_thread_without_pipewires_own_wait() {
+        assert!(drained(false), "what was queued before had run");
+        assert!(!drained(true), "one that takes no calls isn't waited for");
+    }
 
     #[test]
     fn a_removed_hook_is_off_its_list_and_a_new_one_is_left_alone() {
