@@ -3,6 +3,7 @@
 use crate::frame::{Frame, PersonCut};
 use crate::image::{keep_bytes, over_bands, resize_area, resize_linear_fixed, small_rgb, small_yuv, spare_bytes, yuv_to_rgb, Enlarged, EnlargedRows};
 use crate::avx2_too;
+use std::borrow::Cow;
 use std::ops::Range;
 use crate::person_net::{grid, Aware, Runner, HEIGHT, SHAPES, WIDTH};
 use crate::person_room::{room_size, Room};
@@ -624,6 +625,17 @@ fn off_the_wall(own: f32, part: f32, wall: f32, person: f32, known: f32) -> f32 
     by.max(low).min(high)
 }
 
+/// A picture's planes at the size of its room: from its quarter, or for a small picture from what the model got, which is all of it.
+fn for_the_room<'a>(quarter: Option<&'a ([Vec<u8>; 3], (usize, usize))>, (small, view): (&'a [Vec<u8>; 3], View), size: (u32, u32)) -> Option<Cow<'a, [Vec<u8>; 3]>> {
+    let (planes, (w, h)) = match quarter {
+        Some((planes, own)) => (planes, *own),
+        None if view.at == Area::WHOLE => (small, view.grid),
+        None => return None,
+    };
+    let kept = room_size(size);
+    Some(if kept == (w, h) { Cow::Borrowed(planes) } else { Cow::Owned(planes.each_ref().map(|p| resize_area(p, w, h, 1, kept.0, kept.1))) })
+}
+
 impl PersonFinder {
     /// Finds the person in this picture. False when it's one that can't be read. `effort` is FrameContext's: with it raised the model looks at fewer pictures, while the cutout still follows the edges of every one with less work.
     pub fn find(&mut self, frame: &Frame, cut: &PersonCut, effort: u8) -> bool {
@@ -726,9 +738,8 @@ impl PersonFinder {
         let share = moved_to(&gone.iter().map(|g| f32::from(u8::from(*g == GONE))).collect::<Plane>(), whole, view);
         self.now.1.iter_mut().zip(&share).for_each(|(m, gone)| *m *= 1.0 - gone);
         self.sure.iter_mut().zip(&share).for_each(|(m, gone)| *m = (f32::from(*m) * (1.0 - gone) + 0.5) as u8);
-        if let Some((planes, (w, h))) = &self.quarter {
-            let kept = room_size(size);
-            self.room.take(&planes.each_ref().map(|p| resize_area(p, *w, *h, 1, kept.0, kept.1)), kept, &gone, whole.grid);
+        if let Some(planes) = for_the_room(self.quarter.as_ref(), (&self.now.0, view), size) {
+            self.room.take(&planes, room_size(size), &gone, whole.grid);
         }
     }
 
@@ -753,21 +764,19 @@ impl PersonFinder {
             if self.nobody {
                 self.sure.fill(0);
             }
-            let Some((view, quarter)) = self.view.zip(self.quarter.as_ref()) else { return };
-            let whole = View::whole(size);
-            let anywhere = self.closer.whole_too(now_ns).then(|| {
-                let stood = if way % 2 == 1 { (whole.grid.1, whole.grid.0) } else { whole.grid };
-                let sure = self.runner.run(&turned::<3, u8>(colours(&seen_in(quarter, whole)), whole.grid, way), &[], stood);
-                person_in(&turned::<1, u8>(sure, stood, (4 - way) % 4), whole)
-            });
-            self.closer.seen(person.filter(|_| !self.nobody), anywhere.flatten(), self.way_up.sure(), size, now_ns);
+            let Some(view) = self.view else { return };
+            if let Some(quarter) = &self.quarter {
+                let whole = View::whole(size);
+                let anywhere = self.closer.whole_too(now_ns).then(|| {
+                    let stood = if way % 2 == 1 { (whole.grid.1, whole.grid.0) } else { whole.grid };
+                    let sure = self.runner.run(&turned::<3, u8>(colours(&seen_in(quarter, whole)), whole.grid, way), &[], stood);
+                    person_in(&turned::<1, u8>(sure, stood, (4 - way) % 4), whole)
+                });
+                self.closer.seen(person.filter(|_| !self.nobody), anywhere.flatten(), self.way_up.sure(), size, now_ns);
+            }
+            let Some(planes) = for_the_room(self.quarter.as_ref(), (&self.now.0, view), size) else { return };
             let still = vec![0.0; w * h];
-            let (planes, (qw, qh)) = quarter;
-            let kept = room_size(size);
-            let less = |by: &Vec<u8>| resize_area(by, *qw, *qh, 1, kept.0, kept.1);
-            let own;
-            let planes = if kept == (*qw, *qh) { planes } else { own = planes.each_ref().map(less); &own };
-            self.room.learn(planes, kept, view, &shares_of(&self.sure), changed.unwrap_or(&still));
+            self.room.learn(&planes, room_size(size), view, &shares_of(&self.sure), changed.unwrap_or(&still));
         }
     }
 

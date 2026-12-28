@@ -436,6 +436,18 @@ fn the_view_stays_while_the_person_is_well_inside_and_follows_when_not() {
 }
 
 #[test]
+fn a_small_cameras_room_is_learnt_too() {
+    let mut finder = PersonFinder::default();
+    for n in 0..60 {
+        let mut frame = figure(640, 360, 0.0);
+        frame.time_ns = n * 33_000_000;
+        assert!(finder.find(&frame, &PersonCut::default(), 0));
+    }
+    let known = finder.room.against(&finder.now.0, View::whole((640, 360))).expect("a room");
+    assert!(known[72 * WIDTH + 20][1] > 0.99, "the wall beside them is known");
+}
+
+#[test]
 fn someone_who_comes_in_is_found_within_half_a_second() {
     let mut closer = Closer::default();
     closer.seen(Some(area(0.1, 0.3, 0.2, 0.7)), None, true, HD, 0);
