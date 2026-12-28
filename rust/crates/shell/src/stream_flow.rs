@@ -367,7 +367,7 @@ impl StreamFlow {
             let mut st = source.state.borrow_mut();
             (st.camera_off, st.camera_off_auto) = (false, false);
             drop(st);
-            host.emit(Event::CameraOnChanged { on: true });
+            host.emit(Event::CameraOnChanged { on: !self.cover.on() });
         }
         host.clear_issue(&format!("stopped:{}", source.id_str()));
         self.decide_size(&source);
@@ -1076,8 +1076,8 @@ impl StreamFlow {
     /// covered. Before a start it's what that starts with. auto: Automatic streaming did it, not the person.
     pub fn set_camera_on(&mut self, host: &mut dyn FlowHost, on: bool, auto: bool) {
         let source = self.active_source(host);
-        // Another camera joining isn't a reason to show them all, an app that starts the stream by opening the camera is
-        if on && (!auto || self.sessions.streams.is_empty()) {
+        // What a hand covered only a hand shows again, not an app that opens the camera or another one joining
+        if on && !auto {
             self.cover_all(host, false);
         } else if !on && !auto && self.has_to_cover(host, &source) {
             return self.cover_all(host, true);
@@ -1111,7 +1111,7 @@ impl StreamFlow {
             }
             None => host.set_start_button(self.sessions.waking),
         }
-        host.emit(Event::CameraOnChanged { on });
+        host.emit(Event::CameraOnChanged { on: on && !self.cover.on() });
     }
 
     pub fn camera_off_now(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
@@ -1645,7 +1645,7 @@ impl StreamFlow {
         host.emit(Event::StreamStopped);
         self.each_plugin(host, Hook::StreamStop);
         if camera_was_off != source.camera_off() {
-            host.emit(Event::CameraOnChanged { on: camera_was_off });
+            host.emit(Event::CameraOnChanged { on: camera_was_off && !self.cover.on() });
         }
         self.streams_changed(host);
     }

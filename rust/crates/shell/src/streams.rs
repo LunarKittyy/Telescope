@@ -393,7 +393,7 @@ impl Window {
         let off = off && (source.has_session() || flow.sessions.waking || host.mic_enabled());
         let covered = flow.cover.on();
         let streams = &mut self.state.borrow_mut().streams;
-        (streams.camera_off, streams.camera_off_auto, streams.can_turn_off, streams.plugin_source) = (off || covered, auto && !covered, can_turn_off, plugin_source);
+        (streams.camera_off, streams.camera_off_auto, streams.can_turn_off, streams.plugin_source) = (off || covered, auto, can_turn_off, plugin_source);
         streams.covered = covered && !off;
         off || covered
     }
@@ -1485,11 +1485,14 @@ impl Window {
     pub fn refresh_tiles(&self) {
         let flow = self.streams.flow.borrow();
         let s = &flow.sessions;
+        let covered = flow.cover.on();
         let mut entries: Vec<(SourceRef, u32, String, &str)> = s.streams.iter().map(|src| {
             let st = src.state.borrow();
             let has_worker = st.session.as_ref().is_some_and(|x| x.worker.is_some());
             let (state, kind) = if st.recovering {
                 (tr("Reconnecting"), "status_warn")
+            } else if covered && (st.connected || !has_worker) {
+                (tr("Camera off"), "status_dim")
             } else if st.connected || !has_worker {
                 (tr("Live"), "status_ok")
             } else if st.status.1 == "warn" {
@@ -1540,8 +1543,8 @@ impl Window {
                     // Translators: under the joined picture's tile, when no virtual camera shows it
                     ("output".to_string(), SValue::String(if nowhere { tr("not going out") } else { goes_to(0) }.into())),
                     ("stop-label".to_string(), SValue::String(Default::default())),
-                    ("state".to_string(), SValue::String(if nowhere { tr(crate::cameras::NO_CARRIER) } else { String::new() }.into())),
-                    ("kind".to_string(), SValue::String(if nowhere { "status_warn" } else { "status_ok" }.into())),
+                    ("state".to_string(), SValue::String(if nowhere { tr(crate::cameras::NO_CARRIER) } else if covered { tr("Camera off") } else { String::new() }.into())),
+                    ("kind".to_string(), SValue::String(if nowhere { "status_warn" } else if covered { "status_dim" } else { "status_ok" }.into())),
                     ("focused".to_string(), SValue::Bool(false)),
                     ("joined".to_string(), SValue::Bool(true)),
                     ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::from(layouts)))),
@@ -1612,7 +1615,11 @@ impl Window {
         let big = cameras.then(|| self.camera_picture_size()).flatten();
         for src in &flow.sessions.streams {
             let Some(stream) = self.worker_of(src) else { continue };
-            let latest = stream.inner.slot().latest_picture();
+            let slot = stream.inner.slot();
+            if flow.cover.on() && slot.owes_hiding(None) {
+                continue; // its last picture is from before the camera went off, for as long as nothing newer comes
+            }
+            let latest = slot.latest_picture();
             let on_place = big.filter(|_| self.place_shown(src).is_some()).unwrap_or(THUMB);
             match own.as_ref().filter(|_| src.slot() == 0) {
                 Some(own) => {
@@ -1622,6 +1629,14 @@ impl Window {
                 None => self.ask_thumbnail(worker, src.id_str(), latest, on_place),
             }
         }
+    }
+
+    /// The pictures on the tiles and places go, also those being made: they're from before the camera went off or on.
+    fn forget_thumbnails(&self) {
+        self.streams.thumbs.borrow_mut().clear();
+        self.streams.thumb_asked.borrow_mut().clear();
+        self.streams.thumb_runs.borrow_mut().clear();
+        self.streams.tile_ids.borrow_mut().clear(); // so the row is made again
     }
 
     /// Has a picture made small for a tile or a place, once for each frame.
@@ -2383,6 +2398,7 @@ impl FlowHost for Host<'_> {
     }
     fn cover_cameras(&mut self, on: bool) {
         self.w.state.borrow_mut().cover_cameras(on);
+        self.w.forget_thumbnails();
     }
     fn show_camera_off(&mut self) {
         self.w.set("fps", "-");

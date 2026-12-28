@@ -56,7 +56,7 @@ Mic only
   {% <upcoming version="5.5.0"> %}
   It works for every kind of camera. With several cameras, a webcam or the mic off, every picture turns into the wait screen until you turn the camera back on. That includes cameras you start later, also after a restart.
 
-  An app that starts the stream by opening the camera turns on the camera and leaves the mic off.
+  With every picture off like that, an app that opens the camera sees the wait screen too. **Start mic only** is different: when an app starts that stream, the phone's camera comes on.
   {% </upcoming> %}
 
 Tray icon

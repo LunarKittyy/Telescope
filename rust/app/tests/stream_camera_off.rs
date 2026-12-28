@@ -3,6 +3,7 @@ use crate::rig;
 
 use rig::{state_with, Listener, Rig};
 use serde_json::{json, Value};
+use slint::ComponentHandle;
 use slint_interpreter::Value as SValue;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -17,6 +18,7 @@ use telescope_core::source::RouteSpec;
 use telescope_outputs::wait_screen_plugin::WaitScreenPlugin;
 use telescope_shell::plugins::preview::Preview;
 use telescope_shell::sources::{Answer, Run};
+use telescope_shell::worker::VideoWorker as _;
 
 fn with_mic(name: &str, enabled: bool) -> Rig {
     Rig::with(name, move |_, heard| {
@@ -579,6 +581,126 @@ fn turned_off_with_nothing_streaming_every_camera_that_starts_is_covered_after_a
     again.w.set_camera_on(true, false);
     again.pump();
     assert!(settings(&again).get("cameras_off").is_none());
+}
+
+struct NoSignIn;
+
+impl telescope_core::system::Autostart for NoSignIn {
+    fn enabled(&self) -> bool {
+        false
+    }
+    fn set_enabled(&self, _on: bool, _minimized: bool) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// Automatic streaming that starts for an app, a mic and the real Preview.
+fn starts_for_apps(name: &str, mut seed: Value, mic: bool) -> Rig {
+    seed["plugin_configs"]["startup"] = json!({"start_on": "watched", "stop_idle": "own"});
+    let r = Rig::seeded(name, seed, move |_, heard| {
+        let mut microphone = Listener::new("microphone", heard);
+        microphone.config = json!({"enabled": mic});
+        vec![Box::new(Preview::default()) as Box<dyn Plugin>, Box::new(microphone), Box::new(telescope_system::startup::StartupPlugin::new(Arc::new(NoSignIn)))]
+    });
+    r.emit(Event::MicChanged { enabled: mic, muted: false });
+    r.pump();
+    r
+}
+
+fn an_app_opens_the_camera(r: &Rig) {
+    r.emit(Event::CameraWatched { watched: true });
+    r.emit(Event::PhoneReady { phone_id: "pixel".into(), ready: true });
+    r.until("the stream it started", |r| r.streaming() == ["pixel"]);
+    r.pump();
+}
+
+#[test]
+fn an_app_that_opens_the_camera_starts_it_under_the_wait_screen_after_a_restart_too() {
+    let r = starts_for_apps("camera-off-watched", json!({"version": 3, "selected_device": "pixel"}), true);
+    let two = json!([{"source": "pixel", "output": 0}, {"source": "oneplus", "output": 1}]);
+    r.w.with_flow(|flow, host| flow.start(host, true, None));
+    r.until("a stream", |r| r.streaming() == ["pixel"]);
+    r.add("oneplus");
+    r.w.set_camera_on(false, false);
+    r.stop(None);
+    r.stop(None);
+    r.pump();
+    let mut saved = settings(&r);
+    assert_eq!(saved["cameras_off"], true);
+    drop(r);
+    saved["cameras"] = two;
+    for (name, mic) in [("camera-off-watched-again", true), ("camera-off-watched-no-mic", false)] {
+        let r = starts_for_apps(name, saved.clone(), mic);
+        an_app_opens_the_camera(&r);
+        assert!(covered(&r) && !r.host_says_camera_on() && r.workers_made() > 0, "{name}");
+        assert!(r.text("p0-stage-text").starts_with("Camera") && r.flag("p0-camera-off"), "{name}: {}", r.text("p0-stage-text"));
+        assert_eq!(settings(&r)["cameras_off"], true, "{name}");
+        r.w.set_camera_on(true, false);
+        r.pump();
+        assert!(!covered(&r) && r.host_says_camera_on(), "{name}: a hand lifts it");
+    }
+}
+
+#[test]
+fn a_camera_that_automatic_streaming_turned_off_comes_back_for_an_app_and_stays_covered() {
+    for hand in [false, true] {
+        let r = starts_for_apps(if hand { "camera-auto-covered" } else { "camera-auto" }, json!({"version": 3, "selected_device": "pixel"}), true);
+        if hand {
+            r.w.state.borrow().camera_cover.set(true);
+        }
+        r.start();
+        r.w.set_camera_on(false, true);
+        r.emit(Event::CameraWatched { watched: false });
+        r.pump();
+        assert!(r.source("pixel").camera_off() && r.source("pixel").session().unwrap().worker.is_none());
+        let says = r.text("p0-stage-text");
+        assert_eq!(says.contains("when an app opens it"), !hand, "{says}");
+        r.emit(Event::CameraWatched { watched: true });
+        r.pump();
+        assert!(!r.source("pixel").camera_off() && r.source("pixel").session().unwrap().worker.is_some());
+        assert_eq!(r.host_says_camera_on(), !hand);
+    }
+}
+
+#[test]
+fn covered_cameras_say_so_on_their_tiles_and_places_and_lose_the_picture_of_the_room() {
+    let r = on_air("camera-off-tiles");
+    r.w.ui.show().unwrap();
+    r.add("oneplus");
+    r.worker(1).says("ok", "Streaming");
+    r.w.open_cameras();
+    r.pump();
+    let shows = |r: &Rig| {
+        let place = |n: usize| (r.rows("camera-places")[n]["state"].clone(), r.rows("camera-places")[n]["kind"].clone());
+        let tile = |id: &str| (r.tile(id).unwrap()["state"].clone(), r.tile(id).unwrap()["kind"].clone());
+        [place(0), place(1), tile("pixel"), tile("oneplus")]
+    };
+    let live = ("Live".to_string(), "status_ok".to_string());
+    assert_eq!(shows(&r)[2..], [live.clone(), live.clone()]);
+    let room = || telescope_core::frame::Frame::new(64, 36, PixelFormat::Rgba, [230, 230, 230, 255].repeat(64 * 36));
+    (0..2).for_each(|n| { r.worker(n).slot().publish(room()); });
+    r.w.update_thumbnails();
+    r.until("their pictures", |r| r.tile_pictured("pixel") && r.tile_pictured("oneplus"));
+    r.w.set_camera_on(false, false);
+    assert!(!r.tile_pictured("pixel") && !r.tile_pictured("oneplus"), "the room stayed on the tiles");
+    r.pump();
+    assert_eq!(shows(&r), [(); 4].map(|_| ("Camera off".to_string(), "status_dim".to_string())));
+    // Nothing new has come from either, so what they last sent must not come back
+    for _ in 0..5 {
+        r.w.update_thumbnails();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        r.pump();
+        assert!(!r.tile_pictured("pixel") && !r.tile_pictured("oneplus"), "the room came back");
+    }
+    (0..2).for_each(|n| {
+        let slot = r.worker(n).slot();
+        slot.publish_at(room(), slot.epoch());
+    });
+    r.w.update_thumbnails();
+    r.until("what goes out now", |r| r.tile_pictured("pixel") && r.tile_pictured("oneplus"));
+    r.w.set_camera_on(true, false);
+    r.pump();
+    assert_eq!(shows(&r)[2..], [live.clone(), live]);
 }
 
 #[test]

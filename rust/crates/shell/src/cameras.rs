@@ -877,7 +877,7 @@ impl Window {
         let (past, sent, used) = { let state = self.state.borrow(); let grid = state.grid.borrow(); (goes_nowhere(output), grid.is_sent(&id), grid.has_use(&id)) };
         let mut place = Place { filled: true, id, name, can_remove: !last, also, past, sent: past && sent, unused: past && !used, ..Place::default() };
         if let Some(source) = running {
-            (place.state, place.kind, place.problem) = doing(&source, same(&s.pending, &source));
+            (place.state, place.kind, place.problem) = doing(&source, same(&s.pending, &source), flow.cover.on());
             return place;
         }
         let there = self.source_there(&place.id);
@@ -923,7 +923,7 @@ impl Window {
         let mut place = Place { filled: true, joined: true, name: tr("One picture"), cameras, can_remove: others, ..Place::default() };
         match running {
             Some(source) => {
-                (place.state, place.kind, place.problem) = doing(&source, same(&flow.sessions.pending, &source));
+                (place.state, place.kind, place.problem) = doing(&source, same(&flow.sessions.pending, &source), flow.cover.on());
                 place.id = source.id_str().into();
             }
             None if streams => place.problem = tr(NO_CARRIER),
@@ -974,6 +974,11 @@ impl Window {
 
     /// For scenes: tiles of streams that run.
     pub(crate) fn pretend_tiles(&self, names: &[&str], colours: &[[u8; 3]]) {
+        self.pretend_tiles_with(names, colours.iter().map(|colour| faded(*colour)).collect(), (&tr("Live"), "status_ok"));
+    }
+
+    /// The same with these pictures, and this under each name.
+    pub(crate) fn pretend_tiles_with(&self, names: &[&str], pictures: Vec<slint::Image>, (state, kind): (&str, &str)) {
         let rows: Vec<SValue> = names.iter().enumerate().map(|(at, name)| {
             let output = match at as u32 {
                 n if !goes_nowhere(n) => tr("to {output}").field("output", crate::session::output_label(n)),
@@ -983,12 +988,12 @@ impl Window {
             let look = SourceLook { icon: "phone".into(), system: "android".into(), colour: String::new() };
             SValue::Struct(Struct::from_iter(look_fields(look).into_iter().chain([
                 ("id".to_string(), text(*name)), ("name".to_string(), text(*name)), ("output".to_string(), text(output)), ("stop-label".to_string(), text(tr("Stop streaming {name}").field("name", *name))),
-                ("state".to_string(), text(tr("Live"))), ("kind".to_string(), text("status_ok")), ("focused".to_string(), SValue::Bool(at == 0)),
+                ("state".to_string(), text(state)), ("kind".to_string(), text(kind)), ("focused".to_string(), SValue::Bool(at == 0)),
                 ("joined".to_string(), SValue::Bool(false)),
                 ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::<SValue>::default()))), ("layout".to_string(), SValue::Number(-1.0)),
             ])))
         }).collect();
-        let pictures: Vec<SValue> = colours.iter().map(|colour| SValue::Image(faded(*colour))).collect();
+        let pictures: Vec<SValue> = pictures.into_iter().map(SValue::Image).collect();
         let _ = self.ui.set_property("tile-thumbs", SValue::Model(ModelRc::new(VecModel::from(pictures))));
         let _ = self.ui.set_property("tiles", SValue::Model(ModelRc::new(VecModel::from(rows))));
     }
@@ -1007,7 +1012,7 @@ fn shows(picture: &PictureNow, id: &str) -> bool {
 }
 
 /// How a stream is doing: in a word or two, the colour for that, and what's wrong.
-fn doing(source: &SourceRef, waits: bool) -> (String, &'static str, String) {
+fn doing(source: &SourceRef, waits: bool, covered: bool) -> (String, &'static str, String) {
     let st = source.state.borrow();
     let trouble = matches!(st.status.1.as_str(), "warn" | "err") && !st.connected;
     let (state, kind) = if waits {
@@ -1018,6 +1023,8 @@ fn doing(source: &SourceRef, waits: bool) -> (String, &'static str, String) {
         (tr("Reconnecting"), "status_warn")
     } else if trouble {
         (tr("Waiting"), "status_warn")
+    } else if covered && (st.connected || st.camera_off) {
+        (tr("Camera off"), "status_dim")
     } else if let Some(fps) = st.fps_text.parse::<f32>().ok().filter(|_| st.connected) {
         (tr("{fps} fps").field("fps", fps.round()), "status_ok")
     } else if st.connected || st.camera_off {

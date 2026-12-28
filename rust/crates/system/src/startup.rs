@@ -316,7 +316,7 @@ impl StartupPlugin {
         }
         self.watch_held = true;
         if !host.is_camera_on() {
-            host.set_camera_on(true, true); // the app wants a picture; a remembered mic only stays for the next start
+            host.set_camera_on(true, true); // the app wants a picture; a remembered mic only stays for the next start, and every camera off stays off
         }
         self.start_own(host, "Starting the stream for the app reading the camera");
     }
@@ -380,7 +380,7 @@ impl StartupPlugin {
     /// Whether the wait before an idle stop should be running right now. Every doubt means no.
     fn counting(&self, host: &dyn Host) -> bool {
         self.idle_stop_applies() && self.watch_known && !self.watched
-            && (host.is_streaming() || self.starting_own) && host.is_camera_on()
+            && (host.is_streaming() || self.starting_own) && (host.is_camera_on() || host.is_camera_covered())
             && host.stream_count() <= 1 && !self.several // each camera is somebody's
     }
 

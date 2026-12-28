@@ -144,7 +144,7 @@ impl Preview {
             return tr(IDLE_TEXT);
         }
         if !host.is_camera_on() {
-            return tr(if self.mic_off { ALL_OFF_TEXT } else if host.is_camera_covered() { COVERED_TEXT } else if host.is_camera_off_auto() { CAMERA_OFF_AUTO_TEXT } else { CAMERA_OFF_TEXT });
+            return tr(if self.mic_off { ALL_OFF_TEXT } else if host.is_every_camera_off() { COVERED_TEXT } else if host.is_camera_off_auto() { CAMERA_OFF_AUTO_TEXT } else { CAMERA_OFF_TEXT });
         }
         tr(WAITING_TEXT)
     }
@@ -152,7 +152,7 @@ impl Preview {
     /// The stage and preview bar as they are now; clear drops the frame the window drew (_clear).
     fn render(&self, host: &mut dyn Host, clear: bool) {
         let camera_on = host.is_camera_on();
-        let tip = if host.is_camera_covered() {
+        let tip = if host.is_every_camera_off() {
             tr("Turn the camera back on.")
         } else if !camera_on {
             tr("Turn the phone's camera back on.")

@@ -690,9 +690,13 @@ pub trait HostStreams {
 pub trait HostCamera {
     fn is_camera_on(&self) -> bool;
     fn is_camera_off_auto(&self) -> bool;
-    /// The camera is off for every picture that goes out: the streams run on under the wait screen.
+    /// The camera is off for every picture that goes out, and the stream shown runs on under the wait screen.
     fn is_camera_covered(&self) -> bool {
         false
+    }
+    /// The same whether or not the phone's own camera is off as well. Only a person ends it.
+    fn is_every_camera_off(&self) -> bool {
+        self.is_camera_covered()
     }
     /// Whether the phone's own camera can go off now, and if not, why. set_camera_on(false) by hand then covers every picture.
     fn can_turn_camera_off(&self) -> (bool, String);
