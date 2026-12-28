@@ -252,6 +252,8 @@ pub trait SourceKind {
     fn fetch_state(&self, _source: &Source, _session_id: u64) {}
     /// The stream ended, or a start was given up; active: there was a stream or a wake to stop.
     fn stopped(&self, _source: &Source, _remote_stop: bool, _active: bool) {}
+    /// Somebody stopped it: it wasn't an error, a restart or Telescope closing.
+    fn stopped_by_hand(&self) {}
     /// The stream dropped. With no other route, the reader waits for the source to come back.
     fn lost(&self, _source: &Source) {}
     /// The stream just dropped: after a while the wait screen takes over, and later a banner says so.

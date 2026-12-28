@@ -7,7 +7,8 @@ use std::sync::Arc;
 use telescope_core::frame::{Frame, FrameContext, FrameStep, PixelFormat};
 use telescope_core::balance::{Balance, Place};
 use telescope_core::media::FramePipeline;
-use telescope_core::plugin::Plugin;
+use telescope_core::plugin::{Plugin, PluginInfo};
+use telescope_core::{Event, Host};
 use telescope_core::ui::UiEvent;
 use telescope_effects::background::BackgroundPlugin;
 use telescope_effects::colour_grading::ColourGradingPlugin;
@@ -193,6 +194,88 @@ fn a_preset_applied_on_one_camera_leaves_the_others_alone() {
     let devices = r.w.state.borrow().file.load()["devices"].clone();
     assert_eq!(devices["pixel"]["plugin_configs"]["fun_pack"]["effect"], "crt");
     assert_eq!(devices["oneplus"]["plugin_configs"]["fun_pack"]["effect"], "off");
+    r.w.stop_all_streams();
+    r.pump();
+}
+
+/// Does what comes in from outside the window, like `--action`: a camera to pick, or an action's request.
+struct Remote(std::sync::mpsc::Sender<String>);
+
+impl Plugin for Remote {
+    fn info(&self) -> PluginInfo {
+        PluginInfo { name: "remote".into(), title: "remote".into(), ..Default::default() }
+    }
+    fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
+        let Event::Posted { token, data, .. } = event else { return };
+        let said = match token.as_str() {
+            "pick" => host.pick_source(data.as_str()).to_string(),
+            "switch" => {
+                host.switch_device(Some("pixel"), data.as_str());
+                "switched".into()
+            }
+            _ => telescope_system::remote::handle_remote(host, data)["text"].as_str().unwrap().into(),
+        };
+        self.0.send(said).unwrap();
+    }
+}
+
+#[test]
+fn an_action_right_behind_a_pick_goes_to_the_camera_picked() {
+    let (tell, told) = std::sync::mpsc::channel();
+    let r = with("action-behind-pick", vec![Box::new(FunPackPlugin::new()), Box::new(ColourGradingPlugin::new()), Box::new(PresetsPlugin::new()), Box::new(Remote(tell))]);
+    r.start();
+    pick_effect(&r, "vhs");
+    save_preset(&r, "Retro");
+    pick_effect(&r, "off");
+    second(&r);
+    save_preset(&r, "Plain");
+    let posts = r.w.state.borrow().posts.clone();
+    posts.push("remote", "pick", json!("pixel"));
+    posts.push("remote", "action", json!({"action": "presets.apply", "params": {"name": "Retro"}}));
+    r.w.process();
+    assert_eq!(told.try_iter().collect::<Vec<_>>(), ["true", "Preset: Retro"]);
+    assert_eq!(effect(&r), "vhs");
+    on(&r, "oneplus");
+    assert_eq!(effect(&r), "off");
+    r.w.stop_all_streams();
+    r.pump();
+}
+
+#[test]
+fn a_stop_right_behind_a_pick_stops_the_camera_picked() {
+    let (tell, told) = std::sync::mpsc::channel();
+    let r = with("stop-behind-pick", vec![Box::new(Remote(tell))]);
+    r.start();
+    let posts = r.w.state.borrow().posts.clone();
+    posts.push("remote", "switch", json!("oneplus"));
+    posts.push("remote", "action", json!({"action": "streaming.start_stop", "params": {"mode": "stop"}}));
+    r.w.process();
+    r.pump();
+    assert_eq!(told.try_iter().collect::<Vec<_>>(), ["switched", "Streaming: stopped"]);
+    assert!(!r.w.is_streaming(), "{:?}", r.streaming());
+    assert_eq!(r.w.state.borrow().selected.as_deref(), Some("oneplus"));
+}
+
+#[test]
+fn a_camera_of_the_layout_picked_while_the_others_start_takes_no_ones_place() {
+    let (tell, told) = std::sync::mpsc::channel();
+    let r = with("pick-while-starting", vec![Box::new(Remote(tell))]);
+    {
+        let state = r.w.state.borrow();
+        let mut grid = state.grid.borrow_mut();
+        grid.show(None, Some("pixel"));
+        grid.keep_in_picture("oneplus");
+        grid.set_joined(true, true);
+    }
+    let posts = r.w.state.borrow().posts.clone();
+    r.w.toggle_stream();
+    posts.push("remote", "pick", json!("oneplus"));
+    r.w.process();
+    assert_eq!(told.try_iter().collect::<Vec<_>>(), ["true"]);
+    r.until("both stream", |r| r.streaming().len() == 2);
+    r.pump();
+    assert_eq!(r.w.state.borrow().grid.borrow().at(0).map(|c| c.source.clone()).as_deref(), Some("pixel"));
+    assert_eq!(r.shown().as_deref(), Some("oneplus"));
     r.w.stop_all_streams();
     r.pump();
 }

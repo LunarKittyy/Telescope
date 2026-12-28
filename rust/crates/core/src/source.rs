@@ -183,6 +183,8 @@ pub trait StreamSource: Send + Sync {
     fn prepare(&self, interactive: bool) -> bool;
     /// The person stopped its stream, whose connection is still there.
     fn stopped(&self) {}
+    /// Like stopped, but only when somebody asked for it: not for a stream that ended with an error, nor at quit.
+    fn stopped_by_hand(&self) {}
     /// A fresh feed of its video, and what codec it's in.
     fn open_feed(&self) -> Result<(Codec, Box<dyn VideoFeed>), String>;
     /// open_feed, which `open.stop()` ends while it's still opening; a source that can't be stopped there just opens.

@@ -75,6 +75,9 @@ class NewDay(Day):
     def answers(self) -> None:
         """The window still does what it's told."""
         self.desktop.click("Cameras", 10)
+        # With a picture on its way there it's the editor that opens, which has a way back
+        if wait("The Cameras window", lambda: "Done" if self.desktop.can_press("Done") else "Back" if self.desktop.can_press("Back") else "", 10) == "Back":
+            self.desktop.still_there(lambda: [button.do_action(0) for button in self.desktop._buttons("Back")[-1:]])
         self.desktop.click("Done", 10)
 
     # Steps
@@ -179,7 +182,10 @@ class NewDay(Day):
             if not self.desktop.alive:
                 raise Trouble(f"Telescope was gone after {' > '.join(pressed)}")
         self.shut_all()
-        self.answers()
+        try:
+            self.answers()
+        except Trouble as e:
+            raise Trouble(f"{e} after {' > '.join(pressed)}") from None
         return " > ".join(pressed)
 
     def open_again_new(self) -> str:

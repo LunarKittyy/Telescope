@@ -20,6 +20,10 @@ use telescope_core::plugin::StreamInfo;
 pub const MAX_SLOTS: u32 = telescope_core::output::MAX_SLOTS;
 /// Before any stream has said how big the camera is (most phones stream 1080p).
 pub const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
+/// Why a stream stopped, where nobody asked for that.
+pub const ENDED_BY_ITSELF: &str = "an error (the worker ended by itself)";
+pub const QUITTING: &str = "quitting";
+pub const SOURCE_GONE: &str = "its plugin source going away";
 
 /// A stream hook to call on plugins.
 #[derive(Clone, Debug, PartialEq)]
@@ -609,9 +613,12 @@ impl StreamFlow {
 
     /// Whether this source is starting, or is about to.
     fn is_coming(&self, source_id: &str) -> bool {
-        let s = &self.sessions;
-        s.is_waking(Some(source_id)) || s.start_later.iter().any(|id| id == source_id) || s.restart_later.contains(source_id)
-            || self.all.as_ref().is_some_and(|all| all.left.iter().any(|id| id == source_id))
+        self.sessions.is_waking(Some(source_id)) || self.sessions.restart_later.contains(source_id) || self.next_up().any(|id| id == source_id)
+    }
+
+    /// The sources that start by themselves once the start under way is through.
+    pub fn next_up(&self) -> impl Iterator<Item = &String> {
+        self.sessions.start_later.iter().chain(self.all.iter().flat_map(|all| &all.left))
     }
 
     /// An extra virtual camera a source goes to is where it goes again when it comes back by itself.
@@ -753,6 +760,13 @@ impl StreamFlow {
             return true;
         }
         self.show_later = None;
+        if let Some(id) = source_id.filter(|id| self.next_up().any(|next| next == id)) {
+            match &mut self.all {
+                Some(all) => all.shown = Some(id.into()),
+                None => self.show_later = Some(id.into()),
+            }
+            return true;
+        }
         let s = &self.sessions;
         let Some(old) = (if s.waking { &s.wake_source } else { &s.focus }).clone() else { return false };
         let several = self.grid.borrow().len() > 1;
@@ -1495,6 +1509,9 @@ impl StreamFlow {
             self.small.remove(source.id_str());
         }
         source.kind.stopped(&source, remote_stop, session.is_some() || was_waking);
+        if remote_stop && (session.is_some() || was_waking) && ![ENDED_BY_ITSELF, QUITTING, SOURCE_GONE].contains(&why) {
+            source.kind.stopped_by_hand();
+        }
         if let Some(session) = session {
             if let Some(worker) = session.worker {
                 host.end_worker(worker);

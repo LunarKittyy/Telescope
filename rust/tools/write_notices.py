@@ -54,7 +54,7 @@ IBM Plex Sans (ui-kit/fonts/)
     Source: https://github.com/IBM/plex
 
 scrcpy-server (inside the program)
-    Android through scrcpy puts it on a phone over adb to reach its camera. Version 5.1, used as released.
+    Android through scrcpy puts it on a phone over adb to reach its camera. Version 5.2, used as released.
     Copyright (C) 2018 Genymobile, Copyright (C) 2018-2026 Romain Vimont.
     License: Apache 2.0, whose text is at the end of this file.
     Source: https://github.com/Genymobile/scrcpy

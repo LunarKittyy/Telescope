@@ -35,7 +35,7 @@ Source of the sample: <https://github.com/microsoft/Windows-Camera/tree/master/S
 **IBM Plex Sans** - the font in both apps (Regular, Medium and SemiBold on the phone). Copyright (c) 2017 IBM Corp. SIL Open Font License 1.1. The licence text ships with each: `rust/crates/ui-kit/ui/fonts/OFL.txt` on the desktop, `IBMPlexSans-OFL.txt` in the phone app's assets.
 Source: <https://github.com/IBM/plex>
 
-**scrcpy-server** (`rust/crates/streams/scrcpy/`) - inside the program. [Android through scrcpy](features/sources.md) puts it on a phone over adb to reach its camera. Version 5.1, used as released. Copyright (C) 2018 Genymobile, Copyright (C) 2018-2026 Romain Vimont. Apache License 2.0, see `rust/crates/streams/scrcpy/LICENSE`.
+**scrcpy-server** (`rust/crates/streams/scrcpy/`) - inside the program. [Android through scrcpy](features/sources.md) puts it on a phone over adb to reach its camera. Version 5.2, used as released. Copyright (C) 2018 Genymobile, Copyright (C) 2018-2026 Romain Vimont. Apache License 2.0, see `rust/crates/streams/scrcpy/LICENSE`.
 Source: <https://github.com/Genymobile/scrcpy>
 
 **Android SDK Platform Tools** - not included. On Windows, Telescope downloads `adb.exe` from Google when you ask for it, for USB mode.

@@ -5,7 +5,7 @@ use telescope_core::h264;
 use telescope_core::i18n::tr;
 
 /// The server release in crates/streams/scrcpy/. It refuses a client that names another.
-pub const VERSION: &str = "5.1";
+pub const VERSION: &str = "5.2";
 const CODEC_H264: u32 = 0x6832_3634;
 const CODEC_RAW: u32 = 0x0072_6177;
 const FLAG_SESSION: u64 = 1 << 63;

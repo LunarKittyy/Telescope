@@ -1385,6 +1385,9 @@ impl SourceKind for PluginKind {
             self.source().stopped();
         }
     }
+    fn stopped_by_hand(&self) {
+        self.source().stopped_by_hand();
+    }
     fn started(&self, source: &Source, session_id: u64) {
         let (Some(client), Some(post)) = (self.source().control_client(), self.post.clone()) else { return };
         let answers = Answers { post, source_id: source.id_str().to_string(), run: Run::Stream(session_id) };

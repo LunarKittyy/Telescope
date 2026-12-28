@@ -62,6 +62,14 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Code:** [`rust/vendor/accesskit_atspi_common/src/node.rs`](../../rust/vendor/accesskit_atspi_common/src/node.rs)
 - **Fixed when:** `a_value_in_words_and_open_or_shut_reach_a_screen_reader` in `rust/crates/system` passes without the vendored folder.
 
+### accesskit_atspi_common takes controls off the bus that are still shown
+
+- **Bug:** when a control is hidden, everything that was below it is unregistered, even a control that now sits somewhere else. Slint reuses the ids of parts that are gone. To this library, a new control with such an id is one that moved. Seen in 0.19.1. The code in 0.21.2 is the same.
+- **Symptom:** after adding a source in the Cameras window, screen readers found no Done button and no tile for that camera. The window itself looked right. Linux only.
+- **Workaround:** `remove_subtree` in `rust/vendor/accesskit_atspi_common` leaves what is still shown on the bus (see its `PATCH.txt`).
+- **Code:** [`rust/vendor/accesskit_atspi_common/src/adapter.rs`](../../rust/vendor/accesskit_atspi_common/src/adapter.rs)
+- **Fixed when:** `a_control_stays_when_what_it_was_in_goes` in `rust/crates/system` passes without the vendored folder.
+
 ## mdns-sd
 
 ### mdns-sd ends a search after a busy moment

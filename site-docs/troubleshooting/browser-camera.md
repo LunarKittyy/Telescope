@@ -71,6 +71,12 @@ Phones pause the camera for pages in the background. Open the page again. If it 
 
 If the picture keeps stopping, check two settings on the iPhone. Set **Auto-Lock** to a long time or **Never** under **Settings**, **Display & Brightness**. Turn off **Low Power Mode**, which dims and locks the screen sooner.
 
+{% <upcoming version="5.5.0"> %}
+## The page says the camera is stopped on the computer {#stopped}
+
+Start it in Telescope, or tap **Stop** and then **Start** on the page. A camera that only lost its connection goes live again without that.
+{% </upcoming> %}
+
 ## Firefox changes size or frame rate {#firefox}
 
 Pick a smaller resolution or a lower frame rate on the card. Firefox does this when the phone or the Wi-Fi is too slow.

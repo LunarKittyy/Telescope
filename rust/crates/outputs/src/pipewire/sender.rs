@@ -132,6 +132,8 @@ impl StreamHandler for Producer {
         if bytes.len() != size.0 as usize * size.1 as usize * 4 {
             return;
         }
+        // A reader that fell behind would get the one before now, which can be from before a stop and not hidden, and this one only with the next
+        stream.flush();
         let buffer = stream.dequeue();
         if buffer.is_null() {
             return;

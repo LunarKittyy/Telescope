@@ -9,6 +9,7 @@ use telescope_core::link::{Link, PairingOffer, PhoneSession, PhoneStatus, Resolu
 use telescope_core::plugin::Plugin;
 use telescope_core::source::PairedPhone;
 use telescope_core::ui::UiEvent;
+use telescope_link::browser::plugin::{BrowserCameraPlugin, SOURCE_ID};
 use telescope_link::connection::Tunnels;
 use telescope_link::plugin::ConnectionPlugin;
 use telescope_link::shared::Shared;
@@ -157,6 +158,67 @@ fn removing_a_phone_deletes_its_stored_settings() {
     assert!(r.w.state.borrow().file.load()["devices"].get("id-b").is_some());
     ui(&r, "sources", "remove", vec![json!("id-b")]);
     assert!(r.w.state.borrow().file.load()["devices"].get("id-b").is_none());
+}
+
+/// A Browser camera that is picked when it's removed: what the panels hold is still its own. Whether that's the first one, whether another camera
+/// streams, which the panels then move on to, and the settings that were left.
+fn removed_browser_camera(first: bool, waits_next_to_another: bool) -> Value {
+    let (link, shared) = (Arc::new(Pairs::default()), Shared::new(Arc::new(NoForwards)));
+    let l = link.clone();
+    let hub = Arc::new(std::sync::Mutex::new(None));
+    let made = hub.clone();
+    let r = Rig::with(&format!("removed-browser-{first}-{waits_next_to_another}"), move |_, _| {
+        let browser = BrowserCameraPlugin::new(crate::browser_camera_window::quiet_server(), || vec!["192.168.1.20".into()]);
+        *made.lock().unwrap() = Some(browser.hub.clone());
+        vec![Box::new(ConnectionPlugin::new(l, shared)) as Box<dyn Plugin>, Box::new(CameraControl::new()), Box::new(browser)]
+    });
+    let id = if first { SOURCE_ID.to_string() } else { crate::browser_camera_window::add(&r, &hub.lock().unwrap().take().unwrap()) };
+    pair(&r, &link, "id-a", "A", "tok-a");
+    set_iso(&r, 200);
+    r.emit(Event::SelectSource { source_id: id.clone() });
+    r.w.process();
+    r.pump();
+    set_iso(&r, 400);
+    assert!(r.w.state.borrow_mut().save_now());
+    let stored = || r.w.state.borrow().file.load()["devices"].clone();
+    assert!(stored().get(&id).is_some(), "{}", stored());
+    if waits_next_to_another {
+        r.offer(rig::FakeSource::new("webcam:one"));
+        r.w.stream_plugin_source("webcam:one");
+        r.until("the webcam streams", |r| r.streaming() == ["webcam:one"]);
+        r.w.with_flow(|flow, host| flow.add_stream(host, &id));
+        r.pump();
+        assert_eq!(r.shown().as_deref(), Some(id.as_str()));
+    }
+    ui(&r, "sources", "remove", vec![json!(id)]);
+    r.pump();
+    assert_ne!(r.w.state.borrow().selected.as_deref(), Some(id.as_str()));
+    assert!(r.w.state.borrow_mut().save_now());
+    let left = stored();
+    let iso = left["id-a"]["plugin_configs"]["camera_control"]["iso"].as_f64().unwrap();
+    assert!((iso - 200.0).abs() <= 1.0, "{iso}");
+    if first {
+        // Added again right away under the same id, it keeps what is set from now on
+        r.emit(Event::SelectSource { source_id: id.clone() });
+        r.w.process();
+        r.pump();
+        assert_eq!(r.w.state.borrow().selected.as_deref(), Some(id.as_str()));
+        set_iso(&r, 800);
+        assert!(r.w.state.borrow_mut().save_now());
+        let iso = stored()[&id]["plugin_configs"]["camera_control"]["iso"].as_f64().unwrap();
+        assert!((iso - 800.0).abs() <= 4.0, "{iso}");
+    }
+    left[&id].clone()
+}
+
+#[test]
+fn removing_the_first_browser_camera_deletes_its_stored_settings() {
+    assert_eq!([removed_browser_camera(true, false), removed_browser_camera(true, true)], [Value::Null, Value::Null]);
+}
+
+#[test]
+fn removing_an_added_browser_camera_deletes_its_stored_settings() {
+    assert_eq!([removed_browser_camera(false, false), removed_browser_camera(false, true)], [Value::Null, Value::Null]);
 }
 
 /// The settings file as a restart sees it: loaded into a fresh window, which cleans it up the way a start does.

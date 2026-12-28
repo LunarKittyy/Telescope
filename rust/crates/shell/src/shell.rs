@@ -8,7 +8,7 @@ use crate::layout::{CardLayout, Panels, Region};
 use crate::{profiles, switches};
 use serde_json::{json, Map, Value};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 use telescope_core::colour::ColourPipeline;
@@ -329,6 +329,8 @@ pub struct Streams {
     pub waking_id: Option<String>,
     pub waking: bool,
     pub preparing: bool,
+    /// The streams that start by themselves after that one.
+    pub next_up: Vec<String>,
     /// Which camera each stream that's up feeds, as other apps list it, and the size it opened at.
     pub cameras: Vec<CameraUse>,
     /// Phone streams that could move to another route now: up, not recovering, not moving already, and with a worker
@@ -369,14 +371,11 @@ pub struct CameraUse {
 /// Posts waiting for the host thread, and how to wake it.
 #[derive(Default)]
 pub struct Posts {
-    queue: std::sync::Mutex<Vec<(String, String, Value)>>,
+    queue: std::sync::Mutex<VecDeque<(String, String, Value)>>,
     /// Events for one plugin from a thread of the host's own (a photo's progress), delivered after the posts.
-    events: std::sync::Mutex<Vec<(String, Event)>>,
+    events: std::sync::Mutex<VecDeque<(String, Event)>>,
     waker: std::sync::Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
-
-/// What's been posted: (owner, token, data) and (owner, event).
-type Taken = (Vec<(String, String, Value)>, Vec<(String, Event)>);
 
 impl Posts {
     pub fn set_waker(&self, waker: impl Fn() + Send + Sync + 'static) {
@@ -384,24 +383,32 @@ impl Posts {
     }
 
     pub fn push(&self, owner: &str, token: &str, data: Value) {
-        self.queue.lock().unwrap_or_else(|e| e.into_inner()).push((owner.into(), token.into(), data));
-        let waker = self.waker.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        if let Some(w) = waker {
-            w();
-        }
+        self.queue.lock().unwrap_or_else(|e| e.into_inner()).push_back((owner.into(), token.into(), data));
+        self.wake();
     }
 
     /// An event for plugin `owner` alone, from any thread.
     pub fn push_event(&self, owner: &str, event: Event) {
-        self.events.lock().unwrap_or_else(|e| e.into_inner()).push((owner.into(), event));
+        self.events.lock().unwrap_or_else(|e| e.into_inner()).push_back((owner.into(), event));
+        self.wake();
+    }
+
+    fn wake(&self) {
         let waker = self.waker.lock().unwrap_or_else(|e| e.into_inner()).clone();
         if let Some(w) = waker {
             w();
         }
     }
 
-    fn take(&self) -> Taken {
-        (std::mem::take(&mut *self.queue.lock().unwrap_or_else(|e| e.into_inner())), std::mem::take(&mut *self.events.lock().unwrap_or_else(|e| e.into_inner())))
+    /// The oldest post, or with none left the oldest event, and who it's for.
+    fn next(&self) -> Option<(String, Event)> {
+        let post = self.queue.lock().unwrap_or_else(|e| e.into_inner()).pop_front();
+        post.map(|(owner, token, data)| (owner.clone(), Event::Posted { owner, token, data }))
+            .or_else(|| self.events.lock().unwrap_or_else(|e| e.into_inner()).pop_front())
+    }
+
+    fn is_empty(&self) -> bool {
+        self.queue.lock().unwrap_or_else(|e| e.into_inner()).is_empty() && self.events.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
     }
 }
 
@@ -537,6 +544,10 @@ pub struct State {
     start_cfg: Option<Value>,
     pub bus: EventBus,
     pub effects: Vec<Effect>,
+    /// A camera that was removed while the panels still hold its settings, which aren't saved again.
+    forgotten: Option<String>,
+    /// The window still has effects to carry out: posts wait until it has.
+    pub(crate) carrying_out: bool,
     pub packet_makers: PacketMakers,
     /// The picked source (Connection's selected_device), whose device profile the panels show.
     pub selected: Option<String>,
@@ -723,6 +734,8 @@ impl State {
             file,
             bus,
             effects: Vec::new(),
+            forgotten: None,
+            carrying_out: false,
             packet_makers: PacketMakers::default(),
             selected: None,
             streams: Streams::default(),
@@ -1494,6 +1507,7 @@ impl State {
 
     /// _apply_device_profile: each device-local plugin back to its defaults, then the device's saved settings.
     pub fn apply_device_profile(&mut self, id: Option<&str>, cfg: &Value) {
+        self.forgotten = None;
         let saved = profiles::device_plugin_configs(cfg, id);
         for i in 0..self.slots.len() {
             let (name, local, defaults) = (self.slots[i].info.name.clone(), self.slots[i].info.device_local, self.slots[i].defaults.clone());
@@ -1522,7 +1536,7 @@ impl State {
 
     /// _save_profile: the named plugins' device-local settings stored as id's.
     pub fn save_profile(&mut self, id: Option<&str>, names: &[String]) {
-        let Some(id) = id.filter(|i| !i.is_empty()) else { return };
+        let Some(id) = id.filter(|i| !i.is_empty() && self.forgotten.as_deref() != Some(i)) else { return };
         let loaded = self.file.load_strict();
         let saved = loaded.as_ref().map(|cfg| profiles::device_plugin_configs(cfg, Some(id))).unwrap_or_default();
         let sections: Vec<PluginSection> = (0..self.slots.len())
@@ -1576,6 +1590,7 @@ impl State {
 
     /// _apply_device_profile for the named plugins only: their defaults, then id's saved settings.
     pub fn apply_profile(&mut self, id: Option<&str>, names: &[String]) {
+        self.forgotten = None;
         let cfg = self.settings_now();
         let saved = profiles::device_plugin_configs(&cfg, id);
         for i in 0..self.slots.len() {
@@ -1936,7 +1951,7 @@ impl State {
     fn profile_sections(&self, cfg: &Value, picked: Option<&str>) -> Vec<PluginSection> {
         (0..self.slots.len()).filter(|&i| self.slots[i].info.device_local && !self.slots[i].info.name.is_empty())
             .filter_map(|i| {
-                let id = self.profile_key(i, picked)?;
+                let id = self.profile_key(i, picked).filter(|id| self.forgotten.as_ref() != Some(id))?;
                 let saved = profiles::device_plugin_configs(cfg, Some(&id));
                 let name = &self.slots[i].info.name;
                 self.config_of(i, saved.get(name)).map(|config| PluginSection { plugin: name.clone(), device: Some(id), config })
@@ -2147,6 +2162,9 @@ impl State {
         self.mic_only.borrow_mut().remove(id);
         self.unsaved_profiles.retain(|s| s.device.as_deref() != Some(id));
         self.unsaved_copies.retain(|(_, new)| new != id);
+        if self.selected.as_deref() == Some(id) {
+            self.forgotten = Some(id.into());
+        }
         if let Ok(mut cfg) = self.file.load_strict() {
             if profiles::forget_device(&mut cfg, id) {
                 self.file.save(&mut cfg);
@@ -2210,10 +2228,12 @@ impl State {
     }
 
     /// Hands every queued event to every plugin, in order; events emitted while delivering go after. Then each post
-    /// from a plugin's threads goes to that plugin alone. Past DELIVERY_BATCH the rest waits for the next loop turn.
+    /// from a plugin's threads goes to that plugin alone, once the effects of the one before are carried out. Past DELIVERY_BATCH the rest waits for the next loop turn.
     pub fn deliver_events(&mut self) {
         self.stop_late();
         let mut budget = DELIVERY_BATCH;
+        // The effects there were before the last post
+        let mut before = None;
         loop {
             while let Some(event) = (budget > 0).then(|| self.bus.next()).flatten() {
                 budget -= 1;
@@ -2337,20 +2357,18 @@ impl State {
                 self.bus.wake();
                 return;
             }
-            let (posts, events) = self.posts.take();
-            if posts.is_empty() && events.is_empty() {
-                break;
+            // What the one before asked of the window happens first, or an action right behind another would find everything as it was
+            if (self.carrying_out || before.is_some_and(|before| self.effects.len() > before)) && !self.posts.is_empty() {
+                self.posts.wake();
+                return;
             }
-            for (owner, token, data) in posts {
-                self.deliver_to(&owner, &Event::Posted { owner: owner.clone(), token, data });
-            }
-            for (owner, event) in events {
-                self.photo_message_event(&event);
-                self.photo_restore_event(&event);
-                self.still_ended(&event);
-                self.late_photo_notice(&owner, &event);
-                self.deliver_to(&owner, &event);
-            }
+            before = Some(self.effects.len());
+            let Some((owner, event)) = self.posts.next() else { break };
+            self.photo_message_event(&event);
+            self.photo_restore_event(&event);
+            self.still_ended(&event);
+            self.late_photo_notice(&owner, &event);
+            self.deliver_to(&owner, &event);
         }
     }
 
@@ -3390,6 +3408,24 @@ mod tests {
         assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], 7);
         assert_eq!(s.effects, vec![Effect::Start { interactive: true }]);
         assert!(matches!(s.bus.next(), Some(Event::DeviceChanged { source_id }) if source_id == "B"));
+    }
+
+    #[test]
+    fn a_removed_camera_that_is_added_again_saves_its_new_settings() {
+        let mut s = state();
+        s.register(stub("transforms", json!({"zoom": 1}), true).0).unwrap();
+        s.switch_device(None, Some("A"));
+        s.with_plugin(0, |p| p.set_config(&json!({"zoom": 5})).unwrap());
+        assert!(s.save_now());
+        s.forget_device_settings("A");
+        assert!(s.save_now());
+        s.save_profile(Some("A"), &["transforms".into()]);
+        assert!(s.file.load()["devices"].get("A").is_none(), "the panels still hold what it had");
+        s.switch_device(None, Some("A"));
+        assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], 1);
+        s.with_plugin(0, |p| p.set_config(&json!({"zoom": 7})).unwrap());
+        assert!(s.save_now());
+        assert_eq!(s.file.load()["devices"]["A"]["plugin_configs"]["transforms"]["zoom"], 7);
     }
 
     #[test]

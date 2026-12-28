@@ -369,7 +369,7 @@ impl Connection {
     }
 
     /// Runs `body` with the loop locked, which is what any call into a PipeWire object from another thread needs.
-    pub(super) fn locked<R>(&self, body: impl FnOnce() -> R) -> R {
+    pub(crate) fn locked<R>(&self, body: impl FnOnce() -> R) -> R {
         // SAFETY: the thread loop lives as long as the connection
         unsafe { (self.lib.thread_loop_lock)(self.thread_loop) };
         let result = body();

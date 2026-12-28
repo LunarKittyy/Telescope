@@ -271,6 +271,13 @@ impl Rig {
         self.plugin.hear(&mut self.host, &Event::SourceSelected { source_id: sid.into() });
     }
 
+    /// Somebody stops its stream.
+    fn stop(&mut self, id: &str) {
+        self.source(id).stopped_by_hand();
+        self.host.stop_stream(id);
+        self.changed();
+    }
+
     fn changed(&mut self) {
         let count = self.host.streams.len() as u32;
         self.plugin.hear(&mut self.host, &Event::StreamsChanged { count });
@@ -420,18 +427,97 @@ fn each_camera_streams_to_a_virtual_camera_of_its_own() {
 }
 
 #[test]
-fn a_stopped_camera_waits_until_its_device_connects_again() {
+fn a_stopped_camera_stays_stopped_when_its_page_connects_again() {
     let mut r = Rig::new();
     r.select(SOURCE_ID);
     let (feed, gen) = r.arrive(SOURCE_ID, "");
-    r.host.stop_stream(SOURCE_ID); // the x on its tile
     r.changed();
+    r.stop(SOURCE_ID); // the x on its tile
     assert_eq!(r.host.starts, [SOURCE_ID]);
     assert!(r.source(SOURCE_ID).prepare(true), "Start streams it again");
+    assert_eq!(feed.page_config().1["stopped"], true);
 
     feed.disconnect(gen);
     r.plugin.on_server_changed(&mut r.host);
     assert!(r.host.sources.contains_key(SOURCE_ID), "the camera stays in the picker");
+    r.arrive(SOURCE_ID, "");
+    r.changed();
+    assert_eq!(r.host.starts, [SOURCE_ID]);
+    assert_eq!(feed.page_config().1["stopped"], true);
+
+    assert!(r.source(SOURCE_ID).prepare(true), "Start needs nobody at the page");
+    r.host.streams.push(SOURCE_ID.into());
+    r.changed();
+    assert!(feed.page_config().1.get("stopped").is_none());
+}
+
+#[test]
+fn a_stopped_camera_goes_live_with_start_on_its_page() {
+    let mut r = Rig::new();
+    r.select(SOURCE_ID);
+    r.arrive(SOURCE_ID, "");
+    r.changed();
+    r.stop(SOURCE_ID);
+    let (feed, gen) = r.arrive(SOURCE_ID, "");
+    assert_eq!(r.host.starts, [SOURCE_ID]);
+    feed.note_tapped(gen);
+    r.plugin.on_server_changed(&mut r.host);
+    assert_eq!(r.host.starts, [SOURCE_ID, SOURCE_ID]);
+}
+
+#[test]
+fn a_stopped_camera_stays_stopped_when_telescope_is_opened_again() {
+    let mut r = Rig::new();
+    let second = r.add();
+    r.select(SOURCE_ID);
+    r.arrive(SOURCE_ID, "");
+    r.changed();
+    r.arrive(&second, "");
+    r.changed();
+    assert_eq!(r.host.starts, [SOURCE_ID.to_string(), second.clone()]);
+    r.stop(SOURCE_ID);
+    let saved = r.plugin.config();
+
+    let mut r = Rig::built(plain_stats, |mut plugin| {
+        plugin.set_config(&saved).unwrap();
+        plugin
+    });
+    r.select(SOURCE_ID);
+    r.arrive(&second, "");
+    assert_eq!(r.host.starts, std::slice::from_ref(&second), "one that was live goes live again");
+    r.changed();
+    let (feed, gen) = r.arrive(SOURCE_ID, "");
+    assert_eq!(r.host.starts, std::slice::from_ref(&second));
+    assert_eq!(feed.page_config().1["stopped"], true);
+    feed.note_tapped(gen);
+    r.plugin.on_server_changed(&mut r.host);
+    assert_eq!(r.host.starts, [second, SOURCE_ID.to_string()]);
+    assert!(r.plugin.config().get("stopped").is_none(), "a start is remembered too");
+}
+
+#[test]
+fn a_start_while_the_page_is_away_ends_the_stop() {
+    let mut r = Rig::new();
+    r.select(SOURCE_ID);
+    let (feed, gen) = r.arrive(SOURCE_ID, "");
+    r.changed();
+    r.stop(SOURCE_ID);
+    feed.disconnect(gen);
+    r.plugin.on_server_changed(&mut r.host);
+    assert!(!r.source(SOURCE_ID).prepare(true));
+    r.pump();
+    r.arrive(SOURCE_ID, "");
+    assert_eq!(r.host.starts, [SOURCE_ID, SOURCE_ID]);
+}
+
+#[test]
+fn a_new_link_isnt_held_up_by_the_stop_of_the_old_one() {
+    let mut r = Rig::new();
+    r.select(SOURCE_ID);
+    r.arrive(SOURCE_ID, "");
+    r.changed();
+    r.plugin.new_link(&mut r.host);
+    r.changed();
     r.arrive(SOURCE_ID, "");
     assert_eq!(r.host.starts, [SOURCE_ID, SOURCE_ID]);
 }
@@ -565,7 +651,7 @@ fn every_remembered_browser_with_settings_becomes_a_camera_and_stays_one() {
 }
 
 #[test]
-fn removing_the_first_camera_renews_its_link_and_keeps_it_to_add_again() {
+fn removing_the_first_camera_ends_its_link_and_settings_and_keeps_it_to_add_again() {
     let mut r = Rig::new();
     r.select(SOURCE_ID);
     let (feed, gen) = r.arrive(SOURCE_ID, "");
@@ -577,7 +663,7 @@ fn removing_the_first_camera_renews_its_link_and_keeps_it_to_add_again() {
     r.forget(SOURCE_ID);
     assert_ne!(server.token(SOURCE_ID), old);
     assert!(!r.running(), "nothing is bookmarked any more");
-    assert!(r.host.sources.contains_key(SOURCE_ID) && r.host.forgotten.is_empty());
+    assert!(r.host.sources.contains_key(SOURCE_ID) && r.host.forgotten == [SOURCE_ID]);
     assert_eq!(r.offer().source, SOURCE_ID);
 }
 
@@ -1043,8 +1129,7 @@ fn a_camera_stopped_here_leaves_room_for_another() {
     r.changed();
     assert_eq!(r.host.stream_count(), 9);
     assert!(r.plugin.hub.join(&cameras[9]).is_none());
-    r.host.stop_stream(SOURCE_ID);
-    r.changed();
+    r.stop(SOURCE_ID);
     assert!(r.plugin.hub.join(&cameras[9]).is_some());
 }
 

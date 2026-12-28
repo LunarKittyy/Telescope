@@ -447,6 +447,12 @@ impl StreamSource for BrowserSource {
         self.shared.post(POST_PREPARE, json!({"id": self.id}));
         false
     }
+    fn stopped_by_hand(&self) {
+        // One cut off by a new link isn't held any more, and whoever opens that link goes live
+        if self.feed.held() {
+            self.feed.set_stopped(true);
+        }
+    }
     fn open_feed(&self) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let (codec, video) = BrowserVideo::open(self.feed.clone()).ok_or_else(waiting_text)?;
         Ok((codec, Box::new(video)))
@@ -532,6 +538,8 @@ pub struct BrowserCameraPlugin {
     links: Links,
     pub hub: Arc<BrowserHub>,
     shared: Arc<Shared>,
+    /// What stopped() was when the settings were last saved.
+    saved_stopped: Vec<String>,
     /// Browsers that may still join: the host thread sets it, the server's reads and takes from it.
     room: Arc<AtomicI64>,
     /// The first camera, then the added ones.
@@ -574,7 +582,7 @@ impl BrowserCameraPlugin {
                                              label: String::new(), named: Mutex::default() });
         BrowserCameraPlugin {
             make_server, clock: Box::new(unix_now), addresses: Box::new(addresses), names: Box::new(NoNames), links: Links::default(),
-            hub, shared, room, cameras: vec![first], started: Vec::new(), joining: false, join_again: false, cutting: false,
+            hub, shared, room, saved_stopped: Vec::new(), cameras: vec![first], started: Vec::new(), joining: false, join_again: false, cutting: false,
             known: Vec::new(), from_older: false, server: None, problem: String::new(), selected_id: String::new(), size: DEFAULT_SIZE.into(),
             fps: DEFAULT_FPS, address: String::new(), picked: String::new(), candidates: Vec::new(),
         }
@@ -858,7 +866,17 @@ impl BrowserCameraPlugin {
         })
     }
 
+    /// The cameras somebody stopped, which stay stopped when Telescope is opened again.
+    fn stopped(&self) -> Vec<String> {
+        self.cameras.iter().filter(|c| c.feed.stopped()).map(|c| c.id.clone()).collect()
+    }
+
     fn render(&mut self, h: &mut dyn BrowserHost) {
+        let stopped = self.stopped();
+        if stopped != self.saved_stopped {
+            self.saved_stopped = stopped;
+            h.schedule_save();
+        }
         let props = self.props(h);
         h.set_card(&props);
     }
@@ -939,25 +957,30 @@ impl BrowserCameraPlugin {
         self.render(h);
     }
 
-    /// Which cameras stream and what each page is told it streams to.
+    /// Which cameras stream and what each page is told: what it streams to, or that its stream was stopped.
     fn note_streams(&mut self, h: &dyn BrowserHost) {
         for camera in &self.cameras {
             camera.feed.set_camera(&h.stream_output(&camera.id));
-            camera.feed.set_held(h.is_streaming_from(&camera.id));
+            let streams = h.is_streaming_from(&camera.id);
+            if streams {
+                camera.feed.set_stopped(false);
+            }
+            camera.feed.set_held(streams);
         }
     }
 
     fn update_room(&mut self, h: &dyn BrowserHost) {
         // One let in since the last count counts before it streams
         let waiting = self.cameras.iter().filter(|c| {
-            c.feed.connected() && !h.is_streaming_from(&c.id)
+            c.feed.connected() && !h.is_streaming_from(&c.id) && !c.feed.stopped()
                 && self.started_gen(&c.id) != Some(c.feed.generation()) // stopped here: it doesn't come back by itself
         }).count() as i64;
         let starting = i64::from(h.is_starting()); // a start under way has a camera coming too
         self.room.store(MAX_STREAMS - i64::from(h.stream_count()) - starting - waiting, Ordering::SeqCst);
     }
 
-    /// A browser that just connected starts streaming, the way opening the app on a phone would.
+    /// A browser that just connected starts streaming, the way opening the app on a phone would. One whose camera was stopped waits until
+    /// somebody starts it, here or on its page.
     fn join_waiting(&mut self, h: &mut dyn BrowserHost) {
         if self.cutting {
             return;
@@ -973,7 +996,7 @@ impl BrowserCameraPlugin {
         self.join_again = false;
         for camera in self.cameras.clone() {
             let (id, feed) = (&camera.id, &camera.feed);
-            if !feed.connected() || self.started_gen(id) == Some(feed.generation()) {
+            if !feed.connected() || feed.stopped() || self.started_gen(id) == Some(feed.generation()) {
                 continue;
             }
             if h.is_streaming_from(id) {
@@ -1130,15 +1153,17 @@ impl BrowserCameraPlugin {
         self.started.retain(|(id, _)| *id != camera.id);
         self.cutting = false;
         self.note_streams(h);
+        // Whoever opens the new link isn't held up by the end of this one
+        camera.feed.set_held(false);
+        camera.feed.set_stopped(false);
         self.update_room(h);
     }
 
     /// At Start with a camera nothing is connected to: the server has to be up, or a browser has nowhere to connect. The
     /// source said it waits already.
     pub fn prepare(&mut self, h: &mut dyn BrowserHost, id: &str) {
-        if self.camera(id).is_none() {
-            return;
-        }
+        let Some(camera) = self.camera(id) else { return };
+        camera.feed.set_stopped(false);
         if !self.start_server(h) {
             self.shared.set_waiting(None);
             self.render(h);
@@ -1169,6 +1194,9 @@ impl BrowserCameraPlugin {
     fn stop_waiting(&mut self, h: &mut dyn BrowserHost) {
         if let Some(id) = self.shared.waiting() {
             self.shared.set_waiting(None);
+            if let Some(camera) = self.camera(&id) {
+                camera.feed.set_stopped(true);
+            }
             if !h.is_streaming_from(&id) {
                 h.stop_stream(&id); // its waiting tile goes
             }
@@ -1204,6 +1232,9 @@ impl BrowserCameraPlugin {
         }
         self.name_cameras(h);
         self.note_streams(h);
+        for camera in self.cameras.iter().filter(|c| c.feed.take_tapped()) {
+            camera.feed.set_stopped(false);
+        }
         self.update_room(h);
         self.join_waiting(h);
         self.render(h);
@@ -1276,7 +1307,7 @@ impl BrowserCameraPlugin {
         h.emit(Event::SourceAdded { source_id: id });
     }
 
-    /// Removed in Sources: its links end at once. An added camera goes with its settings, the first one stays to be added again.
+    /// Removed in Sources: its links end at once and its settings go. An added camera goes with them, the first one stays to be added again.
     pub fn forget_camera(&mut self, h: &mut dyn BrowserHost, sid: &str) {
         let Some(camera) = self.camera(sid).cloned() else { return };
         if self.shared.waiting().as_deref() == Some(sid) {
@@ -1287,6 +1318,7 @@ impl BrowserCameraPlugin {
             self.links.renew(sid);
             self.cut_off(h, &camera);
             self.forget_name(h, &camera);
+            h.forget_device_settings(sid);
         } else {
             self.cameras.retain(|c| c.id != sid);
             self.links.remove(sid);
@@ -1314,6 +1346,10 @@ impl BrowserCameraPlugin {
         let devices: Map<String, Value> = self.cameras.iter().filter_map(|c| Some((c.id.clone(), serde_json::to_value(c.named().as_ref()?).ok()?))).collect();
         if !devices.is_empty() {
             out["devices"] = Value::Object(devices);
+        }
+        let stopped = self.stopped();
+        if !stopped.is_empty() {
+            out["stopped"] = json!(stopped);
         }
         // An earlier version's list, until ready() has made cameras of it
         if !self.known.is_empty() {
@@ -1528,11 +1564,18 @@ impl Plugin for BrowserCameraPlugin {
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
         self.load(cfg);
+        // Not from a preset, which says nothing about what runs
+        for id in cfg.get("stopped").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+            if let Some(camera) = self.camera(id) {
+                camera.feed.set_stopped(true);
+            }
+        }
+        self.saved_stopped = self.stopped();
         Ok(())
     }
 
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
-        self.set_config(cfg)?;
+        self.load(cfg);
         self.render(&mut Hosted(host));
         Ok(())
     }

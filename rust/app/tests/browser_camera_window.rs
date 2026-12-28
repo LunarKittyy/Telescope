@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use telescope_core::event::Event;
-use telescope_core::host::Host;
+use telescope_core::host::{Host, RequestId};
 use telescope_core::media::{Codec, FeedEnd, FeedStopper, Packet, VideoFeed};
 use telescope_core::plugin::{Plugin, PluginInfo};
 use telescope_core::source::{ControlClient, StreamSource};
@@ -64,6 +64,11 @@ impl Serving for Running {
     }
 }
 
+/// Makes a stand-in server, for a window whose browsers don't matter.
+pub fn quiet_server() -> telescope_link::browser::plugin::ServerMaker {
+    Box::new(|_, _| Ok(Box::new(Running(Arc::default())) as Box<dyn Serving>))
+}
+
 struct Browsers {
     hub: Arc<BrowserHub>,
     server: Arc<Server>,
@@ -98,8 +103,8 @@ fn arrive(r: &Rig, b: &Browsers, camera: &str, device: &str) {
 }
 
 /// One more camera, as Add a source makes it; its id.
-fn add(r: &Rig, b: &Browsers) -> String {
-    let ids = || b.hub.feeds().into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+pub fn add(r: &Rig, hub: &BrowserHub) -> String {
+    let ids = || hub.feeds().into_iter().map(|(id, _)| id).collect::<Vec<_>>();
     let before = ids();
     r.emit(Event::SourceKindStepOpened { kind: SOURCE_ID.into() });
     r.pump();
@@ -140,7 +145,7 @@ fn a_browser_takes_the_waiting_tile_over_next_to_a_phone() {
 #[test]
 fn every_browser_that_joined_during_a_phone_start_streams_after_it() {
     let (r, b) = window("browser-during-start");
-    let (second, third) = (add(&r, &b), add(&r, &b));
+    let (second, third) = (add(&r, &b.hub), add(&r, &b.hub));
     pick(&r, SOURCE_ID);
     arrive(&r, &b, SOURCE_ID, "Chrome on Mac");
     r.until("the first browser streams", |r| r.streaming().len() == 1);
@@ -162,7 +167,7 @@ fn every_browser_that_joined_during_a_phone_start_streams_after_it() {
 fn a_browser_that_joins_while_the_extra_cameras_are_set_up_streams_after() {
     let (r, b) = window("browser-during-slots");
     r.cameras.extras.store(0, Ordering::SeqCst);
-    let (second, third) = (add(&r, &b), add(&r, &b));
+    let (second, third) = (add(&r, &b.hub), add(&r, &b.hub));
     pick(&r, SOURCE_ID);
     arrive(&r, &b, SOURCE_ID, "Chrome");
     r.until("the first browser streams", |r| r.streaming().len() == 1);
@@ -180,7 +185,7 @@ fn a_browser_that_joins_while_the_extra_cameras_are_set_up_streams_after() {
 fn a_camera_removed_while_the_extra_cameras_are_set_up_isnt_started_as_a_phone() {
     let (r, b) = window("browser-leaves-during-slots");
     r.cameras.extras.store(0, Ordering::SeqCst);
-    let second = add(&r, &b);
+    let second = add(&r, &b.hub);
     pick(&r, SOURCE_ID);
     arrive(&r, &b, SOURCE_ID, "Chrome");
     r.until("the first browser streams", |r| r.streaming().len() == 1);
@@ -194,6 +199,139 @@ fn a_camera_removed_while_the_extra_cameras_are_set_up_isnt_started_as_a_phone()
     r.pump();
     assert_eq!(r.link.logged(&format!("start_route {second}")), 0, "a source that is gone was started as a phone");
     assert_eq!(r.streaming().len(), 1);
+}
+
+/// The page's connection drops and comes back by itself, as after the phone slept.
+fn reconnect(r: &Rig, b: &Browsers, camera: &str, device: &str) {
+    let feed = b.hub.feed(camera).unwrap();
+    feed.disconnect(feed.generation());
+    r.pump();
+    arrive(r, b, camera, device);
+    r.pump();
+}
+
+#[test]
+fn a_browser_stopped_here_stays_stopped_until_its_started_here() {
+    let (r, b) = window("browser-stays-stopped");
+    r.start(); // a phone, so the browser is on an extra camera
+    r.w.with_flow(|flow, host| flow.add_stream(host, SOURCE_ID));
+    r.pump();
+    arrive(&r, &b, SOURCE_ID, "Chrome on Android");
+    r.until("the browser streams", |r| streams_from(r, SOURCE_ID));
+    reconnect(&r, &b, SOURCE_ID, "Chrome on Android");
+    assert!(streams_from(&r, SOURCE_ID), "a lost connection stops nothing");
+
+    r.w.with_flow(|flow, host| flow.stop_stream(host, Some(SOURCE_ID)));
+    r.until("it's stopped", |r| !streams_from(r, SOURCE_ID));
+    r.pump();
+    reconnect(&r, &b, SOURCE_ID, "Chrome on Android");
+    assert!(!streams_from(&r, SOURCE_ID));
+    assert_eq!(b.hub.feed(SOURCE_ID).unwrap().page_config().1["stopped"], true);
+    r.w.with_flow(|flow, host| flow.add_stream(host, SOURCE_ID));
+    r.until("it streams with nobody at the page", |r| streams_from(r, SOURCE_ID));
+
+    r.w.stop_all_streams();
+    r.until("all are stopped", |r| r.streaming().is_empty());
+    r.pump();
+    reconnect(&r, &b, SOURCE_ID, "Chrome on Android");
+    assert!(r.streaming().is_empty());
+}
+
+/// A browser streams by itself to Telescope's camera.
+fn alone(name: &str) -> (Rig, Browsers) {
+    let (r, b) = window(name);
+    pick(&r, SOURCE_ID);
+    arrive(&r, &b, SOURCE_ID, "Chrome on Android");
+    r.until("the browser streams", |r| streams_from(r, SOURCE_ID));
+    r.pump();
+    (r, b)
+}
+
+#[test]
+fn a_browser_whose_stream_ended_with_an_error_goes_live_when_it_connects_again() {
+    let (r, b) = alone("browser-ended-by-itself");
+    r.worker(0).says("idle", "Not streaming");
+    r.until("the stream is gone", |r| r.streaming().is_empty());
+    r.pump();
+    reconnect(&r, &b, SOURCE_ID, "Chrome on Android");
+    r.until("it streams again", |r| streams_from(r, SOURCE_ID));
+}
+
+#[test]
+fn a_browser_whose_restart_failed_goes_live_when_it_connects_again() {
+    let (r, b) = alone("browser-restart-failed");
+    *r.cameras.fails.lock().unwrap() = Some(("modprobe failed".into(), String::new()));
+    r.cameras.gone.store(true, Ordering::SeqCst);
+    r.w.restart_canvas("panel", RequestId(1), true);
+    r.until("the restart came to nothing", |r| r.streaming().is_empty());
+    r.pump();
+    *r.cameras.fails.lock().unwrap() = None;
+    r.cameras.gone.store(false, Ordering::SeqCst);
+    reconnect(&r, &b, SOURCE_ID, "Chrome on Android");
+    r.until("it streams again", |r| streams_from(r, SOURCE_ID));
+}
+
+#[test]
+fn a_browser_that_was_away_for_hours_goes_live_when_it_connects_again() {
+    let (r, b) = alone("browser-away-for-hours");
+    let feed = b.hub.feed(SOURCE_ID).unwrap();
+    feed.disconnect(feed.generation());
+    r.worker(0).says("reconnecting", "Stream dropped - reconnecting");
+    r.pump();
+    r.skip(3 * 3_600_000);
+    assert!(!feed.stopped());
+    arrive(&r, &b, SOURCE_ID, "Chrome on Android");
+    r.until("it streams", |r| streams_from(r, SOURCE_ID));
+    assert!(feed.page_config().1.get("stopped").is_none());
+}
+
+#[test]
+fn a_plugin_that_goes_away_stops_no_browser_for_the_next_time() {
+    let (r, b) = alone("browser-plugin-off");
+    r.w.remove_plugin_source(SOURCE_ID);
+    r.until("its stream is gone", |r| r.streaming().is_empty());
+    assert!(!b.hub.feed(SOURCE_ID).unwrap().stopped());
+}
+
+#[test]
+fn quitting_stops_no_browser_for_the_next_time() {
+    let (r, b) = alone("browser-quit");
+    r.w.stop_streams_for_quit();
+    r.pump();
+    assert!(!b.hub.feed(SOURCE_ID).unwrap().stopped());
+}
+
+#[test]
+fn a_browser_stopped_before_quitting_stays_stopped() {
+    let (r, b) = alone("browser-stop-and-quit");
+    r.w.stop_all_streams();
+    r.pump();
+    r.w.stop_streams_for_quit();
+    r.pump();
+    assert!(b.hub.feed(SOURCE_ID).unwrap().stopped());
+}
+
+#[test]
+fn a_browser_stopped_in_a_layout_comes_back_with_start() {
+    let (r, b) = window("browser-stopped-in-layout");
+    {
+        let state = r.w.state.borrow();
+        let mut grid = state.grid.borrow_mut();
+        grid.show(None, Some("pixel"));
+        grid.keep_in_picture(SOURCE_ID);
+        grid.set_joined(true, true);
+    }
+    r.start();
+    r.pump();
+    arrive(&r, &b, SOURCE_ID, "Chrome on Android");
+    r.until("both stream", |r| r.streaming().len() == 2);
+    r.w.stop_all_streams();
+    r.until("all are stopped", |r| r.streaming().is_empty());
+    r.pump();
+    reconnect(&r, &b, SOURCE_ID, "Chrome on Android");
+    assert!(r.streaming().is_empty());
+    r.start();
+    r.until("both stream again", |r| r.streaming().len() == 2);
 }
 
 /// _Source: a source that writes down what's asked of it.
