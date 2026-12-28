@@ -2,8 +2,10 @@
 
 import os
 import re
+import shutil
 import signal
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -180,10 +182,23 @@ class Desktop:
                 "files": len(list((process / "fd").iterdir())), "threads": len(list((process / "task").iterdir()))}
 
     def action(self, name: str, /, **settings) -> str:
-        done = run(self.program, "--action", name, *(f"{k}={v}" for k, v in settings.items()), env={**self.lab.env, **self.env})
+        late = threading.Timer(3, self.write_stacks)
+        late.start()
+        try:
+            done = run(self.program, "--action", name, *(f"{k}={v}" for k, v in settings.items()), env={**self.lab.env, **self.env})
+        finally:
+            late.cancel()
         if done.returncode:
             raise Trouble(f"--action {name}: {done.stderr.strip()}")
         return done.stdout.strip()
+
+    def write_stacks(self) -> None:
+        """What every thread of an app that's slow to answer is at, next to its log. Needs gdb."""
+        path = self.lab.logs / f"stacks-{time.strftime('%H%M%S')}.txt"
+        if self.alive and shutil.which("gdb"):
+            with open(path, "w") as out:
+                subprocess.run(["gdb", "-p", str(self.lab.running["desktop"].pid), "-batch", "-ex", "thread apply all bt 25"], stdout=out, stderr=subprocess.DEVNULL, timeout=60, check=False)
+            print(f"     no answer for 3 s, what the app is at is in {path.name}", flush=True)
 
     # The accessibility tree, as a screen reader sees it
 

@@ -274,6 +274,8 @@ class Outputs:
     def wrong_sign(self) -> str:
         """The sign and the hub follow the stream, off after six seconds."""
         streams = self.streaming and bool(self.live())
+        if not streams and self.shared:
+            return ""  # one that only goes to other programs streams as well
         if Hub.told and Hub.told[-1] != streams:
             return f"the hub was told {'on' if Hub.told[-1] else 'off'} air last"
         if self.sign:

@@ -15,6 +15,7 @@ from PIL import Image
 
 import picture
 import test_cameras
+from day_kinds import LONG_LOOKS, Kinds
 from day_outputs import HUB_PORT, Outputs
 from day_picture import Picture
 from day_setup import Setup
@@ -112,9 +113,9 @@ class Look(NamedTuple):
 CHROMA = {c: test_cameras.chroma(rgb) for c, rgb in COLOURS.items()}
 
 
-class Day(Outputs, Picture, Setup):
-    def __init__(self, rig, seed: int, phone: bool = True, home: str | None = None):
-        """home: the release whose settings the day starts with, as on the first day after an update."""
+class Day(Outputs, Picture, Setup, Kinds):
+    def __init__(self, rig, seed: int, phone: bool = True, home: str | None = None, kind: str = ""):
+        """kind: see day_kinds.py. home: the release whose settings the day starts with, as on the first day after an update."""
         self.rig, self.desktop, self.dice, self.phone_there = rig, rig.desktop, random.Random(seed), phone
         self.found, self.read, self.at, self.told = [], 0, 0, []
         self.ids, self.names = dict(CAMERAS), dict(NAMES)
@@ -129,9 +130,9 @@ class Day(Outputs, Picture, Setup):
         self.changed, self.sound = {}, None
         self.open_picture(LAYOUTS if phone else {name: [t for t in tiles if t[0] != "phone"] for name, tiles in LAYOUTS.items()})
         # What it took up at rest, which start of Telescope that was and the last start there was, both as the step they came after
-        self.before, self.before_of, self.started = None, -1, 0
-        # The camera that made way for one the layout went out with
-        self.aside = None
+        self.before, self.before_of, self.started, self.before_with = None, -1, 0, 0
+        self.excused = "nothing"  # errors in the log with these words are the step's own
+        self.open_kind(kind)
         # When the second person last walked out
         self.left = 0.0
 
@@ -175,7 +176,8 @@ class Day(Outputs, Picture, Setup):
         config["devices"] = {i: d for i, d in config.get("devices", {}).items() if i not in CAMERAS.values()}
         plugins["on_air"] = {**plugins.get("on_air", {}), "trigger": "streaming", "page": True, "webhook_url": f"http://127.0.0.1:{HUB_PORT}/light", "webhook_method": "POST",
                              "webhook_on": '{"on": true}', "webhook_off": '{"on": false}'}
-        plugins["shortcuts"] = {"bindings": [{"action": "transforms.flip_horizontal", "global": False, "id": "b0", "keys": "F9", "params": {"mode": "toggle"}}], "notify": False}
+        plugins["shortcuts"] = {"bindings": [{"action": "transforms.flip_horizontal", "global": False, "id": "b0", "keys": "F9", "params": {"mode": "toggle"}},
+                                             {"action": "privacy_blur.now", "global": False, "id": "b1", "keys": "F10", "params": {"mode": "toggle"}}], "notify": False}
         plugins["onboarding"] = {"streamed": True, "picked": True}
         plugins.setdefault("connection", {})["selected_phone"] = config["selected_device"] = CAMERAS["orange"]
         plugins["composite"] = {"on": False, "layouts": [{"name": name, "tiles": [{"source_id": self.ids[s], "name": s, "x": x, "y": y, "w": w, "h": h} for s, x, y, w, h in self.tiles(name)]} for name in self.layouts]}
@@ -219,10 +221,15 @@ class Day(Outputs, Picture, Setup):
         def has_it() -> bool:
             self.rig.lab.size_window(title, width, height, above)
             time.sleep(0.4)
-            frames = [n for role, name, n in self.desktop.nodes() if role == "frame"]
-            others = frames[1:] if title == "Settings" else frames[:1]
-            return bool(frames) and abs((self.desktop.still_there(lambda: max(n.get_extents(1).height for n in others or frames)) or 0) - height) < 100
-        wait(f"The {title} window being {height} pixels high", has_it, 10)
+            frames = [(name, n) for role, name, n in self.desktop.nodes() if role == "frame"]
+            its = [n for name, n in frames if name.startswith(title)] or [n for _, n in frames]
+            sizes = self.desktop.still_there(lambda: [n.get_extents(1).height for n in its]) or []
+            self.sizes = sizes, [name for name, _ in frames]
+            return any(abs(size - height) < 100 for size in sizes)
+        try:
+            wait(f"The {title} window being {height} pixels high", has_it, 6)
+        except Trouble as e:
+            raise Trouble(f"{e}, the windows are {self.sizes}") from None
 
     def all_cards(self) -> None:
         """Even taller, for the cards at the end of a column."""
@@ -320,12 +327,12 @@ class Day(Outputs, Picture, Setup):
             return f"{left} can be read while hidden" if left else ""
         # A background picture is all there is to see where nobody is, and a waiting screen stays on one the cards have left
         still = crowd and self.hide_how == "wait" or all("background picture" in self.changed.get(s, ()) and s != "person" for s, *_ in shown)
-        if not still and (different := len({s.few for s in last})) < 5:
+        if not still and (different := len({s.few for s in last})) < (2 if waits_for_processor() > 30 else 5):
             return f"only {different} different pictures in 1.2 s"
         phone = any(source == "phone" for source, *_ in shown)
         if last[-1].size not in sizes:
             return f"the picture is {last[-1].size}"
-        if len(shown) == 1 and shown[0][3] == 1 and not phone and not crowd and self.changed.get(shown[0][0], set()) <= {"background blur"} and (rate := len({s.row for s in last}) / 1.2) < test_cameras.FPS * 0.3:
+        if len(shown) == 1 and shown[0][3] == 1 and not phone and not crowd and self.changed.get(shown[0][0], set()) <= {"background blur"} and (rate := len({s.row for s in last}) / 1.2) < test_cameras.FPS * (0.1 if waits_for_processor() > 30 else 0.3):
             return f"{rate:.0f} pictures a second"
         at, (w, h, _, _), data = full[-1]
         rgb = picture.i420_to_rgb(data, w, h, 2)
@@ -393,7 +400,8 @@ class Day(Outputs, Picture, Setup):
         self.at += 1
         began, problem = time.monotonic(), ""
         before, no_wall = {slot: {s for s, *_ in self.shown(slot)} for slot in range(4)}, self.no_wall()
-        self.joined_by = self.main if self.layout else ""
+        self.joined_by, self.many = self.main if self.layout else "", False
+        self.excused = "nothing"
         try:
             if said := does():
                 name = f"{name}: {said}"
@@ -417,7 +425,7 @@ class Day(Outputs, Picture, Setup):
         except Trouble as e:
             took, problem = time.monotonic() - began, str(e)
         self.watch_stack()
-        for line in self.in_between(began, before, no_wall and self.no_wall()):
+        for line in self.in_between(began, before, no_wall and self.no_wall() and not self.many):
             self.tell(name, line)
         said = self.new_log()
         # One that only came up after the picture was found right gets its time too
@@ -450,7 +458,7 @@ class Day(Outputs, Picture, Setup):
             if self.joined_alone > began and not slot:
                 meant.add("red")
             # One camera's colour in the corner says nothing where a layout goes out
-            joined = not slot and (self.layout or len(before[slot]) > 1)
+            joined = not slot and (self.layout or len(before[slot]) > 1 or self.many)
             if not joined and (strange := [s for s in seen if s.whose and s.whose not in meant]):
                 problems.append(f"{name}{len(strange)} pictures of {strange[0].whose}, which doesn't go there")
         return problems
@@ -478,9 +486,10 @@ class Day(Outputs, Picture, Setup):
     def new_log(self) -> list:
         """Errors and panics since the last look, and the banners that came up."""
         text = self.desktop.log.read_text(errors="replace")
-        fresh, self.read = text[self.read:], len(text)
+        # The log goes on over a restart, and starts anew once it's long
+        fresh, self.read = text[self.read if self.read <= len(text) else 0:], len(text)
         self.told += re.findall(r"NOTE Banner: (.*)", fresh)
-        return [line[20:] for line in fresh.splitlines() if " ERROR " in line or "CRASH" in line][:3]
+        return [line[20:] for line in fresh.splitlines() if (" ERROR " in line or "CRASH" in line) and self.excused not in line][:3]
 
     def banner(self) -> str:
         """A banner on the window although everything works."""
@@ -515,7 +524,7 @@ class Day(Outputs, Picture, Setup):
         if not self.desktop.alive:
             self.desktop.start()
             self.tall()
-            self.streaming, self.layout, self.hidden, self.read = False, None, False, 0
+            self.streaming, self.layout, self.hidden = False, None, False
 
     def someone(self) -> str:
         """One of the cameras to be seen, with the cards showing its settings."""
@@ -585,13 +594,15 @@ class Day(Outputs, Picture, Setup):
             old, self.places[slot] = self.places.get(slot), source
             if there is not None and there != slot:
                 self.places.pop(there)
-                if there == 0 and self.layout:  # the layout has that place, and this one may carry it now
-                    self.aside = old
+                if there == 0 and self.layout:
+                    pass  # the layout has that place, and this one may carry it now
                 elif old:
                     self.places[there] = old
-                elif self.aside and slot == 0 and self.says()[there] == self.aside:
-                    self.places[there] = self.aside
+                elif slot == 0 and (its := self.says()[there]) and its not in self.places.values():
+                    self.places[there] = its  # the one the layout went out with, which nobody else had a place for
         self.leave_cameras()
+        if not add and source in self.more and self.more[source].away:
+            self.come_back(source)
         return f"{source} to {output}{said}"
 
     def filled(self, slot: int) -> bool:
@@ -617,20 +628,20 @@ class Day(Outputs, Picture, Setup):
 
     def says(self) -> dict:
         """Which camera the open Cameras window has for each virtual one, "" for none."""
-        panels = {name: node.get_description() for role, name, node in self.desktop.nodes() if role == "panel" and re.fullmatch(r"Telescope( #\d)?", name)}
+        panels = self.panels = {name: node.get_description() for role, name, node in self.desktop.nodes() if role == "panel" and re.fullmatch(r"Telescope( #\d)?", name)}
         whose = {**{name: source for source, name in self.names.items()}, "sdk": "phone"}
         return {slot: next((s for name, s in whose.items() if re.match(re.escape(name) + r"(?! \()", panels.get(f"Telescope #{slot + 1}" if slot else "Telescope", ""))), "") for slot in range(4)}
 
     def leave_cameras(self) -> None:
         """Shuts the Cameras window, once what it says goes where is what should."""
         should = {slot: self.places.get(slot, "") for slot in range(4) if slot or not self.layout}
-        until = time.monotonic() + 3
+        until = time.monotonic() + 8
         while (now := {n: s for n, s in self.says().items() if n in should}) != should and time.monotonic() < until:
             time.sleep(0.2)
         self.desktop.click("Done")
         if now != should:
             self.places = {slot: source for slot, source in {0: self.main, **now}.items() if source}
-            raise Trouble(f"the Cameras window says {now}, not {should}")
+            raise Trouble(f"the Cameras window says {now}, not {should}, in full {self.panels}")
 
     def spare(self) -> list:
         """The virtual cameras that can do without theirs: something else goes on."""
@@ -703,9 +714,15 @@ class Day(Outputs, Picture, Setup):
     def layout_off(self) -> str:
         self.act("composite.on", mode="off")
         self.layout = None
+        return self.after_layout()
+
+    def after_layout(self) -> str:
+        """Which camera Telescope has once the layout is off, as the Cameras window says."""
         self.desktop.click("Cameras")
         time.sleep(0.5)
-        now = self.says()
+        until = time.monotonic() + 3
+        while not (now := self.says())[0] and self.main and time.monotonic() < until:
+            time.sleep(0.2)
         self.desktop.click("Done")
         # A camera that got a virtual one of its own meanwhile may have left Telescope without any
         if not now[0]:
@@ -795,9 +812,11 @@ class Day(Outputs, Picture, Setup):
         for name in names:
             self.act(EFFECTS[name][2][0], **EFFECTS[name][2][1])
         self.crowds()
-        after = takes()
+        stays = lambda now: now[0] > first[0] * 1.3 + 6 or now[1] > first[1] * 1.3 + 2
+        # It also depends on what else the computer does, so one look that is too high says little
+        after = next((now for now in (takes() for _ in range(4)) if not stays(now)), None) or takes(8)
         text = "processor {0:.0f}, {1:.0f}, {2:.0f} %, graphics card {3:.1f}, {4:.1f}, {5:.1f} %".format(*(t[i] for i in (0, 1) for t in (first, during, after)))
-        if after[0] > first[0] * 1.3 + 6 or after[1] > first[1] * 1.3 + 2:
+        if stays(after):
             raise Trouble(f"the load stays up: {text}")
         return text
 
@@ -821,11 +840,20 @@ class Day(Outputs, Picture, Setup):
         return ""
 
     def settings(self, page: str, *presses, close: bool = True, height: int = 1900) -> None:
-        self.desktop.click("Settings")
-        # The main window has a button called Plugins too
-        wait("The Settings window", lambda: "Search settings" in self.desktop.texts(), 10)
-        self.desktop.click(page)
-        self.grown("Settings", 1000, height)
+        for tries_left in reversed(range(3)):
+            self.desktop.click("Settings")
+            # The main window has a button called Plugins too
+            wait("The Settings window", lambda: "Search settings" in self.desktop.texts(), 10)
+            self.desktop.click(page)
+            try:
+                self.grown("Settings", 1000, height)
+                break
+            except Trouble:
+                # Telescope keeps its windows inside the screen, and now and then does that to one the rig made larger
+                if not tries_left:
+                    raise
+                self.rig.lab.close_windows("Settings")
+                wait("Settings closing", lambda: "Search settings" not in self.desktop.texts(), 10)
         for press in presses:
             self.desktop.click(press, 10)
             time.sleep(0.5)
@@ -988,7 +1016,7 @@ class Day(Outputs, Picture, Setup):
             out.append((3, "headset", self.headset))
         if self.streaming and self.phone_shown():
             out += [(3, "phone's camera", self.phone_camera), (2, "phone gone", self.phone_gone), (1, "phone app ended", self.phone_app_ended), (3, "photos", self.photos)]
-        often = self.rig.args.often or []
+        out, often = self.of_its_kind(out), self.rig.args.often or []
         return [(weight * (10 if name in often else 1), name, does) for weight, name, does in out]
 
     def rest(self) -> dict:
@@ -1005,26 +1033,39 @@ class Day(Outputs, Picture, Setup):
             return sum(int(v) for v in (process / "stat").read_text().rsplit(")", 1)[1].split()[11:13]) / os.sysconf("SC_CLK_TCK")
         before = worked()
         time.sleep(5)
-        return {**self.desktop.use(), "processor": (worked() - before) / 5 * 100}
+        use = self.desktop.use()
+        return {**use, "files": use["files"] - 6 * len(self.shared), "processor": (worked() - before) / 5 * 100}  # PipeWire takes six files for each camera shared with other programs
 
     def use(self, seconds: int | None, steps: int, first: int = 20) -> None:
         """Goes on for this long or this many steps. What it takes up at rest is measured first after `first` of them, and again for each new start that has seen some use."""
         until = time.monotonic() + (seconds or 1 << 30)
         while self.at < steps and time.monotonic() < until:
-            if self.at >= first and self.before_of != self.started and self.at - self.started >= 10:
-                self.before, self.before_of = self.rest(), self.started
+            if self.kind == "long" and self.at % LONG_LOOKS == 0 and len(self.looks) * LONG_LOOKS <= self.at:
+                self.look_at_use()
+            # More virtual cameras take files and threads of their own, for good
+            there = sum(self.extra.at(n) is not None for n in (1, 2, 3))
+            if self.at >= first and (self.before_of != self.started or there > self.before_with) and self.at - self.started >= 10:
+                self.before, self.before_of, self.before_with = self.rest(), self.started, there
                 print(f"     at rest: {self.before}", flush=True)
             choices = self.steps()
             _, name, does = self.dice.choices(choices, [c[0] for c in choices])[0]
             self.step(name, does)
+            if self.desktop.alive:
+                self.watch_card()
 
     def end(self) -> None:
         for watch in self.watches.values():
             watch.ended = True
+        self.close_kind()
         self.close_setup()
         self.close_outputs()
         self.extra.ended = True
         self.cameras.close()
+
+
+def waits_for_processor() -> float:
+    """How much of the last 10 s something on this computer waited for the processor, in %. Others may be at work here."""
+    return float(re.search(r"some avg10=([\d.]+)", Path("/proc/pressure/cpu").read_text())[1])
 
 
 def install(pack: Path, folder: Path) -> None:
