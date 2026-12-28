@@ -88,7 +88,7 @@ pub(crate) struct Failed(Mutex<Option<HashMap<String, Instant>>>);
 /// The video's and the sound's are apart: a bad moment as one starts says nothing about the other, and a link too thin for the video still
 /// has room for the sound.
 static VIDEO_FAILED: Failed = Failed(Mutex::new(None));
-/// Phones neither way brought a picture from, as with their camera off: UDP isn't to blame for the first one that comes over TCP then.
+/// Phones that neither way brought a picture from, as with their camera off, or that UDP just did: it isn't to blame for the first one over TCP then.
 static HAD_NONE: Failed = Failed(Mutex::new(None));
 pub(crate) static SOUND_FAILED: Failed = Failed(Mutex::new(None));
 
@@ -710,6 +710,9 @@ struct Udp {
 impl Drop for Udp {
     fn drop(&mut self) {
         MOVED.lock().unwrap().remove(&self.opened_host);
+        if self.decoded_any.load(Ordering::SeqCst) {
+            HAD_NONE.mark(&self.opened_host);
+        }
         self.send(&[BYE]); // lost, the phone's side ends once it has been quiet for a while
     }
 }
@@ -901,7 +904,7 @@ impl VideoFeed for UdpFeed {
                 if read.is_err() {
                     hosts.iter().for_each(|host| HAD_NONE.mark(host));
                 } else if hosts.iter().any(|host| HAD_NONE.take(host)) {
-                    log::info!("The phone had no picture to send until now, so its video goes back to UDP");
+                    log::info!("UDP isn't blocked, the phone had no picture to send until now: its video goes back to UDP");
                     return Err(FeedEnd::Closed);
                 } else {
                     // TCP brings pictures and UDP didn't: likely a firewall, so don't wait for it again
@@ -1867,6 +1870,26 @@ mod tests {
         assert_eq!(first_read(frames(3)).err(), Some(FeedEnd::Closed), "it's back, so not a firewall");
         assert!(!udp_failed("127.0.0.1"));
         assert!(first_read(frames(3)).is_ok() && udp_failed("127.0.0.1"), "a firewall after all");
+        forget_failures();
+    }
+
+    #[test]
+    fn a_phone_whose_pictures_just_came_over_udp_is_not_taken_for_a_firewall() {
+        let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        forget_failures();
+        let open = |phone: &FakePhone| UdpFeed::open(&url(phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
+        let phone = fake_phone(frames(5), Behaviour::default());
+        assert!(!read_all(&mut open(&phone), 3).is_empty());
+        // Its camera goes and is back just as TCP takes over
+        let first_read = || {
+            let phone = fake_phone(frames(3), Behaviour { silent: true, ..Default::default() });
+            let mut feed = open(&phone);
+            feed.first_frame_s = 0.1;
+            feed.read()
+        };
+        assert_eq!(first_read().err(), Some(FeedEnd::Closed));
+        assert!(!udp_failed("127.0.0.1"));
+        assert!(first_read().is_ok() && udp_failed("127.0.0.1"), "a firewall after all");
         forget_failures();
     }
 
