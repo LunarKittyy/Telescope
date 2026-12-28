@@ -43,6 +43,9 @@ struct Routes;
 
 impl AudioRoutes for Routes {
     fn audio(&self, source_id: &str) -> Option<(String, Opener)> {
+        if source_id == "webcam" {
+            return None;
+        }
         Some((format!("http://{source_id}/v1/audio"), Arc::new(|_| Err("not in tests".into()))))
     }
 }
@@ -330,4 +333,20 @@ fn a_restart_of_another_camera_never_switches_its_mic_on() {
     m.r.w.with_flow(|flow, host| flow.reconnect_stream(host, Some("pixel")));
     m.until_streaming(["pixel", "oneplus"]);
     assert_eq!((m.main().as_deref(), m.running().len()), (Some("oneplus"), 0));
+}
+
+#[test]
+fn a_camera_without_sound_doesnt_keep_the_mic_from_the_one_that_comes_back() {
+    let m = two_in_the_grid("mic-webcam");
+    m.r.stop(Some("oneplus"));
+    m.r.link.pair("webcam", "Webcam");
+    m.r.w.with_flow(|flow, host| flow.add_stream(host, "webcam"));
+    m.until_streaming(["pixel", "webcam"]);
+    assert_eq!(m.running(), ["http://pixel/v1/audio"]);
+    m.r.stop(Some("pixel"));
+    m.settle();
+    assert_eq!((m.main().as_deref(), m.running().len(), m.enabled()), (Some("webcam"), 0, false));
+    m.r.w.with_flow(|flow, host| flow.add_stream(host, "pixel"));
+    m.until_streaming(["pixel", "webcam"]);
+    assert_eq!(m.running(), ["http://pixel/v1/audio"]);
 }

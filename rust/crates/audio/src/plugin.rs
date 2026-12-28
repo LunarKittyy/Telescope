@@ -956,6 +956,11 @@ impl MicrophonePlugin {
         }
     }
 
+    /// A camera that brings no sound doesn't get the mic from the stream that stopped, or that one would come back silent.
+    fn comes_to(&mut self, source_id: &str) {
+        self.handing_on &= self.routes.as_ref().is_some_and(|r| r.audio(source_id).is_some());
+    }
+
     fn stream_stopped(&mut self, h: &mut dyn MicHost) {
         self.handing_on = self.enabled && h.stream_count() > 0;
         self.stream = None;
@@ -1423,6 +1428,7 @@ impl Plugin for MicrophonePlugin {
 
     fn on_stream_start(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
         let mut h = Hosted(host);
+        self.comes_to(&stream.source_id);
         self.catch_up(&mut h);
         self.stream_started(&mut h, &stream.source_id);
     }
