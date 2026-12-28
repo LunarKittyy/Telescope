@@ -10,7 +10,7 @@ use windows::Win32::System::Performance::{PdhAddEnglishCounterW, PdhCloseQuery, 
 use windows::Win32::System::Power::{EffectivePowerModeBatterySaver, EffectivePowerModeBetterBattery, GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::ProcessStatus::EnumProcesses;
 use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes, GetSystemTimes, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows::Win32::System::Threading::{GetCurrentProcess, GetExitCodeProcess, GetProcessTimes, GetSystemTimes, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 
 /// A handle that is closed when it goes.
 struct Owned(HANDLE);
@@ -282,4 +282,14 @@ mod effective_mode {
             mode => Some(EFFECTIVE_POWER_MODE(mode)),
         }
     }
+}
+
+pub fn process_started(pid: u32) -> Option<u64> {
+    const STILL_ACTIVE: u32 = 259;
+    // SAFETY: a failed open is no process to ask
+    let handle = Owned(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?);
+    let mut code = 0;
+    // SAFETY: the code goes to a local
+    unsafe { GetExitCodeProcess(handle.0, &mut code) }.ok()?;
+    process_ticks(handle.0).filter(|_| code == STILL_ACTIVE).map(|(start, _)| start)
 }

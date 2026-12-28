@@ -44,6 +44,22 @@ pub trait Autostart: Send + Sync {
     fn set_enabled(&self, on: bool, minimized: bool) -> Result<(), String>;
 }
 
+/// Ends the process at once, without the clean-up of a normal exit: for when everything that needs saving has been, or the rest is stuck.
+pub fn end_now(code: i32) -> ! {
+    #[cfg(unix)]
+    // SAFETY: _exit only ends the process
+    unsafe {
+        libc::_exit(code)
+    }
+    #[cfg(windows)]
+    // SAFETY: ends this very process; the handle is the constant one for it
+    unsafe {
+        let _ = windows::Win32::System::Threading::TerminateProcess(windows::Win32::System::Threading::GetCurrentProcess(), code as u32);
+    }
+    #[cfg(not(unix))]
+    std::process::exit(code)
+}
+
 /// A local file or folder as a link (QUrl.fromLocalFile), for the system to open.
 pub fn file_url(path: &std::path::Path) -> String {
     file_url_for(&path.display().to_string(), cfg!(windows))

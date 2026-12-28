@@ -23,6 +23,10 @@ An earlier Telescope is usually still running without a window. Restart the comp
 {% </pictures> %}
 
 If you see the message again, another program is using port 47823. Telescope needs that one to run only once.
+
+{% <upcoming version="5.5.0"> %}
+On Linux, opening Telescope again closes the stuck one after 90 seconds. Until then you see a "Telescope is still starting" notification.
+{% </upcoming> %}
 {% </first> %}
 
 ## "Telescope is already running" (Windows) {#running}

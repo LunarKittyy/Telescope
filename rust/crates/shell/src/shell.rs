@@ -1031,6 +1031,7 @@ impl State {
     pub fn shut_down_plugins(&mut self) {
         self.slots.iter_mut().for_each(|s| s.shut_down = true);
         for i in 0..self.slots.len() {
+            crate::tray::closing(&self.slots[i].info.name);
             self.call(i, |p, host| p.shutdown(host));
             self.slots[i].ended = true;
             let owner = self.slots[i].info.name.clone();
@@ -1039,6 +1040,7 @@ impl State {
                 self.each(|p, host| p.on_event(host, &event));
             }
         }
+        crate::tray::closing("");
     }
 
     /// The plugins switched off this run after panicking, by name, with what went wrong.

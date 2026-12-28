@@ -284,7 +284,7 @@ pub enum Acquired {
     Taken,
 }
 
-/// How long a new copy waits for one that said it's on its way out, longer than that one waits for a photo a camera is taking.
+/// How long a new copy waits in all for one that said it's on its way out, longer than that one waits for a photo a camera is taking.
 const LEAVING_WAIT: Duration = Duration::from_secs(90);
 
 /// Set once this copy's window has gone while the process still has things to finish.
@@ -298,7 +298,12 @@ pub fn leaving() {
 /// The lock, or what happened asking the copy that has it to show itself. wait: keep trying this long first, for a
 /// relaunch after an update while the old copy exits.
 pub fn acquire(address: &Address, wait: Duration) -> Acquired {
-    let deadline = Instant::now() + wait;
+    acquire_within(address, wait, LEAVING_WAIT)
+}
+
+fn acquire_within(address: &Address, wait: Duration, leaving_wait: Duration) -> Acquired {
+    let began = Instant::now();
+    let deadline = began + wait;
     loop {
         match Lock::bind(address) {
             Ok(lock) => return Acquired::Lock(lock),
@@ -309,8 +314,7 @@ pub fn acquire(address: &Address, wait: Duration) -> Acquired {
     match ask_to_show(address).as_slice() {
         b"ok" => Acquired::Raised,
         b"wait" => {
-            let deadline = Instant::now() + LEAVING_WAIT;
-            while Instant::now() < deadline {
+            while began.elapsed() < leaving_wait {
                 if let Ok(lock) = Lock::bind(address) {
                     return Acquired::Lock(lock);
                 }
@@ -320,11 +324,45 @@ pub fn acquire(address: &Address, wait: Duration) -> Acquired {
                 }
                 std::thread::sleep(Duration::from_millis(100));
             }
-            Acquired::Taken
+            end_stuck(address)
         }
         b"other" => Acquired::OtherUser,
         _ => Acquired::Taken,
     }
+}
+
+/// The copy with the lock closed its window long ago and still hasn't ended, so nothing of it is left to lose: it's ended, and its lock taken.
+#[cfg(target_os = "linux")]
+fn end_stuck(address: &Address) -> Acquired {
+    let Some(pid) = holder(address) else { return Acquired::Taken };
+    log::warn!("The Telescope before this one is stuck closing, ending it");
+    // SAFETY: kill takes two numbers
+    unsafe { libc::kill(pid, libc::SIGKILL) };
+    let began = Instant::now();
+    while began.elapsed() < Duration::from_secs(10) {
+        if let Ok(lock) = Lock::bind(address) {
+            return Acquired::Lock(lock);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Acquired::Taken
+}
+
+#[cfg(not(target_os = "linux"))]
+fn end_stuck(_address: &Address) -> Acquired {
+    Acquired::Taken
+}
+
+/// The process that has the lock, if it's another one of this user's.
+#[cfg(target_os = "linux")]
+fn holder(address: &Address) -> Option<libc::pid_t> {
+    use std::os::fd::AsRawFd;
+    let Ok(Conn::Unix(conn)) = connect(address, Duration::from_secs(2)) else { return None };
+    let mut peer = libc::ucred { pid: 0, uid: 0, gid: 0 };
+    let mut size = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    // SAFETY: the socket is open, and `peer` has room for the `size` bytes asked for
+    let told = unsafe { libc::getsockopt(conn.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, (&raw mut peer).cast(), &mut size) } == 0;
+    (told && peer.pid > 1 && peer.uid == uid() && peer.pid != std::process::id() as libc::pid_t).then_some(peer.pid)
 }
 
 /// What the copy that has the lock answers a raise with; empty when it doesn't.
@@ -780,6 +818,44 @@ mod tests {
         old.join().unwrap();
         assert!(matches!(got, Acquired::Lock(_)));
         assert_eq!(*raised.lock().unwrap(), 0);
+    }
+
+    // The holder is a process of its own: this test's program again, which closes its window and never ends
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_copy_stuck_closing_is_ended_and_replaced() {
+        const HOLDS: &str = "TELESCOPE_TEST_HOLDS_THE_LOCK";
+        if let Ok(name) = std::env::var(HOLDS) {
+            let lock = Lock::bind(&Address::Abstract(name)).unwrap();
+            loop {
+                answer_as(&AtomicBool::new(true), &mut lock.accept().unwrap(), &|| panic!("its window has gone"), None, None, None);
+            }
+        }
+        let address = test_address("stuck");
+        let Address::Abstract(name) = &address else { unreachable!() };
+        let test = "single_instance::tests::a_copy_stuck_closing_is_ended_and_replaced";
+        let mut stuck = std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact", test]).env(HOLDS, name).stdout(std::process::Stdio::null()).spawn().unwrap();
+        let began = Instant::now();
+        while ask_to_show(&address) != b"wait" {
+            assert!(began.elapsed() < Duration::from_secs(20), "it never held the lock");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let limit = Duration::from_millis(500);
+        let began = Instant::now();
+        let got = acquire_within(&address, Duration::ZERO, limit);
+        let gone = stuck.try_wait().unwrap().is_some();
+        let _ = stuck.kill();
+        let _ = stuck.wait();
+        assert!(matches!(got, Acquired::Lock(_)) && gone);
+        assert!(began.elapsed() >= limit, "it had its time first");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn this_copy_never_ends_itself() {
+        let address = test_address("own");
+        let _lock = Lock::bind(&address).unwrap();
+        assert_eq!(holder(&address), None);
     }
 
     #[test]

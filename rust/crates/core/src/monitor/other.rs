@@ -21,3 +21,7 @@ pub(super) fn power_saver() -> Option<bool> {
 pub(super) fn memory_mb() -> Option<(u64, Option<u64>)> {
     None
 }
+
+pub fn process_started(_pid: u32) -> Option<u64> {
+    None
+}
