@@ -149,6 +149,13 @@ impl State {
         (out, copy)
     }
 
+    /// Nothing to do once the panels are there: the plugin itself has read the file.
+    pub(crate) fn redo_elsewhere(&mut self, plugin: &str, camera: &str) {
+        if let Some(i) = self.index(plugin).filter(|_| self.is_behind(camera)) {
+            self.at_camera(i, camera, None, |p, host| p.redo(host));
+        }
+    }
+
     fn session_behind(&self, source: &str) -> u64 {
         self.streams.background.iter().find(|b| b.source_id == source).map_or(0, |b| b.session)
     }
@@ -200,7 +207,7 @@ impl State {
         if !info.device_local || !info.follows_focus || self.slots[i].stopped.is_some() {
             return false;
         }
-        let Some(copy) = again.or_else(|| self.read(i, "copy", |p| p.copy()).flatten()) else { return false };
+        let Some(copy) = again.or_else(|| self.read(i, "copy", |p| p.copy(&source)).flatten()) else { return false };
         let name = info.name.clone();
         let before = self.effects.len();
         let home = self.slots[i].plugin.replace(copy);

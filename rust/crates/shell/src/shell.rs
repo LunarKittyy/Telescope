@@ -133,6 +133,8 @@ pub enum Effect {
     FrameStep(String),
     /// A stream behind the panels has another colour stage.
     ColourBehind,
+    /// Host::redo_elsewhere: a copy of plugin makes this camera's picture again.
+    RedoElsewhere { plugin: String, camera: String },
     /// Streams behind the panels take the steps in State::steps_behind.
     StepsBehind,
     /// A plugin began hiding something: streams behind the panels run the steps they have on their last frame (Blur now follows them), before the shown stream's frame steps are asked for again.

@@ -857,7 +857,7 @@ impl Plugin for FunPackPlugin {
         }
     }
 
-    fn copy(&self) -> Option<Box<dyn Plugin>> {
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
         let look = self.hub.state.lock().unwrap().look.clone();
         let state = HubState { look, grab: None, mailbox: Vec::new(), focused: String::new(), view: None, stale_sent: false, poster: None };
         let mosh = Arc::new(Mutex::new(*self.mosh.lock().unwrap()));

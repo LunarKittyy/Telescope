@@ -851,7 +851,7 @@ impl Plugin for PhotosPlugin {
         }
     }
 
-    fn copy(&self) -> Option<Box<dyn Plugin>> {
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
         Some(Box::new(PhotosPlugin { held: None, focus_poll: FocusPoll::default(), ..self.clone() }))
     }
 

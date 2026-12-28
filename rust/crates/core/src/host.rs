@@ -753,6 +753,8 @@ pub trait HostShell {
     fn is_elsewhere(&self) -> bool {
         false
     }
+    /// A file one of this plugin's copies couldn't wait for is there: another copy makes that camera's picture with it (Plugin::redo).
+    fn redo_elsewhere(&mut self, _camera: &str) {}
     /// Whether one of Telescope's windows is the one in front (QApplication.activeWindow()).
     fn window_active(&self) -> bool {
         false

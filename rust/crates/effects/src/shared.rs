@@ -1,12 +1,13 @@
 //! What both cards need: reading numbers out of saved settings the way Python's float() does, and knowing when to dim until a
 //! phone is paired.
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 use telescope_core::frame::{Frame, FrameContext};
-use telescope_core::host::Host;
+use telescope_core::event::Event;
+use telescope_core::host::{Host, Poster};
 use telescope_core::media::Media;
 use telescope_core::py;
 pub use telescope_core::controls::Paired;
@@ -97,6 +98,151 @@ pub(crate) fn read_soon<T: Default + Send + 'static>(name: &str, wait: Duration,
         Err(mpsc::RecvTimeoutError::Timeout) => None,
         Err(mpsc::RecvTimeoutError::Disconnected) => Some(T::default()),
     }
+}
+
+/// How a file stays known while a stream uses it: what hands it out again, for as long as somebody has it.
+type Lend<T> = Box<dyn Fn() -> Option<T> + Send>;
+
+struct LateFile<T> {
+    path: String,
+    reading: bool,
+    /// The cameras that need it, while it's read.
+    waiting: Vec<String>,
+    /// What came, until those cameras have it: None for one that can't be read.
+    came: Option<Option<T>>,
+    lend: Lend<T>,
+}
+
+/// The files cameras behind the panels need, shared by a plugin and its copies. A copy never waits for one, since the window would wait with it: a thread
+/// reads it and posts to the plugin, which has that camera's picture made again.
+pub(crate) struct LateFiles<T> {
+    files: Arc<Mutex<Vec<LateFile<T>>>>,
+    lend: fn(&T) -> Lend<T>,
+    pub poster: Option<Arc<dyn Poster>>,
+    /// The camera of the copy that has this. None in the plugin itself.
+    camera: Option<String>,
+}
+
+const LATE_READ: &str = "late_read";
+const LATE_DONE: &str = "late_done";
+/// So many files stay known.
+const LATE_KEPT: usize = 4;
+
+impl<T> Clone for LateFiles<T> {
+    fn clone(&self) -> Self {
+        LateFiles { files: self.files.clone(), lend: self.lend, poster: self.poster.clone(), camera: self.camera.clone() }
+    }
+}
+
+impl<T: Clone + Send + 'static> LateFiles<T> {
+    pub fn new(lend: fn(&T) -> Lend<T>) -> LateFiles<T> {
+        LateFiles { files: Arc::default(), lend, poster: None, camera: None }
+    }
+
+    /// The same for a copy at this camera.
+    pub fn at(&self, camera: &str) -> LateFiles<T> {
+        LateFiles { camera: Some(camera.into()), ..self.clone() }
+    }
+
+    pub fn is_copy(&self) -> bool {
+        self.camera.is_some()
+    }
+
+    fn lock(files: &Mutex<Vec<LateFile<T>>>) -> std::sync::MutexGuard<'_, Vec<LateFile<T>>> {
+        files.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// What is in the file (None: it can't be read), or None while it's still read, which the camera hears of.
+    pub fn get(&self, path: &str, read: impl FnOnce() -> Option<T> + Send + 'static) -> Option<Option<T>> {
+        let (Some(poster), Some(camera)) = (self.poster.clone(), self.camera.clone()) else { return Some(read()) };
+        let mut files = Self::lock(&self.files);
+        if let Some(at) = files.iter().position(|f| f.path == path) {
+            let file = &mut files[at];
+            if file.reading {
+                if !file.waiting.contains(&camera) {
+                    file.waiting.push(camera);
+                }
+                return None;
+            }
+            if let Some(known) = file.came.clone().or_else(|| (file.lend)().map(Some)) {
+                return Some(known);
+            }
+            files.remove(at);
+        }
+        files.push(LateFile { path: path.into(), reading: true, waiting: vec![camera], came: None, lend: Box::new(|| None) });
+        drop(files);
+        let (files, lend, file) = (self.files.clone(), self.lend, path.to_string());
+        let spawned = std::thread::Builder::new().name("late-file".into()).spawn(move || {
+            let came = std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).unwrap_or_default();
+            let mut cameras = Vec::new();
+            if let Some(f) = Self::lock(&files).iter_mut().find(|f| f.path == file) {
+                f.reading = false;
+                f.lend = came.as_ref().map_or_else(|| Box::new(|| None) as Lend<T>, lend);
+                f.came = Some(came);
+                cameras = std::mem::take(&mut f.waiting);
+            }
+            cameras.into_iter().for_each(|camera| poster.post(LATE_READ, json!({"camera": camera})));
+        });
+        if let Err(e) = spawned {
+            log::warn!("Couldn't start reading a saved file: {e}");
+            Self::lock(&self.files).retain(|f| f.path != path);
+            return Some(None);
+        }
+        None
+    }
+
+    /// The plugin has this file itself, so a copy doesn't read it again.
+    pub fn know(&self, path: &str, it: &T) {
+        let mut files = Self::lock(&self.files);
+        if self.is_copy() || path.is_empty() || files.iter().any(|f| f.path == path && f.reading) {
+            return;
+        }
+        files.retain(|f| f.path != path);
+        files.push(LateFile { path: path.into(), reading: false, waiting: Vec::new(), came: None, lend: (self.lend)(it) });
+        while files.len() > LATE_KEPT {
+            let Some(oldest) = files.iter().position(|f| !f.reading) else { break };
+            files.remove(oldest);
+        }
+    }
+
+    /// For the plugin's own on_event.
+    pub fn on_event(&self, host: &mut dyn Host, name: &str, event: &Event) {
+        match event {
+            Event::Posted { owner, token, data } if owner == name && token == LATE_READ => {
+                host.redo_elsewhere(data["camera"].as_str().unwrap_or(""));
+                host.schedule(2000, LATE_DONE);
+            }
+            // The streams have it by now. One that couldn't be read is tried again the next time
+            Event::TimerFired { owner, token } if owner == name && token == LATE_DONE => Self::lock(&self.files).retain_mut(|f| {
+                f.came = None;
+                f.reading || (f.lend)().is_some()
+            }),
+            _ => {}
+        }
+    }
+}
+
+/// Known for as long as a stream's step holds it.
+pub(crate) fn while_used<T: Send + Sync + 'static>(it: &Arc<T>) -> Lend<Arc<T>> {
+    let used = Arc::downgrade(it);
+    Box::new(move || used.upgrade())
+}
+
+/// The same for a frame, by its pixels.
+pub(crate) fn frame_while_used(frame: &Frame) -> Lend<Frame> {
+    let (used, mut rest) = (Arc::downgrade(&frame.data), frame.clone());
+    rest.data = Arc::default();
+    Box::new(move || {
+        let mut frame = rest.clone();
+        frame.data = used.upgrade()?;
+        Some(frame)
+    })
+}
+
+/// Known until others take its place, for what no step holds.
+pub(crate) fn kept<T: Send + Sync + 'static>(it: &Arc<T>) -> Lend<Arc<T>> {
+    let it = it.clone();
+    Box::new(move || Some(it.clone()))
 }
 
 /// A reader for a plugin made without a Media: every picture fails to open.

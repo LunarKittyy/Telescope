@@ -44,11 +44,16 @@ fn two(name: &str, shown: &str) -> Rig {
 
 /// As two, with these settings saved for oneplus.
 fn two_with(name: &str, shown: &str, oneplus: Value) -> Rig {
+    two_reading(name, shown, oneplus, Arc::new(|_| Err("no picture reader".into())))
+}
+
+/// As two_with, reading picture files this way.
+fn two_reading(name: &str, shown: &str, oneplus: Value, reader: telescope_effects::shared::PictureReader) -> Rig {
     let r = Rig::seeded(name, json!({"devices": {"oneplus": {"plugin_configs": oneplus}}}), |link, heard| {
         vec![Box::new(StreamOutputPlugin::new(true)) as Box<dyn Plugin>, Box::new(Listener::new("panel", heard)), Box::new(rig::Picker(link.clone())), Box::new(CameraControl::new()), Box::new(TransformsPlugin::new())]
     });
     let more: Vec<Box<dyn Plugin>> = vec![
-        Box::new(BackgroundPlugin::new()), Box::new(ChromaKeyPlugin::new()), Box::new(ColourGradingPlugin::new()), Box::new(FiltersPlugin::new()), Box::new(NameTagPlugin::new()),
+        Box::new(BackgroundPlugin::with_reader(reader.clone())), Box::new(ChromaKeyPlugin::with_reader(reader)), Box::new(ColourGradingPlugin::new()), Box::new(FiltersPlugin::new()), Box::new(NameTagPlugin::new()),
         Box::new(DeskPlugin::new()), Box::new(FunPackPlugin::new()), Box::new(PhotosPlugin::new()), Box::new(PresetsPlugin::new()),
     ];
     for plugin in more {
@@ -459,7 +464,7 @@ impl Plugin for Fails {
     fn info(&self) -> telescope_core::plugin::PluginInfo {
         telescope_core::plugin::PluginInfo { name: "fails".into(), title: "fails".into(), follows_focus: true, device_local: true, ..Default::default() }
     }
-    fn copy(&self) -> Option<Box<dyn Plugin>> {
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
         Some(Box::new(self.clone()))
     }
     fn get_config(&self) -> Value {
@@ -510,6 +515,172 @@ fn a_photo_is_taken_on_the_camera_it_names() {
     let asked: Vec<(String, String)> = state.effects.iter().filter_map(|e| if let telescope_shell::shell::Effect::TakeStill { plugin, source, .. } = e { Some((plugin.clone(), source.clone())) } else { None }).collect();
     assert_eq!(asked, [("photos".to_string(), "oneplus".to_string())]);
     state.effects.clear();
+}
+
+/// A picture on a slow drive: grey, and only there once `open` is called.
+struct SlowDrive(std::sync::mpsc::Sender<()>, telescope_effects::shared::PictureReader, Arc<std::sync::atomic::AtomicUsize>);
+
+impl SlowDrive {
+    fn new() -> SlowDrive {
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        let (rx, reads) = (std::sync::Mutex::new(rx), Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+        let count = reads.clone();
+        SlowDrive(tx, Arc::new(move |_| {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            rx.lock().unwrap().recv_timeout(std::time::Duration::from_secs(30)).map_err(|e| e.to_string())?;
+            Ok(Frame::new(64, 36, PixelFormat::Rgba, [90, 90, 90, 255].repeat(64 * 36)))
+        }), reads)
+    }
+    fn open(&self) {
+        self.0.send(()).unwrap();
+    }
+    fn reads(&self) -> usize {
+        self.2.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+/// The room: dark on the left and light on the right.
+fn room() -> Frame {
+    let (across, down) = (64usize, 36usize);
+    let mut data: Vec<u8> = (0..across * down).map(|i| if i % across < across / 2 { 16 } else { 235 }).collect();
+    data.resize(across * down * 3 / 2, 128);
+    Frame::new(across as u32, down as u32, PixelFormat::I420, data)
+}
+
+/// How hard the room's edge is after the step oneplus has of this plugin: 219 in the clear room, less when it's blurred, 0 behind a picture. None without a step.
+fn edge_after(r: &Rig, plugin: &str) -> Option<u8> {
+    let w = r.worker(1);
+    let mut staged = w.staged.lock().unwrap();
+    let mut frame = room();
+    match &mut staged.iter_mut().find(|s| s.owner == plugin)?.step {
+        FrameStep::Cpu(step) | FrameStep::Either(_, step) => step.process(&mut frame, &Plain),
+        FrameStep::Shader(_) => return None,
+    }
+    frame.data[..64 * 36].chunks(64).flat_map(|row| row.windows(2).map(|p| p[0].abs_diff(p[1]))).max()
+}
+
+/// Runs it for oneplus, which must not keep the window waiting for the drive.
+fn at_once(r: &Rig, plugin: &str, id: &str, params: &Value) {
+    let began = std::time::Instant::now();
+    assert!(run(r, plugin, id, params, Some("oneplus")).is_some());
+    assert!(began.elapsed() < std::time::Duration::from_secs(10), "the window waited for the file");
+}
+
+#[test]
+fn a_background_picture_that_takes_long_covers_the_room_and_arrives_by_itself() {
+    let picture = json!({"mode": "off", "picture": "/slow/beach.png"});
+    let preset = json!({"presets": [{"name": "Beach", "background": {"mode": "picture", "picture": "/slow/beach.png"}}]});
+    for (name, plugin, id, params) in [
+        ("late-mode", "background", "background.mode", json!({"op": "set", "option": "picture"})),
+        ("late-preset", "presets", "presets.apply", json!({"name": "Beach"})),
+    ] {
+        let drive = SlowDrive::new();
+        let r = two_reading(name, "pixel", json!({"background": picture, "presets": preset}), drive.1.clone());
+        // The panels were at oneplus once, which reads the file too when they come there
+        let before = drive.reads();
+        (0..before).for_each(|_| drive.open());
+        r.skip(400);
+        let here = shown_here(&r);
+        at_once(&r, plugin, id, &params);
+        for _ in 0..5 {
+            assert!(edge_after(&r, "background").is_some_and(|c| c > 0 && c < 100), "{id}: the clear room while the file is read: {:?}", edge_after(&r, "background"));
+            r.skip(100);
+        }
+        // Pressed again meanwhile, it doesn't ask the drive a second time
+        at_once(&r, plugin, id, &params);
+        assert_eq!(drive.reads(), before + 1, "{id}");
+        assert!(edge_after(&r, "background").is_some_and(|c| c > 0 && c < 100), "{id}: still blurred");
+        drive.open();
+        r.until("the picture", |r| edge_after(r, "background") == Some(0));
+        // It stays with the next press, without reading it again
+        r.skip(2500);
+        at_once(&r, plugin, id, &params);
+        assert_eq!((edge_after(&r, "background"), drive.reads()), (Some(0), before + 1), "{id}");
+        untouched(&r, &here, id);
+    }
+}
+
+#[test]
+fn a_background_picture_that_cant_be_read_stays_blurred() {
+    let r = two_with("late-gone", "pixel", json!({"background": {"mode": "off", "picture": "/gone.png"}}));
+    at_once(&r, "background", "background.mode", &json!({"op": "set", "option": "picture"}));
+    for _ in 0..10 {
+        assert!(edge_after(&r, "background").is_some_and(|c| c > 0 && c < 100));
+        r.skip(300);
+    }
+}
+
+#[test]
+fn chroma_keys_picture_arrives_by_itself() {
+    let drive = SlowDrive::new();
+    let r = two_reading("late-key", "pixel", json!({"chroma_key": {"on": false, "background": "picture", "picture": "/slow/beach.png"}}), drive.1.clone());
+    (0..drive.reads()).for_each(|_| drive.open());
+    r.skip(400);
+    let here = shown_here(&r);
+    let behind = |r: &Rig| {
+        let w = r.worker(1);
+        let staged = w.staged.lock().unwrap();
+        staged.iter().find_map(|s| match &s.step {
+            FrameStep::Either(shader, _) if s.owner == "chroma_key" => Some(shader.uniforms["backdrop"][3] == 1.0),
+            _ => None,
+        })
+    };
+    at_once(&r, "chroma_key", "chroma_key.on", &json!({"mode": "on"}));
+    assert_eq!(behind(&r), Some(false), "the colour is behind until then");
+    drive.open();
+    r.until("the picture", |r| behind(r) == Some(true));
+    untouched(&r, &here, "the late picture");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_lut_that_takes_long_arrives_by_itself() {
+    // Reading a pipe waits until somebody writes to it
+    let pipe = telescope_core::testing::scratch_dir("late-lut").join("slow.cube");
+    assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+    let r = two_with("late-lut", "pixel", json!({"colour_grading": {"on": false, "lut": pipe.to_str().unwrap()}}));
+    let here = shown_here(&r);
+    let before = made_of_when_baked(&r, 1);
+    at_once(&r, "colour_grading", "colour_grading.on", &json!({"mode": "on"}));
+    assert_eq!(made_of_when_baked(&r, 1), before, "it keeps the colours it had");
+    let inverted: String = (0..8).map(|i| format!("{} {} {}\n", 1 - (i & 1), 1 - (i >> 1 & 1), 1 - (i >> 2 & 1))).collect();
+    std::fs::write(&pipe, format!("LUT_3D_SIZE 2\n{inverted}")).unwrap();
+    r.until("the LUT", |r| made_of(r, 1) != before);
+    untouched(&r, &here, "the late LUT");
+}
+
+#[test]
+fn a_held_key_that_came_up_by_itself_is_told_so_on_its_camera_too() {
+    let r = two("for-lost", "pixel");
+    let heard = Arc::new(std::sync::Mutex::new(Vec::new()));
+    r.w.state.borrow_mut().register(Box::new(Hears(heard.clone()))).unwrap();
+    for lost in [false, true] {
+        for camera in [None, Some("oneplus")] {
+            run(&r, "hears", "hears.on", &json!({"mode": "hold"}), camera);
+            let params = if lost { json!({"mode": "hold", "lost": true}) } else { json!({"mode": "hold"}) };
+            release(&r, "hears", "hears.on", &params, camera);
+            assert_eq!(heard.lock().unwrap().pop(), Some(lost), "{camera:?}");
+        }
+    }
+}
+
+/// Notes whether a release said that the key came up by itself.
+#[derive(Clone)]
+struct Hears(Arc<std::sync::Mutex<Vec<bool>>>);
+
+impl Plugin for Hears {
+    fn info(&self) -> telescope_core::plugin::PluginInfo {
+        telescope_core::plugin::PluginInfo { name: "hears".into(), title: "hears".into(), follows_focus: true, device_local: true, ..Default::default() }
+    }
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(self.clone()))
+    }
+    fn run_action(&mut self, _host: &mut dyn telescope_core::Host, _id: &str, _params: &Value) -> Option<String> {
+        Some("on".into())
+    }
+    fn release_action(&mut self, _host: &mut dyn telescope_core::Host, _id: &str, params: &Value) {
+        self.0.lock().unwrap().push(params["lost"] == true);
+    }
 }
 
 /// What the shortcut code asks when an action did nothing.

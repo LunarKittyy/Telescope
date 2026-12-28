@@ -414,7 +414,7 @@ impl Plugin for DeskPlugin {
         }
     }
 
-    fn copy(&self) -> Option<Box<dyn Plugin>> {
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
         Some(Box::new(DeskPlugin { poster: None, picking: false, ..self.clone() }))
     }
 

@@ -506,12 +506,19 @@ impl HostShell for Ctx<'_> {
         }
         let held = self.state.held_switches.iter().position(|h| h.plugin == plugin && h.id == id && h.params["camera"] == params["camera"]).map(|at| self.state.held_switches.remove(at));
         if held.is_some() || self.state.behind_for(params).is_none() {
-            let params = params.clone();
-            self.state.release(held.unwrap_or(crate::shell::Held { plugin: plugin.into(), id: id.into(), params, copy: None }));
+            let mut held = held.unwrap_or(crate::shell::Held { plugin: plugin.into(), id: id.into(), params: params.clone(), copy: None });
+            // Whether the key came up by itself is only known now
+            if params["lost"] == true {
+                held.params["lost"] = Value::Bool(true);
+            }
+            self.state.release(held);
         }
     }
     fn is_elsewhere(&self) -> bool {
         self.state.is_visiting()
+    }
+    fn redo_elsewhere(&mut self, camera: &str) {
+        self.state.effects.push(Effect::RedoElsewhere { plugin: self.me.clone(), camera: camera.into() });
     }
     fn window_active(&self) -> bool {
         self.state.window_active
