@@ -1,6 +1,5 @@
 """Telescope #2 to #4 without a driver: what the app calls to add and remove them (pkexec and v4l2loopback-ctl) is played by scripts, and every camera they add is read here."""
 
-import os
 import threading
 import time
 from pathlib import Path
@@ -36,6 +35,10 @@ esac
 """
 
 
+# Links would open a browser on the lab's screen
+OPEN = "#!/bin/sh\nexit 0\n"
+
+
 class ExtraCameras:
     def __init__(self, lab: Lab, library: Path):
         self.lab, self.library, self.cameras, self.ended = lab, library, {}, False
@@ -43,7 +46,7 @@ class ExtraCameras:
         self.folder.mkdir(exist_ok=True)
         self.remove_all()
         Path("/dev/v4l2loopback").touch()  # the driver can add cameras while it runs
-        for name, text in (("pkexec", PKEXEC), ("v4l2loopback-ctl", CTL)):
+        for name, text in (("pkexec", PKEXEC), ("v4l2loopback-ctl", CTL), ("xdg-open", OPEN)):
             tool = self.folder / name
             tool.write_text(text)
             tool.chmod(0o755)

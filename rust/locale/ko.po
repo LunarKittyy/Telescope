@@ -8167,6 +8167,9 @@ msgstr "최신 Nightly 빌드는 {version}이에요."
 msgid "The latest stable build is {version}."
 msgstr "최신 안정 빌드는 {version}이에요."
 
+msgid "The layout goes out through this camera. First add another one that is only in the layout."
+msgstr ""
+
 msgid "The level needs a phone's motion sensors."
 msgstr "수평계는 휴대폰의 모션 센서가 필요해요."
 

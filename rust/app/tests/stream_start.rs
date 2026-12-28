@@ -39,6 +39,23 @@ fn stops(r: &Rig, id: &str) -> usize {
     r.link.logged(&format!("stop {id}"))
 }
 
+/// Two shortcuts or --action calls that come in together, before the window has carried out the first.
+#[test]
+fn a_start_right_behind_a_stop_isnt_taken_for_one_too_many() {
+    let r = on_air("start-behind-stop");
+    let press = |mode: &str| {
+        let mut state = r.w.state.borrow_mut();
+        let mut host = telescope_shell::host::Ctx { state: &mut state, me: "shortcuts".into() };
+        telescope_system::remote::handle_remote(&mut host, &json!({"action": "streaming.start_stop", "params": {"mode": mode}}))["text"].as_str().unwrap().to_string()
+    };
+    assert_eq!([press("stop"), press("start"), press("start")], ["Streaming: stopped", "Streaming: starting", "Already streaming"]);
+    r.w.process();
+    r.until("it streams again", |r| r.workers_made() == 2 && r.streaming() == ["pixel"]);
+    assert_eq!([press("toggle"), press("toggle"), press("toggle")], ["Streaming: stopped", "Streaming: starting", "Streaming: stopped"]);
+    r.w.process();
+    r.until("it's off", |r| r.streaming().is_empty());
+}
+
 #[test]
 fn a_wake_stopped_and_started_again_isnt_stopped_by_the_first_one_landing() {
     let r = waking("wake-again-same-phone");

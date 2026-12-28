@@ -7,13 +7,14 @@ use crate::rtmp;
 use crate::sound::{self, Sound};
 use ffmpeg_sys_next as ff;
 use std::cell::Cell;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::io::ErrorKind;
 use std::net::TcpListener;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use telescope_core::audio::{SoundSink, WaitingSound, ONE_CLOCK_NS, SOUND_LEAD_NS};
 use telescope_core::frame_rate::{FrameRate, SharedRate};
 use telescope_core::h264::{self, Config, Converter, Refusal, Standard};
@@ -40,6 +41,8 @@ pub(crate) const MAX_PACKET: usize = 16 * 1024 * 1024;
 pub(crate) const MAX_ALLOC: usize = 64 * 1024 * 1024;
 /// An RTMP sender that connects but doesn't finish the handshake in this time is dropped, so it can't keep the real one out.
 const HANDSHAKE_TIME: Duration = Duration::from_secs(4);
+/// How long a stream of ours that was stopped may take to let go of its port.
+const LET_GO_TIME: Duration = Duration::from_secs(3);
 /// What FFmpeg may read, wait for and hold before it has to give its parameters: bytes, microseconds, frames and packets.
 const PROBE_BYTES: &str = "2000000";
 const PROBE_MICROS: &str = "5000000";
@@ -195,12 +198,46 @@ struct Input {
     /// Where `io` gets its bytes, when that isn't a connection of FFmpeg's.
     download: Option<Box<Download>>,
     control: Arc<Control>,
+    /// The port it listens on. Dropped after the connection is closed.
+    port: Option<Held>,
+}
+
+/// The ports our streams listen on, and since when those that did are free.
+static PORTS: Mutex<BTreeMap<u16, Option<Instant>>> = Mutex::new(BTreeMap::new());
+
+/// A port one of our streams has.
+struct Held(u16);
+
+impl Held {
+    /// Has `bind` take the port. A stream of ours that was just stopped still has it for a moment, which is waited for.
+    fn take<T>(port: u16, control: &Control, bind: impl Fn() -> std::io::Result<T>) -> Result<(T, Held), NetworkError> {
+        let began = Instant::now();
+        let ours = || PORTS.lock().unwrap_or_else(PoisonError::into_inner).get(&port).is_some_and(|free| free.is_none_or(|at| at.elapsed() < LET_GO_TIME));
+        loop {
+            match bind() {
+                Ok(bound) => {
+                    PORTS.lock().unwrap_or_else(PoisonError::into_inner).insert(port, None);
+                    return Ok((bound, Held(port)));
+                }
+                Err(_) if control.stopped() => return Err(NetworkError::Stopped),
+                Err(e) if e.kind() != ErrorKind::AddrInUse => return Err(NetworkError::Failed(format!("couldn't listen for the stream: {e}"))),
+                Err(_) if !ours() || began.elapsed() >= LET_GO_TIME => return Err(NetworkError::PortInUse(port)),
+                Err(_) => std::thread::sleep(Duration::from_millis(20)),
+            }
+        }
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        PORTS.lock().unwrap_or_else(PoisonError::into_inner).insert(self.0, Some(Instant::now()));
+    }
 }
 
 impl Input {
     fn new(download: Option<Box<Download>>, control: Arc<Control>) -> Input {
         *OPEN.lock().unwrap_or_else(PoisonError::into_inner) += 1;
-        Input { ctx: ptr::null_mut(), io: ptr::null_mut(), download, control }
+        Input { ctx: ptr::null_mut(), io: ptr::null_mut(), download, control, port: None }
     }
 
     fn close(&mut self) {
@@ -765,8 +802,8 @@ const ADDRESS_IN_USE: c_int = 98;
 const ADDRESS_IN_USE: c_int = 100;
 
 /// `bound` is what binding the port ourselves said, None when it worked.
-fn listen_failed(port: u16, code: c_int, bound: Option<std::io::ErrorKind>) -> NetworkError {
-    if -code == ADDRESS_IN_USE || bound == Some(std::io::ErrorKind::AddrInUse) {
+fn listen_failed(port: u16, code: c_int, bound: Option<ErrorKind>) -> NetworkError {
+    if -code == ADDRESS_IN_USE || bound == Some(ErrorKind::AddrInUse) {
         NetworkError::PortInUse(port)
     } else {
         failed("couldn't listen for the stream", code)
@@ -775,18 +812,16 @@ fn listen_failed(port: u16, code: c_int, bound: Option<std::io::ErrorKind>) -> N
 
 /// Waits for a sender and returns its connection, the handshake done. Waiting for one has no limit: Stop and the stream being
 /// closed are the ways out.
-unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, notes: &NetworkNotes) -> Result<*mut ff::AVIOContext, NetworkError> {
+unsafe fn listen(connection: &Connection, url: &CStr, control: &Arc<Control>, notes: &NetworkNotes, held: &mut Option<Held>) -> Result<*mut ff::AVIOContext, NetworkError> {
     match *connection {
         Connection::Srt { port } => {
             let bound = || std::net::UdpSocket::bind(("0.0.0.0", port)).err().map(|e| e.kind());
             // FFmpeg listens with SO_REUSEADDR, which on Windows lets it share a port another program listens on and wait there forever
-            if bound() == Some(std::io::ErrorKind::AddrInUse) {
-                return Err(NetworkError::PortInUse(port));
-            }
+            *held = Some(Held::take(port, control, || if bound() == Some(ErrorKind::AddrInUse) { Err(ErrorKind::AddrInUse.into()) } else { Ok(()) })?.1);
             control.wait_for_ever();
             open_io(url, &[], control).map_err(|code| if control.stopped() { NetworkError::Stopped } else { listen_failed(port, code, bound()) })
         }
-        Connection::Rtmp { port } => listen_rtmp(port, control, notes),
+        Connection::Rtmp { port } => listen_rtmp(port, control, notes, held),
     }
 }
 
@@ -798,9 +833,10 @@ unsafe fn open_io(url: &CStr, options: &[(&str, String)], control: &Arc<Control>
 }
 
 /// Listens itself and has FFmpeg read each sender over loopback, one after the other until one finishes the handshake.
-unsafe fn listen_rtmp(port: u16, control: &Arc<Control>, notes: &NetworkNotes) -> Result<*mut ff::AVIOContext, NetworkError> {
-    let failed = |e: std::io::Error| if e.kind() == std::io::ErrorKind::AddrInUse { NetworkError::PortInUse(port) } else { NetworkError::Failed(format!("couldn't listen for the stream: {e}")) };
-    let listener = TcpListener::bind(("0.0.0.0", port)).map_err(failed)?;
+unsafe fn listen_rtmp(port: u16, control: &Arc<Control>, notes: &NetworkNotes, held: &mut Option<Held>) -> Result<*mut ff::AVIOContext, NetworkError> {
+    let failed = |e: std::io::Error| if e.kind() == ErrorKind::AddrInUse { NetworkError::PortInUse(port) } else { NetworkError::Failed(format!("couldn't listen for the stream: {e}")) };
+    let (listener, its) = Held::take(port, control, || TcpListener::bind(("0.0.0.0", port)))?;
+    *held = Some(its);
     let mut told = false;
     loop {
         // Picked before the wait, so a program started right now has let go of its copy by the time FFmpeg listens there
@@ -834,7 +870,7 @@ unsafe fn listen_rtmp(port: u16, control: &Arc<Control>, notes: &NetworkNotes) -
 fn open_with(stream: &NetworkStream, control: &Arc<Control>, notes: &NetworkNotes) -> Result<NetFeed, NetworkError> {
     let first = if notes.rtsp_udp() { Transport::Udp } else { Transport::Tcp };
     let mut setup_code = None;
-    let asked = std::time::Instant::now();
+    let asked = Instant::now();
     let first_error = match open_over(stream, first, true, control, notes, &mut setup_code) {
         Err(error) if matches!(stream, NetworkStream::Rtsp { .. }) => error,
         done => return done,
@@ -871,7 +907,7 @@ fn open_over(stream: &NetworkStream, transport: Transport, sound: bool, control:
     let mut time = CONNECT_TIME;
     if let Some(connection) = &target.connection {
         // SAFETY: the connection made is the Input's to close
-        input.io = unsafe { listen(connection, &url, control, notes)? };
+        input.io = unsafe { listen(connection, &url, control, notes, &mut input.port)? };
         time = PROBE_TIME;
     }
     if let Err(error) = open_input(&mut input, &url, target.format, &target.options, time) {
@@ -1212,7 +1248,6 @@ impl VideoFeed for NetFeed {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::ErrorKind;
 
     #[test]
     fn an_mp4_stream_is_read_box_by_box() {

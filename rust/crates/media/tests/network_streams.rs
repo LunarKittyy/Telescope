@@ -872,6 +872,24 @@ fn a_sequence_header_sent_again_with_other_parameters_keeps_the_stream_working()
 }
 
 #[test]
+fn a_start_right_behind_a_stop_waits_for_the_port() {
+    let over = Duration::from_millis(400);
+    for stream in [|port| NetworkStream::SrtListen { port }, |port| NetworkStream::RtmpListen { port }] {
+        let port = free_port();
+        let (first, second) = (OpenStop::default(), OpenStop::default());
+        let before = open_in_thread(stream(port), first.clone());
+        thread::sleep(over);
+        let after = open_in_thread(stream(port), second.clone());
+        thread::sleep(over / 4);
+        first.stop();
+        assert!(matches!(before.recv_timeout(Duration::from_secs(3)), Ok(Err(NetworkError::Stopped))));
+        assert!(after.recv_timeout(over).is_err(), "it listens on port {port} now");
+        second.stop();
+        assert!(matches!(after.recv_timeout(Duration::from_secs(3)), Ok(Err(NetworkError::Stopped))));
+    }
+}
+
+#[test]
 fn a_port_another_program_holds_is_said_so() {
     let held = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
     let port = held.local_addr().unwrap().port();

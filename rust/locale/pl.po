@@ -8199,6 +8199,9 @@ msgstr "Najnowsza kompilacja nightly to {version}."
 msgid "The latest stable build is {version}."
 msgstr "Najnowsza wersja stabilna to {version}."
 
+msgid "The layout goes out through this camera. First add another one that is only in the layout."
+msgstr ""
+
 msgid "The level needs a phone's motion sensors."
 msgstr "Poziomica wymaga czujników ruchu telefonu."
 

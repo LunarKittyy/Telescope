@@ -12,6 +12,7 @@ python3 automation/end-to-end/rig.py run a_day --seed 7 --steps 500   # a longer
 python3 automation/end-to-end/rig.py run a_day first_download --vision Telescope-vision-linux-*.zip   # with the effects that find people
 python3 automation/end-to-end/rig.py run a_day --home 5.4.1   # the first day after an update
 python3 automation/end-to-end/rig.py run a_day --no-phone     # a day without the emulator, which needs 2 GB less memory
+python3 automation/end-to-end/rig.py run a_day --no-phone --kind bad     # sleep, a full drive and PipeWire restarted, see below for the other kinds
 python3 automation/end-to-end/rig.py long --for 2h        # one long stream, and what grew
 python3 automation/end-to-end/rig.py cable --vm "ssh tester@fedora-vm" --desktop Telescope-x86_64.AppImage   # a pretend USB phone, about 2 minutes
 ```
@@ -42,6 +43,13 @@ Two more cameras are added during the day like a person would, in the **Cameras*
 The other ways out are checked for what arrives. A program takes the picture through PipeWire, the sound is listened to, photos and stacks have to open and show the right camera and nothing may be left half written. The On Air sign is read in a browser, a pretend smart home hub is told and a headset's page has to show both eyes. Layouts are put together with the mouse in the editor and have to look the same on the virtual camera, also after an undo. Presets are saved, renamed, copied, deleted and applied, also while their camera is away. Shortcuts, `--action` and the MCP server work at the same moment as somebody in the window.
 
 `--vision` takes the download that finds people, a file of the releases. Background, Auto framing, Privacy blur and Expose for my face are then part of the day, on a fourth camera with one or two people in front of a striped wall. Once a wall is blurred or replaced, no picture may show its stripes. `--home 5.4.1` starts the day with the settings in `rust/fixtures/homes/5.4.1.json`.
+
+`--kind` makes it another kind of day (`day_kinds.py`, `day_new.py`):
+
+- `long` keeps one app open for all steps and looks every 40 of them at memory, graphics memory, files, threads, sockets and how fast it answers. Give it 300 steps or more.
+- `fast` has moments where shortcuts and `--action`, somebody at the window and an AI app do things at the same time, with no pause.
+- `bad` fills the drive for pictures, makes the settings folder slow, full or read-only, takes the network away, restarts PipeWire, puts the clock wrong, freezes the app as a sleeping computer does and starts with a camera missing. All of that stays inside the rig.
+- `new` is somebody's first day with an empty home and no phone. They look around, add a camera by its address and press whatever is there.
 
 It prints a line for each step. What went wrong is in `day/found.txt` in the output folder, with a screenshot and the camera's picture. The same `--seed` does the same steps. `--often "by hand"` does the step with that name ten times as often. A new control in the app gets a method and a line in `steps` of `day.py`. Outputs are in `day_outputs.py`, layouts and presets in `day_picture.py`, sources, Settings and plugins in `day_setup.py`.
 

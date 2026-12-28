@@ -105,6 +105,11 @@ class Setup:
         else:
             self.cameras.away.discard(source)
 
+    def shut_stopped_page(self) -> None:
+        """The page of a browser camera nobody uses connects again after sleep or a lost network, and that starts it. It stays shut until it's picked again."""
+        if "red" in self.more and "red" not in self.live():
+            self.go_away("red")
+
     def joins(self) -> None:
         """A browser camera starts streaming as soon as it's there, by itself. It's stopped again when nothing is meant to stream."""
         if self.streaming or "red" not in self.more or self.more["red"].away:
@@ -184,8 +189,9 @@ class Setup:
         self.more.pop(source).close()
         self.ids.pop(source)
         self.names.pop(source)
-        self.changed.pop(source, None)
-        self.presets.pop(source, None)
+        if source != "red":  # the first browser camera stays to be added again, with how it was
+            self.changed.pop(source, None)
+            self.presets.pop(source, None)
         self.shared.discard(source)
         self.drop_reader(source)
         return source
@@ -220,7 +226,7 @@ class Setup:
     def open_again(self) -> None:
         """Telescope is opened again after it was quit."""
         self.desktop.start()
-        self.read, self.told, self.streaming, self.started = 0, [], False, self.at
+        self.told, self.streaming, self.started = [], False, self.at
         self.tall()
         self.joins()
 
@@ -351,9 +357,13 @@ class Setup:
         node = wait(f"The {switch} switch", lambda: next((n for role, name, n in self.desktop.nodes() if role == "toggle button" and name == switch), None), 10)
         return self.desktop.still_there(lambda: node.get_state_set().contains(Atspi.StateType.PRESSED))
 
+    def its_mcp(self) -> Mcp:
+        self.mcp_app = self.mcp_app or Mcp(self.desktop)
+        return self.mcp_app
+
     def mcp(self) -> str:
         """An AI app turns the picture over and takes that back."""
-        self.mcp_app = self.mcp_app or Mcp(self.desktop)
+        self.its_mcp()
         source = self.someone()
         had = set(self.changed.get(source, ()))
         self.mcp_app.tool("set", changes={"transforms.flip_v": True, "transforms.zoom": 1.5})

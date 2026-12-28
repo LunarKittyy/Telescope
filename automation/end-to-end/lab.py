@@ -136,6 +136,9 @@ class Lab:
                     "DBUS_SESSION_BUS_ADDRESS": f"unix:path={self.runtime}/bus", "WAYLAND_DISPLAY": "lab-screen", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
                     "TELESCOPE_LANG": "en", "ANDROID_SDK_ROOT": str(sdk), "ANDROID_HOME": str(sdk), "ANDROID_USER_HOME": str(self.home / "android"),
                     "PATH": f"{sdk}/platform-tools:{os.environ['PATH']}"}
+        self.tricks = self.runtime / "tricks"
+        self.tricks.write_bytes(bytes(16))
+        self.env["LAB_TRICKS"] = str(self.tricks)
         # This process talks to the same bus and sound server
         os.environ.update(self.env)
         self.running = {}
@@ -244,6 +247,43 @@ class Lab:
         self.start("wireplumber", "wireplumber")
         self.start("pipewire-pulse", "pipewire-pulse")
         wait("The sound server", lambda: run("pactl", "info").returncode == 0)
+
+    def restart_sound(self, gone: float) -> None:
+        """PipeWire and what belongs to it end and start again, away for this many seconds in between."""
+        for name in ("pipewire-pulse", "wireplumber", "pipewire"):
+            self.stop(name)
+        time.sleep(gone)
+        self._sound()
+
+    # What can be wrong with the computer
+
+    def trick(self, what: str, value: int) -> None:
+        """slow: how many milliseconds a file takes to be written for good, -1 for a full drive. clock: how many seconds the app's clock is off. See camera_file.c."""
+        with open(self.tricks, "r+b") as file:
+            file.seek(8 * ("slow", "clock").index(what))
+            file.write(value.to_bytes(8, "little", signed=True))
+
+    def _mount(self, *words) -> None:
+        done = run("mount", *words)
+        if done.returncode:
+            raise Trouble(f"mount {' '.join(map(str, words))}: {done.stderr.strip()}")
+
+    def small_drive(self, folder: Path, size: int) -> None:
+        """Puts an empty drive of this many KB where the folder is, until drive_back()."""
+        self._mount("-t", "tmpfs", "-o", f"size={size}k", "tmpfs", folder)
+
+    def drive_back(self, folder: Path) -> None:
+        run("umount", "-l", folder)
+
+    def read_only(self, folder: Path, but: Path) -> None:
+        """Nobody can write into the folder until writable(), but for one in it."""
+        self._mount("--bind", folder, folder)
+        self._mount("--bind", but, but)
+        self._mount("-o", "remount,bind,ro", folder)
+
+    def writable(self, folder: Path, but: Path) -> None:
+        for each in (but, folder):
+            run("umount", "-l", each)
 
     def _screen(self) -> None:
         self.start("kwin", "kwin_wayland", "--virtual", "--no-lockscreen", "--no-global-shortcuts", "--socket", "lab-screen", "--width", SCREEN[0], "--height", SCREEN[1],

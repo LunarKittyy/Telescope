@@ -75,4 +75,6 @@ pub struct CameraInfo {
     pub running: bool,
     /// It can start: a phone that's connected, a webcam that's plugged in.
     pub there: bool,
+    /// The picture goes out on this one and no other camera could carry it, so it can't be taken out.
+    pub needed: bool,
 }

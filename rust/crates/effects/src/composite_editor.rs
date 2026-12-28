@@ -84,6 +84,7 @@ impl Entry {
             "streaming": self.running, "status": if self.running { tr("Streaming") } else { tr("Not streaming") },
             // One with no virtual camera is stopped when it's taken out of here
             "leaves": c.is_some_and(|c| c.used && c.place.is_empty()),
+            "needed": c.is_some_and(|c| c.needed),
         })
     }
 }

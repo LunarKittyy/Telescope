@@ -342,6 +342,33 @@ fn the_main_window_has_a_tile_for_it_that_switches_layouts() {
 }
 
 #[test]
+fn a_layout_goes_out_on_another_camera_while_the_one_that_carries_it_is_gone() {
+    use telescope_shell::worker::WorkerEvent;
+    let r = opened("pic-carrier-gone", json!([{"source": "pixel", "output": 0}, {"source": "oneplus"}, {"source": "third", "output": 1}]), true);
+    stream(&r, 3);
+    is_going(&r, &[("pixel", 0), ("third", 1), ("oneplus", NOWHERE)]);
+    let gone = || {
+        r.worker(0).says("ok", "Streaming");
+        r.pump();
+        r.worker(0).says("reconnecting", "Stream dropped - reconnecting");
+        r.pump();
+        r.w.with_flow(|flow, host| flow.park(host, &r.source("pixel")));
+    };
+    gone();
+    is_going(&r, &[("pixel", NOWHERE + 1), ("third", 1), ("oneplus", 0)]);
+    assert!(!r.worker(2).is_parked());
+    r.worker(0).event(WorkerEvent::Reconnected);
+    is_going(&r, &[("pixel", 0), ("third", 1), ("oneplus", NOWHERE)]);
+    assert!(!r.worker(0).is_parked() && !r.worker(2).is_parked());
+    // Off while it's gone, Telescope is still that camera's
+    gone();
+    telescope_shell::host::Ctx { state: &mut r.w.state.borrow_mut(), me: "shortcuts".into() }.run_action("composite", "composite.on", &json!({"op": "off"}));
+    r.w.process();
+    r.until("only the two with a virtual camera are left", |r| r.streaming().len() == 2);
+    is_going(&r, &[("pixel", 0), ("third", 1)]);
+}
+
+#[test]
 fn its_tile_says_when_no_camera_carries_it_any_more_and_drops_the_old_picture() {
     let r = opened("pic-tile-gone", json!([{"source": "pixel", "output": 0}, {"source": "oneplus", "output": 1}, {"source": "third", "output": 2}]), true);
     r.w.ui.show().unwrap();
@@ -905,6 +932,34 @@ fn the_last_camera_that_can_carry_the_picture_stays_there_whether_it_has_telesco
         pick(&r, 1, "pixel");
         let carried = r.w.streams.flow.borrow().sessions.streams.iter().any(|s| s.id_str() == "oneplus" && s.slot() != 1);
         assert!(carried && places(&r)[1] == "Pixel" && r.rows("camera-places")[0]["problem"].is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn the_editor_doesnt_take_out_the_last_camera_that_can_carry_the_picture() {
+    use slint::Model;
+    let only = [("pic-trash-only", json!([{"source": "oneplus", "output": 1}, {"source": "pixel"}])), ("pic-trash-own", json!([{"source": "oneplus", "output": 1}, {"source": "pixel", "output": 0}]))];
+    for (name, cameras) in only {
+        let r = opened(name, cameras, true);
+        stream(&r, 2);
+        call(&r, "picture-edit", &[]);
+        let row = |name: &str| {
+            let Some(SValue::Model(rows)) = r.w.ui_property("composite", "editor", "streams") else { panic!("the list") };
+            let its = |i: usize, key: &str| match rows.row_data(i) { Some(SValue::Struct(row)) => row.get_field(key).cloned(), _ => None };
+            let at = (0..rows.row_count()).find(|i| its(*i, "text") == Some(SValue::String(name.into()))).expect("it's in the list");
+            (at, its(at, "needed") == Some(SValue::Bool(true)))
+        };
+        // Out of the picture, but it's still drawn on that camera
+        editor(&r, "stream-toggled", vec![json!(row("Pixel").0), json!(false)]);
+        assert_eq!((row("Pixel").1, row("OnePlus").1), (true, false), "{name}");
+        editor(&r, "take-out", vec![json!(row("Pixel").0)]);
+        assert!(r.streaming().contains(&"pixel".to_string()), "{name}");
+        // With another one that has no virtual camera of its own it can go
+        editor(&r, "add-camera", vec![json!(0)]);
+        r.until("another one streams", |r| r.streaming().contains(&"third".to_string()));
+        assert!(!row("Pixel").1, "{name}");
+        editor(&r, "take-out", vec![json!(row("Pixel").0)]);
+        r.until("it's out", |r| !r.streaming().contains(&"pixel".to_string()));
     }
 }
 

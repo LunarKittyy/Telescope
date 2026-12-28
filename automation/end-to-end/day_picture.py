@@ -88,10 +88,16 @@ class Picture:
         finally:
             self.hand.press("escape")
             time.sleep(0.4)
-            if self.desktop.can_press("Done"):
-                self.desktop.click("Done")
+            self.done_if_up()
             self.tall()
         return ", ".join(done)
+
+    def done_if_up(self) -> None:
+        """Shuts the Cameras window. It may go by itself between being seen and being pressed, after an Escape a busy computer was slow with."""
+        until = time.monotonic() + 10
+        while self.desktop.can_press("Done") and time.monotonic() < until:
+            self.desktop.still_there(lambda: [button.do_action(0) for button in self.desktop._buttons("Done")[-1:]])
+            time.sleep(0.5)
 
     def settled(self, seconds: float) -> str:
         """What stays wrong with the pictures while the editor is up."""

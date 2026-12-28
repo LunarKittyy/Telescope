@@ -11,7 +11,7 @@ POINTER, KEYBOARD, ABSOLUTE, SCROLL, BUTTON = 1, 4, 2, 16, 32  # and its capabil
 LEFT = 0x110
 # evdev's numbers for the keys of a US keyboard, which is what KWin has in the lab
 KEYS = {c: n for start, row in ((2, "1234567890-="), (16, "qwertyuiop[]"), (30, "asdfghjkl;'"), (44, "zxcvbnm,./")) for n, c in enumerate(row, start)}
-KEYS |= {" ": 57, "enter": 28, "escape": 1, "backspace": 14, "ctrl": 29, "shift": 42, "alt": 56, "delete": 111, "left": 105, "right": 106, "up": 103, "down": 108, "f9": 67}
+KEYS |= {" ": 57, "enter": 28, "escape": 1, "backspace": 14, "ctrl": 29, "shift": 42, "alt": 56, "delete": 111, "left": 105, "right": 106, "up": 103, "down": 108, "f9": 67, "f10": 68}
 
 
 class Hand:
@@ -105,4 +105,4 @@ class Hand:
 
     def type(self, text: str) -> None:
         for c in text:
-            self.press(*(["shift", c.lower()] if c.isupper() else [c]))
+            self.press(*(["shift", ";" if c == ":" else c.lower()] if c.isupper() or c == ":" else [c]))
