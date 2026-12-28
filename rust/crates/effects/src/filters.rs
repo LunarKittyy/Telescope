@@ -383,6 +383,7 @@ impl Pixels {
     }
 }
 
+#[derive(Clone)]
 pub struct FiltersPlugin {
     controls: Controls,
     /// The sliders of the table, as the steps take them.
@@ -463,6 +464,10 @@ impl Plugin for FiltersPlugin {
             frame_stage: FrameStage::Effects,
             ..Default::default()
         }
+    }
+
+    fn copy(&self) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(FiltersPlugin { memories: Memories::default(), ..self.clone() }))
     }
 
     fn card_controls_mut(&mut self) -> Option<&mut Controls> {

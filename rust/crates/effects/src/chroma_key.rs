@@ -205,6 +205,7 @@ type Landed = (u64, String, Option<Frame>);
 /// Posted by the thread that read the picture.
 const POST_PICTURE: &str = "picture_read";
 
+#[derive(Clone)]
 pub struct ChromaKeyPlugin {
     on: bool,
     screen: &'static str,
@@ -671,6 +672,10 @@ impl Plugin for ChromaKeyPlugin {
             frame_stage: FrameStage::Background,
             ..Default::default()
         }
+    }
+
+    fn copy(&self) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(ChromaKeyPlugin { picking: false, last: Arc::default(), landed: Arc::default(), poster: None, ..self.clone() }))
     }
 
     fn setup(&mut self, host: &mut dyn Host) {

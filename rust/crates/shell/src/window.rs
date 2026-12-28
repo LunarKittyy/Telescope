@@ -1492,7 +1492,7 @@ impl Window {
         }
         self.keep_source_names();
         if self.tell_cameras() {
-            return self.process(); // the picture's plugin hears of it
+            return self.process(); // the plugins that show the list hear of it
         }
         self.show_cameras();
         self.sync_carriers();
@@ -2501,7 +2501,8 @@ impl Window {
             }
             Effect::FrameStep(_) => self.refresh_frame_steps(),
             Effect::HideBehind => self.hide_behind(),
-            Effect::ColourBehind => self.colour_baked(),
+            Effect::ColourBehind => self.colours_behind(),
+            Effect::StepsBehind => self.take_steps_behind(),
             Effect::CameraOn { on, auto } => self.set_camera_on(on, auto),
             Effect::MicChanged => self.mic_changed(),
             Effect::SourceSelected => self.source_selected(),
@@ -2510,8 +2511,8 @@ impl Window {
                 self.sources_renamed();
                 self.name_cameras();
             }
-            Effect::ResolutionPending { width, height } => self.resolution_pending(width, height),
-            Effect::SettleStream => self.settle_stream(),
+            Effect::ResolutionPending { width, height, source_id } => self.resolution_pending(width, height, source_id.as_deref()),
+            Effect::SettleStream(id) => self.settle_stream(id.as_deref()),
             Effect::Schedule { plugin, token, ms } => {
                 let timer = slint::Timer::default();
                 let (weak, key) = (Rc::downgrade(self), (plugin.clone(), token.clone()));

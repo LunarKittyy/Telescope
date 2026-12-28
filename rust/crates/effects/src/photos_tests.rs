@@ -284,7 +284,7 @@ fn take_photo_sends_the_options_with_the_views_rotation() {
     rig.ui("take-clicked", vec![]);
     let (options, folder) = rig.host.stills_taken[0].clone();
     assert!(folder == "/tmp/photos" && options["rotation"] == 270 && options["format"] == "jpeg");
-    let id = *rig.plugin.taking.last().unwrap();
+    let id = *rig.plugin.taking.lock().unwrap().last().unwrap();
     rig.event(Event::RequestProgress { request: id, data: json!({"state": "waiting", "countdown_ms": 2400}) });
     assert!(rig.props()["status"].as_str().unwrap().contains("3 s"));
     rig.event(Event::RequestProgress { request: id, data: json!({"state": "capturing", "shots": 5, "taken": 1}) });
@@ -304,9 +304,9 @@ fn a_photo_that_comes_late_is_announced_after_its_request_has_ended() {
     let mut rig = Rig::new(Some(full_json()), true);
     rig.host.window_active = true;
     rig.ui("take-clicked", vec![]);
-    let id = *rig.plugin.taking.last().unwrap();
+    let id = *rig.plugin.taking.lock().unwrap().last().unwrap();
     rig.event(Event::RequestDone { request: id, ok: false, message: String::new(), data: json!({"ok": false, "files": [], "code": "timeout", "error": "The camera took too long."}) });
-    assert!(rig.plugin.taking.is_empty());
+    assert!(rig.plugin.taking.lock().unwrap().is_empty());
     rig.event(Event::RequestProgress { request: id, data: json!({"state": "late", "files": ["/tmp/photos/IMG_9.nef"]}) });
     let p = rig.props();
     assert_eq!((p["status"].as_str(), p["status-kind"].as_str()), (Some("The photo arrived late. Saved IMG_9.nef"), Some("status_ok")));
@@ -318,7 +318,7 @@ fn a_photo_taken_with_the_window_in_front_sends_no_notification() {
     let mut rig = Rig::new(Some(full_json()), true);
     rig.host.window_active = true;
     rig.ui("take-clicked", vec![]);
-    let id = *rig.plugin.taking.last().unwrap();
+    let id = *rig.plugin.taking.lock().unwrap().last().unwrap();
     rig.event(Event::RequestDone { request: id, ok: true, message: String::new(), data: json!({"ok": true, "files": ["/tmp/photos/IMG_1.jpg"]}) });
     assert_eq!(rig.props()["status"], "Saved IMG_1.jpg");
     assert!(!rig.host.calls.iter().any(|c| c.starts_with("send_notification")));
@@ -329,13 +329,13 @@ fn a_photo_taken_with_the_window_in_front_sends_no_notification() {
 fn a_failed_photo_shows_why() {
     let mut rig = Rig::new(Some(json!({"size": [1920, 1080]})), true);
     rig.ui("take-clicked", vec![]);
-    let id = *rig.plugin.taking.last().unwrap();
+    let id = *rig.plugin.taking.lock().unwrap().last().unwrap();
     rig.event(Event::RequestDone { request: id, ok: false, message: String::new(), data: json!({"ok": false, "files": [], "error": "The phone's camera is off."}) });
     assert!(rig.props()["status"].as_str().unwrap().contains("camera is off"));
     assert_eq!(rig.props()["status-kind"], "status_err");
     // With no reason at all
     rig.ui("take-clicked", vec![]);
-    let id = *rig.plugin.taking.last().unwrap();
+    let id = *rig.plugin.taking.lock().unwrap().last().unwrap();
     rig.event(Event::RequestDone { request: id, ok: false, message: String::new(), data: json!({"ok": false, "files": []}) });
     assert_eq!(rig.props()["status"], "The phone couldn't take the photo.");
 }
@@ -361,7 +361,7 @@ fn every_press_is_a_photo_with_the_picture_of_the_press_shown_first() {
     assert_eq!(rig.props()["take-enabled"], true);
     rig.ui("take-clicked", vec![]);
     assert_eq!(rig.host.stills_taken.iter().filter(|(options, ..)| options["at_once"] == true).count(), 2);
-    let [first, second] = rig.plugin.taking[..] else { panic!("both are being taken") };
+    let [first, second] = rig.plugin.taking.lock().unwrap()[..] else { panic!("both are being taken") };
     rig.event(Event::RequestProgress { request: second, data: json!({"state": "at_once", "file": "/p/IMG_2.jpg"}) });
     assert_eq!((rig.props()["status"].clone(), rig.props()["open-enabled"].clone()), (json!("Saved. The full photo is on its way…"), json!(true)));
     // The older photo getting on doesn't take the card back
@@ -486,10 +486,10 @@ fn exposures_read_like_the_python_app() {
 fn a_second_phones_photo_does_not_cost_the_first_its_end() {
     let mut rig = Rig::new(Some(full_json()), true);
     rig.ui("take-clicked", vec![]);
-    let first = *rig.plugin.taking.last().unwrap();
+    let first = *rig.plugin.taking.lock().unwrap().last().unwrap();
     // Another phone is shown now and takes its own photo while the first is still going
     rig.ui("take-clicked", vec![]);
-    let second = *rig.plugin.taking.last().unwrap();
+    let second = *rig.plugin.taking.lock().unwrap().last().unwrap();
     assert_ne!(first, second);
     rig.event(Event::RequestProgress { request: first, data: json!({"state": "capturing", "shots": 5, "taken": 1}) });
     assert!(rig.props()["status"].as_str().unwrap().contains("2 of 5"));
@@ -498,7 +498,7 @@ fn a_second_phones_photo_does_not_cost_the_first_its_end() {
     assert!(rig.host.calls.iter().any(|c| c == "send_notification Photo saved"));
     rig.event(Event::RequestDone { request: second, ok: true, message: String::new(), data: json!({"ok": true, "files": ["/tmp/photos/B.jpg"]}) });
     assert_eq!(rig.props()["status"], "Saved B.jpg");
-    assert!(rig.plugin.taking.is_empty());
+    assert!(rig.plugin.taking.lock().unwrap().is_empty());
 }
 
 // Python (QStandardPaths.PicturesLocation) under a made-up home, for each user-dirs.dirs
@@ -631,13 +631,13 @@ fn a_pick_stands_until_the_camera_reports_the_same() {
 fn a_camera_says_camera_where_a_phone_says_phone() {
     let mut rig = dslr(dslr_json());
     rig.ui("take-clicked", vec![]);
-    let id = *rig.plugin.taking.last().unwrap();
+    let id = *rig.plugin.taking.lock().unwrap().last().unwrap();
     rig.event(Event::RequestDone { request: id, ok: false, message: String::new(), data: json!({"ok": false, "files": []}) });
     assert_eq!(rig.props()["status"], "The camera couldn't take the photo.");
     // The phone's wording is unchanged
     let mut phone = Rig::new(Some(full_json()), true);
     phone.ui("take-clicked", vec![]);
-    let id = *phone.plugin.taking.last().unwrap();
+    let id = *phone.plugin.taking.lock().unwrap().last().unwrap();
     phone.event(Event::RequestDone { request: id, ok: false, message: String::new(), data: json!({"ok": false, "files": []}) });
     assert_eq!(phone.props()["status"], "The phone couldn't take the photo.");
 }
@@ -960,7 +960,7 @@ fn a_bracket_to_merge_is_merged_once_it_is_in_and_the_photos_stay_when_it_cant_b
     rig.ui("tile-picked", vec![json!("shots"), json!(3)]);
     rig.ui("tile-picked", vec![json!("bracket_merge"), json!(2)]);
     rig.ui("take-clicked", vec![]);
-    let id = *rig.plugin.taking.last().unwrap();
+    let id = *rig.plugin.taking.lock().unwrap().last().unwrap();
     rig.event(Event::RequestDone { request: id, ok: true, message: String::new(), data: json!({"ok": true, "files": ["/nonexistent/IMG_1.jpg", "/nonexistent/IMG_2.jpg"]}) });
     assert_eq!(rig.props()["status"], "Merging the bracket…");
     // the merge runs on a thread and posts when it is done: here it can't read the photos
@@ -977,7 +977,7 @@ fn a_bracket_to_merge_is_merged_once_it_is_in_and_the_photos_stay_when_it_cant_b
     // a plain take of a single photo merges nothing
     rig.ui("tile-picked", vec![json!("shots"), json!(0)]);
     rig.ui("take-clicked", vec![]);
-    assert!(rig.plugin.merges.is_empty());
+    assert!(rig.plugin.merges.lock().unwrap().is_empty());
 }
 
 #[test]

@@ -158,6 +158,7 @@ impl DeskStep {
     }
 }
 
+#[derive(Clone)]
 pub struct DeskPlugin {
     on: bool,
     corners: Option<[P; 4]>,
@@ -413,6 +414,10 @@ impl Plugin for DeskPlugin {
         }
     }
 
+    fn copy(&self) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(DeskPlugin { poster: None, picking: false, ..self.clone() }))
+    }
+
     fn setup(&mut self, host: &mut dyn Host) {
         self.view = host.view();
         self.poster = host.poster();
@@ -501,9 +506,10 @@ impl Plugin for DeskPlugin {
         ]
     }
 
-    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
         let marking = (id == "desk.mark" && self.picking).then(|| tr(DRAG_CORNERS));
-        self.paired.why().or(marking)
+        let unmarked = (id == "desk.on" && host.is_elsewhere() && self.corners.is_none()).then(|| tr("Show that camera in the preview to mark the sheet"));
+        self.paired.why().or(marking).or(unmarked)
     }
 
     fn run_action(&mut self, host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
@@ -513,6 +519,10 @@ impl Plugin for DeskPlugin {
         }
         match id {
             "desk.on" => {
+                // The sheet is marked on the preview, which shows another camera
+                if host.is_elsewhere() && self.corners.is_none() {
+                    return None;
+                }
                 let want = actions::toggle_wanted(params, self.on, &mut self.held);
                 if want != self.on {
                     self.switch(host, want);

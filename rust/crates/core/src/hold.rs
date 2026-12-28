@@ -25,7 +25,7 @@ pub enum Tick {
 }
 
 /// One held button: which control and which way (-1 or 1).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hold {
     pub name: String,
     pub dir: i32,

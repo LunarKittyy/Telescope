@@ -754,6 +754,7 @@ impl Step {
     }
 }
 
+#[derive(Clone)]
 pub struct BackgroundPlugin {
     mode: usize,
     blur: i64,
@@ -1170,6 +1171,10 @@ impl Plugin for BackgroundPlugin {
             frame_stage: FrameStage::Background,
             ..Default::default()
         }
+    }
+
+    fn copy(&self) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(BackgroundPlugin { finders: Finders::default(), read: Arc::default(), poster: None, ..self.clone() }))
     }
 
     fn setup(&mut self, host: &mut dyn Host) {

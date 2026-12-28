@@ -82,6 +82,7 @@ enum Asking {
 }
 
 /// A preset, and what the window remembers of it until it closes.
+#[derive(Clone)]
 struct Entry {
     id: u32,
     preset: Preset,
@@ -93,6 +94,7 @@ struct Entry {
 }
 
 /// What Update in the window replaced: each section as it was, and which entry was in use with what its plugins took.
+#[derive(Clone)]
 struct Before {
     sections: Preset,
     used: Option<(u32, Map<String, Value>)>,
@@ -112,6 +114,7 @@ struct InUse {
 }
 
 /// The Presets window while it's open.
+#[derive(Clone)]
 struct Editing {
     /// The picked entry.
     id: u32,
@@ -122,7 +125,7 @@ struct Editing {
     says: String,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct PresetsPlugin {
     entries: Vec<Entry>,
     next_id: u32,
@@ -636,6 +639,10 @@ impl Plugin for PresetsPlugin {
             header_side: "left".into(),
             ..Default::default()
         }
+    }
+
+    fn copy(&self) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(PresetsPlugin { asking: Asking::Nothing, editing: None, ..self.clone() }))
     }
 
     fn header_widget(&mut self) -> Option<UiSpec> {

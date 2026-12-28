@@ -165,6 +165,7 @@ enum Ask {
 }
 
 /// A saved .cube file's parse, for as long as the file is the same.
+#[derive(Clone)]
 struct Parsed {
     path: String,
     stamp: (u128, u64),
@@ -1119,6 +1120,12 @@ impl Plugin for ColourGradingPlugin {
             device_local: true,
             ..Default::default()
         }
+    }
+
+    fn copy(&self) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(ColourGradingPlugin {
+            grade: self.grade.clone(), lut_path: self.lut_path.clone(), parsed: self.parsed.clone(), page: self.page, paired: self.paired.clone(), ..ColourGradingPlugin::new()
+        }))
     }
 
     fn setup(&mut self, host: &mut dyn Host) {

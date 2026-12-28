@@ -98,8 +98,8 @@ pub trait FlowHost {
     fn clear_pending_resolution(&mut self, source: &SourceRef);
     fn set_behind(&mut self, behind: bool, source: &SourceRef);
     fn save_profile(&mut self, source_id: Option<&str>, plugins: &[String]);
-    /// The panels leave a camera: switches a key is held for go back on it first.
-    fn let_go(&mut self) {}
+    /// The panels leave a camera for `next`: switches a key is held for go back on both first.
+    fn let_go(&mut self, _next: Option<&str>) {}
     fn apply_device_profile(&mut self, source_id: Option<&str>, plugins: &[String]);
     fn schedule_save(&mut self);
     /// The virtual camera's size from Setup, None for Auto.
@@ -950,7 +950,7 @@ impl StreamFlow {
             return;
         }
         if let Some(old) = old {
-            host.let_go();
+            host.let_go(source.id.as_deref());
             if old.has_session() || same(&self.sessions.pending, &old) || host.source_there(old.id_str()) {
                 host.save_profile(old.id.as_deref(), &Self::followers(host)); // as it was, before the stop hooks, or set up while it started or waited
             }
@@ -1549,7 +1549,7 @@ impl StreamFlow {
         if !self.sessions.streams.is_empty() {
             // others carry on
             if shown {
-                host.let_go();
+                host.let_go(self.sessions.streams[0].id.as_deref());
                 host.save_profile(source.id.as_deref(), &Self::followers(host));
                 self.each_follower(host, Hook::StreamStop);
                 host.show_stopped();
