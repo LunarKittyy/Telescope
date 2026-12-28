@@ -190,4 +190,24 @@ class DynamicBitrateTest {
         d.rebound(small)
         assertEquals(small, d.bitrate)
     }
+
+    @Test
+    fun `a bigger size starts like a new stream when only the small one held the bitrate down`() {
+        val d = DynamicBitrate(1_000_000, 1_000_000)
+        repeat(20) { d.feed(0, 1.0, 1.0) }
+        d.rebound(auto, auto)
+        assertTrue(d.bitrate >= auto * 98 / 100, "${d.bitrate}")
+    }
+
+    @Test
+    fun `a bigger size keeps the bitrate a full link was cut to`() {
+        val d = DynamicBitrate(auto, auto)
+        repeat(4) { d.feed(0, 7.5, 7.5) }
+        d.feed(100, 2.0, 7.5)
+        d.feed(150, 2.0, 7.5)
+        val cut = d.bitrate
+        assertTrue(cut < 3_000_000, "$cut")
+        d.rebound(20_000_000, 20_000_000)
+        assertEquals(cut, d.bitrate)
+    }
 }

@@ -146,7 +146,7 @@ class DynamicBitrateSimTest {
                         rateFromMs = now
                         rateFromFrame = frame
                         fpsSteps.add(now to it)
-                        controller.rebound(H264Stream.dynamicCeiling(w, h, it))
+                        controller.rebound(H264Stream.dynamicCeiling(w, h, it), H264Stream.defaultBitrate(w, h, it))
                         bitrate = controller.bitrate
                         asked = bitrate to now
                     }
