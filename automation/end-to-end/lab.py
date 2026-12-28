@@ -58,7 +58,7 @@ def wait(what: str, check, seconds: float = 30, pause: float = 0.2):
 
 def run(*words, seconds: float = 30, **more) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run([str(w) for w in words], capture_output=True, text=more.pop("text", True), timeout=seconds, **more)
+        return subprocess.run([str(w) for w in words], capture_output=True, **({} if "input" in more or "stdin" in more else {"stdin": subprocess.DEVNULL}), text=more.pop("text", True), timeout=seconds, **more)
     except subprocess.TimeoutExpired:
         raise Trouble(f"'{' '.join(map(str, words))}' took over {seconds:g} s") from None
 

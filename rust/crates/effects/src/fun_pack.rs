@@ -1034,6 +1034,11 @@ impl Plugin for FunPackPlugin {
         }
     }
 
+    // A camera that starts beside the shown one has its step frozen before any other hook
+    fn on_profile_applied(&mut self, host: &mut dyn Host) {
+        self.catch_up(host);
+    }
+
     fn frame_step(&mut self) -> Option<FrameStep> {
         let effect = self.effect;
         self.stepped = Some(effect);

@@ -82,6 +82,15 @@ pub fn focus_key(ui: &ComponentInstance) {
     let _ = ui.set_global_property("KeyFocus", "keyboard", Value::Bool(true));
 }
 
+/// Before a key: a window whose focused control is gone hears no key at all, so the focus goes home first.
+pub fn keep_focus(ui: &ComponentInstance) {
+    let inner = WindowInner::from_pub(ui.window());
+    let lost = !inner.focus_item.borrow().upgrade().is_some_and(|item| item.is_visible());
+    if lost && inner.active_popups().is_empty() {
+        let _ = ui.invoke("focus-home", &[]);
+    }
+}
+
 /// A press at this place in the window: the rings go, and a text box the press is outside of lets go of the focus, so what
 /// was typed gets applied. Before the press reaches the window, which may hand the focus on to what was clicked.
 pub fn pressed_at(ui: &ComponentInstance, at: LogicalPosition) {

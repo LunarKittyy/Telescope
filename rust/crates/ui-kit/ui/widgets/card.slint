@@ -408,10 +408,13 @@ export component Card inherits Rectangle {
             }
         }
     }
+    // What was folded when it was made isn't a fold now: its title would take the keys from the window
+    property <int> folds-seen;
+    init => { folds-seen = Folds.version; }
     changed folded => {
         Tips.dismiss();
         if (folded) {
-            fold-title.take-focus();
+            if (folds-seen != Folds.version) { fold-title.take-focus(); }
             // Rows that snap shut are gone before they can be measured, so what is under their top edge goes with them
             Grip.leave(rows.absolute-position.x, rows.absolute-position.y, rows.width, !by-person ? 100000px : rows.height);
         }
@@ -691,10 +694,13 @@ export component Section inherits VerticalLayout {
     out property <bool> folded: fold-key != "" && Folds.is-folded(fold-key, Folds.version) != starts-shut;
     out property <string> control-kind: "section";
     spacing: unfold.value * Theme.gap;
+    // What was folded when it was made isn't a fold now: its title would take the keys from the window
+    property <int> folds-seen;
+    init => { folds-seen = Folds.version; }
     changed folded => {
         Tips.dismiss();
         if (folded) {
-            section-title.take-focus();
+            if (folds-seen != Folds.version) { section-title.take-focus(); }
             // Rows that snap shut are gone before they can be measured, so what is under their top edge goes with them
             Grip.leave(rows.absolute-position.x, rows.absolute-position.y, rows.width, !by-person ? 100000px : rows.height);
         }

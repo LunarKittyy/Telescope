@@ -1,4 +1,4 @@
-i-slint-core 1.18.1 from crates.io with fifteen additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
+i-slint-core 1.18.1 from crates.io with sixteen additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
 
 Why: the interpreter's geometry cache (vendor/slint-interpreter/PATCH.txt) uses a PropertyTracker per item. evaluate_as_dependency_root clears the tracker's dirty flag after running the
 closure, so a property the closure itself invalidates after reading it (an item whose width makes a ComponentContainer create its component, which sets a property height read earlier) is
@@ -76,3 +76,7 @@ place while something above it comes or goes. Drop it when upstream has a way to
 
 Fifteenth addition, in window.rs (search for "Telescope patch"): a pop-up's WindowItem is titled after the dialog in it (its first accessible element, if that is a group). Screen readers get
 every pop-up as a window of its own, which had no name before the dialog's named group. Drop it when upstream names them or leaves them out: a rule in crates/shell/src/walk.rs says so.
+
+Sixteenth addition, in accessibility.rs (search for "Telescope patch"): nearest_accessible_item passes over what is out of view for the item a pop-up was opened from. The backend hangs a pop-up's nodes
+under that item, and what is scrolled out of view is left out of the tree with everything under it: Add a source had no buttons for a screen reader while the Connection card was scrolled away. The test is
+a_dialog_of_a_card_out_of_view_is_still_read in app/tests/accessibility.rs. Drop it when upstream passes that.

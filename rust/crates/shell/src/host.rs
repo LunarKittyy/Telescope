@@ -273,7 +273,9 @@ impl HostStreams for Ctx<'_> {
         // The one a pick takes the place of: with nothing next to it, Connection stops it and starts the other
         let shown = if st.waking { &st.waking_id } else { &st.source_id };
         let several = self.state.grid.borrow().len() > 1 && (!st.ids.is_empty() || st.waking);
-        let takes = self.state.adding_camera || several || st.ids.iter().any(|s| s == id || Some(s) != shown.as_ref());
+        // The window's own pick of the camera that was added is Connection's to do
+        let adding = self.state.adding_camera && !self.state.picks_itself;
+        let takes = adding || several || st.ids.iter().any(|s| s == id || Some(s) != shown.as_ref());
         if takes {
             self.state.effects.push(Effect::PickSource(source_id.map(String::from)));
         }

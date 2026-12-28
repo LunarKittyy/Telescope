@@ -212,7 +212,7 @@ impl Window {
                 Some(_) if picture.on => tr("In One picture"),
                 _ => self.streams.plugin_sources.borrow().get(&id).map(|s| s.lock().unwrap().about().description).unwrap_or_default(),
             };
-            let why = if picture.on && place == Some(Some(0)) && output != 0 && !self.can_carry_without(&id, output) {
+            let why = if picture.on && output != 0 && (place == Some(Some(0)) || self.carries_alone(&id)) && !self.can_carry_without(&id, output) {
                 tr("The picture needs a camera that has no virtual camera of its own.")
             } else {
                 String::new()
@@ -245,6 +245,13 @@ impl Window {
             return Some(None);
         }
         flow.sessions.find(Some(id)).map(|s| Some(s.slot()).filter(|n| *n < MAX_STREAMS))
+    }
+
+    /// Whether the picture goes out on `id` because nothing goes to the first virtual camera itself and no other camera could carry it.
+    fn carries_alone(&self, id: &str) -> bool {
+        let state = self.state.borrow();
+        let grid = state.grid.borrow();
+        state.picture.on && !grid.takes(0) && grid.carriers() == [id]
     }
 
     /// Whether the picture can still go out once `id`, the camera it's drawn on, has gone to `output`.
@@ -351,21 +358,16 @@ impl Window {
             };
             match (grid.output_of(id), old) {
                 (Some(from), _) if from == output => {}
-                (Some(0), old) if picture.on => {
+                (Some(from), _) if from != 0 || !picture.on => grid.swap(from, output),
+                (_, old) => {
                     grid.put(id, output);
                     match old {
-                        Some(old) if grid.carriers().is_empty() => {
+                        // The picture has lost the camera it was drawn on: the one that was here takes over
+                        Some(old) if picture.on && !grid.takes(0) && grid.carriers().is_empty() => {
                             grid.put(&old, 0);
                         }
                         Some(old) => leave(&mut grid, old),
                         None => {}
-                    }
-                }
-                (Some(from), _) => grid.swap(from, output),
-                (None, old) => {
-                    grid.put(id, output);
-                    if let Some(old) = old {
-                        leave(&mut grid, old);
                     }
                 }
             }
@@ -410,7 +412,7 @@ impl Window {
         let guest = running.as_ref().is_some_and(|s| !grid.borrow().holds(s.id_str()) && !self.is_the_picked_one(s.id_str()));
         let picked = grid.borrow().at(output).map(|c| c.source.clone()).filter(|_| !guest);
         if let Some(id) = &picked {
-            if !goes_nowhere(output) && grid.borrow().placed() < 2 {
+            if (!goes_nowhere(output) && grid.borrow().placed() < 2) || self.carries_alone(id) {
                 return;
             }
             grid.borrow_mut().remove(id);
@@ -465,6 +467,10 @@ impl Window {
         if a == b || a.max(b) >= MAX_STREAMS || (self.state.borrow().picture.on && a.min(b) == 0) {
             return;
         }
+        // Nor does it lose the only camera that can carry it
+        if [(a, b), (b, a)].into_iter().any(|(from, to)| self.camera_at(from).is_some_and(|id| self.carries_alone(&id) && !self.can_carry_without(&id, to))) {
+            return;
+        }
         if let Some((_, missing)) = [(a, b), (b, a)].into_iter().find(|(from, to)| self.runs_into_nothing(*from, *to)) {
             return self.once_set_up(missing, move |w| w.swap_cameras(a, b));
         }
@@ -503,6 +509,12 @@ impl Window {
                 self.use_in_picture(Some(id), true);
                 self.tell_picture("camera-added", vec![id.into()]);
             }
+        }
+        let grid = self.state.borrow().grid.clone();
+        // Its card has what it takes to connect it, like the Browser camera's link
+        if !self.is_streaming() && grid.borrow().holds(id) {
+            self.with_flow(|flow, host| if !flow.sessions.waking { host.select_device(Some(id)) });
+            self.process();
         }
         true
     }
@@ -858,6 +870,7 @@ impl Window {
         let name = running.as_ref().map_or_else(|| self.camera_name(&id), |s| s.kind.name());
         let last = { let state = self.state.borrow(); let grid = state.grid.borrow(); grid.placed() < 2 && grid.output_of(&id).is_some_and(|n| !goes_nowhere(n)) && !picture.on } || self.is_the_picked_one(&id);
         let also = picture.on && shows(&picture, &id);
+        let last = last || (!also && self.carries_alone(&id));
         let (past, sent, used) = { let state = self.state.borrow(); let grid = state.grid.borrow(); (goes_nowhere(output), grid.is_sent(&id), grid.has_use(&id)) };
         let mut place = Place { filled: true, id, name, can_remove: !last, also, past, sent: past && sent, unused: past && !used, ..Place::default() };
         if let Some(source) = running {

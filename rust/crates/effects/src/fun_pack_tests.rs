@@ -310,6 +310,18 @@ fn off_and_datamosh_leave_frames_alone() {
 }
 
 #[test]
+fn a_camera_that_only_passes_by_the_cards_gets_its_own_effect() {
+    let mut r = Rig::new();
+    r.pick("ascii");
+    // A camera that starts beside the shown one has the cards for a moment, with no other hook before its step is frozen
+    r.host.focused = Some("desk".into());
+    r.plugin.set_config(&json!({"effect": "light"})).unwrap();
+    r.plugin.on_profile_applied(&mut r.host);
+    assert!(r.plugin.frame_step().is_some());
+    assert_eq!(r.plugin.hub.state.lock().unwrap().look.effect, "light");
+}
+
+#[test]
 fn a_frozen_step_keeps_its_settings() {
     let mut r = Rig::new();
     r.pick("game_boy");

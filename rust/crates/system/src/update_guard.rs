@@ -689,14 +689,9 @@ pub fn launch(argv: &[String]) -> io::Result<()> {
     let (program, args) = argv.split_first().ok_or(io::ErrorKind::InvalidInput)?;
     let mut cmd = std::process::Command::new(program);
     cmd.args(args).stdin(std::process::Stdio::null());
+    // Not pre_exec with setsid: that forks, and libsrt's fork handler can hang the child while an SRT stream runs
     #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        // SAFETY: setsid (start_new_session) only touches the child's own session and is safe between fork and exec
-        unsafe {
-            cmd.pre_exec(|| if libc::setsid() < 0 { Err(io::Error::last_os_error()) } else { Ok(()) });
-        }
-    }
+    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0000_0008 | 0x0000_0200);
     cmd.spawn().map(|_| ())
@@ -1897,11 +1892,11 @@ mod tests {
         assert!(!copy_running_at(&address, Some(port)));
     }
 
-    // subprocess.Popen(start_new_session=True): the new copy has to outlive this one and its terminal
+    // The new copy has to outlive this one and its terminal, whose Ctrl+C goes to the group in front
     #[cfg(target_os = "linux")]
     #[test]
-    fn launching_starts_a_session_of_its_own() {
-        let base = root("session");
+    fn launching_starts_a_group_of_its_own() {
+        let base = root("group");
         let out = base.join("stat");
         let script = format!("cat /proc/self/stat > '{0}.tmp' && mv '{0}.tmp' '{0}'", out.display());
         launch(&["/bin/sh".to_string(), "-c".to_string(), script]).unwrap();
@@ -1910,13 +1905,33 @@ mod tests {
             assert!(waited.elapsed() < Duration::from_secs(10));
             std::thread::sleep(Duration::from_millis(10));
         }
-        let stat = read(&out);
-        let fields: Vec<&str> = stat.rsplit(')').next().unwrap().split_whitespace().collect();
-        // After the name: state, parent, group, session; cat runs in the shell's session, which is the shell's own number
-        assert_eq!(fields[2], fields[3], "its group leads the session");
-        let mine = std::fs::read_to_string("/proc/self/stat").unwrap();
-        let my_session = mine.rsplit(')').next().unwrap().split_whitespace().nth(3).unwrap().to_string();
-        assert_ne!(fields[3], my_session);
+        // After the name: state, parent, group
+        let group = |stat: &str| stat.rsplit(')').next().unwrap().split_whitespace().nth(2).unwrap().to_string();
+        assert_ne!(group(&read(&out)), group(&std::fs::read_to_string("/proc/self/stat").unwrap()));
+    }
+
+    // libsrt's fork handler waits for its own locks in the child, for ever while a stream holds one, and launch() would wait with it
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn launching_runs_no_fork_handlers() {
+        use std::sync::atomic::{AtomicI32, Ordering};
+        static TELL: AtomicI32 = AtomicI32::new(-1);
+        extern "C" fn forked() {
+            // SAFETY: write is allowed after a fork, and the byte outlives the call
+            unsafe { libc::write(TELL.load(Ordering::SeqCst), [1u8].as_ptr().cast(), 1) };
+        }
+        let mut ends = [0; 2];
+        // SAFETY: pipe2 fills in the two numbers `ends` has room for, and `forked` is there as long as the program
+        unsafe {
+            assert_eq!(libc::pipe2(ends.as_mut_ptr(), libc::O_CLOEXEC | libc::O_NONBLOCK), 0);
+            TELL.store(ends[1], Ordering::SeqCst);
+            assert_eq!(libc::pthread_atfork(None, None, Some(forked)), 0);
+        }
+        launch(&["/bin/true".to_string()]).unwrap();
+        let mut said = [0u8; 1];
+        // SAFETY: `said` has room for the one byte
+        let read = unsafe { libc::read(ends[0], said.as_mut_ptr().cast(), 1) };
+        assert_eq!(read, -1, "a handler ran in the child");
     }
 
     #[test]

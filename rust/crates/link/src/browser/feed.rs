@@ -106,6 +106,8 @@ struct State {
     rtc_error: String,
     sent: Sent,
     audio: Vec<Arc<AudioQueue>>,
+    /// The stream that reads the video, counted. One that was stopped is still in its last wait when the next one opens.
+    reader: u64,
     settings: (u32, u32, u32),
     settings_seq: u64,
     camera: String,
@@ -363,12 +365,39 @@ impl BrowserFeed {
         }
     }
 
+    /// A stream begins to read connection gen, from its newest keyframe here or else the next: the browser only sends one when asked.
+    fn begin(&self, gen: u64) -> u64 {
+        let mut s = self.lock();
+        s.reader += 1;
+        if gen == s.gen {
+            match s.frames.iter().rposition(|f| is_keyframe(f.codec, &f.data)) {
+                Some(key) => drop(s.frames.drain(..key)),
+                None => {
+                    s.frames.clear();
+                    s.resync = true;
+                }
+            }
+        }
+        self.changed.notify_all();
+        s.reader
+    }
+
+    fn reads(&self, reader: u64) -> bool {
+        self.lock().reader == reader
+    }
+
     /// The next frame from connection gen, waiting up to timeout; None once it's gone or quiet.
     pub fn next_frame(&self, gen: u64, timeout: Duration) -> Option<Frame> {
+        let reader = self.lock().reader;
+        self.frame_for(reader, gen, timeout)
+    }
+
+    /// next_frame for one reader: None as well once another has begun.
+    fn frame_for(&self, reader: u64, gen: u64, timeout: Duration) -> Option<Frame> {
         let deadline = Instant::now() + timeout;
         let mut s = self.lock();
         loop {
-            if s.gen != gen || !s.connected {
+            if s.gen != gen || !s.connected || s.reader != reader {
                 return None;
             }
             if let Some(frame) = s.frames.pop_front() {
@@ -597,6 +626,7 @@ impl Drop for BrowserAudio {
 pub struct BrowserVideo {
     feed: Arc<BrowserFeed>,
     gen: u64,
+    reader: u64,
     codec: Codec,
     stopped: Arc<AtomicBool>,
     pace: EvenTiming,
@@ -610,7 +640,8 @@ impl BrowserVideo {
     pub fn open(feed: Arc<BrowserFeed>) -> Option<(Codec, BrowserVideo)> {
         let gen = feed.wait_connected(OPEN_WAIT)?;
         let codec = feed.wait_codec(gen, super::rtc::ANSWER_TIMEOUT)?;
-        Some((codec, BrowserVideo { feed, gen, codec, stopped: Arc::default(), pace: EvenTiming::new(), told: false, show_at: None }))
+        let reader = feed.begin(gen);
+        Some((codec, BrowserVideo { feed, gen, reader, codec, stopped: Arc::default(), pace: EvenTiming::new(), told: false, show_at: None }))
     }
 }
 
@@ -626,11 +657,11 @@ impl VideoFeed for BrowserVideo {
     fn read(&mut self) -> Result<Packet, FeedEnd> {
         let deadline = Instant::now() + FRAME_WAIT;
         loop {
-            if self.stopped.load(Ordering::SeqCst) {
+            if self.stopped.load(Ordering::SeqCst) || !self.feed.reads(self.reader) {
                 return Err(FeedEnd::Stopped);
             }
             // In short waits, so a stop is noticed soon
-            if let Some(frame) = self.feed.next_frame(self.gen, Duration::from_millis(200)) {
+            if let Some(frame) = self.feed.frame_for(self.reader, self.gen, Duration::from_millis(200)) {
                 // A browser may change codec mid-stream. This decoder can't take it, so the feed ends and opens again
                 if frame.codec != self.codec {
                     self.feed.note_switch(self.gen, frame.codec);
@@ -743,6 +774,51 @@ mod tests {
         assert_eq!(video.read().unwrap_err(), FeedEnd::Closed);
         assert_eq!(BrowserVideo::open(feed.clone()).unwrap().0, Codec::H264);
         assert!(feed.take_keyframe_wish());
+    }
+
+    /// A stream on the feed of a browser that has sent a keyframe and the frame after it, both of them read.
+    fn read_on(feed: &Arc<BrowserFeed>) -> (u64, BrowserVideo) {
+        let gen = feed.connect();
+        feed.note_rtc(gen, "H264", "");
+        let (_, mut video) = BrowserVideo::open(feed.clone()).unwrap();
+        for n in 0..2 {
+            feed.put_video(gen, Codec::H264, h264(n == 0, n), 0, 0);
+            assert_eq!(video.read().unwrap().data, h264(n == 0, n));
+        }
+        (gen, video)
+    }
+
+    #[test]
+    fn a_stream_started_again_right_after_a_stop_begins_with_a_keyframe_it_asks_for() {
+        let feed = Arc::new(BrowserFeed::new());
+        let (gen, before) = read_on(&feed);
+        before.stopper().stop();
+        feed.put_video(gen, Codec::H264, h264(false, 2), 0, 0);
+        let (_, mut video) = BrowserVideo::open(feed.clone()).unwrap();
+        feed.put_video(gen, Codec::H264, h264(false, 3), 0, 0);
+        assert!(feed.take_keyframe_wish());
+        feed.put_video(gen, Codec::H264, h264(true, 4), 0, 0);
+        assert_eq!(video.read().unwrap().data, h264(true, 4));
+        // With a keyframe that's here already nothing has to be asked for
+        for n in 5..8 {
+            feed.put_video(gen, Codec::H264, h264(n == 6, n), 0, 0);
+        }
+        let (_, mut video) = BrowserVideo::open(feed.clone()).unwrap();
+        assert_eq!(video.read().unwrap().data, h264(true, 6));
+        assert!(!feed.take_keyframe_wish());
+    }
+
+    #[test]
+    fn a_stream_that_was_stopped_takes_no_frame_from_the_next_one() {
+        let feed = Arc::new(BrowserFeed::new());
+        let (gen, mut before) = read_on(&feed);
+        // It's in the wait for its next frame when it's stopped
+        let last = std::thread::spawn(move || before.read());
+        std::thread::sleep(Duration::from_millis(50));
+        let (_, mut video) = BrowserVideo::open(feed.clone()).unwrap();
+        feed.put_video(gen, Codec::H264, h264(true, 2), 0, 0);
+        assert_eq!(last.join().unwrap().unwrap_err(), FeedEnd::Stopped);
+        assert_eq!(video.read().unwrap().data, h264(true, 2));
     }
 
     #[test]
