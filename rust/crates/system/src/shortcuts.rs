@@ -75,6 +75,10 @@ pub struct RemoteActions(Arc<Mutex<Remote>>);
 impl RemoteActions {
     /// From the single-instance thread: run request on the window's thread, waiting up to 5 s.
     pub fn handle(&self, request: Value) -> Value {
+        self.within(request, Duration::from_secs(5))
+    }
+
+    fn within(&self, request: Value, time: Duration) -> Value {
         let (tx, rx) = channel();
         let (poster, id) = {
             let mut r = self.0.lock().unwrap();
@@ -89,15 +93,13 @@ impl RemoteActions {
             (poster, id)
         };
         poster.post(REMOTE, json!({"id": id, "request": request}));
-        let answer = rx.recv_timeout(Duration::from_secs(5));
+        let answer = rx.recv_timeout(time);
         self.0.lock().unwrap().waiting.remove(&id);
         answer.unwrap_or_else(|_| json!({"ok": false, "text": tr("Telescope didn't answer in time.")}))
     }
 
     fn reply(&self, id: u64, answer: Value) {
-        let mut remote = self.0.lock().unwrap();
-        remote.closed.remove(&id);
-        if let Some(tx) = remote.waiting.remove(&id) {
+        if let Some(tx) = self.0.lock().unwrap().waiting.remove(&id) {
             let _ = tx.send(answer);
         }
     }
@@ -572,11 +574,12 @@ impl ShortcutsPlugin {
         let id = data["id"].as_str().unwrap_or("");
         match data["kind"].as_str() {
             Some("pressed") => {
+                // Held until this returns, whichever way it does
+                let _closed = {
+                    let mut arrivals = self.arrivals.lock().unwrap_or_else(|e| e.into_inner());
+                    arrivals.closed.iter().position(|(closed, _)| closed == id).map(|at| arrivals.closed.remove(at))
+                };
                 self.press(host, id, Source::Global, false, 0);
-                let mut arrivals = self.arrivals.lock().unwrap_or_else(|e| e.into_inner());
-                if let Some(at) = arrivals.closed.iter().position(|(closed, _)| closed == id) {
-                    arrivals.closed.remove(at);
-                }
             }
             Some("released") => self.release(host, id, false),
             Some("lost") => self.release(host, id, true),
@@ -1366,8 +1369,13 @@ impl Plugin for ShortcutsPlugin {
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
+        // First, as a plugin that panicked can do it again below: nobody is left to finish a press
+        {
+            let mut remote = self.remote.0.lock().unwrap_or_else(|e| e.into_inner());
+            (remote.poster, remote.closed) = (None, HashMap::new());
+            *self.arrivals.lock().unwrap_or_else(|e| e.into_inner()) = Arrivals::default();
+        }
         host.set_shortcut_menu(None);
-        self.remote.0.lock().unwrap().poster = None;
         if let Some(backend) = self.backend.as_mut() {
             backend.stop();
         }
@@ -1452,10 +1460,6 @@ impl Plugin for ShortcutsPlugin {
         run_own(host, id, params)
     }
 
-    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
-        crate::remote::why_own(host, id)
-    }
-
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         if let Event::TimerFired { owner, token } = event {
             if owner == "shortcuts" && token == COPIED {
@@ -1488,8 +1492,11 @@ impl Plugin for ShortcutsPlugin {
                 return;
             }
             if token == REMOTE {
+                let id = data["id"].as_u64().unwrap_or(0);
+                // Held until the request is through, whichever way that ends and also when nobody waits for the answer any more
+                let _closed = self.remote.0.lock().unwrap().closed.remove(&id);
                 let answer = self.run_remote(host, &data["request"]);
-                self.remote.reply(data["id"].as_u64().unwrap_or(0), answer);
+                self.remote.reply(id, answer);
             } else if token == HOTKEY {
                 self.on_hotkey(host, data);
             }
@@ -2238,16 +2245,57 @@ mod tests {
         assert!(!hush.hushed(), "from here on it's what the plugin decided");
     }
 
+    /// Whether a press of camera.torch is still closing what it closes.
+    fn early() -> (Arc<hush::Hush>, ShortcutsPlugin, FakeHost) {
+        let hush = Arc::new(hush::Hush::default());
+        hush::offer(&hush, &[("camera.torch", "off")]);
+        let (plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "camera.torch", json!({}), true)]), false, true);
+        plugin.tell_arrivals();
+        host.action_answers.insert("camera.torch".into(), Some("Early: on".into()));
+        (hush, plugin, host)
+    }
+
+    struct Kept(Mutex<Vec<Value>>);
+
+    impl Poster for Kept {
+        fn post(&self, _token: &str, data: Value) {
+            self.0.lock().unwrap().push(data);
+        }
+    }
+
     #[test]
-    fn a_camera_that_cant_go_off_is_blurred_and_without_the_blur_its_stream_stops() {
-        let (_, mut host, _) = make(json!([]), false, true);
-        host.streaming = true;
-        host.action_answers.insert("privacy_blur.now".into(), Some("Blur now: on".into()));
-        let off = json!({"action": "streaming.camera", "params": {"mode": "off"}});
-        assert_eq!(handle_remote(&mut host, &off)["text"], json!("Phone camera: every picture is blurred now"));
-        assert!(host.calls.iter().any(|c| c == r#"run_action privacy_blur privacy_blur.now {"mode":"on"}"#), "{:?}", host.calls);
-        host.action_answers.insert("privacy_blur.now".into(), None);
-        assert_eq!(handle_remote(&mut host, &off)["text"], json!("Phone camera: the stream was stopped"));
+    fn a_press_that_panics_doesnt_leave_it_closed() {
+        let (hush, mut plugin, mut host) = early();
+        host.panics_on = "camera.torch".into();
+        let kept = Arc::new(Kept(Mutex::default()));
+        AtOnce(kept.clone(), plugin.arrivals.clone()).post(HOTKEY, json!({"kind": "pressed", "id": "a"}));
+        assert!(hush.hushed());
+        let data = kept.0.lock().unwrap()[0].clone();
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| plugin.on_hotkey(&mut host, &data))).is_err());
+        assert!(!hush.hushed());
+        // The host then switches the plugin off, with presses on their way
+        let at_once = AtOnce(kept, plugin.arrivals.clone());
+        at_once.post(HOTKEY, json!({"kind": "pressed", "id": "a"}));
+        plugin.shutdown(&mut host);
+        assert!(!hush.hushed());
+        at_once.post(HOTKEY, json!({"kind": "pressed", "id": "a"}));
+        assert!(!hush.hushed(), "nobody is there to finish it");
+    }
+
+    #[test]
+    fn a_request_nobody_answers_in_time_is_closed_until_the_window_gets_to_it_and_no_longer() {
+        let (hush, mut plugin, mut host) = early();
+        let kept = Arc::new(Kept(Mutex::default()));
+        plugin.remote.0.lock().unwrap().poster = Some(kept.clone());
+        let ask = |plugin: &ShortcutsPlugin| plugin.remote.within(json!({"action": "camera.torch"}), Duration::from_millis(1));
+        assert_eq!(ask(&plugin)["ok"], false);
+        assert!(hush.hushed(), "it still runs once the window is back");
+        let data = kept.0.lock().unwrap()[0].clone();
+        plugin.on_event(&mut host, &Event::Posted { owner: "shortcuts".into(), token: REMOTE.into(), data });
+        assert!(!hush.hushed());
+        ask(&plugin);
+        plugin.shutdown(&mut host);
+        assert!(!hush.hushed());
     }
 
     #[test]

@@ -4898,17 +4898,11 @@ msgstr "手机应用已更新。请在手机上打开 Telescope。"
 msgid "Phone camera"
 msgstr "手机相机"
 
-msgid "Phone camera: every picture is blurred now"
-msgstr ""
-
 msgid "Phone camera: off"
 msgstr "手机相机：关"
 
 msgid "Phone camera: on"
 msgstr "手机相机：开"
-
-msgid "Phone camera: the stream was stopped"
-msgstr ""
 
 msgid "Phone mic"
 msgstr "手机麦克风"
@@ -9149,6 +9143,12 @@ msgstr "开启无线调试，并让手机与这台电脑处于同一网络。如
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "先开启手机麦克风。关闭相机后，将仅串流麦克风。"
+
+msgid "Turn the camera back on."
+msgstr ""
+
+msgid "Turn the camera off for every app. The sound carries on."
+msgstr ""
 
 msgid "Turn the effect off and set every slider back to default."
 msgstr "关闭特效并将所有滑块恢复为默认值。"

@@ -429,6 +429,22 @@ fn turn_off_switches_the_mic_off_whichever_camera_has_it() {
 }
 
 #[test]
+fn mic_off_leaves_a_phone_that_isnt_in_use_with_its_own_setting() {
+    let on = json!({"plugin_configs": {"microphone": {"enabled": true}}});
+    let config = rig::state_with(json!({"selected_device": "pixel", "devices": {"pixel": on, "oneplus": on, "tablet": on}}));
+    let (mic, workers, backend) = microphone();
+    let r = Rig::seeded("mic-off-own-setting", config, |_, _| vec![Box::new(mic) as Box<dyn Plugin>]);
+    r.emit(Event::PhonesChanged { count: 3 });
+    let m = Mic { r, workers, backend };
+    m.r.start();
+    m.r.add("oneplus");
+    m.settle();
+    assert_eq!(m.act("microphone.on", "off").as_deref(), Some("Phone mic: off"));
+    m.settle();
+    assert_eq!((m.saved("pixel"), m.saved("oneplus"), m.saved("tablet")), (json!(false), json!(false), json!(true)));
+}
+
+#[test]
 fn a_shortcut_says_on_when_the_mic_moves_to_the_shown_camera() {
     let m = two_cams("mic-shortcut-moves");
     assert_eq!(m.act("microphone.on", "on").as_deref(), Some("Phone mic: on"));

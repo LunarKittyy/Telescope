@@ -2268,6 +2268,19 @@ pub fn all() -> Vec<Scene> {
     scenes.push(Scene::new("tiles-nine", || tile_row(9, (WIDTH_THREE_COL, 900.0))));
     scenes.push(Scene::new("tiles-nine-narrow", || tile_row(9, SMALLEST)));
     scenes.push(Scene::new("tiles-four", || tile_row(4, (WIDTH_THREE_COL, 900.0))));
+    // Two that stream with the camera off for both
+    scenes.push(Scene::new("cameras-off", || {
+        let mut config = mic_config();
+        config["cameras_off"] = json!(true);
+        Setup {
+            then: Some(Box::new(|w| {
+                start_stream(w, "phone-1", None);
+                w.set_status("", "ok");
+                telescope_shell::scenes::pretend_tiles(w, &[CAMERA_PHONES[0].1, CAMERA_PHONES[1].1]);
+            })),
+            ..Setup::window(Some(services(quiet())), config, WIDTH_THREE_COL, 900.0)
+        }
+    }));
     // Two that stream in a window too small for tall pictures
     scenes.push(Scene::new("cameras-running-narrow", || cameras_window(2, 3, SMALLEST)));
     // Only the first virtual camera is set up, the question about the others over it, over the main window alone, and in the smallest window at the largest text

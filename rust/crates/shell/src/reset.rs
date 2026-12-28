@@ -100,6 +100,8 @@ pub fn reset_file(old: &Value) -> Value {
     if let Some(cameras) = old.get("cameras").filter(|c| c.is_array()) {
         out["cameras"] = cameras.clone();
     }
+    // Settings going back to default doesn't put anybody on camera
+    crate::profiles::set_cameras_off(&mut out, old[crate::profiles::CAMERAS_OFF] == true);
     // The switches go back to the standard selection (every plugin on, the optional ones off), the added plugins stay installed
     if let Some(added) = old.pointer("/plugins/added") {
         out["plugins"] = json!({"added": added});

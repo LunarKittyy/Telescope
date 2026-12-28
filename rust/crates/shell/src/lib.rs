@@ -3,6 +3,7 @@
 pub mod admin;
 pub mod banners;
 pub mod bar;
+pub mod camera_cover;
 mod cameras;
 pub mod card_order;
 pub mod edit_buttons;

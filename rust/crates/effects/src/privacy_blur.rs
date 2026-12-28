@@ -356,7 +356,7 @@ impl Plugin for PrivacyBlurPlugin {
     }
 
     fn setup(&mut self, host: &mut dyn Host) {
-        hush::offer(&self.hush, &[("privacy_blur.now", "off"), ("streaming.camera", "on"), ("streaming.start_stop", "start")]);
+        hush::offer(&self.hush, &[("privacy_blur.now", "off")]);
         self.update(host);
     }
 

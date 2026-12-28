@@ -8,6 +8,7 @@ import time
 import numpy as np
 
 import picture
+import test_cameras
 
 LATE = 0.7  # s from a press to the last sound or picture, with the start of --action in it
 
@@ -69,6 +70,15 @@ class Checks:
         """When the phone's picture could be seen."""
         return [at for at, (w, h, _, _), data in self.rig.camera.since(since) if picture.find(picture.i420_to_rgb(data, w, h))]
 
+    def orange(self, since: float) -> list:
+        """When the second camera could be seen in the right half: its colour, and the black cells soft patches don't have."""
+        out = []
+        for at, (w, h, _, _), data in self.rig.camera.since(since):
+            rgb = picture.i420_to_rgb(data, w, h)[::4, w // 2::4].astype(int)
+            if (abs(rgb - test_cameras.COLOURS["orange"]).max(axis=2) < 40).mean() > 0.1 and (rgb.max(axis=2) < 70).mean() > 0.005:
+                out.append(at)
+        return out
+
     def tell(self, what: str, at: float, out: list) -> None:
         late = max(out) - at if out else 0
         self.rig.notes.append(f"{what} {late * 1000:.0f} ms")
@@ -92,18 +102,25 @@ class Checks:
         self.tell(what, at, out)
 
 
-def plugin_on(rig, name: str) -> None:
+def set_up(rig) -> None:
+    """Privacy blur on, and a second camera for later."""
     rig.desktop.quit()
     path = rig.desktop.profile / "telescope_config.json"
     config = json.loads(path.read_text())
-    config["plugins"] = {"on": sorted({*config.get("plugins", {}).get("on", []), name})}
+    config["plugins"] = {"on": sorted({*config.get("plugins", {}).get("on", []), "privacy_blur", "composite"})}
+    plugins = config["plugin_configs"]
+    phone = plugins["connection"]["phones"][0]["id"]
+    plugins["network_stream"] = {"streams": [{"id": 1, "protocol": "http", "address": f"http://127.0.0.1:{test_cameras.PORT}/orange"}]}
+    tiles = [{"source_id": i, "name": i, "x": x, "y": 0.25, "w": 0.5, "h": 0.5} for i, x in ((phone, 0), ("network:1", 0.5))]
+    plugins["composite"] = {"on": False, "layouts": [{"name": "Two", "tiles": tiles}]}
     path.write_text(json.dumps(config))
     rig.desktop.start()
 
 
 def run(rig):
     rig.pair(cable=False)
-    plugin_on(rig, "privacy_blur")
+    cameras = test_cameras.TestCameras()
+    set_up(rig)
     rig.start()
     rig.desktop.action("microphone.on", mode="on")
     rig.hears()
@@ -200,8 +217,28 @@ def run(rig):
         press("microphone.on", mode="off")
         time.sleep(1)
         checks.hidden("mic off, then camera off", press("streaming.camera", mode="off"), 6)
+
+        # Two cameras in one picture: the wait screen goes over both and the sound carries on
+        press("streaming.camera", mode="on")
+        press("microphone.on", mode="on")
+        rig.desktop.action("composite.layout", op="set", option="Two")
+        rig.desktop.action("composite.on", mode="on")
+        rig.picture()
+        rig.wait("Both cameras in the picture", lambda: checks.orange(time.monotonic() - 0.5))
+        checks.heard()
+        at = press("streaming.camera", mode="off")
+        checks.hidden("camera off with two cameras", at)
+        checks.tell("the second camera", at, checks.orange(at))
+        checks.hidden("both cameras later", time.monotonic(), 4)
+        gaps = np.diff([at, *checks.ear.since(at)])
+        if not len(gaps) or gaps.max() > 0.3:
+            checks.wrong.append("the sound stopped with the camera off for two cameras")
+        press("streaming.camera", mode="on")
+        rig.picture()
     finally:
         rig.lab.trick("slow", 0)
-        checks.ear.close()
+        cameras.close()
+        if checks.ear:
+            checks.ear.close()
     if checks.wrong:
         raise rig.failed("; ".join(checks.wrong))

@@ -736,6 +736,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
     window.streams.flow.borrow_mut().slot_memory = window.state.borrow().slot_memory.clone();
     window.streams.flow.borrow_mut().grid = window.state.borrow().grid.clone();
     window.streams.flow.borrow_mut().mic_only = window.state.borrow().mic_only.clone();
+    window.streams.flow.borrow_mut().cover = window.state.borrow().camera_cover.clone();
     // Events emitted from other threads get delivered on this one
     window.state.borrow().bus.set_waker(|| {
         let _ = slint::invoke_from_event_loop(|| with_window(|w| w.process()));
@@ -2758,7 +2759,7 @@ impl Window {
 
     /// _set_start_button(streaming=False).
     pub fn show_idle_button(&self) {
-        let camera_off = self.state.borrow().streams.camera_off;
+        let camera_off = { let st = self.state.borrow(); st.streams.camera_off && !st.streams.covered };
         self.set("start-text", if camera_off { tr("Start mic only") } else { tr("Start streaming") });
         self.set("start-short", if camera_off { tr("Start mic only") } else { tr("Start") });
         self.set("start-tip", "");

@@ -391,9 +391,11 @@ impl Window {
         let plugin_source = source.kind.as_phone().is_none();
         // Idle without a mic, a remembered mic only starts with the camera, so it reads as on until the mic is back
         let off = off && (source.has_session() || flow.sessions.waking || host.mic_enabled());
+        let covered = flow.cover.on();
         let streams = &mut self.state.borrow_mut().streams;
-        (streams.camera_off, streams.camera_off_auto, streams.can_turn_off, streams.plugin_source) = (off, auto, can_turn_off, plugin_source);
-        off
+        (streams.camera_off, streams.camera_off_auto, streams.can_turn_off, streams.plugin_source) = (off || covered, auto && !covered, can_turn_off, plugin_source);
+        streams.covered = covered && !off;
+        off || covered
     }
 
     /// (id, name) of everything a camera can stream from, the hidden ones left out.
@@ -426,6 +428,8 @@ impl Window {
         let source = self.active_source();
         if source.camera_off() && source.has_session() && !source.recovering() {
             self.with_flow(|flow, host| flow.show_camera_off(host, &source));
+        } else if self.state.borrow().streams.covered && source.has_session() {
+            self.show_status(&source);
         }
     }
 
@@ -507,6 +511,9 @@ impl Window {
         st.streams.restarting = s.restarting;
         st.streams.show(s.focus.as_ref().map(|f| f.id_str().to_string()));
         st.streams.main = flow.main_stream();
+        if let Some((id, _)) = st.streams.main.clone() {
+            st.had_mic.insert(id);
+        }
         st.streams.live = s.streams.iter().filter(|x| x.has_session()).map(|x| x.id_str().to_string()).collect();
         // A stream with a camera of its own takes photos through it, and tells when what it can take changes
         let bus = st.bus.sender();
@@ -1392,8 +1399,13 @@ impl Window {
         }
         // The Connection card says how far connecting has got
         self.set("spoken-status", if kind == "dim" { String::new() } else { msg.to_string() });
+        let off = { let st = self.state.borrow(); (kind == "ok" && st.camera_cover.on()).then_some(st.mic.0) };
         let kind = match kind { "warn" => "status_warn", "err" => "status_err", _ => "status_dim" };
-        self.set("status", msg.to_string());
+        self.set("status", match off {
+            Some(true) => tr("Camera off"),
+            Some(false) => tr("Camera and mic off"),
+            None => msg.to_string(),
+        });
         self.set("status-kind", kind);
     }
 
@@ -2337,6 +2349,9 @@ impl FlowHost for Host<'_> {
         self.w.set("net-tone", "");
         self.w.set("net", "-");
         self.w.set_status(&tr("Not streaming"), "dim");
+    }
+    fn cover_cameras(&mut self, on: bool) {
+        self.w.state.borrow_mut().cover_cameras(on);
     }
     fn show_camera_off(&mut self) {
         self.w.set("fps", "-");

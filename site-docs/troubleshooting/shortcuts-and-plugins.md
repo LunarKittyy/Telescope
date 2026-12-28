@@ -31,7 +31,7 @@ Its control is greyed out or hidden right now. That happens without a phone, wit
 {% <upcoming version="5.5.0"> %}
 **Mute** and **Blur now** also work while the mic is off, the camera is starting or the phone is reconnecting. The mic then comes on muted and the picture blurred.
 
-A **Phone camera** shortcut can't turn off one camera while several are streaming or while the mic is off. It then blurs every picture. With the **Privacy blur** plugin off, it stops the stream.
+The camera button and the **Phone camera** shortcut also work for a webcam, with several cameras and while the mic is off. Apps then see the wait screen from every camera and the sound carries on.
 {% </upcoming> %}
 
 Hover a greyed out control on the **Camera** card to see why.

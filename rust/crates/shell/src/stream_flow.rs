@@ -4,6 +4,7 @@
 //! streams that keep running and keeps the plugins that stay put (the mic) on one stream. It reaches the window only
 //! through FlowHost, so the tests drive it with a stand-in and no window.
 
+use crate::camera_cover::{CameraCover, OWNER};
 use crate::grid::Grid;
 use crate::session::{same, stream_label, Sessions, Source, SourceRef, StreamSession, Worker};
 use serde_json::Value;
@@ -95,6 +96,8 @@ pub trait FlowHost {
     fn show_stream(&mut self, source: &SourceRef);
     fn show_stopped(&mut self);
     fn show_camera_off(&mut self);
+    /// Every picture that goes out is covered from now on, or none is.
+    fn cover_cameras(&mut self, on: bool);
     fn refresh_tiles(&mut self);
     fn clear_pending_resolution(&mut self, source: &SourceRef);
     fn set_behind(&mut self, behind: bool, source: &SourceRef);
@@ -160,6 +163,10 @@ pub struct StreamFlow {
     pub again_all: bool,
     /// Source ids last started mic only by hand, which stay that way; shared with the window, which saves them.
     pub mic_only: Rc<RefCell<BTreeSet<String>>>,
+    /// The camera is off for every picture that goes out; shared with the window, which saves it.
+    pub cover: Rc<CameraCover>,
+    /// The streams the wait screen was last asked for over.
+    covered: RefCell<Vec<String>>,
     /// Source id: the banner action to tell once the panels show it, as it starts next to the others.
     befores: BTreeMap<String, (String, String)>,
     /// Cameras started while the extra virtual cameras were being set up, which go once those are there.
@@ -1033,10 +1040,48 @@ impl StreamFlow {
         }
     }
 
-    /// Turns the camera off (the stream carries on with just the mic) or back on; before a start, picks what it starts
-    /// with. auto: Automatic streaming did it, not the person.
+    /// Whether the camera going off by hand takes covering every picture: the phone's own can't go off, or isn't the only one there is to see.
+    fn has_to_cover(&self, host: &mut dyn FlowHost, source: &SourceRef) -> bool {
+        let streams = &self.sessions.streams;
+        let others = if streams.is_empty() { self.grid.borrow().sources().iter().any(|id| id != source.id_str()) } else { streams.iter().any(|s| !Rc::ptr_eq(s, source) && !s.camera_off()) };
+        others || (!source.camera_off() && !self.can_turn_camera_off(host).0)
+    }
+
+    fn cover_all(&mut self, host: &mut dyn FlowHost, on: bool) {
+        if self.cover.on() == on {
+            return;
+        }
+        log::info!("Camera {} for every picture", if on { "off" } else { "on" });
+        host.cover_cameras(on);
+        self.cover.set(on);
+        host.schedule_save();
+        self.ask_for_cover(host);
+        host.emit(Event::CameraOnChanged { on: !on });
+        match self.sessions.focus.clone().filter(|f| f.has_session()) {
+            Some(focus) => host.show_stream(&focus),
+            None => host.set_start_button(self.sessions.waking || !self.sessions.streams.is_empty()),
+        }
+    }
+
+    /// The wait screen over every stream there is, while the camera is off for all of them.
+    fn ask_for_cover(&self, host: &mut dyn FlowHost) {
+        let streams: Vec<String> = self.sessions.streams.iter().filter(|_| self.cover.on()).map(|s| s.id_str().to_string()).collect();
+        if *self.covered.borrow() != streams {
+            self.covered.replace(streams.clone());
+            host.emit(Event::StreamsCoverRequested { owner: OWNER.into(), streams, note: None });
+        }
+    }
+
+    /// Turns the camera off or back on. The only camera, a phone's, goes off and its stream carries on with the mic; otherwise every picture gets
+    /// covered. Before a start it's what that starts with. auto: Automatic streaming did it, not the person.
     pub fn set_camera_on(&mut self, host: &mut dyn FlowHost, on: bool, auto: bool) {
         let source = self.active_source(host);
+        // Another camera joining isn't a reason to show them all, an app that starts the stream by opening the camera is
+        if on && (!auto || self.sessions.streams.is_empty()) {
+            self.cover_all(host, false);
+        } else if !on && !auto && self.has_to_cover(host, &source) {
+            return self.cover_all(host, true);
+        }
         if on && !auto {
             self.remember_mic_only(host, &source, false);
         }
@@ -1173,6 +1218,7 @@ impl StreamFlow {
     }
 
     pub fn streams_changed(&self, host: &mut dyn FlowHost) {
+        self.ask_for_cover(host);
         self.announce_idle_outputs(host, &[]);
         host.emit(Event::StreamsChanged { count: self.sessions.streams.len() as u32 });
         host.refresh_tiles();
@@ -1862,6 +1908,9 @@ mod tests {
         fn show_stream(&mut self, _source: &SourceRef) {}
         fn show_stopped(&mut self) {}
         fn show_camera_off(&mut self) {}
+        fn cover_cameras(&mut self, on: bool) {
+            self.log.borrow_mut().push(format!("cover_cameras {on}"));
+        }
         fn refresh_tiles(&mut self) {}
         fn clear_pending_resolution(&mut self, _source: &SourceRef) {}
         fn set_behind(&mut self, behind: bool, source: &SourceRef) {

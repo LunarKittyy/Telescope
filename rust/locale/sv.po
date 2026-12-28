@@ -4906,17 +4906,11 @@ msgstr "Telefonappen har uppdaterats. Öppna Telescope på telefonen."
 msgid "Phone camera"
 msgstr "Telefonkamera"
 
-msgid "Phone camera: every picture is blurred now"
-msgstr ""
-
 msgid "Phone camera: off"
 msgstr "Telefonkamera: av"
 
 msgid "Phone camera: on"
 msgstr "Telefonkamera: på"
-
-msgid "Phone camera: the stream was stopped"
-msgstr ""
 
 msgid "Phone mic"
 msgstr "Telefonmikrofon"
@@ -9165,6 +9159,12 @@ msgstr "Slå på Trådlös felsökning och håll telefonen på samma nätverk so
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Slå på telefonmikrofonen först. Med kameran avstängd är mikrofonen det enda som strömmar."
+
+msgid "Turn the camera back on."
+msgstr ""
+
+msgid "Turn the camera off for every app. The sound carries on."
+msgstr ""
 
 msgid "Turn the effect off and set every slider back to default."
 msgstr "Stäng av effekten och återställ alla reglage till standard."

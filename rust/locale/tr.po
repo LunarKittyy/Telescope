@@ -4907,17 +4907,11 @@ msgstr "Telefon uygulaması güncellendi. Telefonda Telescope'u aç."
 msgid "Phone camera"
 msgstr "Telefon kamerası"
 
-msgid "Phone camera: every picture is blurred now"
-msgstr ""
-
 msgid "Phone camera: off"
 msgstr "Telefon kamerası: kapalı"
 
 msgid "Phone camera: on"
 msgstr "Telefon kamerası: açık"
-
-msgid "Phone camera: the stream was stopped"
-msgstr ""
 
 msgid "Phone mic"
 msgstr "Telefon mikrofonu"
@@ -9166,6 +9160,12 @@ msgstr "Kablosuz hata ayıklamayı aç ve telefonu bu bilgisayarla aynı ağda t
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Önce telefon mikrofonunu aç. Kamera kapalıyken sadece mikrofon yayın yapar."
+
+msgid "Turn the camera back on."
+msgstr ""
+
+msgid "Turn the camera off for every app. The sound carries on."
+msgstr ""
 
 msgid "Turn the effect off and set every slider back to default."
 msgstr "Efekti kapat ve tüm kaydırıcıları varsayılana sıfırla."

@@ -4907,17 +4907,11 @@ msgstr "L'app del telefono è aggiornata. Apri Telescope sul telefono."
 msgid "Phone camera"
 msgstr "Fotocamera del telefono"
 
-msgid "Phone camera: every picture is blurred now"
-msgstr ""
-
 msgid "Phone camera: off"
 msgstr "Fotocamera del telefono: non attiva"
 
 msgid "Phone camera: on"
 msgstr "Fotocamera del telefono: attiva"
-
-msgid "Phone camera: the stream was stopped"
-msgstr ""
 
 msgid "Phone mic"
 msgstr "Microfono del telefono"
@@ -9166,6 +9160,12 @@ msgstr "Attiva Debug wireless e tieni il telefono sulla stessa rete di questo co
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Attiva prima il microfono del telefono. Con la fotocamera disattivata, verrà trasmesso solo il microfono."
+
+msgid "Turn the camera back on."
+msgstr ""
+
+msgid "Turn the camera off for every app. The sound carries on."
+msgstr ""
 
 msgid "Turn the effect off and set every slider back to default."
 msgstr "Disattiva l'effetto e ripristina tutti i cursori sui valori predefiniti."

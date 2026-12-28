@@ -4907,17 +4907,11 @@ msgstr "फ़ोन ऐप अपडेट हो गया. फ़ोन प�
 msgid "Phone camera"
 msgstr "फ़ोन कैमरा"
 
-msgid "Phone camera: every picture is blurred now"
-msgstr ""
-
 msgid "Phone camera: off"
 msgstr "फ़ोन कैमरा: बंद"
 
 msgid "Phone camera: on"
 msgstr "फ़ोन कैमरा: चालू"
-
-msgid "Phone camera: the stream was stopped"
-msgstr ""
 
 msgid "Phone mic"
 msgstr "फ़ोन का माइक"
@@ -9166,6 +9160,12 @@ msgstr "वायरलेस डीबगिंग चालू करें �
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "पहले फ़ोन का माइक चालू करें. कैमरा बंद होने पर, सिर्फ़ माइक ही स्ट्रीम होता है."
+
+msgid "Turn the camera back on."
+msgstr ""
+
+msgid "Turn the camera off for every app. The sound carries on."
+msgstr ""
 
 msgid "Turn the effect off and set every slider back to default."
 msgstr "इफ़ेक्ट बंद करें और हर स्लाइडर को वापस डिफ़ॉल्ट पर सेट करें."

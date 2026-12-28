@@ -94,7 +94,7 @@ impl Desk {
     fn seen(&self) -> bool {
         let blurred = self.m.r.w.state.borrow().plugin_config("privacy_blur").unwrap()["now"] == true;
         let shows = |id: &&str| **id != **self.joined.borrow() && self.m.r.source(id).session().is_some_and(|s| s.worker.is_some());
-        !blurred && ["pixel", "oneplus"].iter().any(shows)
+        !blurred && !self.m.r.w.state.borrow().streams.covered && ["pixel", "oneplus"].iter().any(shows)
     }
 
     fn both(&self) {
@@ -194,11 +194,15 @@ const SILENT: [Way; 12] = [
     ("the mic, --action", |d| d.command("microphone.on", "toggle")),
 ];
 
-const HIDDEN: [Way; 7] = [
+const HIDDEN: [Way; 8] = [
     ("Blur now on the card", |d| d.click("privacy_blur", "control", vec![json!("now"), json!(1)])),
     ("Blur now, a key", |d| d.key("blur")),
     ("Blur now held, never let go", |d| d.key("blurhold")),
     ("Blur now, --action", |d| d.command("privacy_blur.now", "toggle")),
+    ("the camera button", |d| {
+        d.m.r.w.set_camera_on(false, false);
+        d.m.settle();
+    }),
     ("the camera's key", |d| d.key("camera")),
     ("camera off, a key", |d| d.key("cameraoff")),
     ("camera off, --action", |d| d.command("streaming.camera", "off")),

@@ -54,7 +54,9 @@ Mic only
 : The camera button{{ <button_icon name="camera" /> }} under the preview turns the camera off and keeps the mic. Apps see a waiting screen. Press it before starting and the button reads **Start mic only**. That's saved for the phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.
 
   {% <upcoming version="5.5.0"> %}
-  You can turn the camera and the mic both off during a stream. Both are then off until you turn them on. An app that starts the stream by opening the camera only turns on the camera.
+  It works for every kind of camera. With several cameras, a webcam or the mic off, every picture turns into the wait screen until you turn the camera back on. That includes cameras you start later, also after a restart.
+
+  An app that starts the stream by opening the camera turns on the camera and leaves the mic off.
   {% </upcoming> %}
 
 Tray icon

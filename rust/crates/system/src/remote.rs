@@ -49,38 +49,18 @@ pub(crate) fn run_own(host: &mut dyn Host, id: &str, p: &Value) -> Option<String
             Some(if running { tr("Streaming: stopped") } else { tr("Not streaming") })
         }
         "streaming.camera" => {
-            let on = host.is_camera_on();
-            // Several cameras, no mic or no phone: the camera can't go off alone, so every picture is blurred in its place
-            let blurs = on && !host.can_turn_camera_off().0;
-            let blurred = blurs && host.plugin_config("privacy_blur").is_some_and(|c| c["now"] == true);
             let want = match mode {
                 "on" => true,
                 "off" => false,
-                _ => !on || blurred,
+                _ => !host.is_camera_on(),
             };
-            if blurs && (blurred || !want) {
-                if host.run_action("privacy_blur", "privacy_blur.now", &json!({"mode": if want { "off" } else { "on" }})).is_some() {
-                    return Some(if want { tr("Phone camera: on") } else { tr("Phone camera: every picture is blurred now") });
-                }
-                if !host.is_streaming() && !host.is_starting() {
-                    return None;
-                }
-                host.stop_all_streams();
-                return Some(tr("Phone camera: the stream was stopped"));
-            }
-            if want != on {
-                host.set_camera_on(want, false);
-            }
+            // Off is asked for even when the shown camera is off: another one can still be on
+            host.set_camera_on(want, false);
             Some(if host.is_camera_on() { tr("Phone camera: on") } else { tr("Phone camera: off") })
         }
         "window.show_hide" => Some(if host.toggle_window() { tr(WINDOW_SHOWN) } else { tr("Telescope: hidden") }),
         _ => None,
     }
-}
-
-/// Why run_own() refused.
-pub(crate) fn why_own(host: &dyn Host, id: &str) -> Option<String> {
-    Some(host.can_turn_camera_off().1).filter(|why| id == "streaming.camera" && !why.is_empty())
 }
 
 /// Every action by its id in the order the plugins give them, this one's own where it sits (first when the host
@@ -263,10 +243,7 @@ pub(crate) fn answered(run: impl FnOnce() -> Value) -> Value {
 
 /// "Torch: This lens has no flash to use as a torch": an action that didn't run, with the reason its card gives. None without one.
 pub(crate) fn why_refused(host: &mut dyn Host, plugin: Option<&str>, action: &ActionSpec, params: &Value) -> Option<String> {
-    let why = match plugin {
-        Some(plugin) => host.why_not(plugin, &action.id, params),
-        None => why_own(host, &action.id),
-    };
+    let why = plugin.and_then(|plugin| host.why_not(plugin, &action.id, params));
     why.or_else(|| gone_choice(action, params)).map(|why| actions::slider_text(&action.label, &why))
 }
 

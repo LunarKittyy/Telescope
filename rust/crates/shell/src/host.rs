@@ -339,6 +339,9 @@ impl HostCamera for Ctx<'_> {
     fn is_camera_on(&self) -> bool {
         !self.state.streams.camera_off
     }
+    fn is_camera_covered(&self) -> bool {
+        self.state.streams.covered
+    }
     fn is_camera_off_auto(&self) -> bool {
         self.state.streams.camera_off_auto
     }

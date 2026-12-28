@@ -18,6 +18,7 @@ const WAITING_TEXT: &str = "Waiting for the first frame\u{2026}";
 const CAMERA_OFF_TEXT: &str = "Camera off\n\nThe phone's mic is still streaming.\nStopping the stream ends the mic too.";
 const ALL_OFF_TEXT: &str = "Camera and mic off";
 // Broken by hand like the rest: the stage doesn't wrap, and these are its longest lines
+const COVERED_TEXT: &str = "Camera off\n\nApps see no picture from any camera\nuntil you turn it back on.\nThe sound carries on.";
 const CAMERA_OFF_AUTO_TEXT: &str = "Camera off\n\nNo app was using the camera,\nso Telescope turned the camera off.\nThe phone's mic is still streaming, and the camera\nturns on again when an app opens it.";
 
 /// px the mouse has to move before a press is a drag, not a click.
@@ -143,7 +144,7 @@ impl Preview {
             return tr(IDLE_TEXT);
         }
         if !host.is_camera_on() {
-            return tr(if self.mic_off { ALL_OFF_TEXT } else if host.is_camera_off_auto() { CAMERA_OFF_AUTO_TEXT } else { CAMERA_OFF_TEXT });
+            return tr(if self.mic_off { ALL_OFF_TEXT } else if host.is_camera_covered() { COVERED_TEXT } else if host.is_camera_off_auto() { CAMERA_OFF_AUTO_TEXT } else { CAMERA_OFF_TEXT });
         }
         tr(WAITING_TEXT)
     }
@@ -151,11 +152,12 @@ impl Preview {
     /// The stage and preview bar as they are now; clear drops the frame the window drew (_clear).
     fn render(&self, host: &mut dyn Host, clear: bool) {
         let camera_on = host.is_camera_on();
-        let (can, why) = host.can_turn_camera_off();
-        let tip = if !camera_on {
+        let tip = if host.is_camera_covered() {
+            tr("Turn the camera back on.")
+        } else if !camera_on {
             tr("Turn the phone's camera back on.")
-        } else if !can {
-            why
+        } else if !host.can_turn_camera_off().0 {
+            tr("Turn the camera off for every app. The sound carries on.")
         } else if host.is_streaming() {
             tr("Turn the phone's camera off and keep streaming its mic.")
         } else {
@@ -168,7 +170,6 @@ impl Preview {
             "stage-text": if self.hidden { tr("Preview hidden") } else { self.idle_text(host) },
             "camera-off": !self.hidden && host.is_streaming() && !camera_on,
             "camera-on": camera_on,
-            "camera-enabled": !camera_on || can,
             "camera-tip": tip,
             "popout": self.popout,
             "popout-asks": self.popout_asks,
@@ -668,7 +669,7 @@ mod tests {
         let (mut p, mut host) = ready();
         host.can_turn_off = Some((true, String::new()));
         p.on_event(&mut host, &Event::MicChanged { enabled: true, muted: false });
-        assert_eq!((card(&host)["camera-on"].as_bool(), card(&host)["camera-enabled"].as_bool()), (Some(true), Some(true)));
+        assert_eq!(card(&host)["camera-on"], true);
         click(&mut p, &mut host, "camera-clicked");
         assert!(host.camera_off);
         p.on_event(&mut host, &Event::CameraOnChanged { on: false });
@@ -683,16 +684,18 @@ mod tests {
     }
 
     #[test]
-    fn the_camera_can_only_go_off_with_the_mic_on() {
+    fn a_camera_that_cant_go_off_alone_goes_off_for_every_app_and_the_stage_says_so() {
         let (mut p, mut host) = ready();
-        host.can_turn_off = Some((false, "Turn the mic on first: with both off there's nothing to stream.".into()));
-        p.on_event(&mut host, &Event::MicChanged { enabled: false, muted: false });
-        let c = card(&host);
-        assert_eq!(c["camera-enabled"], false);
-        assert!(c["camera-tip"].as_str().unwrap().contains("mic"));
-        host.camera_off = true;
+        host.can_turn_off = Some((false, "Only while one camera streams.".into()));
+        host.streaming = true;
+        p.on_event(&mut host, &Event::MicChanged { enabled: true, muted: false });
+        assert!(card(&host)["camera-tip"].as_str().unwrap().contains("every app"));
+        (host.camera_off, host.camera_covered) = (true, true);
         p.on_event(&mut host, &Event::CameraOnChanged { on: false });
-        assert_eq!(card(&host)["camera-enabled"], true);
+        let c = card(&host);
+        assert_eq!((c["camera-off"].as_bool(), c["stage-text"].as_str(), c["camera-tip"].as_str()), (Some(true), Some(COVERED_TEXT), Some("Turn the camera back on.")));
+        p.on_event(&mut host, &Event::MicChanged { enabled: false, muted: false });
+        assert_eq!(card(&host)["stage-text"], ALL_OFF_TEXT);
     }
 
     #[test]

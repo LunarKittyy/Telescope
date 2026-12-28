@@ -4916,17 +4916,11 @@ msgstr "Приложение на телефоне обновлено. Откр�
 msgid "Phone camera"
 msgstr "Камера телефона"
 
-msgid "Phone camera: every picture is blurred now"
-msgstr ""
-
 msgid "Phone camera: off"
 msgstr "Камера телефона: выкл."
 
 msgid "Phone camera: on"
 msgstr "Камера телефона: вкл."
-
-msgid "Phone camera: the stream was stopped"
-msgstr ""
 
 msgid "Phone mic"
 msgstr "Микрофон телефона"
@@ -9183,6 +9177,12 @@ msgstr "Включи беспроводную отладку и держи те�
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Сначала включи микрофон телефона. При выключенной камере транслируется только звук с микрофона."
+
+msgid "Turn the camera back on."
+msgstr ""
+
+msgid "Turn the camera off for every app. The sound carries on."
+msgstr ""
 
 msgid "Turn the effect off and set every slider back to default."
 msgstr "Выключить эффект и сбросить все ползунки до значений по умолчанию."

@@ -4898,16 +4898,10 @@ msgstr ""
 msgid "Phone camera"
 msgstr ""
 
-msgid "Phone camera: every picture is blurred now"
-msgstr ""
-
 msgid "Phone camera: off"
 msgstr ""
 
 msgid "Phone camera: on"
-msgstr ""
-
-msgid "Phone camera: the stream was stopped"
 msgstr ""
 
 msgid "Phone mic"
@@ -9124,6 +9118,12 @@ msgid "Turn on Wireless debugging and keep the phone on the same network as this
 msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
+msgstr ""
+
+msgid "Turn the camera back on."
+msgstr ""
+
+msgid "Turn the camera off for every app. The sound carries on."
 msgstr ""
 
 msgid "Turn the effect off and set every slider back to default."

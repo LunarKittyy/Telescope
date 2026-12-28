@@ -111,14 +111,14 @@ fn the_camera_goes_off_and_on_while_the_stream_and_mic_carry_on() {
 }
 
 #[test]
-fn the_camera_stays_on_without_the_mic() {
+fn without_the_mic_the_phone_films_on_under_the_wait_screen() {
     let r = with_mic("camera-no-mic", false);
     r.start();
     r.pump();
     assert!(!can_turn_off(&r).0);
     r.w.set_camera_on(false, false);
     r.pump();
-    assert!(r.host_says_camera_on() && sent(&r).is_empty() && changes(&r).is_empty());
+    assert!(!r.host_says_camera_on() && sent(&r).is_empty() && r.w.state.borrow().streams.covered);
 }
 
 #[test]
@@ -331,12 +331,12 @@ fn hooks_and_events_about_the_camera_read_it_as_it_is_now() {
 }
 
 #[test]
-fn the_mic_coming_on_lets_the_preview_turn_the_camera_off() {
+fn the_mic_coming_on_lets_the_phones_camera_go_off() {
     let r = previewing("camera-mic-enables", false);
     r.start();
     r.worker(0).says("ok", "Streaming");
     r.pump();
-    assert!(!r.flag("p0-camera-enabled"), "nothing would stream with the camera off");
+    assert!(r.text("p0-camera-tip").contains("every app"), "nothing would stream with the phone's camera off");
     {
         let mut state = r.w.state.borrow_mut();
         let mic = state.index("microphone").unwrap();
@@ -344,7 +344,7 @@ fn the_mic_coming_on_lets_the_preview_turn_the_camera_off() {
     }
     r.emit(Event::MicChanged { enabled: true, muted: false });
     r.pump();
-    assert!(r.flag("p0-camera-enabled"));
+    assert!(r.text("p0-camera-tip").contains("phone's camera off"), "{}", r.text("p0-camera-tip"));
 }
 
 #[test]
@@ -521,13 +521,82 @@ fn with_the_camera_off_a_phone_that_stops_answering_is_looked_for() {
     assert!(!r.source("pixel").recovering());
 }
 
+fn settings(r: &Rig) -> Value {
+    assert!(r.w.state.borrow_mut().save_now());
+    serde_json::from_str(&std::fs::read_to_string(r.dir.join(CONFIG_FILENAME)).unwrap()).unwrap()
+}
+
+/// The camera is off for every picture, which photos keep to as well.
+fn covered(r: &Rig) -> bool {
+    let state = r.w.state.borrow();
+    state.streams.covered && r.streaming().iter().all(|id| state.picture_hidden_for(id))
+}
+
 #[test]
-fn with_two_cameras_neither_turns_its_camera_off() {
+fn with_two_cameras_the_camera_goes_off_for_both_and_the_sound_carries_on() {
     let r = on_air("camera-two");
     r.add("oneplus");
+    r.worker(1).says("ok", "Streaming");
     r.pump();
-    let (ok, why) = can_turn_off(&r);
-    assert!(!ok && why.contains("one camera"), "{why}");
+    assert!(!can_turn_off(&r).0 && !covered(&r));
+    r.w.set_camera_on(false, false);
+    r.pump();
+    assert!(covered(&r) && !r.host_says_camera_on());
+    assert_eq!((r.streaming(), r.workers_made()), (vec!["pixel".to_string(), "oneplus".to_string()], 2), "both stream on");
+    assert_eq!(r.text("status"), "Camera off");
+    r.w.with_flow(|flow, host| flow.reconnect_stream(host, None));
+    r.until("it's back", |r| r.source("pixel").has_session());
+    r.pump();
+    assert!(covered(&r), "a reconnect shows nobody");
+    r.stop(Some("oneplus"));
+    r.pump();
+    assert!(covered(&r));
+    r.w.set_camera_on(true, false);
+    r.pump();
+    assert!(!covered(&r) && r.host_says_camera_on());
+    assert!(!r.w.state.borrow().picture_hidden_for("pixel"));
+}
+
+#[test]
+fn turned_off_with_nothing_streaming_every_camera_that_starts_is_covered_after_a_restart_too() {
+    let r = with_mic("camera-off-idle", false);
+    r.w.set_camera_on(false, false);
+    r.pump();
+    assert!(!r.host_says_camera_on());
+    assert_eq!(r.text("start-text"), "Start streaming", "it has a picture to cover");
+    r.start();
+    r.add("oneplus");
+    r.pump();
+    assert!(covered(&r) && r.streaming().len() == 2);
+    let saved = settings(&r);
+    assert_eq!(saved["cameras_off"], true);
+    drop(r);
+    let again = Rig::seeded("camera-off-idle-again", saved, |_, _| Vec::new());
+    again.start();
+    again.pump();
+    assert!(covered(&again));
+    again.w.set_camera_on(true, false);
+    again.pump();
+    assert!(settings(&again).get("cameras_off").is_none());
+}
+
+#[test]
+fn turning_the_camera_off_also_covers_one_streaming_next_to_a_phone_with_its_camera_off() {
+    let r = on_air("camera-off-other");
+    r.w.set_camera_on(false, false);
+    r.add("oneplus");
+    r.pump();
+    assert!(!r.w.state.borrow().streams.covered, "adding it was somebody's wish");
+    for shown in ["pixel", "oneplus"] {
+        r.w.with_flow(|flow, host| flow.focus_stream(host, shown));
+        r.w.set_camera_on(false, false);
+        r.pump();
+        assert!(r.w.state.borrow().picture_hidden_for("oneplus"), "with the panels on {shown}");
+        r.w.with_flow(|flow, host| flow.focus_stream(host, "oneplus"));
+        r.w.set_camera_on(true, false);
+        r.pump();
+        assert!(!r.w.state.borrow().picture_hidden_for("oneplus"));
+    }
 }
 
 #[test]
@@ -622,12 +691,12 @@ fn a_camera_off_stream_on_an_extra_camera_gets_its_wait_screen() {
 }
 
 #[test]
-fn the_mic_switched_on_from_its_card_enables_the_camera_button_at_once() {
+fn the_mic_switched_on_from_its_card_changes_the_camera_button_at_once() {
     let r = previewing("camera-mic-card", false);
     r.start();
     r.worker(0).says("ok", "Streaming");
     r.pump();
-    assert!(!r.flag("p0-camera-enabled"));
+    assert!(r.text("p0-camera-tip").contains("every app"));
     {
         let mut state = r.w.state.borrow_mut();
         let mic = state.index("microphone").unwrap();
@@ -638,7 +707,7 @@ fn the_mic_switched_on_from_its_card_enables_the_camera_button_at_once() {
     r.w.state.borrow_mut().deliver_events();
     r.w.process();
     r.pump();
-    assert!(r.flag("p0-camera-enabled"), "the button stayed disabled with the mic on");
+    assert!(r.text("p0-camera-tip").contains("phone's camera off"), "{}", r.text("p0-camera-tip"));
 }
 
 #[test]
@@ -647,13 +716,13 @@ fn the_preview_button_follows_the_camera_off_and_on_with_the_mic_running() {
     r.start();
     r.worker(0).says("ok", "Streaming");
     r.pump();
-    assert!(r.flag("p0-camera-enabled") && r.flag("p0-camera-on"));
+    assert!(r.flag("p0-camera-on"));
     r.w.set_camera_on(false, false);
     r.pump();
-    assert!(r.flag("p0-camera-enabled") && !r.flag("p0-camera-on"), "off stays clickable so the camera can come back");
+    assert!(!r.flag("p0-camera-on"));
     r.w.set_camera_on(true, false);
     r.pump();
-    assert!(r.flag("p0-camera-enabled") && r.flag("p0-camera-on"));
+    assert!(r.flag("p0-camera-on"));
     assert_eq!(r.streaming(), ["pixel"]);
     assert!(r.source("pixel").session().unwrap().worker.is_some());
 }
@@ -664,8 +733,8 @@ fn the_preview_button_follows_a_second_camera_starting() {
     r.start();
     r.worker(0).says("ok", "Streaming");
     r.pump();
-    assert!(r.flag("p0-camera-enabled"));
+    assert!(r.text("p0-camera-tip").contains("phone's camera off"), "{}", r.text("p0-camera-tip"));
     r.add("oneplus");
     r.pump();
-    assert!(!r.flag("p0-camera-enabled"), "only while one camera streams");
+    assert!(r.text("p0-camera-tip").contains("every app"), "one alone can't go off any more");
 }

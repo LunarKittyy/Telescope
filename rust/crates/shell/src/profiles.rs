@@ -74,6 +74,18 @@ pub fn mic_only(cfg: &Value) -> BTreeSet<String> {
     devices.filter(|(_, v)| v.get("mic_only") == Some(&Value::Bool(true))).map(|(id, _)| id.clone()).collect()
 }
 
+/// Set at the top of the file while the camera is off for every picture (CameraCover), which a crash or a restart doesn't end.
+pub const CAMERAS_OFF: &str = "cameras_off";
+
+pub fn set_cameras_off(cfg: &mut Value, off: bool) {
+    let Some(map) = cfg.as_object_mut() else { return };
+    if off {
+        map.insert(CAMERAS_OFF.into(), Value::Bool(true));
+    } else {
+        map.shift_remove(CAMERAS_OFF);
+    }
+}
+
 /// Writes ids as devices.<id>.mic_only and takes it off every other device.
 pub fn set_mic_only(cfg: &mut Value, ids: &BTreeSet<String>) {
     if let Some(devices) = cfg.get_mut("devices").and_then(Value::as_object_mut) {

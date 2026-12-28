@@ -25,11 +25,12 @@ export component PreviewCard inherits Rectangle {
     // What the stage draws until there's a picture (StartStage): which look, how far a start has come (0 none, 1 to 3, -1 failed) and what it waits for
     in property <int> start-step;
     in property <string> start-text;
+    // With every picture covered the frames keep coming, and the stage says the camera is off
+    property <bool> pictured: has-frame && !camera-off;
     property <bool> art: StartArt.look != "" && showing && !camera-off;
     in property <bool> showing: true;
     in property <string> toggle-text;
     in property <bool> camera-on: true;
-    in property <bool> camera-enabled: true;
     in property <string> camera-tip;
     // The pop-out window is open (the window opens it, preview.rs), and how often Pop out asked to bring it forward
     in property <bool> popout;
@@ -105,7 +106,7 @@ export component PreviewCard inherits Rectangle {
             accessible-role: image;
             accessible-label: @tr("Preview");
             // The first picture takes the idle text's place in one frame and comes up to full
-            if has-frame: Rectangle {
+            if pictured: Rectangle {
                 width: parent.width;
                 height: parent.height;
                 opacity: art ? 1 : arrival.solid;
@@ -118,14 +119,14 @@ export component PreviewCard inherits Rectangle {
                     image-rendering: smooth;
                 }
             }
-            if has-frame && has-overlay: Image {
+            if pictured && has-overlay: Image {
                 width: parent.width;
                 height: parent.height;
                 source: overlay;
                 image-fit: contain;
                 image-rendering: smooth;
             }
-            if has-frame && (layer-paths.length > 0 || layer-texts.length > 0): Rectangle {
+            if pictured && (layer-paths.length > 0 || layer-texts.length > 0): Rectangle {
                 x: pic-x;
                 y: pic-y;
                 width: pic-width;
@@ -150,7 +151,7 @@ export component PreviewCard inherits Rectangle {
                     font-size: t.size;
                 }
             }
-            if has-frame && !warped: PreviewMarks {
+            if pictured && !warped: PreviewMarks {
                 x: pic-x;
                 y: pic-y;
                 width: pic-width;
@@ -162,7 +163,7 @@ export component PreviewCard inherits Rectangle {
                 held-out: Theme.warn;
                 font: Theme.font;
             }
-            if !has-frame && !art: VerticalLayout {
+            if !pictured && !art: VerticalLayout {
                 alignment: center;
                 spacing: Theme.u(6);
                 if camera-off: HorizontalLayout {
@@ -312,7 +313,6 @@ export component PreviewCard inherits Rectangle {
                         name: @tr("Device camera");
                         hue: Theme.plugin-hue("preview");
                         checked: camera-on;
-                        enabled: camera-enabled;
                         tip: camera-on ? @tr("Camera on") : @tr("Camera off");
                         tip-detail: camera-tip;
                         shortcut: "streaming.camera";
