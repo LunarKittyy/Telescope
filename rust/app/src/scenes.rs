@@ -2334,6 +2334,29 @@ pub fn all() -> Vec<Scene> {
             ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
         }
     }));
+    // A shortcut for one of several cameras: the list with one, its editor, and the editor's Camera list, with three cameras, with nine and with long names
+    for (id, cameras, press) in [("shortcut-camera-list", 3, 0), ("shortcut-camera-list-long", 10, 0), ("shortcut-camera", 3, 1), ("shortcut-camera-open", 3, 2), ("shortcut-camera-long", 10, 1), ("shortcut-camera-nine", 9, 2), ("shortcut-camera-number", 3, 1)] {
+        scenes.push(Scene::new(id, move || {
+            let phones = SceneLink { paired: cameras, ..quiet() }.phones();
+            let desk = &phones[1];
+            let mut config = main_window_config(true);
+            config["plugin_configs"]["connection"]["phones"] = phones.iter().map(|p| json!({"id": p.id, "name": p.name, "token": "token", "ips": [], "active_ip": null})).collect();
+            config["plugin_configs"]["shortcuts"] = json!({"bindings": [
+                {"id": "a", "keys": "Ctrl+Alt+T", "action": "camera.torch", "params": {"mode": "toggle", "camera": desk.id}, "camera_name": desk.name, "global": true},
+                {"id": "b", "keys": "Ctrl+Alt+M", "action": "microphone.mute", "params": {"mode": "hold"}, "global": true},
+                {"id": "c", "keys": "F8", "action": "transforms.flip_horizontal", "params": {}, "global": false}]});
+            let mut edit = format!("Edit Torch: switch on or off ({})", desk.name);
+            if id.ends_with("number") {
+                config["plugin_configs"]["shortcuts"]["bindings"][0] = json!({"id": "a", "keys": "Ctrl+Alt+Z", "action": "transforms.zoom", "params": {"op": "up", "amount": 0.5, "camera": "phone-2"}, "camera_name": "Desk phone", "global": true});
+                edit = "Edit Zoom: increase by 0.50× (Desk phone)".into();
+            }
+            let press = [edit, "Camera".to_string()][..press].to_vec();
+            Setup {
+                page: Page::SettingsPress { tab: "shortcuts".into(), press, hover: String::new() },
+                ..Setup::window(Some(services_with(SceneLink { paired: cameras, ..quiet() }, Changes { hotkeys: true, ..Changes::default() })), config, SETTINGS_SIZE.0, SETTINGS_SIZE.1)
+            }
+        }));
+    }
     // translation_scenes_setup's pages: the settings window on a tab as Setup leaves it
     for (id, tab) in [("setup-about", "about"), ("setup-module-not-loaded", "devices"), ("setup-module-ready", "devices")] {
         scenes.push(Scene::new(id, move || {
