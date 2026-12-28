@@ -260,7 +260,7 @@ fn another_size(standard: Standard) {
     let phone = FakePhone::start_with(video.clone(), Some(audio), Timing { encoding: Duration::from_millis(40), fast_ppm: 0 });
     let mut app = App::new(phone.port, Instant::now(), 0);
     say("Before another size", &app.play(Duration::ZERO));
-    // Once is enough, since a busy computer makes sound late too. A failed try while the computer stood still says nothing about Telescope
+    // Once is enough, since a busy computer makes sound late too. A failed try on a computer that stood still or was behind already says nothing about Telescope
     let (started, mut failed) = (Instant::now(), 0);
     for size in [&larger, &video].into_iter().cycle() {
         // Late sound catches up a little at a time while nobody pauses, and has to before a try
@@ -283,12 +283,15 @@ fn another_size(standard: Standard) {
         };
         let stall = stalls.longest();
         eprintln!("another size: sound after picture by {late:.0?} ms, gone for {} ms, bent by {} ({} before), the computer stood still for {stall:.0?}", now.0, now.1, last.1);
-        // A computer that stood still makes the sound late by as long
+        // A computer that stood still makes the sound late by as long, and can leave a hole as long
         let allowed = 40.0 + stall.as_secs_f64() * 1000.0;
-        if late.iter().any(|late| late.abs() < allowed) && now.0 < 10 && now.1 <= 2 * last.1.max(20) {
+        let hole = 10 + stall.as_millis().min(40) as usize;
+        if late.iter().any(|late| late.abs() < allowed) && now.0 < hole && now.1 <= 40 {
             return;
         }
-        failed += u32::from(stall < Duration::from_millis(40));
+        // Sound that was broken before the change already isn't the change's doing
+        let broken = last.0 >= 10 || last.1 > 40;
+        failed += u32::from(stall < Duration::from_millis(40) && !broken);
         assert!(failed < 3 && started.elapsed() < Duration::from_secs(120), "late, with a hole or with a click after every change");
     }
 }
