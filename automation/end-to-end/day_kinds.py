@@ -18,7 +18,7 @@ class Kinds:
     RESTARTS = ("restart", "plugin off", "reset all", "added plugin")
 
     def open_kind(self, kind: str) -> None:
-        self.kind, self.looks, self.told_of_card, self.many = kind, [], 0, False
+        self.kind, self.looks, self.told_of_card, self.many, self.starting = kind, [], 0, False, False
 
     def close_kind(self) -> None:
         self.rig.lab.trick("slow", 0)
@@ -126,6 +126,7 @@ class Kinds:
                     if "No stream is running" not in str(e):
                         raise
         self.small()
+        self.its_mcp()  # two of the hands use it
         hands = [threading.Thread(target=hand, args=(does,)) for does in (at_deck, at_window, asking)]
         for h in hands:
             h.start()
@@ -145,6 +146,7 @@ class Kinds:
     def start_stop_once(self) -> str:
         self.streaming = not self.streaming
         said = self.act("streaming.start_stop", mode="start" if self.streaming else "stop")
+        self.starting = self.streaming
         return f"{'start' if self.streaming else 'stop'} ({said})"
 
     def no_layout(self) -> str:
@@ -152,11 +154,18 @@ class Kinds:
         self.layout = None
         return "layout off"
 
+    def shown_soon(self) -> bool:
+        """Whether a camera can be changed: a pick during a start shows that camera once every one of them started, and a change right behind it goes to the one shown until then."""
+        if self.streaming and self.live() and self.starting:
+            wait("Every camera having started", lambda: not self.its_mcp().tool("status")["streaming"]["starting"], 30)
+            self.starting = False
+        return self.streaming and bool(self.live())
+
     def turn_any(self) -> str:
-        return self.turn() if self.streaming and self.live() else self.pick_layout()
+        return self.turn() if self.shown_soon() else self.pick_layout()
 
     def effect_any(self) -> str:
-        return self.effect() if self.streaming and self.live() else self.pick_layout()
+        return self.effect() if self.shown_soon() else self.pick_layout()
 
     # Bad surroundings
 
@@ -242,21 +251,25 @@ class Kinds:
     def network(self) -> str:
         """The computer leaves the network and comes back."""
         gone = self.dice.choice([1, 4, 14])
-        self.shut_stopped_page()
+        stopped = self.page_stopped()
         self.rig.lab.computer(False)
         time.sleep(gone)
         self.rig.lab.computer(True)
+        if stopped:
+            self.stays_stopped()
         return f"gone for {gone} s"
 
     def sleeps(self) -> str:
         """The lid shut for a while: the app stands still and the network is gone."""
         for_ = self.dice.choice([3, 12, 30])
-        self.shut_stopped_page()
+        stopped = self.page_stopped()
         self.desktop.sleep()
         time.sleep(for_)
         self.desktop.wake()
         # The accessibility service leaves an app out for a while that didn't answer it
         wait("Accessibility after sleep", self.desktop.window, 60)
+        if stopped:
+            self.stays_stopped()
         return f"for {for_} s"
 
     def sound_server(self) -> str:

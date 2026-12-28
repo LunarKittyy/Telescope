@@ -13,7 +13,7 @@ def run(rig):
     try:
         day.use(seconds=None if rig.args.steps else 200, steps=rig.args.steps or 1000)
         after = day.rest()
-        before = day.before if day.before_of == day.started else after  # the last start may not have seen enough use to compare
+        before = day.before if day.before_of == day.started and day.more_cameras() <= day.before_with else after  # the last start or set of cameras may not have seen enough use to compare
     finally:
         day.end()
     rig.notes.append(f"{day.at} steps, " + ", ".join(f"{what} {before[what]:.0f} to {now:.0f}{LIMITS[what][1]}" for what, now in after.items()))

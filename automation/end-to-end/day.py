@@ -424,6 +424,12 @@ class Day(Outputs, Picture, Setup, Kinds):
                     time.sleep(1)
         except Trouble as e:
             took, problem = time.monotonic() - began, str(e)
+            if "answer in time" in problem and self.desktop.alive and waits_for_processor() > 30:
+                # Where the window's thread was is in stacks-*.txt
+                print(f"{self.at:4} busy {took:4.1f} s  {name} -> {problem}", flush=True)
+                self.recover()
+                self.new_log()
+                return True
         self.watch_stack()
         for line in self.in_between(began, before, no_wall and self.no_wall() and not self.many):
             self.tell(name, line)
@@ -475,8 +481,12 @@ class Day(Outputs, Picture, Setup, Kinds):
         with open(folder / "found.txt", "a") as out:
             out.write(f"{time.strftime('%H:%M:%S')} {self.found[-1]}   [{'streaming' if self.streaming else 'stopped'} {self.layout or ''} {self.places}, hidden {self.hidden}, {self.changed}{', hides crowds' if self.hides_crowds else ''}{', two people' if self.cameras.people > 1 else ''}]\n")
         self.rig.lab.screenshot(folder / f"{self.at}-preview.png")
+        if self.desktop.alive:
+            (folder / f"{self.at}-says.txt").write_text("".join(f"{role}: {name}\n" for role, name, _ in self.desktop.nodes()))
         self.tall(above=0)
         self.rig.lab.screenshot(folder / f"{self.at}-window.png")
+        self.tall(above=1000)  # where a dialog is
+        self.rig.lab.screenshot(folder / f"{self.at}-dialog.png")
         self.tall()
         for slot in self.watches:
             if frames := (self.extra.at(slot) if slot else self.rig.camera).since(0):
@@ -494,13 +504,18 @@ class Day(Outputs, Picture, Setup, Kinds):
     def banner(self) -> str:
         """A banner on the window although everything works."""
         names = [name for role, name, _ in self.desktop.nodes() if role == "panel"]
-        return next((n for n in names if n in self.told and not (self.waiting() and "isn't set up yet" in n)), "")
+        busy = waits_for_processor() > 30  # then a phone's frames do come late
+        return next((n for n in names if n in self.told and not (self.waiting() and "isn't set up yet" in n) and not (busy and n.startswith("Can't keep up"))), "")
 
     def recover(self) -> None:
         """Back to something that works, so one fault isn't counted in every step after it."""
         try:
             for title in ("Settings", "Cameras"):
                 self.rig.lab.close_windows(title)
+            if self.desktop.alive:
+                # An action given up on is still carried out once the app gets to it
+                self.hidden = False
+                wait("An answer after what went wrong", self.shows_again, 60)
             self.changed_back()
             self.cameras.people = 1
             if self.hides_crowds:
@@ -525,6 +540,15 @@ class Day(Outputs, Picture, Setup, Kinds):
             self.desktop.start()
             self.tall()
             self.streaming, self.layout, self.hidden = False, None, False
+
+    def shows_again(self) -> bool:
+        try:
+            self.act("privacy_blur.now", mode="off")
+        except Trouble as e:
+            if "answer in time" in str(e):
+                return False
+            raise
+        return True
 
     def someone(self) -> str:
         """One of the cameras to be seen, with the cards showing its settings."""
@@ -1036,6 +1060,9 @@ class Day(Outputs, Picture, Setup, Kinds):
         use = self.desktop.use()
         return {**use, "files": use["files"] - 6 * len(self.shared), "processor": (worked() - before) / 5 * 100}  # PipeWire takes six files for each camera shared with other programs
 
+    def more_cameras(self) -> int:
+        return sum(self.extra.at(n) is not None for n in (1, 2, 3))
+
     def use(self, seconds: int | None, steps: int, first: int = 20) -> None:
         """Goes on for this long or this many steps. What it takes up at rest is measured first after `first` of them, and again for each new start that has seen some use."""
         until = time.monotonic() + (seconds or 1 << 30)
@@ -1043,7 +1070,7 @@ class Day(Outputs, Picture, Setup, Kinds):
             if self.kind == "long" and self.at % LONG_LOOKS == 0 and len(self.looks) * LONG_LOOKS <= self.at:
                 self.look_at_use()
             # More virtual cameras take files and threads of their own, for good
-            there = sum(self.extra.at(n) is not None for n in (1, 2, 3))
+            there = self.more_cameras()
             if self.at >= first and (self.before_of != self.started or there > self.before_with) and self.at - self.started >= 10:
                 self.before, self.before_of, self.before_with = self.rest(), self.started, there
                 print(f"     at rest: {self.before}", flush=True)
