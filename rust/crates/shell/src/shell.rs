@@ -544,6 +544,8 @@ pub struct State {
     start_cfg: Option<Value>,
     pub bus: EventBus,
     pub effects: Vec<Effect>,
+    /// A camera that was removed while the panels still hold its settings, which aren't saved again.
+    forgotten: Option<String>,
     /// The window still has effects to carry out: posts wait until it has.
     pub(crate) carrying_out: bool,
     pub packet_makers: PacketMakers,
@@ -728,6 +730,7 @@ impl State {
             file,
             bus,
             effects: Vec::new(),
+            forgotten: None,
             carrying_out: false,
             packet_makers: PacketMakers::default(),
             selected: None,
@@ -1496,6 +1499,7 @@ impl State {
 
     /// _apply_device_profile: each device-local plugin back to its defaults, then the device's saved settings.
     pub fn apply_device_profile(&mut self, id: Option<&str>, cfg: &Value) {
+        self.forgotten = None;
         let saved = profiles::device_plugin_configs(cfg, id);
         for i in 0..self.slots.len() {
             let (name, local, defaults) = (self.slots[i].info.name.clone(), self.slots[i].info.device_local, self.slots[i].defaults.clone());
@@ -1524,7 +1528,7 @@ impl State {
 
     /// _save_profile: the named plugins' device-local settings stored as id's.
     pub fn save_profile(&mut self, id: Option<&str>, names: &[String]) {
-        let Some(id) = id.filter(|i| !i.is_empty()) else { return };
+        let Some(id) = id.filter(|i| !i.is_empty() && self.forgotten.as_deref() != Some(i)) else { return };
         let loaded = self.file.load_strict();
         let saved = loaded.as_ref().map(|cfg| profiles::device_plugin_configs(cfg, Some(id))).unwrap_or_default();
         let sections: Vec<PluginSection> = (0..self.slots.len())
@@ -1564,6 +1568,7 @@ impl State {
 
     /// _apply_device_profile for the named plugins only: their defaults, then id's saved settings.
     pub fn apply_profile(&mut self, id: Option<&str>, names: &[String]) {
+        self.forgotten = None;
         let cfg = self.settings_now();
         let saved = profiles::device_plugin_configs(&cfg, id);
         for i in 0..self.slots.len() {
@@ -1924,7 +1929,7 @@ impl State {
     fn profile_sections(&self, cfg: &Value, picked: Option<&str>) -> Vec<PluginSection> {
         (0..self.slots.len()).filter(|&i| self.slots[i].info.device_local && !self.slots[i].info.name.is_empty())
             .filter_map(|i| {
-                let id = self.profile_key(i, picked)?;
+                let id = self.profile_key(i, picked).filter(|id| self.forgotten.as_ref() != Some(id))?;
                 let saved = profiles::device_plugin_configs(cfg, Some(&id));
                 let name = &self.slots[i].info.name;
                 self.config_of(i, saved.get(name)).map(|config| PluginSection { plugin: name.clone(), device: Some(id), config })
@@ -2135,6 +2140,9 @@ impl State {
         self.mic_only.borrow_mut().remove(id);
         self.unsaved_profiles.retain(|s| s.device.as_deref() != Some(id));
         self.unsaved_copies.retain(|(_, new)| new != id);
+        if self.selected.as_deref() == Some(id) {
+            self.forgotten = Some(id.into());
+        }
         if let Ok(mut cfg) = self.file.load_strict() {
             if profiles::forget_device(&mut cfg, id) {
                 self.file.save(&mut cfg);
@@ -3372,6 +3380,24 @@ mod tests {
         assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], 7);
         assert_eq!(s.effects, vec![Effect::Start { interactive: true }]);
         assert!(matches!(s.bus.next(), Some(Event::DeviceChanged { source_id }) if source_id == "B"));
+    }
+
+    #[test]
+    fn a_removed_camera_that_is_added_again_saves_its_new_settings() {
+        let mut s = state();
+        s.register(stub("transforms", json!({"zoom": 1}), true).0).unwrap();
+        s.switch_device(None, Some("A"));
+        s.with_plugin(0, |p| p.set_config(&json!({"zoom": 5})).unwrap());
+        assert!(s.save_now());
+        s.forget_device_settings("A");
+        assert!(s.save_now());
+        s.save_profile(Some("A"), &["transforms".into()]);
+        assert!(s.file.load()["devices"].get("A").is_none(), "the panels still hold what it had");
+        s.switch_device(None, Some("A"));
+        assert_eq!(s.plugin_config("transforms").unwrap()["zoom"], 1);
+        s.with_plugin(0, |p| p.set_config(&json!({"zoom": 7})).unwrap());
+        assert!(s.save_now());
+        assert_eq!(s.file.load()["devices"]["A"]["plugin_configs"]["transforms"]["zoom"], 7);
     }
 
     #[test]

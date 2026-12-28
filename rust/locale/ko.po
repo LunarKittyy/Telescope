@@ -5526,12 +5526,12 @@ msgid "Remove \"{name}\" from your sources?"
 msgstr ""
 
 #, python-brace-format
-msgid "Remove \"{name}\"? Its link stops working."
-msgstr ""
-
-#, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
 msgstr "\"{name}\"을(를) 제거할까요? 이 컴퓨터에서 해당 카메라 설정이 삭제되며, Telescope와 연결할 수 있는 상태라면 휴대폰에서도 페어링이 해제돼요."
+
+#, python-brace-format
+msgid "Remove \"{name}\"? This deletes its presets and camera settings on this computer, and its link stops working."
+msgstr ""
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code."

@@ -1287,7 +1287,7 @@ impl BrowserCameraPlugin {
         h.emit(Event::SourceAdded { source_id: id });
     }
 
-    /// Removed in Sources: its links end at once. An added camera goes with its settings, the first one stays to be added again.
+    /// Removed in Sources: its links end at once and its settings go. An added camera goes with them, the first one stays to be added again.
     pub fn forget_camera(&mut self, h: &mut dyn BrowserHost, sid: &str) {
         let Some(camera) = self.camera(sid).cloned() else { return };
         if self.shared.waiting().as_deref() == Some(sid) {
@@ -1298,6 +1298,7 @@ impl BrowserCameraPlugin {
             self.links.renew(sid);
             self.cut_off(h, &camera);
             self.forget_name(h, &camera);
+            h.forget_device_settings(sid);
         } else {
             self.cameras.retain(|c| c.id != sid);
             self.links.remove(sid);

@@ -617,7 +617,7 @@ fn every_remembered_browser_with_settings_becomes_a_camera_and_stays_one() {
 }
 
 #[test]
-fn removing_the_first_camera_renews_its_link_and_keeps_it_to_add_again() {
+fn removing_the_first_camera_ends_its_link_and_settings_and_keeps_it_to_add_again() {
     let mut r = Rig::new();
     r.select(SOURCE_ID);
     let (feed, gen) = r.arrive(SOURCE_ID, "");
@@ -629,7 +629,7 @@ fn removing_the_first_camera_renews_its_link_and_keeps_it_to_add_again() {
     r.forget(SOURCE_ID);
     assert_ne!(server.token(SOURCE_ID), old);
     assert!(!r.running(), "nothing is bookmarked any more");
-    assert!(r.host.sources.contains_key(SOURCE_ID) && r.host.forgotten.is_empty());
+    assert!(r.host.sources.contains_key(SOURCE_ID) && r.host.forgotten == [SOURCE_ID]);
     assert_eq!(r.offer().source, SOURCE_ID);
 }
 

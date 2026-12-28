@@ -198,9 +198,9 @@ struct AddPhone {
     firewall_allowed: Option<firewall::Allowed>,
 }
 
-/// What Remove asks about a Browser camera, whose link stops working.
+/// What Remove asks about a Browser camera.
 fn removing_a_camera(name: &str) -> String {
-    tr("Remove \"{name}\"? Its link stops working.").field("name", name)
+    tr("Remove \"{name}\"? This deletes its presets and camera settings on this computer, and its link stops working.").field("name", name)
 }
 
 /// The sources that are only there once someone adds them in Add a source: the Browser camera and Android through scrcpy.
