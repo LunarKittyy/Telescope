@@ -893,7 +893,7 @@ impl Window {
             why.to_string()
         } else if place.can_set_up {
             place.hint = format!("{} {}", tr("Press Set up to add it."), crate::extra_cameras::system_asks());
-            tr("This virtual camera isn't set up yet.")
+            self.streams.slots.failed.borrow().clone().unwrap_or_else(|| tr("This virtual camera isn't set up yet."))
         } else if place.unused {
             let goes = if self.sender_words().is_some() { tr("Send this one to other programs or put it in One picture.") } else { tr("Put this one in One picture.") };
             place.hint = format!("{} {goes}", tr("Only the first {n} cameras get a virtual camera.").field("n", MAX_SLOTS));
@@ -1046,5 +1046,23 @@ mod tests {
     #[test]
     fn four_places_go_two_by_two_and_nine_three_by_three() {
         assert_eq!([1, 2, 4, 5, 9].map(columns), [2, 2, 2, 3, 3]);
+    }
+
+    #[test]
+    fn a_place_says_why_its_virtual_camera_couldnt_be_added() {
+        i_slint_backend_testing::init_no_event_loop();
+        let dir = telescope_core::testing::scratch_dir("cameras-setup-failed");
+        let config = telescope_core::config::ConfigFile::at(dir.join(telescope_core::config::CONFIG_FILENAME));
+        let w = crate::window::build(config, |_| Vec::<Box<dyn telescope_core::plugin::Plugin>>::new(), None, None).unwrap();
+        let grid = w.state.borrow().grid.clone();
+        grid.borrow_mut().put("a", 0);
+        grid.borrow_mut().put("b", 1);
+        let there = std::sync::Arc::new(std::sync::Mutex::new(std::sync::Arc::new(crate::streams::NoSource) as std::sync::Arc<dyn telescope_core::source::StreamSource>));
+        w.streams.plugin_sources.borrow_mut().insert("b".into(), there);
+        assert!(w.place(1).can_set_up && w.place(1).problem == tr("This virtual camera isn't set up yet."), "{}", w.place(1).problem);
+        w.set_status(&tr("Setting up more virtual cameras…"), "dim");
+        w.pretend_slots_failed();
+        assert_eq!(w.ui.get_property("status").unwrap(), text(tr("Not streaming")), "the setup is over");
+        assert!(w.place(1).problem.contains("Close OBS") && w.place(1).can_set_up, "{}", w.place(1).problem);
     }
 }

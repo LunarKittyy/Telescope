@@ -23,6 +23,8 @@ pub(crate) struct SlotSetup {
     refused: Cell<bool>,
     /// The question is up in the window.
     asking: Cell<bool>,
+    /// Why they couldn't be set up last time, which the places in the Cameras window say since they cover the banner.
+    pub(crate) failed: RefCell<Option<String>>,
     /// While the extra cameras are being removed nothing starts on one: the ids that asked for one meanwhile.
     removing: RefCell<Option<Vec<String>>>,
     /// What was asked of a virtual camera that isn't there yet and changed nothing so far, the last thing for each: done once it is.
@@ -200,11 +202,19 @@ impl Window {
         });
     }
 
+    /// For the scenes: more virtual cameras couldn't be set up.
+    pub(crate) fn pretend_slots_failed(self: &Rc<Self>) {
+        let message = format!("{} {}", tr("Close {apps} and try again.").field("apps", "OBS"), tr("The v4l2loopback on this computer can only change its cameras while nothing uses them."));
+        self.on_slots_ready(SetupResult { ok: false, message, command: None });
+    }
+
     fn on_slots_ready(self: &Rc<Self>, result: SetupResult) {
         let focus = self.streams.flow.borrow().sessions.focus.clone();
-        if let Some(focus) = focus {
-            self.show_status(&focus);
+        match focus {
+            Some(focus) => self.show_status(&focus),
+            None => self.set_status(&tr("Not streaming"), "dim"),
         }
+        *self.streams.slots.failed.borrow_mut() = (!result.ok && result.message != SETUP_CANCELLED).then(|| result.message.clone());
         if result.ok {
             // First, so what starts now goes where its camera is by then
             let waited = std::mem::take(&mut *self.streams.slots.after.borrow_mut());
