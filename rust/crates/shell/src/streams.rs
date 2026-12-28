@@ -507,6 +507,9 @@ impl Window {
         st.streams.restarting = s.restarting;
         st.streams.show(s.focus.as_ref().map(|f| f.id_str().to_string()));
         st.streams.main = flow.main_stream();
+        if let Some((id, _)) = st.streams.main.clone() {
+            st.had_mic.insert(id);
+        }
         st.streams.live = s.streams.iter().filter(|x| x.has_session()).map(|x| x.id_str().to_string()).collect();
         // A stream with a camera of its own takes photos through it, and tells when what it can take changes
         let bus = st.bus.sender();
@@ -2411,6 +2414,13 @@ impl FlowHost for Host<'_> {
         // A Microphone plugin that is off leaves its saved "on" behind, which is no mic
         st.index("microphone").is_some_and(|i| st.slots[i].stopped.is_none())
             && st.plugin_config("microphone").is_some_and(|c| c.get("enabled") == Some(&Value::Bool(true)))
+    }
+    fn mic_saved_on(&self, source_id: &str) -> bool {
+        let st = self.w.state.borrow();
+        // Once somebody switched the mic off, an "on" from before doesn't count
+        !st.mic_put_off
+            && st.index("microphone").is_some_and(|i| st.slots[i].stopped.is_none())
+            && crate::profiles::device_plugin_configs(&st.settings_now(), Some(source_id)).get("microphone").is_some_and(|c| c["enabled"] == true)
     }
     fn apply_state(&mut self, session_id: u64, state: &Value, source: &SourceRef) {
         let (w, source, state) = (self.w.clone(), source.clone(), state.clone());

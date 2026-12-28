@@ -176,7 +176,7 @@ class Desktop:
                 continue
             if client := re.search(r"drm-client-id:\s*(\d+)", text):
                 cards[client[1]] = megabytes(text, "drm-resident-vram", "drm-resident-gtt", "drm-resident-system0", "drm-resident-vram0")
-                if cards[client[1]] > 2000:
+                if cards[client[1]] > 400:
                     print(f"     {file.name}: " + ", ".join(" ".join(line.split()) for line in text.splitlines() if "drm-" in line), flush=True)
         return {"memory": megabytes((process / "smaps_rollup").read_text(), "Pss_Anon", "SwapPss"), "graphics memory": sum(cards.values()),
                 "files": len(list((process / "fd").iterdir())), "threads": len(list((process / "task").iterdir()))}

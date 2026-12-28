@@ -126,6 +126,10 @@ pub trait FlowHost {
     fn slot_came(&mut self, source_id: &str);
     /// The Microphone plugin is switched on.
     fn mic_enabled(&self) -> bool;
+    /// The microphone is saved as on for this source.
+    fn mic_saved_on(&self, _source_id: &str) -> bool {
+        false
+    }
     fn apply_state(&mut self, session_id: u64, state: &Value, source: &SourceRef);
     fn new_worker(&mut self, source: &SourceRef, url: &str, params: (Option<u32>, Option<u32>, u32), live: bool,
                   canvas: (Option<u32>, Option<u32>)) -> Rc<dyn Worker>;
@@ -452,7 +456,10 @@ impl StreamFlow {
     }
 
     pub fn start_failed(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
-        source.state.borrow_mut().keep_slot = None;
+        {
+            let mut st = source.state.borrow_mut();
+            (st.keep_slot, st.restarts) = (None, false);
+        }
         Self::end_start(host, source);
         if !source.has_session() && !source.camera_off() && self.remembers_mic_only(source) && host.mic_enabled() {
             source.state.borrow_mut().camera_off = true; // a start that had the camera on for an app left nothing behind
@@ -508,6 +515,7 @@ impl StreamFlow {
         let session_id = self.next_session_id.max(1);
         self.next_session_id = session_id + 1;
         let restart = source.state.borrow().keep_slot.is_some();
+        let restarts = std::mem::take(&mut source.state.borrow_mut().restarts);
         let by_hand = { let st = source.state.borrow(); st.camera_off && !st.camera_off_auto };
         if by_hand && !restart {
             self.remember_mic_only(host, source, true);
@@ -547,6 +555,10 @@ impl StreamFlow {
             self.tell(host, source, Hook::CameraOff);
         }
         source.kind.started(source, session_id);
+        // Start begins with the picked camera, and the mic may be on for another one. A restart never switches a mic on
+        if !restarts && !same(&self.sessions.main, source) && !host.mic_enabled() && host.mic_saved_on(source.id_str()) {
+            self.set_main(host, Some(source.clone()));
+        }
         host.set_start_button(true);
         if source.camera_off() {
             self.show_camera_off(host);
@@ -711,7 +723,8 @@ impl StreamFlow {
         let source = source.unwrap_or_else(|| self.active_source(host));
         if source.has_session() {
             let slot = source.slot();
-            source.state.borrow_mut().keep_slot = Some(slot); // back on the virtual camera it had, which the call app watches
+            let mut st = source.state.borrow_mut();
+            (st.keep_slot, st.restarts) = (Some(slot), true); // back on the virtual camera it had, which the call app watches
         }
         self.sessions.restarting = true;
         self.stop(host, false, Some(source), true);
@@ -1433,11 +1446,17 @@ impl StreamFlow {
 
     /// Stop every stream, and a start still waking a phone (the Stop button).
     pub fn stop_all(&mut self, host: &mut dyn FlowHost, remote_stop: bool) {
+        let picked = self.show_later.take().or_else(|| self.all.as_ref().and_then(|all| all.shown.clone()));
+        let waits = picked.clone().filter(|id| self.next_up().any(|next| next == id));
         if self.sessions.pending.is_some() {
             self.drop_pending(host);
         }
         self.end_waiting(host);
         self.without_slot.clear();
+        // In the middle of a Start the panels are on the camera whose turn it is, not on the picked one
+        if let Some(picked) = picked.and_then(|id| self.sessions.find(Some(&id))) {
+            self.move_focus(host, &picked);
+        }
         let shown = self.active_source(host);
         let main = self.sessions.main.clone();
         let mut others: Vec<SourceRef> = self.sessions.streams.iter().filter(|s| !Rc::ptr_eq(s, &shown)).cloned().collect();
@@ -1460,6 +1479,9 @@ impl StreamFlow {
             let stays = Self::stays(host);
             host.save_profile(main.id.as_deref(), &stays);
             host.apply_device_profile(shown.id.as_deref(), &stays);
+        }
+        if waits.is_some() {
+            self.show_after_all(host, waits.as_deref()); // picked before its turn came
         }
         self.after_stop(host);
     }
@@ -1507,7 +1529,7 @@ impl StreamFlow {
             let mut st = source.state.borrow_mut();
             st.camera_off = mic_only; // a stream started mic only stays that way, any other starts with the camera on
             st.camera_off_auto = false;
-            st.keep_slot = None;
+            (st.keep_slot, st.restarts) = (None, false);
             drop(st);
             if let Some(id) = &source.id {
                 self.sessions.restart_later.remove(id);

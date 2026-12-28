@@ -986,7 +986,13 @@ class Day(Outputs, Picture, Setup, Kinds):
         name, does = self.dice.choice([("stream.fps", {"op": "set", "option": "24 fps"}), ("stream.fps", {"op": "set", "option": "30 fps"}), ("stream.format", {"op": "next"}),
                                        ("stream.bitrate", {"op": "set", "value": 12}), ("camera.compensation", {"op": "reset"}), ("camera.exposure_mode", {"op": "next"}),
                                        ("photos.take", {}), ("stream.resolution", {"op": "next"})])
-        wait("The app knowing what the phone can do", lambda: self._takes(name, does), 5)
+        try:
+            wait("The app knowing what the phone can do", lambda: self._takes(name, does), 5)
+        except Trouble as e:
+            # Only some formats have one, and the app says which
+            if name != "stream.bitrate" or "to use this" not in str(e):
+                raise
+            return "a format without a bitrate"
         time.sleep(1)
         if name == "stream.resolution":
             self.act(name, op="previous")

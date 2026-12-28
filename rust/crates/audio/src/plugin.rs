@@ -108,6 +108,10 @@ pub trait AudioRoutes: Send + Sync {
 }
 
 /// The card shows another camera than the one whose microphone is on.
+fn on_for(name: &str) -> String {
+    tr("On for {name}").field("name", name)
+}
+
 fn on_elsewhere(name: &str) -> String {
     tr("On for {name}. Turning the microphone on here turns it off for {name}.").field("name", name)
 }
@@ -133,7 +137,7 @@ fn short_of(text: &str, kind: &str, action_url: Option<&str>) -> String {
     } else if kind == "warn" {
         tr("Needs attention")
     } else {
-        tr("On elsewhere")
+        text.to_string()
     }
 }
 
@@ -478,9 +482,15 @@ impl MicrophonePlugin {
     fn show(&mut self, h: &mut dyn MicHost, text: &str, kind: &str, action: Option<(String, String)>) {
         self.said = (text.to_string(), kind.to_string(), action.clone());
         let (mut text, mut kind, mut action) = (text.to_string(), kind.to_string(), action);
+        let mut short = None;
         if let Some((_, name)) = &self.elsewhere {
             // this card is about another stream's mic: it says where this one is
-            text = if self.enabled { on_elsewhere(name) } else { String::new() };
+            text = match (self.enabled, self.mic_of()) {
+                (true, Some(_)) => on_elsewhere(name),
+                (true, None) => on_for(name), // its switch can't be used
+                _ => String::new(),
+            };
+            short = self.enabled.then(|| on_for(name));
             kind = "dim".into();
             action = None;
         } else if self.phone_silent && self.worker.is_some() && text.is_empty() {
@@ -489,7 +499,7 @@ impl MicrophonePlugin {
         }
         self.action_url = action.as_ref().map(|a| a.1.clone()).unwrap_or_default();
         h.set_card(&json!({
-            "status-short": short_of(&text, &kind, action.as_ref().map(|a| a.1.as_str())),
+            "status-short": short.unwrap_or_else(|| short_of(&text, &kind, action.as_ref().map(|a| a.1.as_str()))),
             "status-text": text,
             "status-kind": format!("status_{kind}"),
             "fix-text": action.as_ref().map(|a| a.0.clone()).unwrap_or_default(),
@@ -667,11 +677,20 @@ impl MicrophonePlugin {
 
     fn on_toggled(&mut self, h: &mut dyn MicHost, on: bool) {
         if self.elsewhere.is_none() {
-            self.set_enabled(h, on);
+            self.switch(h, on);
         } else if on {
             self.take_mic(h);
         }
         self.show_toggle(h);
+    }
+
+    /// Somebody switches it. Off is off: no other camera that had it brings it back.
+    fn switch(&mut self, h: &mut dyn MicHost, on: bool) {
+        if !on {
+            (self.handing_on, self.taking) = (false, false);
+            h.emit(Event::MicSwitched { on });
+        }
+        self.set_enabled(h, on);
     }
 
     fn set_enabled(&mut self, h: &mut dyn MicHost, on: bool) {
@@ -681,6 +700,7 @@ impl MicrophonePlugin {
         self.enabled = on;
         h.schedule_save();
         if on {
+            h.emit(Event::MicSwitched { on });
             self.refresh(h);
             self.start_worker(h);
         } else {
@@ -956,6 +976,11 @@ impl MicrophonePlugin {
         }
     }
 
+    /// A camera that brings no sound doesn't get the mic from the stream that stopped, or that one would come back silent.
+    fn comes_to(&mut self, source_id: &str) {
+        self.handing_on &= self.routes.as_ref().is_some_and(|r| r.audio(source_id).is_some());
+    }
+
     fn stream_stopped(&mut self, h: &mut dyn MicHost) {
         self.handing_on = self.enabled && h.stream_count() > 0;
         self.stream = None;
@@ -1181,6 +1206,13 @@ impl MicrophonePlugin {
                 Some(group_label(tr("Mute"), if self.muted { tr("muted") } else { tr("unmuted") }))
             }
             "microphone.on" => {
+                if params["mode"] == "off" {
+                    // Whichever camera has it, and also with it off: a camera still to start may be saved with it on
+                    self.held_on_from = None;
+                    self.switch(h, false);
+                    self.show_toggle(h);
+                    return Some(group_label(tr("Phone mic"), tr("off")));
+                }
                 if self.mic_of().is_none() || (self.elsewhere.is_some() && !h.is_up(h.focused_source_id().as_deref())) {
                     return None;
                 }
@@ -1188,14 +1220,15 @@ impl MicrophonePlugin {
                 let mode = params.get("mode").and_then(Value::as_str).unwrap_or("toggle");
                 let want = match mode {
                     "on" => true,
-                    "off" => false,
                     "hold" => !*self.held_on_from.get_or_insert(checked),
                     _ => !checked,
                 };
                 if want != checked {
                     self.on_toggled(h, want);
                 }
-                Some(group_label(tr("Phone mic"), if self.here() { tr("on") } else { tr("off") }))
+                // It's about to be on here while it moves over, and couldn't if it's still live for another camera
+                let on = self.here() || self.taking;
+                (on || !self.enabled).then(|| group_label(tr("Phone mic"), if on { tr("on") } else { tr("off") }))
             }
             "microphone.gain" => {
                 if !self.here() {
@@ -1236,8 +1269,8 @@ impl MicrophonePlugin {
             "microphone.on" => {
                 if let Some(before) = self.held_on_from.take() {
                     // The mic the key was held for, even if the panels show another camera by now
-                    if self.enabled != before {
-                        self.set_enabled(h, before);
+                    if (self.enabled || self.taking) != before {
+                        self.switch(h, before);
                         self.show_toggle(h);
                     }
                 }
@@ -1377,9 +1410,10 @@ impl Plugin for MicrophonePlugin {
         actions
     }
 
-    fn why_not(&mut self, _host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
+    fn why_not(&mut self, _host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         match (id, &self.elsewhere) {
             ("microphone.mute", _) => (!self.enabled).then(|| tr(MIC_FIRST)),
+            ("microphone.on", _) if params["mode"] == "off" => None,
             _ if self.mic_of().is_none() => Some(tr(NO_MIC_TIP)),
             ("microphone.on", other) => other.is_some().then(|| tr("Not streaming")),
             (_, Some((_, name))) if self.enabled => Some(on_elsewhere(name)),
@@ -1399,13 +1433,13 @@ impl Plugin for MicrophonePlugin {
 
     fn switched_on(&self) -> Option<Switched> {
         // The mic of a camera behind the panels is as live as this one's
-        Some(Switched::new(self.enabled, &if self.elsewhere.is_some() { tr("On elsewhere") } else { String::new() }))
+        Some(Switched::new(self.enabled, &self.elsewhere.as_ref().map(|(_, name)| on_for(name)).unwrap_or_default()))
     }
 
     fn set_switched_on(&mut self, host: &mut dyn Host, on: bool, _was: &Value) {
         let h = &mut Hosted(host);
         self.catch_up(h);
-        self.set_enabled(h, on);
+        self.switch(h, on);
         self.show_toggle(h);
     }
 
@@ -1423,6 +1457,7 @@ impl Plugin for MicrophonePlugin {
 
     fn on_stream_start(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
         let mut h = Hosted(host);
+        self.comes_to(&stream.source_id);
         self.catch_up(&mut h);
         self.stream_started(&mut h, &stream.source_id);
     }
@@ -1508,7 +1543,7 @@ impl Plugin for MicrophonePlugin {
         if let Some(on) = cfg.get("enabled").and_then(Value::as_bool).filter(|_| !theirs) {
             let mut h = Hosted(host);
             self.pending = None;
-            self.set_enabled(&mut h, on);
+            self.switch(&mut h, on);
             self.show_toggle(&mut h);
         }
         Ok(())

@@ -59,6 +59,8 @@ pub struct SourceState {
     pub slot: u32,
     /// The slot a restart comes back to.
     pub keep_slot: Option<u32>,
+    /// It stopped only to start again, for a changed setting say.
+    pub restarts: bool,
     /// The virtual camera that shows its start, from when someone asked for it until the stream is there or not coming.
     pub starts_on: Option<u32>,
     /// The stream is the mic alone, with no video worker. Before a start it means Start mic only.
@@ -88,7 +90,7 @@ pub struct SourceState {
 impl Default for SourceState {
     fn default() -> Self {
         let mut st = SourceState {
-            session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, starts_on: None, camera_off: false, camera_off_auto: false,
+            session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, restarts: false, starts_on: None, camera_off: false, camera_off_auto: false,
             camera_gone: None, recovering: false, behind: false, settling_reports: 0, arrival_slow: false, status: Default::default(), running: None,
             fps_text: String::new(), net_text: String::new(), connected: false, pending_resolution: None,
         };
@@ -314,7 +316,7 @@ pub struct Sessions {
     pub streams: Vec<SourceRef>,
     /// The stream the panels show (and plugins that follow them hear about).
     pub focus: Option<SourceRef>,
-    /// The first stream: plugins that don't follow the panels (the mic) hear about it.
+    /// The first stream, or the one with the mic: plugins that don't follow the panels (the mic) hear about it.
     pub main: Option<SourceRef>,
     /// Added next to the streams, waiting for something to stream (a browser).
     pub pending: Option<SourceRef>,

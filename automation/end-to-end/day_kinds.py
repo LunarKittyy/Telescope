@@ -78,7 +78,7 @@ class Kinds:
     def watch_card(self) -> None:
         """Says when the app holds a lot of the graphics card's memory, with what the kernel says about it."""
         now = self.desktop.use()["graphics memory"]
-        if now > 2000 and self.at - self.told_of_card > 5:
+        if now > 1000 and self.at - self.told_of_card > 5:
             self.told_of_card = self.at
             used = [int(p.read_text()) >> 20 for p in Path("/sys/class/drm").glob("card*/device/mem_info_vram_used")]
             print(f"     the graphics card has {now:.0f} MB for the app after step {self.at}, {used} MB for everybody", flush=True)

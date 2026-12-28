@@ -4497,8 +4497,9 @@ msgstr "オンエア"
 msgid "On air when"
 msgstr "オンエアの条件"
 
-msgid "On elsewhere"
-msgstr "他でオン"
+#, python-brace-format
+msgid "On for {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "On for {name}. Turning the microphone on here turns it off for {name}."
@@ -12682,6 +12683,9 @@ msgstr "∞"
 
 #~ msgid "Older version"
 #~ msgstr "古いバージョン"
+
+#~ msgid "On elsewhere"
+#~ msgstr "他でオン"
 
 #, python-brace-format
 #~ msgid "On for {name}. Turning it on here turns it off there."

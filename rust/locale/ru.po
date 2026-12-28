@@ -4515,8 +4515,9 @@ msgstr "В эфире"
 msgid "On air when"
 msgstr "В эфире, когда"
 
-msgid "On elsewhere"
-msgstr "Вкл. в другом месте"
+#, python-brace-format
+msgid "On for {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "On for {name}. Turning the microphone on here turns it off for {name}."
@@ -12738,6 +12739,9 @@ msgstr "∞"
 
 #~ msgid "Older version"
 #~ msgstr "Старая версия"
+
+#~ msgid "On elsewhere"
+#~ msgstr "Вкл. в другом месте"
 
 #, python-brace-format
 #~ msgid "On for {name}. Turning it on here turns it off there."

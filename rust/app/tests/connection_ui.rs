@@ -595,9 +595,32 @@ export component W inherits Window {
     assert_eq!(heard(), Value::String("picked short;back;closed;".into()));
 }
 
+fn add_a_source_goes_after_it_was_opened_again_while_it_faded() {
+    for tab in [false, true] {
+        let card = if tab { "SourcesTab { x: 0; y: 0; width: 500px; add-open: open; }" } else { "ConnectionCard { x: 0; y: 0; width: 500px; height: 10px; visible: true; add-open: open; }" };
+        let w = window(&format!(r#"import {{ ConnectionCard, SourcesTab }} from "plugin/connection.slint";
+export component W inherits Window {{ width: 560px; height: 520px; in property <bool> open; {card} }}"#));
+        offscreen::draw(w.window(), 560.0, 520.0, 1.0);
+        let after = |ms: u64| (0..=ms / 10).for_each(|_| offscreen::skip(std::time::Duration::from_millis(10)));
+        let up = || ElementHandle::find_by_accessible_label(&w, "Close").count();
+        let set = |on: bool| w.set_property("open", Value::Bool(on)).unwrap();
+        for between in [0, 30, 110, 600] {
+            for on in [true, false, true] {
+                set(on);
+                after(if on { 30 } else { between });
+            }
+            assert_eq!(up(), 1, "opened again {between} ms after it was shut");
+            set(false);
+            after(1000);
+            assert_eq!(up(), 0, "shut, and opened again {between} ms after it was shut the last time");
+        }
+    }
+}
+
 // Slint's platform belongs to the thread that set it, so they take turns on one test
 #[test]
 fn connection_dialogs() {
+    add_a_source_goes_after_it_was_opened_again_while_it_faded();
     a_long_source_list_scrolls_instead_of_growing_off_the_screen();
     lots_of_phones_scroll_instead_of_growing_the_dialog();
     plugging_in_after_it_opened_grows_the_dialog_to_fit();

@@ -4497,8 +4497,9 @@ msgstr "온에어"
 msgid "On air when"
 msgstr "온에어 조건"
 
-msgid "On elsewhere"
-msgstr "다른 곳에서 켜짐"
+#, python-brace-format
+msgid "On for {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "On for {name}. Turning the microphone on here turns it off for {name}."
@@ -12682,6 +12683,9 @@ msgstr "∞"
 
 #~ msgid "Older version"
 #~ msgstr "이전 버전"
+
+#~ msgid "On elsewhere"
+#~ msgstr "다른 곳에서 켜짐"
 
 #, python-brace-format
 #~ msgid "On for {name}. Turning it on here turns it off there."

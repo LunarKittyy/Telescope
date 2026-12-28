@@ -330,6 +330,8 @@ events! {
     "source_address_changed" => SourceAddressChanged { source_id: String, address: String },
     /// A source got the address asked for in SourceAddressChanged.
     "source_edited" => SourceEdited { source_id: String },
+    /// The microphone went on, or somebody switched it off, which counts for every camera that streams or had it since Telescope started.
+    "mic_switched" => MicSwitched { on: bool },
     /// The first sound arrived from a source that didn't know whether it has any (a network stream), so SourceAudio answers for it from now on.
     "source_sound_found" => SourceSoundFound { source_id: String },
     /// A kind's step is working on what was entered: text is a short line for where an error would show ("Pairing…"), and its fields and

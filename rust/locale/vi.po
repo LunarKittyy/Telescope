@@ -4497,8 +4497,9 @@ msgstr "Đang lên sóng"
 msgid "On air when"
 msgstr "Lên sóng khi"
 
-msgid "On elsewhere"
-msgstr "Đang bật ở nơi khác"
+#, python-brace-format
+msgid "On for {name}"
+msgstr ""
 
 #, python-brace-format
 msgid "On for {name}. Turning the microphone on here turns it off for {name}."
@@ -12682,6 +12683,9 @@ msgstr "∞"
 
 #~ msgid "Older version"
 #~ msgstr "Phiên bản cũ hơn"
+
+#~ msgid "On elsewhere"
+#~ msgstr "Đang bật ở nơi khác"
 
 #, python-brace-format
 #~ msgid "On for {name}. Turning it on here turns it off there."

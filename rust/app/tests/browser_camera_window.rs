@@ -69,12 +69,16 @@ pub fn quiet_server() -> telescope_link::browser::plugin::ServerMaker {
     Box::new(|_, _| Ok(Box::new(Running(Arc::default())) as Box<dyn Serving>))
 }
 
-struct Browsers {
-    hub: Arc<BrowserHub>,
+pub struct Browsers {
+    pub hub: Arc<BrowserHub>,
     server: Arc<Server>,
 }
 
 fn window(name: &str) -> (Rig, Browsers) {
+    window_with(name, Vec::new())
+}
+
+pub fn window_with(name: &str, more: Vec<Box<dyn Plugin>>) -> (Rig, Browsers) {
     let parts: Arc<Mutex<Option<Browsers>>> = Arc::default();
     let filled = parts.clone();
     let rig = Rig::with(name, move |link, _| {
@@ -85,7 +89,8 @@ fn window(name: &str) -> (Rig, Browsers) {
             Ok(Box::new(Running(made.clone())) as Box<dyn Serving>)
         }), || vec!["192.168.1.20".into()]);
         *filled.lock().unwrap() = Some(Browsers { hub: plugin.hub.clone(), server });
-        vec![Box::new(Panels(link.clone())) as Box<dyn Plugin>, Box::new(plugin)]
+        let own: [Box<dyn Plugin>; 2] = [Box::new(Panels(link.clone())), Box::new(plugin)];
+        own.into_iter().chain(more).collect()
     });
     rig.pump();
     let parts = parts.lock().unwrap().take().unwrap();
@@ -93,7 +98,7 @@ fn window(name: &str) -> (Rig, Browsers) {
 }
 
 /// A browser connects and says what it runs on, as the server's thread would report it.
-fn arrive(r: &Rig, b: &Browsers, camera: &str, device: &str) {
+pub fn arrive(r: &Rig, b: &Browsers, camera: &str, device: &str) {
     let feed = b.hub.join(camera).expect("room for it");
     let gen = feed.connect();
     feed.note_hello(gen, on(device), "");
@@ -202,7 +207,7 @@ fn a_camera_removed_while_the_extra_cameras_are_set_up_isnt_started_as_a_phone()
 }
 
 /// The page's connection drops and comes back by itself, as after the phone slept.
-fn reconnect(r: &Rig, b: &Browsers, camera: &str, device: &str) {
+pub fn reconnect(r: &Rig, b: &Browsers, camera: &str, device: &str) {
     let feed = b.hub.feed(camera).unwrap();
     feed.disconnect(feed.generation());
     r.pump();

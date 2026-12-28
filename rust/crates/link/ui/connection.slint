@@ -914,6 +914,7 @@ export component ConnectionCard inherits Card {
     changed add-open => {
         if (self.add-open) {
             self.add-up = true;
+            self.add-going = false; // a pop-up replaced before it finished going never reset it
             add-popup.show();
         } else if (self.add-up) {
             self.add-going = true;
@@ -923,6 +924,7 @@ export component ConnectionCard inherits Card {
     changed vcam-open => {
         if (self.vcam-open) {
             self.vcam-up = true;
+            self.vcam-going = false; // a pop-up replaced before it finished going never reset it
             vcam-popup.show();
         } else if (self.vcam-up) {
             self.vcam-going = true;
@@ -1455,6 +1457,7 @@ export component SourcesTab inherits VerticalLayout {
     changed add-open => {
         if (self.add-open) {
             self.add-up = true;
+            self.add-going = false; // a pop-up replaced before it finished going never reset it
             add-popup.show();
         } else if (self.add-up) {
             self.add-going = true;
