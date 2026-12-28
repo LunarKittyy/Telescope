@@ -156,7 +156,7 @@ fn the_model_is_told_its_last_answer_what_moved_and_where_the_room_is_not_itself
     // Where the figure's side was, and a corner
     let (side, corner) = (100 * WIDTH + WIDTH / 2 - 30, 0);
     assert_eq!(finder.aware(None)[side], [0.0; 4], "nothing is known of a first picture");
-    let changed = finder.changed();
+    let changed = finder.changed(&finder.last.0);
     let aware = finder.aware(Some(&changed));
     assert_eq!((aware[side][..3].to_vec(), aware[corner]), (vec![1.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0]));
     assert!(aware[side][3] > 0.5, "{:?}", aware[side]);
@@ -201,7 +201,7 @@ fn ways_taken(up: &mut WayUp, certain: [f32; 4], right: u8, from: u64, runs: u64
         if let Some(claim) = up.claim() {
             up.judged(WaySaid { claimed: Some(claim.way), agrees: claim.way == right, certain: 1.0 }, now);
         }
-        let way = up.next(now);
+        let way = up.next(now, false);
         up.heard(way, certain[usize::from(way)], Some(Area::WHOLE), now);
         way
     }).collect()
@@ -244,18 +244,86 @@ fn a_turn_waits_for_its_own_second_look_and_is_tried_no_further_meanwhile() {
     assert!(!up.heard(1, 0.9, None, 0) && up.claim().is_none(), "nobody is anywhere");
     assert!(!up.heard(1, 0.9, Some(Area::WHOLE), 0));
     up.heard(0, 0.5, None, 0);
-    assert_eq!((up.way(), up.next(0), up.claim().unwrap().way), (0, 0, 1));
+    assert_eq!((up.way(), up.next(0, false), up.claim().unwrap().way), (0, 0, 1));
     assert!(!up.judged(WaySaid { claimed: Some(3), agrees: true, certain: 1.0 }, 0) && !up.judged(WaySaid { claimed: None, agrees: true, certain: 1.0 }, 0));
     assert!(up.judged(WaySaid { claimed: Some(1), agrees: true, certain: 1.0 }, 0));
     assert_eq!((up.way(), up.claim()), (1, None));
 }
 
 #[test]
+fn an_outdated_answer_is_renewed_before_another_way_up_is_tried_once_all_were_tried() {
+    let mut up = WayUp::default();
+    assert!(up.heard(0, 0.7, None, 0));
+    assert_eq!(up.next(1, true), 1, "nobody knows yet that this one is right");
+    up.rested = Some(0);
+    let later = 5 * REST_NS;
+    assert!(up.heard(0, 0.7, None, later));
+    assert_eq!((up.next(later + 1, false), up.next(later + 1, true)), (1, 0));
+    assert!(up.heard(0, 0.1, None, later + 1));
+    assert_eq!((up.next(later + 1, true), up.next(later + REST_NS, true)), (0, 1), "poor for a second");
+}
+
+#[test]
+fn while_behind_someone_who_moved_gets_a_new_answer_and_no_turned_look() {
+    for (shift, effort, tried) in [(0.0, 3, true), (0.3, 3, false), (0.3, 0, true)] {
+        let mut finder = PersonFinder::default();
+        let at = |finder: &mut PersonFinder, n: u64, shift: f32| {
+            let mut frame = figure(1280, 720, shift);
+            frame.time_ns = n * 33_000_000;
+            assert!(finder.find(&frame, &PersonCut::default(), effort));
+        };
+        at(&mut finder, 0, 0.0);
+        // Not certain enough to leave the other ways alone, but of use
+        (finder.way_up.certain, finder.way_up.good) = (0.7, Some(0));
+        finder.way_up.rested = Some(u64::MAX);
+        (1..=u64::from(effort)).for_each(|n| at(&mut finder, n, 0.0));
+        // The still picture's answer may have been kept until here
+        finder.used = 10;
+        at(&mut finder, u64::from(effort) + 1, shift);
+        assert_eq!(!finder.way_up.ready, tried, "moved by {shift} at effort {effort}");
+    }
+}
+
+#[test]
+fn a_new_answer_counts_where_it_moved_or_two_in_a_row_agree() {
+    let mut new = [250, 250, 250, 120];
+    hold_back(&mut new, &[0; 4], &[0, 220, 0, 100], &[0.0, 0.0, STILL, 0.0]);
+    assert_eq!(new, [0, 250, 250, 120]);
+}
+
+#[test]
+fn while_behind_one_answer_alone_changes_nothing_that_stands_still() {
+    for (shift, effort, at_once) in [(0.0, 2, false), (0.0, 0, true), (0.1, 2, true)] {
+        let mut finder = PersonFinder::default();
+        // On the figure, and only once it moved
+        let spot = 120 * WIDTH + WIDTH / 2 + if shift > 0.0 { 50 } else { 0 };
+        let mut shown = |n: u64, shift: f32, missed: bool| {
+            // Small, so the view stays the whole picture
+            let mut frame = figure(640, 360, shift);
+            frame.time_ns = n * 33_000_000;
+            // Due for a look, and not at another way up
+            (finder.used, finder.way_up.ready) = (10, false);
+            if missed {
+                for i in (0..9).flat_map(|row| (0..9).map(move |x| spot + row * WIDTH + x)) {
+                    (finder.sure[i], finder.answered.1[i]) = (0, 0);
+                }
+            }
+            assert!(finder.find(&frame, &PersonCut::default(), effort));
+            finder.sure[spot] > 178
+        };
+        shown(0, 0.0, false);
+        // The last answer had a hole there
+        assert_eq!(shown(1, shift, true), at_once, "moved by {shift} at effort {effort}");
+        assert!(shown(2, shift, false), "the second one says so too, moved by {shift} at effort {effort}");
+    }
+}
+
+#[test]
 fn a_model_that_is_sure_of_itself_is_still_tried_another_way_when_a_second_look_is_not() {
     let mut up = WayUp { certain: 0.95, ready: true, ..WayUp::default() };
-    assert_eq!(up.next(0), 0);
+    assert_eq!(up.next(0, false), 0);
     up.judged(WaySaid { claimed: None, agrees: true, certain: 0.4 }, 0);
-    assert_eq!(up.next(0), 1);
+    assert_eq!(up.next(0, false), 1);
     up.heard(2, 0.9, Some(Area::WHOLE), 0);
     assert_eq!(up.claim().map(|claim| claim.way), Some(2));
 }
@@ -399,6 +467,18 @@ fn the_view_stays_while_the_person_is_well_inside_and_follows_when_not() {
     assert_ne!(closer.view(HD), first);
     closer.seen(None, None, true, HD, 31);
     assert_eq!(closer.view(HD).at, Area::WHOLE, "nobody there: look everywhere");
+}
+
+#[test]
+fn a_small_cameras_room_is_learnt_too() {
+    let mut finder = PersonFinder::default();
+    for n in 0..60 {
+        let mut frame = figure(640, 360, 0.0);
+        frame.time_ns = n * 33_000_000;
+        assert!(finder.find(&frame, &PersonCut::default(), 0));
+    }
+    let known = finder.room.against(&finder.now.0, View::whole((640, 360))).expect("a room");
+    assert!(known[72 * WIDTH + 20][1] > 0.99, "the wall beside them is known");
 }
 
 #[test]

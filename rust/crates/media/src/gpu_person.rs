@@ -531,7 +531,7 @@ impl PersonKit {
         state.skipped = dear && !state.skipped;
         // Only a run whose word can come down takes another way up, and with no picture before it there's no mask to go by meanwhile
         let heard = state.word.of.is_none() && !state.skipped;
-        let way = if heard && age.is_some() { state.way_up.next(time_ns) } else { state.way_up.way() };
+        let way = if heard && age.is_some() { state.way_up.next(time_ns, false) } else { state.way_up.way() };
         let follows = u32::from(age.is_some()) + u32::from(state.skipped || way != state.way_up.way());
         let aware = state.aware && way == state.way_up.way();
         let now = state.second.time(time_ns, age.is_some());
