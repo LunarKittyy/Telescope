@@ -1,9 +1,10 @@
-accesskit_atspi_common 0.19.1 from crates.io with five changes (search for "Telescope patch" in src/node.rs).
+accesskit_atspi_common 0.19.1 from crates.io with six changes (search for "Telescope patch" in src/node.rs and src/adapter.rs).
 
 1. A control whose value is words ("30%", "1/60", "Chest", the picked item of a list) gives them to Linux screen readers as the "valuetext" attribute, and a slider gets a number from them for AT-SPI's Value interface. Without it Orca reads "Zoom, slider" and stays silent while the slider moves: AT-SPI's Value holds a number, and Slint hands over a string as soon as there is a unit in it.
 2. When only the words change under the focus they are announced, since no AT-SPI event carries them.
 3. A disabled button isn't "enabled" and "sensitive" any more. Version 0.21 does the same.
 4. A list or a card that opens says whether it is open (the expandable and expanded states).
 5. Only sliders, spin boxes and progress bars have AT-SPI's Value. A list or button whose value is a number has no range, so a reader was told +-1.8e308.
+6. When a control goes out of sight, everything that was below it left the bus, also what is still to be seen in another place. Slint gives the id of a part that is gone to the next one it makes, so new buttons were listed but not there: after adding a source in the Cameras window its Done button was missing for a screen reader until the window changed again. 0.21.2 does the same.
 
-The test is a_value_in_words_and_open_or_shut_reach_a_screen_reader in crates/system/src/closed_windows_tests.rs. For an update, copy the new version here and make the changes again. Drop the folder and its lines in rust/Cargo.toml when upstream passes that test.
+The tests are a_value_in_words_and_open_or_shut_reach_a_screen_reader and a_control_stays_when_what_it_was_in_goes in crates/system/src/closed_windows_tests.rs. For an update, copy the new version here and make the changes again. Drop the folder and its lines in rust/Cargo.toml when upstream passes those tests.
