@@ -304,6 +304,33 @@ fn a_source_added_from_a_place_goes_there() {
     assert_eq!(r.link.picked_now().as_deref(), Some("pixel"));
 }
 
+/// The source picker as Connection does it: a pick goes to the host first.
+struct Asks(std::sync::Arc<rig::FakeLink>);
+
+impl Plugin for Asks {
+    fn info(&self) -> telescope_core::plugin::PluginInfo {
+        telescope_core::plugin::PluginInfo { name: "asks".into(), title: "Asks".into(), ..Default::default() }
+    }
+    fn on_event(&mut self, host: &mut dyn telescope_core::host::Host, event: &telescope_core::event::Event) {
+        if let telescope_core::event::Event::SelectSource { source_id } = event {
+            if !host.pick_source(Some(source_id)) {
+                *self.0.picked.lock().unwrap() = Some(source_id.clone());
+            }
+        }
+    }
+}
+
+#[test]
+fn a_source_added_for_the_only_place_is_the_one_the_picker_shows() {
+    let r = Rig::seeded("cams-add-first", json!({"selected_device": "pixel"}), |link, _| vec![Box::new(Asks(link.clone())) as Box<dyn Plugin>]);
+    r.w.open_cameras();
+    call(&r, "camera-add", &[SValue::Number(0.0)]);
+    r.emit(telescope_core::event::Event::SelectSource { source_id: "oneplus".into() });
+    r.emit(telescope_core::event::Event::AddSourceClosed);
+    r.pump();
+    assert_eq!((names(&r)[0].as_str(), r.link.picked_now().as_deref()), ("OnePlus", Some("oneplus")));
+}
+
 #[test]
 fn a_file_from_5_5_keeps_the_picked_source_and_puts_where_one_went_last_on_top() {
     let r = opened("cams-5-5", json!({"output_slots": {"third": 1, "oneplus": 2}}));
