@@ -220,7 +220,7 @@ fn a_camera_turned_on_for_an_app_leaves_mic_only_for_the_next_stream() {
 #[test]
 fn mic_only_survives_a_restart_of_the_app() {
     let r = after_a_mic_only_stream("camera-mic-only-saved");
-    assert!(r.w.state.borrow_mut().save_now());
+    assert!(r.w.state.borrow_mut().save_now() && r.w.state.borrow().file.settle());
     let saved: Value = serde_json::from_str(&std::fs::read_to_string(r.dir.join(CONFIG_FILENAME)).unwrap()).unwrap();
     assert_eq!(saved["devices"]["pixel"]["mic_only"], json!(true));
     drop(r);
@@ -531,7 +531,7 @@ fn with_the_camera_off_a_phone_that_stops_answering_is_looked_for() {
 }
 
 fn settings(r: &Rig) -> Value {
-    assert!(r.w.state.borrow_mut().save_now());
+    assert!(r.w.state.borrow_mut().save_now() && r.w.state.borrow().file.settle());
     serde_json::from_str(&std::fs::read_to_string(r.dir.join(CONFIG_FILENAME)).unwrap()).unwrap()
 }
 

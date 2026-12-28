@@ -41,6 +41,7 @@ fn build(name: &str) -> (Rc<window::Window>, std::path::PathBuf) {
 }
 
 fn saved(file: &std::path::Path) -> Value {
+    assert!(ConfigFile::at(file).settle());
     serde_json::from_str::<Value>(&std::fs::read_to_string(file).unwrap()).unwrap().get("card_layout").cloned().unwrap_or(Value::Null)
 }
 

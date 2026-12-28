@@ -2397,7 +2397,10 @@ impl FlowHost for Host<'_> {
         self.w.set_status(&tr("Not streaming"), "dim");
     }
     fn cover_cameras(&mut self, on: bool) {
-        self.w.state.borrow_mut().cover_cameras(on);
+        let mut state = self.w.state.borrow_mut();
+        state.cover_cameras(on);
+        state.save_now(); // a crash right after must not show anybody
+        drop(state);
         self.w.forget_thumbnails();
     }
     fn show_camera_off(&mut self) {

@@ -2,7 +2,7 @@
 use crate::rig;
 
 use rig::{state_with, Listener, Rig};
-use serde_json::json;
+use serde_json::{json, Value};
 use slint_interpreter::Value as SValue;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -201,8 +201,10 @@ fn clicking_a_tile_brings_its_settings_back() {
 fn what_changed_while_the_disk_was_full_is_there_again_and_saved_once_there_is_room() {
     let r = moved_on("two-full-disk");
     let zooms = |r: &Rig| {
-        let devices = r.w.state.borrow().file.load()["devices"].clone();
-        ["pixel", "oneplus"].map(|id| devices[id]["plugin_configs"]["panel"]["zoom"].clone())
+        let file = r.w.state.borrow().file.clone();
+        file.settle();
+        let saved: Value = serde_json::from_slice(&std::fs::read(file.path()).unwrap()).unwrap();
+        ["pixel", "oneplus"].map(|id| saved["devices"][id]["plugin_configs"]["panel"]["zoom"].clone())
     };
     r.w.state.borrow().file.refuse_saves(true);
     r.configure("panel", json!({"zoom": 5}));

@@ -11,7 +11,7 @@ fn quitting_waits_for_the_settings_server_with_a_one_shot_change() {
     w.process();
     let back = w.state.borrow().file.stop_answering();
     assert!(w.state.borrow().file.update(|cfg| cfg["plugins"] = json!({"off": ["presets"]})));
-    assert!(w.state.borrow().file.holds_changes());
+    assert!(!w.state.borrow().file.settle() && w.state.borrow().file.holds_changes());
     let server = std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(150));
         drop(back);
