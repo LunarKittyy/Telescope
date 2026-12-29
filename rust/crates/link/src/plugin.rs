@@ -2434,6 +2434,12 @@ impl ConnectionPlugin {
         let Some(add) = self.add.as_mut() else { return };
         let Some(offer) = add.offer.clone() else { return };
         let Some(phone) = offer.poll() else {
+            // Opened without a network, it has no code to show until there is one. A phone being paired over USB keeps the offer it has
+            let offline = add.qr.1 == 0 && add.chosen.is_none() && !add.confirming;
+            if self.add_open && self.add_kind == "phone" && offline && self.net_flow.is_none() && add.addresses != own_addresses() {
+                self.end_pairing(host);
+                return self.open_add_phone(host);
+            }
             host.schedule(PAIR_POLL_MS, T_PAIR_POLL);
             return;
         };
@@ -6781,6 +6787,22 @@ mod tests {
         e.ui("card", "add-kind-picked", vec![json!("phone")]);
         assert_eq!(e.props("card")["wifi-text"], "This computer isn't on a network right now. Pair over USB.");
         assert_eq!(e.props("card")["qr-size"], 0);
+    }
+
+    #[test]
+    fn the_code_comes_up_once_the_network_is_back() {
+        let mut e = env();
+        *e.link.offline.lock().unwrap() = true;
+        e.ui("card", "add-kind-picked", vec![json!("phone")]);
+        let poll = |e: &mut Env| e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
+        poll(&mut e);
+        assert_eq!(e.props("card")["qr-size"], 0, "still the same addresses");
+        *e.link.offline.lock().unwrap() = false;
+        e.plugin.add.as_mut().unwrap().addresses = vec!["none of today's".into()];
+        poll(&mut e);
+        assert!(e.props("card")["qr-size"].as_u64().unwrap() > 0);
+        assert_eq!(e.props("card")["wifi-text"], "Scan this in the phone app");
+        assert!(e.host.is_scheduled(T_PAIR_POLL) && e.host.is_scheduled(T_PAIR_USB));
     }
 
     #[test]
