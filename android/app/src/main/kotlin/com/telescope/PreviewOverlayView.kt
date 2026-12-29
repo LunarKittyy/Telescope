@@ -21,6 +21,7 @@ import kotlin.math.max
  */
 class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     private val density = resources.displayMetrics.density
+    private val dial = context.dialFormat()
     private var box: GuideGeometry.Box? = null
     private var transform: PreviewTransform.Result? = null
     private var guides: Set<Guide> = emptySet()
@@ -202,7 +203,7 @@ class PreviewOverlayView @JvmOverloads constructor(context: Context, attrs: Attr
         canvas.drawLines(marks, line)
         val deviation = if (pinned == null) shown.deviation else off
         val tenths = Math.round(abs(deviation) * 10.0).toInt()
-        if (tenths != labelTenths) { labelTenths = tenths; label = "${tenths / 10}.${tenths % 10}°" }
+        if (tenths != labelTenths) { labelTenths = tenths; label = dial.degrees(tenths) }
         val x = cx + half + 8f * density
         val y = cy - 8f * density
         val w = text.measureText(label)
