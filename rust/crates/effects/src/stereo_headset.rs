@@ -6,6 +6,8 @@
 //! picture is made from the same frames the camera's picture is, so Privacy blur and every step before the pair apply, and a cover (the Wait
 //! screen) on the camera's frame covers the headset's too. The pair is handed over before the camera's frame is finished, so nothing is sent until
 //! that finished frame is out and shows whether a cover came on it: an unfinished or missing frame never lets the pair through.
+//! The page only decodes a picture it is sent and says so. It's shown once a few more bytes tell it to, which nothing gets after something began hiding:
+//! the picture itself can take a slow link a long time, and a hiding waits for whatever is going out.
 //!
 //! Every time the feed is opened it is a new run with its own places for headsets, and a headset belongs to the run and the link it connected under:
 //! once either is gone it is disconnected and no longer takes up a place.
@@ -294,14 +296,21 @@ impl Feed {
         *self.epochs.lock().unwrap_or_else(|e| e.into_inner()) = Some(store);
     }
 
-    /// The message as a headset may have it right now, or none: a picture made before the pipeline's latest change is held back, so the headset keeps its last picture until the worker sends the new one or black.
-    fn vet(&self, seq: u64, message: Message) -> Option<Message> {
-        let Some(store) = self.epochs.lock().unwrap_or_else(|e| e.into_inner()).clone() else { return Some(message) };
+    /// Runs `send`, which has a headset show a picture made under `epoch`, unless something changed in the pipeline since. A hiding that begins meanwhile waits for it.
+    fn let_show(&self, epoch: u64, send: impl FnOnce() -> std::io::Result<()>) -> std::io::Result<()> {
+        let store = self.epochs.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let _on_its_way = store.as_ref().and_then(|store| store.sending());
+        if store.as_ref().is_some_and(|store| epoch < store.pipeline_epoch()) { Ok(()) } else { send() }
+    }
+
+    /// The message as a headset may have it right now and the epoch it was made under, or none: a picture made before the pipeline's latest change is held back, so the headset keeps its last picture until the worker sends the new one or black.
+    fn vet(&self, seq: u64, message: Message) -> Option<(Message, u64)> {
+        let store = self.epochs.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let made = self.lock().shown.as_ref().filter(|s| s.seq == seq).map(|s| s.epoch);
         match (&message, made) {
-            (Message::Jpeg(_), Some(epoch)) if epoch < store.pipeline_epoch() => None,
+            (Message::Jpeg(_), Some(epoch)) if store.is_some_and(|store| epoch < store.pipeline_epoch()) => None,
             (Message::Jpeg(_), None) => None,
-            _ => Some(message),
+            _ => Some((message, made.unwrap_or(0))),
         }
     }
 
@@ -439,6 +448,8 @@ const PING: u8 = 0x9;
 const PONG: u8 = 0xA;
 /// What the page sends after it has decoded a picture: the next one isn't sent before it.
 const ACK: &[u8] = b"ack";
+/// Tells the page to show the picture it decoded.
+const SHOW: &[u8] = b"show";
 
 pub fn accept_key(key: &str) -> String {
     let mut ctx = ring::digest::Context::new(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY);
@@ -506,10 +517,12 @@ fn client_frames(buf: &mut Vec<u8>, sock: &mut dyn Socket, acked: &mut bool) -> 
     }
 }
 
-/// One headset: sends the newest picture it hasn't had, and the next only once the page has said it decoded the last, until it leaves, the link changes or the feed closes.
+/// One headset: sends the newest picture it hasn't had, has it shown once the page has said it's decoded, and only then sends the next, until it leaves, the link changes or the feed closes.
 fn serve_viewer(feed: Arc<Feed>, mut sock: Box<dyn Socket>, slot: Slot) {
     let _ = sock.set_read_timeout(Some(Duration::from_millis(2)));
     let (mut seen, mut pinged, mut incoming, mut waiting_for_ack) = (0u64, Instant::now(), Vec::new(), false);
+    // The epoch of the picture the page has and doesn't show yet
+    let mut unshown: Option<u64> = None;
     let mut chunk = [0u8; 1024];
     loop {
         if !feed.current(&slot) {
@@ -518,14 +531,20 @@ fn serve_viewer(feed: Arc<Feed>, mut sock: Box<dyn Socket>, slot: Slot) {
         }
         // black is always sent, a picture only once the last one is decoded: a slow link never fills up with old pictures
         let valid = |state: &State| state.run == slot.run && state.token_gen == slot.generation;
-        if let Some((seq, message)) = feed.next_where(seen, SEND_WAIT, &valid, &|m| !waiting_for_ack || *m == Message::Blank) {
+        // The page's word that it decoded one is listened for, not for something new to send
+        let wait = if waiting_for_ack { Duration::ZERO } else { SEND_WAIT };
+        if let Some((seq, message)) = feed.next_where(seen, wait, &valid, &|m| !waiting_for_ack || *m == Message::Blank) {
             seen = seq;
             let sent = match feed.vet(seq, message) {
-                Some(Message::Jpeg(jpeg)) => {
+                Some((Message::Jpeg(jpeg), epoch)) => {
                     waiting_for_ack = true;
+                    unshown = Some(epoch);
                     send(&mut *sock, BINARY, &jpeg)
                 }
-                Some(Message::Blank) => send(&mut *sock, TEXT, b"blank"),
+                Some((Message::Blank, _)) => {
+                    unshown = None;
+                    send(&mut *sock, TEXT, b"blank")
+                }
                 None => Ok(()),
             };
             if sent.is_err() {
@@ -547,6 +566,12 @@ fn serve_viewer(feed: Arc<Feed>, mut sock: Box<dyn Socket>, slot: Slot) {
                     return;
                 }
                 waiting_for_ack &= !acked;
+                // The page has taken everything sent before, so these few bytes never wait for a slow link
+                if let Some(epoch) = unshown.take_if(|_| acked) {
+                    if feed.let_show(epoch, || send(&mut *sock, TEXT, SHOW)).is_err() {
+                        return;
+                    }
+                }
             }
             Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => {}
             Err(_) => return,

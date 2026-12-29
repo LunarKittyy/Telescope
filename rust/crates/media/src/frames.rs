@@ -224,9 +224,13 @@ impl FrameSlot for Slot {
         Some(self.hidings.sending.enter())
     }
 
+    fn wait_for_sending(&self) {
+        self.hidings.sending.wait(SENDING_WAIT);
+    }
+
     fn leave_only_from(&self, epoch: u64) {
         if self.leaves_from.fetch_max(epoch, Ordering::SeqCst) < epoch {
-            self.hidings.sending.wait(SENDING_WAIT);
+            self.wait_for_sending();
         }
     }
 
@@ -425,6 +429,10 @@ impl FrameStore for Frames {
         let streams = self.streams();
         let (sid, name, slot) = streams.iter().find(|e| e.0 == sid)?;
         slot.latest().map(|(frame, _)| StreamFrame { source_id: sid.clone(), name: name.clone(), frame })
+    }
+
+    fn sending(&self) -> Option<Sending<'_>> {
+        Some(self.hidings.sending.enter())
     }
 
     fn pipeline_epoch(&self) -> u64 {

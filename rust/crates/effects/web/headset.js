@@ -35,7 +35,15 @@ let waiting = null;
 // Bumped when the picture is blanked or the socket closes: a decode that started before it must not bring the old picture back.
 let generation = 0;
 
-// Tells Telescope a picture is done with (shown, damaged or dropped): it sends the next, newest one only after this
+// The picture that is decoded and waits for Telescope to say it may be shown: something can have begun hiding while it came
+let decoded = null;
+
+function drop() {
+  if (decoded) decoded.close();
+  decoded = null;
+}
+
+// Tells Telescope a picture is done with (decoded, damaged or dropped): it has it shown and sends the next, newest one only after this
 function ack() {
   if (socket && socket.readyState === 1) socket.send("ack");
 }
@@ -44,6 +52,7 @@ function blank() {
   generation++;
   if (waiting) ack();
   waiting = null;
+  drop();
   show(null);
 }
 
@@ -64,10 +73,12 @@ async function decode(blob) {
   }
   decoding = true;
   const started = generation;
+  // One that was held back stays off the screen, also when this one turns out damaged
+  drop();
   try {
-    const decoded = await createImageBitmap(blob);
-    if (started === generation) show(decoded);
-    else decoded.close();
+    const picture = await createImageBitmap(blob);
+    if (started === generation) decoded = picture;
+    else picture.close();
   } catch (e) {
     // a damaged picture is skipped
   }
@@ -88,7 +99,10 @@ function connect() {
     if (!session) say("Connected, waiting for the 3D picture");
   };
   socket.onmessage = (event) => {
-    if (typeof event.data === "string") {
+    if (event.data === "show") {
+      if (decoded) show(decoded);
+      decoded = null;
+    } else if (typeof event.data === "string") {
       blank();
     } else {
       decode(event.data);
