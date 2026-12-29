@@ -18,6 +18,8 @@ pub const KINDS: [&str; 7] = ["orientation", "accelerometer", "gyroscope", "magn
 const VECTORS: [&str; 5] = ["accelerometer", "gyroscope", "magnetometer", "gravity", "rotation"];
 /// Trying to reach the sensors for this long before saying it can't.
 const FAIL_AFTER_S: f64 = 6.0;
+/// A phone that refused is asked again after this many times the usual wait.
+const REFUSED_WAITS: u32 = 5;
 /// The phone sends a line at least every second.
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long the phone waits for a request before it stops, when its hello doesn't say.
@@ -510,22 +512,24 @@ impl Reader {
                 break;
             }
             let Some(hub) = self.hub() else { break };
-            if problem == Some("none") {
+            // Only what its state offers is asked for, so a refusal can pass: it has no orientation while its camera opens again
+            let refused = problem == Some("none");
+            if refused {
                 hub.reader_state(self.id, "unavailable", "none");
-                return; // asking again won't change the answer
-            }
-            let t = now();
-            failing_since = match (failing_since, problem) {
-                (Some(since), Some(_)) => Some(since),
-                _ => Some(t),
-            };
-            if t - failing_since.unwrap() >= FAIL_AFTER_S {
-                hub.reader_state(self.id, "unavailable", "failed");
             } else {
-                hub.reader_state(self.id, "starting", "");
+                let t = now();
+                failing_since = match (failing_since, problem) {
+                    (Some(since), Some(_)) => Some(since),
+                    _ => Some(t),
+                };
+                if t - failing_since.unwrap() >= FAIL_AFTER_S {
+                    hub.reader_state(self.id, "unavailable", "failed");
+                } else {
+                    hub.reader_state(self.id, "starting", "");
+                }
             }
             drop(hub);
-            let deadline = std::time::Instant::now() + retry;
+            let deadline = std::time::Instant::now() + if refused { retry * REFUSED_WAITS } else { retry };
             while std::time::Instant::now() < deadline && !self.stopped() {
                 std::thread::sleep(Duration::from_millis(10));
             }
@@ -697,6 +701,8 @@ mod tests {
     #[derive(Default)]
     struct FakeLink {
         refuse: u16,
+        /// The first this many requests get 409, as while the phone's camera opens again.
+        not_yet: AtomicU64,
         opened: Mutex<Vec<Arc<Opened>>>,
         pings: Mutex<Vec<String>>,
         id: String,
@@ -728,6 +734,10 @@ mod tests {
         fn open(&self, url: &str) -> Result<Box<dyn LineStream>, Error> {
             if self.refuse != 0 {
                 return Err(Error::Http(self.refuse));
+            }
+            if self.not_yet.load(Ordering::SeqCst) > 0 {
+                self.not_yet.fetch_sub(1, Ordering::SeqCst);
+                return Err(Error::Http(409));
             }
             let (send, recv) = mpsc::channel();
             let resp = Arc::new(FakeResponse { lines: Mutex::new(recv), aborter: Aborter::detached() });
@@ -874,6 +884,19 @@ mod tests {
         follow(&hub, "phone", "https://p/v1", &FakeLink::refusing(409), Some(json!({"sensors": ["light"]})));
         assert!(soon(|| hub.status(None).state == "unavailable"));
         assert_eq!(hub.status(None).reason, "none");
+    }
+
+    #[test]
+    fn a_phone_that_has_the_sensor_but_refuses_it_for_a_moment_is_asked_again() {
+        let (hub, _) = hub();
+        let link = FakeLink::new("a");
+        link.not_yet.store(1, Ordering::SeqCst);
+        hub.want("level", &["orientation"]);
+        follow(&hub, "phone", "https://p/v1", &link, Some(all()));
+        assert!(soon(|| link.live().len() == 1));
+        link.live()[0].send(json!({"version": 1, "sensors": ["orientation"]}));
+        assert!(soon(|| hub.status(None).state == "on"));
+        hub.shutdown();
     }
 
     #[test]
