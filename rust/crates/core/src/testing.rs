@@ -202,6 +202,8 @@ pub struct FakeHost {
     pub settings: Vec<PluginSettings>,
     pub streaming: bool,
     pub focused: Option<String>,
+    /// What picked_source_id() answers instead of the focused one.
+    pub picked: Option<String>,
     pub view: View,
     /// What view_aspect() answers.
     pub aspect: f32,
@@ -528,6 +530,9 @@ impl HostStreams for FakeHost {
     }
     fn focused_source_id(&self) -> Option<String> {
         self.focused.clone()
+    }
+    fn picked_source_id(&self) -> Option<String> {
+        self.picked.clone().or_else(|| self.focused.clone())
     }
     fn streams_small(&self, source_id: &str) -> bool {
         self.small.contains(source_id)

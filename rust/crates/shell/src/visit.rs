@@ -329,7 +329,7 @@ impl State {
                 Effect::FrameStep(owner) if owner == "colour" => out.push(Effect::ColourBehind),
                 Effect::FrameStep(owner) => steps.extend(self.index(&owner).filter(|i| !steps.contains(i))),
                 Effect::Props { .. } | Effect::Image { .. } | Effect::RefreshActions(_) | Effect::Tray(_) | Effect::DropTyped | Effect::Schedule { .. }
-                | Effect::CancelSchedule { .. } | Effect::OpenWindow { .. } | Effect::CloseWindow { .. } | Effect::PickFile { .. } | Effect::Packets(_)
+                | Effect::CancelSchedule { .. } | Effect::OpenWindow { .. } | Effect::CloseWindow { .. } | Effect::PickFile { .. }
                 // The visited camera gets its new steps below, no other stream's picture changed
                 | Effect::HideBehind => {}
                 other => out.push(other),

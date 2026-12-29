@@ -64,6 +64,10 @@ impl PacketMakers {
     pub fn owners(&self) -> Vec<String> {
         self.0.iter().map(|(o, _)| o.clone()).collect()
     }
+
+    pub fn has(&self, owner: &str) -> bool {
+        self.0.iter().any(|(o, _)| o == owner)
+    }
 }
 
 impl std::fmt::Debug for PacketMakers {
@@ -155,8 +159,8 @@ pub enum Effect {
     Reconnect(Option<String>),
     PhoneControl { source_id: Option<String>, body: Value },
     RequestPhoneState { source_id: Option<String> },
-    /// The packet steps the shown stream's H.264 goes through now, after one plugin's change_packets.
-    Packets(PacketMakers),
+    /// The packet steps this source's H.264 goes through now, after one plugin's change_packets.
+    Packets(String, PacketMakers),
     CameraOn { on: bool, auto: bool },
     /// A resolution change went to the phone, which has to reopen its camera.
     ResolutionPending { width: u32, height: u32, source_id: Option<String> },
@@ -567,7 +571,8 @@ pub struct State {
     forgotten: Option<String>,
     /// The window still has effects to carry out: posts wait until it has.
     pub(crate) carrying_out: bool,
-    pub packet_makers: PacketMakers,
+    /// By source: a camera behind the panels keeps its own.
+    pub packet_makers: BTreeMap<String, PacketMakers>,
     /// The picked source (Connection's selected_device), whose device profile the panels show.
     pub selected: Option<String>,
     pub streams: Streams,
@@ -761,7 +766,7 @@ impl State {
             effects: Vec::new(),
             forgotten: None,
             carrying_out: false,
-            packet_makers: PacketMakers::default(),
+            packet_makers: BTreeMap::new(),
             selected: None,
             streams: Streams::default(),
             view: View::default(),
@@ -2315,6 +2320,22 @@ impl State {
         (!self.grid.borrow().holds(&shown)).then_some(shown)
     }
 
+    /// One plugin's packet step for a source's stream. Each change reaches the stream on its own, so taking a step off and on again gives it a fresh one.
+    pub(crate) fn change_packets(&mut self, source: &str, owner: &str, factory: Option<Arc<dyn telescope_core::host::PacketStepFactory>>) {
+        let makers = self.packet_makers.entry(source.into()).or_default();
+        match (makers.0.iter().position(|(o, _)| o == owner), factory) {
+            (Some(i), Some(f)) => makers.0[i].1 = f,
+            (None, Some(f)) => makers.0.push((owner.to_string(), f)),
+            (Some(i), None) => _ = makers.0.remove(i),
+            (None, None) => {}
+        }
+        let now = makers.clone();
+        if now.0.is_empty() {
+            self.packet_makers.remove(source);
+        }
+        self.effects.push(Effect::Packets(source.into(), now));
+    }
+
     pub fn forget_device_settings(&mut self, id: &str) {
         self.held_files.retain(|(camera, ..)| camera != id);
         self.take_held_there(id); // the key coming up would save its settings again
@@ -2324,6 +2345,10 @@ impl State {
         self.mic_only.borrow_mut().remove(id);
         self.unsaved_profiles.retain(|s| s.device.as_deref() != Some(id));
         self.unsaved_copies.retain(|(_, new)| new != id);
+        if self.packet_makers.remove(id).is_some() {
+            self.effects.push(Effect::Packets(id.into(), PacketMakers::default()));
+        }
+        self.bus.emit(Event::CameraForgotten { source_id: id.into() });
         if self.selected.as_deref() == Some(id) {
             self.forgotten = Some(id.into());
         }

@@ -44,7 +44,7 @@ pub struct ShellWorker {
     /// The panels moved: its frame steps are taken again once the flow's call is through.
     steps_due: Cell<bool>,
     /// The plugins' packet step makers, shared with Streams: set_packets hands the tap those of the owners it's given.
-    makers: Rc<RefCell<crate::shell::PacketMakers>>,
+    makers: Rc<RefCell<BTreeMap<String, crate::shell::PacketMakers>>>,
     /// The LUT it was given last.
     lut: RefCell<Option<Arc<Baked>>>,
 }
@@ -58,7 +58,8 @@ impl Worker for ShellWorker {
     fn set_packets(&self, owners: &[String]) -> bool {
         let Some(tap) = self.inner.tap() else { return false };
         let makers = self.makers.borrow();
-        tap.set(owners.iter().filter_map(|o| makers.0.iter().find(|(m, _)| m == o).cloned()).collect())
+        let mine = self.inner.source_id().and_then(|id| makers.get(id)).map_or(&[][..], |makers| &makers.0);
+        tap.set(owners.iter().filter_map(|o| mine.iter().find(|(m, _)| m == o).cloned()).collect())
     }
     fn parked(&self) -> bool {
         self.inner.parked()
@@ -108,8 +109,8 @@ pub struct Streams {
     fps_tone_timer: slint::Timer,
     /// By source: how long a resolution change may take before the status bar says it didn't land.
     resolution_timers: RefCell<std::collections::HashMap<String, slint::Timer>>,
-    /// The packet steps plugins asked for, which go with the panels from stream to stream.
-    pub(crate) packet_makers: Rc<RefCell<crate::shell::PacketMakers>>,
+    /// The packet steps plugins asked for, by source.
+    pub(crate) packet_makers: Rc<RefCell<BTreeMap<String, crate::shell::PacketMakers>>>,
     /// What each phone's stream was told about H.265.
     pub(crate) h265: RefCell<crate::h265::Streams>,
     /// Starts workers in place of StreamWorker (tests).
@@ -139,6 +140,11 @@ pub struct Streams {
 }
 
 impl Streams {
+    /// The owners of the packet steps on this source's stream.
+    pub(crate) fn packet_steps(&self, source_id: &str) -> Vec<String> {
+        self.packet_makers.borrow().get(source_id).map(crate::shell::PacketMakers::owners).unwrap_or_default()
+    }
+
     pub fn new() -> Streams {
         Streams { flow: RefCell::new(StreamFlow::new()), ..Streams::default() }
     }
@@ -967,12 +973,12 @@ impl Window {
         }
     }
 
-    /// host.change_packets: the makers as they are now, on the shown stream's tap.
-    pub fn change_packets(&self, makers: crate::shell::PacketMakers) {
+    /// host.change_packets: a source's makers as they are now, on its stream's tap.
+    pub fn change_packets(&self, source_id: &str, makers: crate::shell::PacketMakers) {
         let owners = makers.owners();
-        *self.streams.packet_makers.borrow_mut() = makers;
-        let focus = self.streams.flow.borrow().sessions.focus.clone();
-        let Some(source) = focus else { return };
+        self.streams.packet_makers.borrow_mut().insert(source_id.into(), makers);
+        let source = self.streams.flow.borrow().sessions.find(Some(source_id));
+        let Some(source) = source else { return };
         self.sync_h265(&source);
         let Some(worker) = source.session().and_then(|s| s.worker).and_then(|w| self.shell_worker(&w)) else { return };
         if worker.set_packets(&owners) {
@@ -2562,11 +2568,8 @@ impl FlowHost for Host<'_> {
         });
         let _ = wait.recv_timeout(Duration::from_millis(250));
     }
-    fn packet_steps(&self) -> Vec<String> {
-        self.w.streams.packet_makers.borrow().owners()
-    }
-    fn ask_keyframe(&mut self, source: &SourceRef) {
-        ask_keyframe(source);
+    fn packet_steps(&self, source_id: &str) -> Vec<String> {
+        self.w.streams.packet_steps(source_id)
     }
     fn freeze_steps(&mut self, source: &SourceRef) {
         if let Some(w) = self.w.worker_of(source) {
