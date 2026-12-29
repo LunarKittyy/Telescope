@@ -3854,6 +3854,15 @@ mod tests {
         Step::Until(Arc::new(move || set.load(Ordering::SeqCst)))
     }
 
+    /// These pictures, each only once `done` says how many before it are dealt with: the worker skips to the newest when one waits, which on a busy computer is any time.
+    fn one_by_one(pictures: &[u8], done: impl Fn() -> usize + Send + Sync + 'static) -> Vec<Step> {
+        let done = Arc::new(done);
+        pictures.iter().enumerate().flat_map(|(before, y)| {
+            let done = done.clone();
+            [Step::Until(Arc::new(move || done() >= before)), Step::Frame(*y)]
+        }).collect()
+    }
+
     /// What the stream counted, once every frame that came in is counted as sent or dropped. A Hub snapshot would take the stage times of
     /// every other stream with it.
     fn counted(w: &StreamWorker) -> (telescope_core::stats::Counts, telescope_core::stats::Drops) {
@@ -4671,7 +4680,12 @@ mod tests {
     #[test]
     fn frames_that_come_in_after_a_hiding_was_asked_for_wait_for_the_steps_that_hide_them() {
         let (cams, leaves) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
-        let steps = [Step::Frame(200), Step::Pause(Duration::from_millis(400))].into_iter().chain((201..206).flat_map(|v| [Step::Frame(v), Step::Pause(Duration::from_millis(30))])).chain([Step::Pause(Duration::from_secs(30))]).collect();
+        let asked = Arc::new(AtomicBool::new(false));
+        let mut steps = one_by_one(&[200, 201, 202, 203, 204, 205], {
+            let leaves: Arc<Mutex<Vec<_>>> = leaves.clone();
+            move || leaves.lock().unwrap().len()
+        });
+        steps.insert(2, flag(&asked));
         let (opener, _opens) = scripted(vec![Some(steps)]);
         let media = WithPipeline(Box::new({
             let leaves = leaves.clone();
@@ -4683,6 +4697,7 @@ mod tests {
         assert!(leaves.lock().unwrap()[0].ok(), "nothing hides yet");
         w.shared.slot.hide_from(2);
         assert!(!leaves.lock().unwrap()[0].ok(), "it was made before");
+        asked.store(true, Ordering::SeqCst);
         // The window is busy: the frames after it still go through the steps from before
         wait_for(|| leaves.lock().unwrap().len() == 6);
         std::thread::sleep(Duration::from_millis(100));
@@ -5370,8 +5385,11 @@ mod tests {
 
     fn published_landed(wanted: bool) -> Vec<bool> {
         let cams = Arc::new(Cams::default());
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(10), Step::Pause(Duration::from_millis(40)), Step::Frame(11), Step::Pause(Duration::from_millis(40)), Step::Frame(12), Step::Pause(Duration::from_secs(30))])]);
         let (seen, notes) = (Arc::new(AtomicBool::new(wanted)), Arc::new(Mutex::new(Vec::new())));
+        let (opener, _opens) = scripted(vec![Some(one_by_one(&[10, 11, 12], {
+            let notes = notes.clone();
+            move || notes.lock().unwrap().len()
+        }))]);
         let slot: Arc<dyn FrameSlot> = Arc::new(Notes(telescope_media_free_slot(Duration::ZERO), seen, notes.clone()));
         let media = WithPipeline(Box::new(|| Box::new(OnTheCard)));
         let events: Events = Arc::new(|_| {});
@@ -5507,8 +5525,11 @@ mod tests {
         w.stop();
     }
 
-    /// A picture that fits itself to the camera on the card and keeps it, like a decoder's surface, and the number of times it did.
-    struct KeepsFitted(Arc<AtomicUsize>, Mutex<Option<Frame>>);
+    /// The name of the thread that scaled each picture.
+    type ScaledOn = Arc<Mutex<Vec<String>>>;
+
+    /// A picture that fits itself to the camera on the card and keeps it, like a decoder's surface, and notes where it did.
+    struct KeepsFitted(ScaledOn, Mutex<Option<Frame>>);
 
     impl telescope_core::media::CardPicture for KeepsFitted {
         fn land(&self) -> Frame {
@@ -5532,14 +5553,14 @@ mod tests {
         fn land_fitted(&self, width: u32, height: u32, _cancel: &dyn Fn() -> bool) -> Option<Frame> {
             let mut kept = self.1.lock().unwrap();
             if kept.is_none() {
-                self.0.fetch_add(1, Ordering::SeqCst);
+                self.0.lock().unwrap().push(std::thread::current().name().unwrap_or_default().into());
                 *kept = Some(grey(width, height, 33));
             }
             kept.clone()
         }
     }
 
-    struct KeepingCard(Arc<AtomicUsize>, Arc<AtomicU64>);
+    struct KeepingCard(ScaledOn, Arc<AtomicU64>);
 
     impl FramePipeline for KeepingCard {
         fn set_steps(&mut self, _steps: Vec<StagedStep>) {}
@@ -5560,8 +5581,11 @@ mod tests {
     #[test]
     fn a_picture_the_camera_takes_scaled_is_scaled_before_it_is_published_and_only_once() {
         let cams = Arc::new(Cams::default());
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(10), Step::Pause(Duration::from_millis(40)), Step::Frame(11), Step::Pause(Duration::from_millis(40)), Step::Frame(12), Step::Pause(Duration::from_secs(30))])]);
-        let (fits, cell) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicU64::new(0)));
+        let (fits, cell) = (ScaledOn::default(), Arc::new(AtomicU64::new(0)));
+        let (opener, _opens) = scripted(vec![Some(one_by_one(&[10, 11, 12], {
+            let fits = fits.clone();
+            move || fits.lock().unwrap().len()
+        }))]);
         let media = WithPipeline(Box::new({
             let (fits, cell) = (fits.clone(), cell.clone());
             move || Box::new(KeepingCard(fits.clone(), cell.clone()))
@@ -5571,13 +5595,16 @@ mod tests {
         let kept = Arc::new(Mutex::new(None));
         let slot: Arc<dyn FrameSlot> = Arc::new(Keeps(kept.clone(), Arc::new(Mutex::new(Vec::new()))));
         let w = StreamWorker::start(setup, Arc::new(media), Arc::new(FakeOutputs(cams.clone())), slot, events).unwrap();
-        wait_for(|| cams.frames.lock().unwrap().len() >= 3);
+        wait_for(|| kept.lock().unwrap().as_ref().is_some_and(|(_, count)| *count == 3) && cams.frames.lock().unwrap().len() >= 3);
         w.stop();
         let sent: Vec<_> = cams.frames.lock().unwrap().iter().map(|f| (f.width, f.height, f.data[0])).collect();
         assert!(sent.iter().all(|f| *f == (4, 4, 33)), "a frame reached the camera unscaled: {sent:?}");
         let newest = kept.lock().unwrap().clone().unwrap().0;
         assert!(newest.landed_fitted(4, 4).is_some(), "the published picture wasn't scaled yet when the camera could take it");
-        assert!(fits.load(Ordering::SeqCst) >= 3, "every frame is scaled once, on its way in");
+        let fits = fits.lock().unwrap();
+        assert_eq!(fits.len(), 3, "every frame is scaled once");
+        // The first may come before the camera is open. The camera's own thread is "stream"
+        assert!(fits[1..].iter().all(|thread| thread == "stream-steps"), "a frame was scaled on its way out: {fits:?}");
     }
 
     /// A picture on the card with only its copy scaled to the camera in memory (when the bool is set; else nothing of it is); reading the whole one back waits for the gate (a backed-up card).
@@ -6082,15 +6109,11 @@ mod tests {
         (Arc::new(WithPipeline(Box::new(move || Box::new(BreaksOn(picture, seen.clone()))))), tried)
     }
 
-    fn pause() -> Step {
-        Step::Pause(Duration::from_millis(40))
-    }
-
     #[test]
     fn stream_reader_drops_pipeline_errors_and_releases_capture() {
-        let (opener, opens) = scripted(vec![Some(vec![Step::Frame(1), pause(), Step::Frame(2), pause(), Step::Frame(3)])]);
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
         let (media, tried) = breaking_on(2);
+        let (opener, opens) = scripted(vec![Some(taken(&cams, 1).into_iter().chain([Step::Frame(2), flag(&tried), Step::Frame(3)]).collect())]);
         let w = start(setup(opener), media, &cams, &log);
         wait_for(|| cams.sent.lock().unwrap().contains(&3));
         assert!(tried.load(Ordering::SeqCst), "the frame did reach the pipeline");
@@ -6137,9 +6160,9 @@ mod tests {
 
     #[test]
     fn a_first_frame_that_is_turned_away_is_followed_by_the_next_on_the_same_connection() {
-        let (opener, opens) = scripted(vec![Some(vec![Step::Frame(2), pause(), Step::Frame(3)])]);
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
-        let (media, _tried) = breaking_on(2);
+        let (media, tried) = breaking_on(2);
+        let (opener, opens) = scripted(vec![Some(vec![Step::Frame(2), flag(&tried), Step::Frame(3)])]);
         let w = start_with(short(), setup(opener), media, &cams, &log);
         wait_for(|| cams.sent.lock().unwrap().contains(&3));
         assert_eq!((opens.calls(), opens.gone()), (1, 0));
@@ -6333,24 +6356,6 @@ mod tests {
         fn pipeline(&self) -> Result<Box<dyn FramePipeline>, String> {
             Ok(Box::new(SlowStep(self.1)))
         }
-    }
-
-    #[test]
-    fn decoding_the_next_picture_does_not_wait_for_the_steps_on_the_last() {
-        let opener: Opener = Arc::new(|_: &telescope_core::media::OpenStop| {
-            let feed = Script { steps: VecDeque::new(), stop: Arc::default(), gone: Arc::default() };
-            Ok((Codec::H264, Box::new(feed) as Box<dyn VideoFeed>).into())
-        });
-        let (cams, log) = (Arc::new(Cams::default()), Log::default());
-        let w = start(setup(opener), Arc::new(PacedMedia(15, 15)), &cams, &log);
-        wait_for(|| w.shared.slot.latest().is_some());
-        let first = w.shared.slot.latest().unwrap().1;
-        std::thread::sleep(Duration::from_millis(1200));
-        let made = w.shared.slot.latest().unwrap().1 - first;
-        w.stop();
-        println!("{made} pictures in 1.2 s");
-        // One after the other, 15 + 15 ms a picture makes 40 of them; side by side they come every 15 ms, about 80
-        assert!(made > 55, "decode and steps overlap: {made} pictures in 1.2 s");
     }
 
     /// A computer with (or without) a VA-API card that notes what each decoder was asked for and which thread looked for the card.
@@ -7142,8 +7147,8 @@ mod tests {
         gate.watched(true);
         wait_for(|| made.load(Ordering::SeqCst) > held);
         std::thread::sleep(Duration::from_millis(100));
+        wait_for(|| cams.sent.lock().unwrap().len() > from);
         let sent = cams.sent.lock().unwrap().clone();
-        assert!(sent.len() > from);
         assert!(sent.iter().all(|v| *v == 7), "a clear frame went out: {sent:?}");
         w.stop();
     }
@@ -7165,8 +7170,8 @@ mod tests {
         gate.watched(true);
         wait_for(|| made.load(Ordering::SeqCst) > held);
         std::thread::sleep(Duration::from_millis(100));
+        wait_for(|| cams.sent.lock().unwrap().len() > from);
         let sent = cams.sent.lock().unwrap().clone();
-        assert!(sent.len() > from);
         assert!(sent[from.saturating_sub(1)..].iter().all(|v| *v == 7), "a clear frame went out after the hand-over: {sent:?}");
         w.stop();
     }
@@ -7715,11 +7720,23 @@ mod tests {
         // 20 packets: two the decoder fails on (one panics), one a step breaks on, one slow step, the rest fine and each waited for
         let pictures = [10, 11, 0, 12, 13, 1, 14, 7, 15, 9, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
-        let steps: Vec<Step> = pictures.iter().flat_map(|y| if [0, 1, 9].contains(y) { [Step::Frame(*y), Step::Pause(Duration::from_millis(25))] } else { taken(&cams, *y) }).collect();
+        let stats: Arc<std::sync::OnceLock<Arc<SourceStats>>> = Arc::default();
+        // One that breaks never reaches the camera: the next comes once it is counted
+        let broken = |y: u8, count: u64| {
+            let stats = stats.clone();
+            [Step::Frame(y), Step::Until(Arc::new(move || stats.get().is_some_and(|s| s.drops().decoder_failed + s.drops().step_failed == count)))]
+        };
+        let steps: Vec<Step> = pictures.iter().flat_map(|y| match y {
+            0 => broken(0, 1),
+            1 => broken(1, 2),
+            9 => broken(9, 3),
+            y => taken(&cams, *y),
+        }).collect();
         let (opener, _opens) = scripted(vec![Some(steps)]);
         let hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(|_| {}));
         let w = start(WorkerSetup { label: String::new(), source_id: "stats-test".into(), url: "https://127.0.0.1:40001/v1/video".into(), ..setup(opener) }, Arc::new(TroubledMedia), &cams, &log);
+        assert!(stats.set(w.shared.stats.clone()).is_ok());
         wait_for(|| w.shared.stats.totals().received == 20);
         // Past the end of the packets, once the camera repeated the last frame
         wait_for(|| cams.sent.lock().unwrap().iter().filter(|y| **y == 25).count() > 1);
@@ -7815,23 +7832,35 @@ mod tests {
                 None => Box::new(Pass),
             })
         }
+        fn frame_reader(&self, _feed: Box<dyn VideoFeed>, _decoder: Box<dyn Decoder>) -> Result<Box<dyn FrameReader>, String> {
+            Ok(Box::new(Paced(Arc::default(), 1)))
+        }
+    }
+
+    /// Runs a stream whose steps hold a picture and don't let go of it until twenty more were decoded (`decoded` says how many so far).
+    fn decodes_past_a_held_picture(codec: Codec, decoded: impl Fn(&StreamWorker) -> u64) {
+        let opener: Opener = Arc::new(move |_| {
+            Ok((codec, Box::new(Feed { packets: Arc::default(), stop: Arc::default(), endless: Some(5) }) as Box<dyn VideoFeed>).into())
+        });
+        let (cams, log, gate) = (Arc::new(Cams::default()), Log::default(), Arc::new(Gate::default()));
+        let _opens = GateOpener(gate.clone());
+        let w = start(setup(opener), Arc::new(GatedMedia(Arc::default(), Some(gate.clone()))), &cams, &log);
+        wait_for(|| gate.2.load(Ordering::SeqCst) == 2);
+        let before = decoded(&w);
+        wait_for(|| decoded(&w) >= before + 20);
+        assert_eq!(gate.2.load(Ordering::SeqCst), 2, "the steps are still on the same picture");
+        gate.open();
+        w.stop();
+    }
+
+    #[test]
+    fn decoding_the_next_picture_does_not_wait_for_the_steps_on_the_last() {
+        decodes_past_a_held_picture(Codec::H264, |w| w.shared.stats.totals().received);
     }
 
     #[test]
     fn jpeg_decoders_do_not_wait_for_the_steps_on_the_last_picture() {
-        let opener: Opener = Arc::new(|_| {
-            Ok((Codec::Mjpeg, Box::new(Feed { packets: Arc::default(), stop: Arc::default(), endless: Some(5) }) as Box<dyn VideoFeed>).into())
-        });
-        let (cams, log) = (Arc::new(Cams::default()), Log::default());
-        let w = start(setup(opener), Arc::new(PacedMedia(15, 15)), &cams, &log);
-        wait_for(|| w.shared.slot.latest().is_some());
-        let first = w.shared.slot.latest().unwrap().1;
-        std::thread::sleep(Duration::from_millis(1200));
-        let made = w.shared.slot.latest().unwrap().1 - first;
-        w.stop();
-        println!("{made} pictures in 1.2 s");
-        // One after the other, 15 + 15 ms a picture makes 40 of them; side by side they come every 15 ms, about 80
-        assert!(made > 55, "decode and steps overlap: {made} pictures in 1.2 s");
+        decodes_past_a_held_picture(Codec::Mjpeg, |w| w.shared.stats.totals().decoded);
     }
 
     #[test]
