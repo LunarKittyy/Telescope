@@ -146,6 +146,7 @@
 
                     <com.telescope.LookSwitch
                         android:id="@+id/switchNightly"
+                        android:saveEnabled="false"
                         app:switchHue="?attr/tsOk"
                         android:textAppearance="@style/TextAppearance.Telescope.Label"
                         android:layout_width="match_parent"
