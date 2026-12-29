@@ -41,6 +41,8 @@ pub(crate) fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugi
     let pictures = telescope_effects::shared::picture_reader(media.clone());
     let web: Arc<dyn telescope_core::web::Web> = Arc::new(telescope_link::web::SystemWeb);
     let server = telescope_link::browser::plugin::system_server(web, telescope_core::testing::scratch_dir("browser-camera"), media.clone());
+    // On air shows the computer's addresses, which a network can change between two pictures
+    let web = telescope_core::testing::FakeWeb { addresses: vec!["192.168.1.20".into(), "10.0.0.20".into()].into(), ..Default::default() };
     let mut plugins: Vec<Box<dyn Plugin>> = vec![
         Box::new(telescope_setup::setup::SetupPlugin::new(outputs.clone(), link.clone(), media, "1.0", telescope_setup::setup::Language::found(&[])).for_platform(!WINDOWS.with(|w| w.get()))),
         Box::new(telescope_link::plugin::ConnectionPlugin::new(link, telescope_link::shared::Shared::new(Arc::new(NoTunnels))).with_outputs(outputs.clone())),
@@ -71,7 +73,7 @@ pub(crate) fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugi
         Box::new(telescope_system::startup::StartupPlugin::new(Arc::new(NoAutostart))),
         Box::new(telescope_effects::photos::PhotosPlugin::new()),
         Box::new(telescope_effects::qr_reader::QrReaderPlugin::new()),
-        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(telescope_link::web::SystemWeb))),
+        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(web))),
         Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
         Box::new(telescope_setup::stats::StatsPlugin::new()),
     ];
