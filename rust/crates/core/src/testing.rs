@@ -265,6 +265,8 @@ pub struct FakeHost {
     pub matting_pack: crate::vision::VisionPack,
     /// What tracked_people() answers for each source id.
     pub tracked: HashMap<String, (Vec<Value>, u32)>,
+    /// What faces_seen() answers for each source id.
+    pub faces: HashMap<String, u32>,
     /// What packets_problem() answers instead of "".
     pub packets_problem: String,
     /// The newest frame of each stream, as frames() hands them out.
@@ -861,6 +863,12 @@ impl HostVision for FakeHost {
     }
     fn want_heads(&mut self, owner: &str, on: bool) {
         self.note(format!("want_heads {owner} {on}"));
+    }
+    fn want_faces(&mut self, owner: &str, on: bool) {
+        self.note(format!("want_faces {owner} {on}"));
+    }
+    fn faces_seen(&self, source_id: &str) -> u32 {
+        self.faces.get(source_id).copied().unwrap_or(0)
     }
     fn tracked_people(&self, source_id: Option<&str>) -> (Vec<Value>, u32) {
         self.tracked.get(source_id.unwrap_or("")).cloned().unwrap_or_default()

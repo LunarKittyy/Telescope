@@ -623,7 +623,7 @@ impl StreamFlow {
     }
 
     /// Whether this source is starting, or is about to.
-    fn is_coming(&self, source_id: &str) -> bool {
+    pub(crate) fn is_coming(&self, source_id: &str) -> bool {
         self.sessions.is_waking(Some(source_id)) || self.sessions.restart_later.contains(source_id) || self.next_up().any(|id| id == source_id)
     }
 

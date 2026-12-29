@@ -505,6 +505,10 @@ pub trait Media: Send + Sync {
         let _ = bytes;
         Err("pictures can't be read in this build".into())
     }
+    /// Whether open_network_stream can read SRT, which not every FFmpeg is built with.
+    fn reads_srt(&self) -> bool {
+        true
+    }
     /// The H.264 or H.265 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
     fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         let _ = (stream, open, notes);
@@ -880,6 +884,10 @@ pub trait FrameSlot: Send + Sync {
     }
     /// Something began hiding in this stream, and its picture from before is out of reach (FrameStore::hidings).
     fn began_hiding(&self) {}
+    /// Held from the last look for a hiding until the picture is in the camera: whatever begins hiding in any stream waits for that, so nothing clear goes in after it.
+    fn sending(&self) -> Option<std::sync::MutexGuard<'_, ()>> {
+        None
+    }
     /// FrameStore::hidings as this slot sees it.
     fn hidings(&self) -> u64 {
         0

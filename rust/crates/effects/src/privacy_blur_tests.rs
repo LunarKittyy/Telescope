@@ -59,6 +59,24 @@ fn the_count_is_what_the_model_found_not_the_steadied_one() {
     assert_eq!(found_in(&[person(0.3).to_value(), blank]), 1);
 }
 
+#[test]
+fn two_faces_on_what_the_model_takes_for_one_body_are_two_people() {
+    let mut rig = Rig::new();
+    rig.ui("control", vec![json!("on"), json!(1)]);
+    rig.see(1, 2.0);
+    assert!(!rig.plugin.active);
+    rig.host.faces.insert("phone".into(), 2);
+    rig.see(1, EVERY);
+    assert!(rig.plugin.active);
+    // One face, or none that can be seen, never makes two bodies fewer
+    rig.host.faces.insert("phone".into(), 1);
+    rig.see(2, OFF_S * 2.0);
+    assert!(rig.plugin.active);
+    rig.see(1, OFF_S * 2.0);
+    assert!(!rig.plugin.active);
+    assert!(rig.host.calls.iter().any(|c| c == "want_faces Privacy blur true"));
+}
+
 /// Stripes, so a blur shows: the left half and the right half can be checked apart.
 fn stripes() -> Rgb {
     let mut f = Rgb::new(640, 360);

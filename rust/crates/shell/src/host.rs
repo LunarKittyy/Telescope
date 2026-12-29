@@ -708,6 +708,17 @@ impl HostVision for Ctx<'_> {
             vision.want_heads(owner, on);
         }
     }
+    fn want_faces(&mut self, owner: &str, on: bool) {
+        if self.state.is_visiting() {
+            return;
+        }
+        if let Some(vision) = &self.state.vision {
+            vision.want_faces(owner, on);
+        }
+    }
+    fn faces_seen(&self, source_id: &str) -> u32 {
+        self.state.vision.as_ref().map_or(0, |v| v.faces_seen(source_id))
+    }
     fn tracked_people(&self, source_id: Option<&str>) -> (Vec<Value>, u32) {
         let Some(vision) = &self.state.vision else { return (Vec::new(), 0) };
         let id = source_id.map(str::to_string).or_else(|| self.focused_source_id()).unwrap_or_default();

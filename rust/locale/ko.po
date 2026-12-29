@@ -5401,6 +5401,9 @@ msgstr "RTMP · 포트 {port}"
 msgid "RTSP address"
 msgstr "RTSP 주소"
 
+msgid "RTSP, RTMP or HTTP"
+msgstr ""
+
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
 
@@ -8847,6 +8850,9 @@ msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "이 컴퓨터가 현재 네트워크에 연결되어 있지 않아요. USB로 페어링하세요."
 
 msgid "This computer was too slow for H.265"
+msgstr ""
+
+msgid "This computer's version of Telescope can't receive SRT. Add an RTMP stream instead."
 msgstr ""
 
 msgid "This counts for every camera."

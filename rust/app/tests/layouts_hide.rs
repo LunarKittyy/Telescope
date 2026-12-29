@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::balance::{Balance, Place};
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
-use telescope_core::media::{Codec, DecodeOptions, Decoder, FeedEnd, FeedStopper, FramePipeline, FrameReader, Media, Packet, PacketTap, Scaler, StagedStep, StreamFrames, VideoFeed};
+use telescope_core::media::{Codec, DecodeOptions, Decoder, FeedEnd, FeedStopper, FramePipeline, FrameReader, Leave, Media, Packet, PacketTap, Scaler, StagedStep, StreamFrames, VideoFeed};
 use telescope_core::output::{Held, Outputs, Slot as OutputSlot, VideoOutput};
 use telescope_core::plugin::{Plugin, StreamInfo};
 use telescope_core::testing::FakeHost;
@@ -106,6 +106,8 @@ type Told = Arc<dyn Fn(bool) + Send + Sync>;
 #[derive(Default)]
 struct Camera {
     sent: Mutex<Vec<(Instant, [f64; 2], f64)>>,
+    /// Told between the last look for a hiding and the write, which then takes a while to come.
+    held_up: Mutex<Option<std::sync::mpsc::Sender<()>>>,
     reads: Mutex<Option<Told>>,
 }
 
@@ -151,6 +153,13 @@ impl VideoOutput for Opened {
         };
         self.0.sent.lock().unwrap().push((at, CLEAR.map(share), luma.iter().filter(|y| **y <= 20).count() as f64 / luma.len() as f64));
         Ok(())
+    }
+    /// Called right after that last look.
+    fn goes_with(&mut self, _: Leave) {
+        if let Some(looked) = self.0.held_up.lock().unwrap().take() {
+            looked.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(30));
+        }
     }
     fn size(&self) -> (u32, u32) {
         self.1
@@ -400,6 +409,24 @@ fn the_main_streams_clear_picture_goes_nowhere_while_it_waits_its_turn_to_hide()
 #[test]
 fn another_streams_clear_picture_goes_nowhere_while_it_waits_its_turn_to_hide() {
     nothing_gets_out_before_its_turn(1);
+}
+
+/// Another stream begins hiding right between the layout camera's last look and its write: that picture is in before hiding is through, and no clear one after.
+#[test]
+fn a_stream_that_hides_while_a_layout_goes_out_waits_for_that_one_picture() {
+    for asked in [true, false] {
+        let Some(mut rig) = Rig::new(false) else { return };
+        for round in 0..ROUNDS {
+            let (looked, looks) = std::sync::mpsc::channel();
+            *rig.cameras[0].held_up.lock().unwrap() = Some(looked);
+            looks.recv_timeout(Duration::from_secs(10)).expect("a picture on its way into the camera");
+            let then = if asked { rig.hide_later(1, Duration::ZERO) } else { rig.hide(1, false) };
+            std::thread::sleep(Duration::from_millis(120));
+            assert_eq!(rig.cameras[0].clear_after(1, then).0, 0, "asked for {asked}, round {round}: a clear picture after hiding");
+            assert!(rig.cameras[0].went_dark_after(then).is_none(), "asked for {asked}, round {round}: it flashed dark");
+            rig.show(1, false);
+        }
+    }
 }
 
 /// A slow computer takes longer to hide a picture than the camera waits for a new layout: that one is still waited for.

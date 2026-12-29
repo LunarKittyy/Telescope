@@ -285,10 +285,12 @@ impl NetworkStreamPlugin {
     }
 
     fn offer(&self) -> SourceKindOffer {
+        let srt = self.media.reads_srt();
         let mut sources: Vec<KindSource> = self.added.saved.iter()
             .filter_map(|s| Some(KindSource { id: s.id.clone(), sub: detail(&s.stream().ok()?) }))
             .collect();
-        let addressable = self.added.saved.iter().map(|s| s.id.clone()).collect();
+        // Another port doesn't help a stream this computer can't read
+        let addressable = self.added.saved.iter().filter(|s| srt || s.protocol != "srt").map(|s| s.id.clone()).collect();
         sources.extend(self.added.dev.as_ref().map(|stream| KindSource { id: DEV_SOURCE_ID.into(), sub: detail(stream) }));
         // The best of this computer's addresses, looked up each time the step opens
         let ip = self.web.as_ref().and_then(|w| w.addresses().into_iter().next());
@@ -301,20 +303,22 @@ impl NetworkStreamPlugin {
             send_to: ip.as_ref().map_or_else(String::new, |ip| format!("{id}://{ip}:{{entered}}{path}")),
             ..choice(id, title, how_to, tr("Port to listen on"), port)
         };
+        let mut choices = vec![
+            choice("rtsp", "RTSP", tr("Start an H.264 or H.265 stream and enter its address."), tr("RTSP address"), "rtsp://192.168.1.20:8554/stream"),
+            listen("srt", "SRT", tr("Send H.264 or H.265 as the caller, with no passphrase."), "9000", ""),
+            // Any app path and stream key is taken; a full one suits the apps that want one
+            listen("rtmp", "RTMP", tr("Send H.264 or H.265 from the app to this computer."), "1935", "/live/telescope"),
+            choice("http", "HTTP", tr("Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."), tr("HTTP address"), "http://192.168.1.20:8080/video"),
+        ];
+        choices.retain(|c| srt || c.id != "srt");
         SourceKindOffer {
             id: KIND.into(),
             title: tr("Network stream"),
-            sub: tr("RTSP, SRT, RTMP or HTTP"),
+            sub: if srt { tr("RTSP, SRT, RTMP or HTTP") } else { tr("RTSP, RTMP or HTTP") },
             systems: vec!["network".into()],
             icon: "stream".into(),
             card_hint: tr("Start streaming from the app or camera."),
-            choices: vec![
-                choice("rtsp", "RTSP", tr("Start an H.264 or H.265 stream and enter its address."), tr("RTSP address"), "rtsp://192.168.1.20:8554/stream"),
-                listen("srt", "SRT", tr("Send H.264 or H.265 as the caller, with no passphrase."), "9000", ""),
-                // Any app path and stream key is taken; a full one suits the apps that want one
-                listen("rtmp", "RTMP", tr("Send H.264 or H.265 from the app to this computer."), "1935", "/live/telescope"),
-                choice("http", "HTTP", tr("Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."), tr("HTTP address"), "http://192.168.1.20:8080/video"),
-            ],
+            choices,
             sources,
             addressable,
             ..SourceKindOffer::default()
@@ -735,6 +739,10 @@ impl StreamSource for NetworkSource {
     }
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
+        if matches!(self.stream, NetworkStream::SrtListen { .. }) && !self.media.reads_srt() {
+            *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = tr("This computer's version of Telescope can't receive SRT. Add an RTMP stream instead.");
+            return Err("Network stream: this FFmpeg has no SRT".into());
+        }
         open.report_waiting(&self.waiting_for());
         if let NetworkStream::Http { url } = &self.stream {
             return self.open_http(url, open);

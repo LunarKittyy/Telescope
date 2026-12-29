@@ -2377,6 +2377,8 @@ impl Shared {
                 let began = telescope_core::time::monotonic_ns();
                 // Fitting and converting took time: a hiding published meanwhile is looked for again under the lock it is published under, and the send is made under it, so a clear frame never goes out after a hiding was published
                 let published = self.published.lock().unwrap();
+                // Another stream in this layout that begins hiding after the check waits for the send
+                let sending = self.slot.sending();
                 // Read before the check, so a hiding that comes right after it is newer than this
                 let asked = self.slot.hiding_epoch();
                 if self.hidings_so_far() != hidings || self.owes_hiding() || src.outdated_layout(self.slot.hidings()) {
@@ -2384,6 +2386,7 @@ impl Shared {
                 }
                 cam.goes_with(telescope_core::media::Leave { slot: self.slot.clone(), entered: asked, layout: src.layout_at() });
                 let sent = if urgent { cam.send_now(going) } else { cam.send(going) };
+                drop(sending);
                 drop(published);
                 if let Err(e) = sent {
                     self.status("warn", &fill(&tr("Virtual camera error: {error}"), &[("error", &e)]));

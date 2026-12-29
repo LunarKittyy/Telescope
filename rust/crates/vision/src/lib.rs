@@ -461,6 +461,14 @@ impl VisionService for VisionHost {
         self.shared.vision.want_heads(owner, on);
     }
 
+    fn want_faces(&self, owner: &str, on: bool) {
+        self.shared.vision.want_faces(owner, on);
+    }
+
+    fn faces_seen(&self, source_id: &str) -> u32 {
+        self.shared.vision.faces_seen(source_id)
+    }
+
     fn wants_people(&self) -> bool {
         self.shared.vision.wants_people()
     }

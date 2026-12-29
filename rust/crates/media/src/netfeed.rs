@@ -727,6 +727,19 @@ impl Drop for NetFeed {
     }
 }
 
+/// Whether this FFmpeg can read SRT, looked up once among the protocols it was built with.
+pub fn reads_srt() -> bool {
+    static READS: OnceLock<bool> = OnceLock::new();
+    *READS.get_or_init(|| {
+        let mut at: *mut c_void = ptr::null_mut();
+        // SAFETY: walks libavformat's own list of input protocols, whose names are static strings
+        std::iter::from_fn(|| unsafe {
+            let name = ff::avio_enum_protocols(&mut at, 0);
+            (!name.is_null()).then(|| CStr::from_ptr(name))
+        }).any(|name| name == c"srt")
+    })
+}
+
 pub fn open(stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<NetFeed, NetworkError> {
     let control = Arc::new(Control::default());
     let abort = control.clone();

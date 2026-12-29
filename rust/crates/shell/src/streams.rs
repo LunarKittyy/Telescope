@@ -2655,6 +2655,9 @@ impl FrameSlot for WakingSlot {
     fn began_hiding(&self) {
         self.inner.began_hiding();
     }
+    fn sending(&self) -> Option<std::sync::MutexGuard<'_, ()>> {
+        self.inner.sending()
+    }
     fn hidings(&self) -> u64 {
         self.inner.hidings()
     }

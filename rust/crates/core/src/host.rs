@@ -856,6 +856,12 @@ pub trait HostVision {
     fn want_people(&mut self, owner: &str, on: bool);
     /// Whether the owner's people are enough as faces with shoulders (Auto framing at Head or Chest), so lighter effects can follow faces while every owner says so.
     fn want_heads(&mut self, _owner: &str, _on: bool) {}
+    /// While on, each look for people counts faces too (faces_seen): two people close together often are one body to the model.
+    fn want_faces(&mut self, _owner: &str, _on: bool) {}
+    /// How many faces every one of the last few looks at source_id's stream found, up to the one people_seen is about. 0 while nobody wants them or the pack can't.
+    fn faces_seen(&self, _source_id: &str) -> u32 {
+        0
+    }
     /// (Track records, how many people) on source_id's stream, as the last people_tracked said.
     fn tracked_people(&self, source_id: Option<&str>) -> (Vec<Value>, u32);
     /// Power-saving effects (Settings > Video): the models run less often. A host without vision ignores it.
