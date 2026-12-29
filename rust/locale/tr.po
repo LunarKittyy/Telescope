@@ -296,7 +296,7 @@ msgid "All frame steps"
 msgstr "Tüm kare adımları"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "Görüntüdeki bütün kameraların kendi sanal kamerası var. Bunlardan birini sanal kamerasından çıkar."
 
 msgid "All phones"
 msgstr "Tüm telefonlar"
@@ -394,7 +394,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "Bir uygulama kamerayı kullanıyor veya mikrofon yayında"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "Bir efekt ya da düzen arka planı dolduruyor"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Adının altında, unvanın gibi isteğe bağlı daha küçük bir satır."
@@ -2412,7 +2412,7 @@ msgid "Fit its shape"
 msgstr "Kendi boyutuna sığdır"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "Sanal kamerası olmayan beş kamera daha. Bunlar Tek görüntü'ye ya da OBS gibi programlara gider."
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Kod yazmadan bir metni düzelt veya bir dil ekle."
@@ -2997,7 +2997,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Yayının üst kısmından ne kadarının kesileceği, yüksekliğinin yüzdesi olarak."
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "Bu rengin ne kadarının karıştığı, 0 ile 255 arasında."
 
 msgid "How much room there is between and inside controls"
 msgstr "Denetimler arasındaki ve içindeki boşluk miktarı"
@@ -3229,7 +3229,7 @@ msgstr[0] "Bu Telescope sürümünde olmayan {plugins} adlı bir eklentiye ihtiy
 msgstr[1] "Bu Telescope sürümünde olmayan {plugins} adlı eklentilere ihtiyacı var."
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "Kendi sanal kamerası gerekmez. Diğer kameralar yayın yaparken hemen başlar."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4234,11 +4234,11 @@ msgid "No stream"
 msgstr "Yayın yok"
 
 msgid "No video"
-msgstr ""
+msgstr "Video yok"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "{name} kaynağında video yok"
 
 msgid "No wait"
 msgstr "Bekleme yok"
@@ -5638,7 +5638,7 @@ msgid "Remove {shortcut}"
 msgstr "{shortcut} kısayolunu kaldır"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "{} kaldır"
 
 msgid "Removed"
 msgstr "Kaldırıldı"
@@ -5879,11 +5879,11 @@ msgstr "Ayar gruplarını tek bir tıklamayla kaydet ve yükle."
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "Yeni olarak kaydet"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "Yeni olarak kaydet"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Şu an her şeyin ayarlandığı hâli bu ön ayarda kaydet, açık olan kartlar için."
@@ -7864,7 +7864,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "Bu adres bir kayıt ya da bitmiş bir canlı yayın. Telescope sadece canlı yayınları oynatır."
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "Bu adres bir web sayfası. Videonun kendi adresini gir; genellikle /video ile biter."
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9858,7 +9858,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Kamerayı hiçbir uygulama kullanmadığında (sadece yayını Telescope başlattıysa)"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "Kapalıyken bir düzene tıklamak, onu sen gösterene kadar sadece düzenlemek için açar. Kısayollar ve ana pencere her zaman hemen geçer."
 
 msgid "When switched on, it can:"
 msgstr "Açıkken şunları yapabilir:"
@@ -10844,7 +10844,7 @@ msgstr "USB üzerinden bağlı telefon farklı bir telefon"
 
 #. fills {what} in "{camera} still shows {what}"
 msgid "the picture from before"
-msgstr "önceki resim"
+msgstr "önceki görüntü"
 
 msgid "the preview only"
 msgstr "sadece önizlemeye"
@@ -11542,7 +11542,7 @@ msgid "{wheel} colour"
 msgstr "{wheel} rengi"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "En fazla {} görüntü olabilir. Yenisini eklemek için birini kaldır."
 
 msgid "∞"
 msgstr "∞"
