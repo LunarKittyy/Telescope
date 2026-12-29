@@ -110,7 +110,7 @@ component NavItem inherits Rectangle {
             vertical-alignment: center;
             // A long name takes a second line. The whole row's height, since a system font's lines (Japanese) are taller than Plex's
             y: (parent.height - root.height) / 2;
-            height: Theme.word-height(root.height, self.font-size);
+            height: Theme.words-height(root.height, self.font-size, self.preferred-height);
             wrap: word-wrap;
             overflow: elide;
         }

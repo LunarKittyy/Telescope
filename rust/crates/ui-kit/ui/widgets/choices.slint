@@ -1001,7 +1001,7 @@ export component ChoiceField inherits Rectangle {
                             }
                             line := Text {
                                 y: 0px;
-                                height: Theme.word-height(parent.height, self.font-size);
+                                height: Theme.words-height(parent.height, self.font-size, self.preferred-height);
                                 x: (headings[i] ? 10px : 8px) + (pictured ? Theme.icon-small + 6px : 0px);
                                 width: parent.width - self.x - 8px;
                                 text: item;

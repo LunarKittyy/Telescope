@@ -198,7 +198,7 @@ export component Status inherits Rectangle {
     label := Text {
         y: 0px;
         width: parent.width;
-        height: Theme.word-height(parent.height, self.font-size);
+        height: Theme.words-height(parent.height, self.font-size, self.preferred-height);
         text: root.text;
         font-family: Theme.font;
         font-size: root.font-size;
@@ -320,7 +320,7 @@ export component CommandWell inherits HorizontalLayout {
             x: Theme.u(4);
             y: 0px;
             width: parent.width - 2 * Theme.u(4);
-            height: Theme.word-height(parent.height, self.font-size);
+            height: Theme.words-height(parent.height, self.font-size, self.preferred-height);
             vertical-alignment: center;
             text: CommandWords.whole(command);
             font-family: Theme.mono;

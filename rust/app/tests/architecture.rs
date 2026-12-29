@@ -711,8 +711,13 @@ fn uncentred_words(text: &str) -> Vec<usize> {
         // One with a place of its own, such as a dial's, isn't on the box's middle
         let placed = e.own.split_once(" y: ").is_some_and(|(_, y)| !y.starts_with("0px") && !y.split(';').next().unwrap().contains("parent.height"));
         let centred = !placed && (direct || e.own.contains("vertical-alignment: center"));
-        around.is_some_and(boxed) && centred && !["word-height(", "wrap:", "visible: false"].iter().any(|p| e.own.contains(p))
+        around.is_some_and(boxed) && centred && !["word-height(", "words-height(", "wrap:", "visible: false"].iter().any(|p| e.own.contains(p))
     }).map(|e| e.line).collect()
+}
+
+/// The texts that wrap and still take the height of one line, by line.
+fn shortened_wraps(text: &str) -> Vec<usize> {
+    elements(text).iter().filter(|e| e.own.contains("word-height(") && e.own.contains("wrap:") && !e.own.contains("wrap: no-wrap")).map(|e| e.line).collect()
 }
 
 /// A plain Text in the middle of a pill, a button or a bar sits up to 2 pixels low: see `word-height` in the kit's theme.slint.
@@ -721,12 +726,17 @@ fn words_in_a_box_are_on_its_middle() {
     let pill = "component Pill inherits Rectangle {\n    background: red;\n    HorizontalLayout {\n        KIND { text: \"a } b\"; vertical-alignment: center; }\n    }\n}";
     assert_eq!(uncentred_words(&pill.replace("KIND", "word := Text")), [4], "the check doesn't see a pill with plain text");
     assert!(uncentred_words(&pill.replace("KIND", "word := Word")).is_empty());
-    let mut low = Vec::new();
+    let wraps = "component Note inherits Rectangle {\n    Text { wrap: word-wrap; height: Theme.word-height(parent.height, self.font-size); }\n}";
+    assert_eq!(shortened_wraps(wraps), [2], "the check doesn't see a text that loses its last line");
+    let (mut low, mut short) = (Vec::new(), Vec::new());
     for krate in std::fs::read_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../crates")).unwrap().flatten() {
         for file in files(krate.path().join("ui"), ".slint") {
-            let lines = uncentred_words(&std::fs::read_to_string(&file).unwrap());
+            let text = std::fs::read_to_string(&file).unwrap();
+            let lines = uncentred_words(&text);
+            short.extend(shortened_wraps(&text).iter().map(|line| format!("{}:{line}: write `Theme.words-height(parent.height, self.font-size, self.preferred-height)`", file.display())));
             low.extend(lines.iter().map(|line| format!("{}:{line}: write `Word {{` in place of `Text {{` (`ink` is its colour)", file.display())));
         }
     }
+    assert!(short.is_empty(), "text that loses its last line:\n{}", short.join("\n"));
     assert!(low.is_empty(), "text in a box that sits low:\n{}", low.join("\n"));
 }

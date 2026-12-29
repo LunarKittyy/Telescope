@@ -224,7 +224,7 @@ export component MenuItem inherits Rectangle {
             x: Theme.u(4) + icon-room + (root.ticks ? Theme.u(7.5) : 0px);
             y: 0px;
             width: max(0px, parent.width - self.x - (root.keys.length > 0 ? keys-room + Theme.u(4) : side.width > 0px ? side.width + Theme.u(8) : Theme.u(4)));
-            height: Theme.word-height(parent.height, self.font-size);
+            height: Theme.words-height(parent.height, self.font-size, self.preferred-height);
             text: root.title;
             font-family: Theme.font;
             font-size: Theme.body;

@@ -8,7 +8,7 @@ use std::ops::ControlFlow;
 use telescope_shell::{compile, offscreen};
 
 const DOC: &str = r##"
-import { Theme, Word, Button, Tag, TextField, NumberField, ChoiceField, Segmented, Switch, ToggleTile, KeyCaps, Slider, Jog, PinChip } from "@ui-kit/ui-kit.slint";
+import { Theme, Word, CommandWell, Well, Button, Tag, TextField, NumberField, ChoiceField, Segmented, Switch, ToggleTile, KeyCaps, Slider, Jog, PinChip } from "@ui-kit/ui-kit.slint";
 export component Test inherits Window {
     width: 400px;
     height: 800px;
@@ -30,6 +30,8 @@ export component Test inherits Window {
         KeyCaps { keys: ["Ctrl", "K"]; }
         Slider { fill: "threshold"; readout: "20%"; value: 20; label: "Bar"; }
         Jog { near-text: "Near"; far-text: "Far"; }
+        CommandWell { command: "Command"; }
+        Well { height: 36px; Word { x: Theme.u(4); text: "Empty"; ink: Theme.ink2; } }
         for size in [Theme.tiny, Theme.small, Theme.body, Theme.card-title]: Rectangle {
             height: 23px;
             background: #333;
@@ -106,7 +108,7 @@ fn words_sit_on_the_middle_of_their_box_at_every_scale() {
         ui.show().unwrap();
         offscreen::draw(ui.window(), 400.0, 800.0, scale).unwrap();
         let found = offsets(&ui, scale);
-        for said in ["Button", "Start", "Tag", "Field", "Placeholder", "12", "Choice", "One", "Tile", "Ctrl", "20%", "Near", "Far", "O", "Word"] {
+        for said in ["Button", "Start", "Tag", "Field", "Placeholder", "12", "Choice", "One", "Tile", "Ctrl", "20%", "Near", "Far", "O", "Word", "Command", "Empty"] {
             assert!(found.iter().any(|(text, _)| text == said), "{said} wasn't measured at {scale}x: {found:?}");
         }
         for (text, low) in found {
@@ -119,4 +121,53 @@ fn words_sit_on_the_middle_of_their_box_at_every_scale() {
     }
     assert!(off.is_empty(), "{}", off.join("\n"));
     assert!(plain > 1.0, "a plain Text sits {plain} pixels low, so this measures nothing");
+}
+
+const WRAPPED: &str = r##"
+import { Theme, Status, LinkText, MenuItem, CommandWell } from "@ui-kit/ui-kit.slint";
+export component Test inherits Window {
+    in property <string> said;
+    width: 420px;
+    height: 400px;
+    background: #000;
+    Status { x: 10px; y: 10px; width: 120px; wraps: true; text: said; }
+    LinkText { x: 140px; y: 10px; width: 120px; wraps: true; text: said; }
+    MenuItem { x: 270px; y: 10px; width: 140px; wrap-at: 124px; title: said; }
+    CommandWell { x: 10px; y: 150px; width: 180px; height: self.preferred-height; command: said; }
+}
+"##;
+
+#[test]
+fn every_line_of_a_wrapped_text_shows_at_every_scale() {
+    offscreen::install();
+    let def = compile::compile("wrapped.slint", WRAPPED, Vec::new(), "Test").unwrap();
+    let mut cut = Vec::new();
+    for (lines, said) in [(2, "Extraordinary acknowledgement"), (3, "Extraordinary acknowledgement straightforward"), (2, "カメラの接続設定を確認して"), (3, "カメラの接続設定を確認してもう一度やり直して")] {
+        for scale in [1.0, 1.25, 1.5, 2.0, 3.0] {
+            let ui = def.create().unwrap();
+            ui.set_property("said", slint::SharedString::from(said).into()).unwrap();
+            ui.show().unwrap();
+            offscreen::draw(ui.window(), 420.0, 400.0, scale).unwrap();
+            let before = offscreen::repaint(ui.window(), true).unwrap();
+            let mut texts = Vec::new();
+            ItemRc::new_root(WindowInner::from_pub(ui.window()).component()).visit_descendants(|item| {
+                if let Some(text) = item.downcast::<ComplexText>().filter(|text| item.is_visible() && text.as_pin_ref().text() == said) {
+                    // Cut off without an ellipsis, a line that was dropped is drawn after all and the picture changes
+                    text.as_pin_ref().overflow.set(i_slint_core::items::TextOverflow::Clip);
+                    texts.push(place(item).map(|v| v * scale));
+                }
+                ControlFlow::<()>::Continue(())
+            });
+            assert_eq!(texts.len(), 4, "{said}");
+            let after = offscreen::repaint(ui.window(), true).unwrap();
+            for ([x0, y0, x1, y1], name) in texts.into_iter().zip(["Status", "LinkText", "MenuItem", "CommandWell"]) {
+                assert!(y1 - y0 > lines as f32 * 13.0 * scale, "{name} isn't {lines} lines tall: {said}");
+                let changed = (y0 as usize..y1.ceil() as usize + 2).any(|y| (x0 as usize..x1 as usize).any(|x| before.rgba[(y * before.width as usize + x) * 4] != after.rgba[(y * before.width as usize + x) * 4]));
+                if changed {
+                    cut.push(format!("{name} with {lines} lines at {scale}x: {said}"));
+                }
+            }
+        }
+    }
+    assert!(cut.is_empty(), "a line is missing:\n{}", cut.join("\n"));
 }

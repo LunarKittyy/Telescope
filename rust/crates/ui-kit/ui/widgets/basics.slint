@@ -134,7 +134,7 @@ export component LinkText inherits Rectangle {
         accessible-role: none;
         y: 0px;
         width: parent.width;
-        height: Theme.word-height(parent.height, self.font-size);
+        height: Theme.words-height(parent.height, self.font-size, self.preferred-height);
         text: root.text;
         font-family: Theme.font;
         font-size: root.font-size;
