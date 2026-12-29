@@ -332,6 +332,7 @@ impl ShortcutsPlugin {
     /// What a camera a shortcut names is called: as it is now, else as it was.
     fn camera_name(&self, id: &str, was: &str) -> String {
         let now = self.cameras.iter().find(|(c, _)| c == id).map(|(_, name)| name.clone());
+        // Translators: stands for a camera's name in a shortcut, when it has none any more
         now.unwrap_or_else(|| if was.is_empty() { tr("a camera that's gone") } else { was.to_string() })
     }
 

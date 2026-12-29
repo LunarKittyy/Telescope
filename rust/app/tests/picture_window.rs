@@ -382,7 +382,7 @@ fn its_tile_says_when_no_camera_carries_it_any_more_and_drops_the_old_picture() 
     r.w.with_flow(|flow, host| flow.stop_stream(host, Some("pixel")));
     r.pump();
     assert_eq!(tile()["output"], "not going out");
-    assert_eq!(tile()["state"], "All its cameras go to a virtual camera of their own. Take one of them out there.");
+    assert_eq!(tile()["state"], "All its cameras have their own virtual camera. Take one off its virtual camera.");
     assert!(!r.tile_pictured(&id), "the last picture stayed on the tile");
     r.w.with_flow(|flow, host| flow.start_next_to(host, "pixel"));
     r.until("it goes out again", |_| tile()["output"] == "to Telescope" && tile()["state"].is_empty());
@@ -494,7 +494,7 @@ fn the_editor_says_why_nothing_carries_the_picture() {
     pick(&r, 0, &id);
     call(&r, "picture-show", &[]);
     let says = r.text("picture-status");
-    assert_eq!(says, "All its cameras go to a virtual camera of their own. Take one of them out there.");
+    assert_eq!(says, "All its cameras have their own virtual camera. Take one off its virtual camera.");
     let there = |name: &str| r.w.ui_property("composite", "editor", name);
     let Some(SValue::Model(layouts)) = there("layouts") else { panic!("the list") };
     use slint::Model;

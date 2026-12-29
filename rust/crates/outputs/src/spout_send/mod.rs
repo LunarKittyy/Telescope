@@ -469,7 +469,7 @@ impl SpoutSendPlugin {
             }
         }
         if self.solid >= SOLID_LOOKS {
-            return Note { text: tr("An effect or layout fills the background in"), ..Note::default() };
+            return Note { text: tr("An effect or layout fills in the background"), ..Note::default() };
         }
         Note::default()
     }

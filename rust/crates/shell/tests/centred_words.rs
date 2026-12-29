@@ -185,3 +185,58 @@ fn every_line_of_a_wrapped_text_shows_at_every_scale() {
     }
     assert!(cut.is_empty(), "a line is missing:\n{}", cut.join("\n"));
 }
+
+const HINDI: &str = r##"
+import { Theme } from "@ui-kit/ui-kit.slint";
+export component Test inherits Window {
+    in property <string> said;
+    width: 700px;
+    height: 120px;
+    background: #000;
+    fit := Text { x: 10px; y: 10px; width: self.preferred-width; text: said; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; overflow: elide; }
+    Text { x: 10px; y: 50px; width: 600px; text: said; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; overflow: elide; horizontal-alignment: right; }
+    Text { x: 10px; y: 90px; width: fit.preferred-width; text: said; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; overflow: elide; horizontal-alignment: center; }
+}
+"##;
+
+// Words whose last letters are one cluster of several characters, whose width parley gets short
+#[test]
+fn a_hindi_text_shows_whole_at_its_own_width() {
+    offscreen::install();
+    let def = compile::compile("hindi.slint", HINDI, Vec::new(), "Test").unwrap();
+    let ui = def.create().unwrap();
+    ui.show().unwrap();
+    let mut cut = Vec::new();
+    for said in ["हर दिशा में", "लागू करें और फिर से लोड करें", "Telescope के इस्तेमाल लायक कोई ग्राफ़िक्स कार्ड नहीं मिला"] {
+        for scale in [1.0, 1.15, 1.2, 1.25, 1.4, 1.45, 2.0] {
+            ui.set_property("said", slint::SharedString::from(said).into()).unwrap();
+            offscreen::draw(ui.window(), 700.0, 120.0, scale).unwrap();
+            let mut texts = Vec::new();
+            ItemRc::new_root(WindowInner::from_pub(ui.window()).component()).visit_descendants(|item| {
+                if item.downcast::<ComplexText>().is_some() {
+                    texts.push((item.clone(), place(item).map(|v| v * scale)));
+                }
+                ControlFlow::<()>::Continue(())
+            });
+            assert_eq!(texts.len(), 3, "{said}");
+            let shown = offscreen::repaint(ui.window(), true).unwrap();
+            // Clipped instead of elided, a text that fits looks the same inside its box
+            let overflow = |to| texts.iter().for_each(|(item, _)| item.downcast::<ComplexText>().unwrap().as_pin_ref().overflow.set(to));
+            overflow(i_slint_core::items::TextOverflow::Clip);
+            let whole = offscreen::repaint(ui.window(), true).unwrap();
+            overflow(i_slint_core::items::TextOverflow::Elide);
+            for (name, (_, [x0, y0, x1, y1])) in ["left", "right", "centre"].iter().zip(&texts) {
+                // A pixel in from each edge: clipping also takes the ink a font lets stick out, which is no missing letter
+                let columns = x0.ceil() as usize + 1..(x1.floor() as usize).saturating_sub(1);
+                let rows = y0.ceil() as usize..y1.floor() as usize;
+                let differ: Vec<usize> = rows.flat_map(|y| columns.clone().map(move |x| (x, y)))
+                    .filter(|(x, y)| { let at = (y * shown.width as usize + x) * 4; shown.rgba[at..at + 4] != whole.rgba[at..at + 4] })
+                    .map(|(x, _)| x).collect();
+                if let (Some(first), Some(last)) = (differ.iter().min(), differ.iter().max()) {
+                    cut.push(format!("{name} at {scale}x: {said}: {} pixels differ in columns {first} to {last} of a box from {x0:.2} to {x1:.2}", differ.len()));
+                }
+            }
+        }
+    }
+    assert!(cut.is_empty(), "a text is cut:\n{}", cut.join("\n"));
+}

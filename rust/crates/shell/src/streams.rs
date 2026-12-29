@@ -1903,6 +1903,7 @@ impl Window {
     pub(crate) fn camera_name(&self, id: &str) -> String {
         let known = self.source_choices().into_iter().find(|(s, _)| s == id).map(|(_, name)| name);
         let saved = || self.state.borrow().grid.borrow().name_of(id).filter(|n| !n.is_empty());
+        // Translators: stands for a camera with no known name, inside another sentence
         known.or_else(saved).unwrap_or_else(|| tr("the camera"))
     }
 

@@ -153,6 +153,26 @@ fn each_language_has_the_template_and_working_fields() {
     assert_eq!(found, 16);
 }
 
+// A text whose braces the catalog can't fill would show English in every language, whatever the translation says
+#[test]
+fn every_text_of_the_template_can_be_translated() {
+    let _q = quiet();
+    let template = std::fs::read_to_string(real_locale().join("telescope.pot")).unwrap();
+    let (entries, _) = po::read_po(&template).unwrap();
+    let quoted = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\t', "\\t"));
+    let body: String = entries.iter().map(|e| {
+        let ctx = if e.ctx.is_empty() { String::new() } else { format!("msgctxt {}\n", quoted(&e.ctx)) };
+        let said = quoted(&format!("» {}", e.msgid));
+        let forms = if e.plural.is_empty() { format!("msgstr {said}\n") } else { format!("msgid_plural {}\nmsgstr[0] {said}\nmsgstr[1] {said}\n", quoted(&e.plural)) };
+        format!("{ctx}msgid {}\n{forms}\n", quoted(&e.msgid))
+    }).collect();
+    let folder = catalogs();
+    po_file(&folder, "sv", &body);
+    i18n::load(Some("sv"));
+    let lost: Vec<&str> = entries.iter().filter(|e| !i18n::tr_ctx(&e.ctx, &e.msgid).starts_with("» ")).map(|e| e.msgid.as_str()).collect();
+    assert!(lost.is_empty(), "these show English whatever their translation says: {lost:#?}");
+}
+
 // ── Looking texts up ────────────────────────────────────────────────────────
 
 #[test]
@@ -235,7 +255,8 @@ fn a_broken_or_unfinished_translation_shows_the_english() {
     let _q = quiet();
     let folder = catalogs();
     po_file(&folder, "sv", "msgid \"Paired with {name}\"\nmsgstr \"Parkopplad med {namn}\"\n\n#, fuzzy\nmsgid \"Remove\"\nmsgstr \"Ta bort\"\n\n\
-        msgid \"Cancel\"\nmsgstr \"\"\n\nmsgid \"Stray {\"\nmsgstr \"Lös { klammer\"\n");
+        msgid \"Cancel\"\nmsgstr \"\"\n\nmsgid \"Stray {\"\nmsgstr \"Lös { klammer\"\n\n\
+        msgid \"Delete {}\"\nmsgstr \"Ta bort {}\"\n\nmsgid \"Keep {}\"\nmsgstr \"Behåll {} {}\"\n");
     i18n::load(Some("sv"));
     assert_eq!(i18n::tr_with("Paired with {name}", "", &[("name", &"Pixel")]), "Paired with Pixel");
     // Looked up and filled apart, as the code that fills a text itself does
@@ -243,6 +264,8 @@ fn a_broken_or_unfinished_translation_shows_the_english() {
     assert_eq!(i18n::tr("Remove"), "Remove");
     assert_eq!(i18n::tr("Cancel"), "Cancel");
     assert_eq!(i18n::tr("Stray {"), "Stray {");
+    // A bare {} is Slint's: kept, unless the translation asks for more of them than the English has
+    assert_eq!((i18n::tr("Delete {}"), i18n::tr("Keep {}")), ("Ta bort {}".to_string(), "Keep {}".to_string()));
 }
 
 #[test]

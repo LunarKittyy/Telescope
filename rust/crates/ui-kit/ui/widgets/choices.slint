@@ -747,7 +747,11 @@ export component ChoiceField inherits Rectangle {
     FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     // The value and the caption as they are drawn below, measured out of the way for the tooltip of a field that cuts them short
     property <string> value: shown < 0 ? placeholder : items[shown];
-    property <length> text-room: root.width - (plain ? (has-icon ? Theme.u(10) + Theme.icon-small : Theme.u(6)) : centered ? side : has-icon ? Theme.u(16) : Theme.u(6)) - (!plain && centered ? side : Theme.u(13)) + 0.5px;
+    // How wide the box has to be to show its value whole, for a row with room to spare
+    out property <length> needed: value-size.preferred-width + chrome + 1px;
+    // What the box spends on everything but the value
+    property <length> chrome: (plain ? (has-icon ? Theme.u(10) + Theme.icon-small : Theme.u(6)) : centered ? side : has-icon ? Theme.u(16) : Theme.u(6)) + (!plain && centered ? side : Theme.u(13));
+    property <length> text-room: root.width - chrome + 0.5px;
     property <bool> value-cut: value-size.preferred-width > text-room;
     property <bool> caption-cut: !plain && caption-size.preferred-width > text-room;
     Rectangle {

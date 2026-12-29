@@ -29,7 +29,7 @@ const SENDS: &str = "spout_send";
 pub(crate) const PICTURE_ID: &str = "\u{1}picture";
 
 /// Why the picture doesn't go out while others stream: it goes out in place of a camera that isn't needed anywhere else.
-pub(crate) const NO_CARRIER: &str = n_("All its cameras go to a virtual camera of their own. Take one of them out there.");
+pub(crate) const NO_CARRIER: &str = n_("All its cameras have their own virtual camera. Take one off its virtual camera.");
 
 #[derive(Default)]
 pub(crate) struct Cameras {
@@ -803,7 +803,9 @@ impl Window {
             tr("Not on {camera} yet").field("camera", &camera)
         } else {
             let shown = if picture.on { picture.layout.clone() } else { self.streaming_to(0).map(|s| s.kind.name()).unwrap_or_default() };
+            // Translators: fills {what} in "{camera} still shows {what}"
             let what = if shown.is_empty() { tr("the picture from before") } else { shown };
+            // Translators: {what} is a layout's name, a kind of camera or "the picture from before"
             tr("{camera} still shows {what}").field("camera", &camera).field("what", what)
         };
         let _ = crate::same::set(&self.ui, "picture-title", text(spec.short));
