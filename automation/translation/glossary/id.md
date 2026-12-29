@@ -108,6 +108,16 @@ Avoid: kamu, kau, gawai, peranti, mengalirkan, aliran, bungkam, aplikasikan, pen
 | Codes match | Kode cocok |
 | USB link | Koneksi USB |
 | Network stream | Stream jaringan |
+| Cameras | Kamera |
+| One picture | Satu gambar |
+| Overdrive | Overdrive |
+| Use what I picked | Pakai pilihan saya |
+| Active cards | Kartu aktif |
+| Edit buttons | Ubah tombol |
+| Edit presets | Ubah preset |
+| Start animation | Animasi awal |
+| Capture card | Penangkap video |
+| Warp | Warp |
 
 ## Framing speeds, slowest first (keep short)
 Siput, Pelan, Santai, Tenang, Kalem, Mantap, Sigap, Cepat, Gesit, Kilat
