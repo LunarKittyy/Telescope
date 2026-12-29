@@ -2,8 +2,10 @@
 //! day has passed. With the auto-update switch on it also installs a newer release of a plugin that's on and switches it on again, from the
 //! next start. The asking and downloading happen on a thread; installing happens in poll(), on the caller's thread.
 
+use crate::manifest::{Manifest, PERMISSIONS};
 use crate::package::{zip_plugin_name, PluginFolder};
 use crate::switches::{AUTO_UPDATE, CHECK_UPDATES};
+use crate::text::tr;
 use crate::updates::{self, Cache, Fetch, Release};
 use crate::Installed;
 use serde_json::Value;
@@ -12,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use telescope_core::plugin_admin::WaitingUpdate;
 
 /// After the app's own update check, and well clear of starting up.
 pub const FIRST_CHECK: Duration = Duration::from_secs(30);
@@ -25,19 +28,23 @@ fn now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
 }
 
-/// The version the plugin.json in a downloaded .zip gives, "" when it can't be read.
-fn zip_version(path: &Path, name: &str) -> String {
-    let read = || -> Option<String> {
+/// The plugin.json in a downloaded .zip, empty when it can't be read.
+fn zip_manifest(path: &Path, name: &str) -> Manifest {
+    let read = || -> Option<Value> {
         let mut file = std::fs::File::open(path).ok()?;
         crate::package::check_central_directory(&mut file).ok()?;
         let mut zip = zip::ZipArchive::new(file).ok()?;
         let mut entry = zip.by_name(&format!("{name}/{}", crate::manifest::MANIFEST)).ok()?;
         let mut text = String::new();
         std::io::Read::read_to_string(&mut std::io::Read::take(&mut entry, crate::package::MAX_MANIFEST_BYTES), &mut text).ok()?;
-        let manifest: Value = serde_json::from_str(&text).ok()?;
-        Some(manifest.get("version")?.as_str()?.to_string())
+        serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()
     };
-    read().unwrap_or_default()
+    Manifest::new(read().unwrap_or_default())
+}
+
+/// What an update asks for that the version there doesn't.
+fn asks_on_top(update: &Manifest, current: &Installed) -> Vec<String> {
+    update.permissions().into_iter().filter(|p| !current.permissions.contains(p)).collect()
 }
 
 /// Makes `base/name` and nothing else, for its owner only: it fails when something is already there, so a folder somebody else laid out
@@ -217,27 +224,77 @@ impl PluginUpdater {
         }
         // Tried once: a release that doesn't install isn't fetched daily
         self.cache.auto_installed.insert(name.to_string(), Value::String(tag.to_string()));
-        let result = (|| -> Result<(), String> {
-            if zip_plugin_name(zip).map_err(|e| e.to_string())? != name {
-                return Err(format!("its .zip holds another plugin, not {name}"));
-            }
-            let version = zip_version(zip, name);
-            if !updates::is_newer(&version, &current.version) {
-                return Err(format!("its .zip is version {}, not newer than {}", or_q(&version), or_q(&current.version)));
-            }
-            let item = folder.update_zip(zip).map_err(|e| e.to_string())?;
-            if item.problem.is_empty() {
-                folder.set_enabled(&item, true).map_err(|e| e.to_string())?;
-                log::info!("Updated {name} to {tag} by itself");
-            } else {
-                log::warn!("Updated {name} to {tag}, but it can't load: {}", item.problem);
-            }
-            self.updated.insert(name.to_string(), if item.version.is_empty() { tag.to_string() } else { item.version });
-            Ok(())
-        })();
-        if let Err(e) = result {
+        if let Err(e) = self.put_in(folder, &current, zip, tag, &[]) {
             log::warn!("Couldn't update {name} to {tag}: {e}");
         }
+    }
+
+    /// Replaces current with a downloaded .zip and switches that on. One that asks for more than current has and allowed names is kept for the person.
+    fn put_in(&mut self, folder: &PluginFolder, current: &Installed, zip: &Path, tag: &str, allowed: &[String]) -> Result<(), String> {
+        let name = current.name.as_str();
+        if zip_plugin_name(zip).map_err(|e| e.to_string())? != name {
+            return Err(format!("its .zip holds another plugin, not {name}"));
+        }
+        let manifest = zip_manifest(zip, name);
+        let version = crate::manifest::text(manifest.get("version"));
+        if !updates::is_newer(&version, &current.version) {
+            return Err(format!("its .zip is version {}, not newer than {}", or_q(&version), or_q(&current.version)));
+        }
+        let more = asks_on_top(&manifest, current);
+        if more.iter().any(|p| !allowed.contains(p)) {
+            log::info!("{name} {tag} asks for {} as well and waits", more.join(", "));
+            return self.keep_waiting(name, zip).map_err(|e| e.to_string());
+        }
+        let item = folder.update_zip(zip).map_err(|e| e.to_string())?;
+        if item.problem.is_empty() {
+            folder.set_enabled(&item, true).map_err(|e| e.to_string())?;
+            log::info!("Updated {name} to {tag}");
+        } else {
+            log::warn!("Updated {name} to {tag}, but it can't load: {}", item.problem);
+        }
+        self.updated.insert(name.to_string(), if item.version.is_empty() { tag.to_string() } else { item.version });
+        Ok(())
+    }
+
+    /// Where an update that waits for the person is kept, over restarts too.
+    fn waiting_zip(&self, name: &str) -> PathBuf {
+        self.cache.path.with_file_name("plugin-updates").join(format!("{name}.zip"))
+    }
+
+    fn keep_waiting(&self, name: &str, zip: &Path) -> std::io::Result<()> {
+        let kept = self.waiting_zip(name);
+        let part = kept.with_extension("part");
+        if let Some(dir) = kept.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::copy(zip, &part).and_then(|_| std::fs::rename(&part, &kept)).inspect_err(|_| {
+            let _ = std::fs::remove_file(&part);
+        })
+    }
+
+    /// The update of a plugin that's on which asks for more than it has now.
+    pub fn waiting(&self, folder: &PluginFolder, item: &Installed) -> Option<WaitingUpdate> {
+        if !item.enabled || item.dev || !folder.switches.file.drive_answers() {
+            return None;
+        }
+        let manifest = zip_manifest(&self.waiting_zip(&item.name), &item.name);
+        let version = crate::manifest::text(manifest.get("version"));
+        let asks: Vec<(String, String)> = asks_on_top(&manifest, item).into_iter()
+            .map(|p| (p.clone(), PERMISSIONS.iter().find(|(id, _)| *id == p).map(|(_, what)| tr(what, &[])).unwrap_or_default())).collect();
+        (updates::is_newer(&version, &item.version) && !asks.is_empty()).then_some(WaitingUpdate { version, asks })
+    }
+
+    /// Installs the update that waits, once the person allowed what it asks for.
+    pub fn install_waiting(&mut self, folder: &PluginFolder, name: &str, allowed: &[String]) -> Result<(), String> {
+        let current = folder.find(name).ok_or("no such plugin")?;
+        let waiting = self.waiting(folder, &current).ok_or("no update waits")?;
+        if waiting.asks.iter().any(|(id, _)| !allowed.contains(id)) {
+            return Err(tr("A newer version arrived in the meantime. Review it again.", &[]));
+        }
+        let zip = self.waiting_zip(name);
+        self.put_in(folder, &current, &zip, &waiting.version, allowed)?;
+        let _ = std::fs::remove_file(&zip);
+        Ok(())
     }
 }
 

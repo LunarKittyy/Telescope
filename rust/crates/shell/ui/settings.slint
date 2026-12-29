@@ -41,6 +41,8 @@ export struct TileView {
     byline-url: string,
     // More words the settings search finds it by
     keywords: string,
+    // An update waits until somebody has seen what it asks for
+    reviews: bool,
     // An added plugin has a remove button, named for it
     removable: bool,
     remove-label: string,
@@ -342,6 +344,7 @@ component PluginRow inherits Rectangle {
     in property <TileView> tile;
     callback switched(bool);
     callback removed;
+    callback reviewed;
     callback open-url(string);
     height: max(lay.preferred-height, Theme.row);
     accessible-role: groupbox;
@@ -374,6 +377,14 @@ component PluginRow inherits Rectangle {
             if tile.note-link != "": VerticalLayout {
                 alignment: center;
                 LinkText { text: tile.note-link; url: tile.note-url; horizontal-stretch: 0; opened(u) => { root.open-url(u); } }
+            }
+            if tile.reviews: VerticalLayout {
+                alignment: center;
+                Button {
+                    text: @tr("Review update");
+                    tip: @tr("See the new permissions this update needs before it's installed.");
+                    clicked => { root.reviewed(); }
+                }
             }
             if tile.removable: IconButton {
                 icon: Icons.trash;
@@ -408,6 +419,7 @@ export component PluginsPanel inherits VerticalLayout {
     in property <[UpdateRowView]> update-rows;
     callback switched(string, bool);
     callback removed(string);
+    callback reviewed(string);
     callback remove-pack;
     callback update-switched(string, bool);
     callback open-url(string);
@@ -470,6 +482,7 @@ export component PluginsPanel inherits VerticalLayout {
             tile: t;
             switched(on) => { root.switched(t.name, on); }
             removed => { root.removed(t.name); }
+            reviewed => { root.reviewed(t.name); }
             open-url(u) => { root.open-url(u); }
         }
     }

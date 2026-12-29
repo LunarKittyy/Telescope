@@ -670,6 +670,11 @@ impl Settings {
                 s.request(Request::Remove { name: name.to_string() });
             }
         });
+        cb(self, "plugin-reviewed", |s, a| {
+            if let Some(SValue::String(name)) = a.first() {
+                s.request(Request::Review { name: name.to_string() });
+            }
+        });
         cb(self, "remove-pack", |s, _| s.request(Request::RemovePack));
         cb(self, "update-switched", |s, a| {
             if let (Some(SValue::String(id)), Some(SValue::Bool(on))) = (a.first(), a.get(1)) {
@@ -1019,7 +1024,7 @@ impl Settings {
                     ("tooltip".to_string(), s(&t.tooltip)), ("note".to_string(), s(&t.note)), ("note-kind".to_string(), s(&t.note_kind)),
                     ("note-link".to_string(), s(&note_link)), ("note-url".to_string(), s(&note_url)),
                     ("byline".to_string(), s(&t.byline)), ("byline-link".to_string(), s(&byline_link)), ("byline-url".to_string(), s(&byline_url)),
-                    ("removable".to_string(), SValue::Bool(t.added)),
+                    ("reviews".to_string(), SValue::Bool(t.reviews)), ("removable".to_string(), SValue::Bool(t.added)),
                     ("remove-label".to_string(), s(&if t.added { fill(&tr("Remove {plugin}"), &[("plugin", &t.title)]) } else { String::new() })),
                     ("badges".to_string(), model(badges)), ("tags".to_string(), model(tags)),
                 ]))

@@ -85,6 +85,8 @@ pub struct Tile {
     pub note_kind: String,
     /// A link that goes with the note (a newer release).
     pub note_link: Option<Link>,
+    /// An update waits for the person to look at what it asks for.
+    pub reviews: bool,
     /// "By {author}." and the repo as a link, for an added plugin.
     pub byline: String,
     pub byline_link: Option<Link>,
@@ -177,6 +179,8 @@ pub enum Request {
     Switch { name: String, on: bool },
     AllOn,
     Remove { name: String },
+    /// The update that waits for this plugin, with what it asks for.
+    Review { name: String },
     RemovePack,
     Install { path: PathBuf },
     CheckUpdates(bool),
@@ -198,6 +202,7 @@ pub enum Commit {
     Added { name: String, on: bool },
     AllOn,
     Remove { name: String },
+    Update { name: String, allowed: Vec<String> },
     RemovePack,
     Install { path: PathBuf, replace: bool },
     Updates { key: &'static str, on: bool },
@@ -383,6 +388,8 @@ pub struct Panel {
     vision_group: String,
     /// Revert just ran and left changes that are not switches (a removal, an update), which only a restart applies.
     left_after_revert: bool,
+    /// The updates somebody allowed here.
+    reviewed: BTreeSet<String>,
 }
 
 /// The text with its <a href> tags taken out, and the first link in it.
@@ -403,7 +410,7 @@ impl Panel {
         let reserved = builtins.iter().map(|p| p.name.clone()).collect();
         let mut panel = Panel {
             builtins, reserved, running, problems, stopped: BTreeMap::new(), blocked: BTreeSet::new(), admin, download, installed: vec![], groups: vec![], pending: BTreeSet::new(),
-            all_on_enabled: false, update_rows: None, vision_group: String::new(), left_after_revert: false,
+            all_on_enabled: false, update_rows: None, vision_group: String::new(), left_after_revert: false, reviewed: BTreeSet::new(),
         };
         panel.refresh();
         panel
@@ -472,7 +479,7 @@ impl Panel {
     fn base(&self, title: String, about: String, icon: &str, group: &str, on: bool) -> Tile {
         Tile {
             name: String::new(), haystack: format!("{title} {about}").to_lowercase(), title, about, icon: icon.into(), group: group.into(), on,
-            locked: false, enabled: true, tooltip: String::new(), note: String::new(), note_kind: "dim".into(), note_link: None,
+            locked: false, enabled: true, tooltip: String::new(), note: String::new(), note_kind: "dim".into(), note_link: None, reviews: false,
             byline: String::new(), byline_link: None, badges: vec![], optional: false, when_off: String::new(), keywords: String::new(), added: false,
         }
     }
@@ -581,7 +588,7 @@ impl Panel {
         let release = if self.admin.switch(CHECK_UPDATES, true) { self.admin.newer_release(&item.name) } else { None };
         let (mut pending, mut note, mut kind) = (false, String::new(), "dim");
         if let (Some(version), true, false) = (self.admin.auto_updated(&item.name), item.enabled, item.changed) {
-            note = fill(&tr("Updated to {version} automatically. The new version runs after Telescope restarts."), &[("version", &version)]);
+            note = fill(&if self.reviewed.contains(&item.name) { tr("Updated to {version}. The new version runs after Telescope restarts.") } else { tr("Updated to {version} automatically. The new version runs after Telescope restarts.") }, &[("version", &version)]);
             pending = true;
         } else if !item.problem.is_empty() {
             note = item.problem.clone();
@@ -605,7 +612,12 @@ impl Panel {
         } else if item.enabled != self.running.contains(&item.name) {
             pending = true;
         }
-        if note.is_empty() {
+        if let Some(update) = self.admin.waiting_update(&item.name) {
+            let waits = fill(&tr("Version {version} needs new permissions and waits for you."), &[("version", &update.version)]);
+            note = if note.is_empty() { waits } else { format!("{note} {waits}") };
+            kind = "status_warn";
+            tile.reviews = true;
+        } else if note.is_empty() {
             if let Some(release) = release {
                 // Translators: keep the <a href="{url}"> link
                 let text = fill(&tr("Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."),
@@ -729,6 +741,13 @@ impl Panel {
                     fill(&tr("Remove {plugin}?"), &[("plugin", &item.title)]),
                     fill(&tr("The plugin's folder ({folder}) is deleted from the plugins folder."), &[("folder", &folder)]),
                     tr("Remove"), true), Commit::Remove { name })
+            }
+            Request::Review { name } => {
+                let (Some(item), Some(update)) = (self.item(&name), self.admin.waiting_update(&name)) else { self.refresh(); return Step::Done(Outcome::default()) };
+                let asks: Vec<String> = update.asks.iter().map(|(_, what)| format!("• {what}")).collect();
+                let text = fill(&tr("The new version needs these permissions as well:\n\n{permissions}\n\nVersion {version} stays on if you don't update."), &[("permissions", &asks.join("\n")), ("version", &item.version)]);
+                Step::Ask(question(fill(&tr("Update {plugin} to {version}?"), &[("plugin", &item.title), ("version", &update.version)]), text, tr("Update"), true),
+                          Commit::Update { name, allowed: update.asks.into_iter().map(|(id, _)| id).collect() })
             }
             Request::RemovePack => Step::Ask(question(
                 tr("Remove the download?"),
@@ -935,6 +954,15 @@ impl Panel {
                 if let Err(e) = self.admin.remove(&name) {
                     log::error!("Couldn't remove plugin {name}: {e}");
                     outcome.notices.push(warning("Couldn't remove the plugin", fill(&tr("Telescope couldn't delete its folder: {error}"), &[("error", &e)])));
+                }
+                self.refresh();
+                outcome
+            }
+            Commit::Update { name, allowed } => {
+                let mut outcome = Outcome::default();
+                match self.admin.install_waiting_update(&name, &allowed) {
+                    Ok(()) => { self.reviewed.insert(name); }
+                    Err(e) => outcome.notices.push(warning("Couldn't update the plugin", e)),
                 }
                 self.refresh();
                 outcome
