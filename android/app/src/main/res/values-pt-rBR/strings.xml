@@ -6,7 +6,10 @@
     <string name="black_screen_button">Tela preta</string>
     <string name="black_screen_description">Escurecer a tela sem parar a transmissão</string>
     <string name="black_screen_hint">Toque duas vezes para reativar a tela</string>
+    <string name="storage_full_title">O armazenamento deste celular está cheio</string>
+    <string name="storage_full_text">O Telescope continua funcionando, mas não consegue salvar os pareamentos. Libere um pouco de espaço. Se o celular ou o app reiniciar antes disso, talvez seja preciso parear o computador de novo.</string>
     <string name="port_busy_title">Outro app está usando a porta do Telescope</string>
+    <string name="port_busy_text">Seu computador não consegue acessar este celular porque outro app está usando a porta que o Telescope precisa. Provavelmente é outra versão do Telescope, como o Telescope (dev), ou o Telescope em execução para outro usuário deste celular. Feche-o e depois reabra este app.</string>
     <string name="old_computer_title">O app do computador está desatualizado</string>
     <string name="old_computer_text">Atualize o Telescope em %1$s para continuar usando este celular com ele</string>
     <string name="old_computer_text_unnamed">Atualize o Telescope no seu computador para continuar usando este celular com ele</string>
@@ -53,6 +56,9 @@
     <string name="allow">Permitir</string>
     <string name="open_settings">Abrir configurações</string>
     <string name="pairing_title">Pareamento</string>
+    <string name="connect_title">Conectar ao seu computador</string>
+    <string name="connect_intro">Abra o Telescope no computador e aponte este celular para o código que ele mostra.</string>
+    <string name="scan_the_code">Escanear o código</string>
     <string name="pair_a_computer">Parear um computador</string>
     <string name="manage">Gerenciar</string>
     <plurals name="computers_paired">
@@ -72,6 +78,7 @@
     <string name="remove_all_title">Remover todos os computadores?</string>
     <string name="remove_all_message">Nenhum deles poderá usar a câmera deste celular até ser pareado novamente.</string>
     <string name="scan_prompt">Aponte a câmera para o código de pareamento no seu computador</string>
+    <string name="scan_download_link">Esse código baixa o app. Escaneie o que está em Conectar celular.</string>
     <string name="scan_not_pairing_code">Este não é um código de pareamento do Telescope.</string>
     <string name="scan_other_version">Este código é de uma versão diferente do Telescope. Atualize este app e o Telescope do computador para a mesma versão e tente novamente.</string>
     <string name="default_computer_name">Computador</string>
@@ -81,11 +88,15 @@
     <string name="pair_request_message">Aceite só se %1$s mostrar o mesmo código.</string>
     <string name="pair_request_again_title">Parear com %1$s de novo?</string>
     <string name="pair_request_again_message">Aceite só se %1$s mostrar o mesmo código. Isso substitui o pareamento anterior dele.</string>
+    <string name="pair_request_unproven_message">Aceite só se %1$s mostrar o mesmo código. Ele será adicionado como um novo computador, ao lado do que estava pareado antes.</string>
     <string name="pair_request_finish">Agora clique em Códigos iguais em %1$s.</string>
     <string name="pair_request_accept">Aceitar</string>
     <string name="pair_request_decline">Recusar</string>
     <string name="pair_request_code_description">Código %1$s</string>
     <string name="pairing_failed">Falha no pareamento</string>
+    <string name="pairing_no_wifi_title">Este celular não está no Wi-Fi</string>
+    <string name="pairing_no_wifi">Conecte-o ao mesmo Wi-Fi do computador e tente de novo.</string>
+    <string name="wifi_settings">Configurações do Wi-Fi</string>
     <string name="pairing_unreachable">Não foi possível conectar ao seu computador.</string>
     <string name="pairing_no_address">O código não tem nenhum endereço que este celular possa tentar.</string>
     <string name="pairing_tried">Tentativas:</string>
@@ -105,10 +116,12 @@
     <string name="local_only">Apenas local - USB</string>
     <string name="local_only_hint">Apenas uma conexão USB pode acessar a câmera.</string>
     <string name="wait_for_computer">Aguardar meu computador</string>
+    <string name="wait_notifications_off">Com as notificações desativadas, um computador só consegue iniciar a câmera enquanto este app está aberto. Permita-as nas configurações do Android.</string>
     <string name="wait_for_computer_hint">Permita que um computador pareado inicie a câmera enquanto a tela estiver desligada.</string>
     <string name="stop_streaming">Parar transmissão</string>
     <string name="status_title">Status</string>
     <string name="status_not_streaming">Não está transmitindo</string>
+    <string name="status_start_on_computer">Clique em Iniciar transmissão no computador</string>
     <string name="status_starting">Iniciando…</string>
     <string name="status_streaming">Transmitindo</string>
     <string name="status_quality">Em %1$dp a %2$d fps</string>
@@ -116,6 +129,8 @@
     <string name="status_mic_only">Transmitindo o microfone, câmera desligada</string>
     <string name="status_too_hot">O celular está quente demais. A transmissão foi pausada até que ele esfrie.</string>
     <string name="status_camera_taken">Outro app está usando a câmera. A transmissão continuará quando ela estiver livre.</string>
+    <string name="status_camera_access_off">Ligue o Acesso à câmera nas configurações rápidas deste celular.</string>
+    <string name="status_camera_failed">A câmera do celular parou de funcionar. O Telescope continua tentando abri-la de novo.</string>
     <string name="streaming_started_remotely">Transmissão iniciada pelo seu computador</string>
     <string name="settings">Configurações</string>
     <string name="back">Voltar</string>
@@ -157,6 +172,7 @@
     <string name="probe_error_too_hot">O celular está quente demais. Deixe-o esfriar e tente de novo.</string>
     <string name="probe_error_no_permission">É preciso permissão para a câmera.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
+    <string name="probe_cache_saved">Salvo no cache do app.</string>
     <string name="probe_cache_failed">Não foi possível salvar o arquivo de cache. Copie o relatório daqui antes de fechar.</string>
     <string name="probe_leave_title">Parar o teste da câmera?</string>
     <string name="probe_leave_message">Os resultados coletados até agora serão salvos no relatório.</string>
@@ -192,6 +208,7 @@
     <string name="notif_mic_streaming">O microfone está transmitindo, câmera desligada</string>
     <string name="notif_camera_off">Câmera desligada</string>
     <string name="notif_waiting">Aguardando seu computador</string>
+    <string name="notif_wait_again">Toque para continuar aguardando o computador</string>
     <string name="notif_usb_link">Conectado ao seu computador por USB</string>
     <string name="notif_usb_files">Usar USB para arquivos</string>
     <string name="notif_stop_waiting">Parar de aguardar</string>
@@ -204,6 +221,7 @@
     <string name="preview_focus">Foco</string>
     <string name="preview_zoom">Zoom</string>
     <string name="preview_flip_camera">Trocar câmera</string>
+    <string name="preview_torch">Lanterna</string>
     <string name="preview_shutter_short">V</string>
     <string name="preview_wb_short">BB</string>
     <string name="preview_auto_letter">A</string>

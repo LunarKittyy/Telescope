@@ -109,6 +109,16 @@ Avoid: utilizador, ecrã, ficheiro, telemóvel, rato, descarregar, descarregamen
 | Codes match | Códigos iguais |
 | USB link | Link USB |
 | Network stream | Transmissão de rede |
+| Cameras | Câmeras |
+| One picture | Uma imagem |
+| Overdrive | Overdrive |
+| Use what I picked | Usar o que escolhi |
+| Active cards | Cartões ativos |
+| Edit buttons | Editar botões |
+| Edit presets | Editar predefinições |
+| Start animation | Animação inicial |
+| Capture card | Placa de captura |
+| Warp | Dobra |
 
 ## Framing speeds, slowest first (keep short)
 Lesma, Lento, Manso, Calmo, Suave, Firme, Ágil, Rápido, Veloz, Raio
