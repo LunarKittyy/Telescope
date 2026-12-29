@@ -21,6 +21,46 @@ pub fn name(i: usize) -> String {
 /// Added plugins that are there and switched off.
 struct Installed(usize);
 
+/// One added plugin that's on, with an update that needs new permissions.
+pub struct Updating;
+
+impl telescope_core::plugin::Plugin for Updating {
+    fn info(&self) -> telescope_core::plugin::PluginInfo {
+        telescope_core::plugin::PluginInfo { name: "curtain".into(), title: "Curtain".into(), added: true, ..Default::default() }
+    }
+}
+
+impl PluginAdmin for Updating {
+    fn builtin_off(&self) -> std::collections::BTreeSet<String> {
+        Default::default()
+    }
+    fn set_builtin_off(&self, _: &str, _: bool) -> std::io::Result<()> {
+        Ok(())
+    }
+    fn reset_to_defaults(&self) -> std::io::Result<()> {
+        Ok(())
+    }
+    fn optional_on(&self) -> std::collections::BTreeSet<String> {
+        Default::default()
+    }
+    fn set_optional_on(&self, _: &str, _: bool) -> std::io::Result<()> {
+        Ok(())
+    }
+    fn switch(&self, _: &str, _: bool) -> bool {
+        true
+    }
+    fn set_switch(&self, _: &str, _: bool) -> std::io::Result<()> {
+        Ok(())
+    }
+    fn find_installed(&self) -> Vec<AddedPlugin> {
+        vec![AddedPlugin { name: "curtain".into(), title: "Curtain".into(), version: "1.0".into(), author: "Someone".into(), enabled: true, ..Default::default() }]
+    }
+    fn waiting_update(&self, _: &str) -> Option<telescope_core::plugin_admin::WaitingUpdate> {
+        let asks = telescope_plugin_host::manifest::PERMISSIONS.iter().filter(|(id, _)| ["phone", "streams"].contains(id));
+        Some(telescope_core::plugin_admin::WaitingUpdate { version: "1.1".into(), asks: asks.map(|(id, what)| (id.to_string(), telescope_core::i18n::tr(what))).collect() })
+    }
+}
+
 impl PluginAdmin for Installed {
     fn builtin_off(&self) -> std::collections::BTreeSet<String> {
         Default::default()

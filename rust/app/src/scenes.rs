@@ -2336,6 +2336,31 @@ pub fn all() -> Vec<Scene> {
         })),
         ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
     }));
+    // An added plugin whose update needs new permissions, and what its button asks
+    for (id, asks) in [("settings-plugin-update", false), ("settings-plugin-update-asking", true)] {
+        scenes.push(Scene::new(id, move || {
+            let mut services = services(quiet());
+            if let Some(s) = Arc::get_mut(&mut services) {
+                s.plugin_admin = Some(Arc::new(many::Updating));
+                let others = std::mem::replace(&mut s.plugins, Box::new(Vec::new));
+                s.plugins = Box::new(move || others().into_iter().chain([Box::new(many::Updating) as Box<dyn telescope_core::plugin::Plugin>]).collect());
+            }
+            Setup {
+                page: Page::Settings("plugins".into()),
+                every_optional: false,
+                then: Some(Box::new(move |w| {
+                    telescope_shell::settings::open(w, "plugins");
+                    let Some(settings) = telescope_shell::settings::current() else { return };
+                    let _ = settings.ui.set_property("plugin-query", telescope_shell::slint_source::from_json(&json!("curtain")));
+                    settings.show_panel();
+                    if asks {
+                        let _ = settings.ui.invoke("plugin-reviewed", &[telescope_shell::slint_source::from_json(&json!("curtain"))]);
+                    }
+                })),
+                ..Setup::window(Some(services), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
+            }
+        }));
+    }
     // The main window as it starts with a saved custom order: microphone moved from the left column to the right, the phone card to the left
     for (id, width) in [("main-card-order-wide", WIDTH_THREE_COL), ("main-card-order-medium", WIDTH_TWO_COL), ("main-card-order-narrow", 560.0)] {
         scenes.push(Scene::new(id, move || {
@@ -2454,6 +2479,18 @@ pub fn all() -> Vec<Scene> {
             page: Page::Picker { label: "Presets".into(), size: (640.0, 300.0) },
             ..Setup::window(Some(services_with(quiet(), Changes { vcam_ready: true, ..Changes::default() })), config, WIDTH_THREE_COL, 700.0)
         }
+    }));
+    scenes.push(Scene::new("banner-hiding-plugin-missing", || {
+        let services = services_with(quiet(), Changes { vcam_ready: true, ..Changes::default() });
+        services.plugin_problems.lock().unwrap().push(telescope_core::services::PluginProblem {
+            name: "curtain".into(), title: "Curtain".into(), error: "main.lua:1: no".into(), blocked: false, hides: true,
+        });
+        let still = |w: &std::rc::Rc<telescope_shell::window::Window>| {
+            telescope_shell::scenes::hold_still(w);
+            w.process();
+            wait(w, 1000);
+        };
+        Setup { page: Page::WindowTop, then: Some(Box::new(still)), ..Setup::window(Some(services), main_window_config(true), WIDTH_THREE_COL, 700.0) }
     }));
     scenes.push(Scene::new("banner-save-failed", || Setup {
         page: Page::WindowTop,
