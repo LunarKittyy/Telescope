@@ -72,7 +72,7 @@ fn kept_sections(configs: Option<&Value>) -> Map<String, Value> {
     out
 }
 
-/// The settings file after a reset: defaults except what KEPT lists, the phones' entries (reset the same way), the picked phone, the added plugins, the cameras in the Cameras window and each phone's virtual camera.
+/// The settings file after a reset: defaults except what KEPT lists, the phones' entries (reset the same way), the picked phone, the added plugins, the cameras in the Cameras window, each phone's virtual camera and what a hand hid or muted.
 pub fn reset_file(old: &Value) -> Value {
     let mut out = config::empty();
     if let Some(selected) = old.get("selected_device").filter(|s| s.is_string()) {
@@ -83,9 +83,12 @@ pub fn reset_file(old: &Value) -> Value {
         let reset: Map<String, Value> = devices.iter().filter(|(_, entry)| entry.is_object()).map(|(id, entry)| {
             let mut entry = entry.clone();
             if let Some(map) = entry.as_object_mut() {
-                let kept = kept_sections(map.get("plugin_configs"));
+                let mut kept = kept_sections(map.get("plugin_configs"));
+                // A phone's own camera only stays off while its mic is on
+                if let Some(on) = map.get("plugin_configs").and_then(|c| c.pointer("/microphone/enabled")).filter(|_| map.get("mic_only") == Some(&json!(true))) {
+                    kept.insert("microphone".into(), json!({"enabled": on}));
+                }
                 map.shift_remove("plugin_configs");
-                map.shift_remove("mic_only");
                 if !kept.is_empty() {
                     map.insert("plugin_configs".into(), Value::Object(kept));
                 }
@@ -100,8 +103,10 @@ pub fn reset_file(old: &Value) -> Value {
     if let Some(cameras) = old.get("cameras").filter(|c| c.is_array()) {
         out["cameras"] = cameras.clone();
     }
-    // Settings going back to default doesn't put anybody on camera
-    crate::profiles::set_flag(&mut out, crate::profiles::CAMERAS_OFF, old[crate::profiles::CAMERAS_OFF] == true);
+    // Settings going back to default doesn't put anybody on camera or on the mic
+    for flag in [crate::profiles::CAMERAS_OFF, crate::profiles::MIC_MUTED] {
+        crate::profiles::set_flag(&mut out, flag, old[flag] == true);
+    }
     // The switches go back to the standard selection (every plugin on, the optional ones off), the added plugins stay installed
     if let Some(added) = old.pointer("/plugins/added") {
         out["plugins"] = json!({"added": added});
@@ -229,6 +234,19 @@ mod tests {
         let new = reset_file(&old);
         assert_eq!(new["plugin_configs"], json!({"wait_screen": {"image": "/p/back-soon.gif"}}));
         assert_eq!(new["devices"]["phone-a"]["plugin_configs"], json!({"background": {"picture": "/p/room.png"}, "chroma_key": {"picture": "/p/sea.png"}}));
+    }
+
+    #[test]
+    fn a_reset_shows_and_unmutes_nobody() {
+        let mic = |on: bool| json!({"microphone": {"enabled": on, "gain_db": 6}});
+        let mut old = config::empty();
+        old["devices"] = json!({"off": {"mic_only": true, "plugin_configs": mic(true)}, "on": {"plugin_configs": mic(true)}, "neither": {"mic_only": true, "plugin_configs": mic(false)}});
+        old["mic_muted"] = json!(true);
+        let new = reset_file(&old);
+        // Without its mic a phone would start with the camera on
+        assert_eq!(new["devices"]["off"], json!({"mic_only": true, "plugin_configs": {"microphone": {"enabled": true}}}));
+        assert_eq!((&new["devices"]["on"], &new["devices"]["neither"]), (&json!({}), &json!({"mic_only": true, "plugin_configs": {"microphone": {"enabled": false}}})));
+        assert_eq!(new["mic_muted"], json!(true));
     }
 
     #[test]
