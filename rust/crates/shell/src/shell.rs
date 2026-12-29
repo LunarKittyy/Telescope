@@ -1383,8 +1383,8 @@ impl State {
         let mut text = tr("The Plugins tab in Settings shows what went wrong.");
         let mut actions = vec![IssueAction { label: tr("Plugins…"), does: IssueDoes::OpenSettings { tab: "plugins".into() } }];
         if self.camera_cover.on() && !self.hiders_missing.is_empty() {
-            text = crate::texts::trn("It hides part of the picture, so your cameras are off until you turn them on.",
-                "Some of them hide part of the picture, so your cameras are off until you turn them on.", n);
+            text = crate::texts::trn("It hides part of the picture. Your cameras are off until you turn them on.",
+                "Some of them hide part of the picture. Your cameras are off until you turn them on.", n);
             actions.insert(0, IssueAction { label: tr("Turn cameras on"), does: IssueDoes::CameraOnAgain { source_id: None } });
         }
         self.banners.show("plugins", Issue {

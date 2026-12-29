@@ -88,7 +88,6 @@ class DynamicFrameRate(val askedFps: Int, val lens: Any? = null, canCapAt: (Int)
     }
 }
 
-// Android's own thermal status (10 and newer) caps the rate before the phone gets hot enough for an alert to stop it
 /** Which heat the camera's controller was last told, and nothing once its stream is over. */
 class HeatTold {
     private var last: Int? = null
@@ -106,6 +105,7 @@ class HeatTold {
     }
 }
 
+// Android's own thermal status (10 and newer) caps the rate before the phone gets hot enough for an alert to stop it
 object HeatStep {
     const val SEVERE = 3    // PowerManager.THERMAL_STATUS_SEVERE
     const val CRITICAL = 4  // PowerManager.THERMAL_STATUS_CRITICAL
