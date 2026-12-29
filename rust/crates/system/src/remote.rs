@@ -81,6 +81,7 @@ impl Place {
     /// "Torch: on (Pixel 8)", so an answer says which camera it was.
     pub fn said(&self, text: String) -> String {
         match (&self.camera, &self.missed) {
+            // Translators: {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
             (Some((_, name)), Some(missed)) => tr("{what} ({camera}). {missed} isn't on.").field("what", text).field("camera", name).field("missed", missed),
             (Some((_, name)), None) => tr("{what} ({camera})").field("what", text).field("camera", name),
             _ => text,

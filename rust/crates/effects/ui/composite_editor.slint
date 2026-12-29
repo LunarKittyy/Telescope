@@ -873,7 +873,7 @@ export component CompositeEditor inherits Rectangle {
                     icon: Icons.eye;
                     label: @tr("Show a layout as soon as it's clicked");
                     tip: @tr("Show a layout as soon as it's clicked");
-                    tip-detail: @tr("Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away.");
+                    tip-detail: @tr("When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away.");
                     hue: Theme.plugin-hue("streaming");
                     changed: pick-shows;
                     checked: root.pick-shows;
@@ -894,7 +894,7 @@ export component CompositeEditor inherits Rectangle {
                             maximum: 255;
                             value: channels[i];
                             readout: channels[i];
-                            tip-detail: @tr("How much of it is in the colour, from 0 to 255.");
+                            tip-detail: @tr("How much of this colour is mixed in, from 0 to 255.");
                             moved(v) => { root.channel-moved(i, v); }
                         }
                     }
@@ -940,7 +940,7 @@ export component CompositeEditor inherits Rectangle {
                     icon: Icons.bookmark;
                     has-action: true;
                     action-icon: Icons.plus;
-                    action-text: @tr("Save as new");
+                    action-text: @tr("layout" => "Save as new");
                     action-tip-detail: @tr("Your other layouts stay as they are.");
                     action-enabled: root.tiles.length > 0;
                     action => { root.save-clicked(); }
@@ -1084,7 +1084,7 @@ export component CompositeEditor inherits Rectangle {
                         follows: true;
                         enabled: add-enabled;
                         tip: @tr("Add a camera");
-                        tip-detail: add-enabled ? @tr("It needs no virtual camera of its own. While others stream it starts right away.") : @tr("Telescope runs nine cameras at once. Take one out first.");
+                        tip-detail: add-enabled ? @tr("It needs no virtual camera of its own. While others stream, it starts right away.") : @tr("Telescope runs nine cameras at once. Take one out first.");
                         picked(i) => { root.add-camera(i); }
                     }
                 }
@@ -1163,7 +1163,7 @@ export component CompositeEditor inherits Rectangle {
                                     maximum: 255;
                                     value: channels[i];
                                     readout: channels[i];
-                                    tip-detail: @tr("How much of it is in the colour, from 0 to 255.");
+                                    tip-detail: @tr("How much of this colour is mixed in, from 0 to 255.");
                                     moved(v) => { root.channel-moved(i, v); }
                                 }
                             }
