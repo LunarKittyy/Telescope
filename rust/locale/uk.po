@@ -296,7 +296,7 @@ msgid "All frame steps"
 msgstr "Усі кроки кадру"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "Усі камери в зображенні мають власні віртуальні камери. Відʼєднайте одну з них від її віртуальної камери."
 
 msgid "All phones"
 msgstr "Усі телефони"
@@ -394,7 +394,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "Додаток використовує камеру, або мікрофон активний"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "Ефект або макет заповнює фон"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Необов'язковий менший рядок під вашим ім'ям, наприклад ваша посада."
@@ -2415,7 +2415,7 @@ msgid "Fit its shape"
 msgstr "Підігнати форму"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "Ще п'ять, без власної віртуальної камери. Вони йдуть в «Одне зображення» або в програми, наприклад OBS."
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Виправляйте текст або додавайте мову без програмування."
@@ -3000,7 +3000,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Скільки трансляції обрізається зверху, у відсотках від її висоти."
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "Скільки цього кольору додано, від 0 до 255."
 
 msgid "How much room there is between and inside controls"
 msgstr "Скільки місця між елементами керування і всередині них"
@@ -3234,7 +3234,7 @@ msgstr[1] "Потрібні плагіни {plugins}, яких немає в ц�
 msgstr[2] "Потрібні плагіни {plugins}, яких немає в цій версії Telescope."
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "Не потребує власної віртуальної камери. Коли інші транслюються, запускається одразу."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4244,11 +4244,11 @@ msgid "No stream"
 msgstr "Немає трансляції"
 
 msgid "No video"
-msgstr ""
+msgstr "Немає відео"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "Немає відео з {name}"
 
 msgid "No wait"
 msgstr "Без очікування"
@@ -5648,7 +5648,7 @@ msgid "Remove {shortcut}"
 msgstr "Вилучити {shortcut}"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "Вилучити {}"
 
 msgid "Removed"
 msgstr "Вилучено"
@@ -5890,11 +5890,11 @@ msgstr "Зберігайте та завантажуйте групи налаш
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "Зберегти як новий"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "Зберегти як новий"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Зберегти, як усе налаштовано зараз, у цей пресет, для увімкнених карток."
@@ -7881,7 +7881,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "Ця адреса веде до запису або до трансляції, що вже завершилася. Telescope відтворює лише прямі трансляції."
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "Ця адреса веде на сторінку сайту. Введіть адресу самого відео, зазвичай вона закінчується на /video."
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9876,7 +9876,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Коли жодна програма не використовує камеру (лише якщо Telescope почав трансляцію)"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "Коли вимкнено, клацання на макет лише відкриває його для редагування, доки ви його не покажете. Гарячі клавіші та головне вікно завжди перемикають одразу."
 
 msgid "When switched on, it can:"
 msgstr "Коли увімкнено, він може:"
@@ -11563,14 +11563,14 @@ msgstr "{what} ({camera})"
 #. {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
 #, python-brace-format
 msgid "{what} ({camera}). {missed} isn't on."
-msgstr "{what} ({camera}). {missed} не увімкнено."
+msgstr "{what} ({camera}). Не увімкнено: {missed}."
 
 #, python-brace-format
 msgid "{wheel} colour"
 msgstr "Колір: {wheel}"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "Максимум зображень: {}. Вилучіть одне, щоб додати інше."
 
 msgid "∞"
 msgstr "∞"
