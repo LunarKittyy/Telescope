@@ -111,6 +111,9 @@ msgstr "조합 키만으로는 단축키로 설정할 수 없어요. 다른 키�
 msgid "A newer Telescope is already installed. This copy is left unchanged. Open the installed Telescope from the Start menu."
 msgstr "더 최신 버전의 Telescope가 이미 설치되어 있어요. 현재 실행 중인 프로그램은 변경되지 않아요. 시작 메뉴에서 설치된 Telescope를 여세요."
 
+msgid "A newer version arrived in the meantime. Review it again."
+msgstr ""
+
 #, python-brace-format
 msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
 msgstr "휴대폰이 연결되어 있어요. {phone}이면 이제부터 Wi-Fi 대신 케이블을 사용할 수 있어요."
@@ -1061,6 +1064,9 @@ msgstr ""
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "컬러 휠, 커브 및 LUT 파일을 사용하여 화면의 분위기를 바꿔보세요."
+
+msgid "Change the phone's camera settings and take photos"
+msgstr ""
 
 #, python-brace-format
 msgid "Change what goes to {camera}"
@@ -3205,6 +3211,10 @@ msgstr ""
 
 msgid "It has no virtual camera of its own."
 msgstr ""
+
+msgid "It hides part of the picture, so your cameras are off until you turn them on."
+msgid_plural "Some of them hide part of the picture, so your cameras are off until you turn them on."
+msgstr[0] ""
 
 msgid "It isn't connected."
 msgstr ""
@@ -5366,6 +5376,9 @@ msgstr "종료"
 msgid "Quit Telescope?"
 msgstr ""
 
+msgid "Quit or restart Telescope and show or hide its window"
+msgstr ""
+
 msgid "Quitting stops the stream to your apps."
 msgstr ""
 
@@ -5434,6 +5447,9 @@ msgstr "모든 설정 읽음"
 
 msgid "Read only"
 msgstr "읽기 전용"
+
+msgid "Read other plugins' settings, apply presets and move a phone's settings"
+msgstr ""
 
 msgid "Read stats"
 msgstr "통계 읽음"
@@ -5766,6 +5782,9 @@ msgstr "다시 시도"
 msgid "Revert"
 msgstr "되돌리기"
 
+msgid "Review update"
+msgstr ""
+
 msgid "Right column"
 msgstr ""
 
@@ -6010,6 +6029,9 @@ msgstr "스트림 실행 중 수치 확인: 입출력 프레임, 드롭된 프�
 
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "창 중앙에서 실시간 화면을 확인하고 그 아래에 있는 버튼으로 카메라를 켜고 끌 수 있어요."
+
+msgid "See the new permissions this update needs before it's installed."
+msgstr ""
 
 msgid "Select APK"
 msgstr "APK 선택"
@@ -6437,6 +6459,9 @@ msgstr ""
 msgid "Show all plugins"
 msgstr "모든 플러그인 표시"
 
+msgid "Show desktop notifications"
+msgstr ""
+
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "각 플러그인의 리소스 사용량을 포함해 측정 가능한 모든 수치를 표시해요."
 
@@ -6805,6 +6830,9 @@ msgstr ""
 
 msgid "Start and stop automatically"
 msgstr "자동으로 시작 및 중지"
+
+msgid "Start and stop streams and change the virtual camera"
+msgstr ""
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "앱이 가상 카메라를 사용할 때 스트림을 자동으로 시작하고 중지해요."
@@ -8205,6 +8233,15 @@ msgstr "조명이 혼합되어 있거나 색이 들어가 있어요. 화이트 �
 msgid "The microphone stopped."
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"The new version needs these permissions as well:\n"
+"\n"
+"{permissions}\n"
+"\n"
+"Version {version} stays on if you don't update."
+msgstr ""
+
 msgid "The numbers are about this camera while several stream."
 msgstr ""
 
@@ -9149,6 +9186,9 @@ msgstr ""
 msgid "Tungsten"
 msgstr "텅스텐"
 
+msgid "Turn cameras on"
+msgstr ""
+
 msgid "Turn every filter off to see the picture without them."
 msgstr "모든 필터를 꺼서 필터가 적용되지 않은 화면을 확인해요."
 
@@ -9385,8 +9425,16 @@ msgid "Update {name}"
 msgstr ""
 
 #, python-brace-format
+msgid "Update {plugin} to {version}?"
+msgstr ""
+
+#, python-brace-format
 msgid "Updated to {version} automatically. The new version runs after Telescope restarts."
 msgstr "{version}(으)로 자동 업데이트되었어요. 새 버전은 Telescope가 다시 시작된 후 실행돼요."
+
+#, python-brace-format
+msgid "Updated to {version}. The new version runs after Telescope restarts."
+msgstr ""
 
 msgid "Updated. Close and reopen Telescope to finish."
 msgstr "업데이트되었어요. 완료하려면 Telescope를 닫았다가 다시 여세요."
@@ -9552,6 +9600,10 @@ msgstr "버전 {version}"
 #. keep the <a href="{url}"> link
 #, python-brace-format
 msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."
+msgstr ""
+
+#, python-brace-format
+msgid "Version {version} needs new permissions and waits for you."
 msgstr ""
 
 msgid "Version, log, bug reports and help."
@@ -11134,6 +11186,10 @@ msgstr "{n} MB"
 #, python-brace-format
 msgid "{n} Mbps"
 msgstr "{n} Mbps"
+
+#, python-brace-format
+msgid "{n} cameras are streaming, which is the most at once. Stop one of them first."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} dBm"

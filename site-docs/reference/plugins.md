@@ -85,6 +85,10 @@ Changed files
 A plugin that won't start
 : Telescope starts without it and shows a banner. Its tile shows what went wrong. It's in the diagnostics too, under **Updates & About** in settings.
 
+  {% <upcoming version="5.5.0"> %}
+  If the plugin hides part of the picture, every camera is off until you click **Turn cameras on**. That happens at each start until the plugin works again, or you switch it off or remove it.
+  {% </upcoming> %}
+
 Vision pack files
 : **Install** also takes the vision download's `.zip` files (`Telescope-vision-…` or `Telescope-matting-…`). They aren't plugins and get installed in the background.
 
@@ -99,6 +103,10 @@ A plugin that gives a link to its source shows it next to its author. For plugin
 **Install updates without asking**, under **Added plugins**, installs new versions of the plugins you've switched on and switches them on again before you've seen them. Whoever controls a plugin's repository, including anyone who gets into the author's account, can then run new code on your computer. It's off by default and Telescope asks before turning it on. Leave it off unless you trust everyone behind your plugins.
 
 The new version runs from the next start, and the bar at the bottom counts it. Each release gets one try. If it fails or turns out to be a different plugin, Telescope doesn't try it again until the next release.
+
+{% <upcoming version="5.5.0"> %}
+A new version that needs permissions the old one didn't have waits for you, and the old one stays on. Click **Review update** next to the plugin to see the new permissions.
+{% </upcoming> %}
 {% </fold> %}
 
 ## When a plugin crashes {#when-a-plugin-crashes}
