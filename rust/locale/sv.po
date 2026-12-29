@@ -156,9 +156,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "En streckgubbe tar din plats."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "En strömning startade medan uppdateringen laddades ner. Stoppa strömningen och uppdatera igen."
 
@@ -1815,9 +1812,6 @@ msgstr "Mörkare skrift på ljusare papper"
 
 msgid "Datamosh"
 msgstr "Datamosh"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "Datamosh-utsmetning"
@@ -6972,9 +6966,6 @@ msgstr "Kliv ur bilden. Det tomma rummet sparas efter en kort nedräkning."
 msgid "Steps"
 msgstr "Steg"
 
-msgid "Stick figure"
-msgstr "Streckgubbe"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Sammanslagningen av de senaste serierna pågår fortfarande. Försök igen om en stund."
 
@@ -11569,6 +11560,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "En mindre rad under ditt namn, som din roll. Lämna tomt om du inte vill ha någon"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "En streckgubbe tar din plats."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Grafikkort från AMD och Intel avkodar via VA-API, vilket saknas i det PyAV som följer med Telescope. Telescope kan använda ett som har det i stället."
 
@@ -13408,6 +13402,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "Kliv ur bilden: den tas efter en kort nedräkning"
+
+#~ msgid "Stick figure"
+#~ msgstr "Streckgubbe"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

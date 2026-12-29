@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "人物が棒人間に置き換わります。"
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "アップデートのダウンロード中にストリーミングが開始されました。ストリーミングを停止して、もう一度アップデートしてください。"
 
@@ -1813,9 +1810,6 @@ msgstr "明るい紙に濃い文字"
 
 msgid "Datamosh"
 msgstr "データモッシュ"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "データモッシュ残像"
@@ -6958,9 +6952,6 @@ msgstr "画像から外れてください。短いカウントダウンの後、
 msgid "Steps"
 msgstr "ステップ数"
 
-msgid "Stick figure"
-msgstr "棒人間"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "最後の統合を処理中です。少し待ってから、もう一度お試しください。"
 
@@ -11542,6 +11533,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "名前の下に小さく表示される行です（役職など）。不要な場合は空欄にしてください"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "人物が棒人間に置き換わります。"
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "AMDおよびIntelのグラフィック カードはVA-API経由でデコードしますが、Telescopeに付属のPyAVには含まれていません。TelescopeはVA-APIに対応したPyAVを使用できます。"
 
@@ -13383,6 +13377,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "画面の外に出てください。短いカウントダウンの後に撮影されます"
+
+#~ msgid "Stick figure"
+#~ msgstr "棒人間"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

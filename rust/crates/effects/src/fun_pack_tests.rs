@@ -85,15 +85,45 @@ impl Rig {
         self.host.calls.iter().filter(|c| *c == what).count()
     }
 
+    /// What this camera's effect works with.
+    fn look_of(&self, source: &str) -> Arc<Look> {
+        lock(&self.plugin.cameras.of(source).state).look.clone()
+    }
+
     fn look(&self) -> Arc<Look> {
-        self.plugin.hub.state.lock().unwrap().look.clone()
+        self.look_of("phone")
+    }
+
+    /// The panels move to another camera with these settings, in the order the window does it: the settings come while the stream shown is still the one they leave.
+    fn select(&mut self, source: &str, settings: Value) {
+        self.host.picked = Some(source.into());
+        self.plugin.set_config(&json!({})).unwrap();
+        self.plugin.set_config(&settings).unwrap();
+        self.plugin.on_profile_applied(&mut self.host);
+        self.host.focused = Some(source.into());
+        self.event(Event::DeviceChanged { source_id: source.into() });
+    }
+
+    /// The step of the camera the panels show, as a stream keeps it.
+    fn step(&mut self) -> Box<dyn CpuStep> {
+        let Some(FrameStep::Cpu(step) | FrameStep::Either(_, step)) = self.plugin.frame_step() else { panic!("a step") };
+        step
     }
 
     /// What the shown stream's step does with a frame, and what the plugin hears about it after.
     fn stream(&mut self, source: &'static str, rgb: &Rgb) -> Rgb {
-        let Some(FrameStep::Cpu(mut step)) = self.plugin.frame_step() else { panic!("a CPU step") };
+        self.frame(source, frame_of(rgb))
+    }
+
+    /// The same with the picture as this view shows it.
+    fn stream_at(&mut self, geometry: Geometry, rgb: &Rgb) -> Rgb {
         let mut f = frame_of(rgb);
-        step.process(&mut f, &Ctx(source));
+        f.geometry = Some(Box::new(geometry));
+        self.frame("phone", f)
+    }
+
+    fn frame(&mut self, source: &'static str, mut f: Frame) -> Rgb {
+        self.step().process(&mut f, &Ctx(source));
         for (token, data) in self.host.take_posted() {
             self.event(Event::Posted { owner: NAME.into(), token, data });
         }
@@ -110,7 +140,7 @@ impl Rig {
     fn take_room(&mut self, room: &Rgb) {
         self.count_down("plate", 3);
         self.stream("phone", room);
-        assert!(self.plugin.plate.is_some());
+        assert!(self.look().plate.is_some());
     }
 }
 
@@ -119,7 +149,7 @@ fn off_by_default_with_nothing_on_the_stream() {
     let mut r = Rig::new();
     assert_eq!(r.plugin.get_config()["effect"], json!("off"));
     assert!(r.plugin.frame_step().is_none());
-    assert!(!r.host.calls.iter().any(|c| c == "change_packets fun_pack true" || c == "want_people fun_pack true"));
+    assert!(!r.host.calls.iter().any(|c| c == "change_packets fun_pack true"));
 }
 
 #[test]
@@ -162,40 +192,11 @@ fn clean_up_lets_a_keyframe_through() {
 }
 
 #[test]
-fn the_stick_figure_asks_for_people_and_follows_them() {
-    let mut r = Rig::new();
-    r.pick("stick");
-    assert_eq!(r.calls("want_people fun_pack true"), 1);
-    let person = json!({"points": {"left_shoulder": [0.4, 0.4, 1.0], "right_shoulder": [0.6, 0.4, 1.0]}});
-    r.event(Event::PeopleSeen { source_id: "other".into(), people: vec![person.clone()] });
-    assert!(r.look().lines.is_empty());
-    r.event(Event::PeopleSeen { source_id: "phone".into(), people: vec![person] });
-    assert_eq!(r.look().lines.len(), 1);
-    r.pick("off");
-    assert_eq!(r.calls("want_people fun_pack false"), 1);
-}
-
-#[test]
-fn shutting_down_lets_go_of_packets_and_people() {
+fn shutting_down_lets_go_of_the_packets() {
     let mut r = Rig::new();
     r.pick("mosh");
     r.plugin.shutdown(&mut r.host);
     assert_eq!(r.calls("change_packets fun_pack false"), 1);
-    let mut r = Rig::new();
-    r.pick("stick");
-    r.plugin.shutdown(&mut r.host);
-    assert_eq!(r.calls("want_people fun_pack false"), 1);
-}
-
-#[test]
-fn asking_for_people_only_once() {
-    let mut r = Rig::new();
-    r.pick("stick");
-    // the real want_people loads MediaPipe, and what that says reaches a plugin once its hook has returned
-    r.event(Event::VisionStateChanged { state: "loading".into() });
-    r.event(Event::StreamStopped);
-    r.event(Event::StreamStopped);
-    assert_eq!(r.calls("want_people fun_pack true"), 1);
 }
 
 #[test]
@@ -209,7 +210,7 @@ fn the_empty_room_and_a_clone_are_taken_from_the_next_frame() {
     for _ in 0..3 {
         r.event(Event::TimerFired { owner: NAME.into(), token: "tick".into() });
     }
-    assert!(r.plugin.hub.state.lock().unwrap().grab.is_some());
+    assert!(lock(&r.plugin.here().state).grab.is_some());
     r.stream("phone", &room);
     assert!(r.look().plate.is_some());
     assert_eq!(r.shown("plate-text"), json!("Take the empty room again"));
@@ -229,30 +230,32 @@ fn switching_camera_calls_off_taking_the_empty_room() {
         let mut r = Rig::new();
         r.pick("cloak");
         r.count_down("plate", ticks);
-        r.event(Event::DeviceChanged { source_id: "other".into() });
+        r.select("other", json!({"effect": "cloak"}));
         for _ in 0..3 - ticks {
             r.event(Event::TimerFired { owner: NAME.into(), token: "tick".into() });
         }
-        r.stream("phone", &room());
-        assert!(r.look().plate.is_none(), "{ticks}");
+        for source in ["phone", "other"] {
+            r.stream(source, &room());
+            assert!(r.look_of(source).plate.is_none(), "{ticks}");
+        }
         assert_eq!(r.shown("plate-text"), json!("Take the empty room"));
     }
 }
 
 #[test]
-fn a_room_taken_as_the_focus_moved_on_is_not_kept_for_the_new_camera() {
+fn a_room_taken_as_the_panels_moved_on_belongs_to_the_camera_it_was_taken_on() {
     let mut r = Rig::new();
     r.pick("cloak");
     r.count_down("plate", 3);
-    let Some(FrameStep::Cpu(mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
+    let mut step = r.step();
     let mut f = frame_of(&room());
     step.process(&mut f, &Ctx("phone"));
-    // the panels moved to another camera before the plugin heard of what was taken
-    r.host.focused = Some("other".into());
+    r.select("other", json!({"effect": "cloak"}));
     for (token, data) in r.host.take_posted() {
         r.event(Event::Posted { owner: NAME.into(), token, data });
     }
-    assert!(r.plugin.plate.is_none() && r.look().plate.is_none());
+    assert!(r.look_of("other").plate.is_none() && r.look().plate.is_some());
+    assert_eq!(r.shown("problem"), json!("Take the empty room first."));
 }
 
 #[test]
@@ -318,22 +321,21 @@ fn a_camera_that_only_passes_by_the_cards_gets_its_own_effect() {
     r.plugin.set_config(&json!({"effect": "light"})).unwrap();
     r.plugin.on_profile_applied(&mut r.host);
     assert!(r.plugin.frame_step().is_some());
-    assert_eq!(r.plugin.hub.state.lock().unwrap().look.effect, "light");
+    assert_eq!((r.look_of("desk").effect.as_str(), r.look().effect.as_str()), ("light", "ascii"));
 }
 
 #[test]
-fn a_frozen_step_keeps_its_settings() {
+fn a_step_goes_on_with_its_own_cameras_settings() {
     let mut r = Rig::new();
     r.pick("game_boy");
     assert!(matches!(r.plugin.frame_step(), Some(FrameStep::Either(..))));
     r.pick("vhs");
-    let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
-    r.pick("off");
+    let mut step = r.step();
+    r.select("other", json!({"effect": "off"}));
     assert!(r.plugin.frame_step().is_none());
-    // the stream it was for goes on with the effect it was given
     let frame = rgb_big();
     let mut f = frame_of(&frame);
-    step.process(&mut f, &Ctx("elsewhere"));
+    step.process(&mut f, &Ctx("phone"));
     assert_ne!(Rgb::from_frame(&f).unwrap(), frame);
 }
 
@@ -357,144 +359,215 @@ fn settings_come_back() {
 }
 
 #[test]
-fn the_empty_room_is_dropped_when_the_picture_changes_under_it() {
-    for change in ["source", "device", "view", "shape"] {
+fn the_empty_room_is_not_used_while_the_picture_shows_another_place() {
+    let someone = with_person(&room(), 60, 100);
+    let zoomed = Geometry { zoom: 1.5, ..Geometry::default() };
+    for change in ["zoom", "flip", "shape"] {
         let mut r = Rig::new();
         r.pick("cloak");
-        let room = room();
-        r.take_room(&room);
-        let view = r.host.view.clone();
-        r.plugin.clones = Some(Arc::new(Clones::add(None, &room, &Gray::new(W, H))));
-        // the same view again: kept
-        r.event(Event::ViewChanged { view: view.clone() });
-        r.stream("phone", &room);
-        assert!(r.plugin.plate.is_some(), "{change}");
-        match change {
-            "source" => r.event(Event::SourceSelected { source_id: "other".into() }),
-            "device" => r.event(Event::DeviceChanged { source_id: "other".into() }),
-            "view" => {
-                r.host.view = View { flip_h: true, ..view };
-                let v = r.host.view.clone();
-                r.event(Event::ViewChanged { view: v });
-            }
-            _ => {
-                r.stream("phone", &Rgb::new(W, H * 2));
-            }
-        }
-        assert!(r.plugin.plate.is_none() && r.plugin.clones.is_none(), "{change}");
-        assert!(r.shown("problem").as_str().unwrap().contains("again"), "{change}");
-        r.take_room(&room);
-        assert_eq!(r.shown("problem"), json!(""), "{change}: nothing to ask for once the room is taken again");
-    }
-}
-
-#[test]
-fn background_streams_get_no_stick_figure_or_empty_room() {
-    let mut r = Rig::new();
-    for effect in ["stick", "cloak", "clones"] {
-        r.pick(effect);
         r.take_room(&room());
-        let frame = with_person(&room(), 60, 100);
-        assert_eq!(r.stream("elsewhere", &frame), frame, "{effect}");
+        let moved = |r: &mut Rig| match change {
+            "zoom" => r.stream_at(zoomed, &someone) == someone,
+            "flip" => r.stream_at(Geometry { flip_h: true, ..Geometry::default() }, &someone) == someone,
+            _ => r.stream("phone", &someone.nearest(H, W)) == someone.nearest(H, W),
+        };
+        assert_ne!(r.stream("phone", &someone), someone);
+        assert!(moved(&mut r), "{change}: left as it is");
+        assert!(r.shown("problem").as_str().unwrap().contains("again"), "{change}");
+        // A view that only passes the old place doesn't flicker
+        assert_eq!(r.stream("phone", &someone), someone, "{change}");
+        assert!(moved(&mut r), "{change}");
+        for _ in 0..SETTLED {
+            r.stream("phone", &someone);
+        }
+        assert_ne!(r.stream("phone", &someone), someone, "{change}: back where the room was taken");
+        assert_eq!(r.shown("problem"), json!(""), "{change}");
+        // Taken again somewhere else, it's the room there and the clones from before go
+        Arc::make_mut(&mut lock(&r.plugin.here().state).look).clones = Some(Arc::new(Clones::add(None, &room(), &Gray::new(W, H))));
+        r.count_down("plate", 3);
+        r.stream_at(zoomed, &room());
+        assert!(r.look().clones.is_none() && r.stream_at(zoomed, &someone) != someone, "{change}");
+        assert_eq!(r.shown("problem"), json!(""), "{change}");
     }
 }
 
 #[test]
-fn another_stream_starts_without_the_last_ones_history() {
+fn a_stream_sent_smaller_for_a_while_keeps_its_room_and_clones() {
     let mut r = Rig::new();
-    r.pick("slit");
-    for _ in 0..30 {
-        r.stream("phone", &Rgb::filled(W, H, [200; 3]));
+    r.pick("clones");
+    r.take_room(&room());
+    r.count_down("clone", 3);
+    r.stream("phone", &with_person(&room(), 20, 50));
+    let small = room().area(W / 2, H / 2);
+    let out = r.stream("phone", &small);
+    assert!((out.at(17, 25)[0] as i32 - small.at(17, 25)[0] as i32).abs() > 50, "the clone still stands there");
+    // A clone added at that size joins the one from before
+    r.count_down("clone", 3);
+    r.stream("phone", &with_person(&room(), 100, 130).area(W / 2, H / 2));
+    assert_eq!(r.look().clones.as_ref().map(|c| (c.count, c.picture.w)), Some((2, W / 2)));
+    r.pick("cloak");
+    let someone = with_person(&room(), 60, 100);
+    assert!(r.stream("phone", &someone) != someone, "and the room is as it was at the full size");
+}
+
+#[test]
+fn a_zoom_the_phone_does_part_of_is_the_same_place() {
+    let place = |zoom, pan_x| Place { view: Geometry { zoom, pan_x, ..Geometry::default() }, size: (1920, 1080) };
+    assert!(place(2.0, 0.3).same(&place(2.0002, 0.3003)));
+    assert!(!place(2.0, 0.3).same(&place(2.0, 0.35)) && !place(2.0, 0.0).same(&place(2.02, 0.0)));
+    assert!(place(1.0, 0.0).same(&Place { size: (1280, 720), ..place(1.0, 0.0) }) && !place(1.0, 0.0).same(&Place { size: (1440, 1080), ..place(1.0, 0.0) }));
+}
+
+/// A bright spot moving over the dark, for what an effect remembers of the pictures before.
+fn moving(n: usize) -> Rgb {
+    let mut picture = Rgb::filled(W, H, [(n * 9 % 60) as u8; 3]);
+    for y in 0..H {
+        picture.set(n * 11 % W, y, [255; 3]);
     }
-    r.event(Event::SourceSelected { source_id: "other".into() });
-    // no band from the stream before
-    assert!(r.stream("phone", &Rgb::filled(W, H, [10; 3])).data.iter().all(|&v| v < 50));
+    picture
 }
 
 #[test]
-fn stick_figure_lines_come_from_the_pose_through_the_view() {
-    let person = Person::from_value(&json!({"points": {
-        "left_shoulder": [0.4, 0.4, 1.0], "right_shoulder": [0.6, 0.4, 1.0], "left_hip": [0.42, 0.7, 1.0], "nose": [0.5, 0.25, 1.0],
-        "left_eye": [0.48, 0.24, 1.0], "right_eye": [0.52, 0.24, 1.0], "right_hip": [0.58, 0.7, 0.1]}})).unwrap();
-    let (lines, heads) = stick_figure(std::slice::from_ref(&person), &|x, y| (x, y), 16.0 / 9.0, &mut Vec::new());
-    assert!(lines.contains(&((0.4, 0.4), (0.6, 0.4))) && lines.contains(&((0.4, 0.4), (0.42, 0.7))));
-    // not sure enough about that hip
-    assert!(!lines.iter().any(|l| l.0 == (0.58, 0.7) || l.1 == (0.58, 0.7)));
-    assert!(heads.len() == 1 && heads[0].0 == (0.5, 0.25));
-    let (flipped, _) = stick_figure(&[person], &|x, y| (1.0 - x, y), 16.0 / 9.0, &mut Vec::new());
-    assert!(flipped.contains(&((0.6, 0.4), (0.4, 0.4))));
+fn selecting_cameras_back_and_forth_changes_nothing_in_what_either_sends() {
+    let someone = with_person(&room(), 60, 100);
+    let other_room = Rgb::filled(W, H, [30, 90, 160]);
+    let other_someone = with_person(&other_room, 20, 60);
+    for (effect, other) in [("cloak", "clones"), ("clones", "cloak"), ("cloak", "cloak"), ("light", "slit"), ("slit", "light"), ("cloak", "off")] {
+        // The same frames with the panels moving at every one and with them staying: the same pictures
+        let run = |moves: bool| {
+            let mut r = Rig::new();
+            let mut steps: Vec<Option<Box<dyn CpuStep>>> = Vec::new();
+            for (source, effect, room) in [("phone", effect, &room()), ("other", other, &other_room)] {
+                r.select(source, json!({"effect": effect, "edges": 1}));
+                if ["cloak", "clones"].contains(&effect) {
+                    r.count_down("plate", 3);
+                    r.stream(source, room);
+                }
+                if effect == "clones" {
+                    r.count_down("clone", 3);
+                    r.stream(source, &with_person(room, 120, 150));
+                }
+                steps.push(r.plugin.frame_step().map(|_| r.step()));
+            }
+            let mut sent = Vec::new();
+            for n in 0..12 {
+                if moves {
+                    let at = n % 2;
+                    // The one the panels leave is handed its step once more before they go
+                    steps[1 - at] = r.plugin.frame_step().map(|_| r.step());
+                    let (source, effect) = [("phone", effect), ("other", other)][at];
+                    r.host.picked = Some(source.into());
+                    for settings in [json!({}), json!({"effect": effect, "edges": 1})] {
+                        r.plugin.set_config(&settings).unwrap();
+                    }
+                    r.plugin.on_profile_applied(&mut r.host);
+                    // Frames come in the middle of it, while the stream shown is still the one they leave
+                    sent.extend(frames(&mut steps, n, [&someone, &other_someone], [effect, other]));
+                    r.host.focused = Some(source.into());
+                    r.event(Event::DeviceChanged { source_id: source.into() });
+                    steps[at] = r.plugin.frame_step().map(|_| r.step());
+                } else {
+                    sent.extend(frames(&mut steps, n, [&someone, &other_someone], [effect, other]));
+                }
+            }
+            sent
+        };
+        let (moved, stayed) = (run(true), run(false));
+        assert!(moved == stayed, "{effect} and {other}");
+        if effect == "cloak" {
+            assert!(moved.iter().step_by(2).all(|out| *out != someone), "nobody was ever in the picture as they stand there");
+        }
+    }
+}
+
+/// One frame of each camera through its step. An effect that needs a trail or a history gets a picture that moves.
+fn frames(steps: &mut [Option<Box<dyn CpuStep>>], n: usize, people: [&Rgb; 2], effects: [&str; 2]) -> Vec<Rgb> {
+    let sources = ["phone", "other"];
+    (0..2).map(|i| {
+        let picture = if ["light", "slit"].iter().any(|e| effects.contains(e)) { moving(n + i * 3) } else { people[i].clone() };
+        let mut f = frame_of(&picture);
+        if let Some(step) = &mut steps[i] {
+            step.process(&mut f, &Ctx(sources[i]));
+        }
+        Rgb::from_frame(&f).unwrap()
+    }).collect()
 }
 
 #[test]
-fn a_close_up_keeps_the_head_small_and_draws_no_body_below_the_picture() {
-    let person = Person::from_value(&json!({"points": {
-        "left_shoulder": [0.2, 0.9, 1.0], "right_shoulder": [0.8, 0.9, 1.0], "left_hip": [0.25, 1.4, 1.0], "right_hip": [0.75, 1.4, 1.0],
-        "nose": [0.5, 0.5, 1.0], "left_ear": [0.3, 0.5, 1.0], "right_ear": [0.7, 0.5, 1.0]}})).unwrap();
-    let (lines, heads) = stick_figure(&[person], &|x, y| (x, y), 1.0, &mut Vec::new());
-    // ears 0.4 apart would be a head of 0.32 against shoulders 0.6 wide
-    assert!(heads[0].1 <= 0.15 + 1e-9);
-    assert!(!lines.iter().any(|l| l.0 .1 > 1.02 || l.1 .1 > 1.02));
-    assert!(lines.contains(&((0.2, 0.9), (0.8, 0.9))));
-}
-
-fn crossed(left_ankle: f64, right_ankle: f64, knees_apart: bool) -> Person {
-    let (lk, rk) = if knees_apart { (0.4, 0.6) } else { (0.5, 0.51) };
-    Person::from_value(&json!({"points": {
-        "left_hip": [0.4, 0.5, 1.0], "right_hip": [0.6, 0.5, 1.0], "left_knee": [lk, 0.7, 0.9], "right_knee": [rk, 0.7, 0.9],
-        "left_ankle": [0.5, 0.9, left_ankle], "right_ankle": [0.51, 0.9, right_ankle]}})).unwrap()
-}
-
-#[test]
-fn crossed_legs_keep_one_whole_leg_of_an_overlapping_pair() {
-    let (lines, _) = stick_figure(&[crossed(0.9, 0.6, true)], &|x, y| (x, y), 1.0, &mut Vec::new());
-    assert!(lines.contains(&((0.4, 0.7), (0.5, 0.9))));
-    assert!(!lines.iter().any(|l| l.1 == (0.51, 0.9)));
-    // knees and ankles both overlap and the surer joints are on different legs: a whole shin is still drawn
-    let mixed = Person::from_value(&json!({"points": {
-        "left_hip": [0.4, 0.5, 1.0], "right_hip": [0.6, 0.5, 1.0], "left_knee": [0.5, 0.7, 0.9], "right_knee": [0.51, 0.7, 0.6],
-        "left_ankle": [0.5, 0.9, 0.55], "right_ankle": [0.51, 0.9, 0.95]}})).unwrap();
-    let (lines, _) = stick_figure(&[mixed], &|x, y| (x, y), 1.0, &mut Vec::new());
-    assert!(lines.iter().any(|l| (l.0 == (0.5, 0.7) && l.1 == (0.5, 0.9)) || (l.0 == (0.51, 0.7) && l.1 == (0.51, 0.9))));
-    // apart they are both drawn
-    let apart = Person::from_value(&json!({"points": {
-        "left_hip": [0.4, 0.5, 1.0], "right_hip": [0.6, 0.5, 1.0], "left_knee": [0.4, 0.7, 1.0], "right_knee": [0.6, 0.7, 1.0],
-        "left_ankle": [0.4, 0.9, 1.0], "right_ankle": [0.6, 0.9, 1.0]}})).unwrap();
-    let (lines, _) = stick_figure(&[apart], &|x, y| (x, y), 1.0, &mut Vec::new());
-    assert!(lines.contains(&((0.4, 0.7), (0.4, 0.9))) && lines.contains(&((0.6, 0.7), (0.6, 0.9))));
-}
-
-#[test]
-fn the_drawn_leg_stays_the_same_while_the_scores_wobble_and_changes_when_the_other_is_clearly_surer() {
-    let mut legs = Vec::new();
-    let drawn_left = |scores: (f64, f64), legs: &mut Vec<Option<bool>>| {
-        let (lines, _) = stick_figure(&[crossed(scores.0, scores.1, true)], &|x, y| (x, y), 1.0, legs);
-        lines.iter().any(|l| l.1 == (0.5, 0.9))
+fn what_is_changed_on_one_camera_stays_there() {
+    let mut r = Rig::new();
+    r.pick("cloak");
+    r.take_room(&room());
+    let mut left = r.step();
+    r.select("other", json!({"effect": "cloak"}));
+    r.count_down("plate", 3);
+    r.stream("other", &Rgb::filled(W, H, [30, 90, 160]));
+    // Off, another effect, its clones gone and a preset: none of it reaches the camera behind
+    let someone = with_person(&room(), 60, 100);
+    let mut cloaked = || {
+        let mut f = frame_of(&someone);
+        left.process(&mut f, &Ctx("phone"));
+        Rgb::from_frame(&f).unwrap()
     };
-    assert!(drawn_left((0.82, 0.81), &mut legs));
-    for _ in 0..3 {
-        assert!(drawn_left((0.81, 0.82), &mut legs));
-        assert!(drawn_left((0.82, 0.81), &mut legs));
+    let before = cloaked();
+    assert_ne!(before, someone);
+    for what in ["off", "clones", "light"] {
+        r.pick(what);
+        r.ui("clear-clicked", vec![]);
+        assert!(cloaked() == before, "{what}");
     }
-    assert!(!drawn_left((0.6, 0.95), &mut legs));
-    assert!(!drawn_left((0.82, 0.81), &mut legs));
+    r.plugin.apply_preset(&mut r.host, &json!({"effect": "ascii", "edges": 9})).unwrap();
+    r.ui("reset-clicked", vec![]);
+    assert!(cloaked() == before);
+    // A copy for a shortcut works on its own camera and finds its room there
+    let mut copy = r.plugin.copy("phone").unwrap();
+    r.host.picked = Some("phone".into());
+    copy.set_config(&json!({"effect": "cloak"})).unwrap();
+    copy.on_profile_applied(&mut r.host);
+    assert!(cloaked() == before);
+    copy.run_action(&mut r.host, "fun_pack.effect", &json!({"op": "set", "option": "Off"}));
+    assert!(cloaked() == someone);
+    assert!(r.look().plate.is_some() && r.look_of("other").plate.is_some());
 }
 
 #[test]
-fn a_sideways_head_and_a_zoomed_view_keep_their_figure() {
-    // shoulders nearly on top of each other: the head keeps the size the face gives it
-    let sideways = Person::from_value(&json!({"points": {
-        "left_shoulder": [0.5, 0.5, 1.0], "right_shoulder": [0.52, 0.5, 1.0], "nose": [0.5, 0.3, 1.0],
-        "left_ear": [0.48, 0.3, 1.0], "right_ear": [0.52, 0.3, 1.0]}})).unwrap();
-    let (_, heads) = stick_figure(&[sideways], &|x, y| (x, y), 1.0, &mut Vec::new());
-    assert!(heads[0].1 >= 0.03);
-    // a knee the model saw in its picture stays drawn when the view's crop puts it past the bottom edge
-    let person = Person::from_value(&json!({"points": {"left_hip": [0.4, 0.5, 1.0], "left_knee": [0.4, 0.8, 1.0]}})).unwrap();
-    let (lines, _) = stick_figure(&[person], &|x, y| (x, y * 1.5), 1.0, &mut Vec::new());
-    assert!(lines.len() == 1 && (lines[0].1 .1 - 1.2).abs() < 1e-9);
-    // a hip the model put below its own picture is a guess, however the view maps it
-    let guess = Person::from_value(&json!({"points": {"left_hip": [0.4, 1.4, 1.0], "left_knee": [0.4, 0.8, 1.0]}})).unwrap();
-    let (lines, _) = stick_figure(&[guess], &|x, y| (x, y * 0.5), 1.0, &mut Vec::new());
-    assert!(lines.is_empty());
+fn a_removed_camera_takes_its_room_with_it() {
+    let mut r = Rig::new();
+    r.pick("cloak");
+    r.take_room(&room());
+    r.select("other", json!({}));
+    r.event(Event::CameraForgotten { source_id: "phone".into() });
+    assert!(r.look().plate.is_none());
+}
+
+#[test]
+fn datamosh_stays_on_the_camera_it_was_picked_for() {
+    let mut r = Rig::new();
+    r.pick("mosh");
+    r.ui("slider-moved", vec![json!(4), json!(2)]);
+    let before = r.calls("change_packets fun_pack true") + r.calls("change_packets fun_pack false");
+    r.select("other", json!({"effect": "off", "smear": 0}));
+    r.select("phone", json!({"effect": "mosh", "smear": 2}));
+    assert_eq!(r.calls("change_packets fun_pack true") + r.calls("change_packets fun_pack false"), before, "nothing came on or off");
+    let smear = |r: &Rig, id: &str| lock(&r.plugin.cameras.of(id).mosh).repeats;
+    r.ui("slider-moved", vec![json!(4), json!(3)]);
+    assert_eq!((smear(&r, "phone"), smear(&r, "other")), (3, 0));
+}
+
+#[test]
+fn a_stick_figure_from_an_older_version_is_off() {
+    let mut r = Rig::new();
+    r.plugin.set_config(&json!({"effect": "stick", "edges": 7})).unwrap();
+    r.event(Event::PhonesChanged { count: 1 });
+    assert_eq!((r.plugin.get_config()["effect"].clone(), r.plugin.get_config()["edges"].clone()), (json!("off"), json!(7)));
+    assert!(r.plugin.frame_step().is_none());
+    assert_eq!(r.shown("problem"), json!(""));
+    // A preset with it is the one in use after it was applied
+    let (mut saved, mut now) = (json!({"effect": "stick", "edges": 7}), json!({"effect": "off", "edges": 7}));
+    r.plugin.preset_compare(&mut saved, &mut now);
+    assert_eq!(saved, now);
+    assert_eq!(r.plugin.preset_words(&json!({"effect": "stick"})), "Off");
+    assert_eq!(r.plugin.run_action(&mut r.host, "fun_pack.effect", &json!({"op": "set", "option": "Stick figure"})), None);
 }
 
 #[test]
@@ -502,7 +575,7 @@ fn the_shortcuts_pick_the_effect_and_run_the_buttons() {
     let mut r = Rig::new();
     let run = |r: &mut Rig, id: &str, p: Value| r.plugin.run_action(&mut r.host, id, &p);
     let why = |r: &mut Rig, id: &str| r.plugin.why_not(&mut r.host, id, &json!({}));
-    assert_eq!(why(&mut r, "fun_pack.plate").as_deref(), Some("Pick Clone party / Invisibility cloak / Stick figure to use this"));
+    assert_eq!(why(&mut r, "fun_pack.plate").as_deref(), Some("Pick Clone party / Invisibility cloak to use this"));
     assert_eq!(run(&mut r, "fun_pack.effect", json!({"op": "set", "option": "Clone party"})).as_deref(), Some("Fun pack effect: Clone party"));
     assert_eq!(r.plugin.effect(), "clones");
     assert_eq!(run(&mut r, "fun_pack.plate", json!({})).as_deref(), Some("Take the empty room"));
@@ -564,29 +637,19 @@ fn a_clone_is_not_cut_out_against_an_empty_room_of_another_shape() {
 #[test]
 fn the_card_uses_the_vision_pack_as_soon_as_it_is_downloaded() {
     use telescope_core::vision::{VisionPack, MISSING, READY};
-    for download_from in ["this card", "another card"] {
-        let mut r = Rig::new();
-        r.host.vision = Some(MISSING.into());
-        r.host.pack = VisionPack { available: true, size_mb: 47, ..VisionPack::default() };
-        let status = |r: &Rig| (r.shown("vision-text").as_str().unwrap().to_string(), r.shown("vision-download"));
-        // Wanting people looks for the pack and finds none
-        r.pick("stick");
-        assert_eq!(status(&r), ("One-time download required (about 47 MB).".to_string(), json!(true)), "{download_from}");
-        r.pick("cloak");
-        assert_eq!(status(&r), ("Cleaner edges with a one-time download (about 47 MB).".to_string(), json!(true)), "the cloak works without it");
-        if download_from == "this card" {
-            r.pick("stick");
-            r.ui("download-clicked", vec![]);
-            assert!(r.host.calls.iter().any(|c| c == "download_vision"), "{:?}", r.host.calls);
-        }
-        // What the window does when the download finishes, whichever card started it
-        r.host.vision = Some(READY.into());
-        r.event(Event::VisionDownloadFinished { error: String::new(), switch_on: String::new() });
-        r.event(Event::VisionStateChanged { state: READY.into() });
-        assert_eq!(status(&r).0, "", "nothing to say once it's there");
-        r.pick("cloak");
-        assert_eq!(status(&r).0, "");
-    }
+    let mut r = Rig::new();
+    r.host.vision = Some(MISSING.into());
+    r.host.pack = VisionPack { available: true, size_mb: 47, ..VisionPack::default() };
+    let status = |r: &Rig| (r.shown("vision-text").as_str().unwrap().to_string(), r.shown("vision-download"));
+    r.pick("cloak");
+    assert_eq!(status(&r), ("Cleaner edges with a one-time download (about 47 MB).".to_string(), json!(true)));
+    r.ui("download-clicked", vec![]);
+    assert!(r.host.calls.iter().any(|c| c == "download_vision"), "{:?}", r.host.calls);
+    // What the window does when the download finishes, whichever card started it
+    r.host.vision = Some(READY.into());
+    r.event(Event::VisionDownloadFinished { error: String::new(), switch_on: String::new() });
+    r.event(Event::VisionStateChanged { state: READY.into() });
+    assert_eq!(status(&r).0, "", "nothing to say once it's there");
 }
 
 #[test]
@@ -604,27 +667,17 @@ fn a_clone_or_cloak_with_nothing_taken_leaves_the_frame_where_it_is() {
     let Some(FrameStep::Cpu(step)) = r.plugin.frame_step() else { panic!("a CPU step") };
     assert_eq!(step.touch(&Ctx("phone")), Touch::Changes, "the room is about to be taken");
     r.stream("phone", &room());
-    assert!(r.plugin.plate.is_some());
-    for effect in ["cloak", "clones"] {
-        r.pick(effect);
-        let Some(FrameStep::Cpu(step)) = r.plugin.frame_step() else { panic!("a CPU step") };
-        assert_eq!(step.touch(&Ctx("phone")), Touch::Changes, "{effect} with the room taken");
-    }
-    // A stream behind the panels has no room or figure of its own
-    for effect in ["stick", "cloak", "clones"] {
-        r.pick(effect);
-        let Some(FrameStep::Cpu(step)) = r.plugin.frame_step() else { panic!("a CPU step") };
-        assert_eq!(step.touch(&Ctx("elsewhere")), Touch::Nothing, "{effect} elsewhere");
-    }
-    r.pick("vhs");
-    let Some(FrameStep::Cpu(step) | FrameStep::Either(_, step)) = r.plugin.frame_step() else { panic!("a CPU step") };
-    assert_eq!(step.touch(&Ctx("elsewhere")), Touch::Changes);
+    assert_eq!(r.step().touch(&Ctx("phone")), Touch::Changes, "the room is taken");
+    // Selecting another camera changes nothing there, and a camera without a room of its own has nothing to do
+    let left = r.step();
+    r.select("other", json!({"effect": "cloak"}));
+    assert_eq!((left.touch(&Ctx("phone")), r.step().touch(&Ctx("other"))), (Touch::Changes, Touch::Nothing));
 }
 
 #[test]
 fn the_effects_that_need_a_plane_work_on_an_i420_frame_without_an_rgb_picture() {
     let big = rgb_big();
-    for effect in ["vhs", "ascii", "stick", "webcam"] {
+    for effect in ["vhs", "ascii", "webcam"] {
         let mut r = Rig::new();
         r.pick(effect);
         let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = r.plugin.frame_step() else { panic!("a CPU step") };
@@ -769,8 +822,27 @@ fn light_painting_only_brightens_places_so_a_cut_out_goes_through_it() {
 
 #[test]
 fn the_effects_that_move_or_redraw_pixels_take_the_cut_out_off_the_frame() {
-    // slit-scan shifts bands in time, stick figure and ASCII redraw, webcam and VHS resample and shift, CRT bulges the picture, Game Boy pixelates it
-    for effect in ["slit", "stick", "webcam", "vhs", "crt", "ascii", "game_boy"] {
+    // slit-scan shifts bands in time, ASCII redraws, webcam and VHS resample and shift, CRT bulges the picture, Game Boy pixelates it
+    for effect in ["slit", "webcam", "vhs", "crt", "ascii", "game_boy"] {
         assert!(!keeps_cut_out_through(effect), "{effect}");
     }
+}
+
+#[test]
+fn an_effect_picked_with_no_camera_there_is_the_first_streams() {
+    let mut r = Rig::new();
+    r.host.focused = None;
+    r.plugin = FunPackPlugin::new();
+    r.plugin.setup(&mut r.host);
+    r.event(Event::PhonesChanged { count: 1 });
+    r.pick("cloak");
+    // The stream's first frames may come before the plugin hears of it
+    let mut step = r.step();
+    r.count_down("plate", 3);
+    step.process(&mut frame_of(&room()), &Ctx("phone"));
+    r.host.focused = Some("phone".into());
+    r.event(Event::StreamStarted { url: String::new() });
+    assert!(r.look().plate.is_some() && r.look().effect == "cloak");
+    let someone = with_person(&room(), 60, 100);
+    assert_ne!(r.stream("phone", &someone), someone);
 }

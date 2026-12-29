@@ -151,9 +151,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr ""
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr ""
 
@@ -1806,9 +1803,6 @@ msgid "Darker writing on lighter paper"
 msgstr ""
 
 msgid "Datamosh"
-msgstr ""
-
-msgid "Datamosh only works on the camera in the preview"
 msgstr ""
 
 msgid "Datamosh smear"
@@ -6962,9 +6956,6 @@ msgid "Step out of the picture. The empty room is taken after a short countdown.
 msgstr ""
 
 msgid "Steps"
-msgstr ""
-
-msgid "Stick figure"
 msgstr ""
 
 msgid "Still merging the last brackets. Try again in a moment."

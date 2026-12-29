@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "Una figura de palitos toma tu lugar."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "Empezó una transmisión mientras se descargaba la actualización. Detén la transmisión y vuelve a actualizar."
 
@@ -1816,9 +1813,6 @@ msgstr "Texto más oscuro sobre papel más claro"
 
 msgid "Datamosh"
 msgstr "Datamosh"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "Arrastre de datamosh"
@@ -6973,9 +6967,6 @@ msgstr "Sal de la imagen. El fondo vacío se captura tras una breve cuenta regre
 msgid "Steps"
 msgstr "Pasos"
 
-msgid "Stick figure"
-msgstr "Figura de palitos"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Todavía se están combinando los últimos horquillados. Inténtalo de nuevo en un momento."
 
@@ -11570,6 +11561,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "Una línea más pequeña debajo de tu nombre, como tu rol. Déjala vacía para no mostrar nada"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "Una figura de palitos toma tu lugar."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Las tarjetas gráficas AMD e Intel decodifican mediante VA-API, algo que omite el PyAV que viene con Telescope. Telescope puede usar en su lugar una versión que sí lo incluya."
 
@@ -13412,6 +13406,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "Sal de la imagen: se toma después de una breve cuenta regresiva"
+
+#~ msgid "Stick figure"
+#~ msgstr "Figura de palitos"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

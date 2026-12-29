@@ -138,9 +138,8 @@ pub trait FlowHost {
     fn new_worker(&mut self, source: &SourceRef, url: &str, params: (Option<u32>, Option<u32>, u32), live: bool,
                   canvas: (Option<u32>, Option<u32>)) -> Rc<dyn Worker>;
     fn end_worker(&mut self, worker: Rc<dyn Worker>);
-    /// The owners of the packet steps plugins asked for on the shown stream.
-    fn packet_steps(&self) -> Vec<String>;
-    fn ask_keyframe(&mut self, source: &SourceRef);
+    /// The owners of the packet steps plugins asked for on this source's stream.
+    fn packet_steps(&self, source_id: &str) -> Vec<String>;
     /// The panels leave source's stream, which carries on behind: its frame steps keep the settings the plugins have now
     /// (pipeline(live=False)), before the next stream's settings reach them.
     fn freeze_steps(&mut self, source: &SourceRef);
@@ -660,9 +659,7 @@ impl StreamFlow {
         *self.opening.borrow_mut() = None;
         let live = same(&self.sessions.focus, source) || self.sessions.streams.is_empty();
         let worker = host.new_worker(source, url, params, live, canvas);
-        if live {
-            worker.set_packets(&host.packet_steps());
-        }
+        worker.set_packets(&host.packet_steps(source.id_str()));
         worker
     }
 
@@ -972,10 +969,7 @@ impl StreamFlow {
             if let Some(session) = old.session() {
                 if let Some(worker) = &session.worker {
                     host.freeze_steps(&old);
-                    worker.set_pipeline(false);
-                    if worker.set_packets(&[]) {
-                        host.ask_keyframe(&old); // packet steps stay with the panels
-                    }
+                    worker.set_pipeline(false); // its packet steps stay on it
                 }
                 self.each_follower(host, Hook::FocusLost); // it streams on, behind
             }
@@ -998,9 +992,6 @@ impl StreamFlow {
         if let Some(session) = source.session() {
             if let Some(worker) = &session.worker {
                 worker.set_pipeline(true);
-                if worker.set_packets(&host.packet_steps()) {
-                    host.ask_keyframe(&source);
-                }
             }
             self.each_follower(host, Hook::FocusGained(info(&source, &session)));
             source.kind.refresh_state(&source, session.id);
@@ -1809,10 +1800,9 @@ mod tests {
         problems: Vec<String>,
         saved: Vec<(String, Vec<String>)>,
         applied: Vec<(String, Vec<String>)>,
-        packet_makers: Vec<String>,
+        packet_makers: Vec<(String, String)>,
         /// (source, how many device profiles had been applied) for each stream whose frame steps were frozen.
         frozen: Vec<(String, usize)>,
-        keyframes: Vec<String>,
         later: Vec<Later>,
         workers: Vec<Rc<FakeWorker>>,
         /// How many virtual cameras are set up, and who asked for more.
@@ -1975,11 +1965,8 @@ mod tests {
         fn end_worker(&mut self, worker: Rc<dyn Worker>) {
             self.fake(&worker).stopped.set(true);
         }
-        fn packet_steps(&self) -> Vec<String> {
-            self.packet_makers.clone()
-        }
-        fn ask_keyframe(&mut self, source: &SourceRef) {
-            self.keyframes.push(source.id_str().into());
+        fn packet_steps(&self, source_id: &str) -> Vec<String> {
+            self.packet_makers.iter().filter(|(source, _)| source == source_id).map(|(_, owner)| owner.clone()).collect()
         }
     }
 
@@ -1995,7 +1982,7 @@ mod tests {
         }
         let host = Host { log, plugins: vec![("camera".into(), true), ("mic".into(), false)], sources, stands,
                           selected: "a".into(), problems: vec![], saved: vec![], applied: vec![], packet_makers: vec![], frozen: vec![],
-                          keyframes: vec![], later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], setting_up: false, no_camera: false, camera_asked: vec![], steps: vec![], failed: vec![], unplugged: vec![], stand_in: None, opening: None, told: vec![] };
+                          later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], setting_up: false, no_camera: false, camera_asked: vec![], steps: vec![], failed: vec![], unplugged: vec![], stand_in: None, opening: None, told: vec![] };
         (StreamFlow::new(), host)
     }
 
@@ -2455,17 +2442,17 @@ mod tests {
     }
 
     #[test]
-    fn packet_steps_follow_the_panels_and_the_stream_left_gets_a_keyframe() {
+    fn packet_steps_stay_on_their_own_stream_when_the_panels_move() {
         let (mut flow, mut host) = setup();
-        host.packet_makers = vec!["fun".into()];
+        host.packet_makers = vec![("a".into(), "fun".into())];
         two_streams(&mut flow, &mut host);
-        assert!(!host.worker("b").packets.borrow().is_empty() && host.worker("a").packets.borrow().is_empty());
-        assert_eq!(host.keyframes, ["a"]); // the panels moved to the new stream, which started with one anyway
-        host.keyframes.clear();
-        let a = host.sources["a"].clone();
-        flow.move_focus(&mut host, &a);
-        assert!(!host.worker("a").packets.borrow().is_empty() && host.worker("b").packets.borrow().is_empty());
-        assert_eq!(host.keyframes, ["b", "a"]);
+        let steps = |host: &Host| ["a", "b"].map(|id| host.worker(id).packets.borrow().len());
+        assert_eq!(steps(&host), [1, 0]);
+        for id in ["a", "b"] {
+            let source = host.sources[id].clone();
+            flow.move_focus(&mut host, &source);
+            assert_eq!(steps(&host), [1, 0]);
+        }
     }
 
     #[test]

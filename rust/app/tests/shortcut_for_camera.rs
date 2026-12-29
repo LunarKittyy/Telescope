@@ -732,16 +732,27 @@ fn why_not(r: &Rig, plugin: &str, id: &str, params: &Value, camera: &str) -> Opt
 #[test]
 fn what_begins_on_the_preview_says_so_instead() {
     let r = two("for-preview", "pixel");
-    let datamosh = json!({"op": "set", "option": "Datamosh"});
-    for (plugin, id, params, why) in [
-        ("fun_pack", "fun_pack.effect", datamosh, "Datamosh only works on the camera in the preview"),
-        ("desk", "desk.on", json!({"mode": "on"}), "Show that camera in the preview to mark the sheet"),
-    ] {
-        let before = (shown_here(&r), saved(&r, "oneplus"));
-        assert_eq!(run(&r, plugin, id, &params, Some("oneplus")), None);
-        assert_eq!(why_not(&r, plugin, id, &params, "oneplus").as_deref(), Some(why));
-        assert_eq!((shown_here(&r), saved(&r, "oneplus")), before);
-    }
+    let before = (shown_here(&r), saved(&r, "oneplus"));
+    let params = json!({"mode": "on"});
+    assert_eq!(run(&r, "desk", "desk.on", &params, Some("oneplus")), None);
+    assert_eq!(why_not(&r, "desk", "desk.on", &params, "oneplus").as_deref(), Some("Show that camera in the preview to mark the sheet"));
+    assert_eq!((shown_here(&r), saved(&r, "oneplus")), before);
+}
+
+#[test]
+fn datamosh_comes_on_and_goes_off_on_the_camera_named() {
+    let r = two("datamosh-behind", "pixel");
+    use telescope_core::media::PacketTap;
+    let moshing = |r: &Rig| [0, 1].map(|n| r.worker(n).packets.on());
+    let pick = |option: &str| run(&r, "fun_pack", "fun_pack.effect", &json!({"op": "set", "option": option}), Some("oneplus"));
+    assert_eq!(moshing(&r), [false, false]);
+    assert!(pick("Datamosh").is_some());
+    r.pump();
+    assert_eq!(moshing(&r).iter().filter(|on| **on).count(), 1);
+    assert_eq!(saved(&r, "oneplus")["fun_pack"]["effect"], "mosh");
+    pick("Off");
+    r.pump();
+    assert_eq!(moshing(&r), [false, false]);
 }
 
 fn listed(r: &Rig) -> Vec<(String, ActionSpec)> {

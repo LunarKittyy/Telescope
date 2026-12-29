@@ -48,9 +48,8 @@ impl Ctx<'_> {
         if self.state.hiding.remove(&me).is_some() {
             self.state.sync_hidden_flags();
         }
-        if self.state.packet_makers.0.iter().any(|(o, _)| *o == me) {
-            self.change_packets(&me, None);
-        }
+        let with_steps: Vec<String> = self.state.packet_makers.iter().filter(|(_, makers)| makers.has(&me)).map(|(source, _)| source.clone()).collect();
+        with_steps.iter().for_each(|source| self.state.change_packets(source, &me, None));
     }
 
     /// The plugin whose hook this is asked to save: its settings are looked at for what moved when the hook ends.
@@ -271,6 +270,9 @@ impl HostStreams for Ctx<'_> {
     }
     fn focused_source_id(&self) -> Option<String> {
         self.state.streams.source_id.clone().or_else(|| self.state.selected.clone())
+    }
+    fn picked_source_id(&self) -> Option<String> {
+        self.state.selected.clone().or_else(|| self.focused_source_id())
     }
     fn streams_small(&self, source_id: &str) -> bool {
         self.state.streams.small.contains(source_id)
@@ -1036,30 +1038,22 @@ impl HostSensors for Ctx<'_> {
 
 impl HostPackets for Ctx<'_> {
     fn packets_problem(&self) -> String {
-        if self.state.streams.plugin_source {
+        let st = &self.state.streams;
+        // While the panels move, and for a camera behind them, what the shown stream says is another one's
+        let picked = self.state.selected.as_deref().filter(|id| self.state.is_visiting() || st.source_id.as_deref().is_some_and(|shown| shown != *id));
+        let plugin_source = picked.map_or(st.plugin_source, |id| !telescope_core::source::is_phone_id(id));
+        if plugin_source {
             return telescope_core::i18n::tr("Phone stream required.");
         }
-        let heavy = match &self.state.streams.url {
+        let heavy = match picked.map_or(st.url.as_ref(), |id| st.urls.get(id)) {
             Some(url) => url.ends_with(".mjpeg"),
             None => self.state.plugin_config("stream_output").is_some_and(|c| c["format"] == "mjpeg"),
         };
         if heavy { telescope_core::i18n::tr("Light format required. Heavy sends whole pictures with no keyframes to work with.") } else { String::new() }
     }
-    /// Each change reaches the stream on its own, so taking a step off and on again gives it a fresh one.
     fn change_packets(&mut self, owner: &str, factory: Option<Arc<dyn PacketStepFactory>>) {
-        if self.state.is_visiting() {
-            return;
-        }
-        let makers = &mut self.state.packet_makers.0;
-        match (makers.iter().position(|(o, _)| o == owner), factory) {
-            (Some(i), Some(f)) => makers[i].1 = f,
-            (None, Some(f)) => makers.push((owner.to_string(), f)),
-            (Some(i), None) => {
-                makers.remove(i);
-            }
-            (None, None) => {}
-        }
-        self.state.effects.push(Effect::Packets(self.state.packet_makers.clone()));
+        let source = self.picked_source_id().unwrap_or_default();
+        self.state.change_packets(&source, owner, factory);
     }
 }
 

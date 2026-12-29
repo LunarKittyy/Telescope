@@ -111,14 +111,18 @@ impl Rig {
     }
 
     fn pick(&mut self, effect: &str) {
-        let before = self.host.calls.len();
         let i = EFFECTS.iter().position(|(k, _)| *k == effect).unwrap();
         self.plugin.on_ui(&mut self.host, &UiEvent { ui: "card".into(), callback: "effect-picked".into(), args: vec![json!(i)] });
-        let wanted: Vec<bool> = self.host.calls[before..].iter().filter_map(|c| c.strip_prefix("want_people fun_pack ")).map(|on| on == "true").collect();
-        for on in wanted {
-            VisionService::want_people(&self.vision, "fun_pack", on);
-        }
         self.pump();
+    }
+
+    /// Takes the empty room from the next frame.
+    fn take_room(&mut self) {
+        self.plugin.on_ui(&mut self.host, &UiEvent { ui: "card".into(), callback: "plate-clicked".into(), args: vec![] });
+        for _ in 0..3 {
+            self.plugin.on_event(&mut self.host, &Event::TimerFired { owner: "fun_pack".into(), token: "tick".into() });
+        }
+        self.masked();
     }
 
     fn shown(&self, key: &str) -> Value {
@@ -156,28 +160,21 @@ impl Rig {
 
 #[test]
 fn the_card_uses_the_vision_pack_as_soon_as_it_is_downloaded() {
-    for download_from in ["this card", "another card"] {
-        let mut r = Rig::new();
-        // Wanting people looks for the pack and finds none
-        r.pick("stick");
-        r.until("the pack found missing", |r| r.vision.vision().state() == MISSING && r.status().contains("download"));
-        r.pick("cloak");
-        assert!(r.status().contains("download"), "{download_from}: {}", r.status());
-        assert!(!r.masked(), "{download_from}");
-        if download_from == "this card" {
-            r.pick("stick");
-        }
-        // What the window does when the download finishes, whichever card started it
-        r.there.store(true, Ordering::SeqCst);
-        r.vision.vision().pack_downloaded();
-        r.host.events.clear();
-        r.bus.emit(Event::VisionDownloadFinished { error: String::new(), switch_on: String::new() });
-        r.until("the note gone", |r| !r.status().contains("download"));
-        r.pick("cloak");
-        r.until("a mask", |r| r.masked());
-        assert_eq!(VisionService::state(&r.vision), READY, "{download_from}");
-        r.pump();
-        assert_eq!(r.status(), "", "{download_from}: nothing to say once it's there");
-        r.vision.vision().shutdown();
-    }
+    let mut r = Rig::new();
+    // A frame that asks for a mask looks for the pack and finds none
+    r.pick("cloak");
+    r.take_room();
+    r.until("the pack found missing", |r| r.vision.vision().state() == MISSING && r.status().contains("download"));
+    assert!(!r.masked());
+    // What the window does when the download finishes
+    r.there.store(true, Ordering::SeqCst);
+    r.vision.vision().pack_downloaded();
+    r.host.events.clear();
+    r.bus.emit(Event::VisionDownloadFinished { error: String::new(), switch_on: String::new() });
+    r.until("the note gone", |r| !r.status().contains("download"));
+    r.until("a mask", |r| r.masked());
+    assert_eq!(VisionService::state(&r.vision), READY);
+    r.pump();
+    assert_eq!(r.status(), "", "nothing to say once it's there");
+    r.vision.vision().shutdown();
 }

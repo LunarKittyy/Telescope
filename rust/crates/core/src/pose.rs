@@ -1,5 +1,5 @@
 //! What the vision service says about someone (vision.Person) and the lines of a skeleton (pose.BONES), shared by the plugins that
-//! look at people: Fun pack's stick figure, Auto framing and the Preview's skeleton. Points are (x, y) in the picture as shown at
+//! look at people: Auto framing and the Preview's skeleton. Points are (x, y) in the picture as shown at
 //! zoom 1, as Person has them.
 
 use serde_json::Value;

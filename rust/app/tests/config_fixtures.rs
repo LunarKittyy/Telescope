@@ -48,6 +48,50 @@ fn the_app_ends_up_where_the_fixture_says(share: telescope_core::testing::Share)
     }
 }
 
+/// 5.4.1's settings with the effect in use on a phone, in a preset of it and in a shortcut, and what this version saves from them.
+fn updated_with(effect: &str, option: &str) -> (Value, String) {
+    use serde_json::json;
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/configs/linux-two-phones");
+    let mut config = json::loads(&std::fs::read_to_string(folder.join("telescope_config.json")).unwrap()).unwrap();
+    let fun = json!({"effect": effect, "across": false, "edges": 4, "fade": 6, "brightness": 6, "spread": 45, "smear": 1});
+    for (_, phone) in config["devices"].as_object_mut().unwrap() {
+        phone["plugin_configs"]["fun_pack"] = fun.clone();
+        phone["plugin_configs"]["presets"]["presets"] = json!([{"name": "Party", "fun_pack": fun, "filters": {"on": true}}]);
+    }
+    config["plugin_configs"]["shortcuts"]["bindings"] = json!([{"id": "a", "keys": "Ctrl+F5", "action": "fun_pack.effect", "params": {"op": "set", "option": option}, "global": false}]);
+    let dir = telescope_core::testing::scratch_dir("old-effect");
+    std::fs::write(dir.join("telescope_config.json"), json::dumps(&config, json::Style::CONFIG)).unwrap();
+    std::fs::copy(folder.join("expected.json"), dir.join("expected.json")).unwrap();
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_telescope-rs")).arg("config-snapshot").arg(&dir).output().unwrap();
+    let said = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert!(out.status.success(), "{said}");
+    (json::loads(&String::from_utf8(out.stdout).unwrap()).unwrap(), said)
+}
+
+#[test]
+fn the_stick_figure_of_5_4_1_is_off_after_the_update_and_everything_else_stays() {
+    let ((mut old, said), (off, said_off)) = (updated_with("stick", "Stick figure"), updated_with("off", "Off"));
+    assert_eq!(old["set_aside"], false);
+    let picked = old["saved"]["selected_device"].as_str().unwrap().to_string();
+    let phones: Vec<String> = old["saved"]["devices"].as_object().unwrap().keys().cloned().collect();
+    assert!(phones.contains(&picked) && phones.len() > 1);
+    for phone in phones {
+        let mine = &mut old["saved"]["devices"][&phone]["plugin_configs"];
+        // One that wasn't picked since the update has its settings as they were
+        assert_eq!((mine["fun_pack"]["effect"].clone(), mine["fun_pack"]["edges"].clone()), (if phone == picked { "off" } else { "stick" }.into(), 4.into()));
+        mine["fun_pack"]["effect"] = "off".into();
+        // The preset is kept as it was saved, and its name for the effect means Off here
+        let preset = &mut mine["presets"]["presets"][0]["fun_pack"]["effect"];
+        assert!(["stick", "off"].iter().any(|kept| preset == kept), "{preset}");
+        *preset = "off".into();
+    }
+    let option = &mut old["saved"]["plugin_configs"]["shortcuts"]["bindings"][0]["params"]["option"];
+    assert_eq!(option, "Stick figure");
+    *option = "Off".into();
+    assert_eq!(first_difference("", &off, &old), None);
+    assert_eq!(said.lines().count(), said_off.lines().count(), "nothing more to complain about: {said}");
+}
+
 /// Where a damaged value can go: every value below a plugin's section or a phone's.
 fn places(value: &Value, here: &mut Vec<String>, found: &mut Vec<Vec<String>>) {
     found.push(here.clone());

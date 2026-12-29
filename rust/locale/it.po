@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "Un omino stilizzato prende il tuo posto."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "Uno streaming è iniziato mentre l'aggiornamento veniva scaricato. Interrompi lo streaming e aggiorna di nuovo."
 
@@ -1816,9 +1813,6 @@ msgstr "Scritte più scure su carta più chiara"
 
 msgid "Datamosh"
 msgstr "Datamosh"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "Sbavatura datamosh"
@@ -6973,9 +6967,6 @@ msgstr "Esci dall'inquadratura. La stanza vuota viene acquisita dopo un breve co
 msgid "Steps"
 msgstr "Passaggi"
 
-msgid "Stick figure"
-msgstr "Omino stilizzato"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Unione degli ultimi bracketing ancora in corso. Riprova tra poco."
 
@@ -11570,6 +11561,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "Una riga più piccola sotto il tuo nome, come il tuo ruolo. Lascia vuoto per escluderla"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "Un omino stilizzato prende il tuo posto."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Le schede video AMD e Intel eseguono la decodifica tramite VA-API, funzionalità non inclusa nella versione di PyAV fornita con Telescope. Telescope può tuttavia utilizzarne una che la supporta."
 
@@ -13412,6 +13406,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "Esci dall'immagine: viene scattata dopo un breve conto alla rovescia"
+
+#~ msgid "Stick figure"
+#~ msgstr "Omino stilizzato"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

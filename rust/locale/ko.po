@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "스틱맨이 내 자리를 대신해요."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "업데이트를 다운로드하는 중에 스트리밍이 시작됐어요. 스트리밍을 중지하고 다시 업데이트하세요."
 
@@ -1813,9 +1810,6 @@ msgstr "더 밝은 종이에 더 진한 글씨"
 
 msgid "Datamosh"
 msgstr "데이터모시"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "데이터모시 번짐"
@@ -6958,9 +6952,6 @@ msgstr "화면 밖으로 나오세요. 짧은 카운트다운 후에 빈 공간�
 msgid "Steps"
 msgstr "단계"
 
-msgid "Stick figure"
-msgstr "스틱맨"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "마지막 브라케팅을 아직 병합하는 중이에요. 잠시 후 다시 시도해 보세요."
 
@@ -11542,6 +11533,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "이름 아래에 작게 표시되는 직책 등의 줄이에요. 없으면 비워 두세요"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "스틱맨이 내 자리를 대신해요."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "AMD 및 Intel 그래픽 카드는 VA-API를 통해 비디오를 디코딩하지만, Telescope에 기본 포함된 PyAV에는 이 기능이 빠져 있어요. 대신 VA-API가 포함된 버전을 사용할 수 있어요."
 
@@ -13383,6 +13377,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "화면 밖으로 나가세요. 짧은 카운트다운 후 촬영돼요"
+
+#~ msgid "Stick figure"
+#~ msgstr "스틱맨"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

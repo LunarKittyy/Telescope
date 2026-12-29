@@ -118,7 +118,8 @@ fn light_painting_leaves_a_trail_that_fades_and_clear_starts_again() {
     // and gone after two seconds
     assert!(after.at(22, 42)[0] < 40);
     runner.run(&lit, &l, None);
-    let cleared = runner.run(&dark, &Look { reset: 1, ..l.clone() }, None);
+    runner.forget();
+    let cleared = runner.run(&dark, &l, None);
     assert_eq!(cleared.at(22, 42)[0], 10);
 }
 
@@ -147,17 +148,6 @@ fn slit_scan_shows_the_bottom_of_the_picture_from_further_back() {
     assert!((out.at(80, H - 1)[0] as i32 - 40).abs() <= 5);
     let across = run(&Look { spread: 20, across: true, ..look("slit") }, &frames).pop().unwrap();
     assert!(across.at(0, 45)[0] == 240 && (across.at(W - 1, 45)[0] as i32 - 40).abs() <= 5);
-}
-
-#[test]
-fn the_stick_figure_is_drawn_on_paper_or_the_empty_room() {
-    let l = Look { lines: vec![((0.2, 0.2), (0.8, 0.8))], heads: vec![((0.5, 0.3), 0.1)], ..look("stick") };
-    let out = &run(&l, &[room()])[0];
-    assert_eq!((out.at(W - 3, 2), out.at(80, 45)), (PAPER, INK));
-    let r = room();
-    let on_room = &run(&Look { plate: Some(Arc::new(r.clone())), ..look("stick") }, &[with_person(&r, 60, 100, PERSON)])[0];
-    // nobody seen: just the room
-    assert_eq!(*on_room, r);
 }
 
 fn big(frame: &Rgb) -> Rgb {
@@ -576,29 +566,6 @@ fn vhs_leaves_other_formats_and_short_buffers_to_the_rgb_path() {
 }
 
 #[test]
-fn the_stick_figure_is_drawn_again_only_when_what_it_is_drawn_from_changes() {
-    let r = room();
-    let l = Look { lines: vec![((0.2, 0.2), (0.8, 0.8))], heads: vec![((0.5, 0.3), 0.1)], ..look("stick") };
-    let mut e = Effect::named("stick").unwrap();
-    let (first, second) = (e.run(&r, &l, Inputs { mask: None }), e.run(&r, &l, Inputs { mask: None }));
-    assert!(first == second);
-    // each hands out a picture of its own
-    assert_ne!(first.data.as_ptr(), second.data.as_ptr());
-    let moved = Look { lines: vec![((0.2, 0.2), (0.3, 0.9))], ..l.clone() };
-    assert_ne!(e.run(&r, &moved, Inputs { mask: None }), first);
-    // written over a frame it is the same picture in the frame's format
-    let mut frame = Frame::new(W as u32, H as u32, PixelFormat::I420, vec![7; PixelFormat::I420.size(W as u32, H as u32)]);
-    assert!(e.run_frame(&mut frame, &moved).is_some());
-    let mut want = Frame::new(W as u32, H as u32, PixelFormat::I420, vec![0; PixelFormat::I420.size(W as u32, H as u32)]);
-    e.run(&r, &moved, Inputs { mask: None }).write_to(&mut want);
-    assert_eq!(frame.data, want.data);
-    // another size is not covered by it
-    let mut small = Frame::new(8, 8, PixelFormat::I420, vec![0; PixelFormat::I420.size(8, 8)]);
-    assert!(Effect::Stick(None).run_frame(&mut small, &moved).is_some());
-    assert_eq!((small.width, small.height), (8, 8));
-}
-
-#[test]
 fn nearest_with_rows_shared_matches_the_pixel_by_pixel_version() {
     for (w, h, w2, h2) in [(320usize, 180usize, 1920usize, 1080usize), (7, 5, 30, 23), (9, 4, 4, 2), (1, 1, 5, 3)] {
         let src = bench_picture(w, h);
@@ -649,8 +616,8 @@ fn bench_fun_effects() {
                 moved.set(x, y, [240, 220, 20]);
             }
         }
-        for name in ["light", "slit", "webcam", "vhs", "crt", "ascii", "stick", "clones", "cloak"] {
-            let look = Look { effect: name.into(), plate: Some(plate.clone()), lines: vec![((0.3, 0.2), (0.5, 0.7))], heads: vec![((0.4, 0.15), 0.05)], ..Look::default() };
+        for name in ["light", "slit", "webcam", "vhs", "crt", "ascii", "clones", "cloak"] {
+            let look = Look { effect: name.into(), plate: Some(plate.clone()), ..Look::default() };
             let mut e = Effect::named(name).unwrap();
             let mut i = 0;
             let ms = timed(&mut || {
@@ -666,8 +633,8 @@ fn bench_fun_effects() {
             frame.write_to(&mut f);
             f
         };
-        for name in ["vhs", "ascii", "stick", "crt", "light", "slit", "webcam"] {
-            let look = Look { effect: name.into(), lines: vec![((0.3, 0.2), (0.5, 0.7))], heads: vec![((0.4, 0.15), 0.05)], ..Look::default() };
+        for name in ["vhs", "ascii", "crt", "light", "slit", "webcam"] {
+            let look = Look { effect: name.into(), ..Look::default() };
             let mut e = Effect::named(name).unwrap();
             let mut f = i420.clone();
             let through_rgb = timed(&mut || {

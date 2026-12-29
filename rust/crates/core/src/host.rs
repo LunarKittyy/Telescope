@@ -640,6 +640,10 @@ pub trait HostStreams {
     /// Move a running phone stream onto another route without a gap; false if it can't try now.
     fn hand_over_stream(&mut self, route: &RouteSpec, source_id: Option<&str>) -> bool;
     fn focused_source_id(&self) -> Option<String>;
+    /// The source that is picked, whose settings a device-local plugin has. While the panels move it is already the next one, and focused_source_id still the one they leave.
+    fn picked_source_id(&self) -> Option<String> {
+        self.focused_source_id()
+    }
     fn background_streams(&self) -> Vec<BackgroundStream>;
     /// Every camera that streams now, the shown one first.
     fn running_cameras(&self) -> Vec<RunningCamera> {
@@ -994,10 +998,11 @@ pub trait HostSensors {
     fn sensors(&self) -> Arc<dyn SensorReader>;
 }
 
-/// The shown stream's H.264 before it's decoded.
+/// The H.264 of the picked source's stream (HostStreams::picked_source_id) before it's decoded.
 pub trait HostPackets {
-    /// Why the shown stream's packets can't be changed, or "" when they can.
+    /// Why that stream's packets can't be changed, or "" when they can.
     fn packets_problem(&self) -> String;
+    /// A step stays on its stream while the panels show another one.
     fn change_packets(&mut self, owner: &str, factory: Option<Arc<dyn PacketStepFactory>>);
 }
 

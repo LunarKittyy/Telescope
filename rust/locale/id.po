@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "Orang lidi menggantikan posisi Anda."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "Streaming dimulai saat pembaruan diunduh. Hentikan streaming lalu perbarui lagi."
 
@@ -1813,9 +1810,6 @@ msgstr "Tulisan lebih gelap di atas kertas lebih terang"
 
 msgid "Datamosh"
 msgstr "Datamosh"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "Corengan datamosh"
@@ -6958,9 +6952,6 @@ msgstr "Keluarlah dari gambar. Ruangan kosong akan diambil setelah hitung mundur
 msgid "Steps"
 msgstr "Langkah"
 
-msgid "Stick figure"
-msgstr "Orang lidi"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Masih menggabungkan bracket terakhir. Coba lagi sebentar lagi."
 
@@ -11542,6 +11533,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "Baris lebih kecil di bawah nama Anda, seperti jabatan. Biarkan kosong jika tidak ada"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "Orang lidi menggantikan posisi Anda."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Kartu grafis AMD dan Intel melakukan dekode melalui VA-API, yang tidak disertakan dalam PyAV bawaan Telescope. Telescope dapat menggunakan versi yang memilikinya."
 
@@ -13383,6 +13377,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "Keluarlah dari gambar: gambar akan diambil setelah hitungan mundur singkat"
+
+#~ msgid "Stick figure"
+#~ msgstr "Orang lidi"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."
