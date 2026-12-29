@@ -296,7 +296,7 @@ msgid "All frame steps"
 msgstr "Semua tahapan frame"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "Semua kamera di gambar punya kamera virtual masing-masing. Keluarkan salah satunya dari kamera virtualnya."
 
 msgid "All phones"
 msgstr "Semua ponsel"
@@ -394,7 +394,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "Aplikasi sedang menggunakan kamera atau mikrofon aktif"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "Efek atau tata letak sedang mengisi latar belakang"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Baris opsional yang lebih kecil di bawah nama Anda, misalnya jabatan Anda."
@@ -2409,7 +2409,7 @@ msgid "Fit its shape"
 msgstr "Sesuaikan bentuknya"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "Lima kamera lagi tanpa kamera virtual. Kamera ini masuk ke Satu gambar atau ke program seperti OBS."
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Perbaiki teks atau tambahkan bahasa tanpa coding."
@@ -2994,7 +2994,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Berapa persen tinggi stream yang dipangkas di bagian atas."
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "Seberapa banyak warna ini dicampurkan, dari 0 sampai 255."
 
 msgid "How much room there is between and inside controls"
 msgstr "Seberapa lapang ruang antar dan di dalam kontrol"
@@ -3224,7 +3224,7 @@ msgid_plural "It needs plugins called {plugins}, which this version of Telescope
 msgstr[0] "Membutuhkan plugin bernama {plugins}, yang tidak dimiliki versi Telescope ini."
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "Tidak perlu kamera virtual sendiri. Saat kamera lain sedang streaming, kamera ini langsung mulai."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4224,11 +4224,11 @@ msgid "No stream"
 msgstr "Tidak ada stream"
 
 msgid "No video"
-msgstr ""
+msgstr "Tidak ada video"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "Tidak ada video dari {name}"
 
 msgid "No wait"
 msgstr "Tanpa jeda"
@@ -5628,7 +5628,7 @@ msgid "Remove {shortcut}"
 msgstr "Hapus {shortcut}"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "Hapus {}"
 
 msgid "Removed"
 msgstr "Dihapus"
@@ -5868,11 +5868,11 @@ msgstr "Simpan dan muat kumpulan pengaturan dengan satu klik."
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "Simpan tata letak baru"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "Simpan preset baru"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Simpan semua pengaturan saat ini ke preset ini, untuk kartu yang aktif."
@@ -7847,7 +7847,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "Alamat itu berupa rekaman, atau siaran langsung yang sudah berakhir. Telescope hanya memutar siaran langsung."
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "Alamat itu adalah halaman web. Masukkan alamat videonya langsung, yang biasanya berakhir dengan /video."
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9840,7 +9840,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Saat tidak ada aplikasi yang menggunakan kamera (hanya jika Telescope yang memulai stream)"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "Saat nonaktif, mengklik tata letak hanya membukanya untuk diedit sampai Anda menampilkannya. Pintasan dan jendela utama selalu langsung beralih."
 
 msgid "When switched on, it can:"
 msgstr "Saat diaktifkan, bisa:"
@@ -11514,7 +11514,7 @@ msgid "{wheel} colour"
 msgstr "Warna {wheel}"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "Maksimal {} gambar. Hapus satu untuk menambahkan yang lain."
 
 msgid "∞"
 msgstr "∞"
