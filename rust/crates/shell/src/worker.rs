@@ -58,6 +58,9 @@ pub const SETTLE_GAP: Duration = Duration::from_secs(1);
 /// ...or once this much has passed, frames or not, so a phone that never recovers still says so.
 pub const SETTLE_MAX: Duration = Duration::from_secs(10);
 
+/// Trying H.265 on the card can hold up all else on it, the window too, so a start animation is over by then. The phone starts in H.264 either way.
+const H265_LOOK: Duration = Duration::from_secs(2);
+
 /// How long a stream waits for what. The app uses the default; a test hands start_with() shorter ones, so it doesn't sit through them.
 #[derive(Clone, Copy)]
 struct Waits {
@@ -74,12 +77,14 @@ struct Waits {
     /// Between two pictures for a camera nobody reads, and how long after its last reader left it counts as one.
     unread: Duration,
     unread_after: Duration,
+    /// Before a new decoder's stream is offered in H.265.
+    h265_look: Duration,
 }
 
 impl Default for Waits {
     fn default() -> Self {
         Waits { again: RECONNECT_DELAY, dropped: drop_retry_delay, healthy: HANDOVER_HEALTHY, gap: HANDOVER_GAP, hand_over: HANDOVER_TIMEOUT, take: HANDOVER_TAKE,
-                window: RATE_WINDOW, unread: UNREAD_EVERY, unread_after: UNREAD_AFTER }
+                window: RATE_WINDOW, unread: UNREAD_EVERY, unread_after: UNREAD_AFTER, h265_look: H265_LOOK }
     }
 }
 
@@ -1137,7 +1142,11 @@ impl Shared {
         let events = self.events.clone();
         decoder.on_h265_trouble(Box::new(move |trouble| events(WorkerEvent::H265Trouble(trouble))));
         let (events, media, on_card) = (self.events.clone(), self.media.clone(), decoder.hardware());
-        let look = move || events(WorkerEvent::TakesH265(if on_card { media.h265_on_card() } else { H265Card::No }));
+        let after = self.waits.h265_look;
+        let look = move || {
+            std::thread::sleep(after);
+            events(WorkerEvent::TakesH265(if on_card { media.h265_on_card() } else { H265Card::No }));
+        };
         if let Err(e) = std::thread::Builder::new().name("h265-look".into()).spawn(look) {
             log::warn!("Couldn't look whether the card takes H.265: {e}");
         }
@@ -6932,6 +6941,25 @@ mod tests {
         std::thread::sleep(Duration::from_millis(100));
         assert!(unseen.load(Ordering::SeqCst) <= after + 1, "reading as unseen stops once someone reads the camera");
         w.stop();
+    }
+
+    #[test]
+    fn the_card_is_asked_about_h265_only_after_a_start_has_opened() {
+        for (h265_look, asks) in [(Duration::from_secs(3600), false), (Duration::ZERO, true)] {
+            let (seen, log) = (Arc::new(Seen::default()), Log::default());
+            let opener: Opener = Arc::new(|_| {
+                Ok((Codec::H264, Box::new(Feed { packets: Arc::default(), stop: Arc::default(), endless: Some(5) }) as Box<dyn VideoFeed>).into())
+            });
+            let setup = WorkerSetup { label: String::new(), url: "https://phone/v1/video.h264".into(), opener, width: None, height: None, fps: 60, canvas: (None, None), slot: 0,
+                                      waiting_text: None, source_id: "phone-1".into(), hardware_decode: false, hardware_default: false, plugin_source: false,
+                                      vision: None, steps: Vec::new(), gate: None, idle: None };
+            let waits = Waits { h265_look, ..Waits::default() };
+            let w = start_with(waits, setup, Arc::new(WatchingH264(Watching(seen.clone()), Arc::default())), &Arc::default(), &log);
+            let asked = || log.lock().unwrap().iter().any(|e| matches!(e, WorkerEvent::TakesH265(_)));
+            wait_for(|| made(&seen) >= 20 && asked() >= asks);
+            assert_eq!(asked(), asks);
+            w.stop();
+        }
     }
 
     #[test]
