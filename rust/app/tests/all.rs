@@ -64,6 +64,7 @@ mod mcp;
 mod mic_window;
 mod mjpeg_reader;
 mod mosh;
+mod no_video;
 mod old_homes;
 mod on_air_server;
 mod option_swaps;

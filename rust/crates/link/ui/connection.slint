@@ -1338,7 +1338,7 @@ component SourceLine inherits Rectangle {
                 font-family: Theme.font;
                 font-size: Theme.body;
                 font-weight: Theme.w-value;
-                color: item.status-kind == "ok" ? Theme.ok : item.status-kind == "dim" ? Theme.dis : Theme.ink2;
+                color: item.status-kind == "ok" ? Theme.ok : item.status-kind == "warn" ? StatusInk.color("status_warn") : item.status-kind == "dim" ? Theme.dis : Theme.ink2;
                 vertical-alignment: center;
             }
         }

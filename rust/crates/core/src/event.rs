@@ -21,6 +21,18 @@ pub struct LensBox {
     pub y1: f32,
 }
 
+/// How one stream is doing (StreamStates).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct StreamState {
+    pub source_id: String,
+    /// "ok" while its pictures come, "warn" while something is wrong, "dim" otherwise.
+    pub kind: String,
+    /// That in a word or two: "Live", "Reconnecting".
+    pub word: String,
+    /// Why it gives no picture, "" when that isn't known.
+    pub text: String,
+}
+
 /// A StreamSource as the phone picker lists it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SourceName {
@@ -177,6 +189,8 @@ events! {
     "stream_stopped" => StreamStopped,
     /// A Start ended without a stream (the phone couldn't be reached or woken); no stream_started follows.
     "stream_start_failed" => StreamStartFailed,
+    /// How every stream is doing, sent whenever that changes. One that isn't in it doesn't stream.
+    "stream_states" => StreamStates { states: Vec<StreamState> },
     /// A Start began, before the phone is woken or the camera is ready; stream_started or stream_start_failed ends it.
     "stream_start_began" => StreamStartBegan,
     /// The phone of the Start under way is opening its camera, after stream_start_began.

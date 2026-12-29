@@ -811,6 +811,9 @@ fn failed(what: &str, code: c_int) -> NetworkError {
     if code == ff::AVERROR_HTTP_UNAUTHORIZED || code == ff::AVERROR_HTTP_FORBIDDEN {
         return NetworkError::WrongLogin;
     }
+    if code == ff::AVERROR_HTTP_NOT_FOUND {
+        return NetworkError::NotFound;
+    }
     NetworkError::Failed(format!("{what}: {}", err_text(code)))
 }
 
@@ -1402,6 +1405,6 @@ mod tests {
     fn a_login_the_camera_turned_down_is_a_wrong_login() {
         assert_eq!(failed("couldn't open the stream", ff::AVERROR_HTTP_UNAUTHORIZED), NetworkError::WrongLogin);
         assert_eq!(failed("couldn't open the stream", ff::AVERROR_HTTP_FORBIDDEN), NetworkError::WrongLogin);
-        assert!(matches!(failed("couldn't open the stream", ff::AVERROR_HTTP_NOT_FOUND), NetworkError::Failed(_)));
+        assert_eq!(failed("couldn't open the stream", ff::AVERROR_HTTP_NOT_FOUND), NetworkError::NotFound);
     }
 }

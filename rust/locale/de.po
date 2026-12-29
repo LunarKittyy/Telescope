@@ -4231,6 +4231,13 @@ msgstr "Kein ruhiges Bild zum Analysieren. Versuche es erneut, während sich nic
 msgid "No stream"
 msgstr "Kein Stream"
 
+msgid "No video"
+msgstr ""
+
+#, python-brace-format
+msgid "No video from {name}"
+msgstr ""
+
 msgid "No wait"
 msgstr "Keine Wartezeit"
 
@@ -7849,7 +7856,7 @@ msgstr ""
 msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
 msgstr ""
 
-msgid "That address is a web page. Enter the address of the video itself."
+msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
 msgstr ""
 
 #, python-brace-format

@@ -1420,6 +1420,9 @@ impl SourceKind for PluginKind {
             Ok(Opened { codec, feed, own_decoder: source.decoder(), clock: None })
         }))
     }
+    fn trouble(&self) -> Option<telescope_core::source::Trouble> {
+        self.source().trouble()
+    }
     fn waiting_text(&self) -> Option<crate::worker::WaitingText> {
         let shared = self.source.clone();
         Some(Arc::new(move || {

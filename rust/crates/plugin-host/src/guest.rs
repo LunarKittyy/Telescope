@@ -395,6 +395,7 @@ impl PluginContext {
                 IssueDoes::StartAgain { .. } | IssueDoes::CameraOnAgain { .. } if !self.permissions.iter().any(|have| have == "streams") => {
                     return Err("host.show_issue has a button that starts a stream or turns the camera on, which needs \"streams\" in the \"permissions\" of plugin.json".into());
                 }
+                IssueDoes::ChangeAddress { .. } => return Err("host.show_issue can't have a button that changes a source's address".into()),
                 IssueDoes::OpenUrl { url } if !["https://", "http://", "copy:"].iter().any(|scheme| url.starts_with(scheme)) => {
                     return Err("host.show_issue can only have a button that opens an http or https link".into());
                 }

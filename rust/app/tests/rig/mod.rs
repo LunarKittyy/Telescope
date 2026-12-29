@@ -1147,6 +1147,8 @@ pub struct FakeSource {
     pub slow_camera: bool,
     /// Photos its own camera takes (a DSLR).
     pub stills: Option<Arc<dyn telescope_core::source::SourceStills>>,
+    /// Why it gives no picture.
+    pub trouble: Mutex<Option<telescope_core::source::Trouble>>,
 }
 
 impl FakeSource {
@@ -1209,6 +1211,9 @@ impl StreamSource for FakeSource {
     }
     fn camera_limited(&self, _arrival: f32) -> bool {
         self.slow_camera
+    }
+    fn trouble(&self) -> Option<telescope_core::source::Trouble> {
+        self.trouble.lock().unwrap().clone()
     }
     fn stills(&self) -> Option<Arc<dyn telescope_core::source::SourceStills>> {
         self.stills.clone()

@@ -83,6 +83,14 @@ pub struct SourceState {
     pub fps_text: String,
     pub net_text: String,
     pub connected: bool,
+    /// It gave a picture since it started.
+    pub was_connected: bool,
+    /// Why it gives no picture, as it last said.
+    pub trouble: Option<telescope_core::source::Trouble>,
+    /// Without a picture for so long that a banner says so whatever the reason (UNREACHABLE_AFTER).
+    pub gone_long: bool,
+    /// The title and text of the last banner about that, so one somebody closed only returns with another reason.
+    pub told: Option<(String, String)>,
     /// An in-flight resolution change; cleared on confirm or timeout.
     pub pending_resolution: Option<(u32, u32)>,
 }
@@ -92,7 +100,7 @@ impl Default for SourceState {
         let mut st = SourceState {
             session: None, last_state_read: None, last_heat_read: None, slot: 0, keep_slot: None, restarts: false, starts_on: None, camera_off: false, camera_off_auto: false,
             camera_gone: None, recovering: false, behind: false, settling_reports: 0, arrival_slow: false, status: Default::default(), running: None,
-            fps_text: String::new(), net_text: String::new(), connected: false, pending_resolution: None,
+            fps_text: String::new(), net_text: String::new(), connected: false, was_connected: false, trouble: None, gone_long: false, told: None, pending_resolution: None,
         };
         st.forget_stream_status();
         st
@@ -106,7 +114,13 @@ impl SourceState {
         self.running = None;
         self.fps_text = "-".into();
         self.net_text = "-".into();
-        self.connected = false;
+        (self.connected, self.was_connected) = (false, false);
+        self.forget_trouble();
+    }
+
+    /// Its pictures come, or it stopped.
+    pub fn forget_trouble(&mut self) {
+        (self.trouble, self.gone_long, self.told) = (None, false, None);
     }
 
     /// The worker's camera opened, kept like any other status.
@@ -123,7 +137,7 @@ impl SourceState {
         match kind {
             "net" | "net_warn" => self.net_text = msg.into(),
             "ok" => {
-                self.connected = true;
+                (self.connected, self.was_connected) = (true, true);
                 self.status = (msg.into(), "ok".into());
             }
             "waiting" | "reconnecting" => {
@@ -284,6 +298,10 @@ pub trait SourceKind {
     }
     /// What the stream says while it waits to try again, when the source has its own words for it.
     fn waiting_text(&self) -> Option<crate::worker::WaitingText> {
+        None
+    }
+    /// Why it gives no picture, when it knows more than that nothing answers.
+    fn trouble(&self) -> Option<telescope_core::source::Trouble> {
         None
     }
     /// It can turn its camera off and keep streaming its mic.

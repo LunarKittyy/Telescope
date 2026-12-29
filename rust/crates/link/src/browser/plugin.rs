@@ -485,6 +485,9 @@ impl StreamSource for BrowserSource {
     fn waiting_text(&self) -> String {
         waiting_text()
     }
+    fn trouble(&self) -> Option<telescope_core::source::Trouble> {
+        None // nothing but a browser that isn't there
+    }
     fn camera_limited(&self, arrival: f32) -> bool {
         camera_limited(&self.feed.sent(), arrival)
     }

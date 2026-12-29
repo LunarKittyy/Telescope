@@ -279,12 +279,16 @@ fn clear_status(host: &mut dyn Host, source_id: &str) {
     host.emit(Event::SourceStatus { source_id: source_id.into(), kind: String::new(), text: String::new(), detail: String::new() });
 }
 
+pub(crate) fn untrusted(app: &str) -> String {
+    tr("Tap Trust on the iPhone and open {app}.").field("app", app)
+}
+
 /// What to do about a cable that doesn't get through to the app on the phone. `refused` is for an app that isn't listening.
 pub(crate) fn problem(daemon: &Daemon, udid: Option<&str>, error: &Error, app: &str, refused: String, open: &OpenStop) -> String {
-    let untrusted = matches!(error, Error::Refused | Error::Failed(_))
+    let refuses = matches!(error, Error::Refused | Error::Failed(_))
         && udid.is_some_and(|udid| usbmux::trusted(daemon, udid, Instant::now() + TRUST_TIME, open) == Some(false));
-    if untrusted {
-        tr("Tap Trust on the iPhone and open {app}.").field("app", app)
+    if refuses {
+        untrusted(app)
     } else {
         error.what_to_do(refused)
     }

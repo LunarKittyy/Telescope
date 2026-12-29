@@ -1421,6 +1421,12 @@ impl Window {
                 }
                 self.state.borrow_mut().effects.push(Effect::CameraOn { on: true, auto: false });
             }
+            Pressed::Action(IssueDoes::ChangeAddress { source_id }) => {
+                // The dialog is the Sources tab's
+                self.state.borrow_mut().effects.push(Effect::OpenSettings("sources".into()));
+                self.process();
+                self.emit(telescope_core::event::Event::SourceAddressRequested { source_id });
+            }
             Pressed::Dismissed => {
                 if key == "plugins_off" {
                     let s = self.state.borrow_mut();
