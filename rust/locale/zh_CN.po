@@ -296,7 +296,7 @@ msgid "All frame steps"
 msgstr "全部帧处理步骤"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "画面中的每个相机都有自己的虚拟相机。请将其中一个从其虚拟相机上移除。"
 
 msgid "All phones"
 msgstr "所有手机"
@@ -394,7 +394,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "有应用正在使用相机或麦克风已开启"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "某个效果或布局正在填充背景"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "姓名下方可选的小字，如职位或头衔。"
@@ -2409,7 +2409,7 @@ msgid "Fit its shape"
 msgstr "适应原始比例"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "另外五台，每台都没有虚拟相机。它们会输出到“合成画面”或 OBS 等程序。"
 
 msgid "Fix a text or add a language without any coding."
 msgstr "无需编写代码即可修改文本或添加语言。"
@@ -2994,7 +2994,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "串流顶部被裁掉的部分，占其高度的百分比。"
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "颜色所占的比例，从 0 到 255。"
 
 msgid "How much room there is between and inside controls"
 msgstr "控件之间及控件内部的间距"
@@ -3224,7 +3224,7 @@ msgid_plural "It needs plugins called {plugins}, which this version of Telescope
 msgstr[0] "需要名为 {plugins} 的插件，但此版本的 Telescope 没有。"
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "它不需要自己的虚拟相机。在其他相机串流时，它会立即启动。"
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4224,11 +4224,11 @@ msgid "No stream"
 msgstr "未串流"
 
 msgid "No video"
-msgstr ""
+msgstr "无视频"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "{name} 没有视频"
 
 msgid "No wait"
 msgstr "无需等待"
@@ -5628,7 +5628,7 @@ msgid "Remove {shortcut}"
 msgstr "移除 {shortcut}"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "移除 {}"
 
 msgid "Removed"
 msgstr "已移除"
@@ -5868,11 +5868,11 @@ msgstr "一键保存和加载多组设置。"
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "另存为"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "另存为"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "将当前所有设置（仅限已开启的卡片）保存到此预设中。"
@@ -7847,7 +7847,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "此地址是录像，或已结束的直播。Telescope 只播放直播串流。"
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "这个地址是网页。请输入视频本身的地址，通常以 /video 结尾。"
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9840,7 +9840,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "当没有应用使用相机时（仅限 Telescope 启动串流的情况）"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "关闭时，点击布局只会将其打开用于编辑，直到你将其显示出来。快捷键和主窗口始终会立即切换。"
 
 msgid "When switched on, it can:"
 msgstr "开启后，它可以："
@@ -11311,7 +11311,7 @@ msgstr "{owner} 正在调整缩放和平移"
 #. the name of a status bar number; {part} is one part of the computer's work
 #, python-brace-format
 msgid "{part}, load"
-msgstr "{part}负载"
+msgstr "{part} 负载"
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."
@@ -11514,7 +11514,7 @@ msgid "{wheel} colour"
 msgstr "{wheel}颜色"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "图片最多 {} 张。移除一张才能再添加一张。"
 
 msgid "∞"
 msgstr "∞"
