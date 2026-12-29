@@ -110,6 +110,16 @@ Avoid: 您, 该, 进行, 被 (unnatural passive), 软体, 硬体, 荧幕, 影片
 | Codes match | 配对码一致 |
 | USB link | USB 直连 |
 | Network stream | 网络串流 |
+| Cameras | 相机 |
+| One picture | 合成画面 |
+| Overdrive | 超速模式 |
+| Use what I picked | 使用我选的 |
+| Active cards | 活动卡片 |
+| Edit buttons | 编辑按钮 |
+| Edit presets | 编辑预设 |
+| Start animation | 开场动画 |
+| Capture card | 采集卡 |
+| Warp | 曲速 |
 
 ## Framing speeds, slowest first (keep short)
 蜗牛, 树懒, 漫步, 从容, 沉稳, 稳健, 轻快, 敏捷, 飞速, 闪电
