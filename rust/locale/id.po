@@ -8996,7 +8996,7 @@ msgid "This needs adb, which comes with Android's platform tools."
 msgstr "Ini butuh adb, yang ada di platform tools Android."
 
 msgid "This one isn't saved yet. Use Save as new."
-msgstr "Ini belum disimpan. Gunakan Simpan sebagai baru."
+msgstr "Ini belum disimpan. Gunakan Simpan tata letak baru."
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
