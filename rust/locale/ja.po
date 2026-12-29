@@ -296,7 +296,7 @@ msgid "All frame steps"
 msgstr "全フレーム処理"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "画像内のすべてのカメラに専用の仮想カメラがあります。そのうち1つを仮想カメラから外してください。"
 
 msgid "All phones"
 msgstr "すべてのスマートフォン"
@@ -394,7 +394,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "アプリがカメラを使用中、またはマイクがオン"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "エフェクトまたはレイアウトが背景を埋めています"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "名前の下に表示する役職などの小さなテキスト（任意）です。"
@@ -2409,7 +2409,7 @@ msgid "Fit its shape"
 msgstr "元の比率に合わせる"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "仮想カメラのないカメラがさらに5台あります。1画面に統合するか、OBSなどのプログラムに送られます。"
 
 msgid "Fix a text or add a language without any coding."
 msgstr "コーディング不要でテキストを修正したり言語を追加したりできます。"
@@ -2994,7 +2994,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "ストリーム上側のトリミング量（高さに対する%）。"
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "この色の混ざり具合（0から255）。"
 
 msgid "How much room there is between and inside controls"
 msgstr "コントロール同士の間隔と内側の余白の広さ"
@@ -3224,7 +3224,7 @@ msgid_plural "It needs plugins called {plugins}, which this version of Telescope
 msgstr[0] "{plugins}プラグインが必要ですが、このバージョンのTelescopeにはありません。"
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "独自の仮想カメラは必要ありません。ほかのカメラがストリーミング中は、すぐに起動します。"
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -3386,7 +3386,7 @@ msgid "Left"
 msgstr "左"
 
 msgid "Left and right arrows move it a step."
-msgstr "左右の矢印キーで1段ずつ移動します。"
+msgstr "左右の矢印キーで少しずつ移動します。"
 
 msgid "Left and right arrows move it."
 msgstr "左右の矢印キーで移動します。"
@@ -4224,11 +4224,11 @@ msgid "No stream"
 msgstr "ストリームなし"
 
 msgid "No video"
-msgstr ""
+msgstr "映像なし"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "{name}の映像がありません"
 
 msgid "No wait"
 msgstr "待ち時間なし"
@@ -4476,7 +4476,7 @@ msgid "Off in Plugins"
 msgstr "プラグインでオフ"
 
 msgid "Off in Plugins. This opens the switch for it."
-msgstr "プラグインでオフです。ここからそのスイッチを開きます。"
+msgstr "プラグインでオフです。ここからオンにできます。"
 
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "プラグインをオンにした後にファイルが変更されたためオフになっています。新しいバージョンを信頼する場合は、再度オンにしてください。"
@@ -5628,7 +5628,7 @@ msgid "Remove {shortcut}"
 msgstr "{shortcut}を削除"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "{}を削除"
 
 msgid "Removed"
 msgstr "削除完了"
@@ -5868,11 +5868,11 @@ msgstr "ワンクリックで設定グループを保存および読み込みま
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "新規保存"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "新規保存"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "有効なカードについて、今の設定をこのプリセットに保存します。"
@@ -7622,7 +7622,7 @@ msgstr "Telescopeが時間内に応答しませんでした。"
 
 #, python-brace-format
 msgid "Telescope didn't open on {phone}. Make sure it's installed and up to date, unlock the phone and try again."
-msgstr "{phone}でTelescopeが開きませんでした。インストールされ最新であることを確認し、スマートフォンのロックを解除してから、もう一度お試しください。"
+msgstr "{phone}でTelescopeが開きませんでした。インストール済みで最新版であることを確認し、スマートフォンのロックを解除してから、もう一度お試しください。"
 
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescopeはリクエストを認識できませんでした。実行中のTelescopeは古いバージョンですか？--actionを使用するにはTelescopeをアップデートしてください。"
@@ -7847,7 +7847,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "このアドレスは録画、または終了したライブ配信です。Telescopeが再生できるのはライブ配信のみです。"
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "このアドレスはウェブページです。映像そのもののアドレス（多くは /video で終わります）を入力してください。"
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9840,7 +9840,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "どのアプリもカメラを使用していないとき（Telescopeがストリームを開始した場合のみ）"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "オフの場合、レイアウトをクリックしても、表示するまで編集用に開くだけです。ショートカットとメイン ウィンドウは、常にすぐ切り替わります。"
 
 msgid "When switched on, it can:"
 msgstr "オンにすると、次のことができます:"
@@ -11514,7 +11514,7 @@ msgid "{wheel} colour"
 msgstr "{wheel}の色"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "画像は最大{}枚です。1つ削除すると、別の画像を追加できます。"
 
 msgid "∞"
 msgstr "∞"
