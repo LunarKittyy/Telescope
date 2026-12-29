@@ -3206,6 +3206,12 @@ msgstr "アイリス"
 msgid "Is this {name} again?"
 msgstr "これは再び「{name}」ですか？"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -4052,6 +4058,9 @@ msgstr[0] "{plugins}プラグインが必要ですが、このバージョンの
 
 msgid "Needs attention"
 msgstr "要確認"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9819,6 +9828,9 @@ msgstr "どのアプリもカメラを使用していないとき（手動でス
 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "どのアプリもカメラを使用していないとき（Telescopeがストリームを開始した場合のみ）"
+
+msgid "When switched on, it can:"
+msgstr ""
 
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""

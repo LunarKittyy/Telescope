@@ -3206,6 +3206,12 @@ msgstr "Vòng tròn"
 msgid "Is this {name} again?"
 msgstr "Đây có phải là {name} không?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -4052,6 +4058,9 @@ msgstr[0] "Cần tiện ích bổ sung tên {plugins}, nhưng phiên bản Teles
 
 msgid "Needs attention"
 msgstr "Cần chú ý"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9819,6 +9828,9 @@ msgstr "Khi không có ứng dụng nào dùng camera (ngay cả khi tôi đã b
 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Khi không có ứng dụng nào dùng camera (chỉ khi Telescope đã bắt đầu luồng phát)"
+
+msgid "When switched on, it can:"
+msgstr ""
 
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""

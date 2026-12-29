@@ -36,6 +36,8 @@ pub struct AddedPlugin {
     pub dev: bool,
     /// The built-in plugins it can't work without (plugin.json "needs").
     pub needs: Vec<String>,
+    /// What it's allowed to do once it's on, by id and in words.
+    pub asks: Vec<(String, String)>,
 }
 
 /// A newer release of an added plugin that the last update check found.

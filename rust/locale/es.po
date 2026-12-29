@@ -3209,6 +3209,12 @@ msgstr "Iris"
 msgid "Is this {name} again?"
 msgstr "¿Es {name} otra vez?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -4061,6 +4067,9 @@ msgstr[1] "Necesita complementos llamados {plugins}, que esta versión de Telesc
 
 msgid "Needs attention"
 msgstr "Requiere atención"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9837,6 +9846,9 @@ msgstr "Cuando ninguna app use la cámara (incluso si inicié la transmisión)"
 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Cuando ninguna app use la cámara (solo si Telescope inició la transmisión)"
+
+msgid "When switched on, it can:"
+msgstr ""
 
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""

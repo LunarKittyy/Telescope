@@ -3212,6 +3212,12 @@ msgstr "Діафрагма"
 msgid "Is this {name} again?"
 msgstr "Це знову {name}?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -4070,6 +4076,9 @@ msgstr[2] "Потрібні плагіни {plugins}, яких немає в ц�
 
 msgid "Needs attention"
 msgstr "Потребує уваги"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9855,6 +9864,9 @@ msgstr "Коли жодна програма не використовує ка�
 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Коли жодна програма не використовує камеру (лише якщо Telescope почав трансляцію)"
+
+msgid "When switched on, it can:"
+msgstr ""
 
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""

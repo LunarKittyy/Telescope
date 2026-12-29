@@ -3209,6 +3209,12 @@ msgstr "İris"
 msgid "Is this {name} again?"
 msgstr "Bu yine {name} mi?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -4061,6 +4067,9 @@ msgstr[1] "Bu Telescope sürümünde olmayan {plugins} adlı eklentilere ihtiya�
 
 msgid "Needs attention"
 msgstr "İlgilenilmeli"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9837,6 +9846,9 @@ msgstr "Kamerayı hiçbir uygulama kullanmadığında (yayını ben başlatmış
 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Kamerayı hiçbir uygulama kullanmadığında (sadece yayını Telescope başlattıysa)"
+
+msgid "When switched on, it can:"
+msgstr ""
 
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""

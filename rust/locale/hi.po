@@ -3209,6 +3209,12 @@ msgstr "आइरिस"
 msgid "Is this {name} again?"
 msgstr "क्या यह फिर से {name} है?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -4061,6 +4067,9 @@ msgstr[1] "इसे {plugins} नाम के प्लगइन चाहि�
 
 msgid "Needs attention"
 msgstr "ध्यान दें"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9837,6 +9846,9 @@ msgstr "जब कोई ऐप कैमरे का इस्तेमाल 
 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "जब कोई ऐप कैमरे का इस्तेमाल नहीं करता (केवल तभी जब Telescope ने स्ट्रीम शुरू की हो)"
+
+msgid "When switched on, it can:"
+msgstr ""
 
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""

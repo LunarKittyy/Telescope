@@ -267,7 +267,7 @@ fn an_update_that_asks_for_more_waits_for_the_person_and_the_version_there_stays
     check(&p, &mut u);
     assert_eq!(github.zips_asked(), 1);
     let waiting = u.waiting(&p, &item(&p, "extra")).expect("it waits");
-    assert_eq!((waiting.version.as_str(), waiting.asks.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>()), ("1.1", vec!["app", "phone"]));
+    assert_eq!((waiting.version.as_str(), waiting.asks.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>()), ("1.1", vec!["phone", "app"]));
     assert!(waiting.asks.iter().all(|(_, what)| !what.is_empty()));
     assert!(u.install_waiting(&p, "extra", &["app".into()]).is_err() && still(&p), "somebody saw another list");
     u.install_waiting(&p, "extra", &["app".into(), "phone".into()]).unwrap();

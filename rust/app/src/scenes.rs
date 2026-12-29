@@ -2361,6 +2361,37 @@ pub fn all() -> Vec<Scene> {
             }
         }));
     }
+    // What an added plugin may do, under its row while it's off and in its tooltip once it's on
+    for (id, title, asks, on, size) in [
+        ("settings-plugin-off", "Curtain", &["phone", "notifications"][..], false, SETTINGS_SIZE),
+        ("settings-plugin-off-all", "Curtain", &["phone", "streams", "app", "settings", "notifications"][..], false, SETTINGS_SIZE),
+        ("settings-plugin-off-narrow", "Curtain for the evening stream and the desk seen from above", &["phone", "streams", "app", "settings", "notifications"][..], false, SMALLEST),
+        ("settings-plugin-on", "Curtain", &["phone", "notifications"][..], true, SETTINGS_SIZE),
+    ] {
+        scenes.push(Scene::new(id, move || {
+            let mut services = services(quiet());
+            if let Some(s) = Arc::get_mut(&mut services) {
+                let asks: Vec<String> = asks.iter().map(|a| a.to_string()).collect();
+                s.plugin_admin = Some(Arc::new(many::Installed(vec![telescope_core::plugin_admin::AddedPlugin {
+                    name: "curtain".into(), title: title.into(), version: "1.0".into(), author: "Someone".into(), description: "Draws a curtain over the picture.".into(),
+                    repo: if on { String::new() } else { "https://github.com/someone/curtain".into() }, enabled: on, asks: telescope_plugin_host::manifest::in_words(&asks), ..Default::default()
+                }])));
+                let others = std::mem::replace(&mut s.plugins, Box::new(Vec::new));
+                s.plugins = Box::new(move || others().into_iter().chain(on.then(|| Box::new(many::Updating) as Box<dyn telescope_core::plugin::Plugin>)).collect());
+            }
+            Setup {
+                page: Page::SettingsPress { tab: "plugins".into(), press: Vec::new(), hover: if on { format!("{title} 1.0") } else { String::new() } },
+                every_optional: false,
+                then: Some(Box::new(|w| {
+                    telescope_shell::settings::open(w, "plugins");
+                    let Some(settings) = telescope_shell::settings::current() else { return };
+                    let _ = settings.ui.set_property("plugin-query", telescope_shell::slint_source::from_json(&json!("curtain")));
+                    settings.show_panel();
+                })),
+                ..Setup::window(Some(services), main_window_config(true), size.0, size.1)
+            }
+        }));
+    }
     // The main window as it starts with a saved custom order: microphone moved from the left column to the right, the phone card to the left
     for (id, width) in [("main-card-order-wide", WIDTH_THREE_COL), ("main-card-order-medium", WIDTH_TWO_COL), ("main-card-order-narrow", 560.0)] {
         scenes.push(Scene::new(id, move || {

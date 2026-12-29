@@ -3212,6 +3212,12 @@ msgstr "Irys"
 msgid "Is this {name} again?"
 msgstr "Czy to znowu {name}?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -4070,6 +4076,9 @@ msgstr[2] "Wymaga wtyczek {plugins}, których ta wersja Telescope nie ma."
 
 msgid "Needs attention"
 msgstr "Wymaga uwagi"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9855,6 +9864,9 @@ msgstr "Gdy żadna aplikacja nie używa kamery (nawet jeśli to ja uruchomiłem 
 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Gdy żadna aplikacja nie używa kamery (tylko jeśli Telescope uruchomił strumień)"
+
+msgid "When switched on, it can:"
+msgstr ""
 
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""

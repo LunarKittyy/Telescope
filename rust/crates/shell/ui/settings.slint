@@ -43,6 +43,9 @@ export struct TileView {
     keywords: string,
     // An update waits until somebody has seen what it asks for
     reviews: bool,
+    // What an added plugin may do once it's on, shown while it's off, and the same as one text for its tooltip
+    asks: [string],
+    can: string,
     // An added plugin has a remove button, named for it
     removable: bool,
     remove-label: string,
@@ -346,7 +349,8 @@ component PluginRow inherits Rectangle {
     callback removed;
     callback reviewed;
     callback open-url(string);
-    height: max(lay.preferred-height, Theme.row);
+    property <bool> tells: !tile.on && tile.asks.length > 0;
+    height: max(lay.preferred-height, Theme.row) + (tells ? told.preferred-height : 0px);
     accessible-role: groupbox;
     accessible-label: tile.title;
     accessible-description: tile.about;
@@ -355,12 +359,16 @@ component PluginRow inherits Rectangle {
     // Two texts on separate lines, without an empty line when one is missing
     pure function lines(a: string, b: string) -> string { a == "" ? b : b == "" ? a : a + "\n" + b }
     // What it does is the detail; who made it, what it needs and how it's doing go in the footer
-    Tip { says: tile.title; detail: tile.about; hint: lines(lines(lines(tile.byline, tile.badges.length > 0 && tile.badges[0].kind != "lab" && tile.badges[0].kind != "limited" ? tile.badges[0].text : ""), tile.note), tile.tooltip); inert: true; }
+    Tip { says: tile.title; detail: tile.about; hint: lines(lines(lines(lines(tile.byline, tile.badges.length > 0 && tile.badges[0].kind != "lab" && tile.badges[0].kind != "limited" ? tile.badges[0].text : ""), tile.note), tile.tooltip), tells ? "" : tile.can); inert: true; }
     lay := RailRow {
+        y: 0px;
         width: parent.width;
+        height: max(self.preferred-height, Theme.row);
         icon: Icons.named(tile.icon);
         label: tile.title;
         named: true;
+        // In a narrow window a long name gives way before the switch does
+        name-least: tile.removable && root.width < Theme.u(170) ? Theme.u(45) : Theme.u(80);
         tags: tile.tags;
         // The row carries the marker itself (its description, the whole row)
         searchable: false;
@@ -403,6 +411,29 @@ component PluginRow inherits Rectangle {
                     toggled(on) => { root.switched(on); }
                 }
             }
+        }
+    }
+    told := VerticalLayout {
+        y: lay.height;
+        width: parent.width;
+        height: self.preferred-height;
+        visible: tells;
+        padding-left: Theme.u(18);
+        padding-bottom: tells ? Theme.u(3) : 0px;
+        spacing: Theme.u(1);
+        if tells: Text {
+            width: root.width - Theme.u(18);
+            wrap: word-wrap;
+            text: @tr("When switched on, it can:");
+            font-family: Theme.font;
+            font-size: Theme.small;
+            color: Theme.ink2;
+        }
+        // As tall as its words at this width, which the row's height is made of
+        for what in tells ? tile.asks : []: Rectangle {
+            height: words.preferred-height;
+            Text { x: 0px; y: 0px; accessible-role: none; text: "•"; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; }
+            words := Text { x: Theme.u(5); width: parent.width - self.x; text: what; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; wrap: word-wrap; }
         }
     }
 }

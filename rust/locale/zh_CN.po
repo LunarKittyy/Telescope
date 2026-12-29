@@ -3206,6 +3206,12 @@ msgstr "光圈"
 msgid "Is this {name} again?"
 msgstr "这还是 {name} 吗？"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -4052,6 +4058,9 @@ msgstr[0] "需要名为 {plugins} 的插件，但此版本的 Telescope 没有�
 
 msgid "Needs attention"
 msgstr "需要注意"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9819,6 +9828,9 @@ msgstr "当没有应用使用相机时（即使由我手动启动串流）"
 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "当没有应用使用相机时（仅限 Telescope 启动串流的情况）"
+
+msgid "When switched on, it can:"
+msgstr ""
 
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""

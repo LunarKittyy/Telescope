@@ -3206,6 +3206,12 @@ msgstr "Iris"
 msgid "Is this {name} again?"
 msgstr "Apakah ini {name} lagi?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -4052,6 +4058,9 @@ msgstr[0] "Membutuhkan plugin bernama {plugins}, yang tidak dimiliki versi Teles
 
 msgid "Needs attention"
 msgstr "Perlu perhatian"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9819,6 +9828,9 @@ msgstr "Saat tidak ada aplikasi yang menggunakan kamera (meskipun saya yang memu
 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Saat tidak ada aplikasi yang menggunakan kamera (hanya jika Telescope yang memulai stream)"
+
+msgid "When switched on, it can:"
+msgstr ""
 
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""

@@ -3208,6 +3208,12 @@ msgstr "Iris"
 msgid "Is this {name} again?"
 msgstr "Är det här {name} igen?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -4060,6 +4066,9 @@ msgstr[1] "Behöver tillägg som heter {plugins}, som den här versionen av Tele
 
 msgid "Needs attention"
 msgstr "Kräver åtgärd"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9836,6 +9845,9 @@ msgstr "När ingen app använder kameran (även om jag startade strömmen)"
 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "När ingen app använder kameran (bara om Telescope startade strömmen)"
+
+msgid "When switched on, it can:"
+msgstr ""
 
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""

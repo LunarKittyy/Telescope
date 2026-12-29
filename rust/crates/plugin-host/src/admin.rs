@@ -1,6 +1,6 @@
 //! The Plugins tab's view of the plugins folder, the switches and the update check, as core's PluginAdmin.
 
-use crate::manifest::text;
+use crate::manifest::{in_words, text};
 use crate::package::{InstallError, PluginFolder};
 use crate::updater::PluginUpdater;
 use crate::Installed;
@@ -19,7 +19,7 @@ fn added(item: Installed) -> AddedPlugin {
     AddedPlugin {
         folder: item.folder, name: item.name, title: item.title, version: item.version, author: item.author, description: item.description,
         when_off: text(item.manifest.get("when_off")), needs: item.manifest.needs(), repo: item.repo, category: item.category, problem: item.problem, enabled: item.enabled, changed: item.changed,
-        dev: item.dev,
+        dev: item.dev, asks: in_words(&item.permissions),
     }
 }
 
