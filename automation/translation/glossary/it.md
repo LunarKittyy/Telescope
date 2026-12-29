@@ -108,6 +108,16 @@ Avoid: cancellare (per "cancel": usa "annulla"; per "delete": usa "elimina"), se
 | Codes match | Codici uguali |
 | USB link | Collegamento USB |
 | Network stream | Streaming di rete |
+| Cameras | Fotocamere |
+| One picture | Immagine unica |
+| Overdrive | Turbo |
+| Use what I picked | Usa quello che ho scelto |
+| Active cards | Schede attive |
+| Edit buttons | Modifica pulsanti |
+| Edit presets | Modifica predefiniti |
+| Start animation | Animazione di avvio |
+| Capture card | Scheda di acquisizione |
+| Warp | Balzo |
 
 ## Framing speeds, slowest first (keep short)
 Lumaca, Pigro, Calmo, Pacato, Moderato, Costante, Vispo, Veloce, Rapido, Fulmine
