@@ -1401,13 +1401,23 @@ fn add_phone(adb: bool, network: bool) -> Setup {
     add_phone_pairing(adb, network, false)
 }
 
-/// Runs the event loop for a while, for what plugins do on timers (Add a source polls for a pairing every 250 ms).
+/// Runs the event loop for a while, for what plugins do on timers (Add a source polls for a pairing every 250 ms). Only the timers' clock goes
+/// on where every thread sleeps past the end.
 fn wait(w: &std::rc::Rc<telescope_shell::window::Window>, ms: u64) {
-    let start = std::time::Instant::now();
-    while start.elapsed() < std::time::Duration::from_millis(ms) {
+    const STEP: std::time::Duration = std::time::Duration::from_millis(10);
+    let mut left = std::time::Duration::from_millis(ms);
+    while !left.is_zero() {
+        let start = std::time::Instant::now();
         telescope_shell::offscreen::pump();
         w.process();
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        let skipped = if telescope_shell::offscreen::all_asleep(left) {
+            telescope_shell::offscreen::skip(STEP);
+            STEP
+        } else {
+            std::thread::sleep(STEP);
+            std::time::Duration::ZERO
+        };
+        left = left.saturating_sub(start.elapsed() + skipped);
     }
 }
 

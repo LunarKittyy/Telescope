@@ -354,7 +354,7 @@ pub fn camera_rates(state: Option<&Value>) -> CameraRates {
 /// The phone's state to the window, a moment after the stream began: a phone that's not ready yet is asked again, and one
 /// that never answers gets an empty state when `report_failure` says the plugins are waiting for one.
 pub(crate) fn fetch_state(controls: &dyn PhoneControl, pause: impl Fn(Duration), report_failure: bool, report: impl Fn(Value)) {
-    pause(STATE_WAIT);
+    pause(controls.state_after());
     for _ in 0..3 {
         if controls.closed() {
             return;
@@ -389,13 +389,13 @@ impl FirstPicture {
 /// The state of a stream that just began: as soon as its first picture came, and again at the usual moment, when the phone has taken in the
 /// settings and knows about a codec that failed. An early answer that names no camera in use counts as none.
 fn fetch_first_state(controls: &dyn PhoneControl, picture: &FirstPicture, pause: impl Fn(Duration), report: impl Fn(Value)) {
-    let began = Instant::now();
-    let early = picture.wait(STATE_WAIT) && !controls.closed();
+    let (began, usual) = (Instant::now(), controls.state_after());
+    let early = picture.wait(usual) && !controls.closed();
     let in_use = |s: &Value| s.get("cameras").and_then(Value::as_array).is_some_and(|c| c.iter().any(|c| truthy(c.get("current"))));
     let told = early && controls.peek_state().filter(in_use).map(&report).is_some();
     // Long enough after an early answer for one that was too early to be put right
-    let again = STATE_WAIT.saturating_sub(began.elapsed()).max(if told { STATE_AGAIN } else { Duration::ZERO });
-    fetch_state(controls, |time| pause(if time == STATE_WAIT { again } else { time }), !told, report);
+    let again = usual.saturating_sub(began.elapsed()).max(if told { STATE_AGAIN } else { Duration::ZERO });
+    fetch_state(controls, |time| pause(if time == usual { again } else { time }), !told, report);
 }
 
 /// 0 (not known yet, or no answer) blames the link.
@@ -403,8 +403,7 @@ pub fn limited_by_camera(rates: CameraRates, arrival: f32) -> bool {
     rates.camera > 0.0 && arrival >= rates.camera * CAMERA_LIMITED_SHARE
 }
 
-/// How long after a stream began its state is asked for, and how long between tries when the phone isn't ready.
-const STATE_WAIT: Duration = Duration::from_millis(1500);
+/// How long between tries when the phone isn't ready, and before one that was asked early is asked again.
 const STATE_RETRY: Duration = Duration::from_secs(2);
 const STATE_AGAIN: Duration = Duration::from_millis(500);
 
@@ -1560,7 +1559,7 @@ mod tests {
         // Answers go from the last one to the first
         let (got, paused) = first_state(vec![Some(ready(2)), Some(ready(1))]);
         assert_eq!(got, [ready(1), ready(2)]);
-        assert!(paused.len() == 1 && paused[0] > Duration::from_millis(500) && paused[0] <= STATE_WAIT, "the usual moment stays where it was: {paused:?}");
+        assert!(paused.len() == 1 && paused[0] > Duration::from_millis(500) && paused[0] <= Duration::from_millis(1500), "the usual moment stays where it was: {paused:?}");
         // A phone that has no answer that early, or no camera in use yet, is asked like before, and one that never answers still gives the empty state
         let early = json!({"cameras": [{"id": "0", "current": false}]});
         for answer in [None, Some(json!({})), Some(early)] {
@@ -2291,14 +2290,17 @@ mod tests {
             assert!(Instant::now() < until, "the route was never opened");
             std::thread::sleep(Duration::from_millis(5));
         }
+        let (tell, told) = std::sync::mpsc::channel::<()>();
         let release = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_secs(2));
+            // Two seconds if whoever ends it waits for the route
+            let _ = told.recv_timeout(Duration::from_secs(2));
             *gate.0.lock().unwrap() = true;
             gate.1.notify_all();
         });
         let asked = Instant::now();
         end(&source);
         let took = asked.elapsed();
+        tell.send(()).unwrap();
         release.join().unwrap();
         assert!(!opening.join().unwrap(), "the video was opened on a route nobody wants any more");
         assert!(took < Duration::from_millis(500), "the window stood still for {took:?}");

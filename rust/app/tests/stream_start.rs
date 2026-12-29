@@ -155,6 +155,7 @@ fn start_builds_worker_pipeline_and_notifies_plugins() {
     let url = "https://pixel:8080/v1/video.h264";
     r.link.set_token("pixel", "tok");
     *r.link.progress.lock().unwrap() = vec!["waking...".into()];
+    r.link.control("pixel").asked_soon.store(true, Ordering::SeqCst);
     r.link.hold_after_progress.store(true, Ordering::SeqCst);
     r.w.toggle_stream();
     r.until("the wake says how it goes, a start that used to look frozen", |r| r.text("status") == "waking...");
