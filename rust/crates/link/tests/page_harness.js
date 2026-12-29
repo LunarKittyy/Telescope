@@ -45,6 +45,7 @@ function makePage() {
     const tracks = [];
     if (constraints.video) tracks.push(track("video", world.cameraSettings));
     if (constraints.audio && world.audio) tracks.push(track("audio", {}));
+    if (world.onOpen) world.onOpen(tracks);
     return { getTracks: () => tracks, getAudioTracks: () => tracks.filter((t) => t.kind === "audio"),
              getVideoTracks: () => tracks.filter((t) => t.kind === "video") };
   };
@@ -353,6 +354,19 @@ const scenarios = {
     await page.flush();
     assert.strictEqual(page.value("mic").readyState, "live");
     assert.strictEqual(page.socket().of("hello").at(-1).mic_error, "");
+  },
+
+  async a_start_whose_camera_fails_after_the_mic_opened_leaves_no_mic_open() {
+    const page = makePage();
+    page.world.cameraSettings.facingMode = "environment";
+    page.world.capabilities = { zoom: { min: 1, max: 5 } };
+    const opened = [];
+    page.world.onOpen = (tracks) => { opened.push(...tracks); page.world.gumFails = "NotReadableError"; };
+    await page.click("start");
+    await page.flush();
+    assert.ok(opened.some((t) => t.kind === "audio"));
+    assert.ok(opened.every((t) => t.stopped), "a track stayed open");
+    assert.strictEqual(page.value("mic"), null);
   },
 
   // Without the mic the camera still starts, and the computer hears why
