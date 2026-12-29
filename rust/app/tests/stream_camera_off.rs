@@ -555,6 +555,34 @@ fn a_phone_behind_the_panels_with_its_camera_off_leaves_the_status_of_the_shown_
     assert_eq!(r.text("status"), "Streaming the mic, camera off");
 }
 
+#[test]
+fn a_start_by_itself_shows_nobody_after_a_stream_with_camera_and_mic_off_ended_by_itself() {
+    use telescope_shell::stream_flow::{ENDED_BY_ITSELF, PHONE_GONE};
+    for (name, why) in [("camera-mic-off-gone", PHONE_GONE), ("camera-mic-off-ended", ENDED_BY_ITSELF)] {
+        let r = on_air(name);
+        r.w.set_camera_on(false, false);
+        r.pump();
+        r.w.state.borrow_mut().apply_device_profile(Some("pixel"), &json!({"devices": {"pixel": {"plugin_configs": {"microphone": {"enabled": false}}}}}));
+        r.emit(Event::MicChanged { enabled: false, muted: false });
+        r.pump();
+        for time in ["first", "second"] {
+            let source = r.source("pixel");
+            r.w.with_flow(|flow, host| {
+                flow.stop_reason = why;
+                flow.stop(host, false, Some(source), false);
+            });
+            r.pump();
+            r.w.with_flow(|flow, host| flow.start_all(host, false)); // as Automatic streaming does once the phone is ready
+            r.until("the stream", |r| r.streaming() == ["pixel"]);
+            r.pump();
+            assert!(!r.host_says_camera_on() && r.workers_made() == 1, "{name}: the camera came on by itself the {time} time");
+        }
+        r.w.set_camera_on(true, false);
+        r.pump();
+        assert!(r.host_says_camera_on() && r.workers_made() == 2, "{name}: a hand turns it on");
+    }
+}
+
 fn settings(r: &Rig) -> Value {
     assert!(r.w.state.borrow_mut().save_now() && r.w.state.borrow().file.settle());
     serde_json::from_str(&std::fs::read_to_string(r.dir.join(CONFIG_FILENAME)).unwrap()).unwrap()
