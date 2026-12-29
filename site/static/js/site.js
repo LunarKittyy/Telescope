@@ -32,7 +32,7 @@
   $$(".body pre > code").forEach(code => {
     const text = code.textContent.trimEnd(), box = Object.assign(document.createElement("div"), { className: "cmd" });
     const part = w => w.trim() && w.length < 30 ? Object.assign(document.createElement("span"), { className: "nw", textContent: w }) : w;
-    code.replaceChildren(...text.split(/(\s+)/).flatMap(w => w.length < 30 ? part(w) : w.split(/(?<=\w\/)(?=\w)/).flatMap(p => [part(p), document.createElement("wbr")])));
+    code.replaceChildren(...text.split(/(\s+)/).flatMap(w => w.length < 30 ? part(w) : w.replace(/(\w\/)(?=\w)/g, "$1\0").split("\0").flatMap(p => [part(p), document.createElement("wbr")])));
     code.parentNode.replaceWith(box);
     box.append(code, Object.assign(document.createElement("button"), { type: "button", className: "copy-btn", textContent: "Copy" }));
   });
@@ -123,6 +123,11 @@
     const want = remember.get("tab-" + group) || (group === "os" ? os : "");
     const linked = location.hash && document.getElementById(location.hash.slice(1)), inHash = linked ? panels.findIndex(p => p.contains(linked)) : -1;
     go(inHash > -1 ? inHash : Math.max(0, panels.findIndex(p => p.dataset.key === want)), false);
+  });
+  // Not every browser opens a closed tab for a link into it
+  document.addEventListener("click", e => {
+    const hash = e.target.closest('a[href^="#"]')?.hash, panel = hash && document.getElementById(hash.slice(1))?.closest(".tabs > section[hidden]");
+    if (panel) document.getElementById(panel.getAttribute("aria-labelledby")).click();
   });
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 
