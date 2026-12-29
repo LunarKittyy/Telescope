@@ -58,4 +58,4 @@ The link used to change every time Telescope starts and an old laptop or an iPho
 - [x] The port and the certificate don't change. Browsers remember the warning and the camera permission for each address and only ask the first time
 - [x] A page that's already open waits for Telescope and connects when it starts
 
-Networks that block devices from each other, such as guest Wi-Fi, aren't something to work around. Reserving an address in the router covers networks where `.local` names don't work, and troubleshooting has that. Small to medium.
+Networks that block devices from each other, such as guest Wi-Fi, aren't something to work around. Reserving an address in the router covers networks where `.local` names don't work and troubleshooting says how.
