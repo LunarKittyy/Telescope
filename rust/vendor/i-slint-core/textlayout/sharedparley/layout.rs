@@ -380,16 +380,19 @@ impl Layout {
         )
     }
 
-    /// Whether a line of `paragraph` (with the metrics block range `block_min`..`block_max` in the
+    /// Whether a line of `paragraph` (with its metrics in the
     /// paragraph's local coordinates) falls within the box for `overflow: elide` with a height
     /// limit. Accounts for vertical alignment via `y_offset`, which is negative for bottom/center
     /// alignment. Without a height limit, or when not eliding, every line counts as within the box.
     pub(super) fn paragraph_line_within_box(
         &self,
         paragraph: &TextParagraph,
-        block_min: f32,
-        block_max: f32,
+        line: &parley::layout::LineMetrics,
     ) -> bool {
+        // Telescope patch: letters of a fallback font can be taller than the line, and the metrics count that in where the text's height doesn't
+        let overhang = (line.ascent + line.descent - line.line_height).max(0.0) / 2.0;
+        // A hundredth of a pixel, for the rounding of those sums
+        let (block_min, block_max) = (line.block_min_coord + overhang, line.block_max_coord - overhang - 0.01);
         match self.max_physical_height {
             Some(max_physical_height) if self.elision_info.is_some() => {
                 let para_y = self.y_offset + paragraph.y;
@@ -421,8 +424,7 @@ impl Layout {
                 .enumerate()
                 .rev()
                 .find(|(_, line)| {
-                    let m = line.metrics();
-                    self.paragraph_line_within_box(para, m.block_min_coord, m.block_max_coord)
+                    self.paragraph_line_within_box(para, line.metrics())
                 })
                 .map(|(li, _)| (pi, li))
         });

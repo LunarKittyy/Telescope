@@ -164,11 +164,7 @@ impl TextParagraph {
             // account (bottom/center alignment clips lines off the top, not the bottom).
             let last_line = index == last_drawn;
             if !last_line
-                && !layout.paragraph_line_within_box(
-                    self,
-                    metrics.block_min_coord,
-                    metrics.block_max_coord,
-                )
+                && !layout.paragraph_line_within_box(self, metrics)
             {
                 continue;
             }

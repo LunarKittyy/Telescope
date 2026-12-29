@@ -318,10 +318,10 @@ export component CommandWell inherits HorizontalLayout {
         accessible-label: command;
         words := Text {
             x: Theme.u(4);
-            y: 0px;
+            // In the middle by its own line: word-height is for Plex, and this is the system's font
+            y: (parent.height - self.height) / 2;
             width: parent.width - 2 * Theme.u(4);
-            height: Theme.words-height(parent.height, self.font-size, self.preferred-height);
-            vertical-alignment: center;
+            height: self.preferred-height;
             text: CommandWords.whole(command);
             font-family: Theme.mono;
             font-size: Theme.mono-size;

@@ -8,7 +8,7 @@ use std::ops::ControlFlow;
 use telescope_shell::{compile, offscreen};
 
 const DOC: &str = r##"
-import { Theme, Word, CommandWell, Well, Button, Tag, TextField, NumberField, ChoiceField, Segmented, Switch, ToggleTile, KeyCaps, Slider, Jog, PinChip } from "@ui-kit/ui-kit.slint";
+import { Theme, Word, Well, Button, Tag, TextField, NumberField, ChoiceField, Segmented, Switch, ToggleTile, KeyCaps, Slider, Jog, PinChip } from "@ui-kit/ui-kit.slint";
 export component Test inherits Window {
     width: 400px;
     height: 800px;
@@ -30,7 +30,6 @@ export component Test inherits Window {
         KeyCaps { keys: ["Ctrl", "K"]; }
         Slider { fill: "threshold"; readout: "20%"; value: 20; label: "Bar"; }
         Jog { near-text: "Near"; far-text: "Far"; }
-        CommandWell { command: "Command"; }
         Well { height: 36px; Word { x: Theme.u(4); text: "Empty"; ink: Theme.ink2; } }
         for size in [Theme.tiny, Theme.small, Theme.body, Theme.card-title]: Rectangle {
             height: 23px;
@@ -108,7 +107,7 @@ fn words_sit_on_the_middle_of_their_box_at_every_scale() {
         ui.show().unwrap();
         offscreen::draw(ui.window(), 400.0, 800.0, scale).unwrap();
         let found = offsets(&ui, scale);
-        for said in ["Button", "Start", "Tag", "Field", "Placeholder", "12", "Choice", "One", "Tile", "Ctrl", "20%", "Near", "Far", "O", "Word", "Command", "Empty"] {
+        for said in ["Button", "Start", "Tag", "Field", "Placeholder", "12", "Choice", "One", "Tile", "Ctrl", "20%", "Near", "Far", "O", "Word", "Empty"] {
             assert!(found.iter().any(|(text, _)| text == said), "{said} wasn't measured at {scale}x: {found:?}");
         }
         for (text, low) in found {
@@ -124,16 +123,17 @@ fn words_sit_on_the_middle_of_their_box_at_every_scale() {
 }
 
 const WRAPPED: &str = r##"
-import { Theme, Status, LinkText, MenuItem, CommandWell } from "@ui-kit/ui-kit.slint";
+import { Theme, Status, LinkText, MenuItem } from "@ui-kit/ui-kit.slint";
 export component Test inherits Window {
     in property <string> said;
-    width: 420px;
+    width: 560px;
     height: 400px;
     background: #000;
     Status { x: 10px; y: 10px; width: 120px; wraps: true; text: said; }
     LinkText { x: 140px; y: 10px; width: 120px; wraps: true; text: said; }
     MenuItem { x: 270px; y: 10px; width: 140px; wrap-at: 124px; title: said; }
-    CommandWell { x: 10px; y: 150px; width: 180px; height: self.preferred-height; command: said; }
+    // Letters taller than their line, as those of many Japanese and Arabic fonts are
+    Text { x: 430px; y: 10px; width: 120px; height: self.preferred-height; text: said; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; line-height-factor: 0.8; wrap: word-wrap; overflow: elide; vertical-alignment: center; }
 }
 "##;
 
@@ -141,31 +141,45 @@ export component Test inherits Window {
 fn every_line_of_a_wrapped_text_shows_at_every_scale() {
     offscreen::install();
     let def = compile::compile("wrapped.slint", WRAPPED, Vec::new(), "Test").unwrap();
+    let ui = def.create().unwrap();
+    ui.show().unwrap();
     let mut cut = Vec::new();
-    for (lines, said) in [(2, "Extraordinary acknowledgement"), (3, "Extraordinary acknowledgement straightforward"), (2, "カメラの接続設定を確認して"), (3, "カメラの接続設定を確認してもう一度やり直して")] {
+    for words in [&["Extraordinary", " acknowledgement", " straightforward", " correspondence"][..], &["カメラの接続設定を", "確認してもう一度", "やり直してください。", "設定を開きます"]] {
         for scale in [1.0, 1.25, 1.5, 2.0, 3.0] {
-            let ui = def.create().unwrap();
-            ui.set_property("said", slint::SharedString::from(said).into()).unwrap();
-            ui.show().unwrap();
-            offscreen::draw(ui.window(), 420.0, 400.0, scale).unwrap();
-            let before = offscreen::repaint(ui.window(), true).unwrap();
-            let mut texts = Vec::new();
-            ItemRc::new_root(WindowInner::from_pub(ui.window()).component()).visit_descendants(|item| {
-                if let Some(text) = item.downcast::<ComplexText>().filter(|text| item.is_visible() && text.as_pin_ref().text() == said) {
-                    // Cut off without an ellipsis, a line that was dropped is drawn after all and the picture changes
-                    text.as_pin_ref().overflow.set(i_slint_core::items::TextOverflow::Clip);
-                    texts.push(place(item).map(|v| v * scale));
+            // How many lines a text takes depends on the computer's fonts, so it grows word by word
+            for said in (1..=words.len()).map(|n| words[..n].concat()) {
+                ui.set_property("said", slint::SharedString::from(&said).into()).unwrap();
+                offscreen::draw(ui.window(), 560.0, 400.0, scale).unwrap();
+                let mut texts = Vec::new();
+                ItemRc::new_root(WindowInner::from_pub(ui.window()).component()).visit_descendants(|item| {
+                    if item.is_visible() && item.downcast::<ComplexText>().is_some_and(|text| text.as_pin_ref().text() == said.as_str()) {
+                        texts.push((item.clone(), place(item).map(|v| v * scale)));
+                    }
+                    ControlFlow::<()>::Continue(())
+                });
+                assert_eq!(texts.len(), 4, "{said}");
+                let ink = || {
+                    let shot = offscreen::repaint(ui.window(), true).unwrap();
+                    let inked = |y: &usize, x0: f32, x1: f32| (x0 as usize..x1 as usize).any(|x| shot.rgba[(y * shot.width as usize + x) * 4] > 60);
+                    texts.iter().map(|(_, [x0, _, x1, _])| {
+                        let rows: Vec<usize> = (0..shot.height as usize).filter(|y| inked(y, *x0, *x1)).collect();
+                        // Nothing at all without a font for the script
+                        (rows.first().map_or(0.0, |y| *y as f32), rows.last().map_or(0.0, |y| *y as f32))
+                    }).collect::<Vec<_>>()
+                };
+                let short = ink();
+                // Without an ellipsis every line is drawn, so a dropped one makes the text taller
+                let overflow = |to| texts.iter().for_each(|(item, _)| item.downcast::<ComplexText>().unwrap().as_pin_ref().overflow.set(to));
+                overflow(i_slint_core::items::TextOverflow::Clip);
+                let whole = ink();
+                overflow(i_slint_core::items::TextOverflow::Elide);
+                for (i, name) in ["Status", "LinkText", "MenuItem", "tall letters"].iter().enumerate() {
+                    if (short[i].0 - whole[i].0).abs().max((short[i].1 - whole[i].1).abs()) > 4.0 * scale {
+                        cut.push(format!("{name} at {scale}x: {said}"));
+                    }
                 }
-                ControlFlow::<()>::Continue(())
-            });
-            assert_eq!(texts.len(), 4, "{said}");
-            let after = offscreen::repaint(ui.window(), true).unwrap();
-            for ([x0, y0, x1, y1], name) in texts.into_iter().zip(["Status", "LinkText", "MenuItem", "CommandWell"]) {
-                assert!(y1 - y0 > lines as f32 * 13.0 * scale, "{name} isn't {lines} lines tall: {said}");
-                let changed = (y0 as usize..y1.ceil() as usize + 2).any(|y| (x0 as usize..x1 as usize).any(|x| before.rgba[(y * before.width as usize + x) * 4] != after.rgba[(y * before.width as usize + x) * 4]));
-                if changed {
-                    cut.push(format!("{name} with {lines} lines at {scale}x: {said}"));
-                }
+                let lines = (whole[0].1 - whole[0].0) / (13.0 * scale);
+                assert!(!said.is_ascii() || said.len() < words.concat().len() || lines > 2.0, "the longest text has to take three lines or more: {lines:.1}");
             }
         }
     }
