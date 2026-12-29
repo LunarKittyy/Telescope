@@ -364,8 +364,6 @@ pub struct MicrophonePlugin {
     muted: bool,
     /// Closes the mic as soon as a key arrives.
     hush: Arc<Hush>,
-    /// Plugins are ready: only the settings of the start say whether it was left muted.
-    begun: bool,
     /// Somebody turned the microphone off: no camera's saved settings turn it on until somebody does.
     put_off: bool,
     gain_db: i32,
@@ -430,7 +428,6 @@ impl MicrophonePlugin {
             confirm_asked: 0,
             muted: false,
             hush: Arc::default(),
-            begun: false,
             put_off: false,
             gain_db: 0,
             auto_level: false,
@@ -1363,7 +1360,6 @@ impl Plugin for MicrophonePlugin {
 
     fn on_plugins_ready(&mut self, host: &mut dyn Host) {
         let mut h = Hosted(host);
-        self.begun = true;
         self.catch_up(&mut h);
         h.emit(Event::MicChanged { enabled: self.enabled, muted: self.muted });
     }
@@ -1538,6 +1534,7 @@ impl Plugin for MicrophonePlugin {
         cfg
     }
 
+    /// Leaves mute alone: it is about whichever camera has the mic, so the window saves it (mic_muted) and mutes at the start.
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
         let gain = match cfg.get("gain_db") {
             Some(Value::Number(n)) => n.as_f64().map_or(0, |f| f as i32),
@@ -1557,8 +1554,6 @@ impl Plugin for MicrophonePlugin {
             w.set_noise_reduction(self.noise_reduction && self.nr_problem.is_empty());
         }
         self.pending = Some(py::truthy(cfg.get("enabled")));
-        self.muted |= !self.begun && cfg.get("muted") == Some(&Value::Bool(true));
-        self.hush.set(self.muted);
         Ok(())
     }
 

@@ -292,6 +292,8 @@ pub trait Plugin: Send {
     }
     /// Keys held in Telescope's windows won't come back up there: it lost focus.
     fn on_keys_lost(&mut self, _host: &mut dyn Host) {}
+    /// Telescope quits and saves once more after this: every held key counts as up, though nobody let go of it.
+    fn on_keys_over(&mut self, _host: &mut dyn Host) {}
     fn on_ui(&mut self, host: &mut dyn Host, event: &UiEvent) {
         if let Some(key) = self.card_controls_mut().and_then(|c| c.on_ui(host, event)) {
             self.on_control(host, &key);

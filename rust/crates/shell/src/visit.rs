@@ -74,7 +74,12 @@ impl State {
             return self.at_home(at_home);
         }
         let mut config = crate::profiles::device_config(&self.settings_now(), Some(&source), &info.name);
-        match (&mut config, cfg) {
+        let mut cfg = cfg.clone();
+        // As the plugin itself has it: a preset leaves the microphone on or off
+        if let Some(cfg) = cfg.as_object_mut().filter(|_| info.name == "microphone") {
+            cfg.shift_remove("enabled");
+        }
+        match (&mut config, &cfg) {
             (Value::Object(config), Value::Object(cfg)) => config.extend(cfg.clone()),
             (config, _) => *config = cfg.clone(),
         }

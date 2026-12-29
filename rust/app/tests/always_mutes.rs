@@ -15,7 +15,7 @@ use telescope_shell::stream_flow::ENDED_BY_ITSELF;
 use telescope_system::hotkeys::{Hotkey, HotkeyBackend, HotkeyStatus, Signals};
 use telescope_system::shortcuts::{RemoteActions, ShortcutsPlugin};
 
-struct Keys;
+pub struct Keys;
 
 impl HotkeyBackend for Keys {
     fn apply(&mut self, _hotkeys: &[Hotkey]) {}

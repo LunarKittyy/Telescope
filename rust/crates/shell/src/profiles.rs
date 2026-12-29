@@ -77,12 +77,16 @@ pub fn mic_only(cfg: &Value) -> BTreeSet<String> {
 /// Set at the top of the file while the camera is off for every picture (CameraCover), which a crash or a restart doesn't end.
 pub const CAMERAS_OFF: &str = "cameras_off";
 
-pub fn set_cameras_off(cfg: &mut Value, off: bool) {
+/// The same for a muted microphone, whichever camera has it.
+pub const MIC_MUTED: &str = "mic_muted";
+
+/// One of these two, which only a file that needs it has.
+pub fn set_flag(cfg: &mut Value, flag: &str, on: bool) {
     let Some(map) = cfg.as_object_mut() else { return };
-    if off {
-        map.insert(CAMERAS_OFF.into(), Value::Bool(true));
+    if on {
+        map.insert(flag.into(), Value::Bool(true));
     } else {
-        map.shift_remove(CAMERAS_OFF);
+        map.shift_remove(flag);
     }
 }
 

@@ -38,12 +38,12 @@ fn phone() -> Value {
 }
 
 /// Two phones stream, the panels are on `shown`.
-fn two(name: &str, shown: &str) -> Rig {
+pub fn two(name: &str, shown: &str) -> Rig {
     two_with(name, shown, json!({}))
 }
 
 /// As two, with these settings saved for oneplus.
-fn two_with(name: &str, shown: &str, oneplus: Value) -> Rig {
+pub fn two_with(name: &str, shown: &str, oneplus: Value) -> Rig {
     two_reading(name, shown, oneplus, Arc::new(|_| Err("no picture reader".into())))
 }
 
@@ -78,14 +78,14 @@ fn two_reading(name: &str, shown: &str, oneplus: Value, reader: telescope_effect
     r
 }
 
-fn show(r: &Rig, id: &str) {
+pub fn show(r: &Rig, id: &str) {
     if r.shown().as_deref() != Some(id) {
         r.w.with_flow(|flow, host| flow.focus_stream(host, id));
         r.pump();
     }
 }
 
-fn host<T>(r: &Rig, f: impl FnOnce(&mut dyn telescope_core::Host) -> T) -> T {
+pub fn host<T>(r: &Rig, f: impl FnOnce(&mut dyn telescope_core::Host) -> T) -> T {
     let mut state = r.w.state.borrow_mut();
     let me = state.index("panel").unwrap();
     let out = state.call(me, |_, host| f(host)).unwrap();
@@ -103,12 +103,12 @@ fn with_camera(params: &Value, camera: Option<&str>) -> Value {
     params
 }
 
-fn run(r: &Rig, plugin: &str, id: &str, params: &Value, camera: Option<&str>) -> Option<String> {
+pub fn run(r: &Rig, plugin: &str, id: &str, params: &Value, camera: Option<&str>) -> Option<String> {
     let params = with_camera(params, camera);
     host(r, |host| host.run_action(plugin, id, &params))
 }
 
-fn release(r: &Rig, plugin: &str, id: &str, params: &Value, camera: Option<&str>) {
+pub fn release(r: &Rig, plugin: &str, id: &str, params: &Value, camera: Option<&str>) {
     let params = with_camera(params, camera);
     host(r, |host| host.release_action(plugin, id, &params));
 }
@@ -124,7 +124,7 @@ fn forget_sent(r: &Rig) {
 }
 
 /// Every plugin's settings of a camera, as the file will have them.
-fn saved(r: &Rig, id: &str) -> Map<String, Value> {
+pub fn saved(r: &Rig, id: &str) -> Map<String, Value> {
     host(r, |host| PLUGINS.iter().map(|p| (p.to_string(), host.device_config(Some(id), p))).collect())
 }
 

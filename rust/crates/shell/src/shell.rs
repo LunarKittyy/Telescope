@@ -1485,7 +1485,7 @@ impl State {
             self.bus.emit(Event::CardFolded { key, folded: true });
         }
         *self.slot_memory.borrow_mut() = window.output_slots.iter().filter_map(|(id, slot)| Some((id.clone(), u32::try_from(slot.as_u64()?).ok()?))).collect();
-        *self.mic_only.borrow_mut() = profiles::mic_only(cfg);
+        self.mic_only.borrow_mut().extend(profiles::mic_only(cfg));
         if cfg[profiles::CAMERAS_OFF] == true {
             self.cover_cameras(true);
         }
@@ -1510,6 +1510,12 @@ impl State {
             }
         }
         self.apply_device_profile(window.selected_device.as_deref(), cfg);
+        if cfg[profiles::MIC_MUTED] == true {
+            self.mic.1 = true; // also without its plugin, for when that is back
+            if let Some(i) = self.index("microphone") {
+                self.call(i, |p, host| p.run_action(host, "microphone.mute", &json!({"mode": "on"})));
+            }
+        }
         // What's picked is Connection's to say (conn.selected_device): the file's own field may be damaged or out of step with it
         if let Some(connection) = self.plugin_config("connection") {
             self.selected = connection.get("selected_phone").and_then(Value::as_str).map(str::to_string);
@@ -1567,6 +1573,13 @@ impl State {
         now.into_iter().for_each(|held| self.release(held));
     }
 
+    /// The switches keys hold on this camera behind the panels.
+    fn take_held_there(&mut self, camera: &str) -> Vec<Held> {
+        let (there, others) = std::mem::take(&mut self.held_switches).into_iter().partition(|h| h.copy.is_some() && h.params["camera"].as_str() == Some(camera));
+        self.held_switches = others;
+        there
+    }
+
     /// A held switch goes back to how it was, on the camera it was switched on.
     pub(crate) fn release(&mut self, held: Held) {
         let Held { plugin, id, params, copy } = held;
@@ -1576,6 +1589,18 @@ impl State {
             (Some(copy), Some(camera)) => _ = self.at_camera(i, camera, Some(copy), release),
             _ => _ = self.call(i, release),
         }
+    }
+
+    /// The same for a key nobody let go of, which shows and unmutes nothing.
+    fn release_lost(&mut self, mut held: Held) {
+        held.params["lost"] = Value::Bool(true);
+        self.release(held);
+    }
+
+    /// No key is held any more, for the last save.
+    pub(crate) fn end_holds(&mut self) {
+        self.each(|p, host| p.on_keys_over(host));
+        std::mem::take(&mut self.held_switches).into_iter().for_each(|held| self.release_lost(held));
     }
 
     /// A camera that was removed keeps no settings.
@@ -2068,6 +2093,11 @@ impl State {
                     // As at the start: Connection takes the restored selection as the one whose settings the panels hold
                     self.each(|p, host| p.on_plugins_ready(host));
                     self.save_worked();
+                    // What a hand switched off meanwhile stays off, and isn't in this file yet
+                    if self.mic_put_off {
+                        self.switch_mics_off();
+                    }
+                    self.effects.push(Effect::SaveSoon);
                     true
                 }
                 Err(e) => {
@@ -2102,7 +2132,8 @@ impl State {
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
-        profiles::set_cameras_off(&mut cfg, self.camera_cover.on());
+        profiles::set_flag(&mut cfg, profiles::CAMERAS_OFF, self.camera_cover.on());
+        profiles::set_flag(&mut cfg, profiles::MIC_MUTED, self.mic.1);
         let aside = self.file.saves_aside();
         if self.file.save(&mut cfg) && (aside || !self.file.holds_changes()) {
             if !aside {
@@ -2266,6 +2297,7 @@ impl State {
 
     pub fn forget_device_settings(&mut self, id: &str) {
         self.held_files.retain(|(camera, ..)| camera != id);
+        self.take_held_there(id); // the key coming up would save its settings again
         self.asked_for_files.iter_mut().filter(|(_, camera)| camera.as_deref() == Some(id)).for_each(|(_, camera)| *camera = Some(String::new()));
         self.slot_memory.borrow_mut().remove(id);
         self.grid.borrow_mut().remove(id);
@@ -2286,6 +2318,8 @@ impl State {
     /// so a file written at any point in between holds them under a phone it lists. Panels that show new get them at once.
     pub fn move_device_settings(&mut self, old: &str, new: &str) {
         let shown = self.selected.as_deref() == Some(new);
+        // A key still held only knows the old id. Nobody let go of it, so nothing is shown for it
+        self.take_held_there(old).into_iter().for_each(|held| self.release_lost(held));
         self.forget_after_save.push(old.to_string());
         for camera in self.held_files.iter_mut().map(|(id, ..)| id).chain(self.asked_for_files.iter_mut().filter_map(|(_, id)| id.as_mut())).filter(|id| *id == old) {
             *camera = new.to_string();
@@ -3022,6 +3056,29 @@ mod tests {
         heard.lock().unwrap().clear();
         assert!(s.save_now());
         assert_eq!(*heard.lock().unwrap(), ["config", "ready"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_camera_and_mic_switched_off_while_the_file_couldnt_be_read_stay_off_after_a_restart() {
+        let mut s = state();
+        let on = json!({"plugin_configs": {"microphone": {"enabled": true}}});
+        s.file.save(&mut json!({"selected_device": "A", "devices": {"A": on, "B": on}, "cameras": [{"source": "A", "output": 0}, {"source": "B", "output": 1}]}));
+        locked(&s, 0o000);
+        s.apply_saved_config();
+        s.cover_cameras(true);
+        s.mic_only.borrow_mut().insert("A".into());
+        s.bus.emit(Event::MicSwitched { on: false });
+        s.deliver_events();
+        locked(&s, 0o600);
+        s.effects.clear();
+        assert!(s.save_now(), "the file is taken in");
+        assert!(s.camera_cover.on());
+        assert!(s.effects.contains(&Effect::SaveSoon), "what a hand switched off isn't in the file yet");
+        assert!(s.save_now());
+        let cfg = s.file.load();
+        assert_eq!((&cfg["cameras_off"], &cfg["devices"]["A"]["mic_only"]), (&json!(true), &json!(true)));
+        assert_eq!(cfg["devices"]["B"]["plugin_configs"]["microphone"]["enabled"], json!(false));
     }
 
     #[test]
