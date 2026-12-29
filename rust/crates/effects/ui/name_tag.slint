@@ -11,30 +11,21 @@ component StyleLook inherits Rectangle {
     height: Theme.u(12);
     border-radius: look == 1 ? self.height / 2 : Theme.u(2);
     background: off ? Theme.dis : look == 3 ? transparent : back;
-    if look == 3 && !off: Text {
+    if look == 3 && !off: Word {
         x: Theme.u(0.5);
         y: Theme.u(0.5);
         width: parent.width;
-        height: parent.height;
         text: root.text;
-        font-family: Theme.font;
-        font-size: Theme.body;
         font-weight: Theme.w-value;
-        color: #000000;
+        ink: #000000;
         horizontal-alignment: center;
-        vertical-alignment: center;
         overflow: elide;
     }
-    Text {
-        width: parent.width;
-        height: parent.height;
+    Word {
         text: root.text;
-        font-family: Theme.font;
-        font-size: Theme.body;
         font-weight: Theme.w-value;
-        color: off ? Theme.trough : ink;
+        ink: off ? Theme.trough : ink;
         horizontal-alignment: center;
-        vertical-alignment: center;
         overflow: elide;
     }
 }
@@ -185,17 +176,15 @@ export component NameTagCard inherits Card {
                 root.size-current = i;
                 root.choice-picked(2, i);
             }
-            for i in 3: Text {
+            for i in 3: Word {
                 x: i * sizes.pitch;
                 width: sizes.cell-width;
                 height: sizes.art-height;
                 text: "Aa";
-                font-family: Theme.font;
                 font-size: i == 0 ? Theme.small : i == 1 ? Theme.card-title : Theme.body * 2;
                 font-weight: Theme.w-value;
-                color: sizes.shown == i ? Theme.ink : Theme.ink2;
+                ink: sizes.shown == i ? Theme.ink : Theme.ink2;
                 horizontal-alignment: center;
-                vertical-alignment: center;
             }
         }
     }

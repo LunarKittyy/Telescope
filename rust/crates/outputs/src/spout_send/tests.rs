@@ -414,7 +414,7 @@ fn a_picture_that_stays_solid_is_told_after_a_few_looks() {
     for _ in 1..SOLID_LOOKS {
         look(&mut p, &mut host);
     }
-    assert_eq!((&p.props()["cut-note"], &p.props()["status-kind"]), (&json!("An effect or layout fills the background in"), &json!("status_ok")));
+    assert_eq!((&p.props()["cut-note"], &p.props()["status-kind"]), (&json!("An effect or layout fills in the background"), &json!("status_ok")));
     p.shared.states.lock().unwrap().insert("phone-a".into(), State::Sending(640, 480));
     look(&mut p, &mut host);
     assert_eq!(p.props()["cut-note"], json!(""));

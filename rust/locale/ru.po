@@ -295,8 +295,8 @@ msgstr "Все камеры"
 msgid "All frame steps"
 msgstr "Все этапы кадра"
 
-msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
-msgstr "Все его камеры идут в отдельную виртуальную камеру. Любую из них можно вынести отдельно."
+msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
+msgstr ""
 
 msgid "All phones"
 msgstr "Все телефоны"
@@ -393,8 +393,8 @@ msgstr "Приложение использует камеру"
 msgid "An app is using the camera or the mic is live"
 msgstr "Приложение использует камеру или включен микрофон"
 
-msgid "An effect or layout fills the background in"
-msgstr "Эффект или макет уже заполняет фон"
+msgid "An effect or layout fills in the background"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Необязательная мелкая строка под именем — например, должность."
@@ -2414,8 +2414,8 @@ msgstr "Первый свет"
 msgid "Fit its shape"
 msgstr "По форме видео"
 
-msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
-msgstr "Еще пять, без своей виртуальной камеры у каждой. Они идут в «Одну картинку» или в программы, например OBS."
+msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Исправляй текст или добавляй язык без какого-либо программирования."
@@ -2987,9 +2987,6 @@ msgstr "Сколько данных отправляет телефон. «Сб�
 msgid "How much each press changes it"
 msgstr "Шаг изменения при каждом нажатии"
 
-msgid "How much of it is in the colour, from 0 to 255."
-msgstr "Сколько здесь этого цвета, от 0 до 255."
-
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "Сколько трансляции обрезается снизу, в процентах от её высоты."
 
@@ -3001,6 +2998,9 @@ msgstr "Сколько трансляции обрезается справа, �
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Сколько трансляции обрезается сверху, в процентах от её высоты."
+
+msgid "How much of this colour is mixed in, from 0 to 255."
+msgstr ""
 
 msgid "How much room there is between and inside controls"
 msgstr "Сколько места между элементами управления и внутри них"
@@ -3233,8 +3233,8 @@ msgstr[0] "Нужен плагин {plugins}, которого нет в это�
 msgstr[1] "Нужны плагины {plugins}, которых нет в этой версии Telescope."
 msgstr[2] "Нужны плагины {plugins}, которых нет в этой версии Telescope."
 
-msgid "It needs no virtual camera of its own. While others stream it starts right away."
-msgstr "Своя виртуальная камера не нужна. Если другие камеры уже транслируют, она запускается сразу."
+msgid "It needs no virtual camera of its own. While others stream, it starts right away."
+msgstr ""
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4243,6 +4243,13 @@ msgstr "Нет стабильной картинки для анализа. По
 msgid "No stream"
 msgstr "Нет трансляции"
 
+msgid "No video"
+msgstr ""
+
+#, python-brace-format
+msgid "No video from {name}"
+msgstr ""
+
 msgid "No wait"
 msgstr "Без паузы"
 
@@ -4507,9 +4514,6 @@ msgstr "Выключено, пока не выберешь, куда он иде
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Выключено до перезапуска Telescope из-за сбоя видеокарты"
-
-msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr "Выключено: макет, на который ты нажимаешь, открывается для редактирования, пока его не покажешь. Горячие клавиши и главное окно всегда переключают сразу."
 
 msgid "Offline"
 msgstr "Не в сети"
@@ -5884,8 +5888,13 @@ msgstr "Сохранить"
 msgid "Save and load groups of settings with one click."
 msgstr "Сохраняй и загружай наборы настроек одним нажатием."
 
+msgctxt "layout"
 msgid "Save as new"
-msgstr "Сохранить как новый"
+msgstr ""
+
+msgctxt "preset"
+msgid "Save as new"
+msgstr ""
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Сохрани все текущие настройки в этом пресете для карточек, которые включены."
@@ -7871,8 +7880,8 @@ msgstr "Этот адрес не отправляет видео, которое
 msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
 msgstr "Этот адрес ведет к записи или к эфиру, который уже закончился. Telescope воспроизводит только прямые трансляции."
 
-msgid "That address is a web page. Enter the address of the video itself."
-msgstr "Этот адрес ведет на веб-страницу. Введи адрес самого видео."
+msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
+msgstr ""
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9866,6 +9875,9 @@ msgstr "Когда ни одно приложение не использует 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Когда ни одно приложение не использует камеру (только если Telescope запустил трансляцию)"
 
+msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "When switched on, it can:"
 msgstr "Если включено, он может:"
 
@@ -10209,6 +10221,7 @@ msgstr "Масштабировано на этом компьютере"
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "Масштабировано на этом компьютере, так как этот объектив не поддерживает зум"
 
+#. stands for a camera's name in a shortcut, when it has none any more
 msgid "a camera that's gone"
 msgstr "камера, которой больше нет"
 
@@ -10591,6 +10604,7 @@ msgctxt "search"
 msgid "mirror upside down"
 msgstr "зеркало отразить вверх ногами перевернуть mirror upside down"
 
+#. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
 msgstr "отражено"
 
@@ -10825,6 +10839,7 @@ msgstr "размер текста шрифт больше меньше круп�
 msgid "the ISO"
 msgstr "ISO"
 
+#. stands for a camera with no known name, inside another sentence
 msgid "the camera"
 msgstr "камера"
 
@@ -10846,6 +10861,7 @@ msgstr "телефон не отвечает по USB"
 msgid "the phone plugged in over USB is a different one"
 msgstr "по USB подключен другой телефон"
 
+#. fills {what} in "{camera} still shows {what}"
 msgid "the picture from before"
 msgstr "картинка с прошлого раза"
 
@@ -10909,6 +10925,7 @@ msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "обновление обновить новая версия релиз скачать установить свежая последняя update upgrade new version release download install latest"
 
+#. in a saved preset's summary, after the zoom: "1.5×, upside down"
 msgid "upside down"
 msgstr "вверх ногами"
 
@@ -11003,6 +11020,7 @@ msgstr "У {camera} включен эффект, который не работ�
 msgid "{camera} isn't on"
 msgstr "{camera}: выключено"
 
+#. {what} is a layout's name, a kind of camera or "the picture from before"
 #, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr "{camera} все еще показывает {what}"
@@ -11340,6 +11358,7 @@ msgstr "{on} из {total} вкл."
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} меняет масштаб и положение"
 
+#. the name of a status bar number; {part} is one part of the computer's work
 #, python-brace-format
 msgid "{part}, load"
 msgstr "{part}, нагрузка"
@@ -11541,6 +11560,7 @@ msgstr "{value} (больше недоступно)"
 msgid "{what} ({camera})"
 msgstr "{what} ({camera})"
 
+#. {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
 #, python-brace-format
 msgid "{what} ({camera}). {missed} isn't on."
 msgstr "{what} ({camera}). {missed}: выключено."

@@ -2,6 +2,7 @@
 
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
+import { Word } from "word.slint";
 import { Icons } from "../icons.slint";
 import { Reveal } from "folds.slint";
 import { Icon, FocusRing, TouchRing, IconButton, KeyFocus } from "basics.slint";
@@ -214,16 +215,13 @@ component ChannelBox inherits Rectangle {
         keeps-focus: true;
         committed(text) => { root.committed(text); }
     }
-    Text {
+    Word {
         x: Theme.u(5);
         width: Theme.u(6);
-        height: parent.height;
         text: letter;
-        font-family: Theme.font;
         font-size: Theme.small;
         font-weight: Theme.w-label;
-        color: Theme.faint;
-        vertical-alignment: center;
+        ink: Theme.faint;
     }
 }
 

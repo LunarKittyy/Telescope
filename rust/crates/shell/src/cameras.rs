@@ -29,7 +29,7 @@ const SENDS: &str = "spout_send";
 pub(crate) const PICTURE_ID: &str = "\u{1}picture";
 
 /// Why the picture doesn't go out while others stream: it goes out in place of a camera that isn't needed anywhere else.
-pub(crate) const NO_CARRIER: &str = n_("All its cameras go to a virtual camera of their own. Take one of them out there.");
+pub(crate) const NO_CARRIER: &str = n_("All its cameras have their own virtual camera. Take one off its virtual camera.");
 
 #[derive(Default)]
 pub(crate) struct Cameras {
@@ -803,7 +803,9 @@ impl Window {
             tr("Not on {camera} yet").field("camera", &camera)
         } else {
             let shown = if picture.on { picture.layout.clone() } else { self.streaming_to(0).map(|s| s.kind.name()).unwrap_or_default() };
+            // Translators: fills {what} in "{camera} still shows {what}"
             let what = if shown.is_empty() { tr("the picture from before") } else { shown };
+            // Translators: {what} is a layout's name, a kind of camera or "the picture from before"
             tr("{camera} still shows {what}").field("camera", &camera).field("what", what)
         };
         let _ = crate::same::set(&self.ui, "picture-title", text(spec.short));
@@ -1024,28 +1026,39 @@ fn shows(picture: &PictureNow, id: &str) -> bool {
     picture.cameras.iter().any(|(camera, _)| camera == id)
 }
 
-/// How a stream is doing: in a word or two, the colour for that, and what's wrong.
-fn doing(source: &SourceRef, waits: bool, covered: bool) -> (String, &'static str, String) {
+/// How a stream is doing in a word or two, and the colour for that.
+pub(crate) fn word(source: &SourceRef, covered: bool) -> (String, &'static str) {
     let st = source.state.borrow();
-    let trouble = matches!(st.status.1.as_str(), "warn" | "err") && !st.connected;
+    let mic_alone = st.camera_off || st.session.as_ref().is_some_and(|s| s.worker.is_none());
+    if st.trouble.is_some() && !st.connected {
+        (tr("No video"), "status_warn")
+    } else if st.recovering {
+        // One that never gave a picture has nothing to go back to
+        (if st.was_connected || mic_alone { tr("Reconnecting") } else { tr("Waiting") }, "status_warn")
+    } else if mic_alone || covered && st.connected {
+        (tr("Camera off"), "status_dim")
+    } else if st.connected {
+        (tr("Live"), "status_ok")
+    } else if st.status.1 == "warn" {
+        (tr("Waiting"), "status_warn")
+    } else {
+        (tr("Connecting"), "status_dim")
+    }
+}
+
+/// How a stream is doing at its place: in a word or two, the colour for that, and what's wrong.
+fn doing(source: &SourceRef, waits: bool, covered: bool) -> (String, &'static str, String) {
     let (state, kind) = if waits {
         (tr("Waiting"), "status_dim")
     } else if !source.has_session() {
         (tr("Starting"), "status_dim")
-    } else if st.recovering {
-        (tr("Reconnecting"), "status_warn")
-    } else if trouble {
-        (tr("Waiting"), "status_warn")
-    } else if st.camera_off || covered && st.connected {
-        (tr("Camera off"), "status_dim")
-    } else if let Some(fps) = st.fps_text.parse::<f32>().ok().filter(|_| st.connected) {
-        (tr("{fps} fps").field("fps", fps.round()), "status_ok")
-    } else if st.connected {
-        (tr("Live"), "status_ok")
     } else {
-        (tr("Connecting"), "status_dim")
+        word(source, covered)
     };
-    (state, kind, if trouble { st.status.0.clone() } else { String::new() })
+    let st = source.state.borrow();
+    let fps = st.fps_text.parse::<f32>().ok().filter(|_| kind == "status_ok");
+    let trouble = matches!(st.status.1.as_str(), "warn" | "err") && !st.connected;
+    (fps.map_or(state, |fps| tr("{fps} fps").field("fps", fps.round())), kind, if trouble { st.status.0.clone() } else { String::new() })
 }
 
 /// The place a callback is about, its first argument. A list that shuts says -1.

@@ -4,6 +4,7 @@
 import { Spoken } from "spoken.slint";
 import { Reveal } from "folds.slint";
 import { Theme } from "../theme.slint";
+import { Word } from "word.slint";
 import { Icon, KeyFocus, FocusRing } from "basics.slint";
 import { Icons } from "../icons.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
@@ -20,6 +21,8 @@ export global TextCap {
 export component TextField inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder;
+    // A placeholder too long for the box takes a second line and the box grows, in place of being cut short
+    in property <bool> wraps;
     in property <string> label;
     // A tooltip while the box isn't being typed in: its name, then a line or two more
     in property <string> tip;
@@ -48,7 +51,8 @@ export component TextField inherits Rectangle {
         input.clear-focus();
     }
     out property <string> control-kind: "field";
-    height: Theme.row;
+    property <bool> tall: wraps && shown.preferred-width > input.width + 0.5px;
+    height: tall ? max(Theme.row, lines.preferred-height + Theme.u(5)) : Theme.row;
     border-radius: Theme.r-ctl;
     border-width: !enabled ? Theme.outline-w : input.has-focus ? Theme.stroke : Theme.ctl-outline-w(touch.has-hover, false);
     background: !enabled ? Theme.raise.mix(Theme.card, 0.4) : touch.has-hover && !input.has-focus ? Theme.hover : Theme.raise;
@@ -67,30 +71,38 @@ export component TextField inherits Rectangle {
         }
     }
     if has-icon: Icon { x: 7px; source: icon; tint: Theme.ink2; width: 16px; height: 16px; accessible-role: none; }
-    if text == "" && placeholder != "": Text {
+    // Measured even while something is typed, so the box keeps its height
+    lines := Text {
         x: input.x;
+        y: 0px;
         width: input.width;
-        height: parent.height;
-        text: placeholder;
-        accessible-role: none;
+        height: Theme.words-height(root.height, self.font-size, self.preferred-height);
+        text: root.wraps ? root.placeholder : "";
+        visible: root.tall && root.text == "";
+        color: root.enabled ? Theme.faint : Theme.dis;
         font-family: Theme.font;
         font-size: Theme.body;
-        color: enabled ? Theme.faint : Theme.dis;
-        horizontal-alignment: root.align-right ? right : left;
+        wrap: word-wrap;
+        overflow: elide;
         vertical-alignment: center;
+        accessible-role: none;
+    }
+    if text == "" && placeholder != "" && !tall: Word {
+        x: input.x;
+        width: input.width;
+        text: placeholder;
+        accessible-role: none;
+        ink: enabled ? Theme.faint : Theme.dis;
+        horizontal-alignment: root.align-right ? right : left;
         overflow: elide;
     }
     // A box that isn't being edited shows its text through this one, which can end in an ellipsis where the box's own can only cut off
-    if text != "" && !input.has-focus: Text {
+    if text != "" && !input.has-focus: Word {
         x: input.x;
         width: input.width;
-        height: parent.height;
         text: root.text;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: enabled ? Theme.ink : Theme.dis;
+        ink: enabled ? Theme.ink : Theme.dis;
         horizontal-alignment: root.align-right ? right : left;
-        vertical-alignment: center;
         overflow: elide;
         accessible-role: none;
     }
@@ -102,7 +114,7 @@ export component TextField inherits Rectangle {
         opacity: 0;
         shown := Text { text: root.text != "" ? root.text : placeholder; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
     }
-    property <bool> cut: shown.preferred-width > input.width + 0.5px;
+    property <bool> cut: !tall && shown.preferred-width > input.width + 0.5px;
     // An empty box that has the focus can still say the placeholder it cuts short (Settings opens with the focus in its search)
     Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; cut: root.cut ? shown.text : ""; hover: touch.has-hover; inert: !root.enabled; enabled: !input.has-focus || (root.text == "" && root.cut); }
     // The box is the TouchArea's child: a text box takes the pointer over its text, but a TouchArea round it still sees it, so the field hovers there too
@@ -113,7 +125,9 @@ export component TextField inherits Rectangle {
         input := TextInput {
             x: has-icon ? 39px : 13px;
             width: root.width - self.x - (clearable && text != "" ? 30px : 13px);
-            height: root.height;
+            // Where the Word that shows it has it
+            y: 0px;
+            height: Theme.word-height(root.height, self.font-size);
             text <=> root.text;
             enabled: root.enabled;
             font-family: Theme.font;
@@ -306,14 +320,11 @@ export component PictureField inherits Rectangle {
                 tint: set ? hue : Theme.dis;
             }
         }
-        name-text := Text {
+        name-text := Word {
             text: name;
             overflow: elide;
-            font-family: Theme.font;
-            font-size: Theme.body;
             font-weight: Theme.w-value;
-            color: !enabled ? Theme.dis : set ? Theme.ink : Theme.ink2;
-            vertical-alignment: center;
+            ink: !enabled ? Theme.dis : set ? Theme.ink : Theme.ink2;
             horizontal-stretch: 1;
             min-width: 0px;
             accessible-role: none;

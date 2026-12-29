@@ -38,6 +38,7 @@ class CardHeader @JvmOverloads constructor(context: Context, attrs: AttributeSet
         title = TextView(context).apply {
             this.text = text
             setTextAppearance(R.style.TextAppearance_Telescope_CardTitle)
+            includeFontPadding = false
             ViewCompat.setAccessibilityHeading(this, true)
         }
         addView(title, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(11) })

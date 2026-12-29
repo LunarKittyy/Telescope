@@ -99,6 +99,8 @@ pub struct Window {
     tidied: Cell<std::time::Instant>,
     /// The number of the picture a thread is reading back from the card for the preview, so one isn't started twice.
     landing: Cell<u64>,
+    /// Makes the pictures a start opens onto, while one does.
+    opener: RefCell<Option<crate::start_art::Opener>>,
     /// The size the preview was last painted at, to notice a stage that changed under a stalled stream.
     painted_size: Cell<(u32, u32)>,
     /// The stage the last paint filled, so a resized stage can be told from a frame of another size
@@ -700,6 +702,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         painted: Cell::new(0),
         tidied: Cell::new(std::time::Instant::now()),
         landing: Cell::new(0),
+        opener: RefCell::default(),
         painted_size: Cell::new((0, 0)),
         painted_stage: Cell::new((0, 0)),
         painted_source: Cell::new(0),
@@ -1421,6 +1424,12 @@ impl Window {
                 }
                 self.state.borrow_mut().effects.push(Effect::CameraOn { on: true, auto: false });
             }
+            Pressed::Action(IssueDoes::ChangeAddress { source_id }) => {
+                // The dialog is the Sources tab's
+                self.state.borrow_mut().effects.push(Effect::OpenSettings("sources".into()));
+                self.process();
+                self.emit(telescope_core::event::Event::SourceAddressRequested { source_id });
+            }
             Pressed::Dismissed => {
                 if key == "plugins_off" {
                     let s = self.state.borrow_mut();
@@ -1659,6 +1668,7 @@ impl Window {
         let stream_gen = match prop("stream-gen") { Some(SValue::Number(n)) => n as i32, _ => 0 };
         if self.painted_gen.replace(stream_gen) != stream_gen {
             self.painted.set(0);
+            self.opener.take();
         }
         // _clear: nothing to show, on the pop-out too, and the next stream's first frame is a new one whatever its number
         if !on("camera-on") || !self.is_streaming() {
@@ -1666,6 +1676,7 @@ impl Window {
                 let _ = p.set_property("has-frame", SValue::Bool(false));
             }
             self.painted.set(0);
+            self.opener.take();
             return;
         }
         let Some((picture, number)) = self.preview_picture() else { return };
@@ -2118,6 +2129,7 @@ impl Window {
             if let Some(p) = self.popout.borrow_mut().take() {
                 let _ = p.hide();
             }
+            crate::start_art::forget_stage(1);
             self.popout_place.take();
             self.set_popout_open(false);
             self.layers_drawn.take();
@@ -2203,13 +2215,21 @@ impl Window {
 
     /// Hands the start animation the picture it opens onto, for as long as it does. False while its first one isn't in memory yet.
     fn show_opening(&self, picture: &telescope_core::media::PipelineFrame, popout: bool) -> bool {
-        let Some(stage) = crate::start_art::wants_picture(i32::from(popout)) else { return true };
+        let at = i32::from(popout);
+        let Some(stage) = crate::start_art::wants_picture(at) else {
+            self.opener.take();
+            return true;
+        };
         let Some(services) = &self.services else { return true };
-        let Some(frame) = self.preview_in_memory(picture, false) else { return self.painted.get() != 0 };
-        let (w, h) = crate::preview::fit_within((frame.width, frame.height), stage);
-        let rgba = services.media.scaler().rgba(&frame, w, h);
-        crate::start_art::give_picture(i32::from(popout), &rgba, (w, h), if popout { [0; 3] } else { self.stage_ground() });
-        true
+        let up = self.painted.get() != 0;
+        let Some(frame) = self.preview_in_memory(picture, false) else { return up };
+        let mut opener = self.opener.borrow_mut();
+        opener.take_if(|o| !o.is_for(at));
+        let opener = opener.get_or_insert_with(|| crate::start_art::Opener::new(at, services.media.scaler(), || {
+            let _ = slint::invoke_from_event_loop(|| with_window(|w| w.frame_ready()));
+        }));
+        let size = crate::preview::fit_within((frame.width, frame.height), stage);
+        opener.show(&frame, size, if popout { [0; 3] } else { self.stage_ground() }) || up
     }
 
     /// What lies round the picture on the card's stage.

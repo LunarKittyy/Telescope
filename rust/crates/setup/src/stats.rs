@@ -367,6 +367,7 @@ fn rows_listing(snap: &Snapshot, s: &SourceSnapshot, view: View, ctx: &Context, 
             parts.sort_by_key(|p| p.part);
             for p in parts {
                 let name = p.part.name();
+                // Translators: the name of a status bar number; {part} is one part of the computer's work
                 let bar_name = tr("{part}, load").field("part", name.clone());
                 out.push(Row::line(&name, p.text()).pin(&format!("{PIN_LOAD}{}", p.part.key())).bar("", bar_name));
             }

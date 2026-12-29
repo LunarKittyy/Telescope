@@ -4,6 +4,7 @@
 // Read the Tooltips section of rust/crates/ui-kit/STYLE.md.
 
 import { Theme } from "../theme.slint";
+import { Word } from "word.slint";
 import { WindowBox } from "window-box.slint";
 import { Shortcuts } from "shortcut-menu.slint";
 import { Peeks } from "peeks.slint";
@@ -148,17 +149,13 @@ component KeyCap inherits Rectangle {
     border-color: Theme.outline;
     preferred-width: max(Theme.u(8), cap.preferred-width + Theme.u(4));
     horizontal-stretch: 0;
-    cap := Text {
+    cap := Word {
         accessible-role: none;
-        width: parent.width;
-        height: parent.height;
         text: root.text;
-        font-family: Theme.font;
         font-size: Theme.tiny;
         font-weight: Theme.w-value;
-        color: Theme.ink2;
+        ink: Theme.ink2;
         horizontal-alignment: center;
-        vertical-alignment: center;
     }
 }
 

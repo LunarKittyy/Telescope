@@ -22,7 +22,7 @@ use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, Decoder, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
-use telescope_core::source::{ControlClient, SourceAbout, SourceStills, StreamSource};
+use telescope_core::source::{ControlClient, Mends, SourceAbout, SourceStills, StreamSource, Trouble};
 use telescope_core::ui::{ActionSpec, CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
 
 mod actions;
@@ -369,6 +369,11 @@ impl StreamSource for WebcamSource {
     }
     fn waiting_text(&self) -> String {
         self.waiting.lock().unwrap().clone()
+    }
+    fn trouble(&self) -> Option<Trouble> {
+        use webcam_capture::{BUSY_TEXT, CLAIMED_TEXT, DENIED_TEXT, OBS_OFF_TEXT};
+        let person = |text: &str| [BUSY_TEXT, CLAIMED_TEXT, DENIED_TEXT, OBS_OFF_TEXT].iter().any(|t| tr(t) == text);
+        Some(self.waiting_text()).filter(|text| !text.is_empty()).map(|text| Trouble { mends: if person(&text) { Mends::Person } else { Mends::Waiting }, text })
     }
     fn stills(&self) -> Option<Arc<dyn SourceStills>> {
         // A DSLR takes full photos through the camera thread that streams its live view, on Linux and on Windows

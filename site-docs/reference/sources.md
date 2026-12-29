@@ -230,6 +230,8 @@ It accepts only 8-bit H.264 and has no sound, camera settings or photos. Encrypt
 There's also **HTTP**, for a live stream with an `http://` or `https://` address, like `http://192.168.1.20:8080/video`. HLS (`.m3u8`), MPEG-TS, FLV, MP4 and Matroska streams work, and so does MJPEG from IP Webcam, ESP32 camera boards, OctoPrint and older IP cameras. A user name and password go in the address as `user:password@` and are kept like RTSP's. `https://` works if the certificate is trusted.
 
 HLS comes in parts and is usually a few seconds behind, or about one second with low-latency HLS. If it has several qualities, Telescope picks the one that fits your canvas size. An address that answers with one JPEG each time, like an ESP32 board's `/capture`, is asked for a new picture 5 times a second. Recordings and encrypted streams don't play.
+
+If the address opens a web page, like `http://192.168.1.20:8080` for IP Webcam, Telescope looks for the video behind it: what the page itself shows, then `/video`, `/stream` and the usual addresses of ESP32 boards and OctoPrint. It only asks that device and saves the address that works. If it finds nothing, enter the right one with **Change address** in the banner.
 {% </upcoming> %}
 
 {% <upcoming version="5.5.0"> %}

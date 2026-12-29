@@ -295,8 +295,8 @@ msgstr "सभी कैमरे"
 msgid "All frame steps"
 msgstr "सभी फ़्रेम चरण"
 
-msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
-msgstr "इसके सभी कैमरे अपने-अपने वर्चुअल कैमरे पर जाते हैं. उनमें से एक को वहाँ से हटाएं."
+msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
+msgstr ""
 
 msgid "All phones"
 msgstr "सभी फ़ोन"
@@ -393,8 +393,8 @@ msgstr "कोई ऐप कैमरे का इस्तेमाल कर 
 msgid "An app is using the camera or the mic is live"
 msgstr "कोई ऐप कैमरे का इस्तेमाल कर रहा है या माइक चालू है"
 
-msgid "An effect or layout fills the background in"
-msgstr "कोई इफ़ेक्ट या लेआउट बैकग्राउंड भर रहा है"
+msgid "An effect or layout fills in the background"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "आपके नाम के नीचे एक वैकल्पिक छोटी लाइन, जैसे आपका पद."
@@ -2411,8 +2411,8 @@ msgstr "पहली रोशनी"
 msgid "Fit its shape"
 msgstr "आकार में फ़िट करें"
 
-msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
-msgstr "पाँच और, हर एक का अपना वर्चुअल कैमरा नहीं. वे एक तस्वीर में या OBS जैसे प्रोग्राम में जाते हैं."
+msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "बिना किसी कोडिंग के कोई टेक्स्ट ठीक करें या कोई भाषा जोड़ें."
@@ -2984,9 +2984,6 @@ msgstr "फ़ोन कितना डेटा भेजता है. सा
 msgid "How much each press changes it"
 msgstr "प्रत्येक प्रेस इसे कितना बदलता है"
 
-msgid "How much of it is in the colour, from 0 to 255."
-msgstr "रंग में इसका कितना हिस्सा है, 0 से 255 तक."
-
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "स्ट्रीम की ऊँचाई के कितने प्रतिशत हिस्से को नीचे से काटा जाए."
 
@@ -2998,6 +2995,9 @@ msgstr "स्ट्रीम की चौड़ाई के कितने �
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "स्ट्रीम की ऊँचाई के कितने प्रतिशत हिस्से को ऊपर से काटा जाए."
+
+msgid "How much of this colour is mixed in, from 0 to 255."
+msgstr ""
 
 msgid "How much room there is between and inside controls"
 msgstr "कंट्रोल के बीच और अंदर कितनी जगह हो"
@@ -3228,8 +3228,8 @@ msgid_plural "It needs plugins called {plugins}, which this version of Telescope
 msgstr[0] "इसे {plugins} नाम का एक प्लगइन चाहिए, जो इस Telescope वर्शन में नहीं है."
 msgstr[1] "इसे {plugins} नाम के प्लगइन चाहिए, जो इस Telescope वर्शन में नहीं हैं."
 
-msgid "It needs no virtual camera of its own. While others stream it starts right away."
-msgstr "इसे अपने वर्चुअल कैमरे की ज़रूरत नहीं. दूसरे स्ट्रीम हो रहे हों तो यह तुरंत शुरू होता है."
+msgid "It needs no virtual camera of its own. While others stream, it starts right away."
+msgstr ""
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4233,6 +4233,13 @@ msgstr "विश्लेषण के लिए कोई स्थिर त�
 msgid "No stream"
 msgstr "कोई स्ट्रीम नहीं"
 
+msgid "No video"
+msgstr ""
+
+#, python-brace-format
+msgid "No video from {name}"
+msgstr ""
+
 msgid "No wait"
 msgstr "बिना देरी"
 
@@ -4497,9 +4504,6 @@ msgstr "जब तक आप चुनते नहीं कि यह कह�
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Telescope रीस्टार्ट करने तक बंद क्योंकि ग्राफ़िक्स कार्ड फ़ेल हो गया"
-
-msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr "बंद होने पर, जिस लेआउट पर आप क्लिक करते हैं वह तब तक सिर्फ़ संपादन के लिए खुलता है जब तक आप उसे दिखाएं. शॉर्टकट और मुख्य विंडो हमेशा तुरंत बदलते हैं."
 
 msgid "Offline"
 msgstr "ऑफ़लाइन"
@@ -5873,8 +5877,13 @@ msgstr "सेव करें"
 msgid "Save and load groups of settings with one click."
 msgstr "एक क्लिक से सेटिंग्स के ग्रुप सेव और लोड करें."
 
+msgctxt "layout"
 msgid "Save as new"
-msgstr "नया सेव करें"
+msgstr ""
+
+msgctxt "preset"
+msgid "Save as new"
+msgstr ""
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "अभी जैसी सेटिंग्स हैं, वे इस प्रीसेट में सेव करें, उन कार्ड के लिए जो चालू हैं."
@@ -7854,8 +7863,8 @@ msgstr "यह पता ऐसा वीडियो नहीं भेजत�
 msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
 msgstr "यह पता रिकॉर्डिंग है, या ऐसी लाइव स्ट्रीम जो खत्म हो चुकी है. Telescope सिर्फ़ लाइव स्ट्रीम चलाता है."
 
-msgid "That address is a web page. Enter the address of the video itself."
-msgstr "यह पता एक वेब पेज है. वीडियो का अपना पता डालें."
+msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
+msgstr ""
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9848,6 +9857,9 @@ msgstr "जब कोई ऐप कैमरे का इस्तेमाल 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "जब कोई ऐप कैमरे का इस्तेमाल नहीं करता (केवल तभी जब Telescope ने स्ट्रीम शुरू की हो)"
 
+msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "When switched on, it can:"
 msgstr "चालू होने पर यह कर सकता है:"
 
@@ -10190,6 +10202,7 @@ msgstr "इस कंप्यूटर पर ज़ूम किया गय�
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "इस कंप्यूटर पर ज़ूम किया गया क्योंकि यह लेंस ज़ूम नहीं कर सकता"
 
+#. stands for a camera's name in a shortcut, when it has none any more
 msgid "a camera that's gone"
 msgstr "वह कैमरा जो अब नहीं है"
 
@@ -10572,6 +10585,7 @@ msgctxt "search"
 msgid "mirror upside down"
 msgstr "मिरर उल्टा सिर नीचे mirror upside down"
 
+#. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
 msgstr "मिरर किया"
 
@@ -10806,6 +10820,7 @@ msgstr "टेक्स्ट साइज़ फ़ॉन्ट बड़ा �
 msgid "the ISO"
 msgstr "ISO"
 
+#. stands for a camera with no known name, inside another sentence
 msgid "the camera"
 msgstr "कैमरा"
 
@@ -10827,6 +10842,7 @@ msgstr "फ़ोन USB पर जवाब नहीं दे रहा ह�
 msgid "the phone plugged in over USB is a different one"
 msgstr "USB पर कनेक्ट फ़ोन कोई दूसरा है"
 
+#. fills {what} in "{camera} still shows {what}"
 msgid "the picture from before"
 msgstr "पहले वाली तस्वीर"
 
@@ -10890,6 +10906,7 @@ msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "अपडेट अपग्रेड नया वर्शन रिलीज़ डाउनलोड इंस्टॉल ताज़ा latest update upgrade new version release download install latest"
 
+#. in a saved preset's summary, after the zoom: "1.5×, upside down"
 msgid "upside down"
 msgstr "उल्टा"
 
@@ -10984,6 +11001,7 @@ msgstr "{camera} पर एक इफ़ेक्ट चालू है जो 
 msgid "{camera} isn't on"
 msgstr "{camera} चालू नहीं है"
 
+#. {what} is a layout's name, a kind of camera or "the picture from before"
 #, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr "{camera} अब भी {what} दिखाता है"
@@ -11315,6 +11333,7 @@ msgstr "{total} में से {on} चालू"
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} ज़ूम और पैन बदल रहा है"
 
+#. the name of a status bar number; {part} is one part of the computer's work
 #, python-brace-format
 msgid "{part}, load"
 msgstr "{part}, लोड"
@@ -11513,6 +11532,7 @@ msgstr "{value} (अब उपलब्ध नहीं)"
 msgid "{what} ({camera})"
 msgstr "{what} ({camera})"
 
+#. {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
 #, python-brace-format
 msgid "{what} ({camera}). {missed} isn't on."
 msgstr "{what} ({camera}). {missed} चालू नहीं है."

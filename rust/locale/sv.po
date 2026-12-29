@@ -294,8 +294,8 @@ msgstr "Alla kameror"
 msgid "All frame steps"
 msgstr "Alla bildsteg"
 
-msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
-msgstr "Alla dess kameror går till var sin virtuella kamera. Ta ut en av dem där."
+msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
+msgstr ""
 
 msgid "All phones"
 msgstr "Alla telefoner"
@@ -392,8 +392,8 @@ msgstr "En app använder kameran"
 msgid "An app is using the camera or the mic is live"
 msgstr "En app använder kameran, eller mikrofonen är igång"
 
-msgid "An effect or layout fills the background in"
-msgstr "En effekt eller layout fyller i bakgrunden"
+msgid "An effect or layout fills in the background"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "En valfri mindre rad under ditt namn, som din roll."
@@ -2410,8 +2410,8 @@ msgstr "Första ljuset"
 msgid "Fit its shape"
 msgstr "Anpassa formen"
 
-msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
-msgstr "Fem till, var och en utan egen virtuell kamera. De går till En bild eller till program som OBS."
+msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Rätta en text eller lägg till ett språk utan någon programmering."
@@ -2983,9 +2983,6 @@ msgstr "Hur mycket data telefonen skickar. Balanserad är säkrare på vanligt W
 msgid "How much each press changes it"
 msgstr "Hur mycket varje tryck ändrar det"
 
-msgid "How much of it is in the colour, from 0 to 255."
-msgstr "Så mycket av den finns i färgen, från 0 till 255."
-
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "Hur mycket av strömmen som klipps bort i nederkanten, i procent av höjden."
 
@@ -2997,6 +2994,9 @@ msgstr "Hur mycket av strömmen som klipps bort på höger sida, i procent av br
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Hur mycket av strömmen som klipps bort upptill, i procent av höjden."
+
+msgid "How much of this colour is mixed in, from 0 to 255."
+msgstr ""
 
 msgid "How much room there is between and inside controls"
 msgstr "Hur mycket utrymme det är mellan och inuti reglagen"
@@ -3227,8 +3227,8 @@ msgid_plural "It needs plugins called {plugins}, which this version of Telescope
 msgstr[0] "Det behöver ett tillägg som heter {plugins}, som den här versionen av Telescope inte har."
 msgstr[1] "Det behöver tillägg som heter {plugins}, som den här versionen av Telescope inte har."
 
-msgid "It needs no virtual camera of its own. While others stream it starts right away."
-msgstr "Den behöver ingen egen virtuell kamera. Medan andra strömmar startar den direkt."
+msgid "It needs no virtual camera of its own. While others stream, it starts right away."
+msgstr ""
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4232,6 +4232,13 @@ msgstr "Ingen stadig bild att analysera. Försök igen medan inget rör sig."
 msgid "No stream"
 msgstr "Ingen ström"
 
+msgid "No video"
+msgstr ""
+
+#, python-brace-format
+msgid "No video from {name}"
+msgstr ""
+
 msgid "No wait"
 msgstr "Ingen väntan"
 
@@ -4496,9 +4503,6 @@ msgstr "Av tills du väljer vart den ska gå."
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Av tills du startar om Telescope eftersom grafikkortet slutade fungera"
-
-msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr "Av, en layout du klickar på öppnas bara för redigering tills du visar den. Kortkommandon och huvudfönstret byter alltid direkt."
 
 msgid "Offline"
 msgstr "Offline"
@@ -5872,8 +5876,13 @@ msgstr "Spara"
 msgid "Save and load groups of settings with one click."
 msgstr "Spara och läs in grupper av inställningar med ett klick."
 
+msgctxt "layout"
 msgid "Save as new"
-msgstr "Spara som ny"
+msgstr ""
+
+msgctxt "preset"
+msgid "Save as new"
+msgstr ""
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Spara hur allt är inställt nu i den här förinställningen, för korten som är på."
@@ -7853,8 +7862,8 @@ msgstr "Den adressen skickar inte video som Telescope kan läsa."
 msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
 msgstr "Den adressen är en inspelning, eller en direktsändning som har slutat. Telescope spelar bara direktsändningar."
 
-msgid "That address is a web page. Enter the address of the video itself."
-msgstr "Den adressen är en webbsida. Ange adressen till själva videon."
+msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
+msgstr ""
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9847,6 +9856,9 @@ msgstr "När ingen app använder kameran (även om jag startade strömmen)"
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "När ingen app använder kameran (bara om Telescope startade strömmen)"
 
+msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "When switched on, it can:"
 msgstr "När det är påslaget kan det:"
 
@@ -10189,6 +10201,7 @@ msgstr "Zoomat på den här datorn"
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "Zoomat på den här datorn eftersom det här objektivet inte kan zooma"
 
+#. stands for a camera's name in a shortcut, when it has none any more
 msgid "a camera that's gone"
 msgstr "en kamera som är borta"
 
@@ -10571,6 +10584,7 @@ msgctxt "search"
 msgid "mirror upside down"
 msgstr "spegelvänd upp och ned upp och ner lodrätt vertikalt mirror upside down"
 
+#. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
 msgstr "spegelvänd"
 
@@ -10805,6 +10819,7 @@ msgstr "textstorlek typsnitt större mindre stor liten zoom läsbar text size fo
 msgid "the ISO"
 msgstr "ISO"
 
+#. stands for a camera with no known name, inside another sentence
 msgid "the camera"
 msgstr "kameran"
 
@@ -10826,6 +10841,7 @@ msgstr "telefonen svarar inte via USB"
 msgid "the phone plugged in over USB is a different one"
 msgstr "telefonen som är inkopplad via USB är en annan"
 
+#. fills {what} in "{camera} still shows {what}"
 msgid "the picture from before"
 msgstr "bilden från förut"
 
@@ -10889,6 +10905,7 @@ msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "uppdatera uppdatering uppgradera ny version utgåva ladda ned ladda ner installera senaste update upgrade release download install latest"
 
+#. in a saved preset's summary, after the zoom: "1.5×, upside down"
 msgid "upside down"
 msgstr "upp och ned"
 
@@ -10983,6 +11000,7 @@ msgstr "{camera} har en effekt på som inte fungerar med Klipp ut."
 msgid "{camera} isn't on"
 msgstr "{camera} är inte på"
 
+#. {what} is a layout's name, a kind of camera or "the picture from before"
 #, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr "{camera} visar fortfarande {what}"
@@ -11314,6 +11332,7 @@ msgstr "{on} av {total} på"
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} flyttar zoom och panorering"
 
+#. the name of a status bar number; {part} is one part of the computer's work
 #, python-brace-format
 msgid "{part}, load"
 msgstr "{part}, belastning"
@@ -11512,6 +11531,7 @@ msgstr "{value} (inte längre tillgängligt)"
 msgid "{what} ({camera})"
 msgstr "{what} ({camera})"
 
+#. {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
 #, python-brace-format
 msgid "{what} ({camera}). {missed} isn't on."
 msgstr "{what} ({camera}). {missed} är inte på."

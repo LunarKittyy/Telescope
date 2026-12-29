@@ -222,6 +222,8 @@ pub enum IssueDoes {
     OpenUrl { url: String },
     /// The panels go to this source's stream and its camera is asked to come back on.
     CameraOnAgain { source_id: Option<String> },
+    /// Opens Change address for this source.
+    ChangeAddress { source_id: String },
 }
 
 const ADDED_KEY: &str = "plugin\u{1f}";

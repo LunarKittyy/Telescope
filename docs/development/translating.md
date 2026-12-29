@@ -79,6 +79,7 @@ msgstr "Parkopplad med {name}"
 ```
 
 - `{name}`, `{n}` and the like are filled in by the app. Leave the word inside the braces exactly as written, though the field can move. A translation with a field the English doesn't have shows the English instead
+- `{}` is filled in too, in the window's own texts. Keep as many as the English has
 - `msgid_plural` entries take one `msgstr[0]`, `msgstr[1]`... per plural form in your header
 - `msgctxt "search"` marks the words the settings search looks for rather than a sentence. Put in the words people would type in your language and leave names like OBS, adb or VA-API as they are
 - `\n` is a line break. Put the breaks where the English has them and make the lines about as long

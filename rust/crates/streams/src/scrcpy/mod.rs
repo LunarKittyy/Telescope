@@ -31,7 +31,7 @@ use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::names::clean_name;
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
-use telescope_core::source::{ControlClient, SourceAbout, StreamSource, SCRCPY_SOURCE};
+use telescope_core::source::{ControlClient, Mends, SourceAbout, StreamSource, SCRCPY_SOURCE};
 use telescope_core::ui::{CardSpec, Issue, IssueAction, IssueDoes, SlintSource, UiEvent, UiSpec, Until};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
 
@@ -218,6 +218,15 @@ impl Trouble {
         }
     }
 
+    /// What it takes, None for a phone that just isn't there.
+    fn mends(&self) -> Option<Mends> {
+        match self {
+            Trouble::Away(_) => None,
+            Trouble::NoPhone | Trouble::Failed(_) => Some(Mends::Waiting),
+            Trouble::NoAdb | Trouble::NotAllowed | Trouble::OldAndroid | Trouble::TelescopeHasIt => Some(Mends::Person),
+        }
+    }
+
     /// For the log.
     fn reason(&self) -> String {
         match self {
@@ -247,6 +256,8 @@ struct State {
     cameras: HashMap<String, Vec<Camera>>,
     /// Why the last open failed, "" after one that worked.
     waiting: String,
+    /// What it takes to get past that.
+    mends: Option<Mends>,
 }
 
 impl State {
@@ -680,11 +691,13 @@ impl StreamSource for ScrcpySource {
 
     fn open_feed_stoppable(&self, open: &OpenStop) -> Result<(Codec, Box<dyn VideoFeed>), String> {
         let opened = self.0.open(open);
-        let waiting = match &opened {
-            Err(trouble) if !open.stopped() => trouble.text(),
-            _ => String::new(),
+        let (waiting, mends) = match &opened {
+            Err(trouble) if !open.stopped() => (trouble.text(), trouble.mends()),
+            _ => (String::new(), None),
         };
-        self.0.state().waiting = waiting;
+        let mut state = self.0.state();
+        (state.waiting, state.mends) = (waiting, mends);
+        drop(state);
         self.0.post(P_CHANGED);
         match opened {
             Ok(feed) => Ok((Codec::H264, Box::new(feed))),
@@ -707,6 +720,11 @@ impl StreamSource for ScrcpySource {
 
     fn waiting_text(&self) -> String {
         self.0.state().waiting.clone()
+    }
+
+    fn trouble(&self) -> Option<telescope_core::source::Trouble> {
+        let state = self.0.state();
+        state.mends.map(|mends| telescope_core::source::Trouble { text: state.waiting.clone(), mends })
     }
 
     fn lost_hint(&self) -> String {

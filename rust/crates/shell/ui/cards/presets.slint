@@ -148,7 +148,7 @@ export component PresetsHeader inherits HorizontalLayout {
         most-keys := KeyCaps { visible: false; keys: Shortcuts.choice-chips("presets.apply", "", Shortcuts.version); }
         name-words := Text { visible: false; text: longest; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
         update-words := Text { visible: false; text: update-text; font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
-        save-words := Text { visible: false; text: @tr("Save as new"); font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
+        save-words := Text { visible: false; text: @tr("preset" => "Save as new"); font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
         edit-words := Text { visible: false; text: @tr("Edit presets"); font-family: Theme.font; font-size: Theme.body; accessible-role: none; }
         // In here for the same reason
         Gone {
@@ -242,7 +242,7 @@ export component PresetsHeader inherits HorizontalLayout {
                         activate => { root.pick(1000); }
                     }
                     MenuItem {
-                        title: @tr("Save as new");
+                        title: @tr("preset" => "Save as new");
                         current: root.current == 1001;
                         hovered => { root.current = 1001; }
                         left => { root.current = -1; }

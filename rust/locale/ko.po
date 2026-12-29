@@ -295,8 +295,8 @@ msgstr "모든 카메라"
 msgid "All frame steps"
 msgstr "모든 프레임 단계"
 
-msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
-msgstr "이 휴대폰의 카메라는 각각 자체 가상 카메라로 나가요. 그중 하나는 여기서 빼 보세요."
+msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
+msgstr ""
 
 msgid "All phones"
 msgstr "모든 휴대폰"
@@ -393,8 +393,8 @@ msgstr "앱에서 카메라를 사용하는 중"
 msgid "An app is using the camera or the mic is live"
 msgstr "앱에서 카메라를 사용하는 중이거나 마이크가 켜져 있음"
 
-msgid "An effect or layout fills the background in"
-msgstr "효과나 레이아웃이 배경을 채울 때"
+msgid "An effect or layout fills in the background"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "역할처럼 이름 아래에 작게 표시할 선택적 문구예요."
@@ -2408,8 +2408,8 @@ msgstr "첫 빛"
 msgid "Fit its shape"
 msgstr "원래 모양에 맞추기"
 
-msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
-msgstr "카메라 5대가 더 있어요. 각각 가상 카메라는 없고, 한 화면이나 OBS 같은 프로그램으로 보내요."
+msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "코딩 없이 텍스트를 수정하거나 새 언어를 추가해 보세요."
@@ -2981,9 +2981,6 @@ msgstr "휴대폰이 보내는 데이터 양이에요. 일반 Wi-Fi에서는 균
 msgid "How much each press changes it"
 msgstr "한 번 누를 때마다 변경되는 양"
 
-msgid "How much of it is in the colour, from 0 to 255."
-msgstr "색이 얼마나 들어가는지, 0부터 255까지예요."
-
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "스트림 아래쪽을 높이의 몇 %만큼 잘라낼지 정해요."
 
@@ -2995,6 +2992,9 @@ msgstr "스트림 오른쪽을 너비의 몇 %만큼 잘라낼지 정해요."
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "스트림 위쪽을 높이의 몇 %만큼 잘라낼지 정해요."
+
+msgid "How much of this colour is mixed in, from 0 to 255."
+msgstr ""
 
 msgid "How much room there is between and inside controls"
 msgstr "컨트롤 사이와 안쪽의 여백 크기"
@@ -3223,8 +3223,8 @@ msgid "It needs a plugin called {plugins}, which this version of Telescope doesn
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
 msgstr[0] "{plugins} 플러그인이 필요하지만 이 버전의 Telescope에는 없어요."
 
-msgid "It needs no virtual camera of its own. While others stream it starts right away."
-msgstr "자체 가상 카메라는 필요 없어요. 다른 카메라가 스트리밍 중이면 바로 시작해요."
+msgid "It needs no virtual camera of its own. While others stream, it starts right away."
+msgstr ""
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4223,6 +4223,13 @@ msgstr "분석할 수 있는 안정적인 화면이 없어요. 움직임이 없�
 msgid "No stream"
 msgstr "스트림 없음"
 
+msgid "No video"
+msgstr ""
+
+#, python-brace-format
+msgid "No video from {name}"
+msgstr ""
+
 msgid "No wait"
 msgstr "대기 없음"
 
@@ -4487,9 +4494,6 @@ msgstr "어디로 보낼지 고르기 전까지 꺼져 있어요."
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "그래픽 카드 오류로 인해 Telescope를 다시 시작할 때까지 끔"
-
-msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr "꺼져 있으면 클릭한 레이아웃은 표시하기 전까지 편집용으로만 열려요. 단축키와 메인 창은 항상 바로 전환돼요."
 
 msgid "Offline"
 msgstr "오프라인"
@@ -5862,8 +5866,13 @@ msgstr "저장"
 msgid "Save and load groups of settings with one click."
 msgstr "클릭 한 번으로 설정 그룹을 저장하고 불러오세요."
 
+msgctxt "layout"
 msgid "Save as new"
-msgstr "새로 저장"
+msgstr ""
+
+msgctxt "preset"
+msgid "Save as new"
+msgstr ""
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "켜져 있는 카드에 대해 지금의 모든 설정을 이 프리셋에 저장해요."
@@ -7837,8 +7846,8 @@ msgstr "이 주소는 Telescope가 읽을 수 있는 영상을 보내지 않아�
 msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
 msgstr "이 주소는 녹화본이거나 이미 끝난 라이브 스트림이에요. Telescope는 라이브 스트림만 재생해요."
 
-msgid "That address is a web page. Enter the address of the video itself."
-msgstr "이 주소는 웹 페이지예요. 영상 자체의 주소를 입력해 보세요."
+msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
+msgstr ""
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9830,6 +9839,9 @@ msgstr "카메라를 사용하는 앱이 없을 때(직접 스트림을 시작�
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "카메라를 사용하는 앱이 없을 때(Telescope에서 스트림을 시작한 경우에만)"
 
+msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "When switched on, it can:"
 msgstr "켜면 다음을 할 수 있어요:"
 
@@ -10171,6 +10183,7 @@ msgstr "이 컴퓨터에서 줌 적용됨"
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "이 렌즈는 줌을 지원하지 않아 이 컴퓨터에서 확대함"
 
+#. stands for a camera's name in a shortcut, when it has none any more
 msgid "a camera that's gone"
 msgstr "사라진 카메라"
 
@@ -10553,6 +10566,7 @@ msgctxt "search"
 msgid "mirror upside down"
 msgstr "상하 반전 좌우 반전 거울 뒤집기 mirror upside down"
 
+#. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
 msgstr "좌우 반전됨"
 
@@ -10787,6 +10801,7 @@ msgstr "글자 크기 폰트 크게 작게 대형 소형 줌 읽기 쉬움 text 
 msgid "the ISO"
 msgstr "ISO"
 
+#. stands for a camera with no known name, inside another sentence
 msgid "the camera"
 msgstr "카메라"
 
@@ -10808,6 +10823,7 @@ msgstr "휴대폰이 USB로 응답하지 않음"
 msgid "the phone plugged in over USB is a different one"
 msgstr "USB로 연결된 휴대폰이 다른 기기임"
 
+#. fills {what} in "{camera} still shows {what}"
 msgid "the picture from before"
 msgstr "이전 화면"
 
@@ -10871,6 +10887,7 @@ msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "업데이트 업그레이드 새 버전 릴리스 다운로드 설치 최신 update upgrade new version release download install latest"
 
+#. in a saved preset's summary, after the zoom: "1.5×, upside down"
 msgid "upside down"
 msgstr "상하 반전"
 
@@ -10965,6 +10982,7 @@ msgstr "{camera}에 잘라내기와 함께 작동하지 않는 효과가 켜져 
 msgid "{camera} isn't on"
 msgstr "{camera} 꺼짐"
 
+#. {what} is a layout's name, a kind of camera or "the picture from before"
 #, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr "{camera}에 계속 보이는 것: {what}"
@@ -11290,6 +11308,7 @@ msgstr "{total}개 중 {on}개 켬"
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner}이(가) 줌 및 팬을 조절하고 있어요"
 
+#. the name of a status bar number; {part} is one part of the computer's work
 #, python-brace-format
 msgid "{part}, load"
 msgstr "{part}, 부하"
@@ -11485,6 +11504,7 @@ msgstr "{value}(더 이상 사용할 수 없음)"
 msgid "{what} ({camera})"
 msgstr "{what} ({camera})"
 
+#. {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
 #, python-brace-format
 msgid "{what} ({camera}). {missed} isn't on."
 msgstr "{what} ({camera}). {missed} 꺼져 있어요."

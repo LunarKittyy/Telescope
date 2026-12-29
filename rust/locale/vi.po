@@ -295,8 +295,8 @@ msgstr "Tất cả camera"
 msgid "All frame steps"
 msgstr "Mọi bước khung hình"
 
-msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
-msgstr "Tất cả camera của nó đều vào camera ảo riêng. Hãy bỏ một camera trong số đó ra ở đó."
+msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
+msgstr ""
 
 msgid "All phones"
 msgstr "Tất cả điện thoại"
@@ -393,8 +393,8 @@ msgstr "Một ứng dụng đang dùng camera"
 msgid "An app is using the camera or the mic is live"
 msgstr "Một ứng dụng đang dùng camera hoặc mic đang bật"
 
-msgid "An effect or layout fills the background in"
-msgstr "Một hiệu ứng hoặc bố cục đang lấp đầy nền"
+msgid "An effect or layout fills in the background"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Một dòng nhỏ tùy chọn dưới tên của bạn, chẳng hạn như chức danh."
@@ -2408,8 +2408,8 @@ msgstr "Ánh sáng đầu tiên"
 msgid "Fit its shape"
 msgstr "Khớp khung gốc"
 
-msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
-msgstr "Thêm năm camera nữa, mỗi cái không có camera ảo riêng. Chúng sẽ được gửi tới Một khung hình hoặc các chương trình như OBS."
+msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Sửa một văn bản hoặc thêm ngôn ngữ mà không cần lập trình."
@@ -2981,9 +2981,6 @@ msgstr "Điện thoại gửi bao nhiêu dữ liệu. Cân bằng an toàn hơn 
 msgid "How much each press changes it"
 msgstr "Mức thay đổi cho mỗi lần nhấn"
 
-msgid "How much of it is in the colour, from 0 to 255."
-msgstr "Lượng màu này, từ 0 đến 255."
-
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "Phần luồng phát bị cắt ở đáy, tính theo phần trăm chiều cao của luồng phát."
 
@@ -2995,6 +2992,9 @@ msgstr "Phần luồng phát bị cắt ở bên phải, tính theo phần trăm
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Phần luồng phát bị cắt ở đỉnh, tính theo phần trăm chiều cao của luồng phát."
+
+msgid "How much of this colour is mixed in, from 0 to 255."
+msgstr ""
 
 msgid "How much room there is between and inside controls"
 msgstr "Khoảng trống giữa và bên trong các điều khiển"
@@ -3223,8 +3223,8 @@ msgid "It needs a plugin called {plugins}, which this version of Telescope doesn
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
 msgstr[0] "Cần tiện ích bổ sung tên {plugins}, nhưng phiên bản Telescope này không có."
 
-msgid "It needs no virtual camera of its own. While others stream it starts right away."
-msgstr "Nó không cần camera ảo riêng. Khi các camera khác đang truyền phát, nó sẽ bắt đầu ngay."
+msgid "It needs no virtual camera of its own. While others stream, it starts right away."
+msgstr ""
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4223,6 +4223,13 @@ msgstr "Không có hình ảnh ổn định để phân tích. Hãy thử lại 
 msgid "No stream"
 msgstr "Không truyền phát"
 
+msgid "No video"
+msgstr ""
+
+#, python-brace-format
+msgid "No video from {name}"
+msgstr ""
+
 msgid "No wait"
 msgstr "Không chờ"
 
@@ -4487,9 +4494,6 @@ msgstr "Tắt cho tới khi bạn chọn nơi nó sẽ đi."
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Tắt cho đến khi bạn khởi động lại Telescope vì card đồ họa gặp sự cố"
-
-msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr "Tắt thì bố cục mà bạn nhấn chỉ mở để chỉnh sửa, cho tới khi bạn hiển thị nó. Phím tắt và cửa sổ chính luôn chuyển ngay."
 
 msgid "Offline"
 msgstr "Ngoại tuyến"
@@ -5862,8 +5866,13 @@ msgstr "Lưu"
 msgid "Save and load groups of settings with one click."
 msgstr "Lưu và tải các nhóm cài đặt chỉ bằng một lần bấm."
 
+msgctxt "layout"
 msgid "Save as new"
-msgstr "Lưu thành mới"
+msgstr ""
+
+msgctxt "preset"
+msgid "Save as new"
+msgstr ""
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Lưu cách mọi thứ đang được đặt hiện tại vào cài đặt sẵn này, cho các thẻ đang bật."
@@ -7837,8 +7846,8 @@ msgstr "Địa chỉ đó không gửi video mà Telescope đọc được."
 msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
 msgstr "Địa chỉ đó là bản ghi, hoặc luồng trực tiếp đã kết thúc. Telescope chỉ phát luồng trực tiếp."
 
-msgid "That address is a web page. Enter the address of the video itself."
-msgstr "Địa chỉ đó là một trang web. Hãy nhập địa chỉ của chính video."
+msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
+msgstr ""
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9830,6 +9839,9 @@ msgstr "Khi không có ứng dụng nào dùng camera (ngay cả khi tôi đã b
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Khi không có ứng dụng nào dùng camera (chỉ khi Telescope đã bắt đầu luồng phát)"
 
+msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "When switched on, it can:"
 msgstr "Khi bật, nó có thể:"
 
@@ -10171,6 +10183,7 @@ msgstr "Thu phóng trên máy tính này"
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "Đã thu phóng trên máy tính này vì ống kính này không thể thu phóng"
 
+#. stands for a camera's name in a shortcut, when it has none any more
 msgid "a camera that's gone"
 msgstr "một camera đã không còn"
 
@@ -10553,6 +10566,7 @@ msgctxt "search"
 msgid "mirror upside down"
 msgstr "lật gương lộn ngược mirror upside down"
 
+#. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
 msgstr "lật gương"
 
@@ -10787,6 +10801,7 @@ msgstr "cỡ chữ phông chữ lớn hơn nhỏ hơn to nhỏ thu phóng dễ �
 msgid "the ISO"
 msgstr "ISO"
 
+#. stands for a camera with no known name, inside another sentence
 msgid "the camera"
 msgstr "camera"
 
@@ -10808,6 +10823,7 @@ msgstr "điện thoại không phản hồi qua USB"
 msgid "the phone plugged in over USB is a different one"
 msgstr "điện thoại cắm qua USB là một thiết bị khác"
 
+#. fills {what} in "{camera} still shows {what}"
 msgid "the picture from before"
 msgstr "hình trước đó"
 
@@ -10871,6 +10887,7 @@ msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "cập nhật nâng cấp phiên bản mới bản phát hành tải về cài đặt mới nhất update upgrade new version release download install latest"
 
+#. in a saved preset's summary, after the zoom: "1.5×, upside down"
 msgid "upside down"
 msgstr "lộn ngược"
 
@@ -10965,6 +10982,7 @@ msgstr "{camera} đang bật một hiệu ứng không hoạt động với Tác
 msgid "{camera} isn't on"
 msgstr "{camera} chưa bật"
 
+#. {what} is a layout's name, a kind of camera or "the picture from before"
 #, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr "{camera} vẫn hiển thị {what}"
@@ -11290,6 +11308,7 @@ msgstr "{on}/{total} đã bật"
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} đang điều chỉnh thu phóng và lia"
 
+#. the name of a status bar number; {part} is one part of the computer's work
 #, python-brace-format
 msgid "{part}, load"
 msgstr "{part}, tải"
@@ -11485,6 +11504,7 @@ msgstr "{value} (không còn khả dụng)"
 msgid "{what} ({camera})"
 msgstr "{what} ({camera})"
 
+#. {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
 #, python-brace-format
 msgid "{what} ({camera}). {missed} isn't on."
 msgstr "{what} ({camera}). {missed} chưa bật."

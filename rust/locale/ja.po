@@ -295,8 +295,8 @@ msgstr "すべてのカメラ"
 msgid "All frame steps"
 msgstr "全フレーム処理"
 
-msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
-msgstr "すべてのカメラが、それぞれ専用の仮想カメラに送られます。そのうちの1つを外してください。"
+msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
+msgstr ""
 
 msgid "All phones"
 msgstr "すべてのスマートフォン"
@@ -393,8 +393,8 @@ msgstr "アプリがカメラを使用中"
 msgid "An app is using the camera or the mic is live"
 msgstr "アプリがカメラを使用中、またはマイクがオン"
 
-msgid "An effect or layout fills the background in"
-msgstr "効果またはレイアウトで背景を埋める"
+msgid "An effect or layout fills in the background"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "名前の下に表示する役職などの小さなテキスト（任意）です。"
@@ -2408,8 +2408,8 @@ msgstr "最初の光"
 msgid "Fit its shape"
 msgstr "元の比率に合わせる"
 
-msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
-msgstr "さらに5台追加します。それぞれ仮想カメラはありません。1画面に統合するか、OBSなどのプログラムに送られます。"
+msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "コーディング不要でテキストを修正したり言語を追加したりできます。"
@@ -2981,9 +2981,6 @@ msgstr "スマートフォンが送るデータ量です。一般的なWi-Fiで�
 msgid "How much each press changes it"
 msgstr "1回押すごとの変更量"
 
-msgid "How much of it is in the colour, from 0 to 255."
-msgstr "色の強さ（0から255）。"
-
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "ストリーム下側のトリミング量（高さに対する%）。"
 
@@ -2995,6 +2992,9 @@ msgstr "ストリーム右側のトリミング量（幅に対する%）。"
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "ストリーム上側のトリミング量（高さに対する%）。"
+
+msgid "How much of this colour is mixed in, from 0 to 255."
+msgstr ""
 
 msgid "How much room there is between and inside controls"
 msgstr "コントロール同士の間隔と内側の余白の広さ"
@@ -3223,8 +3223,8 @@ msgid "It needs a plugin called {plugins}, which this version of Telescope doesn
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
 msgstr[0] "{plugins}プラグインが必要ですが、このバージョンのTelescopeにはありません。"
 
-msgid "It needs no virtual camera of its own. While others stream it starts right away."
-msgstr "独自の仮想カメラは必要ありません。ほかのカメラがストリーミング中は、すぐに起動します。"
+msgid "It needs no virtual camera of its own. While others stream, it starts right away."
+msgstr ""
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4223,6 +4223,13 @@ msgstr "解析できる静止した映像がありません。動くものがな
 msgid "No stream"
 msgstr "ストリームなし"
 
+msgid "No video"
+msgstr ""
+
+#, python-brace-format
+msgid "No video from {name}"
+msgstr ""
+
 msgid "No wait"
 msgstr "待ち時間なし"
 
@@ -4487,9 +4494,6 @@ msgstr "送り先を選ぶまでオフです。"
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "グラフィックカードのエラーのため、Telescopeを再起動するまでオフになります"
-
-msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr "オフの場合、クリックしたレイアウトは表示するまで編集用に開くだけです。ショートカットとメイン ウィンドウは、常にすぐ切り替わります。"
 
 msgid "Offline"
 msgstr "オフライン"
@@ -5862,8 +5866,13 @@ msgstr "保存"
 msgid "Save and load groups of settings with one click."
 msgstr "ワンクリックで設定グループを保存および読み込みます。"
 
+msgctxt "layout"
 msgid "Save as new"
-msgstr "新規保存"
+msgstr ""
+
+msgctxt "preset"
+msgid "Save as new"
+msgstr ""
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "有効なカードについて、今の設定をこのプリセットに保存します。"
@@ -7837,8 +7846,8 @@ msgstr "このアドレスは、Telescopeが読み取れる映像を送ってい
 msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
 msgstr "このアドレスは録画、または終了したライブ配信です。Telescopeが再生できるのはライブ配信のみです。"
 
-msgid "That address is a web page. Enter the address of the video itself."
-msgstr "このアドレスはウェブページです。映像そのもののアドレスを入力してください。"
+msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
+msgstr ""
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9830,6 +9839,9 @@ msgstr "どのアプリもカメラを使用していないとき（手動でス
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "どのアプリもカメラを使用していないとき（Telescopeがストリームを開始した場合のみ）"
 
+msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "When switched on, it can:"
 msgstr "オンにすると、次のことができます:"
 
@@ -10171,6 +10183,7 @@ msgstr "このコンピューターでズーム中"
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "このレンズはズームできないため、このコンピューター側でズームしました"
 
+#. stands for a camera's name in a shortcut, when it has none any more
 msgid "a camera that's gone"
 msgstr "なくなったカメラ"
 
@@ -10553,6 +10566,7 @@ msgctxt "search"
 msgid "mirror upside down"
 msgstr "反転 上下逆 上下反転 mirror upside down"
 
+#. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
 msgstr "左右反転"
 
@@ -10787,6 +10801,7 @@ msgstr "文字サイズ フォント 大きく 小さく 大 小 ズーム 読�
 msgid "the ISO"
 msgstr "ISO"
 
+#. stands for a camera with no known name, inside another sentence
 msgid "the camera"
 msgstr "そのカメラ"
 
@@ -10808,6 +10823,7 @@ msgstr "スマートフォンがUSB経由で応答しません"
 msgid "the phone plugged in over USB is a different one"
 msgstr "USB接続されているスマートフォンは別の端末です"
 
+#. fills {what} in "{camera} still shows {what}"
 msgid "the picture from before"
 msgstr "前の画像"
 
@@ -10871,6 +10887,7 @@ msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "アップデート 更新 新バージョン リリース ダウンロード インストール 最新 update upgrade new version release download install latest"
 
+#. in a saved preset's summary, after the zoom: "1.5×, upside down"
 msgid "upside down"
 msgstr "上下逆"
 
@@ -10965,6 +10982,7 @@ msgstr "{camera}には、切り抜きと併用できない効果がかかって�
 msgid "{camera} isn't on"
 msgstr "{camera}はオフです"
 
+#. {what} is a layout's name, a kind of camera or "the picture from before"
 #, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr "{camera}は引き続き{what}を表示しています"
@@ -11290,6 +11308,7 @@ msgstr "{total}個中{on}個がオン"
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner}がズームとパンを操作しています"
 
+#. the name of a status bar number; {part} is one part of the computer's work
 #, python-brace-format
 msgid "{part}, load"
 msgstr "{part}の負荷"
@@ -11485,6 +11504,7 @@ msgstr "{value}（利用不可）"
 msgid "{what} ({camera})"
 msgstr "{what}（{camera}）"
 
+#. {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
 #, python-brace-format
 msgid "{what} ({camera}). {missed} isn't on."
 msgstr "{what}（{camera}）。{missed}はオフです。"

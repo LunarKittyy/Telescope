@@ -2,6 +2,7 @@
 // do not fit.
 
 import { Theme } from "../theme.slint";
+import { Word } from "word.slint";
 import { Icons } from "../icons.slint";
 import { Icon, FocusRing, KeyFocus } from "basics.slint";
 import { Tip } from "tip.slint";
@@ -178,25 +179,19 @@ export component PinReadout inherits Rectangle {
         spacing: Theme.u(3);
         alignment: end;
         if pin.icon != "": Icon { y: (parent.height - self.height) / 2; source: Icons.named(pin.icon); tint: Theme.faint; width: Theme.icon-small; height: Theme.icon-small; }
-        val := Text {
+        val := Word {
             text: pin.value;
-            font-family: Theme.font;
-            font-size: Theme.body;
             font-weight: Theme.w-value;
-            color: pin.tone == "err" ? Theme.err : pin.tone == "warn" ? Theme.warn : Theme.ink;
-            vertical-alignment: center;
+            ink: pin.tone == "err" ? Theme.err : pin.tone == "warn" ? Theme.warn : Theme.ink;
             horizontal-alignment: right;
             overflow: elide;
             min-width: 0px;
             accessible-role: none;
         }
-        if pin.sub != "" && sub-fits: sized := Text {
+        if pin.sub != "" && sub-fits: sized := Word {
             text: pin.sub;
             accessible-role: none;
-            font-family: Theme.font;
-            font-size: Theme.body;
-            color: Theme.faint;
-            vertical-alignment: center;
+            ink: Theme.faint;
         }
     }
     touch := TouchArea {
@@ -276,15 +271,10 @@ export component PinChip inherits Rectangle {
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     tone := Tone { on: touch.has-hover; }
-    Text {
+    Word {
         text: "+" + held;
-        width: parent.width;
-        height: parent.height;
-        font-family: Theme.font;
-        font-size: Theme.body;
         font-weight: Theme.w-value;
-        color: Theme.ink.mix(Theme.faint, tone.value);
-        vertical-alignment: center;
+        ink: Theme.ink.mix(Theme.faint, tone.value);
         horizontal-alignment: center;
         accessible-role: none;
     }

@@ -16,8 +16,6 @@ import { Icons } from "../icons.slint";
 // Kind "segmented": equal raised segments side by side. The picked one has a thick border in the card's colour and a muted inside,
 // not a flat fill, so Start streaming stays the only filled thing in the window.
 export component Segmented inherits Rectangle {
-    // One physical pixel: how far a centred word is lifted so its capitals sit on the middle (see Theme.font)
-    property <length> lift: 1phx;
     in property <[string]> items;
     in property <[bool]> disabled;
     // What to say on hover over each item, where there's something to say (why it can't be picked)
@@ -248,14 +246,14 @@ export component Segmented inherits Rectangle {
                     height: Theme.icon-small;
                     accessible-role: none;
                 }
-                // In a box of its own so the word can be lifted (lift) and the icon beside it stays on the row's middle
+                // In a box of its own so the word can have a height (word-height) and the icon beside it stays on the row's middle
                 Rectangle {
                     min-width: 0px;
                     preferred-width: segment-name.preferred-width;
                     segment-name := Text {
-                        y: -lift;
+                        y: 0px;
                         width: parent.width;
-                        height: parent.height;
+                        height: Theme.word-height(parent.height, self.font-size);
                         text: item;
                         font-family: Theme.font;
                         font-size: Theme.body;
@@ -286,8 +284,6 @@ export component Segmented inherits Rectangle {
 
 // Kind "segmented" with a drawing per option: option i is drawn by the caller in the square at x = i * pitch, cell-width by art-height, reading `shown` and `disabled`, and a drawing takes no pointer.
 export component PictureSegmented inherits Rectangle {
-    // One physical pixel: how far a centred word is lifted so its capitals sit on the middle (see Theme.font)
-    property <length> lift: 1phx;
     in property <[string]> items;
     in property <[bool]> disabled;
     // What to say on hover over each option, where it differs from its name (why it can't be picked); a name alone has a tip of its own
@@ -506,9 +502,9 @@ export component PictureSegmented inherits Rectangle {
         property <bool> on: i == shown;
         visible: names-drawn;
         x: x-of(i);
-        y: y-of(i) + art-top + art-size + art-gap - lift;
+        y: y-of(i) + art-top + art-size + art-gap;
         width: cell-width;
-        height: name-height;
+        height: Theme.word-height(name-height, self.font-size);
         text: item;
         font-family: Theme.font;
         font-size: Theme.tiny;
@@ -545,8 +541,6 @@ export component PictureSegmented inherits Rectangle {
 // Kind "picker": the one style for anything that opens a list or a menu, everywhere: a raised box with the value and a chevron,
 // never "..." in a button. A caption makes it two lines (small caption over the value) until a card moves the caption into its row.
 export component ChoiceField inherits Rectangle {
-    // One physical pixel: how far a centred word is lifted so its capitals sit on the middle (see Theme.font)
-    property <length> lift: 1phx;
     // Whether its list is open
     out property <bool> open;
     // Items that went away while the list was open, by index: greyed out and can't be picked
@@ -753,7 +747,11 @@ export component ChoiceField inherits Rectangle {
     FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     // The value and the caption as they are drawn below, measured out of the way for the tooltip of a field that cuts them short
     property <string> value: shown < 0 ? placeholder : items[shown];
-    property <length> text-room: root.width - (plain ? (has-icon ? Theme.u(10) + Theme.icon-small : Theme.u(6)) : centered ? side : has-icon ? Theme.u(16) : Theme.u(6)) - (!plain && centered ? side : Theme.u(13)) + 0.5px;
+    // How wide the box has to be to show its value whole, for a row with room to spare
+    out property <length> needed: value-size.preferred-width + chrome + 1px;
+    // What the box spends on everything but the value
+    property <length> chrome: (plain ? (has-icon ? Theme.u(10) + Theme.icon-small : Theme.u(6)) : centered ? side : has-icon ? Theme.u(16) : Theme.u(6)) + (!plain && centered ? side : Theme.u(13));
+    property <length> text-room: root.width - chrome + 0.5px;
     property <bool> value-cut: value-size.preferred-width > text-room;
     property <bool> caption-cut: !plain && caption-size.preferred-width > text-room;
     Rectangle {
@@ -788,7 +786,7 @@ export component ChoiceField inherits Rectangle {
     if plain: VerticalLayout {
         padding-left: has-icon ? Theme.u(6) + Theme.icon-small + Theme.u(4) : Theme.u(6);
         padding-right: Theme.u(13);
-        padding-bottom: 2 * lift;
+        padding-bottom: Theme.row - Theme.word-height(Theme.row, Theme.body);
         alignment: center;
         words := Text {
             text: shown < 0 ? placeholder : items[shown];
@@ -1006,6 +1004,8 @@ export component ChoiceField inherits Rectangle {
                                 accessible-role: none;
                             }
                             line := Text {
+                                y: 0px;
+                                height: Theme.words-height(parent.height, self.font-size, self.preferred-height);
                                 x: (headings[i] ? 10px : 8px) + (pictured ? Theme.icon-small + 6px : 0px);
                                 width: parent.width - self.x - 8px;
                                 text: item;

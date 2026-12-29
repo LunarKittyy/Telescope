@@ -295,8 +295,8 @@ msgstr "Tüm kameralar"
 msgid "All frame steps"
 msgstr "Tüm kare adımları"
 
-msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
-msgstr "Bütün kameralarının her biri kendi sanal kamerasına gider. Bunlardan birini oradan çıkar."
+msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
+msgstr ""
 
 msgid "All phones"
 msgstr "Tüm telefonlar"
@@ -393,8 +393,8 @@ msgstr "Bir uygulama kamerayı kullanıyor"
 msgid "An app is using the camera or the mic is live"
 msgstr "Bir uygulama kamerayı kullanıyor veya mikrofon yayında"
 
-msgid "An effect or layout fills the background in"
-msgstr "Bir efekt ya da düzen arka planı dolduruyor"
+msgid "An effect or layout fills in the background"
+msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Adının altında, unvanın gibi isteğe bağlı daha küçük bir satır."
@@ -2411,8 +2411,8 @@ msgstr "İlk ışık"
 msgid "Fit its shape"
 msgstr "Kendi boyutuna sığdır"
 
-msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
-msgstr "Her birinin sanal kamerası olmayan beş tane daha. Tek görüntü'ye ya da OBS gibi programlara giderler."
+msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
+msgstr ""
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Kod yazmadan bir metni düzelt veya bir dil ekle."
@@ -2984,9 +2984,6 @@ msgstr "Telefonun ne kadar veri gönderdiği. Sıradan Wi-Fi'da Dengeli daha gü
 msgid "How much each press changes it"
 msgstr "Her basışın bunu ne kadar değiştirdiği"
 
-msgid "How much of it is in the colour, from 0 to 255."
-msgstr "Renkte bunun ne kadarı olduğu, 0 ile 255 arası."
-
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "Yayının alt kısmından ne kadarının kesileceği, yüksekliğinin yüzdesi olarak."
 
@@ -2998,6 +2995,9 @@ msgstr "Yayının sağ tarafından ne kadarının kesileceği, genişliğinin y�
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Yayının üst kısmından ne kadarının kesileceği, yüksekliğinin yüzdesi olarak."
+
+msgid "How much of this colour is mixed in, from 0 to 255."
+msgstr ""
 
 msgid "How much room there is between and inside controls"
 msgstr "Denetimler arasındaki ve içindeki boşluk miktarı"
@@ -3228,8 +3228,8 @@ msgid_plural "It needs plugins called {plugins}, which this version of Telescope
 msgstr[0] "Bu Telescope sürümünde olmayan {plugins} adlı bir eklentiye ihtiyacı var."
 msgstr[1] "Bu Telescope sürümünde olmayan {plugins} adlı eklentilere ihtiyacı var."
 
-msgid "It needs no virtual camera of its own. While others stream it starts right away."
-msgstr "Kendi sanal kamerası yok. Diğerleri yayın yaparken hemen başlar."
+msgid "It needs no virtual camera of its own. While others stream, it starts right away."
+msgstr ""
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4233,6 +4233,13 @@ msgstr "Analiz edilecek sabit bir görüntü yok. Hiçbir şey hareket etmiyorke
 msgid "No stream"
 msgstr "Yayın yok"
 
+msgid "No video"
+msgstr ""
+
+#, python-brace-format
+msgid "No video from {name}"
+msgstr ""
+
 msgid "No wait"
 msgstr "Bekleme yok"
 
@@ -4497,9 +4504,6 @@ msgstr "Nereye gideceğini seçene kadar kapalı."
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Ekran kartı arızalandığı için Telescope'u yeniden başlatana kadar kapalı"
-
-msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr "Kapalıyken, tıkladığın bir düzen ancak gösterene kadar düzenleme için açılır. Kısayollar ve ana pencere her zaman hemen geçer."
 
 msgid "Offline"
 msgstr "Çevrimdışı"
@@ -5873,8 +5877,13 @@ msgstr "Kaydet"
 msgid "Save and load groups of settings with one click."
 msgstr "Ayar gruplarını tek bir tıklamayla kaydet ve yükle."
 
+msgctxt "layout"
 msgid "Save as new"
-msgstr "Yeni olarak kaydet"
+msgstr ""
+
+msgctxt "preset"
+msgid "Save as new"
+msgstr ""
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Şu an her şeyin ayarlandığı hâli bu ön ayarda kaydet, açık olan kartlar için."
@@ -7854,8 +7863,8 @@ msgstr "Bu adres Telescope'un okuyabildiği bir video göndermiyor."
 msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
 msgstr "Bu adres bir kayıt ya da bitmiş bir canlı yayın. Telescope sadece canlı yayınları oynatır."
 
-msgid "That address is a web page. Enter the address of the video itself."
-msgstr "Bu adres bir web sayfası. Videonun kendi adresini gir."
+msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
+msgstr ""
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9848,6 +9857,9 @@ msgstr "Kamerayı hiçbir uygulama kullanmadığında (yayını ben başlatmış
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Kamerayı hiçbir uygulama kullanmadığında (sadece yayını Telescope başlattıysa)"
 
+msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "When switched on, it can:"
 msgstr "Açıkken şunları yapabilir:"
 
@@ -10190,6 +10202,7 @@ msgstr "Bu bilgisayarda yakınlaştırıldı"
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "Bu lens yakınlaştıramadığı için bu bilgisayarda yakınlaştırıldı"
 
+#. stands for a camera's name in a shortcut, when it has none any more
 msgid "a camera that's gone"
 msgstr "Artık olmayan bir kamera"
 
@@ -10572,6 +10585,7 @@ msgctxt "search"
 msgid "mirror upside down"
 msgstr "aynala baş aşağı ayna mirror upside down"
 
+#. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
 msgstr "aynalı"
 
@@ -10806,6 +10820,7 @@ msgstr "metin boyutu yazı tipi büyük küçük yakınlaştır okunabilir text 
 msgid "the ISO"
 msgstr "ISO"
 
+#. stands for a camera with no known name, inside another sentence
 msgid "the camera"
 msgstr "kamera"
 
@@ -10827,6 +10842,7 @@ msgstr "telefon USB üzerinden yanıt vermiyor"
 msgid "the phone plugged in over USB is a different one"
 msgstr "USB üzerinden bağlı telefon farklı bir telefon"
 
+#. fills {what} in "{camera} still shows {what}"
 msgid "the picture from before"
 msgstr "önceki resim"
 
@@ -10890,6 +10906,7 @@ msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "güncelle yükselt yeni sürüm sürüm indir yükle en son update upgrade new version release download install latest"
 
+#. in a saved preset's summary, after the zoom: "1.5×, upside down"
 msgid "upside down"
 msgstr "baş aşağı"
 
@@ -10984,6 +11001,7 @@ msgstr "{camera} üzerinde Kesip çıkar ile çalışmayan bir efekt var."
 msgid "{camera} isn't on"
 msgstr "{camera} açık değil"
 
+#. {what} is a layout's name, a kind of camera or "the picture from before"
 #, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr "{camera} hâlâ {what} gösteriyor"
@@ -11315,6 +11333,7 @@ msgstr "{total} eklentiden {on} açık"
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} yakınlaştırma ve kaydırmayı değiştiriyor"
 
+#. the name of a status bar number; {part} is one part of the computer's work
 #, python-brace-format
 msgid "{part}, load"
 msgstr "{part}, yük"
@@ -11513,6 +11532,7 @@ msgstr "{value} (artık kullanılamıyor)"
 msgid "{what} ({camera})"
 msgstr "{what} ({camera})"
 
+#. {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
 #, python-brace-format
 msgid "{what} ({camera}). {missed} isn't on."
 msgstr "{what} ({camera}). {missed} açık değil."

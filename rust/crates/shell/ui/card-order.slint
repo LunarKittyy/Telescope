@@ -1,7 +1,7 @@
 // The Card order dialog: the side cards in two groups, Left column and Right column, dragged up and down and into the other group. The window
 // puts it over itself (doc.rs) and card_order.rs keeps the rows. A new order applies from the next start, which the restart bar says.
 
-import { Theme, Button, Well, Settle, Unfold, Motion, DialogFrame, DialogButtons, FlickBar, FlickWheel, DragRow } from "@ui-kit/ui-kit.slint";
+import { Theme, Button, Well, Settle, Unfold, Motion, DialogFrame, DialogButtons, FlickBar, FlickWheel, DragRow, Word } from "@ui-kit/ui-kit.slint";
 import { RestartBar } from "restart-bar.slint";
 
 // One card as the dialog lists it. `side` is 0 for the left column and 1 for the right, `at` its place in that column.
@@ -150,13 +150,10 @@ export component CardOrderDialog inherits Rectangle {
                         y: root.left-top;
                         width: scroller.list-w;
                         height: root.row-h;
-                        Text {
+                        Word {
                             text: @tr("Drop a card here");
-                            font-family: Theme.font;
-                            font-size: Theme.body;
-                            color: Theme.faint;
+                            ink: Theme.faint;
                             horizontal-alignment: center;
-                            vertical-alignment: center;
                             accessible-role: none;
                         }
                     }
@@ -165,13 +162,10 @@ export component CardOrderDialog inherits Rectangle {
                         y: right-head.value * 1px + root.head-h;
                         width: scroller.list-w;
                         height: root.row-h;
-                        Text {
+                        Word {
                             text: @tr("Drop a card here");
-                            font-family: Theme.font;
-                            font-size: Theme.body;
-                            color: Theme.faint;
+                            ink: Theme.faint;
                             horizontal-alignment: center;
-                            vertical-alignment: center;
                             accessible-role: none;
                         }
                     }

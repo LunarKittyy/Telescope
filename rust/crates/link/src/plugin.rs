@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use telescope_core::event::{Event, FoundSource, RememberedSource, SourceKindOffer, SourceName};
+use telescope_core::event::{Event, FoundSource, RememberedSource, SourceKindOffer, SourceName, StreamState};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::link::{CablePhone, FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, UsbDevice,
@@ -318,6 +318,8 @@ pub struct ConnectionPlugin {
     /// The choice picked on the open step, as its place among the kind's.
     step_choice: usize,
     statuses: HashMap<String, (String, String, String)>,
+    /// How each stream is doing (StreamStates).
+    streams: Vec<StreamState>,
     same_phone: Option<SamePhone>,
     /// Sources to remove once they have stopped streaming.
     removing: Vec<String>,
@@ -385,7 +387,7 @@ impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
             link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None, start_problem: None, only_away: false,
-            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None, removing: Vec::new(),
+            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), streams: Vec::new(), same_phone: None, removing: Vec::new(),
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -469,13 +471,30 @@ impl ConnectionPlugin {
         }
     }
 
+    /// Why a stream gives no picture, as the card's status line shows a problem.
+    fn trouble(&self, id: &str) -> Option<(String, String, String)> {
+        self.streams.iter().find(|s| s.source_id == id && !s.text.is_empty()).map(|s| (s.kind.clone(), s.word.clone(), s.text.clone()))
+    }
+
+    /// The word on a streaming source's row, and its colour.
+    fn row_status(&self, id: &str) -> (String, &'static str) {
+        if let Some((_, text, _)) = self.statuses.get(id) {
+            return (text.clone(), "warn");
+        }
+        match self.streams.iter().find(|s| s.source_id == id) {
+            Some(state) if state.kind == "ok" => (tr_ctx("status", "Streaming"), "ok"),
+            Some(state) => (state.word.clone(), if state.kind == "warn" { "warn" } else { "dim" }),
+            None => (tr("Starting"), "dim"),
+        }
+    }
+
     fn render(&mut self, host: &mut dyn Host) {
         self.sync_presence();
         let props = {
             let c = self.conn();
             card_props(&c, &CardCtx {
                 source: self.source_name(c.selected_id.as_deref()),
-                status: c.selected_id.as_ref().and_then(|id| self.statuses.get(id)).cloned(),
+                status: c.selected_id.as_ref().and_then(|id| self.statuses.get(id).cloned().or_else(|| self.trouble(id))),
                 hint: c.selected_id.as_deref().and_then(|id| self.offered(id)).map(|(k, _)| k.card_hint.clone()).unwrap_or_default(),
                 update_note: self.update_note.clone(),
                 updating_phone: self.updating_phone,
@@ -632,7 +651,7 @@ impl ConnectionPlugin {
                 let ip = phone.active_ip.clone().or_else(|| phone.ips.first().cloned()).unwrap_or_default();
                 let sub = if ip.is_empty() { tr("Phone with Telescope") } else { tr("Phone with Telescope · {ip}").field("ip", &ip) };
                 let (status, kind) = if streaming(&phone.id) {
-                    (tr_ctx("status", "Streaming"), "ok")
+                    self.row_status(&phone.id)
                 } else {
                     match c.resolution.as_ref().filter(|_| c.selected_id.as_deref() == Some(phone.id.as_str())).map(|r| r.status) {
                         Some(PhoneStatus::Ready) => (tr("Ready"), ""),
@@ -650,7 +669,7 @@ impl ConnectionPlugin {
                 let live = streaming(&s.id);
                 let listed = c.added_sources.iter().any(|a| a == &s.id);
                 let about = &s.about;
-                let status = if live { (tr_ctx("status", "Streaming"), "ok") } else { (String::new(), "") };
+                let status = if live { self.row_status(&s.id) } else { (String::new(), "") };
                 if let Some((kind, sub)) = self.offered(&s.id) {
                     let status = if live { status } else { (tr("Ready"), "") };
                     let ask = if kind.id == BROWSER_SOURCE { removing_a_camera(&name) } else {
@@ -3297,6 +3316,11 @@ impl Plugin for ConnectionPlugin {
                 if self.conn().selected_id.as_deref() == Some(source_id.as_str()) {
                     self.render(host);
                 }
+                self.refresh_sources(host);
+            }
+            Event::StreamStates { states } => {
+                self.streams = states.clone();
+                self.render(host);
                 self.refresh_sources(host);
             }
             Event::WindowShown { shown } => {
@@ -6118,6 +6142,25 @@ mod tests {
         assert_eq!(e.status(), "Ready");
         e.ui("header", "picked", vec![json!(0)]);
         assert_eq!(e.props("card")["route-row-shown"], true);
+    }
+
+    #[test]
+    fn a_source_only_reads_as_streaming_while_its_pictures_come() {
+        let mut e = env();
+        webcams_plugged_in(&mut e);
+        e.ui("header", "picked", vec![json!(1)]);
+        e.host.streaming = true;
+        e.host.live = vec!["webcam:a".into()];
+        let now = |e: &mut Env, kind: &str, word: &str, text: &str| {
+            let state = StreamState { source_id: "webcam:a".into(), kind: kind.into(), word: word.into(), text: text.into() };
+            e.plugin.on_event(&mut e.host, &Event::StreamStates { states: vec![state] });
+            let row = e.props("sources")["plugged"].as_array().unwrap().iter().find(|r| r["id"] == "webcam:a").cloned().unwrap();
+            (row["status"].as_str().unwrap().to_string(), row["status-kind"].as_str().unwrap().to_string())
+        };
+        assert_eq!(now(&mut e, "dim", "Connecting", ""), ("Connecting".into(), "dim".into()));
+        assert_eq!(now(&mut e, "warn", "No video", "It is a web page."), ("No video".into(), "warn".into()));
+        assert_eq!((e.status().as_str(), e.props("card")["note-text"].clone()), ("No video", json!("It is a web page.")));
+        assert_eq!(now(&mut e, "ok", "Live", ""), ("Streaming".into(), "ok".into()));
     }
 
     #[test]
