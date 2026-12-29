@@ -983,3 +983,19 @@ fn the_only_camera_under_the_picture_is_neither_dragged_nor_taken_from_a_place_p
     call(&r, "camera-swap", &[SValue::Number(4.0), SValue::Number(1.0)]);
     assert_eq!((places(&r)[1].as_str(), places(&r)[4].as_str()), ("Third", "Pixel"));
 }
+
+#[test]
+fn a_camera_that_isnt_there_doesnt_count_as_one_that_can_carry_the_picture() {
+    // Unplugged, or a phone that isn't reached
+    for (name, away) in [("pic-away-gone", "gone"), ("pic-away-off", "third")] {
+        let r = opened(name, json!([{"source": "pixel"}, {"source": "oneplus", "output": 1}, {"source": away}]), true);
+        stream(&r, if away == "gone" { 2 } else { 3 });
+        if away == "third" {
+            call(&r, "tile-stop", &[SValue::String(away.into())]);
+            r.until("it's off", |r| r.streaming().len() == 2);
+        }
+        assert_eq!(why_not(&r, 2, "pixel"), NEEDS_ONE, "{away}");
+        call(&r, "camera-swap", &[SValue::Number(1.0), SValue::Number(2.0)]);
+        assert!(r.w.streams.flow.borrow().sessions.streams.iter().any(|s| s.id_str() == "pixel" && s.slot() == 0), "{away}");
+    }
+}

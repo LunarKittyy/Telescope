@@ -251,7 +251,20 @@ impl Window {
     fn carries_alone(&self, id: &str) -> bool {
         let state = self.state.borrow();
         let grid = state.grid.borrow();
-        state.picture.on && !grid.takes(0) && grid.carriers() == [id]
+        let (on_it, carriers) = (grid.at(0).map(|c| c.source.clone()), grid.carriers());
+        drop(grid);
+        let on = state.picture.on;
+        drop(state);
+        // One that isn't there could carry it again later, not now
+        on && carriers.iter().any(|c| c == id) && !on_it.iter().chain(&carriers).any(|other| other != id && self.can_run(other)) && (carriers.len() == 1 && on_it.is_none() || self.can_run(id))
+    }
+
+    /// Whether a camera has a picture to give now: it streams or is about to, or it's there while nothing streams.
+    fn can_run(&self, id: &str) -> bool {
+        let flow = self.streams.flow.borrow();
+        let s = &flow.sessions;
+        let starts = flow.is_coming(id) || s.pending.as_ref().is_some_and(|p| p.id_str() == id);
+        self.source_there(id) && (s.streams.is_empty() || s.is_streaming_from(Some(id)) || starts)
     }
 
     /// Whether taking `id` out would leave the picture that is out with no camera to go out on.
@@ -265,7 +278,7 @@ impl Window {
         let state = self.state.borrow();
         let grid = state.grid.borrow();
         let moved_past = goes_nowhere(output) && !grid.is_sent(id);
-        moved_past || grid.at(output).is_some_and(|c| c.source != id) || grid.carriers().iter().any(|other| other != id)
+        moved_past || grid.at(output).map(|c| c.source.clone()).into_iter().chain(grid.carriers()).any(|other| other != id && self.can_run(&other))
     }
 
     /// What a place is called: its virtual camera as apps list it, or just its number.
