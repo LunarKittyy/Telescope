@@ -230,6 +230,10 @@ impl PrivacyBlurPlugin {
             self.wanting = want;
             host.want_people(TITLE, want);
         }
+        if auto != self.keeping_frames {
+            // Two people close together often are one body to the model, and their faces two
+            host.want_faces(TITLE, auto);
+        }
         // A paused stream sees nobody enter, and would send clear frames on waking until people are found again
         if auto != self.keeping_frames {
             self.keeping_frames = auto;
@@ -385,6 +389,7 @@ impl Plugin for PrivacyBlurPlugin {
         if self.keeping_frames {
             self.keeping_frames = false;
             host.want_frames(TITLE, false);
+            host.want_faces(TITLE, false);
         }
     }
 
@@ -398,7 +403,7 @@ impl Plugin for PrivacyBlurPlugin {
             // the model's own count of this update, not the steadied one in PeopleTracked
             Event::PeopleSeen { source_id, people } if self.controls.on("on") && host.is_streaming_from(Some(source_id)) => {
                 let now = (self.clock)();
-                self.triggers.entry(source_id.clone()).or_default().update(found_in(people), now);
+                self.triggers.entry(source_id.clone()).or_default().update(found_in(people).max(host.faces_seen(source_id)), now);
                 self.update(host);
             }
             Event::StreamCovered { covered } => {
@@ -423,7 +428,7 @@ impl Plugin for PrivacyBlurPlugin {
                 let now = (self.clock)();
                 let (looks, most, since) = self.looks.entry(source_id.clone()).or_insert((0, 0, now));
                 *looks += 1;
-                *most = found_in(people).max(*most);
+                *most = found_in(people).max(host.faces_seen(source_id)).max(*most);
                 let enough = if *most == 0 { NOBODY_LOOKS } else { FIRST_LOOKS };
                 if *most >= 2 || *looks >= enough || now - *since >= FIRST_LOOKS_S {
                     self.looks.remove(source_id);

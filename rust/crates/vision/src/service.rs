@@ -10,7 +10,7 @@
 use crate::heads::Heads;
 use crate::ops::{add_weighted, firm_mask, mask_resized, model_input, people_size, turned, Motion, Rgb, MODEL_SIZE};
 use std::collections::{BTreeSet, HashMap};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::thread::JoinHandle;
@@ -24,6 +24,8 @@ use telescope_core::vision::{Turn, Upright, FAILED, FIRST_LOOKS, LOADING, MISSIN
 pub const PEOPLE_EVERY_S: f64 = 0.08;
 /// And while nothing does.
 pub const PEOPLE_STILL_EVERY_S: f64 = 0.33;
+/// This many looks in a row have to find a face before it counts (Vision::faces_seen).
+const STEADY_FACES: usize = 3;
 /// The size the pose model gets the frame at.
 pub const PEOPLE_WIDTH: usize = 640;
 /// How much of the last frame's mask carries into the next.
@@ -442,6 +444,8 @@ pub(crate) struct StreamVision {
     pub(crate) stopping: AtomicBool,
     /// While people are followed by their faces: the pose model is doing the work (a group, no face, the face finder failing), so frames come at its pace and not the face finder's.
     pub(crate) posing: AtomicBool,
+    /// How many faces every one of the last STEADY_FACES looks found (Vision::faces_seen).
+    faces: AtomicU32,
 }
 
 impl StreamVision {
@@ -457,6 +461,7 @@ impl StreamVision {
             woken: Condvar::new(),
             stopping: AtomicBool::new(false),
             posing: AtomicBool::new(false),
+            faces: AtomicU32::new(0),
         }
     }
 
@@ -483,6 +488,8 @@ pub(crate) struct Inner {
     people_wanted: Mutex<BTreeSet<String>>,
     /// The owners in people_wanted that only need heads (want_heads).
     heads_only: Mutex<BTreeSet<String>>,
+    /// The owners that want faces counted next to the bodies (want_faces).
+    faces_wanted: Mutex<BTreeSet<String>>,
     /// The pack loaded has no face finder, so people are always followed whole; looked at again when a pack is downloaded.
     pub(crate) faceless: AtomicBool,
     ms: Mutex<HashMap<&'static str, Vec<f64>>>,
@@ -547,6 +554,7 @@ impl Vision {
             streams: Mutex::new(HashMap::new()),
             people_wanted: Mutex::new(BTreeSet::new()),
             heads_only: Mutex::new(BTreeSet::new()),
+            faces_wanted: Mutex::new(BTreeSet::new()),
             faceless: AtomicBool::new(false),
             ms: Mutex::new(HashMap::new()),
             tidier: Mutex::new(None),
@@ -1079,6 +1087,17 @@ impl Vision {
         if on { heads.insert(owner.to_string()) } else { heads.remove(owner) };
     }
 
+    /// Each look for people counts faces too while any owner wants that. It takes about a tenth of the look longer.
+    pub fn want_faces(&self, owner: &str, on: bool) {
+        let mut wanted = self.inner.faces_wanted.lock().unwrap();
+        if on { wanted.insert(owner.to_string()) } else { wanted.remove(owner) };
+    }
+
+    /// How many faces every one of the last STEADY_FACES looks at a stream found, so one that is only seen for a moment doesn't count.
+    pub fn faces_seen(&self, key: &str) -> u32 {
+        self.inner.streams.lock().unwrap().get(key).map_or(0, |sv| sv.faces.load(Ordering::SeqCst))
+    }
+
     /// People are followed by their faces now: every owner only needs heads, the effects are lighter, that is allowed and the pack has a face finder.
     pub fn following_heads(&self) -> bool {
         self.inner.following_heads()
@@ -1572,6 +1591,7 @@ fn people_loop(inner: Arc<Inner>, key: String, sv: Arc<StreamVision>, quit: Arc<
     let mut clock = Timestamps::new();
     // The face finder, made the first time faces are followed (None in a pack without one, and the pose model does it all)
     let (mut faces, mut face_clock, mut heads, mut by_faces) = (None::<Box<dyn FaceModel>>, Timestamps::new(), Heads::new(), false);
+    let mut last_faces = [0u32; STEADY_FACES];
     let mut turn = None::<Turn>;
     let done = || sv.stopping.load(Ordering::SeqCst) || quit.load(Ordering::SeqCst);
     while !done() {
@@ -1591,7 +1611,9 @@ fn people_loop(inner: Arc<Inner>, key: String, sv: Arc<StreamVision>, quit: Arc<
         let Some((frame, upright, turns)) = waiting else { continue };
         let t0 = std::time::Instant::now();
         let prepared = if upright.turn == Default::default() { frame } else { turned(&frame, upright.turn) };
-        let follow_faces = inner.following_heads() && (faces.is_some() || match backend.faces() {
+        let follow_faces = inner.following_heads();
+        let count_faces = !follow_faces && !inner.faceless.load(Ordering::SeqCst) && !inner.faces_wanted.lock().unwrap().is_empty();
+        let finds_faces = (follow_faces || count_faces) && (faces.is_some() || match backend.faces() {
             Ok(made) => {
                 faces = Some(made);
                 true
@@ -1602,6 +1624,7 @@ fn people_loop(inner: Arc<Inner>, key: String, sv: Arc<StreamVision>, quit: Arc<
                 false
             }
         });
+        let (follow_faces, count_faces) = (follow_faces && finds_faces, count_faces && finds_faces);
         if follow_faces != by_faces {
             by_faces = follow_faces;
             log::info!("People on {key} are followed by {}", if follow_faces { "their faces" } else { "their whole bodies" });
@@ -1629,6 +1652,11 @@ fn people_loop(inner: Arc<Inner>, key: String, sv: Arc<StreamVision>, quit: Arc<
             None => None,
         };
         let faced = found.is_some();
+        // One that fails counts as no faces: the bodies still do
+        let counted = faces.as_mut().filter(|_| count_faces).and_then(|finder| finder.detect(&prepared, face_clock.next()).ok()).map_or(0, |found| found.len() as u32);
+        last_faces.rotate_left(1);
+        last_faces[STEADY_FACES - 1] = counted;
+        sv.faces.store(last_faces.iter().copied().min().unwrap_or(0), Ordering::SeqCst);
         let seen = match found {
             Some(found) => {
                 let aspect = prepared.w as f64 / prepared.h.max(1) as f64;
