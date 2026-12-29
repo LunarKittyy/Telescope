@@ -209,7 +209,8 @@ pub(crate) fn choices(p: &Value) -> Vec<(String, String)> {
 pub(crate) fn number(v: &Value) -> Option<f64> {
     match v {
         Value::Number(n) => n.as_f64(),
-        Value::String(s) => s.trim().parse::<f64>().ok(),
+        // Many languages write 1.5 as 1,5
+        Value::String(s) => s.trim().replace(',', ".").parse::<f64>().ok(),
         _ => None,
     }
 }

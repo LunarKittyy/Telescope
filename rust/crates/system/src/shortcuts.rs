@@ -1769,7 +1769,7 @@ mod tests {
     }
 
     #[test]
-    fn the_arrow_keys_step_a_number_in_the_editor() {
+    fn a_number_in_the_editor_is_typed_or_stepped() {
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
         host.actions[2].1.current = Some(30.0);
         add_for(&mut plugin, &mut host, "Transforms", "Zoom");
@@ -1781,6 +1781,8 @@ mod tests {
         ui(&mut plugin, &mut host, "param-step", json!([at, 1]));
         ui(&mut plugin, &mut host, "param-step", json!([at, 1]));
         assert_eq!(plugin.section_props()["params"][1]["text"], json!("29"));
+        ui(&mut plugin, &mut host, "param-committed", json!([at, "31,2"]));
+        assert_eq!(plugin.section_props()["params"][1]["text"], json!("31"), "a decimal comma is fine");
         // Past its range it stays at the end
         for _ in 0..400 {
             ui(&mut plugin, &mut host, "param-step", json!([at, -1]));
