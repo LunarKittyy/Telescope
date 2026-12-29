@@ -7379,6 +7379,9 @@ msgstr "두 손잡이 사이에서 초점 브라케팅을 찍어요. 왼쪽의 �
 msgid "Take this stream out of the picture."
 msgstr "이 스트림을 화면에서 빼요."
 
+msgid "Take video from an app or camera over RTSP, RTMP or HTTP."
+msgstr ""
+
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
 msgstr ""
 

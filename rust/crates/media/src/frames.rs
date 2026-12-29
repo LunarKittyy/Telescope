@@ -4,12 +4,12 @@
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, RwLock, Weak};
+use std::sync::{Arc, Condvar, Mutex, RwLock, Weak};
 use std::time::{Duration, Instant};
 use telescope_core::clock::{ClockSync, PhoneClock};
 use telescope_core::frame::{Frame, StreamFrame};
 use telescope_core::host::FrameStore;
-use telescope_core::media::{FrameSlot, PipelineFrame, StreamFrames};
+use telescope_core::media::{FrameSlot, OnTheWay, PipelineFrame, Sending, StreamFrames};
 use telescope_core::time::monotonic_ns;
 
 /// Every frame a stream sends out gets the next number, across all streams, so a number never comes round again.
@@ -33,8 +33,8 @@ pub struct Slot {
     /// Until when (monotonic ns) something wants this stream's pictures in memory, renewed by every read of one (want_ram).
     ram_until: AtomicU64,
     resting: AtomicBool,
-    /// Taken while a picture of this stream goes into its camera (FrameSlot::sending).
-    sending: Mutex<()>,
+    /// The epoch the steps that hide last came in with (FrameSlot::leave_only_from).
+    leaves_from: AtomicU64,
     hidings: Arc<Hidings>,
 }
 
@@ -44,20 +44,25 @@ struct Hidings {
     count: AtomicU64,
     /// The slots made so far, also to trim when history shrinks.
     slots: Mutex<Vec<Weak<Slot>>>,
+    /// The pictures of every stream on their way out (FrameSlot::sending).
+    sending: OnTheWay,
 }
 
+/// The longest a hiding waits for pictures on their way out. A picture is out in a few milliseconds, Spout waits up to 67 for a program that reads.
+const SENDING_WAIT: Duration = Duration::from_millis(100);
+
 impl Hidings {
-    /// Counts one and wakes whoever waits on a slot, so every layout made before is known to be outdated. A picture on its way into a camera is in there once this returns.
+    /// Counts one and wakes whoever waits on a slot, so every layout made before is known to be outdated. A picture on its way out is out once this returns, unless its output hangs.
     fn began(&self) {
-        // Counted first: a camera that looks from here on sends nothing, and only those that looked before are waited for
+        // Counted first: an output that looks from here on sends nothing, and only those that looked before are waited for
         self.count.fetch_add(1, Ordering::SeqCst);
         let slots: Vec<_> = self.slots.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
         for slot in slots {
             // Taken once, so a waiter that read the old count is asleep by now and hears this
             drop(slot.state.lock().unwrap());
             slot.changed.notify_all();
-            drop(slot.sending());
         }
+        self.sending.wait(SENDING_WAIT);
     }
 }
 
@@ -215,8 +220,18 @@ impl FrameSlot for Slot {
         self.hidings.began();
     }
 
-    fn sending(&self) -> Option<MutexGuard<'_, ()>> {
-        Some(self.sending.lock().unwrap_or_else(PoisonError::into_inner))
+    fn sending(&self) -> Option<Sending<'_>> {
+        Some(self.hidings.sending.enter())
+    }
+
+    fn leave_only_from(&self, epoch: u64) {
+        if self.leaves_from.fetch_max(epoch, Ordering::SeqCst) < epoch {
+            self.hidings.sending.wait(SENDING_WAIT);
+        }
+    }
+
+    fn leaves_from(&self) -> u64 {
+        self.leaves_from.load(Ordering::SeqCst)
     }
 
     fn hidings(&self) -> u64 {
@@ -900,6 +915,34 @@ mod tests {
         frames.wait_for_hidden("another");
         assert!(began.elapsed() >= HIDDEN_WAIT / 2 && began.elapsed() < HIDDEN_WAIT * 3, "it doesn't wait for good");
         assert_eq!(frames.streams_owing_hiding(), ["a"], "and whoever draws it knows");
+    }
+
+    #[test]
+    fn hiding_waits_for_a_picture_on_its_way_out_but_not_for_an_output_that_hangs() {
+        let (frames, slot) = one_stream(0);
+        for begins in [&(|| frames.hiding_began(Some("a"))) as &dyn Fn(), &|| slot.leave_only_from(slot.epoch() + 1)] {
+            let out = AtomicBool::new(false);
+            let (looked, looks) = std::sync::mpsc::channel();
+            std::thread::scope(|s| {
+                let (slot, out) = (&slot, &out);
+                s.spawn(move || {
+                    let _sending = slot.sending();
+                    looked.send(()).unwrap();
+                    std::thread::sleep(Duration::from_millis(30));
+                    out.store(true, Ordering::SeqCst);
+                });
+                looks.recv().unwrap();
+                begins();
+                assert!(out.load(Ordering::SeqCst), "it was still on its way");
+            });
+        }
+        let _hangs = slot.sending();
+        let began = Instant::now();
+        frames.hiding_began(Some("a"));
+        assert!(began.elapsed() >= SENDING_WAIT && began.elapsed() < SENDING_WAIT * 5, "{:?}", began.elapsed());
+        let again = Instant::now();
+        frames.hiding_began(Some("a"));
+        assert!(again.elapsed() < SENDING_WAIT / 2, "it's waited for once");
     }
 
     #[test]

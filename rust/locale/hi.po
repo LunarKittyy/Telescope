@@ -7395,6 +7395,9 @@ msgstr "दोनों हैंडल के बीच फ़ोकस ब्�
 msgid "Take this stream out of the picture."
 msgstr "इस स्ट्रीम को तस्वीर से बाहर निकालें."
 
+msgid "Take video from an app or camera over RTSP, RTMP or HTTP."
+msgstr ""
+
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
 msgstr ""
 

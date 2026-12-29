@@ -44,19 +44,39 @@ fn ready_with(encoder: &str, protocol: &str) -> bool {
     ready
 }
 
+fn flash() -> String {
+    format!("color=black:s=320x240:r=30,drawbox=c=white:t=fill:enable='lt(mod(t,{EVERY}),0.1)'")
+}
+
+/// One flash in H.265 to send over and over: encoding it live takes a slow computer nearly all its time, and then the picture and all else come late.
+fn h265_clip() -> &'static str {
+    static CLIP: OnceLock<String> = OnceLock::new();
+    CLIP.get_or_init(|| {
+        let clip = telescope_core::testing::scratch_dir("stream-sound-h265").join("flash.mp4").to_string_lossy().into_owned();
+        let made = ffmpeg().args(["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", &flash(), "-t", &EVERY.to_string()]).args(&H265[2..])
+            .arg(&clip).stdin(Stdio::null()).status().expect("ffmpeg starts");
+        assert!(made.success(), "the clip can't be made");
+        clip
+    })
+}
+
 /// Sends the clip in real time to the outputs `output` maps it to.
 fn sender(output: &[&str]) -> Child {
-    let flash = format!("color=black:s=320x240:r=30,drawbox=c=white:t=fill:enable='lt(mod(t,{EVERY}),0.1)'");
+    let flash = flash();
     let beep = format!("aevalsrc='0.6*sin(2*PI*1000*t)*lt(mod(t,{EVERY}),0.1)+0.02*(random(0)-0.5)':s=48000");
     ffmpeg()
-        .args(["-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i", &flash, "-re", "-f", "lavfi", "-i", &beep])
-        .args(output).stdin(Stdio::null()).stdout(Stdio::null()).spawn().expect("ffmpeg starts")
+        .args(["-hide_banner", "-loglevel", "error", "-re"])
+        .args(if output.contains(&"copy") { ["-stream_loop", "-1", "-i", h265_clip()] } else { ["-f", "lavfi", "-i", &flash] })
+        .args(["-re", "-f", "lavfi", "-i", &beep]).args(output).stdin(Stdio::null()).stdout(Stdio::null()).spawn().expect("ffmpeg starts")
 }
 
 const VIDEO: [&str; 12] = ["-map", "0:v", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "15", "-preset", "ultrafast", "-tune", "zerolatency"];
 
 /// The same in H.265.
 const H265: [&str; 14] = ["-map", "0:v", "-c:v", "libx265", "-pix_fmt", "yuv420p", "-g", "15", "-preset", "ultrafast", "-tune", "zerolatency", "-x265-params", "log-level=none"];
+
+/// The same encoded beforehand (h265_clip).
+const H265_CLIP: [&str; 4] = ["-map", "0:v", "-c:v", "copy"];
 
 /// Runs a sender until dropped, again when it ends (it may come up before Telescope listens).
 struct Sending(Arc<AtomicBool>, Option<thread::JoinHandle<()>>);
@@ -486,7 +506,7 @@ fn rtmp_with_aac_at_another_rate_is_heard_with_its_picture() {
 #[test]
 fn an_rtsp_cameras_h265_is_shown_with_its_sound() {
     if ready_with("libx265", "rtp") {
-        let (_sending, port) = camera_with(&H265, &AAC, Camera::Willing);
+        let (_sending, port) = camera_with(&H265_CLIP, &AAC, Camera::Willing);
         together("RTSP with H.265", rtsp(port));
     }
 }
@@ -495,7 +515,7 @@ fn an_rtsp_cameras_h265_is_shown_with_its_sound() {
 fn h265_over_srt_is_shown_with_its_sound() {
     if ready_with("libx265", "srt") {
         let port = free_port();
-        let _sending = sent_as(&H265, port, &[&AAC[..], &LIVE].concat(), "mpegts", "srt://127.0.0.1:PORT");
+        let _sending = sent_as(&H265_CLIP, port, &[&AAC[..], &LIVE].concat(), "mpegts", "srt://127.0.0.1:PORT");
         together("SRT with H.265", NetworkStream::SrtListen { port });
     }
 }
@@ -504,7 +524,7 @@ fn h265_over_srt_is_shown_with_its_sound() {
 fn h265_over_rtmp_is_shown_with_its_sound() {
     if ready_with("libx265", "rtmp") {
         let port = free_port();
-        let _sending = sent_as(&H265, port, &AAC, "flv", "rtmp://127.0.0.1:PORT/live/telescope");
+        let _sending = sent_as(&H265_CLIP, port, &AAC, "flv", "rtmp://127.0.0.1:PORT/live/telescope");
         together("RTMP with H.265", NetworkStream::RtmpListen { port });
     }
 }

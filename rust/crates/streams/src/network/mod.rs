@@ -418,7 +418,7 @@ impl Plugin for NetworkStreamPlugin {
         PluginInfo {
             name: PLUGIN_NAME.into(),
             title: n_("Network stream").into(),
-            about: n_("Take video from an app or camera over RTSP, SRT, RTMP or HTTP.").into(),
+            about: if self.media.reads_srt() { n_("Take video from an app or camera over RTSP, SRT, RTMP or HTTP.") } else { n_("Take video from an app or camera over RTSP, RTMP or HTTP.") }.into(),
             category: "sources".into(),
             icon: "stream".into(),
             lab: true,

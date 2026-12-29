@@ -1258,7 +1258,7 @@ impl Shared {
             out.set_layout_at(others);
             self.itself.store(itself, Ordering::SeqCst);
             // stamped with the epoch it was made under, not the one it comes out in
-            self.publish_hiding(out, entered, hiding, others.is_some());
+            self.publish_hiding(out, entered, entered, hiding, others.is_some());
             *published += 1;
             // Made under the steps, so what the camera takes next is hidden
             self.hiding_owed.store(false, Ordering::SeqCst);
@@ -1285,10 +1285,15 @@ impl Shared {
 
     /// Publishes a picture made with `hiding`: when something in it began, no layout made with the one before goes out any more. One that is a layout itself is in no other.
     /// Layouts since a hiding was asked for don't show the one before clear (FrameSlot::hide_from), and telling them again would only hold the camera up.
-    fn publish_hiding(&self, out: PipelineFrame, entered: u64, hiding: Hiding, is_layout: bool) {
-        let tells = self.begins_hiding(&hiding) && !is_layout && !self.slot.owes_hiding(None);
+    /// `made` is the epoch its steps ran under, which outputs with a thread of their own were given with it.
+    fn publish_hiding(&self, out: PipelineFrame, entered: u64, made: u64, hiding: Hiding, is_layout: bool) {
+        let begins = self.begins_hiding(&hiding);
+        let tells = begins && !is_layout && !self.slot.owes_hiding(None);
         *self.hid_by.lock().unwrap() = Some(hiding);
         self.slot.publish_picture_at(out, entered);
+        if begins {
+            self.slot.leave_only_from(made);
+        }
         if tells {
             self.slot.began_hiding();
         }
@@ -1343,7 +1348,8 @@ impl Shared {
             self.view_epoch.load(Ordering::SeqCst)
         };
         let pipeline = publish.0.as_mut();
-        let mut entered = self.entered();
+        let made = self.entered();
+        let mut entered = made;
         // The frame that was out before a dark one took its place, while its hiding is still to be run for real
         let pending = self.replay.lock().unwrap().take();
         let cached = pending.clone().unwrap_or(latest);
@@ -1370,6 +1376,7 @@ impl Shared {
                     }
                     if self.begins_hiding(&hiding) {
                         self.slot.withhold(true);
+                        self.slot.leave_only_from(self.entered());
                         if !is_layout && !marked {
                             self.slot.began_hiding();
                         }
@@ -1415,7 +1422,7 @@ impl Shared {
             if changed {
                 out.set_layout_at(None);
             }
-            self.publish_hiding(out, entered, hiding, is_layout);
+            self.publish_hiding(out, entered, made, hiding, is_layout);
             *published += 1;
             self.hiding_owed.store(false, Ordering::SeqCst);
         }
@@ -1499,7 +1506,7 @@ impl Shared {
         };
         self.hidings.fetch_add(1, Ordering::SeqCst);
         out.set_layout_at(None);
-        self.publish_hiding(out.into(), entered, hiding, original.metadata().layout_at().is_some());
+        self.publish_hiding(out.into(), entered, entered, hiding, original.metadata().layout_at().is_some());
         *published += 1;
     }
 
@@ -2380,7 +2387,7 @@ impl Shared {
                 // Another stream in this layout that begins hiding after the check waits for the send
                 let sending = self.slot.sending();
                 // Read before the check, so a hiding that comes right after it is newer than this
-                let asked = self.slot.hiding_epoch();
+                let asked = self.slot.hiding_epoch().max(self.slot.leaves_from());
                 if self.hidings_so_far() != hidings || self.owes_hiding() || src.outdated_layout(self.slot.hidings()) {
                     continue;
                 }
@@ -4430,6 +4437,7 @@ mod tests {
         from: AtomicU64,
         /// How often every layout made before was called outdated.
         told: AtomicU64,
+        leaves_from: AtomicU64,
     }
 
     impl FrameSlot for Marked {
@@ -4454,6 +4462,15 @@ mod tests {
         }
         fn epoch(&self) -> u64 {
             self.epoch.load(Ordering::SeqCst)
+        }
+        fn forget_history(&self) {
+            self.epoch.fetch_add(1, Ordering::SeqCst);
+        }
+        fn leave_only_from(&self, epoch: u64) {
+            self.leaves_from.fetch_max(epoch, Ordering::SeqCst);
+        }
+        fn leaves_from(&self) -> u64 {
+            self.leaves_from.load(Ordering::SeqCst)
         }
         fn hide_from(&self, epoch: u64) {
             self.epoch.store(epoch, Ordering::SeqCst);
@@ -4485,7 +4502,7 @@ mod tests {
         let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
         let cue = cue.clone();
         let media = WithPipeline(Box::new(move || Box::new(HidesOnCue(cue.clone()))));
-        let slot = Marked { inner: telescope_media_free_slot(Duration::ZERO), epoch: AtomicU64::new(1), entered: AtomicU64::new(1), from: AtomicU64::new(0), told: AtomicU64::new(0) };
+        let slot = Marked { inner: telescope_media_free_slot(Duration::ZERO), epoch: AtomicU64::new(1), entered: AtomicU64::new(1), from: AtomicU64::new(0), told: AtomicU64::new(0), leaves_from: AtomicU64::new(0) };
         let w = StreamWorker::start(WorkerSetup { width: Some(size.0), height: Some(size.1), ..setup(opener) }, Arc::new(media), Arc::new(FakeOutputs(cams.clone())), Arc::new(slot), Arc::new(|_| {})).unwrap();
         wait_for(|| cams.sent.lock().unwrap().len() > 2);
         w
@@ -4543,11 +4560,36 @@ mod tests {
             self.0.process(frame, ctx)
         }
         fn hide_again(&mut self, frame: Frame, ctx: &dyn FrameContext) -> Option<Frame> {
+            self.1.lock().unwrap().extend(ctx.leave());
             self.0.hide_again(frame, ctx)
+        }
+        fn hiding(&self, _ctx: &dyn FrameContext) -> Hiding {
+            if self.0.0.load(Ordering::SeqCst) { vec![("privacy".into(), telescope_core::frame::FrameStage::Privacy)] } else { Vec::new() }
         }
         fn is_empty(&self) -> bool {
             false
         }
+    }
+
+    #[test]
+    fn new_steps_that_hide_keep_the_pictures_from_before_them_in_but_not_their_own() {
+        let (cams, leaves) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
+        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_secs(30))])]);
+        let media = WithPipeline(Box::new({
+            let leaves = leaves.clone();
+            move || Box::new(KeepsLeave(HidesWhenAsked(Arc::default()), leaves.clone()))
+        }));
+        let slot = Marked { inner: telescope_media_free_slot(Duration::ZERO), epoch: AtomicU64::new(1), entered: AtomicU64::new(1), from: AtomicU64::new(0), told: AtomicU64::new(0), leaves_from: AtomicU64::new(0) };
+        let w = StreamWorker::start(setup(opener), Arc::new(media), Arc::new(FakeOutputs(cams.clone())), Arc::new(slot), Arc::new(|_| {})).unwrap();
+        wait_for(|| cams.sent.lock().unwrap().contains(&200));
+        assert!(leaves.lock().unwrap()[0].ok(), "nothing hides yet");
+        // Nobody asked for a hiding beforehand, as when Background comes on
+        w.set_steps(privacy_step());
+        wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
+        w.stop();
+        let leaves = leaves.lock().unwrap();
+        assert!(!leaves[0].ok(), "the clear one may still leave");
+        assert!(leaves.len() > 1 && leaves.last().unwrap().ok(), "the hidden one may not");
     }
 
     #[test]
@@ -4559,7 +4601,7 @@ mod tests {
             let leaves = leaves.clone();
             move || Box::new(KeepsLeave(HidesWhenAsked(Arc::default()), leaves.clone()))
         }));
-        let slot = Marked { inner: telescope_media_free_slot(Duration::ZERO), epoch: AtomicU64::new(1), entered: AtomicU64::new(1), from: AtomicU64::new(0), told: AtomicU64::new(0) };
+        let slot = Marked { inner: telescope_media_free_slot(Duration::ZERO), epoch: AtomicU64::new(1), entered: AtomicU64::new(1), from: AtomicU64::new(0), told: AtomicU64::new(0), leaves_from: AtomicU64::new(0) };
         let w = StreamWorker::start(setup(opener), Arc::new(media), Arc::new(FakeOutputs(cams.clone())), Arc::new(slot), Arc::new(|_| {})).unwrap();
         wait_for(|| cams.sent.lock().unwrap().contains(&200));
         assert!(leaves.lock().unwrap()[0].ok(), "nothing hides yet");

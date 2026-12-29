@@ -7395,6 +7395,9 @@ msgstr "Imposta il bracketing di messa a fuoco tra i due cursori, dal fuoco più
 msgid "Take this stream out of the picture."
 msgstr "Togli questo streaming dall'immagine."
 
+msgid "Take video from an app or camera over RTSP, RTMP or HTTP."
+msgstr ""
+
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
 msgstr ""
 

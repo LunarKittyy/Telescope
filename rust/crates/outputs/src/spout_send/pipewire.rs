@@ -3,6 +3,7 @@
 use super::{Backend, Resized, Sender};
 use crate::pipewire::{Connection, VideoSender};
 use std::sync::{Arc, Mutex};
+use telescope_core::media::Leave;
 
 pub fn backend() -> Option<Arc<dyn Backend>> {
     Some(Arc::new(PipeWireBackend { connection: Mutex::new(None) }))
@@ -63,8 +64,8 @@ impl Sender for VideoSender {
         VideoSender::send(self, bgra)
     }
 
-    fn send_buffer(&mut self, bgra: &mut Vec<u8>) -> Result<(), String> {
-        VideoSender::send_buffer(self, bgra)
+    fn send_buffer(&mut self, bgra: &mut Vec<u8>, leave: Option<&Leave>) -> Result<(), String> {
+        VideoSender::send_buffer(self, bgra, leave)
     }
 }
 
@@ -128,7 +129,7 @@ mod tests {
         let got = loop {
             buffer.clear();
             buffer.extend_from_slice(&sent);
-            sender.send_buffer(&mut buffer).unwrap();
+            sender.send_buffer(&mut buffer, None).unwrap();
             if let Some(frame) = consumer.next(Duration::from_millis(100)).expect("reading shouldn't fail") {
                 break frame;
             }
@@ -136,7 +137,40 @@ mod tests {
         };
         assert_eq!(got.data, sent);
         // A wrong size is still refused
-        assert!(sender.send_buffer(&mut vec![0; 10]).is_err());
+        assert!(sender.send_buffer(&mut vec![0; 10], None).is_err());
+    }
+
+    #[test]
+    fn a_picture_whose_cycle_comes_after_hiding_began_stays_in() {
+        use telescope_core::media::FrameSlot;
+        let Ok(connection) = Connection::shared() else { return eprintln!("skipped: PipeWire isn't running") };
+        let name = format!("Telescope send hide test {}", std::process::id());
+        let mut sender = backend().unwrap().open(&name, 64, 36).expect("the source should open");
+        let until = Instant::now() + Duration::from_secs(8);
+        let node = loop {
+            if let Some(node) = connection.nodes().into_iter().find(|n| n.prop("node.description") == Some(name.as_str())) {
+                break node;
+            }
+            assert!(Instant::now() < until, "the source never showed in PipeWire");
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        let mut reader = crate::pipewire::VideoConsumer::open(&connection, node.id, "Telescope send hide reader").expect("the source should open for reading");
+        let stream = Arc::new(telescope_core::testing::HidingSlot::default());
+        while reader.next(Duration::from_millis(100)).unwrap().is_none() {
+            sender.send(&[1; 64 * 36 * 4]).unwrap();
+            assert!(Instant::now() < until, "no picture arrived");
+        }
+        while reader.next(Duration::from_millis(100)).unwrap().is_some() {}
+        for round in 0..10 {
+            // The cycle runs on the loop's thread, which waits here until hiding has begun
+            connection.locked(|| {
+                sender.send_buffer(&mut vec![2; 64 * 36 * 4], stream.leave(round).as_ref()).unwrap();
+                stream.hide_from(round + 1);
+            });
+            assert!(reader.next(Duration::from_millis(100)).unwrap().is_none(), "round {round}: a clear picture went out after hiding began");
+            sender.send_buffer(&mut vec![3; 64 * 36 * 4], stream.leave(round + 1).as_ref()).unwrap();
+            assert_eq!(reader.next(Duration::from_secs(2)).unwrap().map(|f| f.data[0]), Some(3), "round {round}: the hidden one comes through");
+        }
     }
 
     #[test]
