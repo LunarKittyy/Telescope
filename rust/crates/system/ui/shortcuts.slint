@@ -1,7 +1,7 @@
 // The Shortcuts page: the list of shortcuts, the Everywhere
 // card and the editor for one shortcut, as a popup. Texts with blanks come filled from Rust.
 
-import { Theme, Spoken, Icons, Icon, Button, IconButton, Card, RailRow, SwitchRow, ListRow, Tag, Status, Unfolding, UnfoldGroup, ChoiceField, TextField, NumberField, DialogFrame, DialogButtons, WindowBox, Well, MenuItem, FlickBar, FlickWheel, Reveal } from "@ui-kit/ui-kit.slint";
+import { Theme, Spoken, Icons, Icon, Button, IconButton, Card, RailRow, SwitchRow, ListRow, Tag, Status, Unfolding, UnfoldGroup, ChoiceField, TextField, NumberField, DialogFrame, DialogButtons, WindowBox, Well, MenuItem, FlickBar, FlickWheel, Reveal, Word } from "@ui-kit/ui-kit.slint";
 
 export struct BindingRow {
     keys: string,
@@ -89,8 +89,6 @@ component Item inherits Rectangle {
 
 // The key a shortcut uses: press one while it has focus
 export component KeyBox inherits Rectangle {
-    // One physical pixel: how far a centred word is lifted so its capitals sit on the middle (see Theme.font)
-    property <length> lift: 1phx;
     in property <string> text;
     callback pressed(string, bool, bool, bool, bool);
     callback cleared;
@@ -123,16 +121,12 @@ export component KeyBox inherits Rectangle {
     HorizontalLayout {
         padding-left: Theme.u(6);
         padding-right: Theme.u(2);
-        Text {
-            y: -lift;
+        Word {
             horizontal-stretch: 1;
             // Unfocused and empty: QKeySequenceEdit's own placeholder
             text: root.text != "" ? root.text : focus.has-focus ? @tr("Press a key") : @tr("Press shortcut");
-            font-family: Theme.font;
-            font-size: Theme.body;
             font-weight: root.text != "" ? Theme.w-value : Theme.w-label;
-            color: root.text != "" ? Theme.ink : Theme.faint;
-            vertical-alignment: center;
+            ink: root.text != "" ? Theme.ink : Theme.faint;
             accessible-role: none;
         }
         if root.text != "": IconButton {

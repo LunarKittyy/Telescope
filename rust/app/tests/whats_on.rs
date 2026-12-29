@@ -586,7 +586,7 @@ fn cards_for_every_camera_say_so_while_several_stream() {
     // Every card in view: what is scrolled away isn't found
     r.w.ui.window().set_size(slint::LogicalSize::new(1380.0, 9000.0));
     settle(&r);
-    let tags = |r: &Rig| ElementHandle::find_by_accessible_label(&r.w.ui, "All cameras").count();
+    let tags = |r: &Rig| ElementHandle::find_by_accessible_label(&r.w.ui, "All cameras").filter(|e| e.accessible_role() == Some(AccessibleRole::Text)).count();
     assert_eq!(tags(&r), 0, "one camera");
     set(&r, "privacy_blur", &json!({"on": true}));
     r.w.switch_from_bar("name_tag", true);

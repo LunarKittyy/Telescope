@@ -2,6 +2,7 @@
 
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
+import { Word } from "word.slint";
 import { Icon, FocusRing, KeyFocus } from "basics.slint";
 import { Tip, KeyCaps } from "tip.slint";
 import { Settle, Tone, Motion } from "motion.slint";
@@ -82,17 +83,11 @@ export component DragRow inherits Rectangle {
         height: Theme.icon;
         accessible-role: none;
     }
-    title-text := Text {
+    title-text := Word {
         x: Theme.u(9) + Theme.icon + Theme.u(4);
-        y: -1phx;
         width: parent.width - self.x - Theme.u(16);
-        height: parent.height;
         text: root.title;
-        font-family: Theme.font;
-        font-size: Theme.body;
         font-weight: Theme.w-value;
-        color: Theme.ink;
-        vertical-alignment: center;
         overflow: elide;
         accessible-role: none;
     }
@@ -195,21 +190,21 @@ component PickListRow inherits Rectangle {
                 alignment: center;
                 KeyCaps { height: Theme.u(8); keys: root.keys; }
             }
-            if entry.note != "": Text {
+            if entry.note != "": Word {
                 text: entry.note;
-                font-family: Theme.font;
                 font-size: Theme.small;
                 font-weight: Theme.w-value;
-                color: entry.kind == "warn" ? Theme.warn : entry.kind == "ok" ? Theme.ok : Theme.ink2;
-                vertical-alignment: center;
+                ink: entry.kind == "warn" ? Theme.warn : entry.kind == "ok" ? Theme.ok : Theme.ink2;
                 accessible-role: none;
             }
         }
         property <length> words-w: max(0px, side.x - Theme.u(13) - Theme.u(4));
         title-text := Text {
             x: Theme.u(13);
-            y: entry.marks.length > 0 ? Theme.u(3) : (parent.height - self.height) / 2 - 1phx;
+            y: entry.marks.length > 0 ? Theme.u(3) : 0px;
             width: parent.words-w;
+            height: entry.marks.length > 0 ? self.preferred-height : Theme.word-height(parent.height, self.font-size);
+            vertical-alignment: center;
             text: entry.title;
             font-family: Theme.font;
             font-size: Theme.body;
@@ -535,17 +530,13 @@ export component DragTile inherits Rectangle {
             height: Theme.u(11);
             border-radius: Theme.r-handle;
             background: Theme.stage.with-alpha(0.82);
-            badge-text := Text {
+            badge-text := Word {
                 x: Theme.u(4);
-                y: -1phx;
                 width: parent.width - Theme.u(8);
-                height: parent.height;
                 text: root.badge;
-                font-family: Theme.font;
                 font-size: Theme.small;
                 font-weight: Theme.w-value;
-                color: root.badge-ink;
-                vertical-alignment: center;
+                ink: root.badge-ink;
                 overflow: elide;
                 accessible-role: none;
             }
@@ -558,17 +549,12 @@ export component DragTile inherits Rectangle {
             border-radius: Theme.r-handle;
             background: Theme.stage.with-alpha(0.82);
             Icon { x: Theme.u(4); y: (parent.height - self.height) / 2; width: Theme.icon-small; height: Theme.icon-small; source: root.mark-icon; tint: Theme.plugin-hue("streaming"); }
-            mark-text := Text {
+            mark-text := Word {
                 x: Theme.icon-small + Theme.u(6.5);
-                y: -1phx;
                 width: parent.width - self.x - Theme.u(4);
-                height: parent.height;
                 text: root.mark;
-                font-family: Theme.font;
                 font-size: Theme.small;
                 font-weight: Theme.w-value;
-                color: Theme.ink;
-                vertical-alignment: center;
                 overflow: elide;
                 accessible-role: none;
             }

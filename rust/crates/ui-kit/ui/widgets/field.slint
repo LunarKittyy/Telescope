@@ -4,6 +4,7 @@
 import { Spoken } from "spoken.slint";
 import { Reveal } from "folds.slint";
 import { Theme } from "../theme.slint";
+import { Word } from "word.slint";
 import { Icon, KeyFocus, FocusRing } from "basics.slint";
 import { Icons } from "../icons.slint";
 import { ShortcutMenu } from "shortcut-menu.slint";
@@ -67,30 +68,22 @@ export component TextField inherits Rectangle {
         }
     }
     if has-icon: Icon { x: 7px; source: icon; tint: Theme.ink2; width: 16px; height: 16px; accessible-role: none; }
-    if text == "" && placeholder != "": Text {
+    if text == "" && placeholder != "": Word {
         x: input.x;
         width: input.width;
-        height: parent.height;
         text: placeholder;
         accessible-role: none;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: enabled ? Theme.faint : Theme.dis;
+        ink: enabled ? Theme.faint : Theme.dis;
         horizontal-alignment: root.align-right ? right : left;
-        vertical-alignment: center;
         overflow: elide;
     }
     // A box that isn't being edited shows its text through this one, which can end in an ellipsis where the box's own can only cut off
-    if text != "" && !input.has-focus: Text {
+    if text != "" && !input.has-focus: Word {
         x: input.x;
         width: input.width;
-        height: parent.height;
         text: root.text;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: enabled ? Theme.ink : Theme.dis;
+        ink: enabled ? Theme.ink : Theme.dis;
         horizontal-alignment: root.align-right ? right : left;
-        vertical-alignment: center;
         overflow: elide;
         accessible-role: none;
     }
@@ -113,7 +106,9 @@ export component TextField inherits Rectangle {
         input := TextInput {
             x: has-icon ? 39px : 13px;
             width: root.width - self.x - (clearable && text != "" ? 30px : 13px);
-            height: root.height;
+            // Where the Word that shows it has it
+            y: 0px;
+            height: Theme.word-height(root.height, self.font-size);
             text <=> root.text;
             enabled: root.enabled;
             font-family: Theme.font;
@@ -306,14 +301,11 @@ export component PictureField inherits Rectangle {
                 tint: set ? hue : Theme.dis;
             }
         }
-        name-text := Text {
+        name-text := Word {
             text: name;
             overflow: elide;
-            font-family: Theme.font;
-            font-size: Theme.body;
             font-weight: Theme.w-value;
-            color: !enabled ? Theme.dis : set ? Theme.ink : Theme.ink2;
-            vertical-alignment: center;
+            ink: !enabled ? Theme.dis : set ? Theme.ink : Theme.ink2;
             horizontal-stretch: 1;
             min-width: 0px;
             accessible-role: none;

@@ -1,0 +1,34 @@
+import { Theme } from "../theme.slint";
+
+// One line of text on the middle of a box or a row, with its capitals there (see Theme.word-height). A plain centred Text sits low. It fills the
+// box it is in, and in a layout it takes the room its words want.
+export component Word inherits Rectangle {
+    out property <string> control-kind: "word";
+    in property <string> text;
+    in property <length> font-size: Theme.body;
+    in property <int> font-weight: 400;
+    in property <brush> ink: Theme.ink;
+    in property <TextHorizontalAlignment> horizontal-alignment: left;
+    in property <TextOverflow> overflow: clip;
+    preferred-width: said.preferred-width;
+    preferred-height: said.preferred-height;
+    min-width: overflow == TextOverflow.elide ? 0px : said.preferred-width;
+    min-height: said.preferred-height;
+    horizontal-stretch: 0;
+    accessible-role: AccessibleRole.text;
+    accessible-label: text;
+    said := Text {
+        y: 0px;
+        width: parent.width;
+        height: Theme.word-height(parent.height, root.font-size);
+        text: root.text;
+        font-family: Theme.font;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        color: root.ink;
+        horizontal-alignment: root.horizontal-alignment;
+        vertical-alignment: center;
+        overflow: root.overflow;
+        accessible-role: none;
+    }
+}

@@ -44,6 +44,14 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Code:** `fit` in [`rust/crates/shell/src/covered.js`](../../rust/crates/shell/src/covered.js)
 - **Fixed when:** without `fit`, the main window on a 1440x900 Plasma screen ends above the panel.
 
+### Slint drops the last line of a wrapped text in a tall font
+
+- **Bug:** eliding text checks a line against the height of its letters, where the text's `preferred-height` adds up the line heights. A fallback font such as Noto Sans CJK has letters taller than the line. Seen in i-slint-core 1.18.1 with parley 0.11.1.
+- **Symptom:** a wrapped status or link in Japanese ended in "…" with its last line missing, in a box of exactly the height it asked for.
+- **Workaround:** `rust/vendor/i-slint-core` leaves that overhang out of the check (see its `PATCH.txt`).
+- **Code:** `paragraph_line_within_box` in [`rust/vendor/i-slint-core/textlayout/sharedparley/layout.rs`](../../rust/vendor/i-slint-core/textlayout/sharedparley/layout.rs)
+- **Fixed when:** `every_line_of_a_wrapped_text_shows_at_every_scale` passes without the change.
+
 ## accesskit
 
 ### accesskit_unix leaves a closed window on the accessibility bus

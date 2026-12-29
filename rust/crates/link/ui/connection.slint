@@ -1,7 +1,7 @@
 // The Connection plugin: the card, the source picker in the header bar, the Add a source dialog (a popup, in the window and in the Sources
 // tab) and the Sources tab and the UDP row in Settings. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, SourceIcon, FocusRing, KeyFocus, Reveal, Motion, Gone, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, PictureSegmented, Bubble, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, FitScroll, QrCode, UnfoldGroup, Unfolding, CommandWell, TopBar, ButtonSlot } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, SourceIcon, FocusRing, KeyFocus, Reveal, Motion, Gone, Tip, TipBody, Button, IconButton, LinkText, Card, RailRow, Segmented, PictureSegmented, Bubble, ChoiceField, TextField, TextCap, Switch, SettingRow, Tag, Status, ListRow, DialogFrame, DialogButtons, WindowBox, FlickBar, FitScroll, QrCode, UnfoldGroup, Unfolding, CommandWell, TopBar, ButtonSlot, Word } from "@ui-kit/ui-kit.slint";
 
 // A plugged-in phone the Add a source dialog can pair over USB.
 export struct UsbPick {
@@ -246,7 +246,7 @@ component KindRow inherits Rectangle {
     }
     words := VerticalLayout {
         x: tile.x + tile.width + Theme.u(6);
-        y: round((parent.height - self.height) / 2 / 1phx) * 1phx;
+        y: round(((kind.sub == "" ? Theme.word-height(parent.height, Theme.body) : parent.height) - self.height) / 2 / 1phx) * 1phx;
         width: more.x - self.x - Theme.u(4);
         height: self.preferred-height;
         spacing: Theme.u(0.5);
@@ -975,18 +975,13 @@ export component ConnectionCard inherits Card {
             alignment: center;
             LinkText { text: help-text; font-size: Theme.body; horizontal-stretch: 0; opened => { root.help-clicked(); } }
         }
-        // How it is connected, as plain dim text: no surface, lifted a pixel like every kit text
+        // How it is connected, as plain dim text: no surface
         if !update-shown && !switch-usb-shown && using-shown: Rectangle {
             width: using-label.preferred-width;
-            using-label := Text {
-                y: -1phx;
-                height: parent.height;
+            using-label := Word {
                 text: using-text;
-                font-family: Theme.font;
-                font-size: Theme.body;
                 font-weight: Theme.w-value;
-                color: Theme.ink2;
-                vertical-alignment: center;
+                ink: Theme.ink2;
             }
         }
     }
@@ -1329,17 +1324,12 @@ component SourceLine inherits Rectangle {
         }
         if item.status != "": Rectangle {
             width: status-word.preferred-width + Theme.u(3);
-            status-word := Text {
+            status-word := Word {
                 x: 0px;
-                y: -1phx;
                 width: self.preferred-width;
-                height: parent.height;
                 text: item.status;
-                font-family: Theme.font;
-                font-size: Theme.body;
                 font-weight: Theme.w-value;
-                color: item.status-kind == "ok" ? Theme.ok : item.status-kind == "warn" ? StatusInk.color("status_warn") : item.status-kind == "dim" ? Theme.dis : Theme.ink2;
-                vertical-alignment: center;
+                ink: item.status-kind == "ok" ? Theme.ok : item.status-kind == "warn" ? StatusInk.color("status_warn") : item.status-kind == "dim" ? Theme.dis : Theme.ink2;
             }
         }
         HorizontalLayout {

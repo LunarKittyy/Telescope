@@ -62,15 +62,10 @@ component Chip inherits Rectangle {
     background: Theme.stage.with-alpha(0.82);
     border-width: accent ? 1px : 0px;
     border-color: Theme.plugin-hue("streaming");
-    label := Text {
-        width: parent.width;
-        height: parent.height;
+    label := Word {
         text: root.text;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: accent ? Theme.accent-soft : Theme.ink;
+        ink: accent ? Theme.accent-soft : Theme.ink;
         horizontal-alignment: center;
-        vertical-alignment: center;
     }
 }
 
@@ -258,13 +253,10 @@ component SwatchRow inherits HorizontalLayout {
         touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
         Tip { says: root.label; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
     }
-    Text {
+    Word {
         text: code;
         accessible-role: none;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: Theme.ink2;
-        vertical-alignment: center;
+        ink: Theme.ink2;
     }
 }
 
@@ -477,21 +469,17 @@ component LayoutLine inherits HeldRow {
                 accessible-role: none;
             }
         }
-        layout-name := Text {
+        layout-name := Word {
             horizontal-stretch: 1;
             min-width: 0px;
             text: layout.changed ? layout.name + " *" : layout.name;
-            font-family: Theme.font;
-            font-size: Theme.body;
             font-weight: Theme.w-label;
-            color: Theme.ink;
             overflow: elide;
-            vertical-alignment: center;
             accessible-role: none;
             if layout-name.preferred-width > layout-name.width + 0.5px: Tip { says: layout.name; inert: true; }
         }
         if caps.length > 0: VerticalLayout { alignment: center; KeyCaps { keys: root.caps; } }
-        if layout.on-now: Text { text: @tr("On now"); font-family: Theme.font; font-size: Theme.small; font-weight: Theme.w-value; color: Theme.ok; vertical-alignment: center; accessible-role: none; }
+        if layout.on-now: Word { text: @tr("On now"); font-size: Theme.small; font-weight: Theme.w-value; ink: Theme.ok; accessible-role: none; }
     }
 }
 
@@ -512,19 +500,16 @@ component StreamLine inherits HeldRow {
         padding-right: Theme.u(1);
         spacing: Theme.u(4);
         SourceIcon { y: (parent.height - self.height) / 2; named: stream.icon; system: stream.system; colour: stream.colour; off: !stream.streaming; width: Theme.icon-small; height: Theme.icon-small; }
-        Text {
+        Word {
             horizontal-stretch: 1;
             min-width: 0px;
             text: stream.text;
-            font-family: Theme.font;
-            font-size: Theme.body;
             font-weight: root.picked ? 600 : 400;
-            color: stream.streaming && stream.on ? Theme.ink : Theme.ink2;
+            ink: stream.streaming && stream.on ? Theme.ink : Theme.ink2;
             overflow: elide;
-            vertical-alignment: center;
             accessible-role: none;
         }
-        Text { text: stream.word; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; vertical-alignment: center; accessible-role: none; }
+        Word { text: stream.word; font-size: Theme.small; ink: Theme.ink2; accessible-role: none; }
         HorizontalLayout {
             spacing: 0px;
             if stream.on: VerticalLayout {
@@ -587,16 +572,12 @@ component PlaceField inherits Rectangle {
         committed(t) => { root.committed(t); }
         step(d) => { root.step(d); }
     }
-    Text {
+    Word {
         x: Theme.u(4);
         width: Theme.u(8);
-        height: parent.height;
         text: root.short;
         accessible-role: none;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: Theme.ink2;
-        vertical-alignment: center;
+        ink: Theme.ink2;
     }
 }
 
@@ -782,7 +763,7 @@ export component CompositeEditor inherits Rectangle {
             HorizontalLayout {
                 spacing: Theme.u(3);
                 height: Theme.u(16);
-                Text { text: @tr("Start from"); font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; }
+                Word { text: @tr("Start from"); ink: Theme.ink2; }
                 for label[i] in [@tr("Side by side"), @tr("Big and small"), @tr("Grid")]: Button {
                     text: label;
                     enabled: starts-enabled;
@@ -933,7 +914,7 @@ export component CompositeEditor inherits Rectangle {
                         colour: background-swatch;
                         clicked => { root.colour-clicked("background"); }
                     }
-                    if has-picture: shown-picture-name := Text { text: picture-name; min-width: 0px; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; Tip { says: shown-picture-name.text; enabled: shown-picture-name.preferred-width > shown-picture-name.width; inert: true; } }
+                    if has-picture: shown-picture-name := Word { text: picture-name; min-width: 0px; ink: Theme.ink2; overflow: elide; horizontal-stretch: 1; Tip { says: shown-picture-name.text; enabled: shown-picture-name.preferred-width > shown-picture-name.width; inert: true; } }
                     Button { text: @tr("Picture"); accessible-label: @tr("Choose picture"); tip: @tr("Picture"); tip-detail: @tr("Show a picture from this computer behind the streams."); clicked => { root.picture-clicked(); } }
                     if has-picture: IconButton { raised: true; icon: Icons.x; label: @tr("No picture"); tip: @tr("No picture"); tip-detail: @tr("Show the plain colour behind the streams. The file isn't deleted."); clicked => { root.no-picture(); } }
                 }
@@ -1003,7 +984,7 @@ export component CompositeEditor inherits Rectangle {
                             HorizontalLayout {
                                 padding-left: Theme.u(5);
                                 spacing: Theme.u(5);
-                                lost-text := Text { text: lost-deleted ? @tr("Deleted") + ": " + lost-name : @tr("Changes discarded"); horizontal-stretch: 1; min-width: 0px; font-family: Theme.font; font-size: Theme.body; color: Theme.faint; overflow: elide; vertical-alignment: center; if lost-text.preferred-width > lost-text.width + 0.5px: Tip { says: lost-text.text; inert: true; } }
+                                lost-text := Word { text: lost-deleted ? @tr("Deleted") + ": " + lost-name : @tr("Changes discarded"); horizontal-stretch: 1; min-width: 0px; ink: Theme.faint; overflow: elide; if lost-text.preferred-width > lost-text.width + 0.5px: Tip { says: lost-text.text; inert: true; } }
                                 VerticalLayout {
                                     alignment: center;
                                     Button { text: @tr("Undo"); accessible-label: lost-name != "" ? @tr("Undo") + ": " + lost-name : @tr("Undo"); tip: @tr("Undo"); tip-detail: @tr("You can do this until this window is closed."); has-icon: true; icon: Icons.reset; clicked => { root.undo-clicked(); } }

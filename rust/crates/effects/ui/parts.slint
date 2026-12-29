@@ -1,7 +1,7 @@
 // What both cards of this crate are built from. The plugins join this file and their card into one source (Rust's concat!),
 // so it holds the only import line.
 
-import { Theme, Icons, Icon, FocusRing, KeyFocus, TouchRing, Button, IconButton, Card, FormRow, Slider, RangeSlider, RailSlider, StatusLine, StatusUnfold, VisionStatus, Switch, Segmented, ChoiceField, Stepper, SwitchTile, ToggleTile, PictureSegmented, Dial, ShotControls, RailRow, SwitchRow, TextField, NumberField, FlickBar, Tip, TipBody, TipUse, QrCode, DialogFrame, ShortcutEntry, Shortcuts, ShortcutMenu, KeyCaps, SourceIcon, FlickWheel, Reveal, ColourField, WindowBox, TipLayer, Announce, Voice, Pad, PadMark, ColourWheel, Motion, Settle, Tone, Status, Tag, SectionHeading, UnfoldGroup, Unfolding, Page, PageGroup, PictureField, FineAxis, Grip, Hold, PictureTile, PictureWindow } from "@ui-kit/ui-kit.slint";
+import { Theme, Word, Icons, Icon, FocusRing, KeyFocus, TouchRing, Button, IconButton, Card, FormRow, Slider, RangeSlider, RailSlider, StatusLine, StatusUnfold, VisionStatus, Switch, Segmented, ChoiceField, Stepper, SwitchTile, ToggleTile, PictureSegmented, Dial, ShotControls, RailRow, SwitchRow, TextField, NumberField, FlickBar, Tip, TipBody, TipUse, QrCode, DialogFrame, ShortcutEntry, Shortcuts, ShortcutMenu, KeyCaps, SourceIcon, FlickWheel, Reveal, ColourField, WindowBox, TipLayer, Announce, Voice, Pad, PadMark, ColourWheel, Motion, Settle, Tone, Status, Tag, SectionHeading, UnfoldGroup, Unfolding, Page, PageGroup, PictureField, FineAxis, Grip, Hold, PictureTile, PictureWindow } from "@ui-kit/ui-kit.slint";
 
 global StatusInk {
     public pure function color(kind: string) -> color {
@@ -40,6 +40,8 @@ component CustomiseRow inherits RailRow {
             clicked => { root.toggled(!root.open); }
         }
         disclosure := HorizontalLayout {
+            // On the line of a button's words (see Theme.word-height)
+            padding-bottom: Theme.row - Theme.word-height(Theme.row, Theme.body);
             width: parent.width;
             height: parent.height;
             padding-left: Theme.u(6);
@@ -77,7 +79,7 @@ component CustomiseRow inherits RailRow {
                 Path {
                     width: Theme.u(8);
                     height: Theme.u(8);
-                    y: round((parent.height - self.height) / 2 / 1phx) * 1phx;
+                    y: round((disclosure.height - self.height) / 2 / 1phx) * 1phx;
                     viewbox-x: Theme.stroke / 2 / 1px;
                     viewbox-y: Theme.stroke / 2 / 1px;
                     viewbox-width: 16 - Theme.stroke / 1px;

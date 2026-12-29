@@ -983,13 +983,12 @@ export component AboutSettings inherits Card {
         HorizontalLayout {
             spacing: 0px;
             alignment: end;
-            // Lifted a pixel like the link beside it and every other word the kit centres
-            Rectangle { width: before-text.preferred-width; before-text := Text { y: -1phx; width: parent.width; height: parent.height; text: made-before; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; } }
+            Word { text: made-before; ink: Theme.ink2; }
             VerticalLayout {
                 alignment: center;
                 LinkText { text: made-link; url: ""; font-size: Theme.body; horizontal-stretch: 0; opened(u) => { root.author-clicked(); } }
             }
-            if made-after != "": Rectangle { width: after-text.preferred-width; after-text := Text { y: -1phx; width: parent.width; height: parent.height; text: made-after; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; } }
+            if made-after != "": Word { text: made-after; ink: Theme.ink2; }
         }
     }
     if log-shown: RailRow {

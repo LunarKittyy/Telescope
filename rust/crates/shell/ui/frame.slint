@@ -1,7 +1,7 @@
 // The window around the cards. The window
 // itself is written by the shell at startup (doc.rs), which places every plugin's card between these.
 
-import { Theme, SourceIcon, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, ChoiceField, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Glow, MenuSurface, FlickBar, BarPin, PinReadout, PinChip, WhatsOn, OnEntry, EditRoom, ButtonEdit } from "@ui-kit/ui-kit.slint";
+import { Theme, SourceIcon, Spoken, Icons, Icon, Well, FocusRing, KeyFocus, Button, IconButton, ChoiceField, Tip, TipBody, TipUse, ShortcutMenu, Arrival, Motion, Fade, Settle, Unfold, Glow, MenuSurface, FlickBar, BarPin, PinReadout, PinChip, WhatsOn, OnEntry, EditRoom, ButtonEdit, Word } from "@ui-kit/ui-kit.slint";
 
 export struct BannerData {
     key: string,
@@ -127,8 +127,8 @@ component FoldedPin inherits Rectangle {
         padding-right: Theme.u(4);
         spacing: Theme.u(3);
         if pin.icon != "": Icon { y: (parent.height - self.height) / 2; source: Icons.named(pin.icon); tint: Theme.faint; width: Theme.icon-small; height: Theme.icon-small; }
-        Text { text: pin.name; accessible-role: none; horizontal-stretch: 1; min-width: 0px; overflow: elide; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; }
-        Text { text: pin.value; accessible-role: none; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-value; color: pin.tone == "err" ? Theme.err-menu : pin.tone == "warn" ? Theme.warn : Theme.ink; vertical-alignment: center; horizontal-alignment: right; }
+        Word { text: pin.name; accessible-role: none; horizontal-stretch: 1; min-width: 0px; overflow: elide; ink: Theme.ink2; }
+        Word { text: pin.value; accessible-role: none; font-weight: Theme.w-value; ink: pin.tone == "err" ? Theme.err-menu : pin.tone == "warn" ? Theme.warn : Theme.ink; horizontal-alignment: right; }
     }
 }
 
@@ -201,31 +201,23 @@ export component Footer inherits Rectangle {
     }
     status-fade := Fade { shown: status-shown && status != "" && said == ""; }
     said-fade := Fade { shown: said != ""; }
-    shown-status := Text {
+    shown-status := Word {
         x: status-x;
         width: word-room;
-        height: parent.height;
         text: status;
         overflow: elide;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: StatusColors.of(status-kind);
-        vertical-alignment: center;
+        ink: StatusColors.of(status-kind);
         opacity: status-fade.value;
         visible: status-fade.value > 0.001;
         accessible-role: text;
         Tip { says: shown-status.text; enabled: shown-status.preferred-width > shown-status.width; inert: true; }
     }
-    shown-said := Text {
+    shown-said := Word {
         x: status-x;
         width: word-room;
-        height: parent.height;
         text: last-said;
         overflow: elide;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: Theme.warn;
-        vertical-alignment: center;
+        ink: Theme.warn;
         opacity: said-fade.value;
         visible: said-fade.value > 0.001;
         accessible-role: text;
@@ -583,7 +575,7 @@ component StreamTile inherits TileFrame {
             rim: Theme.dis-outline;
             clip: true;
             if root.has-thumb: Image { source: root.thumb; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
-            if !root.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
+            if !root.has-thumb: Word { text: "…"; accessible-role: none; ink: Theme.faint; horizontal-alignment: center; }
         }
         VerticalLayout {
             spacing: Theme.u(1);
@@ -646,7 +638,7 @@ component SmallTile inherits TileFrame {
                 rim: Theme.dis-outline;
                 clip: true;
                 if root.has-thumb: Image { source: root.thumb; width: parent.width; height: parent.height; image-fit: contain; accessible-role: none; }
-                if !root.has-thumb: Text { text: "…"; accessible-role: none; color: Theme.faint; font-family: Theme.font; }
+                if !root.has-thumb: Word { text: "…"; accessible-role: none; ink: Theme.faint; horizontal-alignment: center; }
             }
         }
         VerticalLayout {
