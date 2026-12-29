@@ -90,6 +90,17 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
   pending.shift()(Promise.reject(new Error("damaged")));
   await tick();
   assert.strictEqual(acks.length, before + 1, "a damaged picture is acknowledged");
+
+  // a decoded picture that was never allowed on screen isn't shown in place of a damaged one after it
+  const heldBack = picture();
+  socket.onmessage({ data: {} });
+  pending.shift()(heldBack);
+  await tick();
+  socket.onmessage({ data: {} });
+  pending.shift()(Promise.reject(new Error("damaged")));
+  await tick();
+  socket.onmessage({ data: "show" });
+  assert.strictEqual(bitmap(), next);
 })().then(() => process.exit(0), (e) => {
   console.error(e);
   process.exit(1);

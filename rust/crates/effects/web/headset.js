@@ -73,9 +73,10 @@ async function decode(blob) {
   }
   decoding = true;
   const started = generation;
+  // One that was held back stays off the screen, also when this one turns out damaged
+  drop();
   try {
     const picture = await createImageBitmap(blob);
-    drop();
     if (started === generation) decoded = picture;
     else picture.close();
   } catch (e) {
