@@ -839,3 +839,18 @@ fn a_server_that_goes_away_during_a_save_aside_holds_the_change_and_nobody_waits
     assert!(f.save(&mut last) && f.settle());
     assert_eq!(saved(&f, "k"), 2);
 }
+
+#[test]
+fn a_file_beside_the_settings_whose_write_failed_gets_one_more_try_when_the_app_quits() {
+    let folder = crate::testing::scratch_dir("later-again").join("lists");
+    let file = ConfigFile::at(folder.join("pictures.json"));
+    // A file where the folder belongs refuses every write
+    fs::write(&folder, b"").unwrap();
+    file.write_later(b"[1]".to_vec());
+    file.settle();
+    assert!(settle_all(Duration::from_secs(20)), "a disk that still refuses doesn't hold it up");
+    assert!(folder.is_file());
+    fs::remove_file(&folder).unwrap();
+    assert!(settle_all(Duration::from_secs(20)));
+    assert_eq!(fs::read(file.path()).unwrap(), b"[1]");
+}
