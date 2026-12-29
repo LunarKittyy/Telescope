@@ -7411,6 +7411,9 @@ msgstr "Zrób sekwencję ostrości między dwoma uchwytami, od najdalszej ostro�
 msgid "Take this stream out of the picture."
 msgstr "Wyjmij ten strumień z obrazu."
 
+msgid "Take video from an app or camera over RTSP, RTMP or HTTP."
+msgstr ""
+
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
 msgstr ""
 

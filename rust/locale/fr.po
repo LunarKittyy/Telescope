@@ -7395,6 +7395,9 @@ msgstr "Prenez la série de mise au point entre les deux poignées, du point le 
 msgid "Take this stream out of the picture."
 msgstr "Retirer ce flux de l'image."
 
+msgid "Take video from an app or camera over RTSP, RTMP or HTTP."
+msgstr ""
+
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
 msgstr ""
 

@@ -127,6 +127,7 @@ fn srt_is_only_offered_where_it_can_be_received_and_a_saved_one_stays_listed() {
     let offer = offered(&host);
     assert_eq!(offer.choices.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["rtsp", "rtmp", "http"]);
     assert_eq!(offer.sub, "RTSP, RTMP or HTTP");
+    assert!(!p.info().about.contains("SRT"));
     assert_eq!(offer.sources.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["network:1", "network:2"]);
     assert_eq!(offer.addressable, ["network:2"]);
 }

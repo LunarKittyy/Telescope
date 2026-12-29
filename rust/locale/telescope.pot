@@ -7386,6 +7386,9 @@ msgstr ""
 msgid "Take this stream out of the picture."
 msgstr ""
 
+msgid "Take video from an app or camera over RTSP, RTMP or HTTP."
+msgstr ""
+
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
 msgstr ""
 

@@ -7395,6 +7395,9 @@ msgstr "Faça a sequência de foco entre as duas alças, do foco mais distante �
 msgid "Take this stream out of the picture."
 msgstr "Tire esta transmissão da imagem."
 
+msgid "Take video from an app or camera over RTSP, RTMP or HTTP."
+msgstr ""
+
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
 msgstr ""
 

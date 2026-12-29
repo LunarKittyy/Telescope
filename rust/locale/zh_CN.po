@@ -7379,6 +7379,9 @@ msgstr "在两个滑块之间拍摄包围对焦，从左侧最远对焦到右侧
 msgid "Take this stream out of the picture."
 msgstr "将此串流移出画面。"
 
+msgid "Take video from an app or camera over RTSP, RTMP or HTTP."
+msgstr ""
+
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
 msgstr ""
 
