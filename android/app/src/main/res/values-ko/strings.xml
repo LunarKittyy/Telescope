@@ -6,7 +6,10 @@
     <string name="black_screen_button">화면 끄기</string>
     <string name="black_screen_description">스트리밍을 중지하지 않고 화면을 검게 만들기</string>
     <string name="black_screen_hint">두 번 탭하여 화면 켜기</string>
+    <string name="storage_full_title">휴대폰 저장 공간이 가득 찼어요</string>
+    <string name="storage_full_text">Telescope는 계속 작동하지만 페어링 정보를 저장할 수 없어요. 저장 공간을 조금 비워 보세요. 그 전에 휴대폰이나 앱이 다시 시작되면 컴퓨터와 다시 페어링해야 할 수도 있어요.</string>
     <string name="port_busy_title">다른 앱이 Telescope 포트를 사용 중</string>
+    <string name="port_busy_text">다른 앱이 Telescope에 필요한 포트를 사용하고 있어서 컴퓨터가 이 휴대폰에 연결하지 못하고 있어요. 아마 Telescope (dev) 같은 다른 Telescope 빌드이거나, 이 휴대폰의 다른 사용자가 실행 중인 Telescope일 거예요. 그것을 닫은 다음 이 앱을 다시 열어 보세요.</string>
     <string name="old_computer_title">컴퓨터 앱이 오래됐어요</string>
     <string name="old_computer_text">이 휴대폰을 계속 사용하려면 %1$s의 Telescope를 업데이트하세요</string>
     <string name="old_computer_text_unnamed">이 휴대폰을 계속 사용하려면 컴퓨터의 Telescope를 업데이트하세요</string>
@@ -53,6 +56,9 @@
     <string name="allow">허용</string>
     <string name="open_settings">설정 열기</string>
     <string name="pairing_title">페어링</string>
+    <string name="connect_title">컴퓨터에 연결</string>
+    <string name="connect_intro">컴퓨터에서 Telescope를 열고, 컴퓨터에 나오는 코드를 이 휴대폰으로 비춰 보세요.</string>
+    <string name="scan_the_code">코드 스캔</string>
     <string name="pair_a_computer">컴퓨터 페어링</string>
     <string name="manage">관리</string>
     <plurals name="computers_paired">
@@ -71,6 +77,7 @@
     <string name="remove_all_title">모든 컴퓨터를 제거할까요?</string>
     <string name="remove_all_message">다시 페어링할 때까지 어떤 컴퓨터에서도 이 휴대폰의 카메라를 사용할 수 없어요.</string>
     <string name="scan_prompt">컴퓨터 화면의 페어링 코드를 카메라로 비춰 주세요</string>
+    <string name="scan_download_link">그 코드는 앱을 다운로드해요. \'휴대폰 연결\' 아래의 코드를 스캔해 보세요.</string>
     <string name="scan_not_pairing_code">Telescope 페어링 코드가 아니에요.</string>
     <string name="scan_other_version">다른 Telescope 버전의 코드예요. 컴퓨터 앱과 이 앱을 동일한 버전으로 업데이트한 후 다시 시도해 보세요.</string>
     <string name="default_computer_name">컴퓨터</string>
@@ -80,11 +87,15 @@
     <string name="pair_request_message">%1$s에 같은 코드가 보일 때만 수락하세요.</string>
     <string name="pair_request_again_title">%1$s 다시 페어링할까요?</string>
     <string name="pair_request_again_message">%1$s에 같은 코드가 보일 때만 수락하세요. 이 페어링이 이전 페어링을 대체해요.</string>
+    <string name="pair_request_unproven_message">%1$s에 같은 코드가 나올 때만 허용해 주세요. 이전에 페어링한 컴퓨터 옆에 새 컴퓨터로 추가돼요.</string>
     <string name="pair_request_finish">이제 %1$s에서 \'코드 일치\'를 누르세요.</string>
     <string name="pair_request_accept">수락</string>
     <string name="pair_request_decline">거절</string>
     <string name="pair_request_code_description">코드 %1$s</string>
     <string name="pairing_failed">페어링 실패</string>
+    <string name="pairing_no_wifi_title">이 휴대폰이 Wi-Fi에 연결되어 있지 않아요</string>
+    <string name="pairing_no_wifi">컴퓨터와 같은 Wi-Fi에 연결한 다음 다시 시도해 보세요.</string>
+    <string name="wifi_settings">Wi-Fi 설정</string>
     <string name="pairing_unreachable">컴퓨터에 연결할 수 없어요.</string>
     <string name="pairing_no_address">코드에 이 휴대폰에서 시도할 수 있는 주소가 없어요.</string>
     <string name="pairing_tried">시도한 주소:</string>
@@ -103,10 +114,12 @@
     <string name="local_only">로컬 전용 - USB</string>
     <string name="local_only_hint">USB 연결로만 카메라에 접근할 수 있어요.</string>
     <string name="wait_for_computer">내 컴퓨터 기다리기</string>
+    <string name="wait_notifications_off">알림이 꺼져 있으면 컴퓨터는 이 앱이 열려 있을 때만 카메라를 시작할 수 있어요. Android 설정에서 알림을 허용해 보세요.</string>
     <string name="wait_for_computer_hint">화면이 꺼져 있을 때 페어링된 컴퓨터가 카메라를 시작할 수 있게 해요.</string>
     <string name="stop_streaming">스트리밍 중지</string>
     <string name="status_title">상태</string>
     <string name="status_not_streaming">스트리밍 중 아님</string>
+    <string name="status_start_on_computer">컴퓨터에서 스트리밍 시작을 눌러 보세요</string>
     <string name="status_starting">시작 중…</string>
     <string name="status_streaming">스트리밍 중</string>
     <string name="status_quality">%1$dp %2$d fps</string>
@@ -114,6 +127,8 @@
     <string name="status_mic_only">카메라 끔, 마이크 스트리밍 중</string>
     <string name="status_too_hot">휴대폰이 너무 뜨거워요. 열이 식을 때까지 스트림이 일시 중지돼요.</string>
     <string name="status_camera_taken">다른 앱에서 카메라를 사용하고 있어요. 카메라를 사용할 수 있게 되면 스트리밍이 계속돼요.</string>
+    <string name="status_camera_access_off">이 휴대폰의 빠른 설정에서 카메라 액세스를 켜 보세요.</string>
+    <string name="status_camera_failed">휴대폰 카메라가 작동을 멈췄어요. Telescope가 계속 카메라를 다시 열려고 해요.</string>
     <string name="streaming_started_remotely">컴퓨터에서 스트리밍을 시작했어요</string>
     <string name="settings">설정</string>
     <string name="back">뒤로</string>
@@ -155,6 +170,7 @@
     <string name="probe_error_too_hot">휴대폰이 너무 뜨거워요. 식힌 다음 다시 시도해 보세요.</string>
     <string name="probe_error_no_permission">카메라 권한이 필요해요.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
+    <string name="probe_cache_saved">앱 캐시에 저장했어요.</string>
     <string name="probe_cache_failed">캐시 파일을 저장할 수 없어요. 닫기 전에 여기에서 보고서를 복사하세요.</string>
     <string name="probe_leave_title">카메라 검사를 중지할까요?</string>
     <string name="probe_leave_message">지금까지의 결과는 보고서에 저장돼요.</string>
@@ -190,6 +206,7 @@
     <string name="notif_mic_streaming">카메라 끔, 마이크 스트리밍 중</string>
     <string name="notif_camera_off">카메라 꺼짐</string>
     <string name="notif_waiting">컴퓨터 기다리는 중</string>
+    <string name="notif_wait_again">눌러서 내 컴퓨터 계속 기다리기</string>
     <string name="notif_usb_link">USB로 컴퓨터와 직결됨</string>
     <string name="notif_usb_files">파일에 USB 사용</string>
     <string name="notif_stop_waiting">기다리기 중지</string>
@@ -202,6 +219,7 @@
     <string name="preview_focus">초점</string>
     <string name="preview_zoom">줌</string>
     <string name="preview_flip_camera">카메라 전환</string>
+    <string name="preview_torch">손전등</string>
     <string name="preview_shutter_short">S</string>
     <string name="preview_wb_short">WB</string>
     <string name="preview_auto_letter">A</string>

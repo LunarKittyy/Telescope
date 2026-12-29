@@ -6,7 +6,10 @@
     <string name="black_screen_button">Czarny ekran</string>
     <string name="black_screen_description">Przyciemnij ekran bez zatrzymywania strumienia</string>
     <string name="black_screen_hint">Dotknij dwukrotnie, aby wybudzić</string>
+    <string name="storage_full_title">Pamięć telefonu jest pełna</string>
+    <string name="storage_full_text">Telescope nadal działa, ale nie może zapisać swoich sparowań. Zwolnij trochę miejsca. Jeśli telefon albo aplikacja uruchomi się ponownie wcześniej, może być konieczne ponowne sparowanie komputera.</string>
     <string name="port_busy_title">Inna aplikacja używa portu Telescope</string>
+    <string name="port_busy_text">Twój komputer nie może połączyć się z tym telefonem, bo inna aplikacja używa portu, którego potrzebuje Telescope. To pewnie inna wersja Telescope, na przykład Telescope (dev), albo Telescope uruchomione dla innego użytkownika tego telefonu. Zamknij ją, a potem otwórz ponownie tę aplikację.</string>
     <string name="old_computer_title">Program na komputerze jest nieaktualny</string>
     <string name="old_computer_text">Zaktualizuj Telescope na %1$s, aby ten telefon nadal z nim działał</string>
     <string name="old_computer_text_unnamed">Zaktualizuj Telescope na komputerze, aby ten telefon nadal z nim działał</string>
@@ -53,6 +56,9 @@
     <string name="allow">Zezwól</string>
     <string name="open_settings">Otwórz ustawienia</string>
     <string name="pairing_title">Parowanie</string>
+    <string name="connect_title">Połącz z komputerem</string>
+    <string name="connect_intro">Otwórz Telescope na komputerze, a potem skieruj na niego ten telefon, żeby zeskanował kod, który pokazuje.</string>
+    <string name="scan_the_code">Zeskanuj kod</string>
     <string name="pair_a_computer">Sparuj komputer</string>
     <string name="manage">Zarządzaj</string>
     <plurals name="computers_paired">
@@ -74,6 +80,7 @@
     <string name="remove_all_title">Czy chcesz usunąć wszystkie komputery?</string>
     <string name="remove_all_message">Żaden z nich nie będzie mógł korzystać z kamery tego telefonu, dopóki nie sparujesz ich ponownie.</string>
     <string name="scan_prompt">Skieruj kamerę na kod parowania na komputerze</string>
+    <string name="scan_download_link">Ten kod pobiera aplikację. Zeskanuj ten pod „Połącz telefon”.</string>
     <string name="scan_not_pairing_code">To nie jest kod parowania Telescope.</string>
     <string name="scan_other_version">Ten kod pochodzi z innej wersji Telescope. Zaktualizuj aplikację na komputerze i tę aplikację do tej samej wersji, a następnie spróbuj ponownie.</string>
     <string name="default_computer_name">Komputer</string>
@@ -83,11 +90,15 @@
     <string name="pair_request_message">Przyjmij tylko wtedy, gdy %1$s pokazuje ten sam kod.</string>
     <string name="pair_request_again_title">Sparować ponownie z %1$s?</string>
     <string name="pair_request_again_message">Przyjmij tylko wtedy, gdy %1$s pokazuje ten sam kod. To zastąpi poprzednie parowanie.</string>
+    <string name="pair_request_unproven_message">Akceptuj tylko, jeśli %1$s pokazuje ten sam kod. Zostanie dodany jako nowy komputer obok tego, który był sparowany wcześniej.</string>
     <string name="pair_request_finish">Teraz kliknij „Kody się zgadzają” na %1$s.</string>
     <string name="pair_request_accept">Przyjmij</string>
     <string name="pair_request_decline">Odrzuć</string>
     <string name="pair_request_code_description">Kod %1$s</string>
     <string name="pairing_failed">Parowanie nie powiodło się</string>
+    <string name="pairing_no_wifi_title">Telefon nie jest w sieci Wi-Fi</string>
+    <string name="pairing_no_wifi">Połącz go z tą samą siecią Wi-Fi co komputer, a potem spróbuj ponownie.</string>
+    <string name="wifi_settings">Ustawienia Wi-Fi</string>
     <string name="pairing_unreachable">Nie udało się połączyć z twoim komputerem.</string>
     <string name="pairing_no_address">Kod nie zawiera adresu, z którym ten telefon mógłby spróbować się połączyć.</string>
     <string name="pairing_tried">Wypróbowano:</string>
@@ -109,10 +120,12 @@
     <string name="local_only">Tylko lokalnie - USB</string>
     <string name="local_only_hint">Z kamerą można połączyć się tylko przez USB.</string>
     <string name="wait_for_computer">Czekaj na mój komputer</string>
+    <string name="wait_notifications_off">Gdy powiadomienia są wyłączone, komputer może uruchomić kamerę tylko wtedy, gdy ta aplikacja jest otwarta. Włącz je w ustawieniach Androida.</string>
     <string name="wait_for_computer_hint">Pozwól sparowanemu komputerowi uruchamiać kamerę, gdy ekran jest wyłączony.</string>
     <string name="stop_streaming">Zatrzymaj strumieniowanie</string>
     <string name="status_title">Status</string>
     <string name="status_not_streaming">Nie przesyła</string>
+    <string name="status_start_on_computer">Naciśnij Rozpocznij strumieniowanie na komputerze</string>
     <string name="status_starting">Uruchamianie…</string>
     <string name="status_streaming">Przesyłanie</string>
     <string name="status_quality">%1$dp, %2$d fps</string>
@@ -120,6 +133,8 @@
     <string name="status_mic_only">Strumieniowanie mikrofonu, kamera wyłączona</string>
     <string name="status_too_hot">Telefon jest zbyt gorący. Strumień jest wstrzymany, dopóki telefon nie ostygnie.</string>
     <string name="status_camera_taken">Inna aplikacja używa kamery. Strumieniowanie zostanie wznowione, gdy kamera będzie wolna.</string>
+    <string name="status_camera_access_off">Włącz dostęp do kamery w szybkich ustawieniach telefonu.</string>
+    <string name="status_camera_failed">Kamera telefonu przestała działać. Telescope cały czas próbuje ją ponownie otworzyć.</string>
     <string name="streaming_started_remotely">Strumieniowanie uruchomione z twojego komputera</string>
     <string name="settings">Ustawienia</string>
     <string name="back">Wstecz</string>
@@ -161,6 +176,7 @@
     <string name="probe_error_too_hot">Telefon jest za gorący. Poczekaj, aż ostygnie, i spróbuj ponownie.</string>
     <string name="probe_error_no_permission">Wymagane jest uprawnienie do kamery.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
+    <string name="probe_cache_saved">Zapisano w pamięci podręcznej aplikacji.</string>
     <string name="probe_cache_failed">Nie udało się zapisać pliku pamięci podręcznej. Skopiuj raport stąd, zanim zamkniesz.</string>
     <string name="probe_leave_title">Zatrzymać test kamery?</string>
     <string name="probe_leave_message">Wyniki zebrane do tej pory zostaną zapisane w raporcie.</string>
@@ -196,6 +212,7 @@
     <string name="notif_mic_streaming">Mikrofon strumieniuje, kamera wyłączona</string>
     <string name="notif_camera_off">Kamera jest wyłączona</string>
     <string name="notif_waiting">Oczekiwanie na twój komputer</string>
+    <string name="notif_wait_again">Dotknij, aby dalej czekać na komputer</string>
     <string name="notif_usb_link">Połączono z komputerem przez USB</string>
     <string name="notif_usb_files">Użyj USB do plików</string>
     <string name="notif_stop_waiting">Przestań czekać</string>
@@ -208,6 +225,7 @@
     <string name="preview_focus">Ostrość</string>
     <string name="preview_zoom">Powiększenie</string>
     <string name="preview_flip_camera">Przełącz kamerę</string>
+    <string name="preview_torch">Latarka</string>
     <string name="preview_shutter_short">C</string>
     <string name="preview_wb_short">BB</string>
     <string name="preview_auto_letter">A</string>

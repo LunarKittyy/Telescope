@@ -6,7 +6,10 @@
     <string name="black_screen_button">Чорний екран</string>
     <string name="black_screen_description">Погасити екран, не зупиняючи трансляцію</string>
     <string name="black_screen_hint">Двічі торкніться, щоб розбудити</string>
+    <string name="storage_full_title">Пам\'ять телефону заповнена</string>
+    <string name="storage_full_text">Telescope ще працює, але не може зберегти підключення. Звільніть трохи місця. Якщо телефон або додаток перезапуститься раніше, може знадобитися знову підключити комп\'ютер.</string>
     <string name="port_busy_title">Порт Telescope зайнятий іншим додатком</string>
+    <string name="port_busy_text">Комп\'ютер не може зв\'язатися з цим телефоном, бо інший додаток використовує порт, який потрібен Telescope. Ймовірно, це інша збірка Telescope, наприклад Telescope (dev), або Telescope, запущений іншим користувачем цього телефону. Закрийте його, а потім відкрийте цей додаток знову.</string>
     <string name="old_computer_title">Застосунок на комп\'ютері застарів</string>
     <string name="old_computer_text">Оновіть Telescope на %1$s, щоб і надалі використовувати з ним цей телефон</string>
     <string name="old_computer_text_unnamed">Оновіть Telescope на комп\'ютері, щоб і надалі використовувати з ним цей телефон</string>
@@ -53,6 +56,9 @@
     <string name="allow">Дозволити</string>
     <string name="open_settings">Відкрити налаштування</string>
     <string name="pairing_title">Підключення</string>
+    <string name="connect_title">Підключення до комп\'ютера</string>
+    <string name="connect_intro">Відкрийте Telescope на комп\'ютері, а потім наведіть цей телефон на код, який він показує.</string>
+    <string name="scan_the_code">Сканувати код</string>
     <string name="pair_a_computer">Підключити комп\'ютер</string>
     <string name="manage">Керувати</string>
     <plurals name="computers_paired">
@@ -74,6 +80,7 @@
     <string name="remove_all_title">Вилучити всі комп\'ютери?</string>
     <string name="remove_all_message">Жоден із них не зможе використовувати камеру цього телефону, доки ви знову не підключите їх.</string>
     <string name="scan_prompt">Наведіть камеру на код підключення на комп\'ютері</string>
+    <string name="scan_download_link">Цей код завантажує додаток. Скануйте той, що під «Підключення телефону».</string>
     <string name="scan_not_pairing_code">Це не код підключення Telescope.</string>
     <string name="scan_other_version">Цей код від іншої версії Telescope. Оновіть програму на комп\'ютері та цей додаток до однакової версії, а потім спробуйте знову.</string>
     <string name="default_computer_name">Комп\'ютер</string>
@@ -83,11 +90,15 @@
     <string name="pair_request_message">Приймайте, лише якщо %1$s показує той самий код.</string>
     <string name="pair_request_again_title">Підключити %1$s знову?</string>
     <string name="pair_request_again_message">Приймайте, лише якщо %1$s показує той самий код. Це замінить попереднє підключення.</string>
+    <string name="pair_request_unproven_message">Приймайте, лише якщо %1$s показує той самий код. Комп\'ютер додасться як новий, поруч із раніше підключеним.</string>
     <string name="pair_request_finish">Тепер натисніть «Коди збігаються» на %1$s.</string>
     <string name="pair_request_accept">Прийняти</string>
     <string name="pair_request_decline">Відхилити</string>
     <string name="pair_request_code_description">Код %1$s</string>
     <string name="pairing_failed">Підключення не вдалося</string>
+    <string name="pairing_no_wifi_title">Телефон не підключено до Wi-Fi</string>
+    <string name="pairing_no_wifi">Підключіть його до тієї самої мережі Wi-Fi, що й комп\'ютер, і спробуйте ще раз.</string>
+    <string name="wifi_settings">Налаштування Wi-Fi</string>
     <string name="pairing_unreachable">Не вдалося зв\'язатися з комп\'ютером.</string>
     <string name="pairing_no_address">У коді немає адреси, до якої цей телефон міг би підключитися.</string>
     <string name="pairing_tried">Спроби:</string>
@@ -109,10 +120,12 @@
     <string name="local_only">Лише локально - USB</string>
     <string name="local_only_hint">Доступ до камери можливий лише через підключення USB.</string>
     <string name="wait_for_computer">Очікувати на комп\'ютер</string>
+    <string name="wait_notifications_off">Коли сповіщення вимкнені, комп\'ютер може запустити камеру, лише поки цей додаток відкритий. Дозвольте сповіщення в налаштуваннях Android.</string>
     <string name="wait_for_computer_hint">Дозволити підключеному комп\'ютеру запускати камеру, коли екран вимкнено.</string>
     <string name="stop_streaming">Зупинити трансляцію</string>
     <string name="status_title">Стан</string>
     <string name="status_not_streaming">Не транслює</string>
+    <string name="status_start_on_computer">Натисніть «Почати трансляцію» на комп\'ютері</string>
     <string name="status_starting">Запуск…</string>
     <string name="status_streaming">Транслює</string>
     <string name="status_quality">У %1$dp, %2$d fps</string>
@@ -120,6 +133,8 @@
     <string name="status_mic_only">Транслює мікрофон, камеру вимкнено</string>
     <string name="status_too_hot">Телефон занадто гарячий. Трансляцію призупинено, поки він не охолоне.</string>
     <string name="status_camera_taken">Інший додаток використовує камеру. Трансляція продовжиться, щойно вона звільниться.</string>
+    <string name="status_camera_access_off">Увімкніть доступ до камери у швидких налаштуваннях телефону.</string>
+    <string name="status_camera_failed">Камера телефону перестала працювати. Telescope далі намагається відкрити її знову.</string>
     <string name="streaming_started_remotely">Трансляцію запущено з вашого комп\'ютера</string>
     <string name="settings">Налаштування</string>
     <string name="back">Назад</string>
@@ -161,6 +176,7 @@
     <string name="probe_error_too_hot">Телефон занадто гарячий. Дайте йому охолонути й спробуйте знову.</string>
     <string name="probe_error_no_permission">Потрібен дозвіл на камеру.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
+    <string name="probe_cache_saved">Збережено в кеш додатка.</string>
     <string name="probe_cache_failed">Не вдалося зберегти файл кешу. Скопіюйте звіт звідси, перш ніж закривати.</string>
     <string name="probe_leave_title">Зупинити перевірку Camera2?</string>
     <string name="probe_leave_message">Результати, зібрані до цього моменту, буде збережено у звіті.</string>
@@ -196,6 +212,7 @@
     <string name="notif_mic_streaming">Мікрофон транслює, камеру вимкнено</string>
     <string name="notif_camera_off">Камеру вимкнено</string>
     <string name="notif_waiting">Очікування на комп\'ютер</string>
+    <string name="notif_wait_again">Натисніть, щоб і далі очікувати на комп\'ютер</string>
     <string name="notif_usb_link">Підключено до комп\'ютера через USB</string>
     <string name="notif_usb_files">Використовувати USB для файлів</string>
     <string name="notif_stop_waiting">Припинити очікування</string>
@@ -208,6 +225,7 @@
     <string name="preview_focus">Фокус</string>
     <string name="preview_zoom">Масштаб</string>
     <string name="preview_flip_camera">Змінити камеру</string>
+    <string name="preview_torch">Ліхтарик</string>
     <string name="preview_shutter_short">В</string>
     <string name="preview_wb_short">ББ</string>
     <string name="preview_auto_letter">А</string>

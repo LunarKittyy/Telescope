@@ -108,6 +108,16 @@ Avoid: remover, salvar, soportar, librería, customizar, resetear, accesar, perf
 | Codes match | Coinciden |
 | USB link | Enlace USB |
 | Network stream | Transmisión de red |
+| Cameras | Cámaras |
+| One picture | Una sola imagen |
+| Overdrive | Modo turbo |
+| Use what I picked | Usar lo que elegí |
+| Active cards | Tarjetas activas |
+| Edit buttons | Editar botones |
+| Edit presets | Editar ajustes preestablecidos |
+| Start animation | Animación de inicio |
+| Capture card | Tarjeta de captura |
+| Warp | Salto |
 
 ## Framing speeds, slowest first (keep short)
 Caracol, Lento, Pausado, Calmo, Sereno, Firme, Ágil, Rápido, Veloz, Rayo

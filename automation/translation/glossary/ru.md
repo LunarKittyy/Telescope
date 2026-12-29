@@ -107,6 +107,16 @@ Avoid: данный, настоящий, осуществлять, произв�
 | Codes match | Коды совпадают |
 | USB link | USB-связь |
 | Network stream | Сетевой поток |
+| Cameras | Камеры |
+| One picture | Одна картинка |
+| Overdrive | Разгон |
+| Use what I picked | Использовать выбранное |
+| Active cards | Активные карточки |
+| Edit buttons | Изменить кнопки |
+| Edit presets | Изменить пресеты |
+| Start animation | Начальная анимация |
+| Capture card | Карта видеозахвата |
+| Warp | Варп |
 
 ## Framing speeds, slowest first (keep short)
 Улитка, Лениво, Плавно, Спокойно, Ровно, Бодро, Быстро, Шустро, Пуля, Молния

@@ -6,7 +6,10 @@
     <string name="black_screen_button">Màn hình đen</string>
     <string name="black_screen_description">Làm tối màn hình mà không dừng truyền phát</string>
     <string name="black_screen_hint">Chạm hai lần để đánh thức</string>
+    <string name="storage_full_title">Bộ nhớ của điện thoại đã đầy</string>
+    <string name="storage_full_text">Telescope vẫn hoạt động, nhưng không thể lưu các ghép nối. Hãy giải phóng bớt dung lượng. Nếu điện thoại hoặc ứng dụng khởi động lại trước khi làm vậy, bạn có thể phải ghép nối lại máy tính.</string>
     <string name="port_busy_title">Ứng dụng khác đang dùng cổng của Telescope</string>
+    <string name="port_busy_text">Máy tính không thể kết nối với điện thoại này vì một ứng dụng khác đang dùng cổng mà Telescope cần. Có thể đó là một bản Telescope khác, chẳng hạn Telescope (dev), hoặc Telescope đang chạy cho một người dùng khác của điện thoại này. Hãy đóng ứng dụng đó, rồi mở lại ứng dụng này.</string>
     <string name="old_computer_title">Ứng dụng máy tính đã cũ</string>
     <string name="old_computer_text">Cập nhật Telescope trên %1$s để tiếp tục dùng điện thoại này</string>
     <string name="old_computer_text_unnamed">Cập nhật Telescope trên máy tính để tiếp tục dùng điện thoại này</string>
@@ -53,6 +56,9 @@
     <string name="allow">Cho phép</string>
     <string name="open_settings">Mở cài đặt</string>
     <string name="pairing_title">Ghép nối</string>
+    <string name="connect_title">Kết nối với máy tính</string>
+    <string name="connect_intro">Mở Telescope trên máy tính, rồi hướng điện thoại này vào mã mà máy tính hiển thị.</string>
+    <string name="scan_the_code">Quét mã</string>
     <string name="pair_a_computer">Ghép nối một máy tính</string>
     <string name="manage">Quản lý</string>
     <plurals name="computers_paired">
@@ -71,6 +77,7 @@
     <string name="remove_all_title">Gỡ bỏ tất cả máy tính?</string>
     <string name="remove_all_message">Không máy tính nào có thể sử dụng camera của điện thoại này cho đến khi bạn ghép nối lại.</string>
     <string name="scan_prompt">Hướng camera vào mã ghép nối trên máy tính của bạn</string>
+    <string name="scan_download_link">Mã đó dùng để tải ứng dụng. Hãy quét mã ở dưới Kết nối điện thoại của bạn.</string>
     <string name="scan_not_pairing_code">Đó không phải là mã ghép nối Telescope.</string>
     <string name="scan_other_version">Mã này thuộc về một phiên bản Telescope khác. Hãy cập nhật ứng dụng trên máy tính và ứng dụng này lên cùng một phiên bản rồi thử lại.</string>
     <string name="default_computer_name">Máy tính</string>
@@ -80,11 +87,15 @@
     <string name="pair_request_message">Chỉ chấp nhận nếu %1$s hiển thị cùng một mã.</string>
     <string name="pair_request_again_title">Ghép nối lại với %1$s?</string>
     <string name="pair_request_again_message">Chỉ chấp nhận nếu %1$s hiển thị cùng một mã. Việc này sẽ thay thế lần ghép nối trước đó.</string>
+    <string name="pair_request_unproven_message">Chỉ chấp nhận nếu %1$s hiển thị cùng mã. Thiết bị sẽ được thêm như một máy tính mới, bên cạnh máy tính đã ghép nối trước đó.</string>
     <string name="pair_request_finish">Giờ hãy nhấn Mã khớp nhau trên %1$s.</string>
     <string name="pair_request_accept">Chấp nhận</string>
     <string name="pair_request_decline">Từ chối</string>
     <string name="pair_request_code_description">Mã %1$s</string>
     <string name="pairing_failed">Ghép nối thất bại</string>
+    <string name="pairing_no_wifi_title">Điện thoại này không kết nối Wi-Fi</string>
+    <string name="pairing_no_wifi">Hãy kết nối với cùng mạng Wi-Fi như máy tính, rồi thử lại.</string>
+    <string name="wifi_settings">Cài đặt Wi-Fi</string>
     <string name="pairing_unreachable">Không thể kết nối đến máy tính của bạn.</string>
     <string name="pairing_no_address">Mã không có địa chỉ nào để điện thoại này có thể thử kết nối.</string>
     <string name="pairing_tried">Đã thử:</string>
@@ -103,10 +114,12 @@
     <string name="local_only">Chỉ nội bộ - USB</string>
     <string name="local_only_hint">Chỉ có thể truy cập camera qua kết nối USB.</string>
     <string name="wait_for_computer">Chờ máy tính của tôi</string>
+    <string name="wait_notifications_off">Khi tắt thông báo, máy tính chỉ có thể bật camera khi ứng dụng này đang mở. Hãy bật thông báo trong cài đặt của Android.</string>
     <string name="wait_for_computer_hint">Cho phép máy tính đã ghép nối bật camera khi màn hình tắt.</string>
     <string name="stop_streaming">Dừng truyền phát</string>
     <string name="status_title">Trạng thái</string>
     <string name="status_not_streaming">Không truyền phát</string>
+    <string name="status_start_on_computer">Nhấn Bắt đầu truyền phát trên máy tính</string>
     <string name="status_starting">Đang khởi động…</string>
     <string name="status_streaming">Đang truyền phát</string>
     <string name="status_quality">Ở mức %1$dp %2$d fps</string>
@@ -114,6 +127,8 @@
     <string name="status_mic_only">Đang truyền phát mic, đã tắt camera</string>
     <string name="status_too_hot">Điện thoại quá nóng. Luồng phát tạm dừng cho đến khi máy nguội bớt.</string>
     <string name="status_camera_taken">Một ứng dụng khác đang dùng camera. Quá trình truyền phát sẽ tiếp tục khi camera rảnh.</string>
+    <string name="status_camera_access_off">Bật Quyền truy cập camera trong cài đặt nhanh của điện thoại này.</string>
+    <string name="status_camera_failed">Camera của điện thoại đã ngừng hoạt động. Telescope tiếp tục thử mở lại camera.</string>
     <string name="streaming_started_remotely">Quá trình truyền phát đã bắt đầu từ máy tính của bạn</string>
     <string name="settings">Cài đặt</string>
     <string name="back">Quay lại</string>
@@ -155,6 +170,7 @@
     <string name="probe_error_too_hot">Điện thoại quá nóng. Hãy để máy nguội bớt rồi thử lại.</string>
     <string name="probe_error_no_permission">Cần cấp quyền camera.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
+    <string name="probe_cache_saved">Đã lưu vào bộ nhớ đệm của ứng dụng.</string>
     <string name="probe_cache_failed">Không lưu được tệp bộ nhớ đệm. Hãy sao chép báo cáo ở đây trước khi đóng.</string>
     <string name="probe_leave_title">Dừng kiểm tra camera?</string>
     <string name="probe_leave_message">Các kết quả đã thu thập sẽ được lưu vào báo cáo.</string>
@@ -190,6 +206,7 @@
     <string name="notif_mic_streaming">Micrô đang truyền phát, đã tắt camera</string>
     <string name="notif_camera_off">Camera đang tắt</string>
     <string name="notif_waiting">Đang chờ máy tính của bạn</string>
+    <string name="notif_wait_again">Chạm để tiếp tục chờ máy tính của bạn</string>
     <string name="notif_usb_link">Đã liên kết với máy tính qua USB</string>
     <string name="notif_usb_files">Dùng USB cho tệp</string>
     <string name="notif_stop_waiting">Dừng chờ</string>
@@ -202,6 +219,7 @@
     <string name="preview_focus">Lấy nét</string>
     <string name="preview_zoom">Thu phóng</string>
     <string name="preview_flip_camera">Lật camera</string>
+    <string name="preview_torch">Đèn pin</string>
     <string name="preview_shutter_short">S</string>
     <string name="preview_wb_short">WB</string>
     <string name="preview_auto_letter">A</string>

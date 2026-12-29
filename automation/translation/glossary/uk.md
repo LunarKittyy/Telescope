@@ -108,6 +108,16 @@ Avoid: скачувати, закачати, включити, виключит�
 | Codes match | Коди збігаються |
 | USB link | USB-з'єднання |
 | Network stream | Мережевий потік |
+| Cameras | Камери |
+| One picture | Одне зображення |
+| Overdrive | Овердрайв |
+| Use what I picked | Використати вибране |
+| Active cards | Активні картки |
+| Edit buttons | Редагувати кнопки |
+| Edit presets | Редагувати пресети |
+| Start animation | Анімація запуску |
+| Capture card | Карта захоплення |
+| Warp | Варп |
 
 ## Framing speeds, slowest first (keep short)
 Равлик, Ліниво, Неспішно, Спокійно, Плавно, Впевнено, Жваво, Швидко, Прудко, Блискавка

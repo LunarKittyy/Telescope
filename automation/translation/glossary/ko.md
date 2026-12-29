@@ -109,6 +109,16 @@ Avoid: 당신, 귀하, 너, 어플, 핸드폰, 셋팅, 유저, 다운로드 받�
 | Codes match | 코드 일치 |
 | USB link | USB 직결 |
 | Network stream | 네트워크 스트림 |
+| Cameras | 카메라 |
+| One picture | 한 화면 |
+| Overdrive | 오버드라이브 |
+| Use what I picked | 고른 것 쓰기 |
+| Active cards | 활성 카드 |
+| Edit buttons | 버튼 편집 |
+| Edit presets | 프리셋 편집 |
+| Start animation | 시작 애니메이션 |
+| Capture card | 캡처 카드 |
+| Warp | 워프 |
 
 ## Framing speeds, slowest first (keep short)
 달팽이, 거북이, 느긋, 차분, 침착, 안정, 경쾌, 빠름, 날렵, 번개

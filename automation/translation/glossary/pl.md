@@ -108,6 +108,16 @@ Avoid: aplikować, wspierać, niniejszy, dokonać, ściągać, kamerka, zdeinsta
 | Codes match | Kody się zgadzają |
 | USB link | Łącze USB |
 | Network stream | Strumień sieciowy |
+| Cameras | Kamery |
+| One picture | Jeden obraz |
+| Overdrive | Przyspieszenie |
+| Use what I picked | Użyj wybranego |
+| Active cards | Aktywne karty |
+| Edit buttons | Edytuj przyciski |
+| Edit presets | Edytuj profile |
+| Start animation | Animacja startu |
+| Capture card | Karta przechwytująca |
+| Warp | Przeskok |
 
 ## Framing speeds, slowest first (keep short)
 Ślimak, Żółw, Leniwy, Spokojny, Płynny, Stabilny, Żwawy, Szybki, Zwinny, Błysk

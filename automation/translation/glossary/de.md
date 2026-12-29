@@ -108,6 +108,16 @@ Avoid: downloaden, lediglich, mittels, zwecks, Präferenzen, Applikation, selekt
 | Codes match | Codes sind gleich |
 | USB link | USB-Verbindung |
 | Network stream | Netzwerk-Stream |
+| Cameras | Kameras |
+| One picture | Ein Bild |
+| Overdrive | Overdrive |
+| Use what I picked | Nutze, was ich gewählt habe |
+| Active cards | Aktive Karten |
+| Edit buttons | Schaltflächen bearbeiten |
+| Edit presets | Voreinstellungen bearbeiten |
+| Start animation | Startanimation |
+| Capture card | Capture-Karte |
+| Warp | Warp |
 
 ## Framing speeds, slowest first (keep short)
 Schnecke, Träge, Gemächlich, Ruhig, Gelassen, Stetig, Flott, Schnell, Fix, Blitz
