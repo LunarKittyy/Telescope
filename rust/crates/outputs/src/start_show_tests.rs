@@ -73,7 +73,7 @@ fn screen(watched: bool) -> Rig {
     Rig { screen, start, sent, gate }
 }
 
-fn until(done: impl Fn() -> bool) {
+fn until(mut done: impl FnMut() -> bool) {
     let began = Instant::now();
     while !done() {
         assert!(began.elapsed() < Duration::from_secs(10), "it never came");
@@ -105,7 +105,11 @@ fn a_start_is_drawn_until_the_stream_opens_the_camera_and_opens_onto_its_picture
     let first = opened.over(&live()).expect("no opening at the first picture");
     assert!(brightest(&first) < 180, "the first picture is there at once");
     std::thread::sleep(Duration::from_secs_f32(start::look("simple").unwrap().opens));
-    assert!(opened.over(&live()).is_none(), "it still covers the picture");
+    assert!(opened.over(&live()).is_some(), "a picture that came late cut it off");
+    until(|| {
+        std::thread::sleep(Duration::from_millis(10));
+        opened.over(&live()).is_none()
+    });
     assert!(start.opens().is_none(), "the next stream would open again");
 }
 

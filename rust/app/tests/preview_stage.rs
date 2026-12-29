@@ -140,6 +140,14 @@ impl Stage {
     fn show(&self, worker: usize, frame: Frame) {
         self.r.worker(worker).slot().publish(frame);
         self.r.w.paint_preview();
+        // What a start opens onto is scaled on a thread of its own, which wakes the window
+        let opens = self.r.w.ui.window().is_visible() && self.r.w.popout_window().is_none() && telescope_shell::start_art::wants_picture(0).is_some();
+        if opens && !self.has_frame() {
+            self.r.until("the start's first picture", |r| {
+                r.w.paint_preview();
+                self.has_frame()
+            });
+        }
     }
 
     fn call(&self, plugin: &str, f: impl FnOnce(&mut dyn Host)) {
