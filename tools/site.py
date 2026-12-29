@@ -205,6 +205,9 @@ def check() -> int:
             at = resolve(name, src)
             if not at or not file_for(at[0]).is_file():
                 problems.append(f"{name}: {src} isn't a file of this site")
+    for f in sorted((PUBLIC / "js").glob("*.js")):
+        if re.search(r"\(\?<[=!]", f.read_text(encoding="utf-8")):
+            problems.append(f"/js/{f.name}: Safari before 16.4 can't read a file with a lookbehind, (?<= or (?<!, in it")
     problems += [f"{path} used to be here and is gone" for path in OLD_ADDRESSES if not file_for(path).is_file()]
     problems += [f"/#{a} used to be a place on the home page and is gone" for a in OLD_ANCHORS if a not in pages["/"].ids]
 
