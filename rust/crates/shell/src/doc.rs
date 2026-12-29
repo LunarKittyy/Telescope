@@ -1434,6 +1434,7 @@ const SETTINGS_RAIL: &str = r#"    Rectangle {
             text <=> root.query;
             placeholder: @tr("Search settings");
             label: @tr("Search settings");
+            wraps: true;
             has-icon: true;
             icon: Icons.search;
             clearable: true;

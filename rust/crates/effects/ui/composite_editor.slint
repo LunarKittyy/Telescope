@@ -602,6 +602,16 @@ export component CompositeEditor inherits Rectangle {
     in property <int> lost-at;
     // The sources that aren't used yet, then Add a source
     in property <[string]> add-items;
+    // The sliders' label column: wider only where a translated name needs it
+    property <length> label-w: max(Theme.u(36), label-names.preferred-width);
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        opacity: 0;
+        label-names := VerticalLayout {
+            for word in [@tr("Zoom"), @tr("Corners"), @tr("Border"), @tr("Colour"), @tr("Cut out"), @tr("Red"), @tr("Green"), @tr("Blue")]: Text { text: word; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; accessible-role: none; }
+        }
+    }
     in property <[string]> add-icons;
     in property <[string]> add-systems;
     in property <[string]> add-colours;
@@ -887,7 +897,7 @@ export component CompositeEditor inherits Rectangle {
                     icon: Icons.image;
                     if colour-target == "background": VerticalLayout {
                         for name[i] in [@tr("Red"), @tr("Green"), @tr("Blue")]: SliderRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             hue: Theme.plugin-hue("streaming");
                             label: name;
                             minimum: 0;
@@ -1103,7 +1113,7 @@ export component CompositeEditor inherits Rectangle {
                     VerticalLayout {
                         spacing: Theme.u(2);
                         SliderRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             hue: Theme.plugin-hue("streaming");
                             label: @tr("Zoom");
                             tip-detail: @tr("Show a smaller part of this stream, larger.");
@@ -1117,7 +1127,7 @@ export component CompositeEditor inherits Rectangle {
                             moved(v) => { root.zoom-moved(v); }
                         }
                         SliderRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             hue: Theme.plugin-hue("streaming");
                             label: @tr("Corners");
                             maximum: radius-max;
@@ -1129,7 +1139,7 @@ export component CompositeEditor inherits Rectangle {
                             moved(v) => { root.radius-moved(v); }
                         }
                         SliderRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             hue: Theme.plugin-hue("streaming");
                             label: @tr("Border");
                             maximum: border-max;
@@ -1141,7 +1151,7 @@ export component CompositeEditor inherits Rectangle {
                             moved(v) => { root.border-moved(v); }
                         }
                         LabelRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             label: @tr("Colour");
                             SwatchRow {
                                 label: @tr("Border colour");
@@ -1156,7 +1166,7 @@ export component CompositeEditor inherits Rectangle {
                             lead: Theme.u(1);
                             VerticalLayout {
                                 for name[i] in [@tr("Red"), @tr("Green"), @tr("Blue")]: SliderRow {
-                                    label-width: Theme.u(36);
+                                    label-width: root.label-w;
                                     hue: Theme.plugin-hue("streaming");
                                     label: name;
                                     minimum: 0;
@@ -1169,7 +1179,7 @@ export component CompositeEditor inherits Rectangle {
                             }
                         }
                         LabelRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             label: @tr("Cut out");
                             said: false;
                             HorizontalLayout {
