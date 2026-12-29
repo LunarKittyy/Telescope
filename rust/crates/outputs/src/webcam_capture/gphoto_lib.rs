@@ -1039,17 +1039,21 @@ mod tests {
         assert_eq!(state.lock().unwrap().live_view_restarts, 0);
         drop(cap);
         // Aperture on another model, a Nikon too, and on a camera whose model isn't known
-        for (i, model) in ["Nikon DSC D7500", "Canon EOS 600D", ""].into_iter().enumerate() {
-            let state = camera(false);
-            let location = format!("gphoto2:usb:Q3{i}");
-            let mut cap = open_model(&location, model, fast(), connecting(&state)).ok().unwrap();
-            cap.read().unwrap();
-            let mut controls = GphotoControls::new(&location);
-            click_aperture(&mut controls, &[0, 2]);
-            wait_for("applied", || state.lock().unwrap().settings["f-number"].2 == "f/5,6");
-            std::thread::sleep(2 * fast().cycle);
-            assert_eq!(state.lock().unwrap().live_view_restarts, 0, "{model:?}");
-        }
+        std::thread::scope(|at_once| {
+            for (i, model) in ["Nikon DSC D7500", "Canon EOS 600D", ""].into_iter().enumerate() {
+                at_once.spawn(move || {
+                    let state = camera(false);
+                    let location = format!("gphoto2:usb:Q3{i}");
+                    let mut cap = open_model(&location, model, fast(), connecting(&state)).ok().unwrap();
+                    cap.read().unwrap();
+                    let mut controls = GphotoControls::new(&location);
+                    click_aperture(&mut controls, &[0, 2]);
+                    wait_for("applied", || state.lock().unwrap().settings["f-number"].2 == "f/5,6");
+                    std::thread::sleep(2 * fast().cycle);
+                    assert_eq!(state.lock().unwrap().live_view_restarts, 0, "{model:?}");
+                });
+            }
+        });
     }
 
     #[test]

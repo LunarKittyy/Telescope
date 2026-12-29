@@ -4,7 +4,7 @@ use crate::plugin_removal::every_plugin_on;
 use crate::rig::Rig;
 use crate::stand_ins::OneCamera;
 
-use i_slint_backend_testing::ElementHandle;
+use i_slint_backend_testing::{ElementHandle, ElementRoot};
 use serde_json::{json, Value};
 use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::ComponentHandle;
@@ -311,8 +311,9 @@ fn active_cards_hidden_before_the_update_stay_hidden_and_have_an_eye() {
 fn no_card_moves_or_changes_its_height() {
     let r = window("edit-buttons-cards", json!({}));
     let cards = |r: &Rig| -> Vec<String> {
-        (0..80).flat_map(|i| ElementHandle::find_by_element_id(&r.w.ui, &format!("TelescopeWindow::p{i}")).collect::<Vec<_>>())
-            .map(|e| format!("{:?} {:?}", e.absolute_position(), e.size())).collect()
+        // One look through the window for all of them
+        let card = |e: &ElementHandle| e.id().is_some_and(|id| id.strip_prefix("TelescopeWindow::p").is_some_and(|n| n.parse::<u32>().is_ok()));
+        r.w.ui.root_element().query_descendants().match_predicate(card).find_all().iter().map(|e| format!("{:?} {:?}", e.absolute_position(), e.size())).collect()
     };
     let before = cards(&r);
     assert!(before.len() > 5);

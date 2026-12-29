@@ -9,8 +9,8 @@ use telescope_plugin_host::switches::Switches;
 use telescope_shell::{compile, offscreen, saved, settings, window};
 
 /// A start with this settings file: the main window, the pop-out and Settings, drawn, and how many of them were compiled.
-fn start(folder: &Path, saved_in: Option<&Path>) -> (Vec<Vec<u8>>, usize) {
-    saved::use_folder(saved_in.map(Path::to_path_buf));
+fn start(folder: &Path, saved_in: &Path) -> (Vec<Vec<u8>>, usize) {
+    saved::use_folder(Some(saved_in.to_path_buf()));
     let before = compile::compiled();
     let file = ConfigFile::at(folder.join(CONFIG_FILENAME));
     let added = PluginFolder::new(folder.join("plugins"), Switches::new(file.clone()), []);
@@ -38,21 +38,22 @@ fn prepare(name: &str) -> std::path::PathBuf {
 }
 
 // What a package comes with, and what a switch in Settings has saved before the restart
-#[test]
-fn windows_saved_without_starting_a_plugin_are_the_ones_a_start_reads() {
-    for (name, mut cfg) in [
+telescope_core::shares!(windows_saved_without_starting_a_plugin_are_the_ones_a_start_reads: fresh, all_on);
+
+fn windows_saved_without_starting_a_plugin_are_the_ones_a_start_reads(share: telescope_core::testing::Share) {
+    for (name, mut cfg) in share.of([
         ("saved-before-fresh", serde_json::json!({})),
         ("saved-before-all", serde_json::json!({"plugins": {"on": telescope_shell::plugins::ORDER}, "card_layout": {"left": ["monitoring", "connection"], "right": ["microphone"]}})),
-    ] {
+    ]) {
         let folder = prepare(name);
         let windows = folder.join("windows");
         saved::use_folder(Some(windows.clone()));
         window::save_windows_of(|bus| telescope_shell::plugins::in_order(every_plugin(bus)), &cfg).unwrap();
         assert!(ConfigFile::at(folder.join(CONFIG_FILENAME)).save(&mut cfg));
-        assert_eq!(start(&folder, Some(&windows)).1, 0, "{name}: a window wasn't the one that was saved");
+        assert_eq!(start(&folder, &windows).1, 0, "{name}: a window wasn't the one that was saved");
         // The files hold English: a translated text written into a window's source would make it another window
         telescope_core::i18n::set_translator(|m| Some(format!("{m} in Swedish")));
-        let compiled = start(&folder, Some(&windows)).1;
+        let compiled = start(&folder, &windows).1;
         telescope_core::i18n::set_translator(|_| None);
         assert_eq!(compiled, 0, "{name}: a window wasn't the one that was saved once the texts were translated");
     }
@@ -69,9 +70,9 @@ fn the_windows_with_every_card_and_an_added_plugin() {
     let added = PluginFolder::new(folder.join("plugins"), Switches::new(file), []);
     added.set_enabled(&added.find_installed()[0], true).unwrap();
     let windows = folder.join("windows");
-    let (compiled, _) = start(&folder, None);
-    assert_ne!(start(&folder, Some(&windows)).1, 0, "nothing was saved yet");
-    let (read, again) = start(&folder, Some(&windows));
+    let (compiled, new) = start(&folder, &windows);
+    assert_ne!(new, 0, "nothing was saved yet");
+    let (read, again) = start(&folder, &windows);
     assert_eq!(again, 0, "a window that was saved had to be compiled again");
     for (i, name) in ["main", "pop-out", "Settings"].into_iter().enumerate() {
         assert!(compiled[i] == read[i], "the {name} window looks different out of its file");

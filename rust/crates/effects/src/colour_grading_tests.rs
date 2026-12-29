@@ -693,8 +693,9 @@ fn a_saved_lut_on_a_drive_that_doesnt_answer_holds_nothing_up() {
     // Reading a pipe waits until somebody writes to it
     assert!(std::process::Command::new("mkfifo").arg(&path).status().unwrap().success());
     let (from, to) = (real.clone(), path.clone());
+    let (tell, told) = std::sync::mpsc::channel::<()>();
     let drive = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(4));
+        let _ = told.recv_timeout(Duration::from_secs(4));
         std::fs::write(to, std::fs::read(from).unwrap()).unwrap();
     });
     // The camera before this one has a grade
@@ -706,6 +707,7 @@ fn a_saved_lut_on_a_drive_that_doesnt_answer_holds_nothing_up() {
     assert!(began.elapsed() < Duration::from_secs(3), "waited {:?}", began.elapsed());
     assert!(r.plugin.grade().lut.is_none() && r.plugin.lut_problem.is_empty(), "nothing is known yet");
     assert!(r.host.colour_stages.last().unwrap().1.is_none(), "not the last camera's grade");
+    tell.send(()).unwrap();
     drive.join().unwrap();
     r.settle();
     assert!(r.plugin.grade().lut.is_some());
