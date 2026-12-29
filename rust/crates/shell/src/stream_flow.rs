@@ -1158,11 +1158,15 @@ impl StreamFlow {
 
     /// Says what a stream with its camera off still sends.
     pub fn show_camera_off(&self, host: &mut dyn FlowHost, source: &SourceRef) {
+        let says = if host.mic_enabled() { tr("Streaming the mic, camera off") } else { tr("Camera and mic off") };
         if same(&self.sessions.focus, source) {
             host.show_camera_off();
+            host.source_status(source, &says, "ok");
+        } else {
+            // The status bar is the shown camera's
+            let mut st = source.state.borrow_mut();
+            (st.status, st.running) = ((says, "ok".into()), None);
         }
-        let says = if host.mic_enabled() { tr("Streaming the mic, camera off") } else { tr("Camera and mic off") };
-        host.source_status(source, &says, "ok");
         source.kind.watch_alive();
     }
 

@@ -530,6 +530,31 @@ fn with_the_camera_off_a_phone_that_stops_answering_is_looked_for() {
     assert!(!r.source("pixel").recovering());
 }
 
+#[test]
+fn a_phone_behind_the_panels_with_its_camera_off_leaves_the_status_of_the_shown_camera_alone() {
+    let r = on_air("camera-alive-behind");
+    r.w.set_camera_on(false, false);
+    r.add("oneplus");
+    r.worker(1).says("ok", "Streaming oneplus");
+    r.pump();
+    let session_id = r.session_id("pixel");
+    let alive = |ok| r.answers("pixel", Run::Stream(session_id), Answer::Alive(ok));
+    alive(false);
+    alive(false);
+    r.pump();
+    assert!(r.source("pixel").recovering());
+    assert_eq!((r.text("status"), r.text("status-kind")), ("Streaming oneplus".to_string(), "status_dim".to_string()), "oneplus lost nothing");
+    r.w.with_flow(|flow, host| flow.focus_stream(host, "pixel"));
+    assert!(r.text("status").starts_with("Lost the phone"), "{}", r.text("status"));
+    r.w.with_flow(|flow, host| flow.focus_stream(host, "oneplus"));
+    alive(true);
+    r.pump();
+    assert!(!r.source("pixel").recovering());
+    assert_eq!(r.text("status"), "Streaming oneplus");
+    r.w.with_flow(|flow, host| flow.focus_stream(host, "pixel"));
+    assert_eq!(r.text("status"), "Streaming the mic, camera off");
+}
+
 fn settings(r: &Rig) -> Value {
     assert!(r.w.state.borrow_mut().save_now() && r.w.state.borrow().file.settle());
     serde_json::from_str(&std::fs::read_to_string(r.dir.join(CONFIG_FILENAME)).unwrap()).unwrap()

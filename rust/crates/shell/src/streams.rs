@@ -2223,7 +2223,12 @@ impl SourceHost for Rc<Window> {
         self.with_flow(|flow, host| flow.mic_reconnected(host, source));
     }
     fn lost_contact(&self, source: &SourceRef) {
-        self.start_reconnecting_animation(Some(source), &tr("Lost the phone - reconnecting"));
+        let says = tr("Lost the phone - reconnecting");
+        source.state.borrow_mut().status = (says.clone(), "warn".into());
+        // The status bar is the shown camera's
+        if crate::session::same(&self.streams.flow.borrow().sessions.focus, source) {
+            self.start_reconnecting_animation(Some(source), &says);
+        }
         let s = source.clone();
         self.with_flow(move |flow, host| flow.begin_recovery(host, Some(s)));
     }
