@@ -6,6 +6,10 @@ import { Motion, Fade } from "motion.slint";
 
 export struct StartScene {
     shown: bool,
+    // Not at rest yet, as it goes by a clock that a late frame holds up
+    moves: bool,
+    // How much of `says` shows, which waits for the picture to go
+    words: float,
     seen: image,
     // How much of it there is over what lies under it, 0 to 1
     there: float,
@@ -25,6 +29,8 @@ export global StartArt {
     pure callback scene(stage: int, look: string, mark: int, ms: float, moving: bool, w: float, h: float, colours: [color], light: bool, still: bool) -> StartScene;
     // animation-tick() that doesn't ask for another frame, in milliseconds
     pure callback clock() -> float;
+    // This stage has just come up: what happened before is over
+    callback fresh(stage: int);
     // A look as it waits, or `ms` into getting there when that isn't below 0
     pure callback sample(look: string, w: length, h: length, ms: float, colours: [color], light: bool) -> image;
 }
@@ -80,6 +86,7 @@ export component StartStage inherits Rectangle {
     property <StartScene> scene: StartArt.scene(stage, look, mark, !moving ? 0 : long ? beat : animation-tick() / 1ms, moving, self.width / 1px, self.height / 1px,
         [ground, Theme.ink, Theme.accent, Theme.warn, Theme.card, Theme.card-outline], Theme.light, still);
     clip: true;
+    init => { StartArt.fresh(stage); }
     changed mark => {
         moving = true;
         long = false;
@@ -103,7 +110,7 @@ export component StartStage inherits Rectangle {
         // An opening is over sooner than a start's last spring
         interval: live ? 1s : 2600ms;
         running: moving && (mark == 0 || mark == 4 || still);
-        triggered => { moving = false; }
+        triggered => { moving = scene.moves; }
     }
     if scene.shown && scene.there < 1 && !live: Image { accessible-role: none; width: 100%; height: 100%; source: last; image-fit: contain; }
     if scene.shown: Image {
@@ -123,7 +130,7 @@ export component StartStage inherits Rectangle {
             color: scene.text-color;
         }
     }
-    if StartArt.bare && !live && says != "": Text {
+    if StartArt.bare && !live && says != "": idle := Text {
         accessible-role: none;
         width: 100%;
         height: 100%;
@@ -134,7 +141,7 @@ export component StartStage inherits Rectangle {
         font-family: Theme.font;
         font-size: Theme.u(6.5);
         color: Theme.faint;
-        opacity: resting.value;
+        opacity: resting.value * (Motion.moves ? scene.words : 1);
         resting := Fade { shown: mark == 0 && root.text == ""; }
     }
     if !live: Text {

@@ -9,6 +9,7 @@
 //! and the way to write a line come from outside ([`spread_with`], [`Write`]).
 
 mod bands;
+mod clock;
 mod constellation;
 mod first_light;
 pub mod i420;
@@ -24,6 +25,7 @@ mod warp;
 
 use bands::over_bands;
 pub use bands::{spread_with, Spread};
+pub use clock::Clock;
 pub use path::Path;
 pub use simple::WORDS;
 
@@ -202,6 +204,16 @@ impl Moment<'_> {
         open
     }
 
+    /// How much of what a stage says at rest shows while a stream's picture goes: nothing in the first half of that, all of it at the end.
+    pub fn words(&self, opens: f32) -> f32 {
+        let past: Vec<_> = self.marks.iter().take_while(|m| m.0 <= self.now).collect();
+        let Some(live) = past.iter().rposition(|m| m.1 == LIVE) else { return 1.0 };
+        let Some((ended, _)) = past.get(live + 1) else { return 0.0 };
+        // One that stops while it opens has less of a picture to close over
+        let had = Moment { now: *ended, ..self.clone() }.passed(opens);
+        if had > 0.0 { ease(part(1.0 - self.passed(opens) / had, 0.5, 1.0)) } else { 1.0 }
+    }
+
     /// The start this is of: the seconds it has waited, or did, and until when. None once its stream has ended.
     pub fn wait(&self) -> Option<(f64, f64)> {
         let mut wait = None;
@@ -219,7 +231,10 @@ impl Moment<'_> {
     }
 
     /// Whether anything still moves, so a drawing at rest is made once.
-    pub fn moves(&self) -> bool {
+    pub fn moves(&self, opens: f32) -> bool {
+        if self.at() == LIVE {
+            return self.passed(opens) < 1.0;
+        }
         let Some((at, step)) = self.marks.iter().rev().find(|m| m.0 <= self.now) else { return false };
         (1..LIVE).contains(step) && !self.still || self.now - at < 2.5
     }
@@ -407,6 +422,20 @@ mod tests {
         let at = |now| moment(&marks, now, false).speed([0.0, 0.1, 0.3, 0.8, 2.0], 0.5, 3.0);
         let speeds: Vec<f32> = (3..20).map(|s| at(s as f64)).collect();
         assert!(speeds.windows(2).all(|w| w[1] > w[0]) && speeds[16] < 1.4, "{speeds:?}");
+    }
+
+    #[test]
+    fn the_words_of_a_stage_at_rest_come_up_only_as_the_picture_goes() {
+        const OPENS: f32 = 0.6;
+        // Stopped after a while, stopped in the middle of the opening, started again while it closes
+        for (marks, closes) in [(vec![(0.0, 3), (1.0, LIVE), (5.0, 0)], 0.35), (vec![(0.0, 3), (1.0, LIVE), (1.3, 0)], 0.175), (vec![(0.0, 3), (1.0, LIVE), (5.0, 0), (5.1, 1)], 0.35)] {
+            let ended = marks[2].0;
+            let words: Vec<f32> = (0..=100).map(|i| moment(&marks, ended + closes * i as f64 / 100.0 + 1e-6, false).words(OPENS)).collect();
+            assert!(words[..49].iter().all(|w| *w < 0.001) && words[100] > 0.999, "{words:?}");
+            assert!(words.windows(2).all(|w| w[1] >= w[0] - 1e-6 && w[1] - w[0] < 0.05), "{words:?}");
+        }
+        assert_eq!(moment(&[], 0.0, false).words(OPENS), 1.0);
+        assert_eq!(moment(&[(0.0, 1), (2.0, 0)], 2.0, false).words(OPENS), 1.0, "a start that failed had no picture");
     }
 
     #[test]
