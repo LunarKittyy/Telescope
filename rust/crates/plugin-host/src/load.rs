@@ -89,7 +89,9 @@ pub fn factory(reserved: Vec<String>, lang: String, problems: PluginProblems) ->
 /// factory() for any plugins folder.
 pub fn factory_in(folder: impl Fn() -> PluginFolder + Send + Sync + 'static, lang: String, problems: PluginProblems) -> AddedFactory {
     Box::new(move |needs| {
-        let (loaded, failed) = folder().load_enabled_gated(&lang, needs);
+        let folder = folder();
+        folder.finish_installs();
+        let (loaded, failed) = folder.load_enabled_gated(&lang, needs);
         for plugin in &failed {
             log::warn!("Plugin {} didn't start: {}", plugin.name, plugin.error);
         }

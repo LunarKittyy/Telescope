@@ -26,6 +26,10 @@ const MAX_PATH_FOLDERS: usize = 32;
 /// TELESCOPE_DEV_PLUGINS: folders `telescope-rs dev --plugin` loads straight from where they're written, only in a dev profile.
 pub const DEV_PLUGINS_ENV: &str = "TELESCOPE_DEV_PLUGINS";
 
+/// What an install unpacks into, and where the version it replaces waits in there.
+const ADDING: &str = ".adding-";
+const OLD: &str = ".old";
+
 const SHARED: &str = "Other users on this computer could change the plugin, so it isn't loaded.";
 const LINK: &str = "The plugin contains a link to somewhere else, which plugins can't have.";
 const BAD_NAME: &str = "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter).";
@@ -196,6 +200,29 @@ impl PluginFolder {
             .map(|p| self.inspect(p, &enabled, shared, false)).collect();
         found.extend(dev);
         found
+    }
+
+    /// Clears what an install that was cut short left, for a start: a version it had only moved aside goes back first.
+    pub fn finish_installs(&self) {
+        if !self.switches.file.drive_answers() {
+            return;
+        }
+        for staging in fs::read_dir(&self.folder).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| file_name(p).starts_with(ADDING) && p.is_dir() && !is_link(p)) {
+            let old = staging.join(OLD);
+            if old.is_dir() {
+                let said = read_plain(&old.join(MANIFEST), MAX_MANIFEST_BYTES).ok().and_then(|raw| serde_json::from_slice::<Value>(&raw).ok());
+                let beside = fs::read_dir(&staging).into_iter().flatten().flatten().map(|e| file_name(&e.path())).find(|n| manifest::valid_name(n));
+                let Some(name) = beside.or_else(|| said?.get("name")?.as_str().filter(|n| manifest::valid_name(n)).map(String::from)) else { continue };
+                let target = self.folder.join(&name);
+                if !target.exists() && (self.rename)(&old, &target).is_err() {
+                    log::warn!("Couldn't put {name} back after an install that was cut short; it is kept in {}", old.display());
+                    continue;
+                }
+            }
+            if let Err(e) = fs::remove_dir_all(&staging) {
+                log::warn!("Couldn't clear {}: {e}", staging.display());
+            }
+        }
     }
 
     /// The installed plugin called name, if there is one.
@@ -389,7 +416,7 @@ impl PluginFolder {
             }
         }
         if target.exists() {
-            let old = staging.join(".old");
+            let old = staging.join(OLD);
             (self.rename)(target, &old)?;
             if let Err(e) = (self.rename)(&staging.join(name), target) {
                 // The old one stays, and stays as switched on as it was
@@ -655,7 +682,7 @@ fn make_private_dir(folder: &Path) -> io::Result<()> {
 fn make_staging(folder: &Path) -> io::Result<PathBuf> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     for n in 0..100 {
-        let path = folder.join(format!(".adding-{}-{stamp}-{n}", std::process::id()));
+        let path = folder.join(format!("{ADDING}{}-{stamp}-{n}", std::process::id()));
         match fs::create_dir(&path) {
             Ok(()) => return Ok(path),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
