@@ -17,7 +17,7 @@
     heat: "/troubleshooting/power-and-heat/", log: "/troubleshooting/report-a-bug/", unitycapture: "/reference/windows/", crash: "/troubleshooting/start-and-update/", zoom: "/reference/camera/",
   };
   const split = s => s.toLowerCase().replace(/wi.fi/g, "wifi").replace(/(\d)\s?fps/g, "$1 fps").replace(/[‘’]/g, "'").split(/[^a-z0-9']+/).filter(Boolean);
-  const stem = w => w.replace(/(?<=...)(ing|ed|es|s)$/, "");
+  const stem = w => w.replace(/^(...+?)(ing|ed|es|s)$/, "$1");
   const words = s => [...new Set(split(s).filter(w => w.length > 1 && !filler.has(w)).map(w => stem(same[w] || w)))];
   const flat = s => s.replace(/\s+/g, " ").trim();
 

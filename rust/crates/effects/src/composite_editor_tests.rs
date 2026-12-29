@@ -624,6 +624,8 @@ fn the_crop_boxes_cut_a_side_in_percent_and_the_rest_stays_where_it_is() {
     assert!(near(r.tile(1).crop_t, 0.1, 1e-9) && near(r.tile(1).y + r.tile(1).h, 0.6, 1e-9));
     r.ui("crop-committed", json!(["r", "99"]));
     assert!(near(r.tile(1).crop_r, 0.7, 1e-9), "some of the stream always shows: {}", r.tile(1).crop_r);
+    r.ui("crop-committed", json!(["t", "12,5 %"]));
+    assert!(near(r.tile(1).crop_t, 0.125, 1e-9), "a decimal comma is fine");
     r.ui("crop-committed", json!(["b", "nonsense"]));
     assert!(near(r.tile(1).crop_b, 0.0, 1e-9));
     r.ui("crop-reset", json!([]));
