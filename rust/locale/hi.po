@@ -296,7 +296,7 @@ msgid "All frame steps"
 msgstr "सभी फ़्रेम चरण"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "तस्वीर के सभी कैमरों के अपने-अपने वर्चुअल कैमरे हैं. उनमें से एक को उसके वर्चुअल कैमरे से हटाएं."
 
 msgid "All phones"
 msgstr "सभी फ़ोन"
@@ -394,7 +394,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "कोई ऐप कैमरे का इस्तेमाल कर रहा है या माइक चालू है"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "कोई इफ़ेक्ट या लेआउट बैकग्राउंड भर रहा है"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "आपके नाम के नीचे एक वैकल्पिक छोटी लाइन, जैसे आपका पद."
@@ -2412,7 +2412,7 @@ msgid "Fit its shape"
 msgstr "आकार में फ़िट करें"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "पाँच और कैमरे, जिनका अपना वर्चुअल कैमरा नहीं है. वे एक तस्वीर में या OBS जैसे प्रोग्राम में जाते हैं."
 
 msgid "Fix a text or add a language without any coding."
 msgstr "बिना किसी कोडिंग के कोई टेक्स्ट ठीक करें या कोई भाषा जोड़ें."
@@ -2997,7 +2997,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "स्ट्रीम की ऊँचाई के कितने प्रतिशत हिस्से को ऊपर से काटा जाए."
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "इस रंग का कितना हिस्सा मिला है, 0 से 255 तक."
 
 msgid "How much room there is between and inside controls"
 msgstr "कंट्रोल के बीच और अंदर कितनी जगह हो"
@@ -3229,7 +3229,7 @@ msgstr[0] "इसे {plugins} नाम का एक प्लगइन चा
 msgstr[1] "इसे {plugins} नाम के प्लगइन चाहिए, जो इस Telescope वर्शन में नहीं हैं."
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "इसे अपने वर्चुअल कैमरे की ज़रूरत नहीं. दूसरे स्ट्रीम हो रहे हों तो यह तुरंत शुरू होता है."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4234,11 +4234,11 @@ msgid "No stream"
 msgstr "कोई स्ट्रीम नहीं"
 
 msgid "No video"
-msgstr ""
+msgstr "कोई वीडियो नहीं"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "{name} से कोई वीडियो नहीं"
 
 msgid "No wait"
 msgstr "बिना देरी"
@@ -5638,7 +5638,7 @@ msgid "Remove {shortcut}"
 msgstr "{shortcut} हटाएं"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "{} हटाएं"
 
 msgid "Removed"
 msgstr "हटा दिया गया"
@@ -5879,11 +5879,11 @@ msgstr "एक क्लिक से सेटिंग्स के ग्र�
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "नया लेआउट सेव करें"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "नया प्रीसेट सेव करें"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "अभी जैसी सेटिंग्स हैं, वे इस प्रीसेट में सेव करें, उन कार्ड के लिए जो चालू हैं."
@@ -7864,7 +7864,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "यह पता रिकॉर्डिंग है, या ऐसी लाइव स्ट्रीम जो खत्म हो चुकी है. Telescope सिर्फ़ लाइव स्ट्रीम चलाता है."
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "यह पता एक वेब पेज है. वीडियो का अपना पता डालें, जो अक्सर /video पर खत्म होता है."
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9014,7 +9014,7 @@ msgid "This needs adb, which comes with Android's platform tools."
 msgstr "इसके लिए adb चाहिए, जो Android के platform tools में आता है."
 
 msgid "This one isn't saved yet. Use Save as new."
-msgstr "यह अभी सेव नहीं हुआ है. नया सेव करें दबाएं."
+msgstr "यह अभी सेव नहीं हुआ है. नया लेआउट सेव करें दबाएं."
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -9858,7 +9858,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "जब कोई ऐप कैमरे का इस्तेमाल नहीं करता (केवल तभी जब Telescope ने स्ट्रीम शुरू की हो)"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "बंद होने पर, लेआउट पर क्लिक करने से वह सिर्फ़ संपादन के लिए खुलता है, जब तक आप उसे दिखाते नहीं. शॉर्टकट और मुख्य विंडो हमेशा तुरंत बदलते हैं."
 
 msgid "When switched on, it can:"
 msgstr "चालू होने पर यह कर सकता है:"
@@ -11542,7 +11542,7 @@ msgid "{wheel} colour"
 msgstr "{wheel} का रंग"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "अधिकतम {} तस्वीरें हैं. दूसरी जोड़ने के लिए एक हटाएं."
 
 msgid "∞"
 msgstr "∞"
