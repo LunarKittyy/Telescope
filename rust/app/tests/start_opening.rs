@@ -54,6 +54,24 @@ impl Stage {
         self.0.w.show_first_picture(&[200, 30, 120].repeat(160 * 90), 160, 90);
     }
 
+    /// The stream ends, as the preview plugin tells the card.
+    fn stop(&self) {
+        self.set("start-step", SValue::Number(0.0));
+        self.set("has-frame", SValue::Bool(false));
+    }
+
+    /// The stage in each of the next frames, one every 16 ms.
+    fn film(&self, count: usize) -> Vec<Vec<u8>> {
+        let (left, top, w, h) = self.0.w.card_rect("preview").expect("the preview card");
+        let across = |row: usize, all: &offscreen::Picture| all.rgba[(row * all.width as usize + left as usize) * 4..][..w as usize * 4].to_vec();
+        (0..count).map(|_| {
+            self.0.tick(16);
+            let all = offscreen::repaint(self.0.w.ui.window(), true).expect("a frame");
+            // Without the bar under the picture
+            (top as usize..(top + h * 0.7) as usize).flat_map(|row| across(row, &all)).collect()
+        }).collect()
+    }
+
     fn end(self) {
         appearance::store(Appearance::default());
         self.0.w.shut_down();
@@ -127,4 +145,107 @@ fn an_opening_goes_on_from_the_tray() {
             stage.end();
         }
     }
+}
+
+/// The most any 16 pixels in a row differ by on average, of 255.
+fn apart(a: &[u8], b: &[u8]) -> u32 {
+    a.chunks(64).zip(b.chunks(64)).map(|(a, b)| a.iter().zip(b).map(|(a, b)| u32::from(a.abs_diff(*b))).sum::<u32>() / 64).max().unwrap_or(0)
+}
+
+telescope_core::shares!(a_start_and_its_end_play_in_full_however_long_nothing_moved: a, b, c, d, e, f);
+
+fn a_start_and_its_end_play_in_full_however_long_nothing_moved(share: telescope_core::testing::Share) {
+    let _still = offscreen::freeze_clock();
+    for look in share.of(telescope_core::start::LOOKS.iter().map(|l| l.id)) {
+        let played = |rested: u64| {
+            telescope_shell::start_art::forget();
+            let stage = Stage::new(look);
+            stage.0.tick(rested);
+            stage.set("start-step", SValue::Number(1.0));
+            let start = stage.film(40);
+            (2..=3).for_each(|step| stage.step(step));
+            stage.first_picture();
+            stage.frames(80);
+            let whole = stage.film(1);
+            stage.0.tick(rested);
+            stage.stop();
+            let end = stage.film(40);
+            stage.end();
+            // Simple puts its line of text up at once
+            let from = if look == "simple" { 40 } else { 1 };
+            assert!(apart(&whole[0], &end[0]) <= from, "{look} doesn't close from the whole picture after {rested} ms: {}", apart(&whole[0], &end[0]));
+            (start, end)
+        };
+        let soon = played(16);
+        for rested in [2_000, 10_000, 600_000] {
+            let late = played(rested);
+            for (what, soon, late) in [("start", &soon.0, &late.0), ("end", &soon.1, &late.1)] {
+                let differs: Vec<u32> = soon.iter().zip(late).map(|(a, b)| apart(a, b)).collect();
+                assert!(differs.iter().all(|d| *d <= 1), "{look}'s {what} after {rested} ms, frame by frame: {differs:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_late_frame_holds_an_opening_up_and_doesnt_cut_it_off() {
+    let _still = offscreen::freeze_clock();
+    let opens = || telescope_shell::start_art::wants_picture(0).is_some();
+    for look in telescope_core::start::LOOKS.iter().map(|l| l.id) {
+        let stage = Stage::new(look);
+        stage.step(3);
+        stage.first_picture();
+        stage.frames(3);
+        // Late by more than the opening takes, then on past the second after which nothing would move any more
+        for late in [800, 160] {
+            stage.0.tick(late);
+            stage.frames(1);
+            assert!(opens(), "{look} is over after a frame that came {late} ms late");
+        }
+        stage.frames(90);
+        assert!(!opens(), "{look} never ends");
+        stage.end();
+    }
+}
+
+#[test]
+fn a_stream_that_ended_behind_a_hidden_preview_leaves_no_picture_there() {
+    let _still = offscreen::freeze_clock();
+    let stage = Stage::new("iris");
+    let idle = stage.film(1);
+    stage.step(3);
+    stage.first_picture();
+    stage.frames(80);
+    stage.set("showing", SValue::Bool(false));
+    stage.frames(5);
+    stage.stop();
+    stage.frames(5);
+    stage.set("showing", SValue::Bool(true));
+    stage.frames(3);
+    assert!(apart(&idle[0], &stage.film(1)[0]) <= 1, "it stands on the last picture");
+    stage.end();
+}
+
+#[test]
+fn a_pop_out_closed_while_a_start_plays_in_it_keeps_nothing() {
+    let stage = Stage::new("iris");
+    let w = &stage.0.w;
+    let plays = || telescope_shell::start_art::wants_picture(1).is_some();
+    let popout = |open: bool| {
+        stage.set("popout", SValue::Bool(open));
+        w.paint_preview();
+    };
+    popout(true);
+    stage.set("start-step", SValue::Number(2.0));
+    w.paint_preview();
+    let window = w.popout_window().expect("the pop-out");
+    for _ in 0..3 {
+        stage.0.tick(16);
+        offscreen::redraw(window.window());
+    }
+    assert!(plays());
+    popout(false);
+    assert!(!plays());
+    drop(window);
+    stage.end();
 }

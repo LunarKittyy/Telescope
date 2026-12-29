@@ -9,6 +9,7 @@
 //! and the way to write a line come from outside ([`spread_with`], [`Write`]).
 
 mod bands;
+mod clock;
 mod constellation;
 mod first_light;
 pub mod i420;
@@ -24,6 +25,7 @@ mod warp;
 
 use bands::over_bands;
 pub use bands::{spread_with, Spread};
+pub use clock::Clock;
 pub use path::Path;
 pub use simple::WORDS;
 
@@ -219,7 +221,10 @@ impl Moment<'_> {
     }
 
     /// Whether anything still moves, so a drawing at rest is made once.
-    pub fn moves(&self) -> bool {
+    pub fn moves(&self, opens: f32) -> bool {
+        if self.at() == LIVE {
+            return self.passed(opens) < 1.0;
+        }
         let Some((at, step)) = self.marks.iter().rev().find(|m| m.0 <= self.now) else { return false };
         (1..LIVE).contains(step) && !self.still || self.now - at < 2.5
     }
