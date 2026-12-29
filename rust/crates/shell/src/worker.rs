@@ -541,6 +541,8 @@ struct Shared {
     retry_now: AtomicBool,
     /// Wakes the wait between tries of a dropped stream: a stop, a new route, a route ready to take over.
     nudge: Flag,
+    /// Ends the wait of the newest decoder's look at H.265 (offer_h265).
+    h265_off: Mutex<Arc<Flag>>,
     waits: Waits,
     failed_tries: AtomicU32,
     parked: AtomicBool,
@@ -781,7 +783,7 @@ impl StreamWorker {
             slot_number: AtomicU32::new(setup.slot), moved: AtomicBool::new(false), only_carries: AtomicBool::new(false), itself: AtomicBool::new(false), canvas: Mutex::new(setup.canvas), source_id: setup.source_id, vision: setup.vision, hardware: setup.hardware_decode, hardware_default: setup.hardware_default,
             plugin_source: setup.plugin_source, size: Mutex::new((setup.width, setup.height)),
             fps: AtomicU32::new(setup.fps.max(1)), stop: AtomicBool::new(false),
-            restart_vcam: Flag::default(), camera_fps: AtomicU32::new(0), retry_now: AtomicBool::new(false), nudge: Flag::default(), waits, failed_tries: AtomicU32::new(0),
+            restart_vcam: Flag::default(), camera_fps: AtomicU32::new(0), retry_now: AtomicBool::new(false), nudge: Flag::default(), h265_off: Mutex::default(), waits, failed_tries: AtomicU32::new(0),
             parked: AtomicBool::new(false), vcam_free: Flag::default(), settle: Mutex::new(Settle::new(Instant::now())),
             photo_until: Mutex::new(None), wanted: Mutex::default(), surface_wish, camera_fit, plain_steps, scaled_ns: AtomicU64::new(0), publish: Mutex::new((pipeline, 0)), window_waits: AtomicU64::new(0), next_steps: Mutex::new(None), hides_up_to: AtomicU64::new(hides_up_to), next_owner_steps: Mutex::new(Vec::new()), view_epoch: AtomicU64::new(view_epoch), hidings: AtomicU64::new(0), steps_replaced: AtomicBool::new(false), replay: Mutex::new(None), hiding_owed: AtomicBool::new(false), hid_by: Mutex::new(None), installed: AtomicBool::new(false), handed: AtomicU64::new(0), replays: Mutex::new(Vec::new()), next_colour: Mutex::new(None), gate: setup.gate, idle: setup.idle, was_paused: AtomicBool::new(false), born: Instant::now(),
             seq: AtomicU64::new(1), slot, tap, newest_arrival: AtomicU64::new(0), frames_shed: AtomicU64::new(0), phone_could_save: AtomicU32::new(0), camera_refused: Mutex::new(None), published: Mutex::new(0), sent_through: Mutex::new(None), last_sent_number: AtomicU64::new(u64::MAX), stats: stats.clone(),
@@ -900,6 +902,7 @@ impl StreamWorker {
         s.stop.store(true, Ordering::SeqCst);
         s.restart_vcam.set();
         s.nudge.set();
+        s.h265_off.lock().unwrap().set();
         for stopper in [&s.stopper, &s.trying] {
             if let Some(stopper) = stopper.lock().unwrap().as_ref() {
                 stopper.stop();
@@ -1142,9 +1145,16 @@ impl Shared {
         let events = self.events.clone();
         decoder.on_h265_trouble(Box::new(move |trouble| events(WorkerEvent::H265Trouble(trouble))));
         let (events, media, on_card) = (self.events.clone(), self.media.clone(), decoder.hardware());
-        let after = self.waits.h265_look;
+        let (after, off) = (self.waits.h265_look, Arc::<Flag>::default());
+        std::mem::replace(&mut *self.h265_off.lock().unwrap(), off.clone()).set();
+        // A stop either finds this flag or is seen here
+        if self.stopped() {
+            return;
+        }
         let look = move || {
-            std::thread::sleep(after);
+            if off.wait(after) {
+                return;
+            }
             events(WorkerEvent::TakesH265(if on_card { media.h265_on_card() } else { H265Card::No }));
         };
         if let Err(e) = std::thread::Builder::new().name("h265-look".into()).spawn(look) {
@@ -6960,6 +6970,58 @@ mod tests {
             assert_eq!(asked(), asks);
             w.stop();
         }
+    }
+
+    /// Decodes on a card and counts how often that is asked about H.265.
+    struct OnCard(AtomicU32);
+
+    impl Media for OnCard {
+        fn decoder(&self, _codec: Codec, _options: &DecodeOptions) -> Result<Box<dyn Decoder>, String> {
+            Ok(Box::new(CardDecoder))
+        }
+        fn frame_reader(&self, _feed: Box<dyn VideoFeed>, _decoder: Box<dyn Decoder>) -> Result<Box<dyn FrameReader>, String> {
+            Ok(Box::new(Reader(Feed { packets: Arc::default(), stop: Arc::default(), endless: Some(5) })))
+        }
+        fn scaler(&self) -> Box<dyn Scaler> {
+            FakeMedia.scaler()
+        }
+        fn pipeline(&self) -> Result<Box<dyn FramePipeline>, String> {
+            FakeMedia.pipeline()
+        }
+        fn h265_on_card(&self) -> H265Card {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            H265Card::Yes
+        }
+    }
+
+    struct CardDecoder;
+
+    impl Decoder for CardDecoder {
+        fn decode(&mut self, packet: &Packet) -> telescope_core::media::Decoded {
+            Jpeg.decode(packet)
+        }
+        fn hardware(&self) -> bool {
+            true
+        }
+    }
+
+    #[test]
+    fn a_stop_or_a_newer_decoder_ends_the_wait_to_ask_the_card_about_h265() {
+        let opener: Opener = Arc::new(|_| {
+            Ok((Codec::H264, Box::new(Feed { packets: Arc::default(), stop: Arc::default(), endless: Some(5) }) as Box<dyn VideoFeed>).into())
+        });
+        let media = Arc::new(OnCard(AtomicU32::new(0)));
+        let waits = Waits { h265_look: Duration::from_secs(3600), ..Waits::default() };
+        let w = start_with(waits, setup(opener), media.clone(), &Arc::default(), &Log::default());
+        // Held here, by the worker and by each thread that waits to ask
+        wait_for(|| Arc::strong_count(&media) == 3);
+        w.shared.offer_h265(&mut CardDecoder);
+        wait_for(|| Arc::strong_count(&media) == 3);
+        w.stop();
+        wait_for(|| Arc::strong_count(&media) <= 2);
+        w.shared.offer_h265(&mut CardDecoder);
+        assert!(Arc::strong_count(&media) <= 2, "a stopped worker asks no more");
+        assert_eq!(media.0.load(Ordering::SeqCst), 0);
     }
 
     #[test]
