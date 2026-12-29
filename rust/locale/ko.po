@@ -296,7 +296,7 @@ msgid "All frame steps"
 msgstr "모든 프레임 단계"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "화면의 카메라는 모두 자체 가상 카메라가 있어요. 그중 하나를 가상 카메라에서 빼 보세요."
 
 msgid "All phones"
 msgstr "모든 휴대폰"
@@ -394,7 +394,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "앱에서 카메라를 사용하는 중이거나 마이크가 켜져 있음"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "효과나 레이아웃이 배경을 채워요"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "역할처럼 이름 아래에 작게 표시할 선택적 문구예요."
@@ -2409,7 +2409,7 @@ msgid "Fit its shape"
 msgstr "원래 모양에 맞추기"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "카메라 5대가 더 있어요. 각각 가상 카메라는 없고, 한 화면이나 OBS 같은 프로그램으로 보내요."
 
 msgid "Fix a text or add a language without any coding."
 msgstr "코딩 없이 텍스트를 수정하거나 새 언어를 추가해 보세요."
@@ -2994,7 +2994,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "스트림 위쪽을 높이의 몇 %만큼 잘라낼지 정해요."
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "색이 얼마나 들어가는지, 0부터 255까지예요."
 
 msgid "How much room there is between and inside controls"
 msgstr "컨트롤 사이와 안쪽의 여백 크기"
@@ -3224,7 +3224,7 @@ msgid_plural "It needs plugins called {plugins}, which this version of Telescope
 msgstr[0] "{plugins} 플러그인이 필요하지만 이 버전의 Telescope에는 없어요."
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "자체 가상 카메라는 필요 없어요. 다른 카메라가 스트리밍 중이면 바로 시작해요."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4224,11 +4224,11 @@ msgid "No stream"
 msgstr "스트림 없음"
 
 msgid "No video"
-msgstr ""
+msgstr "영상 없음"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "{name}에서 영상 없음"
 
 msgid "No wait"
 msgstr "대기 없음"
@@ -5628,7 +5628,7 @@ msgid "Remove {shortcut}"
 msgstr "{shortcut} 제거"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "{} 제거"
 
 msgid "Removed"
 msgstr "제거됨"
@@ -5868,11 +5868,11 @@ msgstr "클릭 한 번으로 설정 그룹을 저장하고 불러오세요."
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "새로 저장"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "새로 저장"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "켜져 있는 카드에 대해 지금의 모든 설정을 이 프리셋에 저장해요."
@@ -7847,7 +7847,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "이 주소는 녹화본이거나 이미 끝난 라이브 스트림이에요. Telescope는 라이브 스트림만 재생해요."
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "이 주소는 웹 페이지예요. 영상 자체의 주소를 입력해 보세요. 대개 /video로 끝나요."
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9840,7 +9840,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "카메라를 사용하는 앱이 없을 때(Telescope에서 스트림을 시작한 경우에만)"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "꺼져 있으면 클릭한 레이아웃은 표시하기 전까지 편집용으로만 열려요. 단축키와 메인 창은 항상 바로 전환돼요."
 
 msgid "When switched on, it can:"
 msgstr "켜면 다음을 할 수 있어요:"
@@ -10568,7 +10568,7 @@ msgstr "상하 반전 좌우 반전 거울 뒤집기 mirror upside down"
 
 #. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
-msgstr "좌우 반전됨"
+msgstr "좌우 반전"
 
 msgid "modprobe -r failed"
 msgstr "modprobe -r 실패"
@@ -11514,7 +11514,7 @@ msgid "{wheel} colour"
 msgstr "{wheel} 색상"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "화면은 최대 {}개예요. 하나를 제거해야 다른 화면을 추가할 수 있어요."
 
 msgid "∞"
 msgstr "∞"
