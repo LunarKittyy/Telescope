@@ -361,8 +361,8 @@ impl StreamFlow {
         host.forget_problem(source.id_str());
         let next_to_others = self.sessions.streams.iter().any(|s| !Rc::ptr_eq(s, &source));
         let (auto, comes_back) = { let st = source.state.borrow(); (st.camera_off_auto, st.keep_slot.is_some()) };
-        // Only a new start of a camera alone needs a picture for want of a mic. One that comes back, or runs next to others, stays off
-        let needs_picture = if next_to_others { auto } else { !comes_back && !host.mic_enabled() };
+        // Only a new start of a camera alone needs a picture for want of a mic. One that comes back, or runs next to others, stays off, and so does one a hand turned off when it starts by itself
+        let needs_picture = if next_to_others { auto } else { (auto || interactive) && !comes_back && !host.mic_enabled() };
         if source.camera_off() && (needs_picture || !source.kind.mic_alone()) {
             let mut st = source.state.borrow_mut();
             (st.camera_off, st.camera_off_auto) = (false, false);
@@ -1158,11 +1158,15 @@ impl StreamFlow {
 
     /// Says what a stream with its camera off still sends.
     pub fn show_camera_off(&self, host: &mut dyn FlowHost, source: &SourceRef) {
+        let says = if host.mic_enabled() { tr("Streaming the mic, camera off") } else { tr("Camera and mic off") };
         if same(&self.sessions.focus, source) {
             host.show_camera_off();
+            host.source_status(source, &says, "ok");
+        } else {
+            // The status bar is the shown camera's
+            let mut st = source.state.borrow_mut();
+            (st.status, st.running) = ((says, "ok".into()), None);
         }
-        let says = if host.mic_enabled() { tr("Streaming the mic, camera off") } else { tr("Camera and mic off") };
-        host.source_status(source, &says, "ok");
         source.kind.watch_alive();
     }
 
