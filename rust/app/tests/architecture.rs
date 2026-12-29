@@ -652,3 +652,91 @@ fn tests_make_their_folders_with_scratch_dir() {
     }
     assert!(wrong.is_empty(), "A test's folder comes from telescope_core::testing::scratch_dir. If the app itself needs it, change TEMP_FOLDER: {wrong:#?}");
 }
+
+/// An element of a .slint file: what opens it, its line, what is in it outside its children, and what it is in.
+struct Element {
+    head: String,
+    line: usize,
+    own: String,
+    parent: Option<usize>,
+}
+
+/// The elements of a .slint file, outer ones first, with the words in strings and comments left out.
+fn elements(text: &str) -> Vec<Element> {
+    let (mut all, mut open, mut line): (Vec<Element>, Vec<usize>, usize) = (Vec::new(), Vec::new(), 1);
+    let (mut said, mut rest) = (String::new(), text.chars().peekable());
+    while let Some(c) = rest.next() {
+        match c {
+            '"' => {
+                while let Some(c) = rest.next().filter(|c| *c != '"') {
+                    if c == '\\' {
+                        rest.next();
+                    }
+                }
+            }
+            '/' if rest.peek() == Some(&'/') => while rest.peek().is_some_and(|c| *c != '\n') { rest.next(); },
+            '{' | '}' => {
+                let words = std::mem::take(&mut said);
+                if let Some(at) = open.last() {
+                    all[*at].own += &words;
+                }
+                if c == '{' {
+                    let head = words.rsplit(';').next().unwrap().trim().to_string();
+                    all.push(Element { head, line, own: String::new(), parent: open.last().copied() });
+                    open.push(all.len() - 1);
+                } else {
+                    open.pop();
+                }
+            }
+            _ => {
+                line += usize::from(c == '\n');
+                said.push(c);
+            }
+        }
+    }
+    all
+}
+
+/// The plain one-line texts that sit in the middle of a box people can see, by line.
+fn uncentred_words(text: &str) -> Vec<usize> {
+    let all = elements(text);
+    let is = |e: &Element, kind: &str| e.head == kind || e.head.ends_with(&format!(" {kind}"));
+    let boxed = |e: &Element| is(e, "Well") || is(e, "Ghost") || is(e, "Rectangle") && ["background:", "border-radius:", "border-width:"].iter().any(|p| e.own.contains(p));
+    all.iter().filter(|e| is(e, "Text") && !e.head.contains("component ")).filter(|e| {
+        let mut around = e.parent.map(|p| &all[p]);
+        let direct = around.is_some_and(boxed);
+        while let Some(layout) = around.filter(|a| is(a, "HorizontalLayout")) {
+            around = layout.parent.map(|p| &all[p]);
+        }
+        // One with a place of its own, such as a dial's, isn't on the box's middle
+        let placed = e.own.split_once(" y: ").is_some_and(|(_, y)| !y.starts_with("0px") && !y.split(';').next().unwrap().contains("parent.height"));
+        let centred = !placed && (direct || e.own.contains("vertical-alignment: center"));
+        around.is_some_and(boxed) && centred && !["word-height(", "words-height(", "wrap:", "visible: false"].iter().any(|p| e.own.contains(p))
+    }).map(|e| e.line).collect()
+}
+
+/// The texts that wrap and still take the height of one line, by line.
+fn shortened_wraps(text: &str) -> Vec<usize> {
+    elements(text).iter().filter(|e| e.own.contains("word-height(") && e.own.contains("wrap:") && !e.own.contains("wrap: no-wrap")).map(|e| e.line).collect()
+}
+
+/// A plain Text in the middle of a pill, a button or a bar sits up to 2 pixels low: see `word-height` in the kit's theme.slint.
+#[test]
+fn words_in_a_box_are_on_its_middle() {
+    let pill = "component Pill inherits Rectangle {\n    background: red;\n    HorizontalLayout {\n        KIND { text: \"a } b\"; vertical-alignment: center; }\n    }\n}";
+    assert_eq!(uncentred_words(&pill.replace("KIND", "word := Text")), [4], "the check doesn't see a pill with plain text");
+    assert!(uncentred_words(&pill.replace("KIND", "word := Word")).is_empty());
+    let wraps = "component Note inherits Rectangle {\n    Text { wrap: word-wrap; height: Theme.word-height(parent.height, self.font-size); }\n}";
+    assert_eq!(shortened_wraps(wraps), [2], "the check doesn't see a text that loses its last line");
+    let (mut low, mut short) = (Vec::new(), Vec::new());
+    for krate in std::fs::read_dir(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../crates")).unwrap().flatten() {
+        for file in files(krate.path().join("ui"), ".slint") {
+            let text = std::fs::read_to_string(&file).unwrap();
+            let lines = uncentred_words(&text);
+            short.extend(shortened_wraps(&text).iter().map(|line| format!("{}:{line}: write `Theme.words-height(parent.height, self.font-size, self.preferred-height)`", file.display())));
+            low.extend(lines.iter().map(|line| format!("{}:{line}: write `Word {{` in place of `Text {{` (`ink` is its colour)", file.display())));
+        }
+    }
+    assert!(short.is_empty(), "text that loses its last line:\n{}", short.join("\n"));
+    assert!(low.is_empty(), "text in a box that sits low:\n{}", low.join("\n"));
+}

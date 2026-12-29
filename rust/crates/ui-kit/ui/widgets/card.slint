@@ -88,7 +88,9 @@ component FoldTitle inherits Rectangle {
         clicked => { toggling(); Folds.toggle(key); }
     }
     label := Text {
+        y: 0px;
         width: root.width;
+        height: Theme.word-height(root.height, self.font-size);
         text: root.text;
         font-family: Theme.font;
         font-size: root.font-size;
@@ -255,27 +257,31 @@ export component Card inherits Rectangle {
                 Tip { says: root.tip != "" ? root.title : ""; detail: root.tip; hover: chip-touch.has-hover; }
                 HeaderMenu { reorderable: root.reorderable; }
             }
-            fold-title := FoldTitle {
-                key: foldable ? fold-key : "";
-                text: title;
-                tip: root.tip;
-                font-size: Theme.card-title;
-                font-weight: Theme.w-title;
-                text-color: Theme.ink;
-                hot-color: Theme.hot;
-                folded: root.folded;
-                card-enabled: root.enabled;
-                reorderable: root.reorderable;
-                hovered-elsewhere: chip-touch.has-hover;
-                toggling => { person-folds(); }
+            // Its own height is less than the row's, and it goes on the icon's middle
+            VerticalLayout {
+                alignment: center;
+                fold-title := FoldTitle {
+                    key: foldable ? fold-key : "";
+                    text: title;
+                    tip: root.tip;
+                    font-size: Theme.card-title;
+                    font-weight: Theme.w-title;
+                    text-color: Theme.ink;
+                    hot-color: Theme.hot;
+                    folded: root.folded;
+                    card-enabled: root.enabled;
+                    reorderable: root.reorderable;
+                    hovered-elsewhere: chip-touch.has-hover;
+                    toggling => { person-folds(); }
+                }
             }
             if all-cameras != "": Rectangle {
                 width: cameras-tag.width;
-                cameras-tag := Tag { y: (parent.height - self.height) / 2; text: @tr("All cameras"); detail: root.all-cameras; tint: Theme.ink2; lift: 0phx; }
+                cameras-tag := Tag { y: (parent.height - self.height) / 2; text: @tr("All cameras"); detail: root.all-cameras; tint: Theme.ink2; }
             }
             if tag != "": Rectangle {
                 width: header-tag.width;
-                header-tag := Tag { y: (parent.height - self.height) / 2; text: root.tag; detail: root.tag-detail; tint: root.tag-tint; lift: 0phx; }
+                header-tag := Tag { y: (parent.height - self.height) / 2; text: root.tag; detail: root.tag-detail; tint: root.tag-tint; }
             }
             Rectangle {
                 horizontal-stretch: 1;
@@ -456,15 +462,13 @@ export component FormRow inherits HorizontalLayout {
     out property <string> control-kind: "row";
     spacing: Theme.u(4);
     min-height: Theme.row;
-    // One physical pixel: how far a centred word is lifted so its capitals sit on the middle (see Theme.font), the same as the controls beside it
-    property <length> lift: 1phx;
-    // The name is in a box of its own so it can be lifted, which a layout's own children can't be
+    // The name is in a box of its own so it can have a height (word-height), which a layout's own children can't be
     if !quiet: Rectangle {
         width: Theme.u(48);
         words := Text {
-            y: -lift;
+            y: 0px;
             width: parent.width;
-            height: parent.height;
+            height: Theme.word-height(parent.height, self.font-size);
             text: label;
             font-family: Theme.font;
             font-size: Theme.body;
@@ -481,9 +485,9 @@ export component FormRow inherits HorizontalLayout {
     if quiet: Rectangle {
         width: Theme.u(48);
         quiet-words := Text {
-            y: -lift;
+            y: 0px;
             width: parent.width;
-            height: parent.height;
+            height: Theme.word-height(parent.height, self.font-size);
             text: label;
             font-family: Theme.font;
             font-size: Theme.body;
@@ -530,8 +534,6 @@ export component RailRow inherits HorizontalLayout {
     // Small labels right after the name ("Lab", "Limited"), each with its tooltip sentence and colour
     in property <[TagData]> tags;
     out property <string> control-kind: "row";
-    // One physical pixel: how far a centred word is lifted so its capitals sit on the middle (see Theme.font)
-    property <length> lift: 1phx;
     spacing: Theme.u(4);
     min-height: Theme.row;
     Rectangle {
@@ -563,16 +565,16 @@ export component RailRow inherits HorizontalLayout {
         }
         if has-icon && named && tip != "": Tip { says: tip; detail: tip-detail; hint: tip-hint; inert: true; }
     }
-    // The name is in a box of its own so it can be lifted (lift) like the controls' words, which a layout's own children can't be
+    // The name is in a box of its own so it can have a height (word-height) like the controls' words, which a layout's own children can't be
     if named: Rectangle {
         horizontal-stretch: tags.length == 0 ? 1 : 0;
         // The whole name unless it is long: the control beside it gives way first
         min-width: min(name-text.preferred-width, name-least);
         preferred-width: name-text.preferred-width;
         name-text := Text {
-            y: -lift;
+            y: 0px;
             width: parent.width;
-            height: icon-on-first-line ? Theme.row : parent.height;
+            height: Theme.word-height(icon-on-first-line ? Theme.row : parent.height, self.font-size);
             text: label;
             font-family: Theme.font;
             font-size: Theme.body;
@@ -624,8 +626,6 @@ export component SwitchRow inherits Rectangle {
     // it takes what its letters need and the name gives way.
     in property <string> word;
     callback toggled(bool);
-    // One physical pixel: how far a centred word is lifted so its capitals sit on the middle (see Theme.font)
-    property <length> lift: 1phx;
     height: Theme.row;
     RailRow {
         width: parent.width;
@@ -645,9 +645,9 @@ export component SwitchRow inherits Rectangle {
             if word != "": Rectangle {
                 width: word-text.preferred-width;
                 word-text := Text {
-                    y: -lift;
+                    y: 0px;
                     width: parent.width;
-                    height: parent.height;
+                    height: Theme.word-height(parent.height, self.font-size);
                     text: root.word;
                     font-family: Theme.font;
                     font-size: Theme.body;

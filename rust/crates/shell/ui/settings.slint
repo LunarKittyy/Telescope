@@ -1,7 +1,7 @@
 // The settings window and its Plugins tab. The window itself
 // is written at startup by doc.rs, with every plugin's settings sections placed on their tabs.
 
-import { FlickBar, Theme, Icons, Icon, Ghost, FocusRing, Button, IconButton, LinkText, Switch, Segmented, Worm, SearchWords, SettingRow, TextField, Tip, TipBody, ColumnScrollbar, ProgressBar, Motion, Status, Card, RailRow, TagData, SwitchRow, Unfolding, UnfoldGroup } from "@ui-kit/ui-kit.slint";
+import { FlickBar, Theme, Word, Icons, Icon, Ghost, FocusRing, Button, IconButton, LinkText, Switch, Segmented, Worm, SearchWords, SettingRow, TextField, Tip, TipBody, ColumnScrollbar, ProgressBar, Motion, Status, Card, RailRow, TagData, SwitchRow, Unfolding, UnfoldGroup } from "@ui-kit/ui-kit.slint";
 
 export struct NavTab {
     id: string,
@@ -109,8 +109,8 @@ component NavItem inherits Rectangle {
             color: selected ? Theme.ink : Theme.ink2;
             vertical-alignment: center;
             // A long name takes a second line. The whole row's height, since a system font's lines (Japanese) are taller than Plex's
-            y: (parent.height - self.height) / 2;
-            height: root.height;
+            y: (parent.height - root.height) / 2;
+            height: Theme.words-height(root.height, self.font-size, self.preferred-height);
             wrap: word-wrap;
             overflow: elide;
         }
@@ -627,16 +627,14 @@ export component DownloadBanner inherits Rectangle {
                     fill: Theme.stage;
                 }
             }
-            Text {
+            Word {
                 visible: root.percent >= 0;
                 width: Theme.u(18);
                 text: root.percent + "%";
                 horizontal-alignment: right;
-                vertical-alignment: center;
-                font-family: Theme.font;
                 font-size: Theme.small;
                 font-weight: Theme.w-value;
-                color: Theme.stage;
+                ink: Theme.stage;
             }
         }
     }
