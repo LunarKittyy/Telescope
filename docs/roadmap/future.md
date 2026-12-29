@@ -26,19 +26,13 @@ The MCP server is built (see [5.1](5.1.md#an-mcp-server)). What's left of the id
 
 ## More platforms and devices
 
-### Everything LensLink can do
+### H.265 from LensLink
 
-[LensLink](https://github.com/MyNamesEMurray/LensLink) is the first way we point iPhone people to. Telescope only takes its picture and mic so far. Its [protocol](https://github.com/MyNamesEMurray/LensLink/blob/main/docs/PROTOCOL.md) has commands for nearly everything on the phone and reports which ones the phone supports. With those it can work like a phone with our own app.
+LensLink needs H.265 for HDR and Log. Telescope reads H.265 from network streams and Moblin already but asks LensLink for H.264. The rest of its controls are in.
 
-- [ ] **The Camera card**: lens, zoom, ISO and shutter (each on auto or by hand), brightness, focus, white balance with a grey card, stabilisation, anti-flicker, flash. Saved per phone and in presets, with keyboard shortcuts and the MCP server like the rest
-- [ ] **Click the picture** to set the white balance there
-- [ ] **Quality**: resolution, frame rate and bitrate from the **Video** settings
-- [ ] **Microphone**: choose which of the phone's mics to use
-- [ ] **Start and stop** the camera from the computer with LensLink's remote start
-- [ ] **On-air light** on the phone while an app uses the camera, plus the computer's name in LensLink
-- [ ] **H.265**, which LensLink needs for HDR and Log
+### More for the new sources
 
-A control the phone doesn't report is hidden. The camera controls come first. They can be built against LensLink's own test phone and need a real iPhone before they leave Lab. Medium.
+Several phones at once through scrcpy, mic only for scrcpy and Browser camera and SRT with a passphrase.
 
 ### macOS
 
@@ -75,46 +69,6 @@ Start with a stock Raspberry Pi OS Lite and a capture program that starts by its
 ## Smaller things
 
 Decided but small enough that none of them needs its own release.
-
-### Finishing the new sources
-
-The sources that came with 5.4 stop short of what they could do.
-
-For 5.4.1:
-
-- [ ] **Android through scrcpy**: pair a phone over Wireless debugging in Telescope, without a terminal
-- [ ] **The real frame rate** of network streams, Moblin and LensLink. They always claim 30 fps and a camera that runs at 25 reads as falling behind
-- [ ] **Steadier picture on uneven Wi-Fi** from Telescope's own app, like far from the router or over the phone's hotspot
-- [ ] **Clear messages** for a wrong RTSP password and for a port another program uses. Both blame the app now
-
-For 5.5:
-
-- [x] **Sound** from network streams on the **Microphone** card, in time with the picture (AAC, Opus and the G.711 many IP cameras use)
-- [x] **Sound from Moblin over USB** on the **Microphone** card, in time with the picture (AAC and Opus)
-- [x] **H.265** from network streams and Moblin, with hardware decoding and a software fallback. 8-bit only
-- [ ] **Zoom and torch** for Android through scrcpy. Its server can do both. Exposure and focus aren't in there
-- [x] **HTTP streams** as a fourth choice next to RTSP, SRT and RTMP: MJPEG, HLS, MPEG-TS, FLV, MP4 and Matroska
-- [ ] **RTSP over UDP** when a camera refuses TCP
-- [ ] **Changing a network stream's address** without removing it
-- [x] **Keyboard shortcuts and the MCP server** for a webcam's controls
-- [x] **Anti-flicker for webcams on Windows**, if Windows passes it on
-- [ ] **A torch button** in Preview on the phone
-- [x] **Zoom on the Browser camera's page** where the browser allows it
-
-Later: several phones at once through scrcpy, mic only for scrcpy and Browser camera and SRT with a passphrase.
-
-### Browser camera links you can bookmark
-
-Planned for 5.5. The link changes every time Telescope starts and an old laptop or an iPhone has to scan the code again. Each Browser camera you add gets a fixed link instead. You bookmark it once on that device and it connects as the same camera with its settings.
-
-- [x] The link is saved with the camera. **New link** still replaces it and removing the camera ends it. The card warns that anyone who has the link can send video to the computer
-- [x] Two devices with different links never take over each other's camera
-- [x] The card's **Link** has the computer's `.local` name in it instead of its IP address. Most Linux desktops answer to that name already. On Windows it isn't reliable. An Android phone couldn't find a Windows 11 laptop that had its network set to Public. Telescope answers for it while it runs if the computer doesn't. The QR code keeps the IP address
-- [x] With Tailscale there's a link with the computer's Tailscale name too, which works away from home
-- [x] The port and the certificate stay the same. Browsers remember the warning and the camera permission for each address and only ask the first time
-- [x] A page that's already open waits for Telescope and connects when it starts
-
-Networks that block devices from each other, such as guest Wi-Fi, aren't something to work around. Where `.local` names don't work, reserving an address in the router does the job and troubleshooting says how. Small to medium.
 
 ### USB without adb on Windows
 

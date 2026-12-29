@@ -34,6 +34,10 @@ checked = "cf78e81a2"
 - Up to [four cameras](@/guides/several-cameras.md), which can also be webcams, capture cards or older DSLRs
 - Public source code for the phone app as well as the computer app (AGPL-3.0). DroidCam publishes its computer apps and OBS plugin.
 
+{% <upcoming version="5.5.0"> %}
+Up to nine cameras can run at once. The fifth to ninth have no virtual camera of their own and go into one picture or to programs such as OBS.
+{% </upcoming> %}
+
 ## Switching over {#switch}
 
 Follow [Linux](@/guides/phone-webcam-linux.md), [Windows](@/guides/phone-webcam-windows.md) or [iPhone](@/guides/iphone-webcam.md). In your apps pick **Telescope** as the camera instead of the DroidCam one.

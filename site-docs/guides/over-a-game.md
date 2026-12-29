@@ -87,6 +87,10 @@ This works for programs that share their picture through Spout, like games with 
 3. Click **Edit picture**{{ <button_icon name="pencil" /> }} and start from **Big and small** with the game in the big one.
 4. Click yourself in the picture, scroll down on the right to **Look** and switch on **Cut out**.
 
+{% <upcoming version="5.5.0"> %}
+The **One picture** card has no switch any more. For steps 2 and 3, open **Cameras**, click **Telescope** and pick **Several cameras in one picture**, which opens the editor. Press **Show on Telescope** when you're done.
+{% </upcoming> %}
+
 Your apps get the result as the normal **Telescope** camera.
 
 {% <upcoming version="5.5.0"> %}

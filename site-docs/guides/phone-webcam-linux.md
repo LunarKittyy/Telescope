@@ -124,6 +124,10 @@ Android won't install it
 
 On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. A second code shows up. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. Otherwise open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
 
+{% <upcoming version="5.5.0"> %}
+With no phone paired yet, the checklist already shows the code under **Connect your phone** and you can skip the clicks on the computer. On a phone with no computer paired, the button is called **Scan the code**.
+{% </upcoming> %}
+
 {{ <howto name="pair-a-phone" alt="Pairing from the first screen. Add a source is clicked on the computer and a code appears. Pair a computer is tapped in the phone app and the phone scans the code. The computer then shows it's paired." /> }}
 
 {% <pictures> %}
@@ -144,6 +148,10 @@ I want to use a cable
 ## Start streaming {#start .step}
 
 Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The first time, a password prompt appears to switch the virtual camera on. Leave **Also switch it on at every startup** ticked to only do that once.
+
+{% <upcoming version="5.5.0"> %}
+When you start from the setup checklist there's no box to tick. You enter your password and the camera then switches on at every startup. To turn that off, switch off **Load when the computer starts** under **Virtual camera & phone** in Settings.
+{% </upcoming> %}
 
 {% <pictures> %}
 {{ <picture src="steps/start-streaming.webp" alt="The top right of the window with Start streaming outlined" /> }}

@@ -33,6 +33,10 @@ groups = []
 - **Private.** Video goes straight from the phone to the computer, encrypted. There's no account and the apps don't track you. They only go online to look for updates or to fetch an extra part you ask for.
 - **Made on Linux.** The phone's mic appears as Telescope Microphone, with nothing extra to install on most desktops.
 
+{% <upcoming version="5.5.0"> %}
+Up to nine cameras can run at once. The fifth to ninth have no virtual camera of their own and go into one picture or to programs such as OBS.
+{% </upcoming> %}
+
 ## Where the others win {#others}
 
 - **iPhone app and macOS.** Telescope's phone app is Android only and the desktop app runs on Windows and Linux. An iPhone can stream [with the LensLink app or from its browser](@/guides/iphone-webcam.md), with fewer camera controls on the computer than an Android phone.
