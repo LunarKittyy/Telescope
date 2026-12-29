@@ -292,7 +292,7 @@ Plugins can't call each other. They can leave values for each other with the hos
 - `host.share("level")` with no value takes it back.
 - Your values go when your plugin stops, right after its `shutdown` hook, which can still read them. Whatever reads them has to cope with them not being there, the same as with any other plugin being off.
 
-Some calls need a permission in `plugin.json`. People see the permissions on the Plugins tab before they switch your plugin on.
+Some calls need a permission in `plugin.json`. The Plugins tab lists what they allow under your plugin's name while it's off and in its tooltip once it's on.
 
 | Permission | What it allows |
 |---|---|
