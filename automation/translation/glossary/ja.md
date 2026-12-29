@@ -110,6 +110,16 @@ Avoid: あなた, 貴方, 〜を行う, 〜して下さい, 〜する事がで�
 | Codes match | コードが一致 |
 | USB link | USB接続 |
 | Network stream | ネットワーク ストリーム |
+| Cameras | カメラ設定 |
+| One picture | 1画面に統合 |
+| Overdrive | オーバードライブ |
+| Use what I picked | 選んだ設定を使う |
+| Active cards | 有効なカード |
+| Edit buttons | ボタンを編集 |
+| Edit presets | プリセットを編集 |
+| Start animation | 開始アニメーション |
+| Capture card | キャプチャーカード |
+| Warp | ワープ |
 
 ## Framing speeds, slowest first (keep short)
 カタツムリ, ノロノロ, のんびり, ゆったり, おだやか, しっかり, てきぱき, はやい, すばやい, イナズマ
