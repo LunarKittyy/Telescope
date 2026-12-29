@@ -932,8 +932,12 @@ impl StreamFlow {
     /// Start streaming source_id next to what streams already, to a virtual camera of its own.
     pub fn add_stream(&mut self, host: &mut dyn FlowHost, source_id: &str) {
         let s = &self.sessions;
-        if s.is_starting() || s.streams.is_empty() || s.streams.len() as u32 >= MAX_STREAMS
-            || s.is_streaming_from(Some(source_id)) {
+        let runs = s.is_streaming_from(Some(source_id));
+        if s.is_starting() || s.streams.is_empty() || s.streams.len() as u32 >= MAX_STREAMS || runs {
+            if !runs && s.streams.len() as u32 >= MAX_STREAMS {
+                let text = tr("{n} cameras are streaming, which is the most at once. Stop one of them first.").field("n", MAX_STREAMS);
+                host.start_problem(Some(source_id), &tr("Couldn't start streaming"), &text);
+            }
             self.befores.remove(source_id);
             return;
         }
@@ -3102,5 +3106,8 @@ mod tests {
         flow.start_next_to(&mut host, "cam10");
         assert_eq!(slots(&flow).len(), 9);
         assert_eq!(flow.small.len(), 5);
+        assert_eq!((host.problems.len(), host.failed.as_slice()), (1, ["cam10".to_string()].as_slice()), "it says why");
+        flow.start_next_to(&mut host, "cam9");
+        assert_eq!(host.problems.len(), 1, "one that streams has nothing to say");
     }
 }
