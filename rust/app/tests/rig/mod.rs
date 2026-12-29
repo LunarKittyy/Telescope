@@ -37,6 +37,8 @@ pub type Log = Arc<Mutex<Vec<String>>>;
 
 thread_local! {
     /// What Rig::seeded writes to the settings file before the window reads it.
+    /// The added plugins that couldn't start, for the next window and whoever loads its plugins.
+    pub static PROBLEMS: telescope_core::services::PluginProblems = Default::default();
     static SEED: std::cell::RefCell<Option<Value>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -905,7 +907,7 @@ impl Rig {
             link: link.clone(), media: Arc::new(telescope_media::FfmpegMedia), outputs: cameras.clone(), audio: None,
             notifier: Some(notes.clone()), autostart: None, 
             tray: has_tray.then(|| Mutex::new(Box::new(FakeTray(tray.clone())) as Box<dyn Tray>)), plugins: Box::new(Vec::new), vision: None,
-            plugin_problems: Default::default(), plugin_admin: None,
+            plugin_problems: PROBLEMS.with(|p| p.clone()), plugin_admin: None,
         });
         let heard: Log = Log::default();
         let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |bus| plugins(&link, &heard, bus), with_services.then_some(services), Some(options())).unwrap();

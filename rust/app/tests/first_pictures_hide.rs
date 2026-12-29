@@ -16,10 +16,10 @@ use telescope_media::frames::Frames as StreamStore;
 use telescope_media::FfmpegMedia;
 use telescope_shell::worker::{Opener, StreamWorker, WorkerSetup};
 
-const SIZE: (u32, u32) = (640, 360);
-const STRIPES: [u8; 2] = [230, 75];
+pub const SIZE: (u32, u32) = (640, 360);
+pub const STRIPES: [u8; 2] = [230, 75];
 
-struct Clip(Arc<Vec<Vec<u8>>>, usize, Instant, Arc<AtomicBool>);
+pub struct Clip(pub Arc<Vec<Vec<u8>>>, pub usize, pub Instant, pub Arc<AtomicBool>);
 
 struct Stop(Arc<AtomicBool>);
 
@@ -48,9 +48,9 @@ impl VideoFeed for Clip {
 
 /// Whether each picture that went to the camera shows the stripes, or black, or neither.
 #[derive(Default)]
-struct Sent(Mutex<Vec<&'static str>>);
+pub struct Sent(pub Mutex<Vec<&'static str>>);
 
-struct Camera(Arc<Sent>);
+pub struct Camera(pub Arc<Sent>);
 
 struct Opened(Arc<Sent>, (u32, u32));
 

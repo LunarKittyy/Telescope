@@ -1049,6 +1049,10 @@ impl StreamFlow {
 
     fn cover_all(&mut self, host: &mut dyn FlowHost, on: bool) {
         if self.cover.on() == on {
+            if on && self.cover.held() {
+                self.cover.set(true); // a hand wants it off as well, which the next start keeps
+                host.schedule_save();
+            }
             return;
         }
         log::info!("Camera {} for every picture", if on { "off" } else { "on" });

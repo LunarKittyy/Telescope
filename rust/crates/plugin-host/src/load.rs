@@ -87,14 +87,14 @@ pub fn factory(reserved: Vec<String>, lang: String, problems: PluginProblems) ->
 }
 
 /// factory() for any plugins folder.
-pub(crate) fn factory_in(folder: impl Fn() -> PluginFolder + Send + Sync + 'static, lang: String, problems: PluginProblems) -> AddedFactory {
+pub fn factory_in(folder: impl Fn() -> PluginFolder + Send + Sync + 'static, lang: String, problems: PluginProblems) -> AddedFactory {
     Box::new(move |needs| {
         let (loaded, failed) = folder().load_enabled_gated(&lang, needs);
         for plugin in &failed {
             log::warn!("Plugin {} didn't start: {}", plugin.name, plugin.error);
         }
         *problems.lock().unwrap_or_else(|e| e.into_inner()) = failed.into_iter()
-            .map(|p| PluginProblem { title: if p.title.is_empty() { p.name.clone() } else { p.title }, name: p.name, error: p.error, blocked: p.blocked }).collect();
+            .map(|p| PluginProblem { hides: p.may_hide(), title: if p.title.is_empty() { p.name.clone() } else { p.title }, name: p.name, error: p.error, blocked: p.blocked }).collect();
         loaded
     })
 }

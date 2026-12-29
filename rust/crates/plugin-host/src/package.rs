@@ -95,6 +95,11 @@ impl Installed {
     pub fn info(&self) -> telescope_core::PluginInfo {
         self.manifest.info(&self.name)
     }
+
+    /// Whether it hides part of the picture; one whose plugin.json can't be read may.
+    pub fn may_hide(&self) -> bool {
+        !self.manifest.raw.is_object() || self.info().frame_stage.hides()
+    }
 }
 
 /// Why a .zip couldn't be installed.
@@ -200,7 +205,8 @@ impl PluginFolder {
 
     fn inspect(&self, path: &Path, enabled: &std::collections::BTreeMap<String, String>, shared: bool, dev: bool) -> Installed {
         let name = file_name(path);
-        let mut plugin = Installed { folder: path.to_path_buf(), title: name.clone(), name: name.clone(), dev, ..Default::default() };
+        // One that was on says why it didn't start, however little of it can be read
+        let mut plugin = Installed { folder: path.to_path_buf(), title: name.clone(), name: name.clone(), dev, enabled: dev, changed: !dev && enabled.contains_key(&name), ..Default::default() };
         let problem = |mut plugin: Installed, text: String| {
             plugin.problem = text;
             plugin
@@ -240,9 +246,6 @@ impl PluginFolder {
         match digest(path, dev) {
             Ok(d) => plugin.digest = d,
             Err(e) => {
-                // It was on: say why it didn't start
-                plugin.changed = enabled.contains_key(&name);
-                plugin.enabled = dev;
                 // A plugin for the Python app has a __pycache__ next to it, and that isn't what's wrong with it
                 let why = if plugin.api < OLDEST_PLUGIN_API { too_old(plugin.api) }
                     else if e.kind() == io::ErrorKind::InvalidData { e.to_string() } else { tr("The plugin's files couldn't be read.", &[]) };

@@ -53,6 +53,7 @@ mod kit_input;
 mod language_shell;
 mod layouts_cost;
 mod first_pictures_hide;
+mod hiding_plugin_missing;
 mod layouts_hide;
 mod layouts_on_card;
 mod late_answers;

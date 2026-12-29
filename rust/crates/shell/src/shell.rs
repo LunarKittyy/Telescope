@@ -8,7 +8,7 @@ use crate::layout::{CardLayout, Panels, Region};
 use crate::{profiles, switches};
 use serde_json::{json, Map, Value};
 use std::cell::RefCell;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 use telescope_core::colour::ColourPipeline;
@@ -642,6 +642,8 @@ pub struct State {
     pub hiding_panic: fn(&str, &str),
     /// What the banner calls each of them.
     problem_titles: BTreeMap<String, String>,
+    /// The added plugins that hide things and are on but didn't start.
+    hiders_missing: BTreeSet<String>,
     /// The added plugins that are running: they're not built in, so the Plugins tab lists them from their folder.
     pub added: Vec<PluginInfo>,
     /// The plugins folder and the switches, from the plugin host (the settings file's switches alone without one).
@@ -807,6 +809,7 @@ impl State {
             late_stops: RefCell::default(),
             hiding_panic: close_rather_than_show,
             problem_titles: BTreeMap::new(),
+            hiders_missing: BTreeSet::new(),
             added: Vec::new(),
             admin,
             frames: None,
@@ -1259,7 +1262,7 @@ impl State {
                 let registered = blocked.map_or_else(|| self.register(plugin).and_then(|()| self.take_out_if_ui_broken()), Err);
                 match registered {
                     Ok(()) => self.added.push(info),
-                    Err(e) => broke.push(PluginProblem { title: if info.title.is_empty() { info.name.clone() } else { info.title.clone() }, name: info.name, error: e, blocked: is_blocked }),
+                    Err(e) => broke.push(PluginProblem { hides: stage_hides(&info, info.frame_stage), title: if info.title.is_empty() { info.name.clone() } else { info.title.clone() }, name: info.name, error: e, blocked: is_blocked }),
                 }
                 continue;
             }
@@ -1272,7 +1275,7 @@ impl State {
         }
         if !broke.is_empty() {
             let mut all: Vec<PluginProblem> = self.problems.iter()
-                .map(|(name, error)| PluginProblem { name: name.clone(), title: self.problem_titles.get(name).cloned().unwrap_or_else(|| name.clone()), error: error.clone(), blocked: self.blocked.contains(name) }).collect();
+                .map(|(name, error)| PluginProblem { hides: self.hiders_missing.contains(name), name: name.clone(), title: self.problem_titles.get(name).cloned().unwrap_or_else(|| name.clone()), error: error.clone(), blocked: self.blocked.contains(name) }).collect();
             all.extend(broke);
             self.set_plugin_problems(&all);
         }
@@ -1359,20 +1362,34 @@ impl State {
         self.problems = problems.iter().map(|p| (p.name.clone(), p.error.clone())).collect();
         self.blocked = problems.iter().filter(|p| p.blocked).map(|p| p.name.clone()).collect();
         self.problem_titles = problems.iter().map(|p| (p.name.clone(), p.title.clone())).collect();
-        if problems.is_empty() {
-            return;
+        self.hiders_missing = problems.iter().filter(|p| p.hides).map(|p| p.name.clone()).collect();
+        if !self.hiders_missing.is_empty() && !self.camera_cover.on() {
+            self.cover_cameras(true);
+            self.camera_cover.hold();
         }
-        let titles: Vec<String> = problems.iter().map(|p| tr(&p.title)).collect();
+        if !problems.is_empty() {
+            self.show_plugin_problems();
+        }
+    }
+
+    fn show_plugin_problems(&mut self) {
+        let titles: Vec<String> = self.problems.keys().map(|name| tr(self.problem_titles.get(name).unwrap_or(name))).collect();
         let n = titles.len();
         let title = if n < 4 {
             crate::texts::trn("Couldn't start {plugins}", "Couldn't start {plugins}", n).field("plugins", crate::texts::and_list(&titles))
         } else {
             crate::texts::trn("Couldn't start {n} plugin", "Couldn't start {n} plugins", n)
         };
-        let text = tr("The Plugins tab in Settings shows what went wrong.");
+        let mut text = tr("The Plugins tab in Settings shows what went wrong.");
+        let mut actions = vec![IssueAction { label: tr("Plugins…"), does: IssueDoes::OpenSettings { tab: "plugins".into() } }];
+        if self.camera_cover.on() && !self.hiders_missing.is_empty() {
+            text = crate::texts::trn("It hides part of the picture, so your cameras are off until you turn them on.",
+                "Some of them hide part of the picture, so your cameras are off until you turn them on.", n);
+            actions.insert(0, IssueAction { label: tr("Turn cameras on"), does: IssueDoes::CameraOnAgain { source_id: None } });
+        }
         self.banners.show("plugins", Issue {
             title, text, kind: "warn".into(), details: String::new(), tell_dismiss: false,
-            actions: vec![IssueAction { label: tr("Plugins…"), does: IssueDoes::OpenSettings { tab: "plugins".into() } }],
+            actions,
         }, Until::Cleared);
     }
 
@@ -1893,6 +1910,9 @@ impl State {
         self.camera_cover.set(on);
         self.set_hiding(crate::camera_cover::OWNER, None, on);
         self.effects.push(if on { Effect::HideBehind } else { Effect::FrameStep(crate::camera_cover::OWNER.into()) });
+        if !on && self.banners.issue("plugins").is_some() {
+            self.show_plugin_problems();
+        }
     }
 
     /// The flag a photo on this stream reads from its own thread.
@@ -2132,7 +2152,7 @@ impl State {
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
-        profiles::set_flag(&mut cfg, profiles::CAMERAS_OFF, self.camera_cover.on());
+        profiles::set_flag(&mut cfg, profiles::CAMERAS_OFF, self.camera_cover.on() && !self.camera_cover.held());
         profiles::set_flag(&mut cfg, profiles::MIC_MUTED, self.mic.1);
         let aside = self.file.saves_aside();
         if self.file.save(&mut cfg) && (aside || !self.file.holds_changes()) {
@@ -4087,7 +4107,7 @@ mod tests {
     }
 
     fn broken(name: &str, title: &str) -> PluginProblem {
-        PluginProblem { name: name.into(), title: title.into(), error: format!("{name} broke"), blocked: false }
+        PluginProblem { name: name.into(), title: title.into(), error: format!("{name} broke"), blocked: false, hides: false }
     }
 
     #[test]
