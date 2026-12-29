@@ -370,20 +370,21 @@ pub fn draw(window: &slint::Window, width: f32, height: f32, scale: f32) -> Opti
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::mpsc;
 
-    /// Tells the event loop, and gives whether it did.
-    fn teller(before: impl FnOnce() + Send + 'static) -> &'static std::sync::atomic::AtomicBool {
-        let told: &'static std::sync::atomic::AtomicBool = Box::leak(Box::default());
-        std::thread::spawn(move || {
-            before();
-            Proxy.invoke_from_event_loop(Box::new(|| told.store(true, Ordering::SeqCst))).unwrap();
-        });
-        told
-    }
-
+    // Elsewhere it's a plain wait for the whole time
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     #[test]
     fn what_a_thread_is_at_has_landed() {
+        use std::sync::mpsc;
+        /// Tells the event loop, and gives whether it did.
+        fn teller(before: impl FnOnce() + Send + 'static) -> &'static std::sync::atomic::AtomicBool {
+            let told: &'static std::sync::atomic::AtomicBool = Box::leak(Box::default());
+            std::thread::spawn(move || {
+                before();
+                Proxy.invoke_from_event_loop(Box::new(|| told.store(true, Ordering::SeqCst))).unwrap();
+            });
+            told
+        }
         install();
         for _ in 0..20 {
             // It works, wakes a second one that works too, or looks at a clock
