@@ -127,6 +127,8 @@ class DialFormat(private val strings: Strings, private val locale: Locale) {
         isGroupingUsed = false; minimumFractionDigits = 0; maximumFractionDigits = 2; roundingMode = RoundingMode.HALF_UP
     }
 
+    private val tilt = NumberFormat.getNumberInstance(locale).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }
+
     private fun number(v: Double) = decimals.format(v)
 
     fun ev(v: Double): String {
@@ -136,6 +138,9 @@ class DialFormat(private val strings: Strings, private val locale: Locale) {
     }
 
     fun iso(v: Double): String = whole.format(v.roundToInt())
+
+    /** A tilt from its tenths of a degree, always with one decimal so it keeps its width. */
+    fun degrees(tenths: Int): String = tilt.format(tenths / 10.0) + "°"
 
     fun shutter(seconds: Double): String =
         if (seconds < 0.35) strings.get(R.string.preview_shutter_fraction, whole.format((1.0 / seconds).roundToInt()))

@@ -279,6 +279,7 @@
 
                     <com.telescope.LookSwitch
                         android:id="@+id/checkLocalOnly"
+                        android:saveEnabled="false"
                         app:switchHue="?attr/tsHueCamera"
                         android:textAppearance="@style/TextAppearance.Telescope.Label"
                         android:layout_width="match_parent"
@@ -301,6 +302,7 @@
 
                     <com.telescope.LookSwitch
                         android:id="@+id/checkWaitForComputer"
+                        android:saveEnabled="false"
                         app:switchHue="?attr/tsHueCamera"
                         android:textAppearance="@style/TextAppearance.Telescope.Label"
                         android:layout_width="match_parent"

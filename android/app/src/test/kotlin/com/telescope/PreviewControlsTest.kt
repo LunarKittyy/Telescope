@@ -189,6 +189,9 @@ class ControlScalesTest {
         assertEquals("2,86", german.focus(1 / 0.35))
         assertEquals("1,3×", german.zoomTimes(1.31f))
         // Arabic digits: the unit text stays, the number is the language's own
+        assertEquals("3,4°", german.degrees(34))
+        assertEquals("0,0°", german.degrees(0))
+        assertEquals("12.0°", dial.degrees(120))
         assertEquals("٤٠٠", DialFormat(EnglishStrings, Locale.forLanguageTag("ar-EG")).iso(400.0))
         assertEquals("+١٢", DialFormat(EnglishStrings, Locale.forLanguageTag("ar-EG")).tint(12.0))
     }

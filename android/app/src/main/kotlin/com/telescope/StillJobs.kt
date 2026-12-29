@@ -147,7 +147,7 @@ class StillJobs(
         if (key != null) {
             if (shared != null) shared.second += ext else job.numbers[key] = n to mutableSetOf(ext)
         }
-        return File(folder, "IMG_${stamp}_${"%02d".format(n)}_$id.$ext.part").also { job.writing += it }
+        return File(folder, "IMG_${stamp}_${"%02d".format(Locale.ROOT, n)}_$id.$ext.part").also { job.writing += it }
     }
 
     // A file newFile handed out is written: it can be fetched from now on

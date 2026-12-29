@@ -31,4 +31,16 @@ class ManifestTest {
 
     @Test
     fun `Notes keep their place when dark mode switches`() = assertEquals(emptyList<String>(), rebuiltFor(".NotesActivity"))
+
+    // Android puts a rebuilt screen's old switches back after onStart, as if they were tapped: these follow the saved setting instead
+    @Test
+    fun `a rebuilt screen never flips a saved setting back`() {
+        for (layout in listOf("activity_main", "activity_settings")) {
+            val switches = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/layout/$layout.xml"))
+                .getElementsByTagName("com.telescope.LookSwitch")
+            val restored = (0 until switches.length).map { switches.item(it) as Element }
+                .filter { it.getAttribute("android:saveEnabled") != "false" }.map { it.getAttribute("android:id") }
+            assertEquals(emptyList<String>(), restored, layout)
+        }
+    }
 }
