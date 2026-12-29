@@ -295,7 +295,7 @@ msgstr ""
 msgid "All frame steps"
 msgstr "Semua tahapan frame"
 
-msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
+msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
 msgstr ""
 
 msgid "All phones"
@@ -393,7 +393,7 @@ msgstr "Aplikasi sedang menggunakan kamera"
 msgid "An app is using the camera or the mic is live"
 msgstr "Aplikasi sedang menggunakan kamera atau mikrofon aktif"
 
-msgid "An effect or layout fills the background in"
+msgid "An effect or layout fills in the background"
 msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
@@ -2408,7 +2408,7 @@ msgstr ""
 msgid "Fit its shape"
 msgstr "Sesuaikan bentuknya"
 
-msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
 msgstr ""
 
 msgid "Fix a text or add a language without any coding."
@@ -2981,9 +2981,6 @@ msgstr ""
 msgid "How much each press changes it"
 msgstr "Berapa besar perubahan setiap penekanan"
 
-msgid "How much of it is in the colour, from 0 to 255."
-msgstr ""
-
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "Berapa persen tinggi stream yang dipangkas di bagian bawah."
 
@@ -2995,6 +2992,9 @@ msgstr "Berapa persen lebar stream yang dipangkas di sisi kanan."
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Berapa persen tinggi stream yang dipangkas di bagian atas."
+
+msgid "How much of this colour is mixed in, from 0 to 255."
+msgstr ""
 
 msgid "How much room there is between and inside controls"
 msgstr "Seberapa lapang ruang antar dan di dalam kontrol"
@@ -3221,7 +3221,7 @@ msgid "It needs a plugin called {plugins}, which this version of Telescope doesn
 msgid_plural "It needs plugins called {plugins}, which this version of Telescope doesn't have."
 msgstr[0] "Membutuhkan plugin bernama {plugins}, yang tidak dimiliki versi Telescope ini."
 
-msgid "It needs no virtual camera of its own. While others stream it starts right away."
+msgid "It needs no virtual camera of its own. While others stream, it starts right away."
 msgstr ""
 
 #, python-brace-format
@@ -4492,9 +4492,6 @@ msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Nonaktif hingga Anda memulai ulang Telescope karena kartu grafis mengalami kegagalan"
-
-msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
 
 msgid "Offline"
 msgstr "Luring"
@@ -5867,6 +5864,11 @@ msgstr "Simpan"
 msgid "Save and load groups of settings with one click."
 msgstr "Simpan dan muat kumpulan pengaturan dengan satu klik."
 
+msgctxt "layout"
+msgid "Save as new"
+msgstr ""
+
+msgctxt "preset"
 msgid "Save as new"
 msgstr ""
 
@@ -9827,6 +9829,9 @@ msgstr "Saat tidak ada aplikasi yang menggunakan kamera (meskipun saya yang memu
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Saat tidak ada aplikasi yang menggunakan kamera (hanya jika Telescope yang memulai stream)"
 
+msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
 msgid "When switched on, it can:"
 msgstr ""
 
@@ -10168,6 +10173,7 @@ msgstr "Dizoom di komputer ini"
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "Dizoom di komputer ini karena lensa ini tidak dapat melakukan zoom"
 
+#. stands for a camera's name in a shortcut, when it has none any more
 msgid "a camera that's gone"
 msgstr ""
 
@@ -10550,6 +10556,7 @@ msgctxt "search"
 msgid "mirror upside down"
 msgstr "cermin terbalik mirror upside down"
 
+#. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
 msgstr ""
 
@@ -10784,6 +10791,7 @@ msgstr "ukuran teks font besar kecil perbesar zoom mudah dibaca text size font b
 msgid "the ISO"
 msgstr "ISO"
 
+#. stands for a camera with no known name, inside another sentence
 msgid "the camera"
 msgstr ""
 
@@ -10805,6 +10813,7 @@ msgstr "ponsel tidak merespons melalui USB"
 msgid "the phone plugged in over USB is a different one"
 msgstr "ponsel yang terhubung melalui USB adalah ponsel yang berbeda"
 
+#. fills {what} in "{camera} still shows {what}"
 msgid "the picture from before"
 msgstr ""
 
@@ -10868,6 +10877,7 @@ msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "pembaruan perbarui versi baru rilis unduh instal terbaru update upgrade new version release download install latest"
 
+#. in a saved preset's summary, after the zoom: "1.5×, upside down"
 msgid "upside down"
 msgstr ""
 
@@ -10962,6 +10972,7 @@ msgstr ""
 msgid "{camera} isn't on"
 msgstr ""
 
+#. {what} is a layout's name, a kind of camera or "the picture from before"
 #, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr ""
@@ -11287,6 +11298,7 @@ msgstr "{on} dari {total} aktif"
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} sedang mengatur zoom dan geser"
 
+#. the name of a status bar number; {part} is one part of the computer's work
 #, python-brace-format
 msgid "{part}, load"
 msgstr ""
@@ -11482,6 +11494,7 @@ msgstr "{value} (tidak tersedia lagi)"
 msgid "{what} ({camera})"
 msgstr ""
 
+#. {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
 #, python-brace-format
 msgid "{what} ({camera}). {missed} isn't on."
 msgstr ""

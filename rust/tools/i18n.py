@@ -185,6 +185,11 @@ def fields(text: str) -> set:
     return set(FIELD.findall(text))
 
 
+def bare(text: str) -> int:
+    """How many bare {} a text has: Slint's places, which have no names."""
+    return text.replace("{{", "").replace("}}", "").count("{}")
+
+
 # ── Finding the texts in the code ────────────────────────────────────────────
 
 SKIP_DIRS = {"target", "tests", "fixtures", "example-plugins"}
@@ -535,6 +540,8 @@ def problems_in(entry) -> list:
     for i, text in enumerate(entry.msgstr):
         if text and not fields(text) <= want:
             bad.append(f"{entry.msgid!r} form {i}: {sorted(fields(text) - want)} isn't in the English")
+        if bare(text) > max(bare(entry.msgid), bare(entry.plural)):
+            bad.append(f"{entry.msgid!r} form {i}: more {{}} than the English has")
     return bad
 
 
