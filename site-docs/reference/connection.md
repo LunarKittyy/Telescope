@@ -24,6 +24,10 @@ On the computer click **Add a source**{{ <button_icon name="plus" /> }}, pick **
 - **Cable:** plug the phone in. A plugged-in phone pairs without a click while Telescope is open on it. You can also click the **Pair** button with its name.
 - **No code:** open Telescope on the phone and it shows up at the top under **Found on your network**, above the QR code. Click **Add** and check that both show the same six digits. Then click **Codes match** on the computer and tap **Accept** on the phone. You can ask again 10 seconds after a declined or missed request, or 2 minutes after three in a row.
 
+{% <upcoming version="5.5.0"> %}
+The button in the phone app is called **Scan the code** while it has no computer paired. While the computer has no phone paired, the setup checklist shows the code too and port 7479 is open for it.
+{% </upcoming> %}
+
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
 {{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}

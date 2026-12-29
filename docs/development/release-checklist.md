@@ -33,6 +33,11 @@ That leaves a short pass on a real phone every release plus whatever sections ar
    - In `site-docs/reference/sources.md`, add the Linux name to the headings **Spout capture** and **Spout send** and to the steps under them, with the same anchors. Rewrite **Linux** under Spout capture, since more than Spout2PW works by then
    - In `site-docs/guides/obs.md`, add **PipeWire output** to "Switch on **Spout send**" and "the **Spout send** card". "That needs OBS to share through Spout." goes
    - Under **Not listed** for webcams in `site-docs/reference/sources.md`, OBS Virtual Camera is only left out on Windows
+   - The same for "Virtual cameras are left out on purpose" in `site-docs/guides/webcam-capture-card-dslr.md` and "So are virtual cameras, like OBS Virtual Camera" in `site-docs/troubleshooting/missing-lenses-and-controls.md`
+   - "Telescope can't set it on Windows yet." in `site-docs/guides/webcam-capture-card-dslr.md`
+   - "up to four" and "Up to three more" on `site-docs/guides/several-cameras.md`, also in its lede and description, and the "four cameras" lines in `site-docs/compare/` and `site/templates/index.html`
+   - **Pair a computer** where the phone has no computer paired yet (now **Scan the code**) in the setup guides, `site-docs/guides/away-from-home.md`, `site-docs/troubleshooting/pairing-fails.md` and `site-docs/reference/connection.md`
+   - Set `describes` to "5.5" on the reference pages
 8. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
 
 The APK signing key lives in the repository secrets (see [Packaging and CI](packaging.md#ci)). Keep a backup of the keystore outside GitHub. Without it no future APK can install as an update over the current one.
