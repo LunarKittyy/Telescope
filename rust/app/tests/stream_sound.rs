@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 use telescope_audio::worker::{AudioWorker, MicSink, OpenSink};
@@ -101,6 +101,21 @@ fn port_pair() -> [UdpSocket; 2] {
     }
 }
 
+/// The kind of RTCP packet that says which time an RTP timestamp stands for.
+const SENDER_REPORT: u8 = 200;
+
+fn number(packet: &[u8], at: usize) -> u32 {
+    u32::from_be_bytes(packet[at..at + 4].try_into().unwrap())
+}
+
+/// Makes a sender report count time from the track's first packet, as a camera's one clock does. FFmpeg counts each track from when it got
+/// round to starting it, a tenth of a second or more apart on a busy computer, and sound and picture stay that far apart for good.
+fn on_one_clock(report: &mut [u8], first: u32, rate: i64) {
+    let since = i64::from(number(report, 16).wrapping_sub(first).cast_signed());
+    let time = (3_900_000_000_u64 << 32).wrapping_add_signed((since << 32) / rate);
+    report[8..16].copy_from_slice(&time.to_be_bytes());
+}
+
 type Players = Arc<Mutex<Option<(TcpStream, Instant)>>>;
 
 /// How a camera treats a request to set up its sound.
@@ -132,11 +147,19 @@ fn camera_with(video: &[&str], audio: &[&str], kind: Camera) -> (Sending, u16) {
 
     // Who plays it, and since when
     let players: Players = Arc::default();
+    let firsts: [Arc<OnceLock<u32>>; 2] = Default::default();
     for (channel, socket) in video_ports.into_iter().chain(audio_ports).enumerate() {
-        let players = players.clone();
+        let (players, first) = (players.clone(), firsts[channel / 2].clone());
+        let rate = if channel < 2 { 90_000 } else if audio.contains(&"8000") { 8_000 } else { 48_000 };
         thread::spawn(move || {
             let mut packet = [0; 2048];
             while let Ok(size) = socket.recv(&mut packet) {
+                if channel % 2 == 0 {
+                    first.get_or_init(|| number(&packet, 4));
+                } else if packet[1] == SENDER_REPORT {
+                    let Some(first) = first.get() else { continue };
+                    on_one_clock(&mut packet, *first, rate);
+                }
                 let mut player = players.lock().unwrap();
                 if matches!((kind, &*player), (Camera::SoundLater(wait), Some((_, since))) if channel >= 2 && since.elapsed() < wait) {
                     continue;
@@ -366,6 +389,20 @@ fn sent_as(video: &[&str], port: u16, audio: &[&str], format: &str, url: &str) -
 
 fn rtsp(port: u16) -> NetworkStream {
     NetworkStream::Rtsp { url: format!("rtsp://127.0.0.1:{port}/clip") }
+}
+
+#[test]
+fn a_cameras_tracks_share_a_clock_however_far_apart_ffmpeg_starts_them() {
+    // Two seconds into the clip, by a track that started on time and one that started a second late, with a timestamp about to wrap
+    let report = |started: u64, first: u32, rate: u32| {
+        let mut report = [0; 28];
+        report[1] = SENDER_REPORT;
+        report[8..16].copy_from_slice(&((started + 2) << 32).to_be_bytes());
+        report[16..20].copy_from_slice(&first.wrapping_add(2 * rate).to_be_bytes());
+        on_one_clock(&mut report, first, i64::from(rate));
+        report[8..16].to_vec()
+    };
+    assert_eq!(report(0, 1234, 90_000), report(1, u32::MAX - 10, 48_000));
 }
 
 #[test]
