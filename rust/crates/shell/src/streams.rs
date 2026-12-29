@@ -2658,6 +2658,9 @@ impl FrameSlot for WakingSlot {
     fn sending(&self) -> Option<telescope_core::media::Sending<'_>> {
         self.inner.sending()
     }
+    fn wait_for_sending(&self) {
+        self.inner.wait_for_sending();
+    }
     fn leave_only_from(&self, epoch: u64) {
         self.inner.leave_only_from(epoch);
     }

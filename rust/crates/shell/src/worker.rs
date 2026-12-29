@@ -1249,10 +1249,12 @@ impl Shared {
         }
         // A newer frame makes the one waiting for its hiding to be run stale
         *self.replay.lock().unwrap() = None;
+        let installed;
         {
             let mut published = self.published.lock().unwrap();
             // Frames the camera loop queued were made under the steps before these: it forgets them and takes this one
-            if self.installed.swap(false, Ordering::SeqCst) {
+            installed = self.installed.swap(false, Ordering::SeqCst);
+            if installed {
                 self.hidings.fetch_add(1, Ordering::SeqCst);
             }
             out.set_layout_at(others);
@@ -1262,6 +1264,9 @@ impl Shared {
             *published += 1;
             // Made under the steps, so what the camera takes next is hidden
             self.hiding_owed.store(false, Ordering::SeqCst);
+        }
+        if installed {
+            self.slot.wait_for_sending();
         }
         publish.1 = seq;
         self.phone_could_save.store(publish.0.phone_could_save().to_bits(), Ordering::Relaxed);
@@ -1374,6 +1379,7 @@ impl Shared {
                         self.hidings.fetch_add(1, Ordering::SeqCst);
                         self.hiding_owed.store(true, Ordering::SeqCst);
                     }
+                    self.slot.wait_for_sending();
                     if self.begins_hiding(&hiding) {
                         self.slot.withhold(true);
                         self.slot.leave_only_from(self.entered());
@@ -1426,6 +1432,7 @@ impl Shared {
             *published += 1;
             self.hiding_owed.store(false, Ordering::SeqCst);
         }
+        self.slot.wait_for_sending();
         if changed {
             *self.replay.lock().unwrap() = Some(cached);
             self.start_replay();
@@ -2382,9 +2389,9 @@ impl Shared {
                 }
                 let going = covered.as_ref().or(fitted.as_ref()).unwrap();
                 let began = telescope_core::time::monotonic_ns();
-                // Fitting and converting took time: a hiding published meanwhile is looked for again under the lock it is published under, and the send is made under it, so a clear frame never goes out after a hiding was published
+                // Fitting and converting took time: a hiding published meanwhile is looked for again under the lock it is published under, and a hiding published after that waits for the send (FrameSlot::wait_for_sending), so a clear frame never goes out after a hiding was published
                 let published = self.published.lock().unwrap();
-                // Another stream in this layout that begins hiding after the check waits for the send
+                // Whatever begins hiding after the check, here or in another stream of this layout, waits for the send
                 let sending = self.slot.sending();
                 // Read before the check, so a hiding that comes right after it is newer than this
                 let asked = self.slot.hiding_epoch().max(self.slot.leaves_from());
@@ -2392,9 +2399,10 @@ impl Shared {
                     continue;
                 }
                 cam.goes_with(telescope_core::media::Leave { slot: self.slot.clone(), entered: asked, layout: src.layout_at() });
+                // Not held while the camera takes the frame: the window needs this lock to hide, and a camera can hang
+                drop(published);
                 let sent = if urgent { cam.send_now(going) } else { cam.send(going) };
                 drop(sending);
-                drop(published);
                 if let Err(e) = sent {
                     self.status("warn", &fill(&tr("Virtual camera error: {error}"), &[("error", &e)]));
                     (self.events)(WorkerEvent::CameraFailed(e.to_string()));
@@ -3174,6 +3182,9 @@ mod tests {
         open_delay_ms: AtomicU64,
         /// What each send takes, in ms.
         send_cost_ms: AtomicU64,
+        /// While set, a send doesn't return, and `hanging` says one is in there.
+        hang: AtomicBool,
+        hanging: AtomicBool,
         /// Every send: when it began, the number of the frame and how old it was then, in ms.
         timeline: Mutex<Vec<(Instant, u64, f64)>>,
         /// Run once the next time the camera loop asks what size to fit to, which is after it took a frame and before it sends it.
@@ -3222,6 +3233,10 @@ mod tests {
             let cost = self.0.send_cost_ms.load(Ordering::Relaxed);
             if cost > 0 {
                 std::thread::sleep(Duration::from_millis(cost));
+            }
+            while self.0.hang.load(Ordering::SeqCst) {
+                self.0.hanging.store(true, Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(1));
             }
             // One left on the card is read from there
             let first = frame.materialise().data[0];
@@ -3336,8 +3351,14 @@ mod tests {
     /// A FrameSlot without media's: the newest frame and a count. Every other publish lingers for linger once the frame is visible, as a busy machine would.
     fn telescope_media_free_slot(linger: Duration) -> Arc<dyn FrameSlot> {
         #[derive(Default)]
-        struct S(Mutex<(Option<Frame>, u64)>, Condvar, Duration);
+        struct S(Mutex<(Option<Frame>, u64)>, Condvar, Duration, telescope_core::media::OnTheWay);
         impl FrameSlot for S {
+            fn sending(&self) -> Option<telescope_core::media::Sending<'_>> {
+                Some(self.3.enter())
+            }
+            fn wait_for_sending(&self) {
+                self.3.wait(Duration::from_millis(100));
+            }
             fn publish(&self, frame: Frame) -> u64 {
                 let mut st = self.0.lock().unwrap();
                 st.1 += 1;
@@ -3365,7 +3386,7 @@ mod tests {
                 self.1.wait_timeout_while(st, timeout, |st| st.1 <= seen).unwrap().0.1 > seen
             }
         }
-        Arc::new(S(Mutex::default(), Condvar::new(), linger))
+        Arc::new(S(Mutex::default(), Condvar::new(), linger, Default::default()))
     }
 
     /// Waits for as long as it takes. One that never comes is ended and named by nextest's limit for a hung test.
@@ -4479,6 +4500,12 @@ mod tests {
         fn began_hiding(&self) {
             self.told.fetch_add(1, Ordering::SeqCst);
         }
+        fn sending(&self) -> Option<telescope_core::media::Sending<'_>> {
+            self.inner.sending()
+        }
+        fn wait_for_sending(&self) {
+            self.inner.wait_for_sending();
+        }
         fn hidings(&self) -> u64 {
             self.told.load(Ordering::SeqCst)
         }
@@ -4590,6 +4617,55 @@ mod tests {
         let leaves = leaves.lock().unwrap();
         assert!(!leaves[0].ok(), "the clear one may still leave");
         assert!(leaves.len() > 1 && leaves.last().unwrap().ok(), "the hidden one may not");
+    }
+
+    #[test]
+    fn a_camera_that_hangs_in_a_write_never_holds_up_the_window_and_gets_the_hidden_picture_next() {
+        for frames_come in [false, true] {
+            let cams = Arc::new(Cams::default());
+            let frames = (0..if frames_come { 500 } else { 1 }).flat_map(|_| [Step::Frame(200), Step::Pause(Duration::from_millis(20))]);
+            let (opener, _opens) = scripted(vec![Some(frames.chain([Step::Pause(Duration::from_secs(30))]).collect())]);
+            let media = WithPipeline(Box::new(|| Box::new(HidesWhenAsked(Arc::default()))));
+            let w = StreamWorker::start(setup(opener), Arc::new(media), Arc::new(FakeOutputs(cams.clone())), telescope_media_free_slot(Duration::ZERO), Arc::new(|_| {})).unwrap();
+            wait_for(|| cams.sent.lock().unwrap().contains(&200));
+            cams.hang.store(true, Ordering::SeqCst);
+            wait_for(|| cams.hanging.load(Ordering::SeqCst));
+            std::thread::sleep(Duration::from_millis(60));
+            let sent = cams.sent.lock().unwrap().len();
+            let (told, tells) = std::sync::mpsc::channel();
+            let held_up = std::thread::scope(|s| {
+                s.spawn(|| {
+                    let began = Instant::now();
+                    w.set_steps(privacy_step());
+                    told.send(began.elapsed()).unwrap();
+                });
+                let held_up = tells.recv_timeout(Duration::from_secs(2));
+                cams.hang.store(false, Ordering::SeqCst);
+                held_up
+            });
+            wait_for(|| cams.sent.lock().unwrap().len() > sent + 3);
+            w.stop();
+            let held_up = held_up.unwrap_or_else(|_| panic!("frames come: {frames_come}: the window stood still for as long as the camera"));
+            assert!(held_up < Duration::from_millis(500), "frames come: {frames_come}: {held_up:?}");
+            // The one that hung was in the camera already
+            assert!(cams.sent.lock().unwrap()[sent + 1..].iter().all(|v| *v == 7), "frames come: {frames_come}: {:?}", &cams.sent.lock().unwrap()[sent..]);
+        }
+    }
+
+    #[test]
+    fn once_the_window_has_hidden_the_picture_no_clear_one_is_on_its_way_into_the_camera() {
+        let (cams, cue) = (Arc::new(Cams::default()), Arc::new(AtomicBool::new(false)));
+        let w = on_camera_with_a_cue(&cue, &cams);
+        cams.send_cost_ms.store(40, Ordering::SeqCst);
+        // It goes in again all the time: a send that began now is under way for a while
+        let begun = cams.timeline.lock().unwrap().len();
+        wait_for(|| cams.timeline.lock().unwrap().len() > begun + 1);
+        cue.store(true, Ordering::SeqCst);
+        w.hide_behind();
+        let sent = cams.sent.lock().unwrap().len();
+        wait_for(|| cams.sent.lock().unwrap().len() > sent + 1);
+        w.stop();
+        assert!(cams.sent.lock().unwrap()[sent..].iter().all(|v| *v == 7), "{:?}", &cams.sent.lock().unwrap()[sent..]);
     }
 
     #[test]
