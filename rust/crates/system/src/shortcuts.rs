@@ -1525,6 +1525,10 @@ impl Plugin for ShortcutsPlugin {
         self.key(host, key)
     }
 
+    fn on_keys_over(&mut self, host: &mut dyn Host) {
+        self.lose_held(host);
+    }
+
     fn on_keys_lost(&mut self, host: &mut dyn Host) {
         self.release_app_keys(host, None, 0);
         if self.editing {

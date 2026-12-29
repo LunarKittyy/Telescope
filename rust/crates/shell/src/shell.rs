@@ -1591,6 +1591,18 @@ impl State {
         }
     }
 
+    /// The same for a key nobody let go of, which shows and unmutes nothing.
+    fn release_lost(&mut self, mut held: Held) {
+        held.params["lost"] = Value::Bool(true);
+        self.release(held);
+    }
+
+    /// No key is held any more, for the last save.
+    pub(crate) fn end_holds(&mut self) {
+        self.each(|p, host| p.on_keys_over(host));
+        std::mem::take(&mut self.held_switches).into_iter().for_each(|held| self.release_lost(held));
+    }
+
     /// A camera that was removed keeps no settings.
     pub(crate) fn is_forgotten(&self, id: &str) -> bool {
         self.forgotten.as_deref() == Some(id)
@@ -2307,10 +2319,7 @@ impl State {
     pub fn move_device_settings(&mut self, old: &str, new: &str) {
         let shown = self.selected.as_deref() == Some(new);
         // A key still held only knows the old id. Nobody let go of it, so nothing is shown for it
-        for mut held in self.take_held_there(old) {
-            held.params["lost"] = Value::Bool(true);
-            self.release(held);
-        }
+        self.take_held_there(old).into_iter().for_each(|held| self.release_lost(held));
         self.forget_after_save.push(old.to_string());
         for camera in self.held_files.iter_mut().map(|(id, ..)| id).chain(self.asked_for_files.iter_mut().filter_map(|(_, id)| id.as_mut())).filter(|id| *id == old) {
             *camera = new.to_string();

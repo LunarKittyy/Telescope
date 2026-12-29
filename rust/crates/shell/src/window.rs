@@ -2829,6 +2829,8 @@ impl Window {
 
     pub fn shut_down(self: &Rc<Self>) {
         crate::next_start::stop();
+        self.state.borrow_mut().end_holds(); // the phones still hear it
+        self.process();
         self.stop_streams_for_quit();
         let file = self.state.borrow().file.clone();
         if self.save_timer.running() || file.is_behind() {

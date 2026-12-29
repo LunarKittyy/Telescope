@@ -1,14 +1,19 @@
 //! Settings written on a thread of their own, shortcuts for a camera behind the panels and what mutes and hides, where they meet.
+use crate::always_mutes::Keys;
 use crate::mic_window::{microphone, Mic};
 use crate::rig::{Picker, Rig};
 use crate::shortcut_for_camera::{release, run, saved, show, two_with};
 use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use telescope_core::host::HostShell as _;
 use telescope_core::plugin::Plugin;
 use telescope_core::ui::UiEvent;
 use telescope_core::Event;
+use telescope_effects::filters::FiltersPlugin;
 use telescope_shell::plugins::presets::PresetsPlugin;
+use telescope_system::hotkeys::Signals;
+use telescope_system::shortcuts::{RemoteActions, ShortcutsPlugin};
 
 /// What the file itself says.
 fn on_the_drive(r: &Rig) -> Value {
@@ -122,4 +127,58 @@ fn mute_outlives_a_crash_whichever_camera_the_panels_were_on() {
         both_stream(&m);
         assert!(m.heard(), "unmuted for good, the panels were on {shown}");
     }
+}
+
+/// Two cameras stream with the panels on pixel, Telescope quits while this key is held for `camera` ("" for no camera), and this is the file.
+fn quit_with_a_key_held(action: &str, camera: &str, muted: bool, mic: bool) -> Value {
+    let mut params = json!({"mode": "hold"});
+    if !camera.is_empty() {
+        params["camera"] = json!(camera);
+    }
+    let mut config = mic_on();
+    config["mic_muted"] = json!(muted);
+    for id in ["pixel", "oneplus"] {
+        config["devices"][id]["plugin_configs"]["microphone"]["enabled"] = json!(mic);
+    }
+    config["plugins"] = json!({"on": ["filters"]});
+    config["plugin_configs"] = json!({"shortcuts": {"bindings": [{"id": "held", "keys": "Ctrl+Alt+F1", "action": action, "params": params, "global": true}]}});
+    let (mic, workers, backend) = microphone();
+    let keys = Arc::<Mutex<Option<Signals>>>::default();
+    let taken = keys.clone();
+    let r = Rig::seeded("meet-quit", config, move |link, _| {
+        let shortcuts = ShortcutsPlugin::with_backend(RemoteActions::default(), Box::new(move |signals| {
+            *taken.lock().unwrap() = Some(signals);
+            Some(Box::new(Keys))
+        }));
+        vec![Box::new(mic) as Box<dyn Plugin>, Box::new(FiltersPlugin::new()), Box::new(Picker(link.clone())), Box::new(shortcuts)]
+    });
+    r.emit(Event::PhonesChanged { count: 2 });
+    let m = Mic { r, workers, backend };
+    m.r.start();
+    m.r.add("oneplus");
+    m.focus("pixel");
+    let before = on_the_drive(&m.r);
+    keys.lock().unwrap().as_ref().unwrap().pressed("held");
+    m.settle();
+    assert_ne!(on_the_drive(&m.r), before, "{action} does something while it's held");
+    m.r.w.shut_down();
+    let file = m.r.w.state.borrow().file.clone();
+    serde_json::from_slice(&std::fs::read(file.path()).unwrap()).unwrap()
+}
+
+#[test]
+fn a_filter_held_while_telescope_quits_goes_back() {
+    for (camera, id) in [("", "pixel"), ("pixel", "pixel"), ("oneplus", "oneplus")] {
+        let file = quit_with_a_key_held("filters.on", camera, false, true);
+        assert_eq!(file["devices"][id]["plugin_configs"]["filters"]["on"], true, "held off for {camera:?}");
+    }
+}
+
+#[test]
+fn quitting_with_a_key_held_leaves_nobody_heard_next_time() {
+    let mic = |file: &Value| file["devices"]["pixel"]["plugin_configs"]["microphone"]["enabled"].clone();
+    assert_eq!(quit_with_a_key_held("microphone.mute", "", false, true)["mic_muted"], true, "push to mute stays muted");
+    assert_eq!(quit_with_a_key_held("microphone.mute", "", true, true)["mic_muted"], true, "push to talk is muted again");
+    assert_eq!(mic(&quit_with_a_key_held("microphone.on", "", false, true)), false, "held off stays off");
+    assert_eq!(mic(&quit_with_a_key_held("microphone.on", "", false, false)), false, "held on goes off again");
 }
