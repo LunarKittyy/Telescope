@@ -42,6 +42,8 @@ async function poll() {
       show(state.on ? "on" : "off", state.text, state.note);
       if (state.title) document.title = state.title;
     } catch (e) {
+      // A Telescope that started again counts from the start, and its number could be the one this page has
+      seq = -1;
       lost("Can't reach Telescope. Trying again…");
       await new Promise((resolve) => setTimeout(resolve, 2000));
     } finally {
