@@ -565,7 +565,8 @@ impl UpdatesPlugin {
         if !self.auto_check || self.built_channel == "dev" || self.busy() {
             return;
         }
-        if !self.checked || now() - self.last_check >= CHECK_INTERVAL_S {
+        // A last check in the future is from a clock that has been put right since
+        if !self.checked || !(0.0..CHECK_INTERVAL_S).contains(&(now() - self.last_check)) {
             self.check(host, false);
         }
     }
@@ -1130,6 +1131,15 @@ mod tests {
         plugin.built_channel = "dev".into();
         plugin.maybe_auto_check(&mut host);
         assert_eq!(fake.channels.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_clock_put_back_doesnt_stop_the_daily_check() {
+        let (mut plugin, mut host, fake) = env();
+        plugin.maybe_auto_check(&mut host);
+        plugin.last_check = now() + 365.0 * 86400.0;
+        plugin.maybe_auto_check(&mut host);
+        assert_eq!(fake.channels.lock().unwrap().len(), 2);
     }
 
     #[test]
