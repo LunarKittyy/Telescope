@@ -1,7 +1,7 @@
 // The Updates plugin: the green Update button in the header bar and the Telescope card on
 // Updates & About. Texts with blanks come filled from Rust.
 
-import { Theme, Icons, Icon, Button, FocusRing, Card, RailRow, SwitchRow, ChoiceField, Status, UnfoldGroup, Unfolding, TopBar } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Button, FocusRing, Card, RailRow, SwitchRow, ChoiceField, Status, UnfoldGroup, Unfolding, TopBar, Word } from "@ui-kit/ui-kit.slint";
 
 // The kit's Status takes ok, warn and err; the plugin says it the way the other cards' notes did
 global StatusKind {
@@ -44,18 +44,14 @@ export component UpdateButton inherits Rectangle {
     }
     word := Text { visible: false; text: @tr("Update"); font-family: Theme.font; font-size: Theme.body; font-weight: 600; accessible-role: none; }
     Icon { x: TopBar.icons ? (root.width - self.width) / 2 : 13px; y: (parent.height - self.height) / 2; source: Icons.v-update; tint: Theme.update-ink; width: 16px; height: 16px; accessible-role: none; }
-    Text {
+    Word {
         visible: !TopBar.icons;
         x: 13px + 16px + 8px;
         width: word.preferred-width;
-        height: parent.height;
         text: @tr("Update");
         accessible-role: none;
-        font-family: Theme.font;
-        font-size: Theme.body;
         font-weight: 600;
-        color: Theme.update-ink;
-        vertical-alignment: center;
+        ink: Theme.update-ink;
     }
 }
 

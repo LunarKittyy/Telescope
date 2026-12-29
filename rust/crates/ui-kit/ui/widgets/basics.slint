@@ -102,8 +102,6 @@ export component FocusRing inherits Rectangle {
 
 // A link the person can click: the text in the accent colour, which opens its address.
 export component LinkText inherits Rectangle {
-    // One physical pixel: how far a centred word is lifted so its capitals sit on the middle (see Theme.font), the same as every other word in a kit control
-    property <length> lift: 1phx;
     in property <string> text;
     in property <string> url;
     in property <length> font-size: Theme.small;
@@ -134,9 +132,9 @@ export component LinkText inherits Rectangle {
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.opened(url); } }
     label := Text {
         accessible-role: none;
-        y: -lift;
+        y: 0px;
         width: parent.width;
-        height: parent.height;
+        height: Theme.word-height(parent.height, self.font-size);
         text: root.text;
         font-family: Theme.font;
         font-size: root.font-size;
@@ -149,7 +147,7 @@ export component LinkText inherits Rectangle {
     // The underline of a link under the pointer, as long as the words show
     if touch.has-hover && (!root.wraps || label.preferred-width <= root.width): Rectangle {
         x: 0px;
-        y: parent.height / 2 + root.font-size * 0.62 - lift;
+        y: Theme.word-height(parent.height, root.font-size) / 2 + root.font-size * 0.62;
         width: min(label.preferred-width, parent.width);
         height: 1px;
         background: Theme.ink;
@@ -159,8 +157,6 @@ export component LinkText inherits Rectangle {
 // Kind "button": a raised fill with no line round it, semibold. role "primary" is a filled button (violet; in a card, given the card's
 // `hue`, it wears that in the new look), "go" and "stop" are Start and Stop streaming, "danger" the red one, "quiet" the same raised square with dimmer words (no button is ever a ghost: every one has a surface at rest). Anything that opens a menu is a ChoiceField, not a Button.
 export component Button inherits Rectangle {
-    // One physical pixel: how far a centred word is lifted so its capitals sit on the middle (see Theme.font)
-    property <length> lift: 1phx;
     in property <string> text;
     in property <image> icon;
     in property <bool> has-icon: false;
@@ -332,16 +328,16 @@ export component Button inherits Rectangle {
             background: swatch;
             opacity: enabled ? 1 : 0.5;
         }
-        // The label sits in a box of its own so it can be lifted (lift) without lifting an icon beside it
+        // The label sits in a box of its own so it can have a height (word-height), which a layout's own children can't
         if text != "": Rectangle {
             horizontal-stretch: root.shrinks ? 1 : 0;
             min-width: root.shrinks ? 0px : min(label.preferred-width, Theme.u(60));
             preferred-width: label.preferred-width;
             label := Text {
                 accessible-role: none;
-                y: -lift;
+                y: 0px;
                 width: parent.width;
-                height: parent.height;
+                height: Theme.word-height(parent.height, self.font-size);
                 text: root.text;
                 overflow: elide;
                 font-family: Theme.font;
@@ -357,8 +353,8 @@ export component Button inherits Rectangle {
             width: note-measure.preferred-width;
             Text {
                 accessible-role: none;
-                y: -lift;
-                height: parent.height;
+                y: 0px;
+                height: Theme.word-height(parent.height, self.font-size);
                 text: root.note;
                 font-family: Theme.font;
                 font-size: root.font-size;

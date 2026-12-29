@@ -787,6 +787,7 @@ class PreviewActivity : LookActivity() {
             tile.addView(TextView(this).apply {
                 text = lens.label.first
                 gravity = Gravity.CENTER
+                includeFontPadding = false
                 textSize = 16f
                 typeface = androidx.core.content.res.ResourcesCompat.getFont(this@PreviewActivity, R.font.ibm_plex_sans_semibold)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -794,6 +795,7 @@ class PreviewActivity : LookActivity() {
             if (lens.label.second.isNotEmpty()) tile.addView(TextView(this).apply {
                 text = lens.label.second
                 gravity = Gravity.CENTER
+                includeFontPadding = false
                 textSize = 11f
                 setTextColor(attrColor(R.attr.tsInk2))
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO

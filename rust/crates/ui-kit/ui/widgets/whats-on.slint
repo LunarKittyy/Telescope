@@ -1,6 +1,7 @@
 // The active cards in the status bar: a button with how many, a chip for each and the list the button opens, with a switch per row.
 
 import { Theme } from "../theme.slint";
+import { Word } from "word.slint";
 import { WindowBox } from "window-box.slint";
 import { Icons } from "../icons.slint";
 import { Icon, FocusRing, KeyFocus } from "basics.slint";
@@ -52,17 +53,10 @@ component OnChip inherits Rectangle {
         width: Theme.icon-small;
         height: Theme.icon-small;
     }
-    word := Text {
-        property <length> lift: 1phx;
+    word := Word {
         visible: named;
         x: Theme.u(7) + Theme.icon-small;
-        y: -lift;
-        height: parent.height;
         text: entry.name;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: Theme.ink;
-        vertical-alignment: center;
         accessible-role: none;
     }
     touch := TouchArea {
@@ -102,17 +96,10 @@ component OnButton inherits Rectangle {
         }
     }
     FocusRing { shown: focus.has-focus; radius: Theme.r-ctl; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
-    word := Text {
-        property <length> lift: 1phx;
+    word := Word {
         x: Theme.u(4);
-        y: -lift;
-        height: parent.height;
         text: root.text;
-        font-family: Theme.font;
-        font-size: Theme.body;
         font-weight: Theme.w-value;
-        color: Theme.ink;
-        vertical-alignment: center;
         accessible-role: none;
     }
     if chevron: Icon {
@@ -161,26 +148,20 @@ component OnRow inherits Rectangle {
         padding-right: Theme.u(3);
         spacing: Theme.u(3);
         Icon { y: (parent.height - self.height) / 2; source: Icons.named(entry.icon); tint: entry.on ? Theme.plugin-hue(entry.group) : Theme.dis; width: Theme.icon-small; height: Theme.icon-small; }
-        name := Text {
+        name := Word {
             text: entry.name;
             accessible-role: none;
             min-width: 0px;
             overflow: elide;
-            font-family: Theme.font;
-            font-size: Theme.body;
-            color: Theme.ink;
-            vertical-alignment: center;
         }
-        Text {
+        Word {
             text: entry.detail;
             accessible-role: none;
             horizontal-stretch: 1;
             min-width: 0px;
             overflow: elide;
-            font-family: Theme.font;
             font-size: Theme.small;
-            color: Theme.faint;
-            vertical-alignment: center;
+            ink: Theme.faint;
         }
         Rectangle {
             width: Theme.switch-w;
@@ -203,17 +184,14 @@ component OnRow inherits Rectangle {
 component OnHeading inherits Rectangle {
     in property <string> text;
     height: self.visible ? Theme.u(12) : 0px;
-    words := Text {
+    words := Word {
         x: Theme.u(4);
         width: parent.width - Theme.u(8);
-        height: parent.height;
         text: root.text;
         overflow: elide;
-        font-family: Theme.font;
         font-size: Theme.small;
         font-weight: Theme.w-value;
-        color: Theme.ink2;
-        vertical-alignment: center;
+        ink: Theme.ink2;
         accessible-role: none;
         if words.preferred-width > words.width + 0.5px: Tip { says: root.text; inert: true; }
     }

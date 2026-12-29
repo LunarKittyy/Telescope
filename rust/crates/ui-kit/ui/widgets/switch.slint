@@ -2,6 +2,7 @@
 
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
+import { Word } from "word.slint";
 import { Reveal } from "folds.slint";
 import { Icon, FocusRing, TouchRing, KeyFocus, Answers } from "basics.slint";
 import { Tip } from "tip.slint";
@@ -135,15 +136,13 @@ export component Switch inherits Rectangle {
         x: margin + flick.value * (parent.width - size - 2 * margin);
         background: !enabled ? Theme.sel : over ? lit : held ? Theme.ink2 : Theme.line-hover;
         animate background { duration: Motion.tone-for(held || quick); easing: Motion.tone; }
-        Text {
+        Word {
             text: over ? "I" : "O";
-            font-family: Theme.font;
             font-size: Theme.tiny - 1px;
             font-weight: Theme.w-value;
-            color: !enabled ? Theme.dis : over ? Theme.card : held ? Theme.card : Theme.ink2;
-            animate color { duration: Motion.tone-for(held || quick); easing: Motion.tone; }
+            ink: !enabled ? Theme.dis : over ? Theme.card : held ? Theme.card : Theme.ink2;
+            animate ink { duration: Motion.tone-for(held || quick); easing: Motion.tone; }
             horizontal-alignment: center;
-            vertical-alignment: center;
             accessible-role: none;
         }
     }
@@ -221,8 +220,6 @@ export component SwitchTile inherits Rectangle {
 
 // Kind "toggle", the tile that is its own switch: an icon and a name, the thick border in the card's colour is the state, and with no text it is an icon tile named by `name`.
 export component ToggleTile inherits Rectangle {
-    // One physical pixel: how far a centred word is lifted so its capitals sit on the middle (see Theme.font)
-    property <length> lift: 1phx;
     in property <image> icon;
     in property <string> text;
     // What a screen reader calls it, when there is no text or the text alone repeats in a card
@@ -363,9 +360,9 @@ export component ToggleTile inherits Rectangle {
             min-width: 0px;
             preferred-width: tile-name.preferred-width;
             tile-name := Text {
-                y: -lift;
+                y: 0px;
                 width: parent.width;
-                height: parent.height;
+                height: Theme.word-height(parent.height, self.font-size);
                 text: root.text;
                 font-family: Theme.font;
                 font-size: Theme.body;

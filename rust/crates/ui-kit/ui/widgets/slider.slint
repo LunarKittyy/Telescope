@@ -2,6 +2,7 @@
 
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
+import { Word } from "word.slint";
 import { Reveal } from "folds.slint";
 import { Icon, FocusRing, KeyFocus, TouchRing, Answers } from "basics.slint";
 import { Tip } from "tip.slint";
@@ -390,19 +391,15 @@ export component Slider inherits HorizontalLayout {
             background: enabled ? Theme.faint : Theme.dis;
         }
         // The threshold bar's two numbers: the level beside the handle (on the side with room), the live value at the end away from the handle
-        if in-bar && !is-typing: level-number := Text {
+        if in-bar && !is-typing: level-number := Word {
             property <bool> left-side: track.fraction > 0.5;
             x: left-side ? handle.x - Theme.u(4) - self.width : handle.x + Theme.handle-w + Theme.u(4);
             width: Theme.u(24);
-            height: parent.height;
             text: readout;
-            font-family: Theme.font;
-            font-size: Theme.body;
             font-weight: Theme.w-value;
             // Over the full colour of a held bar the card's own dark reads, where the light ink wouldn't
-            color: !enabled ? Theme.dis : has-level && (left-side ? self.x + self.width - Theme.u(7) : self.x + Theme.u(7)) < groove.live-w ? Theme.on(groove.live-colour) : Theme.ink;
+            ink: !enabled ? Theme.dis : has-level && (left-side ? self.x + self.width - Theme.u(7) : self.x + Theme.u(7)) < groove.live-w ? Theme.on(groove.live-colour) : Theme.ink;
             horizontal-alignment: left-side ? right : left;
-            vertical-alignment: center;
             overflow: elide;
             accessible-role: none;
         }
@@ -410,7 +407,8 @@ export component Slider inherits HorizontalLayout {
             property <bool> left-side: track.fraction > 0.5;
             x: left-side ? handle.x - Theme.u(4) - self.width : handle.x + Theme.handle-w + Theme.u(4);
             width: Theme.u(24);
-            height: parent.height;
+            y: 0px;
+            height: Theme.word-height(parent.height, self.font-size);
             text: root.typing != "" ? root.typing : "\{root.shown}";
             font-family: Theme.font;
             font-size: Theme.body;
@@ -449,13 +447,10 @@ export component Slider inherits HorizontalLayout {
                 width: Theme.icon-small;
                 height: Theme.icon-small;
             }
-            Text {
+            Word {
                 text: level-text;
-                font-family: Theme.font;
-                font-size: Theme.body;
                 font-weight: Theme.w-value;
-                color: !enabled ? Theme.dis : has-level && groove.live-w > parent.x + parent.width / 2 ? Theme.on(groove.live-colour) : Theme.ink;
-                vertical-alignment: center;
+                ink: !enabled ? Theme.dis : has-level && groove.live-w > parent.x + parent.width / 2 ? Theme.on(groove.live-colour) : Theme.ink;
                 overflow: elide;
                 accessible-role: none;
             }

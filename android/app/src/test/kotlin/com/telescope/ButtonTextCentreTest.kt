@@ -67,9 +67,19 @@ class ButtonTextCentreTest {
     }
 
     @Test
-    fun `segmented options and dialog buttons drop the padding too`() {
-        for (f in listOf("LookSegmented.kt", "Look.kt")) {
+    fun `text beside an icon or in the middle of a box drops the padding too`() {
+        for (f in listOf("LookSegmented.kt", "Look.kt", "LookSwitch.kt", "CardHeader.kt")) {
             assertTrue(File("src/main/kotlin/com/telescope/$f").readText().contains("includeFontPadding = false"), f)
         }
+        // A text built in code with a gravity is in the middle of something; the pairing code stands on its own
+        val low = File("src/main/kotlin/com/telescope").walk().filter { it.extension == "kt" }.flatMap { file ->
+            val text = file.readText()
+            Regex("""TextView\(\w+(@\w+)?\)\.apply \{""").findAll(text).filter { found ->
+                val indent = text.substring(0, found.range.first).substringAfterLast('\n').takeWhile { it == ' ' }
+                val block = text.substring(found.range.first).substringBefore("\n$indent}")
+                "gravity = " in block && "includeFontPadding = false" !in block && "pair_request_code" !in block
+            }.map { "${file.name}:${text.substring(0, it.range.first).count { c -> c == '\n' } + 1} needs includeFontPadding = false, or its text sits over 1 dp low" }
+        }.toList()
+        assertEquals(emptyList<String>(), low)
     }
 }

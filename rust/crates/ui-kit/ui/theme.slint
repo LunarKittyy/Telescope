@@ -211,10 +211,10 @@ export global Theme {
     }
 
     out property <string> font: "IBM Plex Sans";
-    // Text centred in a box by its line box sits low: Plex's ascent is 1.025 em and its descent 0.275, so the capitals' middle is below the box's
-    // middle (measured on renders at 11 to 24 px and at 1 to 2x: 0.3 to 0.5 px low, which is what the eye reads as 1 px). Every kit control that
-    // centres a word in a box lifts it by one physical pixel (`property <length> lift: 1phx;` in the control: a global can't say 1phx), so the
-    // lift is whole at every scale.
+    // Text centred in a box by its line box sits low: Plex's ascent is 1.025 em and its descent 0.275, so the capitals' middle is 0.026 em below the
+    // box's middle, which rounds to a whole pixel low at most sizes and scales. So a centred Text is this much shorter than its box, which centres it
+    // a hair higher (0.0305 em, so the 13 px words round up at 1x). A plain word is a Word, which does it itself; `word-height` is for a Text that wraps.
+    public pure function word-height(box: length, size: length) -> length { box - 0.061 * size }
     // Weights: names and labels are medium, a value or a picked option semibold
     out property <int> w-label: 500;
     out property <int> w-value: 600;

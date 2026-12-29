@@ -16,6 +16,7 @@ fun Context.lookTag(text: String, @ColorInt tint: Int): TextView {
         textSize = 12f
         typeface = ResourcesCompat.getFont(context, R.font.ibm_plex_sans_semibold)
         setTextColor(ColorUtils.blendARGB(tint, 0xFFFFFFFF.toInt(), 0.08f))
+        includeFontPadding = false
         gravity = Gravity.CENTER_VERTICAL
         minHeight = (24 * d).toInt()
         setPadding((9 * d).toInt(), (3 * d).toInt(), (9 * d).toInt(), (3 * d).toInt())

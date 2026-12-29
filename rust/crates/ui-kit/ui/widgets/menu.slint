@@ -206,11 +206,11 @@ export component MenuItem inherits Rectangle {
         }
         side := Text {
             x: parent.width - self.width - Theme.u(4);
-            y: -1phx;
+            y: 0px;
             // What the title leaves, and nothing at all rather than a letter or two
             property <length> room: parent.width - icon-room - lines.preferred-width - Theme.u(12) - (root.ticks ? Theme.u(7.5) : 0px) - keys-room;
             width: room < Theme.u(20) && room < self.preferred-width ? 0px : min(self.preferred-width, room);
-            height: parent.height;
+            height: Theme.word-height(parent.height, self.font-size);
             text: root.detail;
             font-family: Theme.font;
             font-size: Theme.small;
@@ -222,9 +222,9 @@ export component MenuItem inherits Rectangle {
         }
         words := Text {
             x: Theme.u(4) + icon-room + (root.ticks ? Theme.u(7.5) : 0px);
-            y: -1phx;
+            y: 0px;
             width: max(0px, parent.width - self.x - (root.keys.length > 0 ? keys-room + Theme.u(4) : side.width > 0px ? side.width + Theme.u(8) : Theme.u(4)));
-            height: parent.height;
+            height: Theme.word-height(parent.height, self.font-size);
             text: root.title;
             font-family: Theme.font;
             font-size: Theme.body;

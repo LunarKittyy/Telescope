@@ -1,0 +1,122 @@
+//! Words in the kit's boxes have their capitals on the box's middle, measured on pixels at the scales screens have.
+use i_slint_core::item_tree::ItemRc;
+use i_slint_core::items::{BasicBorderRectangle, BorderRectangle, ComplexText, Rectangle, SimpleText, TextInput};
+use i_slint_core::window::WindowInner;
+use i_slint_core::Brush;
+use slint::ComponentHandle;
+use std::ops::ControlFlow;
+use telescope_shell::{compile, offscreen};
+
+const DOC: &str = r##"
+import { Theme, Word, Button, Tag, TextField, NumberField, ChoiceField, Segmented, Switch, ToggleTile, KeyCaps, Slider, Jog, PinChip } from "@ui-kit/ui-kit.slint";
+export component Test inherits Window {
+    width: 400px;
+    height: 800px;
+    background: #000;
+    VerticalLayout {
+        padding: 8px;
+        spacing: 8px;
+        alignment: start;
+        Button { text: "Button"; }
+        Button { text: "Start"; role: "go"; height: 36px; font-size: Theme.body * 1.08; }
+        HorizontalLayout { alignment: start; Tag { text: "Tag"; } }
+        TextField { text: "Field"; }
+        TextField { placeholder: "Placeholder"; }
+        NumberField { value: "12"; }
+        ChoiceField { items: ["Choice"]; current: 0; compact: true; }
+        Segmented { items: ["One", "Two"]; }
+        Switch { label: "Switch"; }
+        ToggleTile { text: "Tile"; }
+        KeyCaps { keys: ["Ctrl", "K"]; }
+        Slider { fill: "threshold"; readout: "20%"; value: 20; label: "Bar"; }
+        Jog { near-text: "Near"; far-text: "Far"; }
+        for size in [Theme.tiny, Theme.small, Theme.body, Theme.card-title]: Rectangle {
+            height: 23px;
+            background: #333;
+            Word { text: "Word"; font-size: size; }
+        }
+        Rectangle {
+            height: 32px;
+            background: #333;
+            Text { text: "Plain"; height: parent.height; vertical-alignment: center; font-family: Theme.font; font-size: Theme.body; }
+        }
+    }
+}
+"##;
+
+fn place(item: &ItemRc) -> [f32; 4] {
+    let g = item.geometry();
+    let at = item.map_to_window(g.origin);
+    [at.x, at.y, at.x + g.size.width, at.y + g.size.height]
+}
+
+/// Whether it's a box that shows.
+fn is_box(item: &ItemRc) -> bool {
+    let shows = |b: Brush| b.color().alpha() > 0;
+    item.downcast::<Rectangle>().is_some_and(|r| shows(r.as_pin_ref().background()))
+        || item.downcast::<BasicBorderRectangle>().is_some_and(|r| shows(r.as_pin_ref().background()))
+        || item.downcast::<BorderRectangle>().is_some_and(|r| shows(r.as_pin_ref().background()))
+}
+
+/// Every text with a box around it, and how many pixels the middle of its capitals is below the box's middle.
+fn offsets(ui: &slint_interpreter::ComponentInstance, scale: f32) -> Vec<(String, f32)> {
+    let (mut words, mut boxes) = (Vec::new(), Vec::new());
+    ItemRc::new_root(WindowInner::from_pub(ui.window()).component()).visit_descendants(|item| {
+        let at = place(item);
+        let text = item.downcast::<SimpleText>().map(|t| t.as_pin_ref().text()).or(item.downcast::<ComplexText>().map(|t| t.as_pin_ref().text())).or(item.downcast::<TextInput>().map(|t| t.as_pin_ref().text()));
+        if is_box(item) && at[3] - at[1] < 50.0 {
+            boxes.push(at);
+        } else if let Some(text) = text.filter(|text| item.is_visible() && at[2] - at[0] >= 1.0 && !text.is_empty()) {
+            words.push((item.clone(), text.to_string()));
+        }
+        ControlFlow::<()>::Continue(())
+    });
+    // Every text becomes an H, whose top and bottom are flat, and then goes: what changes between the two is ink
+    macro_rules! set {
+        ($field:ident, $to:expr) => { set!($field, $to, SimpleText, ComplexText, TextInput) };
+        ($field:ident, $to:expr, $($kind:ty),*) => { for (item, _) in &words { $(if let Some(t) = item.downcast::<$kind>() { t.as_pin_ref().$field.set($to); })* } };
+    }
+    set!(text, "H".into());
+    let with = offscreen::repaint(ui.window(), true).unwrap();
+    set!(color, Brush::default());
+    let without = offscreen::repaint(ui.window(), true).unwrap();
+    words.iter().filter_map(|(item, text)| {
+        let [x0, y0, x1, y1] = place(item).map(|v| v * scale);
+        let ink = |row: usize| (x0 as usize..(x1 as usize).min(with.width as usize)).map(|x| {
+            let i = (row * with.width as usize + x) * 4;
+            with.rgba[i].abs_diff(without.rgba[i])
+        }).max().unwrap_or(0) as f32;
+        let rows: Vec<(f32, f32)> = ((y0 as usize).saturating_sub(3)..(y1 as usize + 3).min(with.height as usize)).map(|r| (r as f32, ink(r))).collect();
+        let most = rows.iter().map(|r| r.1).fold(0.0, f32::max);
+        let inked: Vec<_> = rows.iter().filter(|r| r.1 > most * 0.06).collect();
+        let (top, bottom) = (inked.first().filter(|_| most > 12.0)?, inked.last()?);
+        let middle = (top.0 + 1.0 - top.1 / most + bottom.0 + bottom.1 / most) / 2.0;
+        let around = boxes.iter().map(|b| b.map(|v| v * scale)).filter(|b| b[0] <= x0 + 1.0 && b[2] >= x0 + 6.0 && b[1] <= middle && b[3] >= middle).min_by(|a, b| (a[3] - a[1]).total_cmp(&(b[3] - b[1])))?;
+        Some((text.clone(), middle - (around[1].round() + around[3].round()) / 2.0))
+    }).collect()
+}
+
+#[test]
+fn words_sit_on_the_middle_of_their_box_at_every_scale() {
+    offscreen::install();
+    let def = compile::compile("words.slint", DOC, Vec::new(), "Test").unwrap();
+    let (mut off, mut plain) = (Vec::new(), 0.0_f32);
+    for scale in [1.0, 1.25, 1.5, 2.0, 3.0] {
+        let ui = def.create().unwrap();
+        ui.show().unwrap();
+        offscreen::draw(ui.window(), 400.0, 800.0, scale).unwrap();
+        let found = offsets(&ui, scale);
+        for said in ["Button", "Start", "Tag", "Field", "Placeholder", "12", "Choice", "One", "Tile", "Ctrl", "20%", "Near", "Far", "O", "Word"] {
+            assert!(found.iter().any(|(text, _)| text == said), "{said} wasn't measured at {scale}x: {found:?}");
+        }
+        for (text, low) in found {
+            if text == "Plain" {
+                plain = plain.max(low);
+            } else if low.abs() > 0.8 {
+                off.push(format!("{text} at {scale}x: {low:.1} pixels low"));
+            }
+        }
+    }
+    assert!(off.is_empty(), "{}", off.join("\n"));
+    assert!(plain > 1.0, "a plain Text sits {plain} pixels low, so this measures nothing");
+}
