@@ -621,6 +621,7 @@ impl Plugin for DeskPlugin {
         let stretch = pair_of(cfg.get("stretch")).map_or([100, 100], |s| s.map(|v| (round_half_even(v) as i32).clamp(STRETCH_MIN, STRETCH_MAX)));
         self.on = cfg.get("on") == Some(&Value::Bool(true)) && corners.is_some();
         self.corners = corners;
+        self.refused = false;
         self.cleanup = cleanup;
         self.shape = shape;
         self.stretch = stretch;
