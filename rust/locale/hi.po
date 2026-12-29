@@ -111,6 +111,9 @@ msgstr "मॉडिफ़ायर अकेले शॉर्टकट नह
 msgid "A newer Telescope is already installed. This copy is left unchanged. Open the installed Telescope from the Start menu."
 msgstr "Telescope का नया वर्ज़न पहले से इंस्टॉल है. यह कॉपी बिना किसी बदलाव के छोड़ दी गई है. इंस्टॉल किए गए Telescope को स्टार्ट मेन्यू से खोलें."
 
+msgid "A newer version arrived in the meantime. Review it again."
+msgstr ""
+
 #, python-brace-format
 msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
 msgstr "फ़ोन लगा हुआ है. अगर यह {phone} है, तो Telescope अब से Wi-Fi की जगह केबल इस्तेमाल कर सकता है."
@@ -1062,6 +1065,9 @@ msgstr ""
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "कलर व्हील्स, कर्व्स और LUT फ़ाइलों से तस्वीर का लुक बदलें."
+
+msgid "Change the phone's camera settings and take photos"
+msgstr ""
 
 #, python-brace-format
 msgid "Change what goes to {camera}"
@@ -3208,6 +3214,11 @@ msgstr ""
 
 msgid "It has no virtual camera of its own."
 msgstr ""
+
+msgid "It hides part of the picture. Your cameras are off until you turn them on."
+msgid_plural "Some of them hide part of the picture. Your cameras are off until you turn them on."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "It isn't connected."
 msgstr ""
@@ -5375,6 +5386,9 @@ msgstr "बंद करें"
 msgid "Quit Telescope?"
 msgstr ""
 
+msgid "Quit or restart Telescope and show or hide its window"
+msgstr ""
+
 msgid "Quitting stops the stream to your apps."
 msgstr ""
 
@@ -5443,6 +5457,9 @@ msgstr "हर सेटिंग पढ़ी"
 
 msgid "Read only"
 msgstr "सिर्फ़ पढ़ें"
+
+msgid "Read other plugins' settings, apply presets and move a phone's settings"
+msgstr ""
 
 msgid "Read stats"
 msgstr "आंकड़े पढ़े"
@@ -5776,6 +5793,9 @@ msgstr "फिर कोशिश करें"
 msgid "Revert"
 msgstr "पहले जैसा करें"
 
+msgid "Review update"
+msgstr ""
+
 msgid "Right column"
 msgstr ""
 
@@ -6022,6 +6042,9 @@ msgstr "चलते समय स्ट्रीम के आंकड़े �
 
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "विंडो के बीच में लाइव तस्वीर देखें और इसके नीचे दिए गए बटन से कैमरा चालू और बंद करें."
+
+msgid "See the new permissions this update needs before it's installed."
+msgstr ""
 
 msgid "Select APK"
 msgstr "APK चुनें"
@@ -6449,6 +6472,9 @@ msgstr ""
 msgid "Show all plugins"
 msgstr "सभी प्लगइन्स दिखाएं"
 
+msgid "Show desktop notifications"
+msgstr ""
+
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "मापा जा सकने वाला हर आंकड़ा दिखाएं, जिसमें हर प्लगइन का लोड भी शामिल है."
 
@@ -6819,6 +6845,9 @@ msgstr ""
 
 msgid "Start and stop automatically"
 msgstr "अपने आप शुरू और बंद करें"
+
+msgid "Start and stop streams and change the virtual camera"
+msgstr ""
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "जब कोई ऐप वर्चुअल कैमरा इस्तेमाल करे, तब अपने आप स्ट्रीम शुरू और बंद करें."
@@ -8221,6 +8250,15 @@ msgstr "रोशनी मिली-जुली या रंगीन है.
 msgid "The microphone stopped."
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"The new version needs these permissions as well:\n"
+"\n"
+"{permissions}\n"
+"\n"
+"Version {version} stays on if you don't update."
+msgstr ""
+
 msgid "The numbers are about this camera while several stream."
 msgstr ""
 
@@ -9166,6 +9204,9 @@ msgstr ""
 msgid "Tungsten"
 msgstr "टंगस्टन"
 
+msgid "Turn cameras on"
+msgstr ""
+
 msgid "Turn every filter off to see the picture without them."
 msgstr "फ़िल्टर के बिना तस्वीर देखने के लिए हर फ़िल्टर को बंद करें."
 
@@ -9402,8 +9443,16 @@ msgid "Update {name}"
 msgstr ""
 
 #, python-brace-format
+msgid "Update {plugin} to {version}?"
+msgstr ""
+
+#, python-brace-format
 msgid "Updated to {version} automatically. The new version runs after Telescope restarts."
 msgstr "अपने आप {version} पर अपडेट हो गया. नया वर्ज़न Telescope के रीस्टार्ट होने के बाद चलेगा."
+
+#, python-brace-format
+msgid "Updated to {version}. The new version runs after Telescope restarts."
+msgstr ""
 
 msgid "Updated. Close and reopen Telescope to finish."
 msgstr "अपडेट हो गया. पूरा करने के लिए Telescope को बंद करके फिर से खोलें."
@@ -9569,6 +9618,10 @@ msgstr "वर्शन {version}"
 #. keep the <a href="{url}"> link
 #, python-brace-format
 msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."
+msgstr ""
+
+#, python-brace-format
+msgid "Version {version} needs new permissions and waits for you."
 msgstr ""
 
 msgid "Version, log, bug reports and help."
@@ -11154,6 +11207,10 @@ msgstr "{n} MB"
 #, python-brace-format
 msgid "{n} Mbps"
 msgstr "{n} Mbps"
+
+#, python-brace-format
+msgid "{n} cameras are streaming, which is the most at once. Stop one of them first."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} dBm"

@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use telescope_core::plugin_admin::{AddedPlugin, InstallFailure, NewerRelease, PluginAdmin};
+use telescope_core::plugin_admin::{AddedPlugin, InstallFailure, NewerRelease, PluginAdmin, WaitingUpdate};
 
 pub struct Admin {
     folder: PluginFolder,
@@ -103,6 +103,12 @@ impl PluginAdmin for Admin {
     }
     fn poll_updates(&self) -> bool {
         self.updater().poll(&self.folder)
+    }
+    fn waiting_update(&self, name: &str) -> Option<WaitingUpdate> {
+        self.updater().waiting(&self.folder, &self.find(name)?)
+    }
+    fn install_waiting_update(&self, name: &str, allowed: &[String]) -> Result<(), String> {
+        self.updater().install_waiting(&self.folder, name, allowed)
     }
     fn auto_updated(&self, name: &str) -> Option<String> {
         self.updater().updated.get(name).cloned()

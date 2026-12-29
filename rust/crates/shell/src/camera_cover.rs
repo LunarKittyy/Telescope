@@ -13,6 +13,8 @@ pub const OWNER: &str = "camera_off";
 
 pub struct CameraCover {
     on: Cell<bool>,
+    /// On for a plugin that hides things and didn't start, not by a hand: it lasts until a hand lifts it or the next start.
+    held: Cell<bool>,
     hush: Arc<Hush>,
 }
 
@@ -20,7 +22,7 @@ impl Default for CameraCover {
     fn default() -> Self {
         let hush = Arc::<Hush>::default();
         hush::offer(&hush, &[("streaming.camera", "on"), ("streaming.start_stop", "start")]);
-        CameraCover { on: Cell::new(false), hush }
+        CameraCover { on: Cell::new(false), held: Cell::new(false), hush }
     }
 }
 
@@ -31,7 +33,17 @@ impl CameraCover {
 
     pub fn set(&self, on: bool) {
         self.on.set(on);
+        self.held.set(false);
         self.hush.set(on);
+    }
+
+    pub fn hold(&self) {
+        self.set(true);
+        self.held.set(true);
+    }
+
+    pub fn held(&self) -> bool {
+        self.held.get()
     }
 
     /// What every stream has all the time, as a key closes the picture before the window gets to it.

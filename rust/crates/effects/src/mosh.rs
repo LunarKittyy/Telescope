@@ -46,7 +46,7 @@ fn nals(data: &[u8]) -> Vec<(usize, usize)> {
             e -= 1;
         }
         (s, e)
-    }).collect()
+    }).filter(|(s, e)| s < e).collect()
 }
 
 fn unescape(b: &[u8]) -> Vec<u8> {
@@ -420,6 +420,13 @@ mod tests {
         }
         let sps = parse_sps(&bits).expect("an SPS");
         assert_eq!((sps.frame_num_bits, sps.poc_type, sps.poc_bits, sps.frame_mbs_only), (4, 0, 6, true));
+    }
+
+    #[test]
+    fn a_unit_that_ends_in_a_start_code_is_no_reason_to_panic() {
+        let broken = [0, 0, 1, 0x65, 0x88, 0, 0, 1, 0, 0, 1];
+        assert_eq!(nals(&broken), vec![(3, 5)]);
+        assert_eq!(Mosher::new(settings(), false).step(&broken), vec![broken.to_vec()]);
     }
 
     #[test]

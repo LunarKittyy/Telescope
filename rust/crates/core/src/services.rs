@@ -16,6 +16,8 @@ pub struct PluginProblem {
     pub error: String,
     /// It's on but waits for a built-in plugin it needs, which isn't a switch change a restart applies.
     pub blocked: bool,
+    /// It's there to hide part of the picture, or can't be read well enough to say, so no camera shows a clear one without it.
+    pub hides: bool,
 }
 
 /// The plugins that didn't start the last time the factory ran, which it fills in for the shell to say so.

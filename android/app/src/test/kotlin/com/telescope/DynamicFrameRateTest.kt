@@ -1,6 +1,7 @@
 package com.telescope
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -253,5 +254,17 @@ class HeatStepTest {
     fun `after resuming at severe it is capped, not at full again`() {
         assertEquals(false, HeatStep.paused(HeatStep.SEVERE, true))
         assertEquals(24, HeatStep.cap(HeatStep.SEVERE, 30))
+    }
+
+    @Test
+    fun `a heat report that comes after the stop is not taken for one the next stream was told`() {
+        val told = HeatTold()
+        told.begin()
+        assertTrue(told.isNews(HeatStep.SEVERE))
+        assertFalse(told.isNews(HeatStep.SEVERE))
+        told.end()
+        assertFalse(told.isNews(HeatStep.CRITICAL))
+        told.begin()
+        assertTrue(told.isNews(HeatStep.CRITICAL))
     }
 }

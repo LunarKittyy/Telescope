@@ -111,6 +111,9 @@ msgstr "修饰键不能单独作为快捷键。请为其添加按键组合。"
 msgid "A newer Telescope is already installed. This copy is left unchanged. Open the installed Telescope from the Start menu."
 msgstr "已安装更新版本的 Telescope。此应用副本保持不变。请从“开始”菜单打开已安装的 Telescope。"
 
+msgid "A newer version arrived in the meantime. Review it again."
+msgstr ""
+
 #, python-brace-format
 msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
 msgstr "手机已连接。如果是{phone}，Telescope 之后可以用数据线代替 Wi-Fi。"
@@ -1061,6 +1064,9 @@ msgstr ""
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "通过色轮、曲线和 LUT 文件调整画面效果。"
+
+msgid "Change the phone's camera settings and take photos"
+msgstr ""
 
 #, python-brace-format
 msgid "Change what goes to {camera}"
@@ -3205,6 +3211,10 @@ msgstr ""
 
 msgid "It has no virtual camera of its own."
 msgstr ""
+
+msgid "It hides part of the picture. Your cameras are off until you turn them on."
+msgid_plural "Some of them hide part of the picture. Your cameras are off until you turn them on."
+msgstr[0] ""
 
 msgid "It isn't connected."
 msgstr ""
@@ -5366,6 +5376,9 @@ msgstr "退出"
 msgid "Quit Telescope?"
 msgstr ""
 
+msgid "Quit or restart Telescope and show or hide its window"
+msgstr ""
+
 msgid "Quitting stops the stream to your apps."
 msgstr ""
 
@@ -5434,6 +5447,9 @@ msgstr "已读取全部设置"
 
 msgid "Read only"
 msgstr "只读"
+
+msgid "Read other plugins' settings, apply presets and move a phone's settings"
+msgstr ""
 
 msgid "Read stats"
 msgstr "已读取统计"
@@ -5766,6 +5782,9 @@ msgstr "重试"
 msgid "Revert"
 msgstr "还原"
 
+msgid "Review update"
+msgstr ""
+
 msgid "Right column"
 msgstr ""
 
@@ -6010,6 +6029,9 @@ msgstr "在串流运行时查看相关数据：输入与输出帧数、丢帧数
 
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "在窗口中央查看实时画面，并通过其下方的按钮开启或关闭相机。"
+
+msgid "See the new permissions this update needs before it's installed."
+msgstr ""
 
 msgid "Select APK"
 msgstr "选择 APK"
@@ -6437,6 +6459,9 @@ msgstr ""
 msgid "Show all plugins"
 msgstr "显示所有插件"
 
+msgid "Show desktop notifications"
+msgstr ""
+
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "显示所有可测量的数值，包括每个插件的开销。"
 
@@ -6805,6 +6830,9 @@ msgstr ""
 
 msgid "Start and stop automatically"
 msgstr "自动启动和停止"
+
+msgid "Start and stop streams and change the virtual camera"
+msgstr ""
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "当有应用使用虚拟相机时，自动开始和停止串流。"
@@ -8205,6 +8233,15 @@ msgstr "光线混合或带有色光。未更改白平衡。"
 msgid "The microphone stopped."
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"The new version needs these permissions as well:\n"
+"\n"
+"{permissions}\n"
+"\n"
+"Version {version} stays on if you don't update."
+msgstr ""
+
 msgid "The numbers are about this camera while several stream."
 msgstr ""
 
@@ -9149,6 +9186,9 @@ msgstr ""
 msgid "Tungsten"
 msgstr "钨丝灯"
 
+msgid "Turn cameras on"
+msgstr ""
+
 msgid "Turn every filter off to see the picture without them."
 msgstr "关闭所有滤镜以查看无滤镜时的画面。"
 
@@ -9385,8 +9425,16 @@ msgid "Update {name}"
 msgstr ""
 
 #, python-brace-format
+msgid "Update {plugin} to {version}?"
+msgstr ""
+
+#, python-brace-format
 msgid "Updated to {version} automatically. The new version runs after Telescope restarts."
 msgstr "已自动更新至 {version}。新版本将在 Telescope 重启后运行。"
+
+#, python-brace-format
+msgid "Updated to {version}. The new version runs after Telescope restarts."
+msgstr ""
 
 msgid "Updated. Close and reopen Telescope to finish."
 msgstr "已更新。关闭并重新打开 Telescope 即可完成。"
@@ -9552,6 +9600,10 @@ msgstr "版本 {version}"
 #. keep the <a href="{url}"> link
 #, python-brace-format
 msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."
+msgstr ""
+
+#, python-brace-format
+msgid "Version {version} needs new permissions and waits for you."
 msgstr ""
 
 msgid "Version, log, bug reports and help."
@@ -11134,6 +11186,10 @@ msgstr "{n} MB"
 #, python-brace-format
 msgid "{n} Mbps"
 msgstr "{n} Mbps"
+
+#, python-brace-format
+msgid "{n} cameras are streaming, which is the most at once. Stop one of them first."
+msgstr ""
 
 #, python-brace-format
 msgid "{n} dBm"

@@ -26,6 +26,10 @@ const MAX_PATH_FOLDERS: usize = 32;
 /// TELESCOPE_DEV_PLUGINS: folders `telescope-rs dev --plugin` loads straight from where they're written, only in a dev profile.
 pub const DEV_PLUGINS_ENV: &str = "TELESCOPE_DEV_PLUGINS";
 
+/// What an install unpacks into, and where the version it replaces waits in there.
+const ADDING: &str = ".adding-";
+const OLD: &str = ".old";
+
 const SHARED: &str = "Other users on this computer could change the plugin, so it isn't loaded.";
 const LINK: &str = "The plugin contains a link to somewhere else, which plugins can't have.";
 const BAD_NAME: &str = "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter).";
@@ -94,6 +98,11 @@ pub struct Installed {
 impl Installed {
     pub fn info(&self) -> telescope_core::PluginInfo {
         self.manifest.info(&self.name)
+    }
+
+    /// Whether it hides part of the picture; one whose plugin.json can't be read may.
+    pub fn may_hide(&self) -> bool {
+        !self.manifest.raw.is_object() || self.info().frame_stage.hides()
     }
 }
 
@@ -193,6 +202,29 @@ impl PluginFolder {
         found
     }
 
+    /// Clears what an install that was cut short left, for a start: a version it had only moved aside goes back first.
+    pub fn finish_installs(&self) {
+        if !self.switches.file.drive_answers() {
+            return;
+        }
+        for staging in fs::read_dir(&self.folder).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| file_name(p).starts_with(ADDING) && p.is_dir() && !is_link(p)) {
+            let old = staging.join(OLD);
+            if old.is_dir() {
+                let said = read_plain(&old.join(MANIFEST), MAX_MANIFEST_BYTES).ok().and_then(|raw| serde_json::from_slice::<Value>(&raw).ok());
+                let beside = fs::read_dir(&staging).into_iter().flatten().flatten().map(|e| file_name(&e.path())).find(|n| manifest::valid_name(n));
+                let Some(name) = beside.or_else(|| said?.get("name")?.as_str().filter(|n| manifest::valid_name(n)).map(String::from)) else { continue };
+                let target = self.folder.join(&name);
+                if !target.exists() && (self.rename)(&old, &target).is_err() {
+                    log::warn!("Couldn't put {name} back after an install that was cut short; it is kept in {}", old.display());
+                    continue;
+                }
+            }
+            if let Err(e) = fs::remove_dir_all(&staging) {
+                log::warn!("Couldn't clear {}: {e}", staging.display());
+            }
+        }
+    }
+
     /// The installed plugin called name, if there is one.
     pub fn find(&self, name: &str) -> Option<Installed> {
         self.find_installed().into_iter().find(|i| i.name == name)
@@ -200,7 +232,8 @@ impl PluginFolder {
 
     fn inspect(&self, path: &Path, enabled: &std::collections::BTreeMap<String, String>, shared: bool, dev: bool) -> Installed {
         let name = file_name(path);
-        let mut plugin = Installed { folder: path.to_path_buf(), title: name.clone(), name: name.clone(), dev, ..Default::default() };
+        // One that was on says why it didn't start, however little of it can be read
+        let mut plugin = Installed { folder: path.to_path_buf(), title: name.clone(), name: name.clone(), dev, enabled: dev, changed: !dev && enabled.contains_key(&name), ..Default::default() };
         let problem = |mut plugin: Installed, text: String| {
             plugin.problem = text;
             plugin
@@ -240,9 +273,6 @@ impl PluginFolder {
         match digest(path, dev) {
             Ok(d) => plugin.digest = d,
             Err(e) => {
-                // It was on: say why it didn't start
-                plugin.changed = enabled.contains_key(&name);
-                plugin.enabled = dev;
                 // A plugin for the Python app has a __pycache__ next to it, and that isn't what's wrong with it
                 let why = if plugin.api < OLDEST_PLUGIN_API { too_old(plugin.api) }
                     else if e.kind() == io::ErrorKind::InvalidData { e.to_string() } else { tr("The plugin's files couldn't be read.", &[]) };
@@ -386,7 +416,7 @@ impl PluginFolder {
             }
         }
         if target.exists() {
-            let old = staging.join(".old");
+            let old = staging.join(OLD);
             (self.rename)(target, &old)?;
             if let Err(e) = (self.rename)(&staging.join(name), target) {
                 // The old one stays, and stays as switched on as it was
@@ -652,7 +682,7 @@ fn make_private_dir(folder: &Path) -> io::Result<()> {
 fn make_staging(folder: &Path) -> io::Result<PathBuf> {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     for n in 0..100 {
-        let path = folder.join(format!(".adding-{}-{stamp}-{n}", std::process::id()));
+        let path = folder.join(format!("{ADDING}{}-{stamp}-{n}", std::process::id()));
         match fs::create_dir(&path) {
             Ok(()) => return Ok(path),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,

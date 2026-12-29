@@ -295,6 +295,34 @@ fn start_and_stop_reach_the_phones_camera_and_its_light() {
 }
 
 #[test]
+fn a_stop_while_the_phone_is_away_leaves_its_camera_to_the_next_one() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let source = LensLinkSource::new(listener.local_addr().unwrap());
+    let peer = thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+        socket.write_all(&hello(r#","standby":true,"armed":true"#)).unwrap();
+        while any_command(&mut socket) != json!({"cmd": "start_stream"}) {}
+        socket.write_all(&picture(&full())).unwrap();
+        thread::sleep(Duration::from_millis(100));
+        drop(socket);
+        let (mut again, _) = listener.accept().unwrap();
+        again.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+        again.write_all(&picture(&full())).unwrap();
+        assert_eq!(command(&mut again), json!({"cmd": "stop_stream"}), "nobody turned it off");
+    });
+    source.prepare(true);
+    drop(source.open_feed().unwrap().1);
+    source.stopped();
+    source.prepare(true);
+    let feed = source.open_feed().unwrap().1;
+    thread::sleep(Duration::from_millis(100));
+    source.stopped();
+    drop(feed);
+    peer.join().unwrap();
+}
+
+#[test]
 fn a_camera_started_on_the_phone_is_left_on_and_a_refusal_says_what_to_do() {
     let (source, running) = peer(move |mut socket| {
         socket.write_all(&picture(&full())).unwrap();

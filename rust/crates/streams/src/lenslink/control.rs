@@ -410,10 +410,11 @@ impl Control {
     }
 
     /// Turns the phone's camera off if it was turned on from here. The connection ends right after this, so the command gets a moment to go out.
+    /// Without one the camera is still this app's to turn off after the next stream.
     pub(super) fn stop_camera(&self) {
         let mut inner = self.lock();
         inner.start = false;
-        if !std::mem::take(&mut inner.started) || !inner.connected {
+        if !inner.connected || !std::mem::take(&mut inner.started) {
             return;
         }
         inner.first.push_back(json!({"cmd": "stop_stream"}));

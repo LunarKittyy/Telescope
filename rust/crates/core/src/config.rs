@@ -245,18 +245,25 @@ fn with_set_aside<T>(path: &Path, f: impl FnOnce(&mut SetAside) -> T) -> T {
     f(all.get_or_insert_with(HashMap::new).entry(path.to_path_buf()).or_default())
 }
 
-/// Waits until no file is being written any more, for the end of the app. False when that takes longer than `within`. It never waits for
+/// Waits until no file is being written any more, for the end of the app, with one more try for a write_later() that failed. False when that takes longer than `within`. It never waits for
 /// the lock, since a panic asks too.
 pub fn settle_all(within: Duration) -> bool {
     let began = Instant::now();
+    let mut again = true;
     let busy = || SET_ASIDE.try_lock().map_or(true, |all| all.iter().flat_map(HashMap::values).any(|s| s.writing));
-    while busy() {
-        if began.elapsed() >= within {
-            return false;
+    loop {
+        while busy() {
+            if began.elapsed() >= within {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(2));
         }
-        std::thread::sleep(Duration::from_millis(2));
+        if !std::mem::take(&mut again) {
+            return true;
+        }
+        let lost: Vec<PathBuf> = SET_ASIDE.try_lock().map_or_else(|_| Vec::new(), |all| all.iter().flat_map(HashMap::iter).filter(|(_, s)| s.later.is_some()).map(|(path, _)| path.clone()).collect());
+        lost.iter().for_each(|path| ConfigFile::at(path).hand_over(|_| {}));
     }
-    true
 }
 
 fn stamp_version(cfg: &mut Value) {
@@ -725,7 +732,10 @@ impl ConfigFile {
     /// What is held goes into the file as it is now, so a change another program made meanwhile stays.
     fn write_held(&self) -> io::Result<()> {
         if let Some(bytes) = with_set_aside(&self.path, |s| s.later.take()) {
-            self.write_atomically(&bytes)?;
+            if let Err(e) = self.write_atomically(&bytes) {
+                with_set_aside(&self.path, |s| _ = s.later.get_or_insert(bytes));
+                return Err(e);
+            }
         }
         let (given, held) = with_set_aside(&self.path, |s| {
             if s.discarding {
