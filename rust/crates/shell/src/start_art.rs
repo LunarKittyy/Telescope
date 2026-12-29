@@ -131,7 +131,9 @@ pub fn install(ui: &ComponentInstance) {
     let weak = ui.as_weak();
     let _ = ui.set_global_callback("StartArt", "scene", move |args| {
         let scale = weak.upgrade().map_or(1.0, |ui| ui.window().scale_factor());
-        let nothing = || Value::Struct(["shown", "moves"].map(|name| (name.to_string(), Value::Bool(false))).into_iter().collect());
+        let nothing = || {
+            Value::Struct(Struct::from_iter([("shown".to_string(), Value::Bool(false)), ("moves".to_string(), Value::Bool(false)), ("words".to_string(), Value::Number(1.0))]))
+        };
         scene(args, scale).unwrap_or_else(nothing)
     });
 }
@@ -222,6 +224,7 @@ fn scene(args: &[Value], scale: f32) -> Option<Value> {
         Some(Value::Struct(Struct::from_iter([
             ("shown".to_string(), Value::Bool(true)),
             ("moves".to_string(), Value::Bool(m.moves(look.opens))),
+            ("words".to_string(), Value::Number(m.words(look.opens) as f64)),
             ("seen".to_string(), Value::Image(seen)),
             ("there".to_string(), Value::Number(if over.is_some() { 1.0 } else { 1.0 - open as f64 })),
             ("text-x".to_string(), Value::Number((x / scale) as f64)),

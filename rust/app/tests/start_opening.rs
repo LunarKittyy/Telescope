@@ -171,9 +171,7 @@ fn a_start_and_its_end_play_in_full_however_long_nothing_moved(share: telescope_
             stage.stop();
             let end = stage.film(40);
             stage.end();
-            // Simple puts its line of text up at once
-            let from = if look == "simple" { 40 } else { 1 };
-            assert!(apart(&whole[0], &end[0]) <= from, "{look} doesn't close from the whole picture after {rested} ms: {}", apart(&whole[0], &end[0]));
+            assert!(apart(&whole[0], &end[0]) <= 1, "{look} doesn't close from the whole picture after {rested} ms: {}", apart(&whole[0], &end[0]));
             (start, end)
         };
         let soon = played(16);
@@ -248,4 +246,32 @@ fn a_pop_out_closed_while_a_start_plays_in_it_keeps_nothing() {
     assert!(!plays());
     drop(window);
     stage.end();
+}
+
+#[test]
+fn simple_says_that_nothing_streams_only_as_the_picture_goes() {
+    use i_slint_backend_testing::ElementHandle;
+    let _still = offscreen::freeze_clock();
+    for (motion, at_once) in [(MotionChoice::Full, false), (MotionChoice::Reduced, true), (MotionChoice::Off, true)] {
+        let stage = Stage::new("simple");
+        appearance::store(Appearance { motion, start: "simple", ..Default::default() });
+        appearance::apply(&stage.0.w.ui);
+        let shows = || ElementHandle::find_by_element_id(&stage.0.w.ui, "StartStage::idle").next().map_or(0.0, |e| e.computed_opacity());
+        assert!(shows() > 0.99, "at rest");
+        stage.step(3);
+        stage.first_picture();
+        stage.frames(80);
+        stage.stop();
+        let seen: Vec<f32> = (0..30).map(|_| {
+            stage.frames(1);
+            shows()
+        }).collect();
+        if at_once {
+            assert!(seen.iter().all(|s| *s > 0.99), "{motion:?}: {seen:?}");
+        } else {
+            assert!(seen[..10].iter().all(|s| *s < 0.01) && seen[25..].iter().all(|s| *s > 0.99), "{seen:?}");
+            assert!(seen.windows(2).all(|s| s[1] >= s[0] && s[1] - s[0] < 0.25), "{seen:?}");
+        }
+        stage.end();
+    }
 }

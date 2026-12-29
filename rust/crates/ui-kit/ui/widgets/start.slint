@@ -8,6 +8,8 @@ export struct StartScene {
     shown: bool,
     // Not at rest yet, as it goes by a clock that a late frame holds up
     moves: bool,
+    // How much of `says` shows, which waits for the picture to go
+    words: float,
     seen: image,
     // How much of it there is over what lies under it, 0 to 1
     there: float,
@@ -128,7 +130,7 @@ export component StartStage inherits Rectangle {
             color: scene.text-color;
         }
     }
-    if StartArt.bare && !live && says != "": Text {
+    if StartArt.bare && !live && says != "": idle := Text {
         accessible-role: none;
         width: 100%;
         height: 100%;
@@ -139,7 +141,7 @@ export component StartStage inherits Rectangle {
         font-family: Theme.font;
         font-size: Theme.u(6.5);
         color: Theme.faint;
-        opacity: resting.value;
+        opacity: resting.value * (Motion.moves ? scene.words : 1);
         resting := Fade { shown: mark == 0 && root.text == ""; }
     }
     if !live: Text {
