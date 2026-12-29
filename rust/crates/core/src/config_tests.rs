@@ -264,6 +264,15 @@ fn devices_section_with_non_dict_entry_resets_alone() {
 }
 
 #[test]
+fn a_malformed_device_entry_goes_alone() {
+    let result = migrate(json!({
+        "version": 3,
+        "devices": {"Good": {"plugin_configs": {"transforms": {"zoom": 2}}}, "Bad": {"active_ip": 12345}, "Worse": "not-a-dict"},
+    }));
+    assert_eq!(result["devices"], json!({"Good": {"plugin_configs": {"transforms": {"zoom": 2}}}}));
+}
+
+#[test]
 fn malformed_selected_device_resets_alone() {
     let result = migrate(json!({
         "version": 3,

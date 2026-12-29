@@ -287,6 +287,8 @@ pub struct ConnectionPlugin {
     no_phone_issue: Option<Issue>,
     /// The "Can't connect" banner and the phone it is about, while it may still be up.
     unreachable_issue: Option<(String, Issue)>,
+    /// The check behind the last "Can't connect to the phone", for its buttons.
+    start_problem: Option<Resolution>,
     /// That phone just didn't answer, which is all it takes to be over once it says it's there.
     only_away: bool,
     desktop_version: String,
@@ -382,7 +384,7 @@ fn test_offer_file() -> Option<std::path::PathBuf> {
 impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
-            link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None, only_away: false,
+            link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None, start_problem: None, only_away: false,
             updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None, removing: Vec::new(),
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
@@ -880,6 +882,7 @@ impl ConnectionPlugin {
                 };
                 self.unreachable_issue = Some((source_id.clone(), issue.clone()));
                 self.only_away = resolution.status == PhoneStatus::Unreachable && !resolution.other_app && !resolution.other_telescope;
+                self.start_problem = Some(resolution);
                 host.show_issue("start", issue, Until::CameraConnects(source_id));
             }
             StartProblem::Forward { source_id } => {
@@ -937,8 +940,9 @@ impl ConnectionPlugin {
 
     // ── App versions ──────────────────────────────────────────────────────
 
-    fn update_action(&mut self, host: &mut dyn Host) {
-        let Some(res) = self.conn().resolution.clone() else { return };
+    /// res: the check whose button this is, of the picked phone on the card and of the phone a banner names.
+    fn update_action(&mut self, host: &mut dyn Host, res: Option<Resolution>) {
+        let Some(res) = res else { return };
         if res.status == PhoneStatus::DesktopOutdated {
             host.emit(Event::UpdateRequested);
             return;
@@ -2430,6 +2434,12 @@ impl ConnectionPlugin {
         let Some(add) = self.add.as_mut() else { return };
         let Some(offer) = add.offer.clone() else { return };
         let Some(phone) = offer.poll() else {
+            // Opened without a network, it has no code to show until there is one. A phone being paired over USB keeps the offer it has
+            let offline = add.qr.1 == 0 && add.chosen.is_none() && !add.confirming;
+            if self.add_open && self.add_kind == "phone" && offline && self.net_flow.is_none() && add.addresses != own_addresses() {
+                self.end_pairing(host);
+                return self.open_add_phone(host);
+            }
             host.schedule(PAIR_POLL_MS, T_PAIR_POLL);
             return;
         };
@@ -3419,7 +3429,10 @@ impl Plugin for ConnectionPlugin {
                 self.render(host);
                 host.reconnect_stream(); // automatic routing picks USB now that it answers
             }
-            ("card", "update") => self.update_action(host),
+            ("card", "update") => {
+                let resolution = self.conn().resolution.clone();
+                self.update_action(host, resolution);
+            }
             ("card", "route-picked") => {
                 let i = event.args.first().and_then(Value::as_i64).unwrap_or(0);
                 self.set_route_preference(host, route_of_index(i));
@@ -3511,7 +3524,7 @@ impl Plugin for ConnectionPlugin {
     fn on_issue_action(&mut self, host: &mut dyn Host, key: &str, id: &str) {
         match (key, id) {
             (_, "add_phone") => self.open_add_phone(host),
-            (_, "update") => self.update_action(host),
+            (_, "update") => self.update_action(host, self.start_problem.clone()),
             (_, "switch_auto") => self.set_route_preference(host, RoutePreference::Auto),
             ("usb_phone", "usb_phone:yes") => {
                 let wanted = self.cable_question.take().map(|(phone, _)| phone);
@@ -5307,6 +5320,26 @@ mod tests {
     }
 
     #[test]
+    fn the_update_button_of_a_banner_is_about_the_phone_it_names() {
+        let mut e = env();
+        e.link.answer(ready(wifi()));
+        e.add("id-b", "Other");
+        e.add("id-a", "Pixel");
+        e.resolve(ready(wifi()));
+        let problem = |e: &mut Env, resolution| {
+            let data = serde_json::to_value(StartProblem::Unreachable { source_id: "id-b".into(), resolution }).unwrap();
+            e.plugin.on_event(&mut e.host, &Event::Posted { owner: NAME.into(), token: crate::shared::POST_START_PROBLEM.into(), data });
+        };
+        problem(&mut e, Resolution::new(PhoneStatus::DesktopOutdated));
+        e.plugin.on_issue_action(&mut e.host, "start", "update");
+        assert!(e.host.events.contains(&Event::UpdateRequested));
+        problem(&mut e, Resolution { route: Some(usb()), ..Resolution::new(PhoneStatus::PhoneOutdated) });
+        e.plugin.on_issue_action(&mut e.host, "start", "update");
+        e.settle();
+        assert_eq!(*e.link.installs.lock().unwrap(), [("serial-1".to_string(), "Telescope.apk".to_string())]);
+    }
+
+    #[test]
     fn a_problem_shows_its_fix_on_the_card() {
         let mut e = env();
         e.add("id-a", "Pixel");
@@ -6754,6 +6787,22 @@ mod tests {
         e.ui("card", "add-kind-picked", vec![json!("phone")]);
         assert_eq!(e.props("card")["wifi-text"], "This computer isn't on a network right now. Pair over USB.");
         assert_eq!(e.props("card")["qr-size"], 0);
+    }
+
+    #[test]
+    fn the_code_comes_up_once_the_network_is_back() {
+        let mut e = env();
+        *e.link.offline.lock().unwrap() = true;
+        e.ui("card", "add-kind-picked", vec![json!("phone")]);
+        let poll = |e: &mut Env| e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
+        poll(&mut e);
+        assert_eq!(e.props("card")["qr-size"], 0, "still the same addresses");
+        *e.link.offline.lock().unwrap() = false;
+        e.plugin.add.as_mut().unwrap().addresses = vec!["none of today's".into()];
+        poll(&mut e);
+        assert!(e.props("card")["qr-size"].as_u64().unwrap() > 0);
+        assert_eq!(e.props("card")["wifi-text"], "Scan this in the phone app");
+        assert!(e.host.is_scheduled(T_PAIR_POLL) && e.host.is_scheduled(T_PAIR_USB));
     }
 
     #[test]

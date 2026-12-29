@@ -136,6 +136,13 @@ impl PresenceSearch {
             true
         } else { false }
     }
+
+    /// The answer to give without looking again, while nothing suggests another one.
+    fn skipped(&mut self, now: f64) -> Option<Resolution> {
+        // A phone the last look found has no "not there" to repeat: the stream dropped again since
+        let due = self.recovery_due(now) || self.found_nothing.is_none();
+        self.found_nothing.clone().filter(|_| !due)
+    }
 }
 
 impl LinkService {
@@ -669,13 +676,8 @@ impl Link for LinkService {
     fn recovery_check(&self, source_id: Option<&str>) -> Resolution {
         self.shared.recovery_check(source_id, &|phone, pref| {
             let now = self.shared.now();
-            let mut last = None;
-            let due = self.searches.lock().unwrap().get_mut(&phone.id).is_none_or(|search| {
-                last = search.found_nothing.clone();
-                search.recovery_due(now)
-            });
-            if !due {
-                return last.unwrap_or(Resolution::new(PhoneStatus::Unreachable));
+            if let Some(last) = self.searches.lock().unwrap().get_mut(&phone.id).and_then(|search| search.skipped(now)) {
+                return last;
             }
             let res = self.check(phone, pref);
             if let Some(search) = self.searches.lock().unwrap().get_mut(&phone.id) {
@@ -1209,6 +1211,17 @@ mod tests {
         assert!(search.recovery_due(127.0));
         search.capable = false;
         assert!(search.recovery_due(128.0));
+    }
+
+    #[test]
+    fn a_second_drop_right_after_the_first_is_looked_into_at_once() {
+        let mut search = PresenceSearch { capable: true, last_udp: Some(4.0), ..Default::default() };
+        assert_eq!(search.skipped(4.0), None);
+        search.found_nothing = Some(Resolution::new(PhoneStatus::Unreachable));
+        assert_eq!(search.skipped(7.0).map(|r| r.status), Some(PhoneStatus::Unreachable), "it isn't there and nothing changed since");
+        // The last look found it, so there is no answer to repeat
+        search.found_nothing = None;
+        assert_eq!(search.skipped(10.0), None);
     }
 
     #[test]
