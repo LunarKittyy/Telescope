@@ -31,7 +31,7 @@ use telescope_core::i18n::{n_, n_ctx, tr, Fields};
 use telescope_core::event::{Event, FoundSource, SourceKindOffer};
 use telescope_core::media::{Codec, Decoded, Decoder, FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
-use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
+use telescope_core::source::{ControlClient, Mends, SourceAbout, StreamSource, Trouble};
 use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "spout";
@@ -329,6 +329,10 @@ impl StreamSource for SpoutSource {
     }
     fn waiting_text(&self) -> String {
         self.waiting.lock().unwrap().clone()
+    }
+    fn trouble(&self) -> Option<Trouble> {
+        let unread = tr(CANT_READ_TEXT);
+        Some(self.waiting_text()).filter(|text| !text.is_empty()).map(|text| Trouble { mends: if text == unread { Mends::Person } else { Mends::Waiting }, text })
     }
 }
 

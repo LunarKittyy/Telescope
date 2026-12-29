@@ -75,6 +75,8 @@ struct Press {
 pub struct Preview {
     /// The Hide/Show choice (on by default).
     hidden: bool,
+    /// The shown camera said why it gives no picture, which its banner has.
+    no_video: bool,
     /// The first-run checklist has the stage.
     setup_needed: bool,
     /// The pop-out window is open, and whether opening it hid the card (so closing it shows the card again).
@@ -146,7 +148,7 @@ impl Preview {
         if !host.is_camera_on() {
             return tr(if self.mic_off { ALL_OFF_TEXT } else if host.is_every_camera_off() { COVERED_TEXT } else if host.is_camera_off_auto() { CAMERA_OFF_AUTO_TEXT } else { CAMERA_OFF_TEXT });
         }
-        tr(WAITING_TEXT)
+        if self.no_video { tr("No video") } else { tr(WAITING_TEXT) }
     }
 
     /// The stage and preview bar as they are now; clear drops the frame the window drew (_clear).
@@ -177,6 +179,7 @@ impl Preview {
             "start-step": self.start_step,
             "start-text": match self.start_step {
                 -1 => tr("Couldn't start streaming"),
+                1..=3 if self.no_video => tr("No video"),
                 1 if self.start_slow => tr("Waiting for camera"),
                 2 if self.start_slow => tr("Camera is opening"),
                 3 if self.start_slow => tr("Waiting for the first picture"),
@@ -473,6 +476,13 @@ impl Plugin for Preview {
             }
             Event::MicChanged { enabled, .. } => self.mic_off = !enabled,
             Event::CameraOnChanged { .. } => {}
+            Event::StreamStates { states } => {
+                let shown = host.focused_source_id().unwrap_or_default();
+                let no_video = states.iter().any(|s| s.source_id == shown && !s.text.is_empty());
+                if std::mem::replace(&mut self.no_video, no_video) == no_video {
+                    return;
+                }
+            }
             Event::StreamStartBegan => {
                 (self.start_step, self.start_slow) = (1, false);
                 host.schedule(QUIET_START_MS, START_TIMER);

@@ -378,6 +378,8 @@ pub enum NetworkError {
     NoVideo,
     /// The camera refused the user name or password (RTSP 401 or 403).
     WrongLogin,
+    /// The camera answered that it has nothing at that path (RTSP 404).
+    NotFound,
     /// Another program already uses the port to listen on.
     PortInUse(u16),
     /// Anything else (English, for the log and bug reports).

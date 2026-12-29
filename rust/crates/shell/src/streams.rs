@@ -23,7 +23,7 @@ use telescope_core::i18n::tr;
 use telescope_core::joined::SourceLook;
 use telescope_core::media::FrameSlot;
 use telescope_core::py::truthy;
-use telescope_core::source::{RouteSpec, StreamSource};
+use telescope_core::source::{Mends, RouteSpec, StreamSource, Trouble};
 use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
 
 /// How long a stream going behind the panels waits for its LUT, which no later refresh brings it.
@@ -101,6 +101,8 @@ pub struct Streams {
     /// Whether the idle Start button was last shown for a camera that's off.
     idle_camera_off: Cell<bool>,
     reconnecting: RefCell<Option<(slint::Timer, String, Cell<u32>)>>,
+    /// How every stream was doing when the plugins were last told.
+    states: RefCell<Vec<telescope_core::event::StreamState>>,
     /// By source: the session whose phone was asked for photos it still has, and whether that stream is still up.
     left_photos: RefCell<std::collections::HashMap<String, (u64, Arc<std::sync::atomic::AtomicBool>)>>,
     /// The last streams summary the log got, so it says it again only when it changes.
@@ -583,6 +585,8 @@ impl Window {
         }
         let view = &mut st.streams;
         view.behind_states.retain(|id, _| view.live.contains(id));
+        drop(st);
+        self.tell_states(flow);
     }
 
     /// One line for the log whenever the streams, their outputs or One picture change.
@@ -913,7 +917,7 @@ impl Window {
         } else {
             self.set_status(&tr("Not streaming"), "dim");
         }
-        if !shows_command && !result.ok && (!command.is_empty() || blocked_now) {
+        if !shows_command && !result.ok {
             let actions = if command.is_empty() { vec![] } else { vec![IssueAction { label: tr("Copy command"), does: IssueDoes::OpenUrl { url: format!("copy:{command}") } }] };
             let issue = Issue { title: tr("Resize the virtual camera"), text: result.message.clone(), actions, kind: "warn".into(), details: command.clone(), tell_dismiss: false };
             self.state.borrow_mut().banners.show("vcam", issue, Until::Connected);
@@ -1292,6 +1296,9 @@ impl Window {
                 "idle" if source.has_session() => self.ended_by_itself(source, true),
                 _ => {}
             }
+            if matches!(kind, "info" | "warn" | "waiting" | "reconnecting") {
+                self.tell_trouble(source);
+            }
             return;
         }
         match kind {
@@ -1334,9 +1341,62 @@ impl Window {
             }
             _ => self.set_status_for(Some(source), msg, "dim"),
         }
+        if matches!(kind, "info" | "warn" | "waiting" | "reconnecting") {
+            self.tell_trouble(source);
+        }
+    }
+
+    /// Takes in why a source without a picture gives none and shows its banner: at once for a reason that takes a person, else once it has
+    /// been gone a while.
+    fn tell_trouble(self: &Rc<Self>, source: &SourceRef) {
+        if !source.has_session() || source.state.borrow().connected {
+            return;
+        }
+        let trouble = source.kind.trouble();
+        let (gone_long, told) = {
+            let mut st = source.state.borrow_mut();
+            st.trouble = trouble.clone();
+            (st.gone_long, st.told.clone())
+        };
+        self.refresh_tiles();
+        self.tell_states(&self.streams.flow.borrow());
+        let key = format!("stopped:{}", source.id_str());
+        let (title, text, actions) = match trouble {
+            Some(trouble) if gone_long || trouble.mends != Mends::Waiting => no_video_issue(source.id_str(), &source.kind.name(), trouble),
+            _ if gone_long => (fill(&tr("Can't reach {name}"), &[("name", &source.kind.name())]), source.kind.lost_hint(), vec![]),
+            _ => {
+                if told.is_some() && self.state.borrow().banners.issue(&key).is_some() {
+                    source.state.borrow_mut().told = None;
+                    self.clear_issue(&key);
+                }
+                return;
+            }
+        };
+        let says = (title, text);
+        if told.as_ref() == Some(&says) {
+            return;
+        }
+        source.kind.note_unreachable(true);
+        source.state.borrow_mut().told = Some(says.clone());
+        Window::show_issue(self, &key, &says.0, &says.1, actions, Until::CameraConnectsOrStops(source.id_str().into()));
+    }
+
+    /// Tells the plugins how every stream is doing, when that changed.
+    fn tell_states(&self, flow: &StreamFlow) {
+        let states: Vec<telescope_core::event::StreamState> = flow.sessions.streams.iter().map(|source| {
+            let (word, kind) = crate::cameras::word(source, flow.cover.on());
+            let text = source.state.borrow().trouble.as_ref().map(|t| t.text.clone()).unwrap_or_default();
+            telescope_core::event::StreamState { source_id: source.id_str().into(), kind: kind.trim_start_matches("status_").into(), word, text }
+        }).collect();
+        if *self.streams.states.borrow() != states {
+            self.streams.states.replace(states.clone());
+            self.state.borrow().bus.emit(Event::StreamStates { states });
+        }
     }
 
     fn camera_connected(self: &Rc<Self>, source: &SourceRef, shown: bool) {
+        source.state.borrow_mut().forget_trouble();
+        self.tell_states(&self.streams.flow.borrow());
         {
             let mut st = self.state.borrow_mut();
             st.banners.camera_connected(source.id_str(), shown);
@@ -1494,19 +1554,10 @@ impl Window {
         let covered = flow.cover.on();
         let mut entries: Vec<(SourceRef, u32, String, &str)> = s.streams.iter().map(|src| {
             let st = src.state.borrow();
-            let has_worker = st.session.as_ref().is_some_and(|x| x.worker.is_some());
-            let (state, kind) = if st.recovering {
-                (tr("Reconnecting"), "status_warn")
-            } else if !has_worker || covered && st.connected {
-                (tr("Camera off"), "status_dim")
-            } else if st.connected {
-                (tr("Live"), "status_ok")
-            } else if st.status.1 == "warn" {
-                (tr("Waiting"), "status_warn")
-            } else {
-                (tr("Connecting"), "status_dim")
-            };
-            (src.clone(), st.slot, state, kind)
+            let slot = st.slot;
+            drop(st);
+            let (state, kind) = crate::cameras::word(src, covered);
+            (src.clone(), slot, state, kind)
         }).collect();
         if !s.streams.is_empty() {
             if let Some(src) = s.wake_source.clone().filter(|_| s.waking) {
@@ -2145,11 +2196,15 @@ impl Window {
                 if !source.recovering() || !source.has_session() {
                     return;
                 }
-                source.kind.note_unreachable(true);
-                let title = fill(&tr("Can't reach {name}"), &[("name", &source.kind.name())]);
-                Window::show_issue(self, &format!("stopped:{}", source.id_str()), &title, &source.kind.lost_hint(), vec![], Until::CameraConnectsOrStops(source.id_str().into()));
+                source.state.borrow_mut().gone_long = true;
+                self.tell_trouble(&source);
             }
-            "clear_unreachable" => self.clear_issue(&format!("stopped:{}", source.id_str())),
+            "clear_unreachable" => {
+                let mut st = source.state.borrow_mut();
+                (st.gone_long, st.told) = (false, None);
+                drop(st);
+                self.clear_issue(&format!("stopped:{}", source.id_str()));
+            }
             "clear_camera_gone" => self.clear_issue(&format!("camera_gone:{}", source.id_str())),
             "probe" => {
                 if let (Some(p), Some(session)) = (source.kind.as_phone(), source.session()) {
@@ -2238,6 +2293,13 @@ impl SourceHost for Rc<Window> {
         let s = source.clone();
         self.with_flow(move |flow, host| flow.begin_recovery(host, Some(s)));
     }
+}
+
+/// The banner about a source that says why it gives no picture: title, text and buttons.
+pub fn no_video_issue(source_id: &str, name: &str, trouble: Trouble) -> (String, String, Vec<IssueAction>) {
+    let change = IssueAction { label: tr("Change address"), does: IssueDoes::ChangeAddress { source_id: source_id.into() } };
+    let actions = if trouble.mends == Mends::Address { vec![change] } else { vec![] };
+    (tr("No video from {name}").field("name", name), trouble.text, actions)
 }
 
 pub(crate) struct NoSource;

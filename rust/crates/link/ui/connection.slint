@@ -1329,7 +1329,7 @@ component SourceLine inherits Rectangle {
                 width: self.preferred-width;
                 text: item.status;
                 font-weight: Theme.w-value;
-                ink: item.status-kind == "ok" ? Theme.ok : item.status-kind == "dim" ? Theme.dis : Theme.ink2;
+                ink: item.status-kind == "ok" ? Theme.ok : item.status-kind == "warn" ? StatusInk.color("status_warn") : item.status-kind == "dim" ? Theme.dis : Theme.ink2;
             }
         }
         HorizontalLayout {

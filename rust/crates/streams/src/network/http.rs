@@ -26,6 +26,8 @@ const HEAD: usize = 1024;
 /// What an address turned out to hold.
 pub enum Opened {
     Pictures(Box<dyn VideoFeed>),
+    /// One picture per request, asked for again and again.
+    Still(Box<dyn VideoFeed>),
     Video(ByteStream),
 }
 
@@ -127,7 +129,7 @@ pub fn open(client: &Client, url: &Url, wanted: (u32, u32)) -> Result<Opened, Ht
             let mut rate = FrameRate::default();
             // Asked at this rate, so the stream needn't wait to measure it
             rate.stated(1.0 / SNAPSHOT_EVERY.as_secs_f64());
-            Ok(Opened::Pictures(Box::new(SnapshotFeed { client: client.clone(), url: url.clone(), first: Some(first), last: Instant::now(), fails: 0, rate })))
+            Ok(Opened::Still(Box::new(SnapshotFeed { client: client.clone(), url: url.clone(), first: Some(first), last: Instant::now(), fails: 0, rate })))
         }
         Kind::Playlist => {
             let pace = Pace::default();
@@ -141,6 +143,8 @@ pub fn open(client: &Client, url: &Url, wanted: (u32, u32)) -> Result<Opened, Ht
         }
         Kind::Unread(what) => Err(client.failed(HttpError::Unread(what))),
         Kind::WebPage => Err(client.failed(HttpError::WebPage)),
+        // A board's page often comes packed, which hides its first tag
+        Kind::Unknown if shown_type(&answer.content_type).eq_ignore_ascii_case("text/html") => Err(client.failed(HttpError::WebPage)),
         Kind::Unknown => Err(client.failed(HttpError::NotVideo(shown_type(&answer.content_type)))),
     }
 }

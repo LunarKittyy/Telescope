@@ -308,8 +308,13 @@ struct OnlyCamera {
 impl OnlyCamera {
     /// Any port of it, since a small board often has its video on another one. HTTPS doesn't go back to HTTP.
     fn has(&self, url: &Url) -> bool {
-        self.origin.host() == url.host() && (self.origin.scheme() == url.scheme() || url.scheme() == "https")
+        stays_at(&self.origin, url)
     }
+}
+
+/// Whether an address is on the same host as another, on any port and not less secure.
+fn stays_at(from: &Url, to: &Url) -> bool {
+    from.host() == to.host() && (from.scheme() == to.scheme() || to.scheme() == "https")
 }
 
 /// What a camera answered on its API.
@@ -326,6 +331,8 @@ pub struct Client {
     agent: ureq::Agent,
     pub(super) login: Arc<Option<Login>>,
     camera: Option<Arc<OnlyCamera>>,
+    /// While a page's video is looked for: the only host asked, and how long it has to answer.
+    looking: Option<(Url, Duration)>,
     /// The camera's controls, there for as long as its video is read.
     _controls: Option<Arc<Connection>>,
     stopped: Arc<AtomicBool>,
@@ -354,7 +361,7 @@ impl Client {
             .timeout_per_read(Some(TIMEOUT))
             .build();
         let agent = ureq::Agent::with_parts(config, Tcp.chain(RustlsConnector::default()), lookup);
-        Ok((Client { agent, login: Arc::new(login), camera: None, _controls: None, stopped: Arc::default(), last_error: Arc::default() }, url))
+        Ok((Client { agent, login: Arc::new(login), camera: None, looking: None, _controls: None, stopped: Arc::default(), last_error: Arc::default() }, url))
     }
 
     /// The same stream's client for the camera API at `origin`, on which a login typed for a stream isn't sent.
@@ -364,7 +371,23 @@ impl Client {
 
     /// Whether requests to this address are allowed: any for a stream, only the camera's own for a camera.
     pub(super) fn reaches(&self, url: &Url) -> bool {
-        self.camera.as_ref().is_none_or(|camera| camera.has(url))
+        self.camera.as_ref().is_none_or(|camera| camera.has(url)) && self.looking.as_ref().is_none_or(|(page, _)| stays_at(page, url))
+    }
+
+    /// The same client for looking around at `page`'s host. Another host is never asked, not by a redirect either, and an answer has `patience`.
+    pub(super) fn looking_at(&self, page: &Url, patience: Duration) -> Client {
+        Client { looking: Some((page.clone(), patience)), ..self.clone() }
+    }
+
+    /// The address with the login typed for its server, as it is saved.
+    pub(super) fn with_login(&self, url: &Url, typed: &str) -> String {
+        let login = self.login.as_ref().as_ref().filter(|login| same_server(&login.server, url)).and_then(|_| Url::parse(typed).ok());
+        let mut url = url.clone();
+        if let Some(typed) = login {
+            let _ = url.set_username(typed.username());
+            let _ = url.set_password(typed.password());
+        }
+        url.into()
     }
 
     /// The key the camera's requests have from now on, "" for none.
@@ -430,7 +453,9 @@ impl Client {
             request = request.header(AUTHORIZATION, auth);
         }
         let request = request.body(body).map_err(|_| HttpError::Unreachable("the address makes no sense".into()))?;
-        let request = self.agent.configure_request(request).timeout_global(within).build();
+        let patience = self.looking.as_ref().map_or(TIMEOUT, |(_, patience)| *patience);
+        let request = self.agent.configure_request(request).timeout_global(within)
+            .timeout_connect(Some(patience)).timeout_recv_response(Some(patience)).timeout_per_read(Some(patience)).build();
         self.agent.run(request).map_err(|e| {
             let text = match e {
                 // Has the address in it, which may hold a token

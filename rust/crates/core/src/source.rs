@@ -168,6 +168,24 @@ pub trait SourceStills: Send + Sync {
     fn set_on_change(&self, on_change: Box<dyn Fn() + Send + Sync>);
 }
 
+/// What it takes for a source that gives no picture to give one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mends {
+    /// It may come by itself.
+    Waiting,
+    /// Somebody has to change something.
+    Person,
+    /// Somebody has to change its address (SourceAddressRequested).
+    Address,
+}
+
+/// Why a source gives no picture though it isn't simply out of reach.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trouble {
+    pub text: String,
+    pub mends: Mends,
+}
+
 /// Something other than a paired phone to stream from, like the Browser camera.
 pub trait StreamSource: Send + Sync {
     /// Also the key its per-device settings are saved under, so it mustn't look like a phone id.
@@ -225,6 +243,10 @@ pub trait StreamSource: Send + Sync {
     /// Why it isn't streaming yet while the stream waits to try again (WebcamReader.waiting_text), "" for the usual.
     fn waiting_text(&self) -> String {
         String::new()
+    }
+    /// What waiting_text says when it's a reason and not only that nothing answers, for the banner and everything else that shows the source.
+    fn trouble(&self) -> Option<Trouble> {
+        Some(self.waiting_text()).filter(|text| !text.is_empty()).map(|text| Trouble { text, mends: Mends::Waiting })
     }
     /// Its H.264 may go to the graphics card when that's on.
     fn card_decoding(&self) -> bool {

@@ -4221,6 +4221,13 @@ msgstr "분석할 수 있는 안정적인 화면이 없어요. 움직임이 없�
 msgid "No stream"
 msgstr "스트림 없음"
 
+msgid "No video"
+msgstr ""
+
+#, python-brace-format
+msgid "No video from {name}"
+msgstr ""
+
 msgid "No wait"
 msgstr "대기 없음"
 
@@ -7832,7 +7839,7 @@ msgstr ""
 msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
 msgstr ""
 
-msgid "That address is a web page. Enter the address of the video itself."
+msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
 msgstr ""
 
 #, python-brace-format

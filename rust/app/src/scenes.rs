@@ -3269,6 +3269,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
     program_scenes(scenes);
     lenslink_scenes(scenes);
     network_scenes(scenes);
+    no_video_scenes(scenes);
     scrcpy_pair_scenes(scenes);
     link_scenes(scenes);
     // The Connection card for a webcam: one status line, with and without a problem
@@ -3520,6 +3521,55 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
     scenes.push(Scene::new("network-sources-tab", || {
         network_setup(Page::Settings("sources".into()), 940.0, 830.0, |w| telescope_shell::settings::open(w, "sources"))
     }));
+}
+
+/// A stream at `address` that gives no picture for this reason, in the window or on the Sources tab.
+fn no_video_setup(page: Page, address: &'static str, text: &str, mends: telescope_core::source::Mends) -> Setup {
+    let (width, height) = if matches!(page, Page::Settings(_)) { (940.0, 420.0) } else { (1000.0, 300.0) };
+    let (mut config, sources) = sources_setup(1, 0);
+    let connection = &mut config["plugin_configs"]["connection"];
+    connection["phones"][0]["name"] = json!("Desk phone");
+    connection["phones"][0]["ips"] = json!(["192.168.1.30"]);
+    connection["phones"][0]["active_ip"] = json!("192.168.1.30");
+    connection["source_names"] = json!({"network:1": "Front door"});
+    connection["selected_phone"] = json!("network:1");
+    config["plugin_configs"]["network_stream"] = json!({"streams": [{"id": "network:1", "protocol": address.split(':').next(), "address": address}]});
+    config["plugin_configs"]["onboarding"] = json!({"streamed": true, "picked": true});
+    let trouble = telescope_core::source::Trouble { text: text.into(), mends };
+    Setup {
+        page,
+        then: Some(Box::new(move |w| {
+            let mut all = sources.clone();
+            all.extend(offered(w, "network:"));
+            w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
+            w.emit(telescope_core::Event::SelectSource { source_id: "network:1".into() });
+            start_stream(w, "network:1", None);
+            w.state.borrow_mut().streams.ids = vec!["network:1".into()];
+            let state = telescope_core::event::StreamState { source_id: "network:1".into(), kind: "warn".into(), word: tr("No video"), text: trouble.text.clone() };
+            w.emit(telescope_core::Event::StreamStates { states: vec![state] });
+            let (title, text, actions) = telescope_shell::streams::no_video_issue("network:1", "Front door", trouble.clone());
+            w.show_streaming(1);
+            w.set_status(&trouble.text, "warn");
+            telescope_shell::scenes::show_banner(w, "stopped:network:1", telescope_core::ui::Issue { title, text, actions, kind: "warn".into(), details: String::new(), tell_dismiss: false });
+            wait(w, 600);
+            telescope_shell::scenes::hold_still(w);
+        })),
+        ..Setup::window(Some(services(quiet())), config, width, height)
+    }
+}
+
+fn no_video_scenes(scenes: &mut Vec<Scene>) {
+    use telescope_core::source::Mends;
+    let web_page = || tr("That address is a web page. Enter the address of the video itself, which often ends in /video.");
+    scenes.push(Scene::new("no-video-web-page", move || no_video_setup(Page::WindowTop, "http://192.168.1.20:8080", &web_page(), Mends::Address)));
+    scenes.push(Scene::new("no-video-login", || {
+        no_video_setup(Page::WindowTop, "rtsp://192.168.1.20:8554/live", &tr("The camera turned down the user name or password. Check them in the stream address."), Mends::Address)
+    }));
+    scenes.push(Scene::new("no-video-codec", || {
+        let text = tr("That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from.").field("codec", "AV1");
+        no_video_setup(Page::WindowTop, "http://192.168.1.20:8080/live.m3u8", &text, Mends::Person)
+    }));
+    scenes.push(Scene::new("no-video-sources-tab", move || no_video_setup(Page::Settings("sources".into()), "http://192.168.1.20:8080", &web_page(), Mends::Address)));
 }
 
 /// Add a source's step that pairs a phone for Wireless debugging, empty, filled in, working and refused.
