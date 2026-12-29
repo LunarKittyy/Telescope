@@ -212,18 +212,24 @@ impl Held {
     /// Has `bind` take the port. A stream of ours that was just stopped still has it for a moment, which is waited for.
     fn take<T>(port: u16, control: &Control, bind: impl Fn() -> std::io::Result<T>) -> Result<(T, Held), NetworkError> {
         let began = Instant::now();
-        let ours = || PORTS.lock().unwrap_or_else(PoisonError::into_inner).get(&port).is_some_and(|free| free.is_none_or(|at| at.elapsed() < LET_GO_TIME));
         loop {
-            match bind() {
+            let mut ports = PORTS.lock().unwrap_or_else(PoisonError::into_inner);
+            let its = ports.get(&port).copied();
+            // One of ours may have the port and not listen yet, so a bind that works would take it away
+            let bound = if its == Some(None) { Err(ErrorKind::AddrInUse.into()) } else { bind() };
+            let ours = its.is_some_and(|free| free.is_none_or(|at| at.elapsed() < LET_GO_TIME));
+            match bound {
                 Ok(bound) => {
-                    PORTS.lock().unwrap_or_else(PoisonError::into_inner).insert(port, None);
+                    ports.insert(port, None);
                     return Ok((bound, Held(port)));
                 }
                 Err(_) if control.stopped() => return Err(NetworkError::Stopped),
                 Err(e) if e.kind() != ErrorKind::AddrInUse => return Err(NetworkError::Failed(format!("couldn't listen for the stream: {e}"))),
-                Err(_) if !ours() || began.elapsed() >= LET_GO_TIME => return Err(NetworkError::PortInUse(port)),
-                Err(_) => std::thread::sleep(Duration::from_millis(20)),
+                Err(_) if !ours || began.elapsed() >= LET_GO_TIME => return Err(NetworkError::PortInUse(port)),
+                Err(_) => {}
             }
+            drop(ports);
+            std::thread::sleep(Duration::from_millis(20));
         }
     }
 }
@@ -1366,6 +1372,17 @@ mod tests {
         const CUT_H265: &[u8] = &[0, 0, 0, 1, 2, 1, 0x50];
         assert!(broken.picture(Standard::H265, WHOLE_H265, 1) && !broken.picture(Standard::H265, WHOLE_H265, 0));
         assert!(broken.picture(Standard::H265, WHOLE_H265, 1) && broken.picture(Standard::H265, CUT_H265, 0));
+    }
+
+    #[test]
+    fn a_port_of_ours_that_does_not_listen_yet_is_not_taken_from_it() {
+        let (port, stopped) = (1, Control::default());
+        stopped.stop();
+        let (_, first) = Held::take(port, &Control::default(), || Ok(())).unwrap();
+        let taken = Held::take(port, &stopped, || -> std::io::Result<()> { panic!("tried to bind it") });
+        assert_eq!(taken.err(), Some(NetworkError::Stopped));
+        drop(first);
+        assert!(Held::take(port, &stopped, || Ok(())).is_ok(), "free again");
     }
 
     #[test]

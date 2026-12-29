@@ -882,10 +882,10 @@ fn a_start_right_behind_a_stop_waits_for_the_port() {
         let after = open_in_thread(stream(port), second.clone());
         thread::sleep(over / 4);
         first.stop();
-        assert!(matches!(before.recv_timeout(Duration::from_secs(3)), Ok(Err(NetworkError::Stopped))));
+        assert_eq!(before.recv_timeout(Duration::from_secs(3)).map(|opened| opened.err()), Ok(Some(NetworkError::Stopped)));
         assert!(after.recv_timeout(over).is_err(), "it listens on port {port} now");
         second.stop();
-        assert!(matches!(after.recv_timeout(Duration::from_secs(3)), Ok(Err(NetworkError::Stopped))));
+        assert_eq!(after.recv_timeout(Duration::from_secs(3)).map(|opened| opened.err()), Ok(Some(NetworkError::Stopped)));
     }
 }
 
