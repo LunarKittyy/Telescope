@@ -4,7 +4,7 @@
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex, RwLock, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, RwLock, Weak};
 use std::time::{Duration, Instant};
 use telescope_core::clock::{ClockSync, PhoneClock};
 use telescope_core::frame::{Frame, StreamFrame};
@@ -33,6 +33,8 @@ pub struct Slot {
     /// Until when (monotonic ns) something wants this stream's pictures in memory, renewed by every read of one (want_ram).
     ram_until: AtomicU64,
     resting: AtomicBool,
+    /// Taken while a picture of this stream goes into its camera (FrameSlot::sending).
+    sending: Mutex<()>,
     hidings: Arc<Hidings>,
 }
 
@@ -45,14 +47,16 @@ struct Hidings {
 }
 
 impl Hidings {
-    /// Counts one and wakes whoever waits on a slot, so every layout made before is known to be outdated.
+    /// Counts one and wakes whoever waits on a slot, so every layout made before is known to be outdated. A picture on its way into a camera is in there once this returns.
     fn began(&self) {
+        // Counted first: a camera that looks from here on sends nothing, and only those that looked before are waited for
         self.count.fetch_add(1, Ordering::SeqCst);
         let slots: Vec<_> = self.slots.lock().unwrap().iter().filter_map(Weak::upgrade).collect();
         for slot in slots {
             // Taken once, so a waiter that read the old count is asleep by now and hears this
             drop(slot.state.lock().unwrap());
             slot.changed.notify_all();
+            drop(slot.sending());
         }
     }
 }
@@ -209,6 +213,10 @@ impl FrameSlot for Slot {
 
     fn began_hiding(&self) {
         self.hidings.began();
+    }
+
+    fn sending(&self) -> Option<MutexGuard<'_, ()>> {
+        Some(self.sending.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     fn hidings(&self) -> u64 {
