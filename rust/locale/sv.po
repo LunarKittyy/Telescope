@@ -295,7 +295,7 @@ msgid "All frame steps"
 msgstr "Alla bildsteg"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "Alla kameror i bilden har var sin virtuell kamera. Koppla bort en av dem från dess virtuella kamera."
 
 msgid "All phones"
 msgstr "Alla telefoner"
@@ -393,7 +393,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "En app använder kameran, eller mikrofonen är igång"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "En effekt eller layout fyller i bakgrunden"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "En valfri mindre rad under ditt namn, som din roll."
@@ -2411,7 +2411,7 @@ msgid "Fit its shape"
 msgstr "Anpassa formen"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "Fem till, var och en utan egen virtuell kamera. De går till En bild eller till program som OBS."
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Rätta en text eller lägg till ett språk utan någon programmering."
@@ -2996,7 +2996,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Hur mycket av strömmen som klipps bort upptill, i procent av höjden."
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "Hur mycket av den här färgen som blandas in, från 0 till 255."
 
 msgid "How much room there is between and inside controls"
 msgstr "Hur mycket utrymme det är mellan och inuti reglagen"
@@ -3228,7 +3228,7 @@ msgstr[0] "Det behöver ett tillägg som heter {plugins}, som den här versionen
 msgstr[1] "Det behöver tillägg som heter {plugins}, som den här versionen av Telescope inte har."
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "Den behöver ingen egen virtuell kamera. Medan andra strömmar startar den direkt."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4233,11 +4233,11 @@ msgid "No stream"
 msgstr "Ingen ström"
 
 msgid "No video"
-msgstr ""
+msgstr "Ingen video"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "Ingen video från {name}"
 
 msgid "No wait"
 msgstr "Ingen väntan"
@@ -5637,7 +5637,7 @@ msgid "Remove {shortcut}"
 msgstr "Ta bort {shortcut}"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "Ta bort {}"
 
 msgid "Removed"
 msgstr "Borttagna"
@@ -5878,11 +5878,11 @@ msgstr "Spara och läs in grupper av inställningar med ett klick."
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "Spara som ny"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "Spara som ny"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Spara hur allt är inställt nu i den här förinställningen, för korten som är på."
@@ -7863,7 +7863,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "Den adressen är en inspelning, eller en direktsändning som har slutat. Telescope spelar bara direktsändningar."
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "Den adressen är en webbsida. Ange adressen till själva videon, som ofta slutar på /video."
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9857,7 +9857,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "När ingen app använder kameran (bara om Telescope startade strömmen)"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "När det är av öppnas en layout du klickar på bara för redigering tills du visar den. Kortkommandon och huvudfönstret byter alltid direkt."
 
 msgid "When switched on, it can:"
 msgstr "När det är påslaget kan det:"
@@ -11541,7 +11541,7 @@ msgid "{wheel} colour"
 msgstr "{wheel}-färg"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "Högst {} bilder. Ta bort en för att lägga till en annan."
 
 msgid "∞"
 msgstr "∞"
