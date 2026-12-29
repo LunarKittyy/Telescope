@@ -874,7 +874,10 @@ fn a_sequence_header_sent_again_with_other_parameters_keeps_the_stream_working()
 #[test]
 fn a_start_right_behind_a_stop_waits_for_the_port() {
     let over = Duration::from_millis(400);
-    for stream in [|port| NetworkStream::SrtListen { port }, |port| NetworkStream::RtmpListen { port }] {
+    let rtmp: fn(u16) -> NetworkStream = |port| NetworkStream::RtmpListen { port };
+    // Homebrew's FFmpeg has no SRT
+    let srt: &[fn(u16) -> NetworkStream] = if cfg!(target_os = "macos") { &[] } else { &[|port| NetworkStream::SrtListen { port }] };
+    for stream in srt.iter().chain([&rtmp]) {
         let port = free_port();
         let (first, second) = (OpenStop::default(), OpenStop::default());
         let before = open_in_thread(stream(port), first.clone());
