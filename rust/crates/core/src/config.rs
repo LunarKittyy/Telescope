@@ -648,17 +648,23 @@ impl ConfigFile {
         Ok(())
     }
 
+    /// Waits until what was handed over is written, with one more try after a failed one.
+    pub fn flush(&self) -> io::Result<()> {
+        if self.saves_aside() && !self.settle() {
+            self.hand_over(|_| {}); // the drive may have room again
+            if !self.settle() {
+                return Err(io::Error::other("the last changes couldn't be saved"));
+            }
+        }
+        Ok(())
+    }
+
     /// Saves cfg before it returns, for a reset. What waited is written first, or this fails with it.
     pub fn save_through(&self, cfg: &mut Value) -> io::Result<()> {
         if !self.saves_aside() {
             return self.try_save(cfg);
         }
-        if !self.settle() {
-            self.hand_over(|_| {}); // the drive may have room again
-        }
-        if !self.settle() {
-            return Err(io::Error::other("the last changes couldn't be saved"));
-        }
+        self.flush()?;
         self.check_refusing()?;
         stamp_version(cfg);
         self.write(cfg)?;
@@ -822,13 +828,18 @@ impl ConfigFile {
 
     /// Puts a copy_aside() copy back as the file (None: there was no file then), whatever discard_saves() says.
     pub fn restore_copy(&self, copy: Option<&Path>) -> io::Result<()> {
-        match copy {
-            Some(copy) => self.write_atomically(&fs::read(copy)?),
+        let bytes = copy.map(fs::read).transpose()?;
+        match &bytes {
+            Some(bytes) => self.write_atomically(bytes)?,
             None => match fs::remove_file(&self.path) {
-                Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-                _ => Ok(()),
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+                _ => {}
             },
         }
+        // What a slow drive's reads go by until they're through
+        let now = self.read_with(Mode::Lenient, &|_| bytes.clone().ok_or_else(|| io::ErrorKind::NotFound.into()), &std::thread::sleep)?;
+        with_set_aside(&self.path, |s| if s.told.is_some() { s.given = Some(now) });
+        Ok(())
     }
 
     /// A private copy of the file as it is now, named `<file>.<label>-<time>`; None when there's no file yet. Never replaces an earlier copy.

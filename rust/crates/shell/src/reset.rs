@@ -117,7 +117,7 @@ impl State {
         if !self.file.drive_answers() {
             return Err(io::Error::new(io::ErrorKind::TimedOut, "the drive the settings are on doesn't answer"));
         }
-        self.file.settle();
+        self.file.flush()?; // the copy is of the file
         let old = self.file.load_strict()?;
         let copy = self.file.copy_aside("before-reset")?;
         self.file.save_through(&mut reset_file(&old))?;
@@ -326,6 +326,31 @@ mod tests {
         assert!(s.save_now());
         assert_eq!(file.load()["plugin_configs"]["notes"]["size"], json!(99), "saves reach the file again");
         s.undo_reset();
+    }
+
+    #[test]
+    fn a_change_that_waited_for_the_drive_is_in_the_copy_a_reset_makes() {
+        let (mut s, file, _) = running();
+        file.save_aside(|| {});
+        file.refuse_saves(true);
+        assert!(file.update(|cfg| cfg["devices"]["phone-b"]["plugin_configs"]["transforms"]["zoom"] = json!(4.5)));
+        assert!(!file.settle(), "a full drive");
+        file.refuse_saves(false);
+        s.reset_all_settings().unwrap();
+        s.undo_reset();
+        assert_eq!(file.load()["devices"]["phone-b"]["plugin_configs"]["transforms"]["zoom"], json!(4.5));
+    }
+
+    #[test]
+    fn a_drive_that_reads_slowly_gives_the_old_settings_back_too() {
+        let (mut s, file, _) = running();
+        file.save_aside(|| {});
+        let before = file.load_strict().unwrap();
+        s.reset_all_settings().unwrap();
+        file.slow_down(std::time::Duration::from_secs(1), std::time::Duration::ZERO);
+        s.undo_reset();
+        assert_eq!(file.load(), before);
+        file.slow_down(std::time::Duration::ZERO, std::time::Duration::ZERO);
     }
 
     #[test]
