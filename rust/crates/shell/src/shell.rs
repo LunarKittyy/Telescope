@@ -1567,6 +1567,13 @@ impl State {
         now.into_iter().for_each(|held| self.release(held));
     }
 
+    /// The switches keys hold on this camera behind the panels.
+    fn take_held_there(&mut self, camera: &str) -> Vec<Held> {
+        let (there, others) = std::mem::take(&mut self.held_switches).into_iter().partition(|h| h.copy.is_some() && h.params["camera"].as_str() == Some(camera));
+        self.held_switches = others;
+        there
+    }
+
     /// A held switch goes back to how it was, on the camera it was switched on.
     pub(crate) fn release(&mut self, held: Held) {
         let Held { plugin, id, params, copy } = held;
@@ -2271,6 +2278,7 @@ impl State {
 
     pub fn forget_device_settings(&mut self, id: &str) {
         self.held_files.retain(|(camera, ..)| camera != id);
+        self.take_held_there(id); // the key coming up would save its settings again
         self.asked_for_files.iter_mut().filter(|(_, camera)| camera.as_deref() == Some(id)).for_each(|(_, camera)| *camera = Some(String::new()));
         self.slot_memory.borrow_mut().remove(id);
         self.grid.borrow_mut().remove(id);
@@ -2291,6 +2299,11 @@ impl State {
     /// so a file written at any point in between holds them under a phone it lists. Panels that show new get them at once.
     pub fn move_device_settings(&mut self, old: &str, new: &str) {
         let shown = self.selected.as_deref() == Some(new);
+        // A key still held only knows the old id. Nobody let go of it, so nothing is shown for it
+        for mut held in self.take_held_there(old) {
+            held.params["lost"] = Value::Bool(true);
+            self.release(held);
+        }
         self.forget_after_save.push(old.to_string());
         for camera in self.held_files.iter_mut().map(|(id, ..)| id).chain(self.asked_for_files.iter_mut().filter_map(|(_, id)| id.as_mut())).filter(|id| *id == old) {
             *camera = new.to_string();
