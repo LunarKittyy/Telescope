@@ -296,7 +296,7 @@ msgid "All frame steps"
 msgstr "Mọi bước khung hình"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "Camera nào trong khung hình cũng có camera ảo riêng. Hãy gỡ một camera khỏi camera ảo của camera đó."
 
 msgid "All phones"
 msgstr "Tất cả điện thoại"
@@ -394,7 +394,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "Một ứng dụng đang dùng camera hoặc mic đang bật"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "Một hiệu ứng hoặc bố cục đang lấp đầy nền"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Một dòng nhỏ tùy chọn dưới tên của bạn, chẳng hạn như chức danh."
@@ -2409,7 +2409,7 @@ msgid "Fit its shape"
 msgstr "Khớp khung gốc"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "Thêm năm camera nữa, mỗi cái không có camera ảo riêng. Chúng sẽ được gửi tới Một khung hình hoặc các chương trình như OBS."
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Sửa một văn bản hoặc thêm ngôn ngữ mà không cần lập trình."
@@ -2994,7 +2994,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Phần luồng phát bị cắt ở đỉnh, tính theo phần trăm chiều cao của luồng phát."
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "Lượng màu này được pha vào, từ 0 đến 255."
 
 msgid "How much room there is between and inside controls"
 msgstr "Khoảng trống giữa và bên trong các điều khiển"
@@ -3224,7 +3224,7 @@ msgid_plural "It needs plugins called {plugins}, which this version of Telescope
 msgstr[0] "Cần tiện ích bổ sung tên {plugins}, nhưng phiên bản Telescope này không có."
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "Nó không cần camera ảo riêng. Khi các camera khác đang truyền phát, nó sẽ bắt đầu ngay."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4224,11 +4224,11 @@ msgid "No stream"
 msgstr "Không truyền phát"
 
 msgid "No video"
-msgstr ""
+msgstr "Không có video"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "Không có video từ {name}"
 
 msgid "No wait"
 msgstr "Không chờ"
@@ -5628,7 +5628,7 @@ msgid "Remove {shortcut}"
 msgstr "Gỡ bỏ {shortcut}"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "Gỡ bỏ {}"
 
 msgid "Removed"
 msgstr "Đã gỡ bỏ"
@@ -5868,11 +5868,11 @@ msgstr "Lưu và tải các nhóm cài đặt chỉ bằng một lần bấm."
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "Lưu thành mới"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "Lưu thành mới"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Lưu cách mọi thứ đang được đặt hiện tại vào cài đặt sẵn này, cho các thẻ đang bật."
@@ -7847,7 +7847,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "Địa chỉ đó là bản ghi, hoặc luồng trực tiếp đã kết thúc. Telescope chỉ phát luồng trực tiếp."
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "Địa chỉ đó là một trang web. Hãy nhập địa chỉ của chính video, thường kết thúc bằng /video."
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9840,7 +9840,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Khi không có ứng dụng nào dùng camera (chỉ khi Telescope đã bắt đầu luồng phát)"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "Tắt thì bố cục mà bạn nhấn chỉ mở để chỉnh sửa, cho tới khi bạn hiển thị nó. Phím tắt và cửa sổ chính luôn chuyển ngay."
 
 msgid "When switched on, it can:"
 msgstr "Khi bật, nó có thể:"
@@ -11514,7 +11514,7 @@ msgid "{wheel} colour"
 msgstr "Màu {wheel}"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "Tối đa là {} khung hình. Gỡ một khung hình để thêm khung khác."
 
 msgid "∞"
 msgstr "∞"
