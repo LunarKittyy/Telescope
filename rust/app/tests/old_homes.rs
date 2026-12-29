@@ -76,12 +76,13 @@ fn moved_on_purpose(old: &Value, new: &Value) {
     }
 }
 
-#[test]
-fn an_update_from_any_kept_release_loses_nothing() {
+telescope_core::shares!(an_update_from_any_kept_release_loses_nothing: a, b, c);
+
+fn an_update_from_any_kept_release_loses_nothing(share: telescope_core::testing::Share) {
     let homes = homes();
     assert!(homes.len() >= 3);
     std::thread::scope(|scope| {
-        for (version, old) in &homes {
+        for (version, old) in share.of(&homes) {
             scope.spawn(move || {
                 let new = start_on(old);
                 let mut found = Vec::new();

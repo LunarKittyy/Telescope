@@ -491,13 +491,14 @@ fn columns_match(a: &[(i32, i32)], b: &[(i32, i32)]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x.0 - y.0).abs() <= 1 && (x.1 - y.1).abs() <= 1)
 }
 
-#[test]
-fn every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes() {
+telescope_core::shares!(every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes: a, b, c, d, e, f, g, h, i, j, k, l);
+
+fn every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes(share: telescope_core::testing::Share) {
     let w = build("appearance-render");
     let before = everything(&w, "before");
     let mut problems: Vec<String> = Vec::new();
     let mut all: Vec<(String, Seen)> = Vec::new();
-    for (name, appearance) in steps() {
+    for (name, appearance) in share.of(steps()) {
         choose(&w, appearance);
         let seen = everything(&w, name);
         // The columns stay where they are: only text size and density may change what is inside a card, never where the cards sit across
@@ -537,16 +538,16 @@ fn every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes() 
         problems.extend(s.problems.iter().cloned());
     }
     if let Some(dir) = shots() {
-        save(&dir, "steps", &all);
-        save(&dir, "before", &before);
+        save(&dir, &format!("steps-{}", share.part), &all);
+        save(&dir, &format!("before-{}", share.part), &before);
         for tab in ["general", "devices", "video", "audio", "plugins", "shortcuts", "about"] {
             let pictures: Vec<&Picture> = all.iter().filter(|(n, _)| n.starts_with(&format!("settings-{tab}-"))).map(|(_, s)| &s.picture).collect();
             if !pictures.is_empty() {
-                sheet(&pictures, 4).save_png(&dir.join(format!("sheet-settings-{tab}.png"))).unwrap();
+                sheet(&pictures, 4).save_png(&dir.join(format!("sheet-settings-{tab}-{}.png", share.part))).unwrap();
             }
         }
         let mains: Vec<&Picture> = all.iter().filter(|(n, _)| n.starts_with("main-")).map(|(_, s)| &s.picture).collect();
-        sheet(&mains, 4).save_png(&dir.join("sheet-main.png")).unwrap();
+        sheet(&mains, 4).save_png(&dir.join(format!("sheet-main-{}.png", share.part))).unwrap();
     }
     telescope_shell::settings::forget();
     w.shut_down();
@@ -555,12 +556,13 @@ fn every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes() 
     assert!(problems.is_empty(), "{} things wrong:\n{}", problems.len(), problems.join("\n"));
 }
 
-#[test]
-fn contrast_is_drawn_in_each_look() {
+telescope_core::shares!(contrast_is_drawn_in_each_look: a, b, c, d);
+
+fn contrast_is_drawn_in_each_look(share: telescope_core::testing::Share) {
     let w = build("appearance-contrast");
     let mut all: Vec<(String, Seen)> = Vec::new();
     let mut problems = Vec::new();
-    for (name, l) in [("dark", Look::Dark), ("classic", Look::Classic), ("oled", Look::Oled), ("light", Look::Light)] {
+    for (name, l) in share.of([("dark", Look::Dark), ("classic", Look::Classic), ("oled", Look::Oled), ("light", Look::Light)]) {
         look(&w, l);
         choose(&w, Appearance::default());
         let normal = everything(&w, &format!("{name}-normal"));
@@ -581,10 +583,10 @@ fn contrast_is_drawn_in_each_look() {
         all.extend(high);
     }
     if let Some(dir) = shots() {
-        save(&dir, "contrast", &all);
+        save(&dir, &format!("contrast-{}", share.part), &all);
         for tab in ["main", "settings-general", "settings-video", "settings-plugins"] {
             let pictures: Vec<&Picture> = all.iter().filter(|(n, _)| n.starts_with(&format!("{tab}-"))).map(|(_, s)| &s.picture).collect();
-            sheet(&pictures, 4).save_png(&dir.join(format!("sheet-contrast-{tab}.png"))).unwrap();
+            sheet(&pictures, 4).save_png(&dir.join(format!("sheet-contrast-{tab}-{}.png", share.part))).unwrap();
         }
     }
     telescope_shell::settings::forget();
@@ -666,13 +668,14 @@ fn the_longest_languages_fit_at_the_largest_text(share: telescope_core::testing:
     assert!(problems.is_empty(), "{} things wrong:\n{}", problems.len(), problems.join("\n"));
 }
 
-#[test]
-fn the_settings_window_at_its_least_width_keeps_its_names_at_the_largest_text_and_loosest_density() {
+telescope_core::shares!(the_settings_window_at_its_least_width_keeps_its_names_at_the_largest_text_and_loosest_density: a, b);
+
+fn the_settings_window_at_its_least_width_keeps_its_names_at_the_largest_text_and_loosest_density(share: telescope_core::testing::Share) {
     let w = build("appearance-narrow");
     let mut all: Vec<(String, Seen)> = Vec::new();
     let mut problems = Vec::new();
     let big = Appearance { text: TextSize::Large, density: Density::Comfortable, contrast: ContrastChoice::On, ..Default::default() };
-    for (name, l) in [("dark", Look::Dark), ("light", Look::Light), ("oled", Look::Oled), ("classic", Look::Classic)] {
+    for (name, l) in share.of([("dark", Look::Dark), ("light", Look::Light), ("oled", Look::Oled), ("classic", Look::Classic)]) {
         look(&w, l);
         choose(&w, big);
         telescope_shell::settings::open(&w, "general");
@@ -693,11 +696,11 @@ fn the_settings_window_at_its_least_width_keeps_its_names_at_the_largest_text_an
         }
     }
     if let Some(dir) = shots() {
-        save(&dir, "w720", &all);
+        save(&dir, &format!("w720-{}", share.part), &all);
         for tab in ["general", "devices", "video", "audio", "plugins", "shortcuts", "about"] {
             let pictures: Vec<&Picture> = all.iter().filter(|(n, _)| n.ends_with(&format!("-{tab}"))).map(|(_, s)| &s.picture).collect();
             if !pictures.is_empty() {
-                sheet(&pictures, 4).save_png(&dir.join(format!("sheet-w720-{tab}.png"))).unwrap();
+                sheet(&pictures, 4).save_png(&dir.join(format!("sheet-w720-{tab}-{}.png", share.part))).unwrap();
             }
         }
     }

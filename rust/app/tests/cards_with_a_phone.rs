@@ -93,8 +93,22 @@ fn pick(r: &Rig, row: usize) {
     r.pump();
 }
 
-#[test]
-fn every_optional_card_is_there_and_works_with_a_phone() {
+// All of them go through the same evening, and each looks at the cards in one or two of its moments
+telescope_core::shares!(every_optional_card_is_there_and_works_with_a_phone: a, b, c, d);
+
+fn every_optional_card_is_there_and_works_with_a_phone(share: telescope_core::testing::Share) {
+    const MOMENTS: [&str; 7] = ["at start", "streaming", "with two phones streaming", "after picking the other phone mid-stream", "after the stream",
+                                "after picking the first phone again", "back from a browser camera"];
+    let mine: Vec<&str> = share.of(MOMENTS).collect();
+    let passed = std::cell::Cell::new(0);
+    let check = |r: &Rig, when: &str, wrong: &mut Vec<String>| {
+        assert_eq!(when, MOMENTS[passed.replace(passed.get() + 1)]);
+        if mine.contains(&when) {
+            check(r, when, wrong);
+        } else {
+            r.skip(1000);
+        }
+    };
     let phone = |id: &str| json!({"id": id, "name": id, "token": "t", "ips": ["10.0.0.2"], "cert_sha256": "ab".repeat(32)});
     let seed = json!({"plugins": {"on": ORDER},
                       "plugin_configs": {"connection": {"phones": [phone("pixel"), phone("oneplus")], "selected_phone": "pixel"}}});
@@ -112,7 +126,13 @@ fn every_optional_card_is_there_and_works_with_a_phone() {
     r.pump();
     assert!(r.w.is_streaming());
     check(&r, "streaming", &mut wrong);
-    let picked = r.w.ui.root_element().query_descendants().match_predicate(|e| e.accessible_label().is_some_and(|l| l.starts_with("Now pick Telescope as the camera in your call"))).find_first().expect("the first stream says what's next");
+    let next = |r: &Rig| r.w.ui.root_element().query_descendants().match_predicate(|e| e.accessible_label().is_some_and(|l| l.starts_with("Now pick Telescope as the camera in your call"))).find_first();
+    r.until("the first stream says what's next", |r| {
+        r.tick(100);
+        next(r).is_some()
+    });
+    r.skip(1000);
+    let picked = next(&r).expect("it stays");
     let (preview, at) = (r.w.card_rect("preview").unwrap(), picked.absolute_position());
     assert!((preview.0..preview.0 + preview.2).contains(&at.x) && (preview.1..preview.1 + preview.3).contains(&at.y), "over the picture, where it moves no card");
     r.add("oneplus");
@@ -141,6 +161,7 @@ fn every_optional_card_is_there_and_works_with_a_phone() {
     pick(&r, 1);
     shown("oneplus");
     check(&r, "back from a browser camera", &mut wrong);
+    assert_eq!(passed.get(), MOMENTS.len());
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }
 

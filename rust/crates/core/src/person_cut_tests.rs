@@ -167,8 +167,9 @@ fn the_model_is_told_its_last_answer_what_moved_and_where_the_room_is_not_itself
     assert!(aware[corner][1] < 0.1 && aware[corner][2] == 1.0, "{:?}", aware[corner]);
 }
 
-#[test]
-fn the_model_looks_less_often_at_a_still_picture_and_with_effort_raised() {
+crate::shares!(the_model_looks_less_often_at_a_still_picture_and_with_effort_raised: a, b, c, d, e);
+
+fn the_model_looks_less_often_at_a_still_picture_and_with_effort_raised(share: crate::testing::Share) {
     let looks = |shift: f32, effort: u8| {
         let mut finder = PersonFinder::default();
         (0..8u8).filter(|&i| {
@@ -178,9 +179,10 @@ fn the_model_looks_less_often_at_a_still_picture_and_with_effort_raised() {
             finder.used == 0
         }).count()
     };
-    assert_eq!((looks(0.01, 0), looks(0.01, 1), looks(0.01, 3)), (8, 4, 2));
-    assert_eq!(looks(0.0005, 0), 4, "someone who hardly moves");
-    assert_eq!(looks(0.0, 0), 2);
+    // The fourth is someone who hardly moves, the last one nobody
+    for (shift, effort, times) in share.of([(0.01, 0, 8), (0.01, 1, 4), (0.01, 3, 2), (0.0005, 0, 4), (0.0, 0, 2)]) {
+        assert_eq!(looks(shift, effort), times, "{shift} a frame, effort {effort}");
+    }
 }
 
 #[test]
@@ -472,8 +474,9 @@ fn the_view_stays_while_the_person_is_well_inside_and_follows_when_not() {
 #[test]
 fn a_small_cameras_room_is_learnt_too() {
     let mut finder = PersonFinder::default();
+    let still = figure(640, 360, 0.0);
     for n in 0..60 {
-        let mut frame = figure(640, 360, 0.0);
+        let mut frame = still.clone();
         frame.time_ns = n * 33_000_000;
         assert!(finder.find(&frame, &PersonCut::default(), 0));
     }

@@ -74,10 +74,11 @@ fn a_switch_during_a_wake_stops_first_so_each_stream_keeps_its_settings() {
     assert_eq!(r.w.state.borrow().file.load()["selected_device"], "fourth");
 }
 
+telescope_core::shares!(a_camera_that_wakes_keeps_what_was_changed_on_it_when_the_panels_leave: a, b, c);
+
 /// What is changed on the panels' camera while it wakes is kept, whatever takes the panels to another one.
-#[test]
-fn a_camera_that_wakes_keeps_what_was_changed_on_it_when_the_panels_leave() {
-    for how in ["no answer", "stopped", "stop all"] {
+fn a_camera_that_wakes_keeps_what_was_changed_on_it_when_the_panels_leave(share: telescope_core::testing::Share) {
+    for how in share.of(["no answer", "stopped", "stop all"]) {
         let r = two_live_and_one_waking(&format!("left-waking-{}", how.replace(' ', "-")));
         r.configure("panel", json!({"zoom": 3}));
         leave(&r, how);

@@ -32,7 +32,7 @@ fn a_test_build_finds_no_adb_of_its_own() {
     assert_eq!(telescope_link::adb::adb_exe(), None);
 }
 
-telescope_core::shares!(the_app_ends_up_where_the_fixture_says: a, b, c);
+telescope_core::shares!(the_app_ends_up_where_the_fixture_says: a, b, c, d, e, f, g, h, i, j, k);
 
 fn the_app_ends_up_where_the_fixture_says(share: telescope_core::testing::Share) {
     let folders = fixtures();
@@ -90,8 +90,9 @@ fn put(value: &mut Value, at: &[String], new: Value) {
     }
 }
 
-#[test]
-fn values_of_the_wrong_kind_in_the_settings_never_stop_the_app_starting() {
+telescope_core::shares!(values_of_the_wrong_kind_in_the_settings_never_stop_the_app_starting: a, b, c, d);
+
+fn values_of_the_wrong_kind_in_the_settings_never_stop_the_app_starting(share: telescope_core::testing::Share) {
     use serde_json::json;
     let weird = [
         json!(null), json!(true), json!(false), json!(0), json!(-1), json!(2147483648u64), json!(i64::MIN), json!(u64::MAX), json!(1e308), json!(-1e308), json!(0.5),
@@ -124,10 +125,12 @@ fn values_of_the_wrong_kind_in_the_settings_never_stop_the_app_starting() {
             cases.push((format!("{name} {round}"), folder.join("expected.json"), json::dumps(&config, json::Style::CONFIG)));
         }
     }
+    // Dealt out only now, so every share made up the same ones
+    let cases: Vec<_> = share.of(cases).collect();
     let failures = std::sync::Mutex::new(Vec::new());
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|scope| {
-        for _ in 0..4 {
+        for _ in 0..2 {
             scope.spawn(|| loop {
                 let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 let Some((name, expected, config)) = cases.get(i) else { break };
