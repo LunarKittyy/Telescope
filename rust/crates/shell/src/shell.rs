@@ -1485,7 +1485,7 @@ impl State {
             self.bus.emit(Event::CardFolded { key, folded: true });
         }
         *self.slot_memory.borrow_mut() = window.output_slots.iter().filter_map(|(id, slot)| Some((id.clone(), u32::try_from(slot.as_u64()?).ok()?))).collect();
-        *self.mic_only.borrow_mut() = profiles::mic_only(cfg);
+        self.mic_only.borrow_mut().extend(profiles::mic_only(cfg));
         if cfg[profiles::CAMERAS_OFF] == true {
             self.cover_cameras(true);
         }
@@ -2068,6 +2068,11 @@ impl State {
                     // As at the start: Connection takes the restored selection as the one whose settings the panels hold
                     self.each(|p, host| p.on_plugins_ready(host));
                     self.save_worked();
+                    // What a hand switched off meanwhile stays off, and isn't in this file yet
+                    if self.mic_put_off {
+                        self.switch_mics_off();
+                    }
+                    self.effects.push(Effect::SaveSoon);
                     true
                 }
                 Err(e) => {
@@ -3022,6 +3027,29 @@ mod tests {
         heard.lock().unwrap().clear();
         assert!(s.save_now());
         assert_eq!(*heard.lock().unwrap(), ["config", "ready"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_camera_and_mic_switched_off_while_the_file_couldnt_be_read_stay_off_after_a_restart() {
+        let mut s = state();
+        let on = json!({"plugin_configs": {"microphone": {"enabled": true}}});
+        s.file.save(&mut json!({"selected_device": "A", "devices": {"A": on, "B": on}, "cameras": [{"source": "A", "output": 0}, {"source": "B", "output": 1}]}));
+        locked(&s, 0o000);
+        s.apply_saved_config();
+        s.cover_cameras(true);
+        s.mic_only.borrow_mut().insert("A".into());
+        s.bus.emit(Event::MicSwitched { on: false });
+        s.deliver_events();
+        locked(&s, 0o600);
+        s.effects.clear();
+        assert!(s.save_now(), "the file is taken in");
+        assert!(s.camera_cover.on());
+        assert!(s.effects.contains(&Effect::SaveSoon), "what a hand switched off isn't in the file yet");
+        assert!(s.save_now());
+        let cfg = s.file.load();
+        assert_eq!((&cfg["cameras_off"], &cfg["devices"]["A"]["mic_only"]), (&json!(true), &json!(true)));
+        assert_eq!(cfg["devices"]["B"]["plugin_configs"]["microphone"]["enabled"], json!(false));
     }
 
     #[test]
