@@ -126,14 +126,13 @@ impl OwnPictures {
 
     /// The list in this file, None without one that can be read.
     pub fn load(file: &Path) -> Option<OwnPictures> {
+        ConfigFile::at(file).settle();
         let saved: Value = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
         saved.is_array().then(|| OwnPictures::from_json(&saved))
     }
 
     pub fn save(&self, file: &Path) {
-        if let Err(e) = ConfigFile::at(file).write_atomically(self.to_json().to_string().as_bytes()) {
-            log::error!("Couldn't save the list of own pictures: {e}");
-        }
+        ConfigFile::at(file).write_later(self.to_json().to_string().into_bytes());
     }
 
     pub fn len(&self) -> usize {

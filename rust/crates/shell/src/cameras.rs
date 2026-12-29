@@ -1023,11 +1023,11 @@ fn doing(source: &SourceRef, waits: bool, covered: bool) -> (String, &'static st
         (tr("Reconnecting"), "status_warn")
     } else if trouble {
         (tr("Waiting"), "status_warn")
-    } else if covered && (st.connected || st.camera_off) {
+    } else if st.camera_off || covered && st.connected {
         (tr("Camera off"), "status_dim")
     } else if let Some(fps) = st.fps_text.parse::<f32>().ok().filter(|_| st.connected) {
         (tr("{fps} fps").field("fps", fps.round()), "status_ok")
-    } else if st.connected || st.camera_off {
+    } else if st.connected {
         (tr("Live"), "status_ok")
     } else {
         (tr("Connecting"), "status_dim")

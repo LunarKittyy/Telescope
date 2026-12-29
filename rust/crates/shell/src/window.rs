@@ -643,6 +643,9 @@ pub fn save_windows_of(plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn Plugin>>,
 /// Registers plugins into a fresh state and builds their window. services is None for scene renders.
 pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn Plugin>>, services: Option<Arc<Services>>,
              opts: Option<WindowOptions>) -> Result<Rc<Window>, String> {
+    file.save_aside(|| {
+        let _ = slint::invoke_from_event_loop(|| with_window(|w| w.process()));
+    });
     let mut state = State::new(file);
     state.link = services.as_ref().map(|s| s.link.clone());
     state.outputs = services.as_ref().map(|s| s.outputs.clone());
@@ -1459,6 +1462,7 @@ impl Window {
 
     /// Delivers queued events and carries out what plugins asked for, until nothing more comes.
     pub fn process(self: &Rc<Self>) {
+        self.save_ended();
         self.state.borrow_mut().expire_preview_messages(std::time::Instant::now());
         self.sync_camera(); // the events below may be about it, and plugins read it back
         for _ in 0..50 {
@@ -2653,9 +2657,26 @@ impl Window {
         let _ = self.ui.set_global_property("Touched", "items", SValue::Model(ModelRc::new(VecModel::from(rows))));
     }
 
+    /// The thread that writes the settings is through: one that failed is tried again.
+    fn save_ended(self: &Rc<Self>) {
+        let ended = self.state.borrow_mut().save_ended();
+        match ended {
+            Some(true) => self.failed_saves.set(0),
+            Some(false) => self.save_failed(),
+            None => {}
+        }
+    }
+
+    fn save_failed(self: &Rc<Self>) {
+        self.failed_saves.set(self.failed_saves.get().saturating_add(1));
+        if !self.save_timer.running() {
+            self.save_on(&self.save_timer, save_wait(self.failed_saves.get()));
+        }
+    }
+
     pub fn schedule_save(self: &Rc<Self>) {
         if !self.save_by.running() {
-            // Not sooner than a failed save is tried again, since each try can hold the window up
+            // Not sooner than a failed save is tried again
             self.save_on(&self.save_by, SAVED_WITHIN.max(save_wait(self.failed_saves.get())));
         }
         self.save_on(&self.save_timer, save_wait(0));
@@ -2668,9 +2689,8 @@ impl Window {
                 w.save_timer.stop();
                 w.save_by.stop();
                 let saved = w.state.borrow_mut().save_now();
-                w.failed_saves.set(if saved { 0 } else { w.failed_saves.get().saturating_add(1) });
                 if !saved {
-                    w.save_on(&w.save_timer, save_wait(w.failed_saves.get()));
+                    w.save_failed();
                 }
                 w.process();
             }
@@ -2811,7 +2831,7 @@ impl Window {
         crate::next_start::stop();
         self.stop_streams_for_quit();
         let file = self.state.borrow().file.clone();
-        if self.save_timer.running() || file.holds_changes() {
+        if self.save_timer.running() || file.is_behind() {
             self.save_timer.stop();
             self.save_by.stop();
             file.wait_for_drive(LAST_SAVE_WAITS, &mut std::thread::sleep);
@@ -2823,10 +2843,12 @@ impl Window {
         if let Some(vision) = vision {
             vision.shutdown();
         }
+        // As long as it takes: the program around the window ends one that's stuck
+        telescope_core::config::settle_all(Duration::MAX);
     }
 }
 
-/// How long a save waits after this many failed ones in a row: each try reads the file on the window's thread, which can take a moment when it can't be read.
+/// How long a save waits after this many failed ones in a row: a drive that's full or gone stays so for a while.
 fn save_wait(failed: u32) -> Duration {
     Duration::from_millis(500 << failed.min(7)).min(Duration::from_secs(60))
 }

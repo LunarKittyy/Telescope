@@ -220,7 +220,7 @@ fn a_camera_turned_on_for_an_app_leaves_mic_only_for_the_next_stream() {
 #[test]
 fn mic_only_survives_a_restart_of_the_app() {
     let r = after_a_mic_only_stream("camera-mic-only-saved");
-    assert!(r.w.state.borrow_mut().save_now());
+    assert!(r.w.state.borrow_mut().save_now() && r.w.state.borrow().file.settle());
     let saved: Value = serde_json::from_str(&std::fs::read_to_string(r.dir.join(CONFIG_FILENAME)).unwrap()).unwrap();
     assert_eq!(saved["devices"]["pixel"]["mic_only"], json!(true));
     drop(r);
@@ -499,6 +499,13 @@ fn a_camera_turned_off_stays_off_when_another_one_joins() {
     r.pump();
     assert!(r.source("pixel").camera_off() && r.source("pixel").session().unwrap().worker.is_none());
     assert_eq!(r.workers_made(), 2, "only the new one has a picture");
+    r.worker(1).says("ok", "Streaming");
+    r.w.open_cameras();
+    r.pump();
+    let says = |row: &std::collections::BTreeMap<String, String>| (row["state"].clone(), row["kind"].clone());
+    let (off, live) = (("Camera off".to_string(), "status_dim".to_string()), ("Live".to_string(), "status_ok".to_string()));
+    assert_eq!([says(&r.tile("pixel").unwrap()), says(&r.tile("oneplus").unwrap())], [off.clone(), live.clone()]);
+    assert_eq!([0, 1].map(|n| says(&r.rows("camera-places")[n])), [off, live]);
 }
 
 #[test]
@@ -524,7 +531,7 @@ fn with_the_camera_off_a_phone_that_stops_answering_is_looked_for() {
 }
 
 fn settings(r: &Rig) -> Value {
-    assert!(r.w.state.borrow_mut().save_now());
+    assert!(r.w.state.borrow_mut().save_now() && r.w.state.borrow().file.settle());
     serde_json::from_str(&std::fs::read_to_string(r.dir.join(CONFIG_FILENAME)).unwrap()).unwrap()
 }
 

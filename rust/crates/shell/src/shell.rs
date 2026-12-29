@@ -2078,6 +2078,9 @@ impl State {
             };
         }
         let Ok(mut cfg) = self.file.load_strict() else {
+            if self.file.is_unread() {
+                return self.save_now(); // this read found another drive's settings, which are taken in
+            }
             log::error!("Couldn't read the settings file; not saving over it");
             self.note_save_failure();
             return false;
@@ -2100,8 +2103,11 @@ impl State {
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
         profiles::set_cameras_off(&mut cfg, self.camera_cover.on());
-        if self.file.save(&mut cfg) && !self.file.holds_changes() {
-            self.save_worked();
+        let aside = self.file.saves_aside();
+        if self.file.save(&mut cfg) && (aside || !self.file.holds_changes()) {
+            if !aside {
+                self.save_worked(); // else save_ended says it once they're written
+            }
             self.unsaved_profiles.clear();
             self.unsaved_copies.clear();
             self.bus.emit(Event::SettingsSaved);
@@ -2113,6 +2119,13 @@ impl State {
             self.note_save_failure();
             false
         }
+    }
+
+    /// Whether the settings handed over were written, once that's known.
+    pub(crate) fn save_ended(&mut self) -> Option<bool> {
+        let worked = self.file.take_ended()?;
+        if worked { self.save_worked() } else { self.note_save_failure() }
+        Some(worked)
     }
 
     /// Says once that settings couldn't be written, until a save works again: in the window, and to the desktop while that's out of sight.

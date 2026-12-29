@@ -117,9 +117,10 @@ impl State {
         if !self.file.drive_answers() {
             return Err(io::Error::new(io::ErrorKind::TimedOut, "the drive the settings are on doesn't answer"));
         }
+        self.file.settle();
         let old = self.file.load_strict()?;
         let copy = self.file.copy_aside("before-reset")?;
-        self.file.try_save(&mut reset_file(&old))?;
+        self.file.save_through(&mut reset_file(&old))?;
         self.file.discard_saves();
         self.reset_pending = Some(copy);
         Ok(())

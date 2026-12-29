@@ -703,3 +703,130 @@ fn while_the_drive_doesnt_answer_a_look_at_the_settings_gets_the_last_ones() {
         std::thread::sleep(Duration::from_millis(5));
     }
 }
+
+const SLOW: Duration = Duration::from_millis(400);
+
+/// A settings file as the window holds it: saves go aside, and how often they told that they ended.
+fn aside(text: &[u8]) -> (ConfigFile, Arc<AtomicU64>) {
+    let (_, f) = file_with(text);
+    let ends = Arc::new(AtomicU64::new(0));
+    let heard = ends.clone();
+    f.save_aside(move || _ = heard.fetch_add(1, Ordering::SeqCst));
+    f.load_at_start();
+    (f, ends)
+}
+
+#[test]
+fn a_save_aside_doesnt_wait_and_every_load_has_it_at_once() {
+    let (f, ends) = aside(br#"{"version": 3, "plugin_configs": {"a": {"k": 0}}}"#);
+    f.slow_down(Duration::ZERO, SLOW);
+    let began = Instant::now();
+    for k in 1..=20 {
+        assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["k"] = json!(k)));
+        assert_eq!(f.load()["plugin_configs"]["a"]["k"], k);
+    }
+    assert!(began.elapsed() < SLOW, "{:?}", began.elapsed());
+    assert!(f.is_behind() && !f.holds_changes(), "it's on its way, nothing failed");
+    assert!(f.settle() && !f.is_behind());
+    assert_eq!(saved(&f, "k"), 20, "the newest wins");
+    assert!(began.elapsed() < SLOW * 5, "the ones that waited are one write: {:?}", began.elapsed());
+    assert_eq!((f.take_ended(), f.take_ended()), (Some(true), None));
+    let until = Instant::now() + Duration::from_secs(20);
+    while ends.load(Ordering::SeqCst) == 0 {
+        assert!(Instant::now() < until, "nobody was told");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn what_another_program_saved_during_a_slow_write_stays() {
+    let (f, _) = aside(br#"{"version": 3, "plugin_configs": {"a": {"k": 1, "other": 1}}}"#);
+    // The write reads the file after this long, which leaves time for the other program
+    f.update(|_| {});
+    f.settle();
+    f.slow_down(SLOW, Duration::ZERO);
+    assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["k"] = json!(2)));
+    fs::write(f.path(), br#"{"version": 3, "plugin_configs": {"a": {"k": 1, "other": 5}}}"#).unwrap();
+    assert!(f.settle());
+    f.slow_down(Duration::ZERO, Duration::ZERO);
+    assert_eq!((saved(&f, "k"), saved(&f, "other")), (json!(2), json!(5)));
+}
+
+#[test]
+fn a_change_from_outside_is_seen_by_the_next_load() {
+    let (f, _) = aside(br#"{"version": 3, "plugin_configs": {"a": {"k": 1}}}"#);
+    fs::write(f.path(), br#"{"version": 3, "plugin_configs": {"a": {"k": 7}}}"#).unwrap();
+    let until = Instant::now() + Duration::from_secs(20);
+    while f.load()["plugin_configs"]["a"]["k"] != 7 {
+        assert!(Instant::now() < until, "never seen");
+    }
+}
+
+#[test]
+fn a_slow_read_is_given_up_for_what_the_app_knows() {
+    let (f, _) = aside(br#"{"version": 3, "plugin_configs": {"a": {"k": 1}}}"#);
+    f.slow_down(SLOW * 5, Duration::ZERO);
+    let began = Instant::now();
+    assert_eq!(f.load_strict().unwrap()["plugin_configs"]["a"]["k"], 1);
+    assert_eq!(f.load()["plugin_configs"]["a"]["k"], 1);
+    assert!(began.elapsed() < SLOW * 4, "{:?}", began.elapsed());
+}
+
+#[test]
+fn a_write_aside_that_fails_is_told_and_the_next_one_takes_it_along() {
+    let (f, _) = aside(br#"{"version": 3, "plugin_configs": {"a": {"k": 1, "l": 1}}}"#);
+    f.refuse_saves(true);
+    assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["k"] = json!(2)));
+    assert!(!f.settle() && f.holds_changes());
+    assert_eq!(f.take_ended(), Some(false));
+    assert_eq!(f.load()["plugin_configs"]["a"]["k"], 2, "the app goes on with it");
+    f.refuse_saves(false);
+    assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["l"] = json!(2)));
+    assert!(f.settle() && !f.holds_changes());
+    assert_eq!((saved(&f, "k"), saved(&f, "l"), f.take_ended()), (json!(2), json!(2), Some(true)));
+}
+
+#[test]
+fn a_reset_writes_before_it_returns_and_nothing_after_it() {
+    let (f, _) = aside(br#"{"version": 3, "plugin_configs": {"a": {"k": 1}}}"#);
+    f.slow_down(Duration::ZERO, SLOW / 4);
+    assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["k"] = json!(2)));
+    f.save_through(&mut json!({"plugin_configs": {"a": {"k": 3}}})).unwrap();
+    assert_eq!(saved(&f, "k"), 3);
+    f.discard_saves();
+    assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["k"] = json!(4)) && f.settle());
+    assert_eq!(saved(&f, "k"), 3);
+    f.resume_saves();
+    f.refuse_saves(true);
+    assert!(f.save_through(&mut json!({"plugin_configs": {}})).is_err() && !f.is_behind(), "a reset that failed isn't tried again");
+    assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["k"] = json!(5)) && !f.settle());
+    f.refuse_saves(false);
+    f.save_through(&mut json!({"plugin_configs": {"a": {"k": 6}}})).unwrap();
+    assert_eq!(saved(&f, "k"), 6, "one after a failed save works again");
+}
+
+#[test]
+fn a_crash_waits_for_the_write_but_not_forever() {
+    let (f, _) = aside(br#"{"version": 3, "plugin_configs": {"a": {"k": 1}}}"#);
+    f.slow_down(Duration::ZERO, SLOW);
+    assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["k"] = json!(2)));
+    assert!(!settle_all(Duration::from_millis(20)));
+    // Other tests of this program can be writing too
+    settle_all(Duration::from_secs(20));
+    assert_eq!(saved(&f, "k"), 2);
+}
+
+#[test]
+fn a_server_that_goes_away_during_a_save_aside_holds_the_change_and_nobody_waits() {
+    let (f, _) = aside(br#"{"version": 3, "plugin_configs": {"a": {"k": 1}}}"#);
+    let back = f.stop_answering();
+    let began = Instant::now();
+    assert!(f.update(|cfg| cfg["plugin_configs"]["a"]["k"] = json!(2)));
+    assert!(began.elapsed() < ANSWERS_WITHIN, "{:?}", began.elapsed());
+    assert!(!f.settle() && f.holds_changes());
+    drop(back);
+    f.wait_for_drive(Duration::from_secs(20), &mut std::thread::sleep);
+    let mut last = f.load_strict().unwrap();
+    assert!(f.save(&mut last) && f.settle());
+    assert_eq!(saved(&f, "k"), 2);
+}

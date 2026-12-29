@@ -105,6 +105,7 @@ mod setup_about_ui;
 mod shortcut_for_camera;
 mod shortcut_names;
 mod shortcut_search_frames;
+mod slow_saves;
 mod smooth_motion;
 mod spout_send_card;
 mod stand_ins;

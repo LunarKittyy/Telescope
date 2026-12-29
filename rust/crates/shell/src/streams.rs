@@ -1491,9 +1491,9 @@ impl Window {
             let has_worker = st.session.as_ref().is_some_and(|x| x.worker.is_some());
             let (state, kind) = if st.recovering {
                 (tr("Reconnecting"), "status_warn")
-            } else if covered && (st.connected || !has_worker) {
+            } else if !has_worker || covered && st.connected {
                 (tr("Camera off"), "status_dim")
-            } else if st.connected || !has_worker {
+            } else if st.connected {
                 (tr("Live"), "status_ok")
             } else if st.status.1 == "warn" {
                 (tr("Waiting"), "status_warn")
@@ -2397,7 +2397,10 @@ impl FlowHost for Host<'_> {
         self.w.set_status(&tr("Not streaming"), "dim");
     }
     fn cover_cameras(&mut self, on: bool) {
-        self.w.state.borrow_mut().cover_cameras(on);
+        let mut state = self.w.state.borrow_mut();
+        state.cover_cameras(on);
+        state.save_now(); // a crash right after must not show anybody
+        drop(state);
         self.w.forget_thumbnails();
     }
     fn show_camera_off(&mut self) {
