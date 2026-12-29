@@ -65,6 +65,12 @@ class StillOptionsTest {
     }
 
     @Test
+    fun `a bracket starts as bright as auto exposure with its boost`() {
+        val base = StillExposure.of(HeldExposure(iso = 400, shutterNs = 10_000_000L, boostPercent = 200))
+        assertEquals(StillExposure(10_000_000L, 800), base)
+    }
+
+    @Test
     fun `quality is fitted to 1 to 100 and defaults to 95`() {
         assertEquals(100, ok(mapOf("format" to "jpeg", "quality" to "500"), plain).quality)
         assertEquals(95, ok(mapOf("format" to "jpeg"), plain).quality)

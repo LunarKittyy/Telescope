@@ -113,7 +113,12 @@ object StillTiming {
 }
 
 // Base exposure for bracketing and long exposures: what the stream runs at (set by hand, or what auto exposure picked).
-data class StillExposure(val exposureNs: Long, val iso: Int)
+data class StillExposure(val exposureNs: Long, val iso: Int) {
+    companion object {
+        // What a frame on auto exposure got, for shots that set it by hand and so go without the boost
+        fun of(frame: HeldExposure) = StillExposure(frame.shutterNs, frame.effectiveIso)
+    }
+}
 
 // Reads POST /v1/still into a StillRequest, refusing what this lens can't do with a fixed code the desktop words.
 object StillOptions {
