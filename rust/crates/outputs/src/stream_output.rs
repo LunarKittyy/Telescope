@@ -319,7 +319,7 @@ pub struct StreamOutputPlugin {
     /// Something (Auto framing) moves the view, so how much is cropped changes without a word.
     view_taken: bool,
     /// A photo or a stack of video frames is under way, which belongs to one size.
-    still_busy: bool,
+    still_busy: HashSet<String>,
     /// Pictures of the video are being stacked, which ends when their size changes.
     one_size: bool,
     /// When Telescope last changed the size itself (monotonic ns).
@@ -341,7 +341,7 @@ impl StreamOutputPlugin {
             phone_picked: true, phones: 0, h264_sizes: None, good_size: None, wanted_fps: DEFAULT_FPS, camera_max_fps: 0,
             overdrive: false, fast_pick: false, overdrive_modes: None, phone_overdrive: false, lens_sizes: Vec::new(),
             fps_current: 3, quality: DEFAULT_QUALITY, bitrate: 0, stop_for: None, fixed_bitrate: false, computer_slow: false, behind: None,
-            trim: None, pace: pace::Pace::default(), paced: None, resumed: None, others: others::Others::default(), trim_held: false, holds: Default::default(), fit: None, zoomed: false, view_taken: false, still_busy: false, one_size: false, trim_at: None, restoring: None, no_retrim: None,
+            trim: None, pace: pace::Pace::default(), paced: None, resumed: None, others: others::Others::default(), trim_held: false, holds: Default::default(), fit: None, zoomed: false, view_taken: false, still_busy: HashSet::new(), one_size: false, trim_at: None, restoring: None, no_retrim: None,
         };
         p.show_fps();
         p
@@ -799,7 +799,7 @@ impl StreamOutputPlugin {
     /// can't flap. A photo under way keeps the size it began at.
     fn reconsider_size(&mut self, host: &mut dyn Host) {
         let (Some(_), Some(live)) = (&self.stream, self.sizes.current()) else { return };
-        if !self.phone_picked || self.still_busy || self.one_size || self.own.is_some() {
+        if !self.phone_picked || !self.still_busy.is_empty() || self.one_size || self.own.is_some() {
             return;
         }
         let now = telescope_core::time::monotonic_ns();
@@ -1956,8 +1956,12 @@ impl StreamOutputPlugin {
                 self.view_taken = !owner.is_empty();
                 self.reconsider_size(host);
             }
-            Event::StillBusyChanged { busy, .. } => {
-                self.still_busy = *busy;
+            Event::StillBusyChanged { source_id, busy } => {
+                if *busy {
+                    self.still_busy.insert(source_id.clone());
+                } else {
+                    self.still_busy.remove(source_id);
+                }
                 self.reconsider_size(host);
             }
             Event::OneSizeWanted { on } => {
