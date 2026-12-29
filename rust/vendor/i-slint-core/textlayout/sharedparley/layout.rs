@@ -172,6 +172,11 @@ pub(super) fn layout(
     let mut para_y = 0.0;
     for para in paragraphs.iter_mut() {
         para.layout.break_all_lines(max_physical_width.map(|width| width.get()));
+        // Telescope patch: parley places a line by a width that can be short of its glyphs, so a narrower room keeps it in the box
+        let short = run_width(&para.layout) - para.layout.full_width();
+        if let Some(width) = max_physical_width.filter(|_| short > 0.01) {
+            para.layout.break_all_lines(Some(width.get() - short));
+        }
         para.layout.align(inputs.alignment, parley::AlignmentOptions::default());
 
         para.y = PhysicalLength::new(para_y);
@@ -205,7 +210,7 @@ pub(super) fn layout(
                         PhysicalLength::new(metrics.inline_min_coord + metrics.advance)
                     })
                     .fold(PhysicalLength::zero(), PhysicalLength::max),
-                _ => PhysicalLength::new(p.layout.full_width()),
+                _ => PhysicalLength::new(run_width(&p.layout).max(p.layout.full_width())),
             }
         })
         .fold(PhysicalLength::zero(), PhysicalLength::max);
@@ -239,6 +244,19 @@ pub(super) fn layout(
         line_breaking_inputs: inputs,
         broke_lines: true,
     }
+}
+
+/// Telescope patch: the widest line by its glyph runs; parley's own can leave out part of a cluster of several characters (Devanagari)
+fn run_width(layout: &parley::Layout<Brush>) -> f32 {
+    let line_width = |line: parley::Line<'_, Brush>| {
+        line.items()
+            .map(|item| match item {
+                parley::PositionedLayoutItem::GlyphRun(run) => run.advance(),
+                _ => 0.0,
+            })
+            .sum::<f32>()
+    };
+    layout.lines().map(line_width).fold(0.0, f32::max)
 }
 
 /// Where a `max-lines` limit cuts the text off: the (paragraph index, line index within that

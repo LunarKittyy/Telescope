@@ -185,3 +185,47 @@ fn every_line_of_a_wrapped_text_shows_at_every_scale() {
     }
     assert!(cut.is_empty(), "a line is missing:\n{}", cut.join("\n"));
 }
+
+const HINDI: &str = r##"
+import { Theme } from "@ui-kit/ui-kit.slint";
+export component Test inherits Window {
+    in property <string> said;
+    width: 700px;
+    height: 120px;
+    background: #000;
+    fit := Text { x: 10px; y: 10px; width: self.preferred-width; text: said; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; overflow: elide; }
+    Text { x: 10px; y: 50px; width: 600px; text: said; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; overflow: elide; horizontal-alignment: right; }
+    Text { x: 10px; y: 90px; width: fit.preferred-width; text: said; font-family: Theme.font; font-size: Theme.body; color: Theme.ink; overflow: elide; horizontal-alignment: center; }
+}
+"##;
+
+// Words whose last letters are one cluster of several characters, whose width parley gets short
+#[test]
+fn a_hindi_text_shows_whole_at_its_own_width() {
+    offscreen::install();
+    let def = compile::compile("hindi.slint", HINDI, Vec::new(), "Test").unwrap();
+    let ui = def.create().unwrap();
+    ui.show().unwrap();
+    for said in ["हर दिशा में", "लागू करें और फिर से लोड करें", "Telescope के इस्तेमाल लायक कोई ग्राफ़िक्स कार्ड नहीं मिला"] {
+        for scale in [1.0, 1.25, 2.0] {
+            ui.set_property("said", slint::SharedString::from(said).into()).unwrap();
+            offscreen::draw(ui.window(), 700.0, 120.0, scale).unwrap();
+            let shown = offscreen::repaint(ui.window(), true).unwrap().rgba;
+            // Clipped instead of elided, a text that fits looks the same
+            ItemRc::new_root(WindowInner::from_pub(ui.window()).component()).visit_descendants(|item| {
+                if let Some(text) = item.downcast::<ComplexText>() {
+                    text.as_pin_ref().overflow.set(i_slint_core::items::TextOverflow::Clip);
+                }
+                ControlFlow::<()>::Continue(())
+            });
+            let whole = offscreen::repaint(ui.window(), true).unwrap().rgba;
+            ItemRc::new_root(WindowInner::from_pub(ui.window()).component()).visit_descendants(|item| {
+                if let Some(text) = item.downcast::<ComplexText>() {
+                    text.as_pin_ref().overflow.set(i_slint_core::items::TextOverflow::Elide);
+                }
+                ControlFlow::<()>::Continue(())
+            });
+            assert!(shown == whole, "{said} is cut at {scale}x");
+        }
+    }
+}

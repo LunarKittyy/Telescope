@@ -1,4 +1,4 @@
-i-slint-core 1.18.1 from crates.io with seventeen additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
+i-slint-core 1.18.1 from crates.io with eighteen additions. The first is in properties.rs (search for "Telescope patch"): PropertyTracker::evaluate_as_dependency_root_keeping_invalidation.
 
 Why: the interpreter's geometry cache (vendor/slint-interpreter/PATCH.txt) uses a PropertyTracker per item. evaluate_as_dependency_root clears the tracker's dirty flag after running the
 closure, so a property the closure itself invalidates after reading it (an item whose width makes a ComponentContainer create its component, which sets a property height read earlier) is
@@ -84,3 +84,7 @@ a_dialog_of_a_card_out_of_view_is_still_read in app/tests/accessibility.rs. Drop
 Seventeenth addition, in textlayout/sharedparley/layout.rs (search for "Telescope patch"): paragraph_line_within_box leaves out how far the letters of a fallback font stick out of their line. A text's
 height is its lines' heights added up, but the check counted the letters' own height, so with Noto Sans CJK the last line of a wrapped Japanese text was dropped in a box of exactly its preferred-height.
 Drop it when upstream passes every_line_of_a_wrapped_text_shows_at_every_scale in crates/shell/tests/centred_words.rs.
+
+Eighteenth addition, in textlayout/sharedparley/layout.rs (search for "Telescope patch" at run_width): a line is as wide as its glyph runs. parley 0.11.1 can leave part of a cluster of several characters
+("करें") out of the line's width, so a Text at its own preferred width lost its last word to the ellipsis, all over the window in Hindi, and a right-aligned or centred one stuck out of its box. Drop it when
+parley counts it: a_hindi_text_shows_whole_at_its_own_width in crates/shell/tests/centred_words.rs passes without.
