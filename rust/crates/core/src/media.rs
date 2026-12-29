@@ -505,6 +505,10 @@ pub trait Media: Send + Sync {
         let _ = bytes;
         Err("pictures can't be read in this build".into())
     }
+    /// Whether open_network_stream can read SRT, which not every FFmpeg is built with.
+    fn reads_srt(&self) -> bool {
+        true
+    }
     /// The H.264 or H.265 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
     fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         let _ = (stream, open, notes);

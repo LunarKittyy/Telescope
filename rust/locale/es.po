@@ -5410,6 +5410,9 @@ msgstr "RTMP · puerto {port}"
 msgid "RTSP address"
 msgstr "Dirección RTSP"
 
+msgid "RTSP, RTMP or HTTP"
+msgstr ""
+
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
 
@@ -8864,6 +8867,9 @@ msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Esta computadora no está conectada a una red en este momento. Vincula por USB."
 
 msgid "This computer was too slow for H.265"
+msgstr ""
+
+msgid "This computer's version of Telescope can't receive SRT. Add an RTMP stream instead."
 msgstr ""
 
 msgid "This counts for every camera."

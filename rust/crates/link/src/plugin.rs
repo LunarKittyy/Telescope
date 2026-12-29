@@ -243,7 +243,7 @@ fn systems() -> [System; 5] {
     [System { id: "android", title: "Android".into(), sub: tr("Phone or tablet"), icon: "phone" },
      System { id: "ios", title: tr("iPhone and iPad"), sub: tr("With a free app or the browser"), icon: "phone" },
      System { id: "browser", title: tr("Browser camera"), sub: tr("Anything with a browser"), icon: "wifi" },
-     System { id: "network", title: tr("Network stream"), sub: tr("RTSP, SRT, RTMP or HTTP"), icon: "stream" },
+     System { id: "network", title: tr("Network stream"), sub: String::new(), icon: "stream" },
      System { id: "program", title: tr("Another program"), icon: "monitor",
               sub: tr(if cfg!(target_os = "linux") { n_("Through PipeWire on this computer") } else { n_("Through Spout on this computer") }) }]
 }
@@ -1983,8 +1983,10 @@ impl ConnectionPlugin {
             return self.ways(&self.add_system).iter().map(|k| row(k, &self.add_system, false)).collect();
         }
         let systems = systems();
+        // What a stream can come in depends on the FFmpeg here, which its kind knows
+        let network = self.ways("network").first().map_or_else(String::new, |k| k.sub.clone());
         let mut rows: Vec<Value> = systems.iter().filter(|s| !self.ways(s.id).is_empty() || (s.id == "program" && self.programs_off))
-            .map(|s| json!({"id": format!("{SYSTEM}{}", s.id), "title": s.title, "sub": s.sub, "icon": s.icon, "system": s.id, "tile": true})).collect();
+            .map(|s| json!({"id": format!("{SYSTEM}{}", s.id), "title": s.title, "sub": if s.sub.is_empty() { &network } else { &s.sub }, "icon": s.icon, "system": s.id, "tile": true})).collect();
         rows.extend(self.add_kinds().iter().filter(|k| !k.systems.iter().any(|named| systems.iter().any(|s| s.id == named))).map(|k| row(k, "", true)));
         rows
     }

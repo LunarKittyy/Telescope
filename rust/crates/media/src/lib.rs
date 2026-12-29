@@ -482,6 +482,15 @@ impl Media for FfmpegMedia {
         read_picture(bytes, ffmpeg_available())
     }
 
+    fn reads_srt(&self) -> bool {
+        #[cfg(ffmpeg)]
+        if ffmpeg_available() {
+            return netfeed::reads_srt();
+        }
+        // Without FFmpeg nothing opens and the error says so
+        true
+    }
+
     fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         #[cfg(ffmpeg)]
         if ffmpeg_available() {

@@ -876,7 +876,7 @@ fn a_start_right_behind_a_stop_waits_for_the_port() {
     let over = Duration::from_millis(400);
     let rtmp: fn(u16) -> NetworkStream = |port| NetworkStream::RtmpListen { port };
     // Homebrew's FFmpeg has no SRT
-    let srt: &[fn(u16) -> NetworkStream] = if cfg!(target_os = "macos") { &[] } else { &[|port| NetworkStream::SrtListen { port }] };
+    let srt: &[fn(u16) -> NetworkStream] = if FfmpegMedia.reads_srt() { &[|port| NetworkStream::SrtListen { port }] } else { &[] };
     for stream in srt.iter().chain([&rtmp]) {
         let port = free_port();
         let (first, second) = (OpenStop::default(), OpenStop::default());
@@ -890,6 +890,16 @@ fn a_start_right_behind_a_stop_waits_for_the_port() {
         second.stop();
         assert_eq!(after.recv_timeout(Duration::from_secs(3)).map(|opened| opened.err()), Ok(Some(NetworkError::Stopped)));
     }
+}
+
+/// What reads_srt says is what an open runs into.
+#[test]
+fn srt_is_listened_for_where_this_ffmpeg_has_it() {
+    let stop = OpenStop::default();
+    let opened = open_in_thread(NetworkStream::SrtListen { port: free_port() }, stop.clone());
+    let failed = opened.recv_timeout(Duration::from_millis(400)).ok();
+    stop.stop();
+    assert_eq!(failed.is_none(), FfmpegMedia.reads_srt(), "{:?}", failed.map(|opened| opened.err()));
 }
 
 #[test]
