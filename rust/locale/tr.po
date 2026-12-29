@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "Senin yerini bir çöp adam alır."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "Güncelleme indirilirken bir yayın başladı. Yayını durdur ve güncellemeyi yeniden dene."
 
@@ -1816,9 +1813,6 @@ msgstr "Açık renk kağıt üzerinde koyu yazı"
 
 msgid "Datamosh"
 msgstr "Datamosh"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "Datamosh bulaşması"
@@ -6973,9 +6967,6 @@ msgstr "Görüntüden çık. Kısa bir geri sayımdan sonra boş oda çekilir."
 msgid "Steps"
 msgstr "Adım sayısı"
 
-msgid "Stick figure"
-msgstr "Çöp adam"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Son seriler hâlâ birleştiriliyor. Birazdan tekrar dene."
 
@@ -11570,6 +11561,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "Adının altında rolün gibi daha küçük bir satır. İstemiyorsan boş bırak"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "Senin yerini bir çöp adam alır."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "AMD ve Intel ekran kartları, Telescope ile gelen PyAV'nin dahil etmediği VA-API üzerinden kod çözer. Telescope bunun yerine buna sahip bir sürümü kullanabilir."
 
@@ -13412,6 +13406,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "Görüntüden dışarı çık: kısa bir geri sayımdan sonra çekilir"
+
+#~ msgid "Stick figure"
+#~ msgstr "Çöp adam"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

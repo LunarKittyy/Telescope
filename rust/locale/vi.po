@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "Một người que sẽ thế chỗ bạn."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "Một luồng truyền phát đã bắt đầu trong lúc bản cập nhật đang tải về. Hãy dừng truyền phát rồi cập nhật lại."
 
@@ -1813,9 +1810,6 @@ msgstr "Chữ đậm hơn trên nền giấy sáng hơn"
 
 msgid "Datamosh"
 msgstr "Datamosh"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "Vệt nhòe datamosh"
@@ -6958,9 +6952,6 @@ msgstr "Bước ra khỏi ảnh. Phòng trống sẽ được chụp sau vài gi
 msgid "Steps"
 msgstr "Số bước"
 
-msgid "Stick figure"
-msgstr "Người que"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Vẫn đang ghép những dải cuối. Hãy thử lại sau ít phút."
 
@@ -11542,6 +11533,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "Dòng nhỏ hơn dưới tên của bạn, chẳng hạn như vai trò. Để trống nếu không dùng"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "Một người que sẽ thế chỗ bạn."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Card đồ họa AMD và Intel giải mã qua VA-API, thứ mà PyAV đi kèm với Telescope không có. Thay vào đó, Telescope có thể sử dụng phiên bản có hỗ trợ tính năng này."
 
@@ -13383,6 +13377,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "Bước ra khỏi khung hình: ảnh sẽ được chụp sau một đoạn đếm ngược ngắn"
+
+#~ msgid "Stick figure"
+#~ msgstr "Người que"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

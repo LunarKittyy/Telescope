@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "Um boneco de palito toma o seu lugar."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "Uma transmissão começou enquanto a atualização era baixada. Pare a transmissão e atualize de novo."
 
@@ -1816,9 +1813,6 @@ msgstr "Escrita mais escura em papel mais claro"
 
 msgid "Datamosh"
 msgstr "Datamosh"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "Borrão do datamosh"
@@ -6973,9 +6967,6 @@ msgstr "Saia da imagem. O ambiente vazio é capturado após uma breve contagem r
 msgid "Steps"
 msgstr "Passos"
 
-msgid "Stick figure"
-msgstr "Boneco de palito"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Ainda mesclando as últimas sequências. Tente de novo daqui a pouco."
 
@@ -11570,6 +11561,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "Uma linha menor sob o seu nome, como o seu cargo. Deixe em branco se não quiser"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "Um boneco de palito toma o seu lugar."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Placas de vídeo AMD e Intel fazem a decodificação via VA-API, um recurso que o PyAV incluído no Telescope não possui. O Telescope pode usar uma versão com esse recurso."
 
@@ -13412,6 +13406,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "Saia da imagem: a captura é feita após uma breve contagem regressiva"
+
+#~ msgid "Stick figure"
+#~ msgstr "Boneco de palito"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "Twoje miejsce zajmuje patyczak."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "Strumieniowanie zaczęło się podczas pobierania aktualizacji. Zatrzymaj strumieniowanie i zaktualizuj ponownie."
 
@@ -1819,9 +1816,6 @@ msgstr "Ciemniejszy tekst na jaśniejszym papierze"
 
 msgid "Datamosh"
 msgstr "Datamosh"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "Smużenie datamosh"
@@ -6988,9 +6982,6 @@ msgstr "Wyjdź z kadru. Zdjęcie pustego pokoju zostanie zrobione po krótkim od
 msgid "Steps"
 msgstr "Kroki"
 
-msgid "Stick figure"
-msgstr "Patyczak"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Wciąż trwa scalanie ostatnich sekwencji. Spróbuj ponownie za chwilę."
 
@@ -11598,6 +11589,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "Mniejszy wiersz pod imieniem i nazwiskiem, np. twoja rola. Pozostaw puste, jeśli brak"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "Twoje miejsce zajmuje patyczak."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Karty graficzne AMD i Intel dekodują obraz przez VA-API, czego nie obsługuje PyAV dostarczany z Telescope. Telescope może zamiast tego użyć wersji, która to obsługuje."
 
@@ -13441,6 +13435,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "Wyjdź z kadru: zdjęcie zostanie zrobione po krótkim odliczaniu"
+
+#~ msgid "Stick figure"
+#~ msgstr "Patyczak"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

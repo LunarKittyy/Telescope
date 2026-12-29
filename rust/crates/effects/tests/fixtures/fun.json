@@ -21,9 +21,7 @@
    "spread": 20,
    "across": false,
    "plate": true,
-   "clones": false,
-   "lines": [],
-   "heads": []
+   "clones": false
   },
   {
    "name": "the cloak with hard edges",
@@ -38,9 +36,7 @@
    "spread": 20,
    "across": false,
    "plate": true,
-   "clones": false,
-   "lines": [],
-   "heads": []
+   "clones": false
   },
   {
    "name": "clones",
@@ -55,9 +51,7 @@
    "spread": 20,
    "across": false,
    "plate": true,
-   "clones": true,
-   "lines": [],
-   "heads": []
+   "clones": true
   },
   {
    "name": "slit-scan down",
@@ -77,9 +71,7 @@
    "spread": 12,
    "across": false,
    "plate": false,
-   "clones": false,
-   "lines": [],
-   "heads": []
+   "clones": false
   },
   {
    "name": "slit-scan across",
@@ -99,9 +91,7 @@
    "spread": 12,
    "across": true,
    "plate": false,
-   "clones": false,
-   "lines": [],
-   "heads": []
+   "clones": false
   },
   {
    "name": "light painting",
@@ -119,9 +109,7 @@
    "spread": 20,
    "across": false,
    "plate": false,
-   "clones": false,
-   "lines": [],
-   "heads": []
+   "clones": false
   },
   {
    "name": "light painting, long trails",
@@ -139,9 +127,7 @@
    "spread": 20,
    "across": false,
    "plate": false,
-   "clones": false,
-   "lines": [],
-   "heads": []
+   "clones": false
   },
   {
    "name": "a CRT",
@@ -156,9 +142,7 @@
    "spread": 20,
    "across": false,
    "plate": false,
-   "clones": false,
-   "lines": [],
-   "heads": []
+   "clones": false
   },
   {
    "name": "ascii",
@@ -173,101 +157,7 @@
    "spread": 20,
    "across": false,
    "plate": false,
-   "clones": false,
-   "lines": [],
-   "heads": []
-  },
-  {
-   "name": "a stick figure on paper",
-   "effect": "stick",
-   "frames": [
-    "fun_person.rgba"
-   ],
-   "file": "fun_09.rgba",
-   "edges": 3,
-   "fade": 5,
-   "brightness": 6,
-   "spread": 20,
-   "across": false,
-   "plate": false,
-   "clones": false,
-   "lines": [
-    [
-     [
-      0.2,
-      0.2
-     ],
-     [
-      0.8,
-      0.8
-     ]
-    ],
-    [
-     [
-      0.5,
-      0.5
-     ],
-     [
-      0.3,
-      0.9
-     ]
-    ]
-   ],
-   "heads": [
-    [
-     [
-      0.5,
-      0.3
-     ],
-     0.1
-    ]
-   ]
-  },
-  {
-   "name": "a stick figure on the room",
-   "effect": "stick",
-   "frames": [
-    "fun_person.rgba"
-   ],
-   "file": "fun_10.rgba",
-   "edges": 3,
-   "fade": 5,
-   "brightness": 6,
-   "spread": 20,
-   "across": false,
-   "plate": true,
-   "clones": false,
-   "lines": [
-    [
-     [
-      0.2,
-      0.2
-     ],
-     [
-      0.8,
-      0.8
-     ]
-    ],
-    [
-     [
-      0.5,
-      0.5
-     ],
-     [
-      0.3,
-      0.9
-     ]
-    ]
-   ],
-   "heads": [
-    [
-     [
-      0.5,
-      0.3
-     ],
-     0.1
-    ]
-   ]
+   "clones": false
   },
   {
    "name": "game boy",
@@ -282,9 +172,7 @@
    "spread": 20,
    "across": false,
    "plate": false,
-   "clones": false,
-   "lines": [],
-   "heads": []
+   "clones": false
   }
  ]
 }

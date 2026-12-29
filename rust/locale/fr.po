@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "Un bonhomme allumette prend votre place."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "Une diffusion a démarré pendant le téléchargement de la mise à jour. Arrêtez la diffusion, puis mettez à jour à nouveau."
 
@@ -1816,9 +1813,6 @@ msgstr "Écriture plus foncée sur papier plus clair"
 
 msgid "Datamosh"
 msgstr "Datamosh"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "Bavure du datamosh"
@@ -6973,9 +6967,6 @@ msgstr "Sortez du champ. La pièce vide est capturée après un court compte à 
 msgid "Steps"
 msgstr "Étapes"
 
-msgid "Stick figure"
-msgstr "Bonhomme allumette"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Les dernières séries sont encore en cours de fusion. Réessayez dans un instant."
 
@@ -11570,6 +11561,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "Une ligne plus petite sous votre nom, comme votre rôle. Laissez vide pour ne rien afficher"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "Un bonhomme allumette prend votre place."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Les cartes graphiques AMD et Intel effectuent le décodage via VA-API, que le PyAV fourni avec Telescope n'intègre pas. Telescope peut utiliser une version le prenant en charge à la place."
 
@@ -13412,6 +13406,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "Sortez du champ : la capture est prise après un court compte à rebours"
+
+#~ msgid "Stick figure"
+#~ msgstr "Bonhomme allumette"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

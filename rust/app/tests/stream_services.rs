@@ -640,7 +640,7 @@ fn a_poll_reaches_the_poller_and_no_other_plugin() {
 }
 
 #[test]
-fn packet_steps_stay_with_the_panels_and_both_streams_get_a_keyframe() {
+fn packet_steps_stay_on_the_stream_they_were_put_on() {
     struct Nothing;
     impl telescope_core::host::PacketStepFactory for Nothing {
         fn make(&self) -> Box<dyn telescope_core::host::PacketStep> {
@@ -659,10 +659,20 @@ fn packet_steps_stay_with_the_panels_and_both_streams_get_a_keyframe() {
     assert!(r.worker(1).packets.on() && !r.worker(0).packets.on());
     let keyframes = |id: &str| r.link.control(id).sent.lock().unwrap().iter().filter(|s| s["action"] == "keyframe").count();
     let before = (keyframes("pixel"), keyframes("oneplus"));
-    r.w.with_flow(|flow, host| flow.focus_stream(host, "pixel"));
+    for id in ["pixel", "oneplus", "pixel"] {
+        r.w.with_flow(|flow, host| flow.focus_stream(host, id));
+        r.pump();
+        assert!(r.worker(1).packets.on() && !r.worker(0).packets.on());
+    }
+    assert_eq!((keyframes("pixel"), keyframes("oneplus")), before, "neither picture starts again");
+    // One that starts again comes back with them
+    r.w.with_flow(|flow, host| flow.reconnect_stream(host, Some("oneplus")));
+    r.until("it's back", |r| r.workers_made() == 3);
     r.pump();
-    assert!(r.worker(0).packets.on() && !r.worker(1).packets.on());
-    assert_eq!((keyframes("pixel"), keyframes("oneplus")), (before.0 + 1, before.1 + 1), "a start for the new one, the picture back on the one left");
+    assert!(r.worker(2).packets.on());
+    r.w.state.borrow_mut().forget_device_settings("oneplus");
+    r.w.process();
+    assert!(!r.worker(2).packets.on(), "a camera that's removed keeps nothing");
 }
 
 #[test]

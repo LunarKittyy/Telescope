@@ -95,11 +95,11 @@ fn runs(r: &Rig, worker: usize, owner: &str) -> bool {
     running(r, worker).iter().any(|o| o == owner)
 }
 
-struct Plain;
+struct Plain(&'static str);
 
 impl FrameContext for Plain {
     fn source_id(&self) -> &str {
-        ""
+        self.0
     }
     fn person_mask(&self, _frame: &Frame) -> Option<Arc<Vec<u8>>> {
         None
@@ -120,11 +120,15 @@ fn picture() -> Frame {
 /// picture() through the steps a worker runs now, as bytes. Each CPU step is real; a shader needs a graphics card, so a test
 /// picks an effect that has none.
 fn through(r: &Rig, worker: usize) -> Vec<u8> {
+    through_with(r, worker, picture())
+}
+
+/// The same for this picture.
+fn through_with(r: &Rig, worker: usize, mut frame: Frame) -> Vec<u8> {
     let w = r.worker(worker);
-    let mut frame = picture();
     for staged in w.staged.lock().unwrap().iter_mut() {
         match &mut staged.step {
-            FrameStep::Cpu(step) => step.process(&mut frame, &Plain),
+            FrameStep::Cpu(step) => step.process(&mut frame, &Plain(["pixel", "oneplus"][worker])),
             FrameStep::Shader(_) | FrameStep::Either(..) => assert_ne!(staged.owner, "fun_pack", "pick a CPU effect"),
         }
     }
@@ -147,6 +151,65 @@ fn a_fun_pack_effect_stays_on_the_camera_it_was_turned_on_for() {
     assert_eq!(through(&r, 1), *picture().data);
     on(&r, "oneplus");
     assert_eq!(effect(&r), "off");
+    r.w.stop_all_streams();
+    r.pump();
+}
+
+/// picture() with someone standing in it.
+fn someone() -> Frame {
+    let mut frame = picture();
+    for y in 8..30 {
+        frame.data_mut()[y * 64 + 20..y * 64 + 40].fill(255);
+    }
+    frame
+}
+
+/// Takes the empty room on the camera the panels show.
+fn take_room(r: &Rig, worker: usize) {
+    ui(r, "fun_pack", "card", "plate-clicked", vec![]);
+    for _ in 0..3 {
+        r.w.state.borrow_mut().deliver_to("fun_pack", &Event::TimerFired { owner: "fun_pack".into(), token: "tick".into() });
+    }
+    through(r, worker);
+    r.w.process();
+    r.pump();
+}
+
+#[test]
+fn a_cloak_stays_on_its_camera_through_selecting_stopping_and_starting_again() {
+    let r = per_camera("cloak-stays");
+    r.start();
+    pick_effect(&r, "cloak");
+    take_room(&r, 0);
+    let gone = through_with(&r, 0, someone());
+    let (seen, room) = (someone(), picture());
+    let far = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(a, b)| a.abs_diff(**b) > 40).count();
+    assert!(far(&gone, &room.data) < 40 && far(&seen.data, &room.data) > 300, "{}", far(&gone, &room.data));
+    second(&r);
+    for id in ["pixel", "oneplus", "pixel", "oneplus"] {
+        assert_eq!(through_with(&r, 0, someone()), gone, "before {id} is selected");
+        on(&r, id);
+        assert_eq!(through_with(&r, 0, someone()), gone, "{id} is selected");
+        assert_eq!(through_with(&r, 1, someone()), *seen.data, "the other camera has nothing on");
+    }
+    // Off on the other camera alone, and a reset there
+    pick_effect(&r, "cloak");
+    pick_effect(&r, "off");
+    ui(&r, "fun_pack", "card", "reset-clicked", vec![]);
+    assert_eq!(through_with(&r, 0, someone()), gone);
+    // Its stream ends and starts again
+    on(&r, "pixel");
+    r.w.with_flow(|flow, host| flow.reconnect_stream(host, Some("pixel")));
+    r.until("it's back", |r| r.workers_made() == 3);
+    r.pump();
+    let w = r.worker(2);
+    let mut frame = someone();
+    for staged in w.staged.lock().unwrap().iter_mut() {
+        if let FrameStep::Cpu(step) = &mut staged.step {
+            step.process(&mut frame, &Plain("pixel"));
+        }
+    }
+    assert_eq!(*frame.data, gone, "after a new start");
     r.w.stop_all_streams();
     r.pump();
 }

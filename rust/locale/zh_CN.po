@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "由火柴人代替你。"
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "更新下载期间开始了串流。请停止串流后再更新。"
 
@@ -1813,9 +1810,6 @@ msgstr "浅色纸面深色字迹"
 
 msgid "Datamosh"
 msgstr "Datamosh"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "Datamosh 拖影"
@@ -6958,9 +6952,6 @@ msgstr "请离开画面。短暂倒计时后将拍下空背景。"
 msgid "Steps"
 msgstr "步数"
 
-msgid "Stick figure"
-msgstr "火柴人"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "仍在合并最后一组包围，请稍后再试。"
 
@@ -11542,6 +11533,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "姓名下方的较小文字行，例如职位。留空则不显示"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "由火柴人代替你。"
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "AMD 和 Intel 显卡通过 VA-API 解码，而 Telescope 自带的 PyAV 未包含此功能。Telescope 可以改用支持 VA-API 的版本。"
 
@@ -13383,6 +13377,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "走出画面：倒计时结束后拍摄"
+
+#~ msgid "Stick figure"
+#~ msgstr "火柴人"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

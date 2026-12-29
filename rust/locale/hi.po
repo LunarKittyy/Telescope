@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "आपकी जगह एक स्टिक फ़िगर आ जाता है."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "अपडेट डाउनलोड होते समय स्ट्रीमिंग शुरू हो गई. स्ट्रीमिंग रोकें और फिर से अपडेट करें."
 
@@ -1816,9 +1813,6 @@ msgstr "हल्के कागज़ पर गहरी लिखावट"
 
 msgid "Datamosh"
 msgstr "डेटामाश"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "डेटामाश स्मियर"
@@ -6973,9 +6967,6 @@ msgstr "तस्वीर से बाहर हटें. छोटे का
 msgid "Steps"
 msgstr "स्टेप्स"
 
-msgid "Stick figure"
-msgstr "स्टिक फ़िगर"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "आखिरी ब्रैकेट अभी भी मर्ज हो रहे हैं. थोड़ी देर बाद फिर कोशिश करें."
 
@@ -11570,6 +11561,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "आपके नाम के नीचे एक छोटी लाइन, जैसे आपका पद. कुछ न दिखाने के लिए इसे खाली छोड़ें"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "आपकी जगह एक स्टिक फ़िगर आ जाता है."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "AMD और Intel ग्राफ़िक्स कार्ड VA-API के ज़रिए डिकोड करते हैं, जिसे Telescope के साथ आने वाला PyAV शामिल नहीं करता. इसके बजाय Telescope ऐसे PyAV का इस्तेमाल कर सकता है जिसमें यह सुविधा हो."
 
@@ -13412,6 +13406,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "तस्वीर से बाहर हटें: थोड़ी उलटी गिनती के बाद तस्वीर ली जाएगी"
+
+#~ msgid "Stick figure"
+#~ msgstr "स्टिक फ़िगर"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

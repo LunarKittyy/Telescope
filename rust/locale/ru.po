@@ -157,9 +157,6 @@ msgstr ""
 msgid "A smaller share is sharper but noisier."
 msgstr ""
 
-msgid "A stick figure takes your place."
-msgstr "Схематичный человечек встает на твое место."
-
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "Трансляция началась, пока скачивалось обновление. Останови трансляцию и обнови снова."
 
@@ -1819,9 +1816,6 @@ msgstr "Более темный текст на более светлой бум
 
 msgid "Datamosh"
 msgstr "Датамошинг"
-
-msgid "Datamosh only works on the camera in the preview"
-msgstr ""
 
 msgid "Datamosh smear"
 msgstr "Смазывание датамошинга"
@@ -6988,9 +6982,6 @@ msgstr "Выйди из кадра. Снимок пустой комнаты б�
 msgid "Steps"
 msgstr "Шаги"
 
-msgid "Stick figure"
-msgstr "Схематичный человечек"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Последние серии еще совмещаются. Попробуй через минуту."
 
@@ -11598,6 +11589,9 @@ msgstr "∞"
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "Строка поменьше под твоим именем, например роль. Оставь пустой, если не нужна"
 
+#~ msgid "A stick figure takes your place."
+#~ msgstr "Схематичный человечек встает на твое место."
+
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "Видеокарты AMD и Intel декодируют через VA-API, поддержка которого отсутствует в поставляемом с Telescope пакете PyAV. Telescope может вместо этого использовать версию с его поддержкой."
 
@@ -13441,6 +13435,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "Выйди из кадра: снимок будет сделан после короткого отсчета"
+
+#~ msgid "Stick figure"
+#~ msgstr "Схематичный человечек"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."
