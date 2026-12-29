@@ -226,6 +226,10 @@ pub trait FrameStore: Send + Sync {
     fn pipeline_epoch(&self) -> u64 {
         0
     }
+    /// FrameSlot::sending for whatever sends pictures it made of several streams: held from the last look at pipeline_epoch until the picture is out.
+    fn sending(&self) -> Option<crate::media::Sending<'_>> {
+        None
+    }
     /// Whether a picture of source_id's stream, whose steps began under the pipeline epoch `entered` (FrameContext::entry_epoch), is from before a plugin
     /// began hiding something on it (Host::set_hiding), so it can still show that and mustn't go out as it is.
     fn owes_hiding(&self, _source_id: Option<&str>, _entered: u64) -> bool {

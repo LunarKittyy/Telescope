@@ -933,6 +933,8 @@ pub trait FrameSlot: Send + Sync {
     fn sending(&self) -> Option<Sending<'_>> {
         None
     }
+    /// Waits for the pictures on their way out now, a tenth of a second at most (OnTheWay::wait).
+    fn wait_for_sending(&self) {}
     /// Steps that hide came into this stream with `epoch`: no picture made before it leaves any more (Leave::ok), and one on its way is out once this returns.
     fn leave_only_from(&self, _epoch: u64) {}
     /// The epoch last given to leave_only_from, 0 before any.

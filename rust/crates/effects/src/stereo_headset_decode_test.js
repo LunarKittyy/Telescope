@@ -40,6 +40,8 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
   socket.onmessage({ data: {} });
   pending.shift()(first);
   await tick();
+  assert.strictEqual(bitmap(), null, "a picture isn't shown before Telescope says so");
+  socket.onmessage({ data: "show" });
   assert.strictEqual(bitmap(), first);
   assert.deepStrictEqual(acks, ["ack"], "a decoded picture is acknowledged, so the next one can be sent");
 
@@ -50,8 +52,19 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
   const late = picture();
   pending.shift()(late);
   await tick();
+  socket.onmessage({ data: "show" });
   assert.strictEqual(bitmap(), null, "black stays");
   assert.strictEqual(closed, 2, "the shown picture and the late one were closed");
+
+  // and black drops one that is decoded and waits to be shown
+  const unshown = picture();
+  socket.onmessage({ data: {} });
+  pending.shift()(unshown);
+  await tick();
+  socket.onmessage({ data: "blank" });
+  socket.onmessage({ data: "show" });
+  assert.strictEqual(bitmap(), null, "black stays");
+  assert.strictEqual(closed, 3);
 
   // the same when the socket closes, and a picture waiting behind the one decoding is dropped too
   socket.onmessage({ data: {} });
@@ -68,6 +81,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
   socket.onmessage({ data: {} });
   pending.shift()(next);
   await tick();
+  socket.onmessage({ data: "show" });
   assert.strictEqual(bitmap(), next);
 
   // a picture that can't be decoded is acknowledged too, or the headset would wait for ever
