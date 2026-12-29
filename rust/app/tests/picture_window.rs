@@ -614,10 +614,11 @@ fn stage(shot: &telescope_shell::offscreen::Picture) -> (u32, u32, Vec<String>) 
     ((x1 + 1 - x0) as u32, (y1 + 1 - y0) as u32, wrong)
 }
 
-#[test]
-fn the_picture_in_the_editor_has_its_own_shape_with_nothing_around_it() {
+telescope_core::shares!(the_picture_in_the_editor_has_its_own_shape_with_nothing_around_it: a, b, c, d);
+
+fn the_picture_in_the_editor_has_its_own_shape_with_nothing_around_it(share: telescope_core::testing::Share) {
     let mut wrong = Vec::new();
-    for (w, h) in [(1920, 1080), (1440, 1080), (1080, 1080), (1080, 1920)] {
+    for (w, h) in share.of([(1920, 1080), (1440, 1080), (1080, 1080), (1080, 1920)]) {
         let green = json!({"name": "Green", "tiles": [], "background": "#00ff00"});
         let config = json!({"plugins": {"on": ["composite"]}, "selected_device": "pixel", "cameras": joined(),
             "plugin_configs": {"composite": {"on": true, "layout": green, "layouts": [green]}}});

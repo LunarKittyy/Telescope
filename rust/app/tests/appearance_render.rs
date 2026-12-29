@@ -41,6 +41,8 @@ pub(crate) fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugi
     let pictures = telescope_effects::shared::picture_reader(media.clone());
     let web: Arc<dyn telescope_core::web::Web> = Arc::new(telescope_link::web::SystemWeb);
     let server = telescope_link::browser::plugin::system_server(web, telescope_core::testing::scratch_dir("browser-camera"), media.clone());
+    // On air shows the computer's addresses, which a network can change between two pictures
+    let web = telescope_core::testing::FakeWeb { addresses: vec!["192.168.1.20".into(), "10.0.0.20".into()].into(), ..Default::default() };
     let mut plugins: Vec<Box<dyn Plugin>> = vec![
         Box::new(telescope_setup::setup::SetupPlugin::new(outputs.clone(), link.clone(), media, "1.0", telescope_setup::setup::Language::found(&[])).for_platform(!WINDOWS.with(|w| w.get()))),
         Box::new(telescope_link::plugin::ConnectionPlugin::new(link, telescope_link::shared::Shared::new(Arc::new(NoTunnels))).with_outputs(outputs.clone())),
@@ -71,7 +73,7 @@ pub(crate) fn every_plugin(bus: &telescope_core::BusSender) -> Vec<Box<dyn Plugi
         Box::new(telescope_system::startup::StartupPlugin::new(Arc::new(NoAutostart))),
         Box::new(telescope_effects::photos::PhotosPlugin::new()),
         Box::new(telescope_effects::qr_reader::QrReaderPlugin::new()),
-        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(telescope_link::web::SystemWeb))),
+        Box::new(telescope_effects::on_air_plugin::OnAirPlugin::new(Arc::new(web))),
         Box::new(telescope_setup::monitoring::MonitoringPlugin::new()),
         Box::new(telescope_setup::stats::StatsPlugin::new()),
     ];
@@ -491,13 +493,14 @@ fn columns_match(a: &[(i32, i32)], b: &[(i32, i32)]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x.0 - y.0).abs() <= 1 && (x.1 - y.1).abs() <= 1)
 }
 
-#[test]
-fn every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes() {
+telescope_core::shares!(every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes: a, b, c);
+
+fn every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes(share: telescope_core::testing::Share) {
     let w = build("appearance-render");
     let before = everything(&w, "before");
     let mut problems: Vec<String> = Vec::new();
     let mut all: Vec<(String, Seen)> = Vec::new();
-    for (name, appearance) in steps() {
+    for (name, appearance) in share.of(steps()) {
         choose(&w, appearance);
         let seen = everything(&w, name);
         // The columns stay where they are: only text size and density may change what is inside a card, never where the cards sit across
@@ -537,16 +540,16 @@ fn every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes() 
         problems.extend(s.problems.iter().cloned());
     }
     if let Some(dir) = shots() {
-        save(&dir, "steps", &all);
-        save(&dir, "before", &before);
+        save(&dir, &format!("steps-{}", share.part), &all);
+        save(&dir, &format!("before-{}", share.part), &before);
         for tab in ["general", "devices", "video", "audio", "plugins", "shortcuts", "about"] {
             let pictures: Vec<&Picture> = all.iter().filter(|(n, _)| n.starts_with(&format!("settings-{tab}-"))).map(|(_, s)| &s.picture).collect();
             if !pictures.is_empty() {
-                sheet(&pictures, 4).save_png(&dir.join(format!("sheet-settings-{tab}.png"))).unwrap();
+                sheet(&pictures, 4).save_png(&dir.join(format!("sheet-settings-{tab}-{}.png", share.part))).unwrap();
             }
         }
         let mains: Vec<&Picture> = all.iter().filter(|(n, _)| n.starts_with("main-")).map(|(_, s)| &s.picture).collect();
-        sheet(&mains, 4).save_png(&dir.join("sheet-main.png")).unwrap();
+        sheet(&mains, 4).save_png(&dir.join(format!("sheet-main-{}.png", share.part))).unwrap();
     }
     telescope_shell::settings::forget();
     w.shut_down();
@@ -555,12 +558,13 @@ fn every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes() 
     assert!(problems.is_empty(), "{} things wrong:\n{}", problems.len(), problems.join("\n"));
 }
 
-#[test]
-fn contrast_is_drawn_in_each_look() {
+telescope_core::shares!(contrast_is_drawn_in_each_look: a, b, c, d);
+
+fn contrast_is_drawn_in_each_look(share: telescope_core::testing::Share) {
     let w = build("appearance-contrast");
     let mut all: Vec<(String, Seen)> = Vec::new();
     let mut problems = Vec::new();
-    for (name, l) in [("dark", Look::Dark), ("classic", Look::Classic), ("oled", Look::Oled), ("light", Look::Light)] {
+    for (name, l) in share.of([("dark", Look::Dark), ("classic", Look::Classic), ("oled", Look::Oled), ("light", Look::Light)]) {
         look(&w, l);
         choose(&w, Appearance::default());
         let normal = everything(&w, &format!("{name}-normal"));
@@ -581,10 +585,10 @@ fn contrast_is_drawn_in_each_look() {
         all.extend(high);
     }
     if let Some(dir) = shots() {
-        save(&dir, "contrast", &all);
+        save(&dir, &format!("contrast-{}", share.part), &all);
         for tab in ["main", "settings-general", "settings-video", "settings-plugins"] {
             let pictures: Vec<&Picture> = all.iter().filter(|(n, _)| n.starts_with(&format!("{tab}-"))).map(|(_, s)| &s.picture).collect();
-            sheet(&pictures, 4).save_png(&dir.join(format!("sheet-contrast-{tab}.png"))).unwrap();
+            sheet(&pictures, 4).save_png(&dir.join(format!("sheet-contrast-{tab}-{}.png", share.part))).unwrap();
         }
     }
     telescope_shell::settings::forget();

@@ -19,7 +19,9 @@ fn one_of_each() -> Vec<String> {
         .collect()
 }
 
-telescope_core::shares!(every_kind_works_with_the_keyboard_and_a_screen_reader: a, b, c, d, e, f, g, h);
+telescope_core::shares!(every_kind_works_with_the_keyboard_and_a_screen_reader:
+    n01, n02, n03, n04, n05, n06, n07, n08, n09, n10, n11, n12, n13, n14, n15, n16, n17, n18, n19, n20,
+    n21, n22, n23, n24, n25, n26, n27, n28, n29, n30, n31, n32, n33, n34, n35, n36, n37, n38, n39, n40);
 
 fn every_kind_works_with_the_keyboard_and_a_screen_reader(share: telescope_core::testing::Share) {
     let ids: Vec<String> = share.of(one_of_each()).collect();

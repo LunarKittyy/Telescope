@@ -74,7 +74,10 @@ fn two_reading(name: &str, shown: &str, oneplus: Value, reader: telescope_effect
     show(&r, shown);
     // Output tells a phone its numbers a moment after the panels came, which isn't what a test here waits for
     forget_sent(&r);
-    r.until("Output's numbers", |r| r.link.control(shown).actions().iter().any(|(a, _)| a == "fps_target"));
+    r.until("Output's numbers", |r| {
+        r.tick(100);
+        r.link.control(shown).actions().iter().any(|(a, _)| a == "fps_target")
+    });
     r
 }
 
@@ -86,12 +89,19 @@ pub fn show(r: &Rig, id: &str) {
 }
 
 pub fn host<T>(r: &Rig, f: impl FnOnce(&mut dyn telescope_core::Host) -> T) -> T {
+    let out = host_at_once(r, f);
+    r.pump();
+    out
+}
+
+/// host() for what is done by the time it returns, with nothing left to a thread.
+fn host_at_once<T>(r: &Rig, f: impl FnOnce(&mut dyn telescope_core::Host) -> T) -> T {
     let mut state = r.w.state.borrow_mut();
     let me = state.index("panel").unwrap();
     let out = state.call(me, |_, host| f(host)).unwrap();
     drop(state);
     r.w.process();
-    r.pump();
+    r.tick(1);
     out
 }
 
@@ -224,12 +234,19 @@ fn ways(a: &ActionSpec) -> Vec<Value> {
     out
 }
 
-/// Every action about one camera, one after the other, for oneplus: named while the panels are on pixel, or not named with the panels on it.
-fn day(name: &str, camera: Option<&str>) -> Vec<(String, Outcome)> {
+/// Plugins that finish on a thread what an action asks for.
+const ON_A_THREAD: [&str; 3] = ["colour_grading", "background", "chroma_key"];
+
+/// Every action of these plugins about one camera, one after the other, for oneplus: named while the panels are on pixel, or not named with the
+/// panels on it.
+fn day(name: &str, camera: Option<&str>, mine: &[&String]) -> Vec<(String, Outcome)> {
     let r = two(name, if camera.is_some() { "pixel" } else { "oneplus" });
     let came_with: Map<String, Value> = PLUGINS.iter().map(|p| (p.to_string(), r.w.state.borrow().plugin_config(p).unwrap())).collect();
     let mut out = Vec::new();
-    for (plugin, a) in listed(&r).into_iter().filter(|(_, a)| about_one_camera(&a.id) && !a.id.starts_with("presets.") && a.id != "photos.take") {
+    forget_sent(&r);
+    // Of one moment for the whole day, so what comes late is noticed too
+    let before = camera.map(|_| shown_here(&r));
+    for (plugin, a) in asked_here(&r).into_iter().filter(|(plugin, _)| mine.contains(&plugin)) {
         for params in ways(&a) {
             // These two begin on the preview, which has a test of its own below
             if params["option"] == "Datamosh" || a.id == "desk.on" {
@@ -239,31 +256,54 @@ fn day(name: &str, camera: Option<&str>) -> Vec<(String, Outcome)> {
                 if released && params["mode"] != "hold" {
                     continue;
                 }
-                forget_sent(&r);
-                let before = camera.map(|_| shown_here(&r));
-                let said = if released { release(&r, &plugin, &a.id, &params, camera); None } else { run(&r, &plugin, &a.id, &params, camera) };
+                r.link.control("oneplus").sent.lock().unwrap().clear();
+                let asked = with_camera(&params, camera);
+                let said = host_at_once(&r, |host| if released { host.release_action(&plugin, &a.id, &asked); None } else { host.run_action(&plugin, &a.id, &asked) });
+                if ON_A_THREAD.contains(&plugin.as_str()) {
+                    r.pump();
+                }
                 let what = format!("{} {params} {}", a.id, if released { "released" } else { "" });
-                if let Some(before) = before {
-                    untouched(&r, &before, &what);
+                if let Some(before) = &before {
+                    untouched(&r, before, &what);
                 }
                 let config = match camera {
-                    Some(id) => Some(saved(&r, id)[&plugin].clone()).filter(|c| *c != json!({})).unwrap_or_else(|| came_with[&plugin].clone()),
+                    Some(id) => Some(host_at_once(&r, |host| host.device_config(Some(id), &plugin))).filter(|c| *c != json!({})).unwrap_or_else(|| came_with[&plugin].clone()),
                     None => r.w.state.borrow().plugin_config(&plugin).unwrap(),
                 };
                 out.push((what, Outcome { said, sent: sent(&r, "oneplus"), config, picture: made_of(&r, 1) }));
             }
         }
     }
+    r.pump();
+    if let Some(before) = &before {
+        untouched(&r, before, "something in the end");
+    }
     r.w.stop_all_streams();
     r.pump();
     out
 }
 
-#[test]
-fn every_action_does_there_what_it_does_with_the_panels_on_it() {
-    let there = day("for-there", None);
-    let named = day("for-named", Some("oneplus"));
-    assert!(there.len() > 150, "{}", there.len());
+/// The actions a day goes through: presets and photos have tests of their own.
+fn asked_here(r: &Rig) -> Vec<(String, ActionSpec)> {
+    listed(r).into_iter().filter(|(_, a)| about_one_camera(&a.id) && !a.id.starts_with("presets.") && a.id != "photos.take").collect()
+}
+
+telescope_core::shares!(every_action_does_there_what_it_does_with_the_panels_on_it: a, b, c, d, e, f, g, h);
+
+fn every_action_does_there_what_it_does_with_the_panels_on_it(share: telescope_core::testing::Share) {
+    let mut ways_of = std::collections::BTreeMap::<String, usize>::new();
+    // Gone again before the next one, as there is one window at a time
+    for (plugin, a) in asked_here(&two("for-counting", "pixel")) {
+        *ways_of.entry(plugin).or_default() += ways(&a).len();
+    }
+    assert!(ways_of.values().sum::<usize>() > 130, "{ways_of:?}");
+    // One plugin's actions go one after the other in the same test, and the ones with the most are apart
+    let mut plugins: Vec<&String> = ways_of.keys().collect();
+    plugins.sort_by_key(|plugin| std::cmp::Reverse(ways_of[*plugin]));
+    let mine: Vec<&String> = share.of(plugins).collect();
+    let there = day("for-there", None, &mine);
+    let named = day("for-named", Some("oneplus"), &mine);
+    assert!(there.len() >= mine.len() && !mine.is_empty() && there.len() == named.len());
     let mut wrong = Vec::new();
     for ((what, there), (_, named)) in there.iter().zip(&named) {
         if there != named {

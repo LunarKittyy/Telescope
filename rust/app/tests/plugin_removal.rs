@@ -402,7 +402,9 @@ fn halves(names: &[String], sets: u32) -> Vec<BTreeSet<String>> {
     sets
 }
 
-telescope_core::shares!(the_app_starts_streams_and_quits_without_any_one_optional_plugin: a, b, c, d, e, f, g, h, i);
+telescope_core::shares!(the_app_starts_streams_and_quits_without_any_one_optional_plugin:
+    n01, n02, n03, n04, n05, n06, n07, n08, n09, n10, n11, n12, n13, n14, n15, n16, n17, n18, n19, n20,
+    n21, n22);
 
 /// With everything on and with each plugin that can be left out off, which is what GitHub runs (TELESCOPE_FULL_SWEEPS=true, on pull requests too).
 /// Without that, for a quick run on your own computer, half of them are off at a time, eight times over.

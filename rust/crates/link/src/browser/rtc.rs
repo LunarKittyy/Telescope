@@ -146,6 +146,8 @@ pub struct StrSession {
     codec: String,
     stop: Arc<AtomicBool>,
     keyframe: Arc<AtomicBool>,
+    /// How long until a keyframe that didn't come is asked for again.
+    keyframe_again: Duration,
 }
 
 /// Makes a StrSession per offer, offering the addresses `addresses` gives at that moment.
@@ -158,7 +160,14 @@ impl StrSession {
     /// `addresses` are the ones the browser may reach this computer on; `opus` makes the mic's decoder.
     pub fn new(addresses: Vec<IpAddr>, opus: Arc<dyn Fn() -> Option<Box<dyn AudioDecoder>> + Send + Sync>, video: VideoSink,
                audio: AudioSink) -> StrSession {
-        StrSession { addresses, opus, sinks: Some((video, audio)), codec: String::new(), stop: Arc::default(), keyframe: Arc::default() }
+        StrSession { addresses, opus, sinks: Some((video, audio)), codec: String::new(), stop: Arc::default(), keyframe: Arc::default(), keyframe_again: KEYFRAME_AGAIN }
+    }
+
+    /// Asks for a missing keyframe again after this long, for a test that doesn't sit through the real wait.
+    #[doc(hidden)]
+    pub fn keyframe_again(mut self, after: Duration) -> StrSession {
+        self.keyframe_again = after;
+        self
     }
 
     /// What aiortc answered with, which the same browsers send evenly to: Constrained Baseline first, as the page asks, since a
@@ -210,11 +219,11 @@ impl RtcSession for StrSession {
             return Err(RtcError("the browser offered no video codec this computer decodes".into()));
         }
         log::info!("Browser camera: WebRTC answered with {}", self.codec);
-        let (stop, keyframe, opus) = (self.stop.clone(), self.keyframe.clone(), self.opus.clone());
+        let (stop, keyframe, again, opus) = (self.stop.clone(), self.keyframe.clone(), self.keyframe_again, self.opus.clone());
         let (started, ready) = mpsc::channel();
         std::thread::Builder::new().name("browser-rtc".into()).spawn(move || {
             let _ = started.send(());
-            run(rtc, &sockets, &stop, &keyframe, video, audio, opus.as_ref()(), max_kbps);
+            run(rtc, &sockets, &stop, (&keyframe, again), video, audio, opus.as_ref()(), max_kbps);
         }).map_err(|e| RtcError(e.to_string()))?;
         ready.recv_timeout(ANSWER_TIMEOUT).map_err(|_| RtcError("the connection's thread didn't start".into()))?;
         Ok(tune_answer(&sdp, max_kbps))
@@ -287,17 +296,17 @@ impl Drop for Waiter<'_> {
 }
 
 /// The connection until it's closed or the browser goes.
-fn run(mut rtc: Rtc, sockets: &[UdpSocket], stop: &AtomicBool, keyframe: &AtomicBool, mut video: VideoSink, mut audio: AudioSink,
+fn run(mut rtc: Rtc, sockets: &[UdpSocket], stop: &AtomicBool, (keyframe, again): (&AtomicBool, Duration), mut video: VideoSink, mut audio: AudioSink,
        mut opus: Option<Box<dyn AudioDecoder>>, max_kbps: u32) {
     let mut buf = vec![0u8; 2000];
     let mut waiter = Waiter::new(sockets);
     let mut video_mid: Option<Mid> = None;
     let (mut frames, mut received, mut since, mut per_frame) = (0u64, 0u64, Instant::now(), 0u64);
-    let mut asked = Instant::now() - KEYFRAME_AGAIN;
+    let mut asked = Instant::now() - again;
     let mut told = Instant::now() - REMB_EVERY;
     while !stop.load(Ordering::SeqCst) && rtc.is_alive() {
         // The wish stands until a keyframe comes: a request can be lost, or too early for the stream to be known yet
-        if keyframe.load(Ordering::SeqCst) && asked.elapsed() >= KEYFRAME_AGAIN {
+        if keyframe.load(Ordering::SeqCst) && asked.elapsed() >= again {
             if let Some(mut writer) = video_mid.and_then(|mid| rtc.writer(mid)) {
                 match writer.request_keyframe(None, KeyframeRequestKind::Pli) {
                     Ok(()) => asked = Instant::now(),

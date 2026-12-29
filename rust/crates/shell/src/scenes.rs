@@ -643,6 +643,12 @@ pub(crate) fn settle(w: &std::rc::Rc<window::Window>) {
         if crate::offscreen::pump() {
             quiet = Instant::now();
             rest = quiet;
+        } else if crate::offscreen::all_asleep(AT_REST) {
+            w.process();
+            // Nothing comes any more, unless that started something
+            if !crate::offscreen::pump() && crate::offscreen::all_asleep(AT_REST) {
+                break;
+            }
         } else if crate::offscreen::others_at_work() != Some(false) {
             rest = Instant::now();
         }

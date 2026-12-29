@@ -347,6 +347,7 @@ fn back_on_a_tile_its_state_is_asked_for_again() {
     let control = r.link.control("pixel");
     let state = state_with(json!({"battery": 12}));
     *control.refresh_answer.lock().unwrap() = Some(state.clone());
+    control.asked_soon.store(true, Ordering::SeqCst);
     focus(&r, "pixel");
     r.until("the phone answered, for this stream", |r| r.did_hear(&format!("panel bus state {state}"))); // as it is now, not as it was when the stream started
     assert_eq!(control.refreshed.load(Ordering::SeqCst), 1);

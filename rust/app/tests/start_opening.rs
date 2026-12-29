@@ -64,9 +64,10 @@ fn looks() -> impl Iterator<Item = &'static str> {
     telescope_core::start::LOOKS.iter().map(|l| l.id).chain([""])
 }
 
-#[test]
-fn an_opening_plays_to_its_end() {
-    for look in looks() {
+telescope_core::shares!(an_opening_plays_to_its_end: a, b, c, d);
+
+fn an_opening_plays_to_its_end(share: telescope_core::testing::Share) {
+    for look in share.of(looks()) {
         let stage = Stage::new(look);
         (1..=3).for_each(|step| stage.step(step));
         stage.first_picture();
@@ -79,9 +80,10 @@ fn an_opening_plays_to_its_end() {
     }
 }
 
-#[test]
-fn a_stream_that_stops_while_it_opens_leaves_the_stage() {
-    for look in looks() {
+telescope_core::shares!(a_stream_that_stops_while_it_opens_leaves_the_stage: a, b, c, d, e, f, g);
+
+fn a_stream_that_stops_while_it_opens_leaves_the_stage(share: telescope_core::testing::Share) {
+    for look in share.of(looks()) {
         let stage = Stage::new(look);
         for shown in [1, 10, 30] {
             stage.step(3);

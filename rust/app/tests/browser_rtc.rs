@@ -144,8 +144,9 @@ fn a_keyframe_is_asked_for_until_one_comes() {
     let (video, audio) = (feed.clone(), feed.clone());
     let opus = Arc::new(|| FfmpegMedia.opus_decoder().ok() as Option<Box<dyn AudioDecoder>>);
     let loopback: Vec<IpAddr> = vec![[127, 0, 0, 1].into()];
+    let again = Duration::from_millis(100);
     let mut session = StrSession::new(loopback, opus, Box::new(move |codec, data, size, made| video.put_video(gen, codec, data, size, made)),
-                                      Box::new(move |pcm| audio.put_audio(gen, &pcm)));
+                                      Box::new(move |pcm| audio.put_audio(gen, &pcm))).keyframe_again(again);
     // Before the connection is up, when no request can leave yet
     session.want_keyframe();
     tell.send(session.answer(&offer, 4000).unwrap()).unwrap();
@@ -160,7 +161,7 @@ fn a_keyframe_is_asked_for_until_one_comes() {
     *others.lock().unwrap() = vec![keyframe];
     std::thread::sleep(Duration::from_millis(300));
     let settled = asked.load(Ordering::SeqCst);
-    std::thread::sleep(Duration::from_millis(2500));
+    std::thread::sleep(again * 4);
     assert_eq!(asked.load(Ordering::SeqCst), settled, "the keyframe came, so the asking stops");
     session.close();
     stop.store(true, Ordering::SeqCst);

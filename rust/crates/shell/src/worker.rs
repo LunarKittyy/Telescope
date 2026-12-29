@@ -3608,13 +3608,13 @@ mod tests {
     fn fps_change_rebuilds_the_vcam_without_reopening_the_phone_stream() {
         let (opener, opens) = scripted(vec![Some(flowing(1, 500))]);
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
-        let w = started(WorkerSetup { fps: 24, canvas: (Some(4), Some(4)), ..setup(opener) }, &cams, &log);
+        let w = start_with(short(), WorkerSetup { fps: 24, canvas: (Some(4), Some(4)), ..setup(opener) }, Arc::new(FakeMedia), &cams, &log);
         wait_for(|| cams.sent.lock().unwrap().len() >= 2);
         w.update_output(None, None, Some(15));
         wait_for(|| cams.opened.lock().unwrap().len() == 2);
         let sent = cams.sent.lock().unwrap().len();
         wait_for(|| cams.sent.lock().unwrap().len() > sent);
-        std::thread::sleep(DROP_RETRY_DELAY + Duration::from_millis(300)); // long enough for a reconnect to have shown
+        std::thread::sleep((short().dropped)(0) + Duration::from_millis(300)); // long enough for a reconnect to have shown
         assert_eq!(cams.opened.lock().unwrap().iter().map(|o| o.3).collect::<Vec<_>>(), [24, 15]);
         assert_eq!((opens.calls(), opens.gone()), (1, 0), "the same phone connection throughout");
         w.stop();
@@ -4785,7 +4785,8 @@ mod tests {
     /// Steps that hide things are handed over just as a frame arrives, which takes them and then never goes out. The feed stalls right after, so the picture on the camera has to be hidden without another frame.
     fn hides_after_a_frame_that_never_came_out(leaves: Leaves, gate: Option<Arc<crate::handover::ViewGate>>, lose_the_next: impl FnOnce(&AtomicBool)) {
         let cams = Arc::new(Cams::default());
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_millis(600)), Step::Frame(201), Step::Pause(Duration::from_secs(30))])]);
+        let next = Arc::new(AtomicBool::new(false));
+        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), flag(&next), Step::Frame(201), Step::Pause(Duration::from_secs(30))])]);
         let fails = Arc::new(AtomicBool::new(false));
         let media = WithPipeline(Box::new({
             let fails = fails.clone();
@@ -4798,6 +4799,7 @@ mod tests {
         lose_the_next(&fails);
         // set_steps in two halves: the frame gets in between putting the steps down and hiding the picture that is out
         *w.shared.next_steps.lock().unwrap() = Some((privacy_step(), 0, 0));
+        next.store(true, Ordering::SeqCst);
         wait_for(|| w.shared.next_steps.lock().unwrap().is_none());
         w.shared.hide_cached();
         wait_for(|| cams.sent.lock().unwrap().last() == Some(&7));
@@ -4861,7 +4863,8 @@ mod tests {
     #[test]
     fn steps_a_frame_took_before_the_window_hid_the_cached_one_still_move_the_hiding_count() {
         let (cams, log) = (Arc::new(Cams::default()), Arc::new(Mutex::new(Vec::new())));
-        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), Step::Pause(Duration::from_millis(600)), Step::Frame(201), Step::Pause(Duration::from_secs(30))])]);
+        let next = Arc::new(AtomicBool::new(false));
+        let (opener, _opens) = scripted(vec![Some(vec![Step::Frame(200), flag(&next), Step::Frame(201), Step::Pause(Duration::from_secs(30))])]);
         let asked = Arc::new(AtomicBool::new(false));
         let media = WithPipeline(Box::new({
             let asked = asked.clone();
@@ -4872,6 +4875,7 @@ mod tests {
         let before = w.shared.hidings.load(Ordering::SeqCst);
         // Handed over but not hidden on the cached frame: the next frame takes them
         *w.shared.next_steps.lock().unwrap() = Some((privacy_step(), 0, 0));
+        next.store(true, Ordering::SeqCst);
         wait_for(|| cams.sent.lock().unwrap().contains(&7));
         assert!(w.shared.hidings.load(Ordering::SeqCst) > before, "the queue of frames made under the old steps would still go out first");
         w.stop();
@@ -4946,7 +4950,7 @@ mod tests {
         let (cams, log) = (Arc::new(Cams::default()), Log::default());
         // The reader waits for its next picture, so the test plays its take_handover with the pause between the lock and the flag
         let (old, _) = scripted(vec![Some(vec![Step::Frame(1), Step::Pause(Duration::from_secs(60))])]);
-        let waits = Waits { take: Duration::from_secs(1), ..short() };
+        let waits = Waits { take: Duration::from_millis(400), ..short() };
         let w = start_with(waits, setup(old), Arc::new(FakeMedia), &cams, &log);
         wait_for(|| !cams.sent.lock().unwrap().is_empty());
         let (new, _) = scripted(vec![Some(flowing(77, 3000))]);
@@ -7037,9 +7041,12 @@ mod tests {
         (w, cams, made, forgotten)
     }
 
+    /// Between two pictures for a camera nobody reads, in the tests about that.
+    const SELDOM: Duration = Duration::from_millis(200);
+
     /// A worker on an endless feed with a camera whose readers can be told, and a way to say one came or left.
     fn with_readers(unsure: bool) -> (StreamWorker, Arc<Cams>, Told) {
-        let waits = Waits { unread: UNREAD_EVERY / 2, unread_after: UNREAD_AFTER / 2, ..Waits::default() };
+        let waits = Waits { unread: SELDOM, unread_after: SELDOM * 2, ..Waits::default() };
         let cams = Arc::new(Cams::default());
         cams.watchable.store(true, Ordering::SeqCst);
         cams.unsure.store(unsure, Ordering::SeqCst);
@@ -7049,29 +7056,38 @@ mod tests {
         (w, cams, told)
     }
 
-    /// How many pictures the camera is sent in `time`.
-    fn sent_in(cams: &Cams, time: Duration) -> usize {
-        let before = cams.sent.lock().unwrap().len();
+    /// Whether the camera is sent only a picture now and then during `time`, however long a busy computer makes of it.
+    fn few_in(cams: &Cams, time: Duration) -> bool {
+        let sent = || cams.sent.lock().unwrap().len();
+        let (began, before) = (Instant::now(), sent());
         std::thread::sleep(time);
-        cams.sent.lock().unwrap().len() - before
+        let few = sent() - before;
+        println!("{few} pictures in {:?}", began.elapsed());
+        (1..=began.elapsed().div_duration_f32(SELDOM) as usize + 1).contains(&few)
+    }
+
+    /// Whether the camera is sent pictures as they come, which is several in the time between two that it gets now and then.
+    fn all_of_them(cams: &Cams) -> bool {
+        let (began, before) = (Instant::now(), cams.sent.lock().unwrap().len());
+        wait_for(|| cams.sent.lock().unwrap().len() > before + 5);
+        println!("6 pictures in {:?}", began.elapsed());
+        began.elapsed() < SELDOM * 3
     }
 
     #[test]
     fn a_camera_nobody_reads_gets_a_picture_now_and_then_and_every_one_once_somebody_does() {
         let (w, cams, told) = with_readers(false);
         told(false);
-        std::thread::sleep(Duration::from_millis(100));
-        let few = sent_in(&cams, Duration::from_millis(750));
-        assert!((1..=3).contains(&few), "{few} pictures in 0.75 s with no reader yet");
+        std::thread::sleep(SELDOM / 5);
+        assert!(few_in(&cams, SELDOM * 3 / 2), "no reader yet");
         told(true);
-        std::thread::sleep(Duration::from_millis(100));
+        std::thread::sleep(SELDOM / 5);
         told(false);
-        assert!(sent_in(&cams, Duration::from_millis(500)) > 5, "an app that comes right back misses nothing");
-        std::thread::sleep(Duration::from_millis(750));
-        let few = sent_in(&cams, Duration::from_millis(1250));
-        assert!((1..=4).contains(&few), "{few} pictures in 1.25 s with nobody reading");
+        assert!(all_of_them(&cams), "an app that comes right back misses nothing");
+        std::thread::sleep(SELDOM * 2);
+        assert!(few_in(&cams, SELDOM * 5 / 2), "nobody reads");
         told(true);
-        assert!(sent_in(&cams, Duration::from_millis(500)) > 5, "a reader gets them all at once");
+        assert!(all_of_them(&cams), "a reader gets them all at once");
         w.stop();
         assert!(cams.reads.lock().unwrap().is_none(), "the watch ends with the camera");
     }
@@ -7080,8 +7096,8 @@ mod tests {
     fn a_camera_whose_readers_cant_be_told_for_sure_gets_every_picture() {
         let (w, cams, told) = with_readers(true);
         told(false);
-        std::thread::sleep(Duration::from_millis(1250));
-        assert!(sent_in(&cams, Duration::from_millis(500)) > 5);
+        std::thread::sleep(SELDOM * 5 / 2);
+        assert!(all_of_them(&cams));
         w.stop();
     }
 

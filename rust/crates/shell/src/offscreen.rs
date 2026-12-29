@@ -119,6 +119,94 @@ pub fn others_at_work() -> Option<bool> {
     Some(false)
 }
 
+/// Lets what other threads are at land, for checking that something didn't happen: this long, or until each of them sleeps past it and none
+/// sent anything. The timers' clock goes on by all of it either way.
+pub fn land(within: Duration) {
+    let start = Instant::now();
+    let mut clock_there = FROZEN_AT.lock().unwrap().is_some();
+    while start.elapsed() < within {
+        if !all_asleep(within) {
+            std::thread::sleep(Duration::from_millis(1));
+            pump();
+        } else if !pump() {
+            if std::mem::replace(&mut clock_there, true) {
+                return;
+            }
+            // Rounded up, as a sleep takes no less than it was asked for
+            skip(within.saturating_sub(start.elapsed()) + Duration::from_millis(1));
+        }
+    }
+    pump();
+}
+
+/// Whether every other thread was asleep at one moment and none wakes by itself within this time. False also where that can't be told.
+pub fn all_asleep(within: Duration) -> bool {
+    sleepers(within).is_some_and(|before| sleepers(within) == Some(before))
+}
+
+/// Every other thread and how often it has run, or None when one is at work or wakes too soon. The same answer twice means that none ran in between.
+fn sleepers(within: Duration) -> Option<Vec<(std::ffi::OsString, String)>> {
+    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        return None;
+    }
+    let this = std::fs::read_link("/proc/thread-self").ok()?;
+    let mut all = Vec::new();
+    for task in std::fs::read_dir("/proc/self/task").ok()? {
+        let task = task.ok()?;
+        if Some(task.file_name().as_os_str()) == this.file_name() {
+            continue;
+        }
+        let read = |file: &str| std::fs::read_to_string(task.path().join(file)).ok();
+        // Read before the rest, so a turn it has after this shows the second time
+        let turns = read("schedstat").filter(|turns| !turns.ends_with(" 0\n"))?;
+        let sleeps = read("stat")?.rsplit_once(") ")?.1.starts_with('S');
+        if !sleeps || !read("children")?.trim().is_empty() || !waits_past(&read("syscall")?, within)? {
+            return None;
+        }
+        all.push((task.file_name(), turns));
+    }
+    Some(all)
+}
+
+/// Whether a thread in this system call (its number, then what it was given) only waits for another thread, something to read or a clock that
+/// is further off than `within`. A sleep doesn't say when it began, so its whole length counts: nobody can count on when it ends.
+fn waits_past(call: &str, within: Duration) -> Option<bool> {
+    const FUTEX: u64 = 202;
+    const CLOCK_NANOSLEEP: u64 = 230;
+    const ACCEPT4: u64 = 288;
+    const EPOLL_WAIT: u64 = 232;
+    const FUTEX_WAIT: u64 = 0;
+    const FUTEX_WAIT_BITSET: u64 = 9;
+    const FUTEX_PRIVATE: u64 = 128;
+    let mut words = call.split_whitespace();
+    // "running" is no number
+    let number: u64 = words.next()?.parse().ok()?;
+    let given: Vec<u64> = words.map(|word| u64::from_str_radix(word.trim_start_matches("0x"), 16).ok()).collect::<Option<_>>()?;
+    let (time, from_boot) = match (number, given.get(..4)?) {
+        (ACCEPT4, _) => return Some(true),
+        // Milliseconds in an int, where below 0 is no limit
+        (EPOLL_WAIT, [_, _, _, limit]) => return Some(u128::try_from(*limit as i32).map_or(true, |limit| limit > within.as_millis())),
+        (FUTEX, [_, wait, _, 0]) if [FUTEX_WAIT, FUTEX_WAIT_BITSET].contains(&(wait & !FUTEX_PRIVATE)) => return Some(true),
+        (FUTEX, [_, wait, _, limit]) if wait & !FUTEX_PRIVATE == FUTEX_WAIT_BITSET => (*limit, true),
+        (CLOCK_NANOSLEEP, [_, 0, length, _]) => (*length, false),
+        _ => return None,
+    };
+    let time = own_memory(time)?;
+    Some(time.checked_sub(if from_boot { telescope_core::time::monotonic_ns() } else { 0 })? > within.as_nanos() as u64)
+}
+
+/// The time (seconds, then nanoseconds) another thread left at this address for its system call, in nanoseconds. Read through the system, since
+/// that thread may be gone by now.
+fn own_memory(address: u64) -> Option<u64> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut memory = std::fs::File::open("/proc/self/mem").ok()?;
+    memory.seek(SeekFrom::Start(address)).ok()?;
+    let mut time = [[0; 8]; 2];
+    memory.read_exact(time.as_flattened_mut()).ok()?;
+    let [seconds, rest] = time.map(u64::from_ne_bytes);
+    seconds.checked_mul(1_000_000_000)?.checked_add(rest)
+}
+
 /// Stops real time from moving the clock until the guard is dropped, so a test can check a timer's edges exactly.
 pub fn freeze_clock() -> FrozenClock {
     let now = Platform::duration_since_start(&Offscreen);
@@ -277,4 +365,60 @@ pub fn draw(window: &slint::Window, width: f32, height: f32, scale: f32) -> Opti
     });
     let rgba = opaque(&buffer);
     Some(Picture { width: pw, height: ph, rgba })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Elsewhere it's a plain wait for the whole time
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[test]
+    fn what_a_thread_is_at_has_landed() {
+        use std::sync::mpsc;
+        /// Tells the event loop, and gives whether it did.
+        fn teller(before: impl FnOnce() + Send + 'static) -> &'static std::sync::atomic::AtomicBool {
+            let told: &'static std::sync::atomic::AtomicBool = Box::leak(Box::default());
+            std::thread::spawn(move || {
+                before();
+                Proxy.invoke_from_event_loop(Box::new(|| told.store(true, Ordering::SeqCst))).unwrap();
+            });
+            told
+        }
+        install();
+        for _ in 0..20 {
+            // It works, wakes a second one that works too, or looks at a clock
+            let busy = || { let end = Instant::now() + Duration::from_millis(4); while Instant::now() < end {} };
+            let (wake, woken) = mpsc::channel::<()>();
+            let second = teller(move || { woken.recv().unwrap(); busy(); });
+            let first = teller(move || { busy(); wake.send(()).unwrap(); });
+            // After the other two are done
+            let timed = teller(|| std::thread::sleep(Duration::from_millis(14)));
+            land(Duration::from_secs(10));
+            assert!(first.load(Ordering::SeqCst) && second.load(Ordering::SeqCst) && timed.load(Ordering::SeqCst));
+        }
+    }
+
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[test]
+    fn only_a_thread_that_sleeps_past_the_time_isnt_waited_for() {
+        std::thread::spawn(|| std::thread::sleep(Duration::from_secs(600)));
+        // Not at once: it has to get there, and other tests may be at work
+        let end = Instant::now() + Duration::from_secs(20);
+        while !all_asleep(Duration::from_millis(15)) {
+            assert!(Instant::now() < end, "a long sleep counts as work");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(!all_asleep(Duration::from_secs(601)), "it wakes within that");
+    }
+
+    #[test]
+    fn timers_get_as_far_whether_threads_sleep_or_not() {
+        install();
+        let due = Rc::new(std::cell::Cell::new(false));
+        let then = due.clone();
+        slint::Timer::single_shot(Duration::from_millis(15), move || then.set(true));
+        land(Duration::from_millis(15));
+        assert!(due.get());
+    }
 }

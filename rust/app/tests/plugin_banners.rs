@@ -68,9 +68,13 @@ fn polled(r: &Rig) {
 fn monitoring_fetch_emits_only_valid_battery_state() {
     let r = watched("monitoring-fetch");
     let control = r.link.control("pixel");
+    control.asked_soon.store(true, Ordering::SeqCst);
     *control.state.lock().unwrap() = Some(reads(80, false, 25.0));
     on_air(&r);
-    r.until("the first reading", |r| battery(r) == "80%");
+    r.until("the first reading", |r| {
+        r.tick(50);
+        battery(r) == "80%"
+    });
 
     let mut no_battery = reads(80, false, 25.0);
     no_battery.as_object_mut().unwrap().remove("battery");
@@ -78,6 +82,7 @@ fn monitoring_fetch_emits_only_valid_battery_state() {
         let shown = battery(&r);
         *control.state.lock().unwrap() = answer;
         polled(&r);
+        assert_eq!(battery(&r), shown);
         // The reading after it says that one was taken in: nothing else was shown in between
         *control.state.lock().unwrap() = Some(reads(next, false, 25.0));
         let next = format!("{next}%");
@@ -113,9 +118,13 @@ fn monitoring_drops_a_reading_from_a_stream_that_ended() {
 fn monitoring_poll_starts_daemon_fetch_thread() {
     let r = watched("monitoring-poll");
     let control = r.link.control("pixel");
+    control.asked_soon.store(true, Ordering::SeqCst);
     *control.state.lock().unwrap() = Some(reads(80, false, 25.0));
     on_air(&r);
-    r.until("the stream's own first fetch", |r| battery(r) == "80%");
+    r.until("the stream's own first fetch", |r| {
+        r.tick(50);
+        battery(r) == "80%"
+    });
     let before = control.asked.load(Ordering::SeqCst);
     // A phone that doesn't answer: this thread carries on, the fetch waits on its own
     control.stalled.store(true, Ordering::SeqCst);

@@ -652,7 +652,10 @@ mod tests {
     }
 
     fn closed_by_server(sock: &mut TcpStream, within: Duration) -> bool {
-        sock.set_read_timeout(Some(within)).unwrap();
+        // A Mac takes no more settings for a socket the other side has closed
+        if sock.set_read_timeout(Some(within)).is_err() {
+            return true;
+        }
         let mut b = [0u8; 1];
         match sock.read(&mut b) {
             Ok(0) => true,

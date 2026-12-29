@@ -67,10 +67,11 @@ fn edges_off(tile: &Tile, sent: &Rgb, size: (u32, u32)) -> f64 {
     off(ends(&small[cy * w..(cy + 1) * w], cx), ends(&real_row, cx)).max(off(ends(&small_column, cy), ends(&real_column, cy)))
 }
 
-#[test]
-fn every_box_is_where_it_is_in_what_goes_out() {
+telescope_core::shares!(every_box_is_where_it_is_in_what_goes_out: a, b, c, d);
+
+fn every_box_is_where_it_is_in_what_goes_out(share: telescope_core::testing::Share) {
     let mut worst: (f64, String) = (0.0, String::new());
-    for output in OUTPUTS {
+    for output in share.of(OUTPUTS) {
         for layout in layouts() {
             for tile in &layout.tiles {
                 // What goes out is the same whatever room the list has

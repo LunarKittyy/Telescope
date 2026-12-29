@@ -64,6 +64,8 @@ pub struct Control {
     pub resent: AtomicU32,
     pub closed: AtomicBool,
     pub retargeted: Mutex<Vec<String>>,
+    /// Its state is asked for right after a stream began, for a test that waits for that.
+    pub asked_soon: AtomicBool,
     /// The lens and zoom commands numbered as the real client does, from 1.
     pub order: Mutex<(u64, CommandOrder)>,
 }
@@ -102,6 +104,9 @@ impl PhoneControl for Control {
         let answer = self.state.lock().unwrap().clone();
         self.answered.fetch_add(1, Ordering::SeqCst);
         answer
+    }
+    fn state_after(&self) -> Duration {
+        Duration::from_millis(if self.asked_soon.load(Ordering::SeqCst) { 100 } else { 1500 })
     }
     fn retarget(&self, stream_base: &str) {
         self.retargeted.lock().unwrap().push(stream_base.into());
@@ -237,6 +242,17 @@ impl FakeLink {
             phones.remove(id);
         }
         drop(phones);
+        self.release.notify_all();
+    }
+
+    /// Every wake and stop held up goes on.
+    fn let_go(&self) {
+        self.hold_after_progress.store(false, Ordering::SeqCst);
+        self.stops_hang.store(false, Ordering::SeqCst);
+        // A test that panicked may have poisoned these
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        self.held_phones.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        *held = false;
         self.release.notify_all();
     }
 
@@ -775,6 +791,8 @@ pub struct Rig {
 
 impl Drop for Rig {
     fn drop(&mut self) {
+        // Quitting would wait its longest for a phone the test still holds up
+        self.link.let_go();
         // Threads asking these phones about their state stop now, not on the next test's window
         // A test that panicked may have poisoned the lock, and a second panic here would abort the whole run
         self.link.controls.lock().unwrap_or_else(|e| e.into_inner()).values().for_each(|c| c.close());
@@ -909,10 +927,7 @@ impl Rig {
 
     /// Lets what's in flight land, for checking that something didn't happen.
     pub fn pump(&self) {
-        for _ in 0..3 {
-            std::thread::sleep(Duration::from_millis(5));
-            offscreen::pump();
-        }
+        offscreen::land(Duration::from_millis(15));
     }
 
     /// Moves the clock on and lets what came due run.

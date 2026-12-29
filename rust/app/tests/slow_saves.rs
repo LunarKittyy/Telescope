@@ -9,7 +9,7 @@ use telescope_core::plugin::Plugin;
 use telescope_shell::shell::State;
 
 /// What one write takes here. A click may take half of it, which leaves room for a busy computer.
-const SLOW: Duration = Duration::from_millis(1000);
+const SLOW: Duration = Duration::from_millis(700);
 
 fn panel(heard: &rig::Log) -> Vec<Box<dyn Plugin>> {
     let mut panel = Listener::new("panel", heard);
@@ -35,26 +35,32 @@ const CLICKS: [Click; 7] = [
     ("the settings read again", |s| _ = s.file.load()),
 ];
 
-/// How long each click takes with writes this slow.
-fn clicks(name: &str, aside: bool, (read, write): (Duration, Duration)) -> Vec<(&'static str, Duration)> {
-    CLICKS.iter().enumerate().map(|(i, (what, click))| {
-        let file = ConfigFile::at(telescope_core::testing::scratch_dir(&format!("{name}-{i}")).join(CONFIG_FILENAME));
-        assert!(file.save(&mut json!({"selected_device": "pixel", "devices": {"pixel": {"plugin_configs": {}}, "oneplus": {"plugin_configs": {}}}})));
-        if aside {
-            file.save_aside(|| {});
-        }
-        let mut s = State::new(ConfigFile::at(file.path()));
-        s.load_builtins(panel(&Default::default())).unwrap();
-        s.apply_saved_config();
-        file.settle();
-        file.slow_down(read, write);
-        let began = Instant::now();
-        click(&mut s);
-        let took = began.elapsed();
-        file.slow_down(Duration::ZERO, Duration::ZERO);
-        assert!(file.settle());
-        (*what, took)
-    }).collect()
+/// How long each click takes with writes this slow, each on a drive of its own at the same time as the others.
+fn clicks(name: &str, aside: bool, slow: (Duration, Duration)) -> Vec<(&'static str, Duration)> {
+    std::thread::scope(|on| {
+        let asked: Vec<_> = (0..CLICKS.len()).map(|i| on.spawn(move || one_click(name, i, aside, slow))).collect();
+        asked.into_iter().map(|one| one.join().unwrap()).collect()
+    })
+}
+
+fn one_click(name: &str, i: usize, aside: bool, (read, write): (Duration, Duration)) -> (&'static str, Duration) {
+    let (what, click) = CLICKS[i];
+    let file = ConfigFile::at(telescope_core::testing::scratch_dir(&format!("{name}-{i}")).join(CONFIG_FILENAME));
+    assert!(file.save(&mut json!({"selected_device": "pixel", "devices": {"pixel": {"plugin_configs": {}}, "oneplus": {"plugin_configs": {}}}})));
+    if aside {
+        file.save_aside(|| {});
+    }
+    let mut s = State::new(ConfigFile::at(file.path()));
+    s.load_builtins(panel(&Default::default())).unwrap();
+    s.apply_saved_config();
+    file.settle();
+    file.slow_down(read, write);
+    let began = Instant::now();
+    click(&mut s);
+    let took = began.elapsed();
+    file.slow_down(Duration::ZERO, Duration::ZERO);
+    assert!(file.settle());
+    (what, took)
 }
 
 #[test]
@@ -143,6 +149,7 @@ fn a_drive_that_is_only_slow_shows_no_banner() {
     while file.is_behind() {
         r.pump();
         assert!(r.banner("save_failed").is_none());
+        std::thread::sleep(Duration::from_millis(2));
     }
     r.pump();
     assert!(r.banner("save_failed").is_none());
