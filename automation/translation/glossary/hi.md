@@ -109,6 +109,16 @@ Avoid: संगणक, दूरभाष, चलभाष, अनुप्र�
 | Codes match | कोड मेल खाते हैं |
 | USB link | USB लिंक |
 | Network stream | नेटवर्क स्ट्रीम |
+| Cameras | कैमरे |
+| One picture | एक तस्वीर |
+| Overdrive | ओवरड्राइव |
+| Use what I picked | मेरा चुना हुआ इस्तेमाल करें |
+| Active cards | सक्रिय कार्ड |
+| Edit buttons | बटन संपादित करें |
+| Edit presets | प्रीसेट संपादित करें |
+| Start animation | स्टार्ट एनिमेशन |
+| Capture card | कैप्चर कार्ड |
+| Warp | वार्प |
 
 ## Framing speeds, slowest first (keep short)
 कछुआ, सुस्त, मद्धम, शांत, ठहरा, स्थिर, चुस्त, तेज़, झटपट, बिजली
