@@ -519,6 +519,8 @@ export component RailRow inherits HorizontalLayout {
     in property <bool> changed;
     // Its name as text beside the icon, for a row whose icon alone says little (a lone switch row: SwitchRow)
     in property <bool> named;
+    // The least of a long name that stays when the controls need the room
+    in property <length> name-least: Theme.u(80);
     // For a named row whose controls don't carry its name ("Reinstall", "Ready"): a screen reader reads it as text
     in property <bool> read-name;
     // False for a row that is found by a marker of its own around it (a plugin's row), so the search never lists it twice
@@ -565,7 +567,7 @@ export component RailRow inherits HorizontalLayout {
     if named: Rectangle {
         horizontal-stretch: tags.length == 0 ? 1 : 0;
         // The whole name unless it is long: the control beside it gives way first
-        min-width: min(name-text.preferred-width, Theme.u(80));
+        min-width: min(name-text.preferred-width, name-least);
         preferred-width: name-text.preferred-width;
         name-text := Text {
             y: -lift;

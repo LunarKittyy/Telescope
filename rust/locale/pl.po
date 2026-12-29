@@ -124,9 +124,6 @@ msgstr "W telefonie skończył się zakres ISO lub oba telefony nie mają wspól
 msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr "Telefon, który wciąż jest podłączony, zachowuje dostęp, dopóki go nie odłączysz."
 
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
-msgstr "Wtyczka może zrobić wszystko na twoim komputerze. Włączaj ją tylko wtedy, gdy ufasz jej źródłu."
-
 #, python-brace-format
 msgid ""
 "A plugin that hides part of the picture ran into a problem. Telescope closed rather than show what it hid.\n"
@@ -3206,6 +3203,12 @@ msgstr "Irys"
 msgid "Is this {name} again?"
 msgstr "Czy to znowu {name}?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -3243,6 +3246,9 @@ msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr ""
 
 msgid "It starts in the tray without opening the window."
 msgstr ""
@@ -4064,6 +4070,9 @@ msgstr[2] "Wymaga wtyczek {plugins}, których ta wersja Telescope nie ma."
 
 msgid "Needs attention"
 msgstr "Wymaga uwagi"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9847,6 +9856,9 @@ msgstr "Gdy żadna aplikacja nie używa kamery (nawet jeśli to ja uruchomiłem 
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Gdy żadna aplikacja nie używa kamery (tylko jeśli Telescope uruchomił strumień)"
 
+msgid "When switched on, it can:"
+msgstr ""
+
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
@@ -11582,6 +11594,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "A phone called {name} paired as a new phone. That happens after Telescope is reinstalled on it or its data is cleared. Yes moves {name}'s settings and presets over to it and removes the old entry."
 #~ msgstr "Telefon o nazwie {name} został sparowany jako nowy telefon. Zdarza się to po ponownym zainstalowaniu Telescope na telefonie lub wyczyszczeniu jego danych. Wybór „Tak” przeniesie ustawienia i profile {name} na nowy telefon i usunie stary wpis."
+
+#~ msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
+#~ msgstr "Wtyczka może zrobić wszystko na twoim komputerze. Włączaj ją tylko wtedy, gdy ufasz jej źródłu."
 
 #~ msgid "A plugin that comes with Telescope already has that name."
 #~ msgstr "Wtyczka dołączona do Telescope ma już tę nazwę."

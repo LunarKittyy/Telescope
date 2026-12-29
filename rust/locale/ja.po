@@ -124,9 +124,6 @@ msgstr "一方のスマートフォンのISO感度範囲の上限/下限に達�
 msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr "USBケーブルが接続されたままのスマートフォンは、ケーブルを抜くまでアクセスできる状態が続きます。"
 
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
-msgstr "プラグインはこのコンピューター上で何でも実行できます。配布元を信頼できる場合のみオンにしてください。"
-
 #, python-brace-format
 msgid ""
 "A plugin that hides part of the picture ran into a problem. Telescope closed rather than show what it hid.\n"
@@ -3200,6 +3197,12 @@ msgstr "アイリス"
 msgid "Is this {name} again?"
 msgstr "これは再び「{name}」ですか？"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -3229,6 +3232,9 @@ msgstr[0] "{plugins}が必要ですが、オフになっています。"
 msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr ""
 
 msgid "It starts in the tray without opening the window."
 msgstr ""
@@ -4046,6 +4052,9 @@ msgstr[0] "{plugins}プラグインが必要ですが、このバージョンの
 
 msgid "Needs attention"
 msgstr "要確認"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9811,6 +9820,9 @@ msgstr "どのアプリもカメラを使用していないとき（手動でス
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "どのアプリもカメラを使用していないとき（Telescopeがストリームを開始した場合のみ）"
 
+msgid "When switched on, it can:"
+msgstr ""
+
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
@@ -11526,6 +11538,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "A phone called {name} paired as a new phone. That happens after Telescope is reinstalled on it or its data is cleared. Yes moves {name}'s settings and presets over to it and removes the old entry."
 #~ msgstr "「{name}」という名前のスマートフォンが新しいデバイスとしてペアリングされました。これはTelescopeを再インストールした場合やデータを消去した場合に発生します。「はい」を選択すると、「{name}」の設定とプリセットが移行され、古いエントリーが削除されます。"
+
+#~ msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
+#~ msgstr "プラグインはこのコンピューター上で何でも実行できます。配布元を信頼できる場合のみオンにしてください。"
 
 #~ msgid "A plugin that comes with Telescope already has that name."
 #~ msgstr "Telescopeに同梱されているプラグインにすでに同じ名前のものがあります。"

@@ -87,6 +87,8 @@ pub struct Tile {
     pub note_link: Option<Link>,
     /// An update waits for the person to look at what it asks for.
     pub reviews: bool,
+    /// What an added plugin is allowed to do, in words.
+    pub asks: Vec<String>,
     /// "By {author}." and the repo as a link, for an added plugin.
     pub byline: String,
     pub byline_link: Option<Link>,
@@ -99,6 +101,21 @@ pub struct Tile {
     pub added: bool,
     /// What the search looks through: name, description and for an added one its author.
     pub haystack: String,
+}
+
+impl Tile {
+    /// What an added plugin is allowed to do as one text for its tooltip, "" for a built-in one.
+    pub fn can(&self) -> String {
+        if self.asks.is_empty() {
+            return if self.added { tr("Needs no permissions") } else { String::new() };
+        }
+        fill(&tr("It can:\n{permissions}"), &[("permissions", &listed(&self.asks))])
+    }
+}
+
+/// Permissions in words, each on a line of its own.
+fn listed(asks: &[String]) -> String {
+    asks.iter().map(|what| format!("• {what}")).collect::<Vec<_>>().join("\n")
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -479,7 +496,7 @@ impl Panel {
     fn base(&self, title: String, about: String, icon: &str, group: &str, on: bool) -> Tile {
         Tile {
             name: String::new(), haystack: format!("{title} {about}").to_lowercase(), title, about, icon: icon.into(), group: group.into(), on,
-            locked: false, enabled: true, tooltip: String::new(), note: String::new(), note_kind: "dim".into(), note_link: None, reviews: false,
+            locked: false, enabled: true, tooltip: String::new(), note: String::new(), note_kind: "dim".into(), note_link: None, reviews: false, asks: vec![],
             byline: String::new(), byline_link: None, badges: vec![], optional: false, when_off: String::new(), keywords: String::new(), added: false,
         }
     }
@@ -576,6 +593,7 @@ impl Panel {
         let mut tile = self.base(title, item.description.clone(), "plug", category_of(&item.category), item.enabled);
         tile.name = item.name.clone();
         tile.added = true;
+        tile.asks = item.asks.iter().map(|(_, what)| what.clone()).collect();
         tile.haystack = format!("{} {} {}", tile.title, tile.about, item.author).to_lowercase();
         if !item.author.is_empty() {
             tile.byline = fill(&tr("By {author}."), &[("author", &item.author)]);
@@ -647,6 +665,7 @@ impl Panel {
         tile.locked = true;
         tile.enabled = false;
         tile.added = false;
+        tile.asks = item.asks.iter().map(|(_, what)| what.clone()).collect();
         tile.tooltip = tr("This plugin is always on while `telescope-rs dev --plugin` loads it.");
         tile.badges.push(Badge { text: tr("Being written"), kind: "added".into() });
         if !item.problem.is_empty() || self.problems.contains_key(&item.name) {
@@ -744,8 +763,8 @@ impl Panel {
             }
             Request::Review { name } => {
                 let (Some(item), Some(update)) = (self.item(&name), self.admin.waiting_update(&name)) else { self.refresh(); return Step::Done(Outcome::default()) };
-                let asks: Vec<String> = update.asks.iter().map(|(_, what)| format!("• {what}")).collect();
-                let text = fill(&tr("The new version needs these permissions as well:\n\n{permissions}\n\nVersion {version} stays on if you don't update."), &[("permissions", &asks.join("\n")), ("version", &item.version)]);
+                let asks: Vec<String> = update.asks.iter().map(|(_, what)| what.clone()).collect();
+                let text = fill(&tr("The new version needs these permissions as well:\n\n{permissions}\n\nVersion {version} stays on if you don't update."), &[("permissions", &listed(&asks)), ("version", &item.version)]);
                 Step::Ask(question(fill(&tr("Update {plugin} to {version}?"), &[("plugin", &item.title), ("version", &update.version)]), text, tr("Update"), true),
                           Commit::Update { name, allowed: update.asks.into_iter().map(|(id, _)| id).collect() })
             }
@@ -828,7 +847,7 @@ impl Panel {
             let (title, when_off) = item.map(|i| (i.title, i.when_off)).unwrap_or_else(|| (tile.title.clone(), String::new()));
             return Step::Ask(if on {
                 question(fill(&tr("Switch on {plugin}?"), &[("plugin", &title)]),
-                         tr("A plugin can do anything on your computer. Only switch it on if you trust its source."), tr("Switch on"), true)
+                         tr("It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."), tr("Switch on"), true)
             } else {
                 question(fill(&tr("Switch off {plugin}?"), &[("plugin", &title)]), switch_off_text(&[&when_off]), tr("Switch off"), false)
             }, Commit::Added { name: name.into(), on });

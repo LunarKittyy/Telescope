@@ -124,9 +124,6 @@ msgstr "Der ISO-Bereich eines Smartphones reichte nicht aus oder die beiden Smar
 msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr "Ein Smartphone, das noch eingesteckt ist, behält den Zugriff, bis du es abziehst."
 
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
-msgstr "Ein Plugin kann alles auf deinem Computer tun. Schalte es nur ein, wenn du der Quelle vertraust."
-
 #, python-brace-format
 msgid ""
 "A plugin that hides part of the picture ran into a problem. Telescope closed rather than show what it hid.\n"
@@ -3203,6 +3200,12 @@ msgstr "Iris"
 msgid "Is this {name} again?"
 msgstr "Ist das wieder {name}?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -3236,6 +3239,9 @@ msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr ""
 
 msgid "It starts in the tray without opening the window."
 msgstr ""
@@ -4055,6 +4061,9 @@ msgstr[1] "Braucht Plugins namens {plugins}, die diese Version von Telescope nic
 
 msgid "Needs attention"
 msgstr "Prüfen"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9829,6 +9838,9 @@ msgstr "Wenn keine App die Kamera verwendet (selbst wenn ich den Stream gestarte
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Wenn keine App die Kamera verwendet (nur wenn Telescope den Stream gestartet hat)"
 
+msgid "When switched on, it can:"
+msgstr ""
+
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
@@ -11554,6 +11566,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "A phone called {name} paired as a new phone. That happens after Telescope is reinstalled on it or its data is cleared. Yes moves {name}'s settings and presets over to it and removes the old entry."
 #~ msgstr "Ein Smartphone namens {name} wurde als neues Smartphone gekoppelt. Das passiert, wenn Telescope darauf neu installiert oder seine Daten gelöscht wurden. „Ja“ überträgt die Einstellungen und Voreinstellungen von {name} darauf und entfernt den alten Eintrag."
+
+#~ msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
+#~ msgstr "Ein Plugin kann alles auf deinem Computer tun. Schalte es nur ein, wenn du der Quelle vertraust."
 
 #~ msgid "A plugin that comes with Telescope already has that name."
 #~ msgstr "Ein mit Telescope mitgeliefertes Plugin trägt bereits diesen Namen."

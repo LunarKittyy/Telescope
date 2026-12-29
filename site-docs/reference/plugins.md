@@ -73,6 +73,8 @@ Shared plugins come as a `.zip` file.
 **A plugin is a script that runs inside Telescope.** It can't open files, start programs or use the network, but it can change what your camera shows, control your phone and show notifications. Only install ones from someone you trust.
 
 {% <upcoming version="5.5.0"> %}
+The Plugins tab lists what an added plugin is allowed to do, like taking photos or stopping a stream. The list is under its name while the plugin is off and in its tooltip once it's on.
+
 A plugin's card can't open web pages or read your clipboard. Links from a plugin are buttons in a banner that you press.
 {% </upcoming> %}
 

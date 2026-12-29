@@ -124,9 +124,6 @@ msgstr "휴대폰의 ISO 범위를 벗어났거나 두 휴대폰 간에 공통 �
 msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr "아직 꽂혀 있는 휴대폰은 뽑을 때까지 접근 권한을 유지해요."
 
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
-msgstr "플러그인은 컴퓨터에서 어떤 작업이든 수행할 수 있어요. 출처를 신뢰할 때만 켜세요."
-
 #, python-brace-format
 msgid ""
 "A plugin that hides part of the picture ran into a problem. Telescope closed rather than show what it hid.\n"
@@ -3200,6 +3197,12 @@ msgstr "아이리스"
 msgid "Is this {name} again?"
 msgstr "{name} 휴대폰이 맞나요?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -3229,6 +3232,9 @@ msgstr[0] "{plugins}이(가) 필요하지만 꺼져 있어요."
 msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr ""
 
 msgid "It starts in the tray without opening the window."
 msgstr ""
@@ -4046,6 +4052,9 @@ msgstr[0] "{plugins} 플러그인이 필요하지만 이 버전의 Telescope에�
 
 msgid "Needs attention"
 msgstr "확인 필요"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9811,6 +9820,9 @@ msgstr "카메라를 사용하는 앱이 없을 때(직접 스트림을 시작�
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "카메라를 사용하는 앱이 없을 때(Telescope에서 스트림을 시작한 경우에만)"
 
+msgid "When switched on, it can:"
+msgstr ""
+
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
@@ -11526,6 +11538,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "A phone called {name} paired as a new phone. That happens after Telescope is reinstalled on it or its data is cleared. Yes moves {name}'s settings and presets over to it and removes the old entry."
 #~ msgstr "'{name}'(이)라는 이름의 휴대폰이 새 휴대폰으로 페어링되었어요. Telescope를 다시 설치했거나 데이터를 삭제한 경우에 발생해요. '예'를 선택하면 {name}의 설정과 프리셋을 이전하고 이전 항목을 제거해요."
+
+#~ msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
+#~ msgstr "플러그인은 컴퓨터에서 어떤 작업이든 수행할 수 있어요. 출처를 신뢰할 때만 켜세요."
 
 #~ msgid "A plugin that comes with Telescope already has that name."
 #~ msgstr "Telescope 기본 제공 플러그인에 이미 동일한 이름이 있어요."

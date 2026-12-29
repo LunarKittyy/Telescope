@@ -28,6 +28,11 @@ pub const PERMISSIONS: &[(&str, &str)] = &[
     ("notifications", n_("Show desktop notifications")),
 ];
 
+/// These permissions with what each allows, in the person's language: the one place that puts them into words.
+pub fn in_words(permissions: &[String]) -> Vec<(String, String)> {
+    PERMISSIONS.iter().filter(|(id, _)| permissions.iter().any(|p| p == id)).map(|(id, what)| (id.to_string(), telescope_core::i18n::tr(what))).collect()
+}
+
 /// Manifest text as one plain line: no control or invisible format characters, capped (_text).
 pub fn text(value: Option<&Value>) -> String {
     let raw = match value {
@@ -214,6 +219,18 @@ mod tests {
         assert_eq!(Manifest::new(json!({"main": "../x.lua"})).main(), None);
         assert_eq!(Manifest::new(json!({"main": "x.py"})).main(), None);
         assert_eq!(Manifest::new(json!({"permissions": ["phone", "root", "phone"]})).permissions(), ["phone"]);
+    }
+
+    #[test]
+    fn every_permission_a_call_needs_has_words_and_a_line_in_the_docs() {
+        let docs = include_str!("../../../../docs/development/writing-plugins.md");
+        let known: Vec<&str> = PERMISSIONS.iter().map(|(id, _)| *id).collect();
+        for m in crate::HOST_API {
+            assert!(m.permission.is_none_or(|p| known.contains(&p)), "host.{} needs a permission nobody is shown", m.name);
+        }
+        for (id, what) in PERMISSIONS {
+            assert!(!what.is_empty() && docs.contains(&format!("\n| `{id}` |")), "{id}");
+        }
     }
 
     #[test]

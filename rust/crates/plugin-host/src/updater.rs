@@ -2,7 +2,7 @@
 //! day has passed. With the auto-update switch on it also installs a newer release of a plugin that's on and switches it on again, from the
 //! next start. The asking and downloading happen on a thread; installing happens in poll(), on the caller's thread.
 
-use crate::manifest::{Manifest, PERMISSIONS};
+use crate::manifest::{in_words, Manifest};
 use crate::package::{zip_plugin_name, PluginFolder};
 use crate::switches::{AUTO_UPDATE, CHECK_UPDATES};
 use crate::text::tr;
@@ -279,8 +279,7 @@ impl PluginUpdater {
         }
         let manifest = zip_manifest(&self.waiting_zip(&item.name), &item.name);
         let version = crate::manifest::text(manifest.get("version"));
-        let asks: Vec<(String, String)> = asks_on_top(&manifest, item).into_iter()
-            .map(|p| (p.clone(), PERMISSIONS.iter().find(|(id, _)| *id == p).map(|(_, what)| tr(what, &[])).unwrap_or_default())).collect();
+        let asks = in_words(&asks_on_top(&manifest, item));
         (updates::is_newer(&version, &item.version) && !asks.is_empty()).then_some(WaitingUpdate { version, asks })
     }
 

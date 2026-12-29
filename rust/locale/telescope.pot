@@ -125,9 +125,6 @@ msgstr ""
 msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr ""
 
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
-msgstr ""
-
 #, python-brace-format
 msgid ""
 "A plugin that hides part of the picture ran into a problem. Telescope closed rather than show what it hid.\n"
@@ -3194,6 +3191,12 @@ msgstr ""
 msgid "Is this {name} again?"
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -3227,6 +3230,9 @@ msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr ""
 
 msgid "It starts in the tray without opening the window."
 msgstr ""
@@ -4045,6 +4051,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Needs attention"
+msgstr ""
+
+msgid "Needs no permissions"
 msgstr ""
 
 #, python-brace-format
@@ -9786,6 +9795,9 @@ msgid "When no app uses the camera (even if I started the stream)"
 msgstr ""
 
 msgid "When no app uses the camera (only if Telescope started the stream)"
+msgstr ""
+
+msgid "When switched on, it can:"
 msgstr ""
 
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."

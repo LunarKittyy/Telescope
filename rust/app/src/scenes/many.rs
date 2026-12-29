@@ -18,8 +18,8 @@ pub fn name(i: usize) -> String {
     format!("Evening stream, desk from above no. {i:04}")
 }
 
-/// Added plugins that are there and switched off.
-struct Installed(usize);
+/// Added plugins that are there, and nothing else to say about them.
+pub struct Installed(pub Vec<AddedPlugin>);
 
 /// One added plugin that's on, with an update that needs new permissions.
 pub struct Updating;
@@ -84,7 +84,7 @@ impl PluginAdmin for Installed {
         Ok(())
     }
     fn find_installed(&self) -> Vec<AddedPlugin> {
-        (1..=self.0).map(|i| AddedPlugin { name: format!("added_{i}"), title: name(i), version: "1.0".into(), author: "Someone".into(), ..Default::default() }).collect()
+        self.0.clone()
     }
 }
 
@@ -148,7 +148,7 @@ pub fn many(list: &'static str, n: usize, (width, height): (f32, f32)) -> Setup 
     let paired = if list == "cameras" { n + 1 } else { 0 };
     let mut services = services_with(SceneLink { paired, ..quiet() }, changes);
     if let (true, Some(s)) = (matches!(list, "plugins" | "search"), Arc::get_mut(&mut services)) {
-        s.plugin_admin = Some(Arc::new(Installed(n)));
+        s.plugin_admin = Some(Arc::new(Installed((1..=n).map(|i| AddedPlugin { name: format!("added_{i}"), title: name(i), version: "1.0".into(), author: "Someone".into(), ..Default::default() }).collect())));
     }
     let tab = match list {
         "shortcuts" | "choices" => Some("shortcuts"),

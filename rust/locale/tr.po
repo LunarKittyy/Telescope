@@ -124,9 +124,6 @@ msgstr "Bir telefonun ISO aralığı yetmedi veya iki telefonun ortak bir enstan
 msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr "Takılı kalan telefon, sen çıkarana kadar erişimini korur."
 
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
-msgstr "Bir eklenti bilgisayarında her şeyi yapabilir. Bunu sadece kaynağına güveniyorsan aç."
-
 #, python-brace-format
 msgid ""
 "A plugin that hides part of the picture ran into a problem. Telescope closed rather than show what it hid.\n"
@@ -3203,6 +3200,12 @@ msgstr "İris"
 msgid "Is this {name} again?"
 msgstr "Bu yine {name} mi?"
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
@@ -3236,6 +3239,9 @@ msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr ""
 
 msgid "It starts in the tray without opening the window."
 msgstr ""
@@ -4055,6 +4061,9 @@ msgstr[1] "Bu Telescope sürümünde olmayan {plugins} adlı eklentilere ihtiya�
 
 msgid "Needs attention"
 msgstr "İlgilenilmeli"
+
+msgid "Needs no permissions"
+msgstr ""
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -9829,6 +9838,9 @@ msgstr "Kamerayı hiçbir uygulama kullanmadığında (yayını ben başlatmış
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Kamerayı hiçbir uygulama kullanmadığında (sadece yayını Telescope başlattıysa)"
 
+msgid "When switched on, it can:"
+msgstr ""
+
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
@@ -11554,6 +11566,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "A phone called {name} paired as a new phone. That happens after Telescope is reinstalled on it or its data is cleared. Yes moves {name}'s settings and presets over to it and removes the old entry."
 #~ msgstr "{name} adlı bir telefon yeni bir telefon olarak eşleştirildi. Bu durum, üzerinde Telescope yeniden yüklendiğinde veya verileri temizlendiğinde gerçekleşir. Evet, {name} ayarlarını ve ön ayarlarını buna aktarır ve eski kaydı kaldırır."
+
+#~ msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
+#~ msgstr "Bir eklenti bilgisayarında her şeyi yapabilir. Bunu sadece kaynağına güveniyorsan aç."
 
 #~ msgid "A plugin that comes with Telescope already has that name."
 #~ msgstr "Telescope ile birlikte gelen bir eklenti zaten bu ada sahip."

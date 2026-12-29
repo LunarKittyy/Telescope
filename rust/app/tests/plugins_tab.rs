@@ -515,6 +515,49 @@ fn clicking_a_switch_at_the_top_that_downloads_first_doesnt_scroll_the_list_away
     settings::forget();
 }
 
+/// The permissions each row of the tab has for its tooltip, by the row's title.
+fn tooltip_permissions(ui: &ComponentInstance) -> std::collections::BTreeMap<String, String> {
+    let rows = |from: &SValue, name: &str| match from {
+        SValue::Struct(s) => match s.get_field(name) { Some(SValue::Model(m)) => m.iter().collect::<Vec<_>>(), _ => vec![] },
+        _ => vec![],
+    };
+    let text = |from: &SValue, name: &str| match from {
+        SValue::Struct(s) => match s.get_field(name) { Some(SValue::String(t)) => t.to_string(), _ => panic!("no {name}") },
+        _ => panic!("no row"),
+    };
+    let SValue::Model(groups) = ui.get_property("groups").unwrap() else { panic!("no groups") };
+    groups.iter().flat_map(|g| rows(&g, "tiles")).map(|t| (text(&t, "title"), text(&t, "can"))).collect()
+}
+
+/// The tab with a plugin that has every permission there is, one that has none, and the built-in ones.
+fn check_permissions_shown(on: bool) {
+    use telescope_plugin_host::manifest::PERMISSIONS;
+    let all: Vec<&str> = PERMISSIONS.iter().map(|(id, _)| *id).collect();
+    let words: Vec<&str> = PERMISSIONS.iter().map(|(_, what)| *what).collect();
+    let (_w, s, _) = settings_with("plugins-permissions", builtins(), |plugins, admin| {
+        added(plugins, "extra", json!({"permissions": all}));
+        added(plugins, "plain", json!({}));
+        admin.set_enabled("extra", on).unwrap();
+    });
+    s.show_panel();
+    for text in words.iter().chain([&"When switched on, it can:"]) {
+        assert_eq!(labelled(&s.ui, text).len(), usize::from(!on), "{text}");
+    }
+    let can = tooltip_permissions(&s.ui);
+    assert_eq!((can["Extra"].as_str(), can["Plain"].as_str(), can["Presets"].as_str()), (format!("It can:\n• {}", words.join("\n• ")).as_str(), "Needs no permissions", ""));
+    settings::forget();
+}
+
+#[test]
+fn every_permission_there_is_shows_on_a_plugins_row_before_its_switched_on() {
+    check_permissions_shown(false);
+}
+
+#[test]
+fn a_plugin_thats_on_has_its_permissions_in_the_tooltip_alone() {
+    check_permissions_shown(true);
+}
+
 #[test]
 fn the_auto_update_switch_looks_red_and_warns_on_the_tab() {
     let (_w, s, _) = settings_with("plugins-auto-red", builtins(), |plugins, _| { added(plugins, "extra", json!({})); });
