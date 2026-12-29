@@ -301,14 +301,19 @@ pub fn on_alive(host: &dyn SourceHost, source: &SourceRef, ok: bool) {
     }
 }
 
-/// PhoneSource._on_camera_check: the phone says whether the camera came back on; one that couldn't (in use elsewhere) stays
-/// off.
+/// PhoneSource._on_camera_check: the phone says whether its camera is on or off as this stream wants it. One that couldn't
+/// come back on (in use elsewhere) stays off.
 pub fn on_camera_check(host: &dyn SourceHost, source: &SourceRef, state: Option<&Value>) {
     let Some(state) = state.filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) else { return };
-    if source.camera_off() {
+    let failed = truthy(state.get("camera_error_code"));
+    if truthy(state.get("camera_off")) != source.camera_off() && (source.camera_off() || !failed) {
+        // The switch got lost in a drop longer than it's tried for
+        if let Some(session) = source.session() {
+            session.client.send(&serde_json::json!({"action": "camera_on", "value": if source.camera_off() { 0 } else { 1 }}));
+        }
         return;
     }
-    if truthy(state.get("camera_off")) && truthy(state.get("camera_error_code")) {
+    if !source.camera_off() && truthy(state.get("camera_off")) {
         source.state.borrow_mut().camera_off = true;
         let why = tr("The camera didn't turn back on. Another app may be using it.");
         if let Some(phone) = source.kind.as_phone() {
@@ -858,8 +863,12 @@ impl PhoneKind {
         }
         let (answers, busy) = (self.answers(Run::Stream(session_id)), self.state_poll_busy.clone());
         std::thread::spawn(move || {
-            if let Some(state) = controls.get_state().filter(|s| truthy(s.get("codec_error_code")) || truthy(s.get("camera_gone"))) {
-                answers.send(Answer::State(state));
+            if let Some(state) = controls.get_state() {
+                if truthy(state.get("codec_error_code")) || truthy(state.get("camera_gone")) {
+                    answers.send(Answer::State(state));
+                } else if truthy(state.get("camera_off")) && !truthy(state.get("camera_error_code")) {
+                    answers.send(Answer::CameraCheck(Some(state)));
+                }
             }
             busy.store(false, Ordering::SeqCst);
         });
@@ -980,9 +989,13 @@ impl PhoneKind {
         }
         let (answers, busy) = (self.answers(Run::Stream(session_id)), self.alive_busy.clone());
         std::thread::spawn(move || {
-            let ok = controls.get_state().is_some();
+            let state = controls.get_state();
+            answers.send(Answer::Alive(state.is_some()));
+            // It's only asked with the camera off, so a phone that says otherwise never got the switch
+            if let Some(state) = state.filter(|s| !truthy(s.get("camera_off"))) {
+                answers.send(Answer::CameraCheck(Some(state)));
+            }
             busy.store(false, Ordering::SeqCst);
-            answers.send(Answer::Alive(ok));
         });
     }
 
@@ -1650,14 +1663,14 @@ mod tests {
         controls: Arc<FakeControl>,
     }
 
-    /// The stream's camera controls, which a hand-over carries along; where they were retargeted.
+    /// The stream's camera controls, which a hand-over carries along; where they were retargeted and what the phone says.
     #[derive(Default)]
-    struct FakeControl(Mutex<Vec<String>>);
+    struct FakeControl(Mutex<Vec<String>>, Mutex<Option<Value>>);
 
     impl PhoneControl for FakeControl {
         fn send(&self, _body: &Value) {}
         fn get_state(&self) -> Option<Value> {
-            None
+            self.1.lock().unwrap().clone()
         }
         fn retarget(&self, stream_base: &str) {
             self.0.lock().unwrap().push(stream_base.into());
@@ -2237,6 +2250,47 @@ mod tests {
         assert!(host.calls.borrow().is_empty(), "one miss isn't gone yet");
         on_alive(&host, &source, false);
         assert_eq!(*host.calls.borrow(), ["lost p1"]);
+    }
+
+    /// The stream's control client, writing down what it's sent.
+    struct Sent(Rc<RefCell<Vec<Value>>>);
+
+    impl Client for Sent {
+        fn close(&self) {}
+        fn send(&self, body: &Value) {
+            self.0.borrow_mut().push(body.clone());
+        }
+    }
+
+    #[test]
+    fn a_camera_switch_the_phone_never_got_is_sent_again() {
+        let (source, link, posted, host) = streaming();
+        let sent: Rc<RefCell<Vec<Value>>> = Rc::default();
+        source.state.borrow_mut().session.as_mut().unwrap().client = Rc::new(Sent(sent.clone()));
+        let phone = source.kind.as_phone().unwrap();
+        let check = |ask: &dyn Fn(), says: Value| {
+            *link.controls.1.lock().unwrap() = Some(says);
+            posted.lock().unwrap().clear();
+            ask();
+            let until = Instant::now() + Duration::from_secs(5);
+            while phone.alive_busy.load(Ordering::SeqCst) || phone.state_poll_busy.load(Ordering::SeqCst) {
+                assert!(Instant::now() < until, "the check never ended");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            for report in posted.lock().unwrap().drain(..) {
+                if let Answer::CameraCheck(state) = report.answer {
+                    on_camera_check(&host, &source, state.as_ref());
+                }
+            }
+            sent.take()
+        };
+        source.state.borrow_mut().camera_off = true;
+        assert_eq!(check(&|| phone.check_alive(1), json!({"battery": 50})), [json!({"action": "camera_on", "value": 0})]);
+        assert!(check(&|| phone.check_alive(1), json!({"camera_off": true})).is_empty());
+        source.state.borrow_mut().camera_off = false;
+        assert_eq!(check(&|| phone.poll_codec_state(1), json!({"camera_off": true})), [json!({"action": "camera_on", "value": 1})]);
+        assert!(check(&|| phone.poll_codec_state(1), json!({"battery": 50})).is_empty());
+        assert!(!source.camera_off());
     }
 
     #[test]
