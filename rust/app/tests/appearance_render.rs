@@ -491,7 +491,7 @@ fn columns_match(a: &[(i32, i32)], b: &[(i32, i32)]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x.0 - y.0).abs() <= 1 && (x.1 - y.1).abs() <= 1)
 }
 
-telescope_core::shares!(every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes: a, b, c, d, e, f, g, h, i, j, k, l);
+telescope_core::shares!(every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes: a, b, c);
 
 fn every_step_draws_the_main_window_and_every_settings_tab_inside_their_boxes(share: telescope_core::testing::Share) {
     let w = build("appearance-render");
@@ -668,14 +668,13 @@ fn the_longest_languages_fit_at_the_largest_text(share: telescope_core::testing:
     assert!(problems.is_empty(), "{} things wrong:\n{}", problems.len(), problems.join("\n"));
 }
 
-telescope_core::shares!(the_settings_window_at_its_least_width_keeps_its_names_at_the_largest_text_and_loosest_density: a, b);
-
-fn the_settings_window_at_its_least_width_keeps_its_names_at_the_largest_text_and_loosest_density(share: telescope_core::testing::Share) {
+#[test]
+fn the_settings_window_at_its_least_width_keeps_its_names_at_the_largest_text_and_loosest_density() {
     let w = build("appearance-narrow");
     let mut all: Vec<(String, Seen)> = Vec::new();
     let mut problems = Vec::new();
     let big = Appearance { text: TextSize::Large, density: Density::Comfortable, contrast: ContrastChoice::On, ..Default::default() };
-    for (name, l) in share.of([("dark", Look::Dark), ("light", Look::Light), ("oled", Look::Oled), ("classic", Look::Classic)]) {
+    for (name, l) in [("dark", Look::Dark), ("light", Look::Light), ("oled", Look::Oled), ("classic", Look::Classic)] {
         look(&w, l);
         choose(&w, big);
         telescope_shell::settings::open(&w, "general");
@@ -696,11 +695,11 @@ fn the_settings_window_at_its_least_width_keeps_its_names_at_the_largest_text_an
         }
     }
     if let Some(dir) = shots() {
-        save(&dir, &format!("w720-{}", share.part), &all);
+        save(&dir, "w720", &all);
         for tab in ["general", "devices", "video", "audio", "plugins", "shortcuts", "about"] {
             let pictures: Vec<&Picture> = all.iter().filter(|(n, _)| n.ends_with(&format!("-{tab}"))).map(|(_, s)| &s.picture).collect();
             if !pictures.is_empty() {
-                sheet(&pictures, 4).save_png(&dir.join(format!("sheet-w720-{tab}-{}.png", share.part))).unwrap();
+                sheet(&pictures, 4).save_png(&dir.join(format!("sheet-w720-{tab}.png"))).unwrap();
             }
         }
     }

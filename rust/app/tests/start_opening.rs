@@ -97,10 +97,9 @@ fn a_stream_that_stops_while_it_opens_leaves_the_stage(share: telescope_core::te
     }
 }
 
-telescope_core::shares!(a_start_that_fails_leaves_the_stage: a, b);
-
-fn a_start_that_fails_leaves_the_stage(share: telescope_core::testing::Share) {
-    for look in share.of(looks()) {
+#[test]
+fn a_start_that_fails_leaves_the_stage() {
+    for look in looks() {
         let stage = Stage::new(look);
         stage.step(1);
         stage.step(-1);
@@ -110,10 +109,9 @@ fn a_start_that_fails_leaves_the_stage(share: telescope_core::testing::Share) {
     }
 }
 
-telescope_core::shares!(an_opening_goes_on_from_the_tray: a, b);
-
-fn an_opening_goes_on_from_the_tray(share: telescope_core::testing::Share) {
-    for look in share.of(looks()) {
+#[test]
+fn an_opening_goes_on_from_the_tray() {
+    for look in looks() {
         for asleep in [false, true] {
             let stage = Stage::new(look);
             stage.step(3);
