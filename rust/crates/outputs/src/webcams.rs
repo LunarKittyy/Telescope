@@ -624,6 +624,8 @@ impl LinuxScanner {
             let tries = if device.is_none() && failed { self.known.get(&node).filter(|c| c.0 == ident).map_or(0, |c| c.2).saturating_add(1) } else { 0 };
             known.insert(node, (ident, device, tries));
         }
+        // Of twins found together the one on the first port keeps the plain key, whichever Linux numbered first
+        new.sort_by_key(|node| std::cmp::Reverse(usb_port(&self.sysfs.join(node))));
         for node in new {
             self.part_twin(&node, &mut found, &mut known);
         }

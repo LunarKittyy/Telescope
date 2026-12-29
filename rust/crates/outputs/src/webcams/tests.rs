@@ -437,6 +437,24 @@ fn two_webcams_with_the_same_serial_are_both_listed_and_keep_their_keys() {
 
 #[cfg(unix)]
 #[test]
+fn twins_plugged_in_at_start_keep_their_keys_however_linux_numbers_them() {
+    let key_on_first_port = |nodes: [&str; 2]| {
+        let root = sysfs();
+        for (node, port) in nodes.into_iter().zip(["8-4", "8-5"]) {
+            usb(root.parent().unwrap(), &root, node, port, "0001");
+        }
+        let (mut s, rig) = scanner(&root, false);
+        s.devices = root.parent().unwrap().join("devices");
+        rig.answers.lock().unwrap().extend([("video0".into(), webcam()), ("video2".into(), webcam())]);
+        let found = s.scan();
+        assert_eq!(found.len(), 2);
+        found.into_iter().find(|d| d.location.ends_with(nodes[0])).unwrap().key
+    };
+    assert_eq!(key_on_first_port(["video0", "video2"]), key_on_first_port(["video2", "video0"]));
+}
+
+#[cfg(unix)]
+#[test]
 fn a_webcam_with_two_capture_nodes_is_one_camera_whose_name_stays() {
     let root = sysfs();
     usb(root.parent().unwrap(), &root, "video0", "8-4", "0001");
