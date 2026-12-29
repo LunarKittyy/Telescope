@@ -296,7 +296,7 @@ msgid "All frame steps"
 msgstr "Все этапы кадра"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "У всех камер в картинке есть свои виртуальные камеры. Отключи одну из них от её виртуальной камеры."
 
 msgid "All phones"
 msgstr "Все телефоны"
@@ -394,7 +394,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "Приложение использует камеру или включен микрофон"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "Эффект или макет заполняет фон"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Необязательная мелкая строка под именем — например, должность."
@@ -2415,7 +2415,7 @@ msgid "Fit its shape"
 msgstr "По форме видео"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "Еще пять, без своей виртуальной камеры у каждой. Они идут в «Одну картинку» или в программы, например OBS."
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Исправляй текст или добавляй язык без какого-либо программирования."
@@ -3000,7 +3000,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Сколько трансляции обрезается сверху, в процентах от её высоты."
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "Сколько этого цвета подмешано, от 0 до 255."
 
 msgid "How much room there is between and inside controls"
 msgstr "Сколько места между элементами управления и внутри них"
@@ -3234,7 +3234,7 @@ msgstr[1] "Нужны плагины {plugins}, которых нет в это�
 msgstr[2] "Нужны плагины {plugins}, которых нет в этой версии Telescope."
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "Своя виртуальная камера не нужна. Если другие камеры уже транслируют, она запускается сразу."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4244,11 +4244,11 @@ msgid "No stream"
 msgstr "Нет трансляции"
 
 msgid "No video"
-msgstr ""
+msgstr "Нет видео"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "Нет видео: {name}"
 
 msgid "No wait"
 msgstr "Без паузы"
@@ -5648,7 +5648,7 @@ msgid "Remove {shortcut}"
 msgstr "Убрать {shortcut}"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "Убрать {}"
 
 msgid "Removed"
 msgstr "Удалено"
@@ -5890,11 +5890,11 @@ msgstr "Сохраняй и загружай наборы настроек од�
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "Сохранить как новый"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "Сохранить как новый"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Сохрани все текущие настройки в этом пресете для карточек, которые включены."
@@ -7881,7 +7881,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "Этот адрес ведет к записи или к эфиру, который уже закончился. Telescope воспроизводит только прямые трансляции."
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "Этот адрес ведет на веб-страницу. Введи адрес самого видео, обычно он заканчивается на /video."
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9876,7 +9876,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Когда ни одно приложение не использует камеру (только если Telescope запустил трансляцию)"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "Если выключено, клик по макету только открывает его для редактирования, пока ты его не покажешь. Горячие клавиши и главное окно всегда переключают сразу."
 
 msgid "When switched on, it can:"
 msgstr "Если включено, он может:"
@@ -10606,7 +10606,7 @@ msgstr "зеркало отразить вверх ногами переверн
 
 #. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
-msgstr "отражено"
+msgstr "зеркально"
 
 msgid "modprobe -r failed"
 msgstr "ошибка modprobe -r"
@@ -11570,7 +11570,7 @@ msgid "{wheel} colour"
 msgstr "Цвет: {wheel}"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "Максимум картинок: {}. Убери одну, чтобы добавить другую."
 
 msgid "∞"
 msgstr "∞"
