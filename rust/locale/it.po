@@ -296,7 +296,7 @@ msgid "All frame steps"
 msgstr "Tutti i passaggi fotogramma"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "Ogni fotocamera nell'immagine ha una fotocamera virtuale propria. Togline una dalla sua fotocamera virtuale."
 
 msgid "All phones"
 msgstr "Tutti i telefoni"
@@ -394,7 +394,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "Un'app sta usando la fotocamera o il microfono è attivo"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "Un effetto o un layout sta riempiendo lo sfondo"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Una seconda riga facoltativa più piccola sotto il nome, come il tuo ruolo."
@@ -2412,7 +2412,7 @@ msgid "Fit its shape"
 msgstr "Adatta alla forma"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "Altre cinque, senza una fotocamera virtuale ciascuna. Vanno in Immagine unica o in programmi come OBS."
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Correggi un testo o aggiungi una lingua senza scrivere codice."
@@ -2997,7 +2997,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Quanta parte dello streaming viene tagliata in alto, in percentuale della sua altezza."
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "Quanto c'è di questo colore, da 0 a 255."
 
 msgid "How much room there is between and inside controls"
 msgstr "Quanto spazio c'è tra i controlli e al loro interno"
@@ -3229,7 +3229,7 @@ msgstr[0] "Richiede un plugin chiamato {plugins}, che questa versione di Telesco
 msgstr[1] "Richiede plugin chiamati {plugins}, che questa versione di Telescope non ha."
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "Non ha bisogno di una fotocamera virtuale propria. Mentre altre trasmettono, parte subito."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4234,11 +4234,11 @@ msgid "No stream"
 msgstr "Nessuno streaming"
 
 msgid "No video"
-msgstr ""
+msgstr "Nessun video"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "Nessun video da {name}"
 
 msgid "No wait"
 msgstr "Nessuna attesa"
@@ -5638,7 +5638,7 @@ msgid "Remove {shortcut}"
 msgstr "Rimuovi {shortcut}"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "Rimuovi {}"
 
 msgid "Removed"
 msgstr "Rimosso"
@@ -5879,11 +5879,11 @@ msgstr "Salva e carica gruppi di impostazioni con un clic."
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "Salva come nuovo"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "Salva come nuovo predefinito"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Salva come sono impostate ora tutte le cose in questo predefinito, per le schede attive."
@@ -7864,7 +7864,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "Quell'indirizzo è una registrazione, o uno streaming in diretta concluso. Telescope riproduce solo le dirette."
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "Quell'indirizzo è una pagina web. Inserisci l'indirizzo del video stesso, che di solito finisce con /video."
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9858,7 +9858,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Quando nessuna app usa la fotocamera (solo se Telescope ha avviato lo streaming)"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "Se non è attivo, un layout cliccato si apre solo per la modifica finché non lo mostri. Le scorciatoie e la finestra principale passano sempre subito."
 
 msgid "When switched on, it can:"
 msgstr "Quando è attivo, può:"
@@ -11542,7 +11542,7 @@ msgid "{wheel} colour"
 msgstr "Colore {wheel}"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "Il massimo è {} immagini. Rimuovine una per aggiungerne un'altra."
 
 msgid "∞"
 msgstr "∞"
