@@ -610,7 +610,7 @@ class CameraStreamService : Service() {
     private var thermalListener: Any? = null  // PowerManager.OnThermalStatusChangedListener, Android 10 and newer
     private var thermalStatus = 0  // Android's last thermal status
     private var thermalHeadroom = Float.NaN  // its last forecast, NaN where there's none
-    private var heatSent = -1  // the status the controller was last told
+    private val heatTold = HeatTold()
     private var idleWatchdogThread: Thread? = null
     // One flag per watchdog thread, so a quick stop and start can't revive the old thread beside the new one
     private var idleWatchdogRunning = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -1589,6 +1589,8 @@ class CameraStreamService : Service() {
 
     // Android says it's getting hot before the battery does: the controller lowers the frame rate (called at once with the status now)
     private fun watchThermalStatus() {
+        thermalStatus = 0
+        heatTold.begin()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         val listener = PowerManager.OnThermalStatusChangedListener { status ->
@@ -1618,19 +1620,16 @@ class CameraStreamService : Service() {
         }
     }
 
-    // Only a change: the controller's cool-down starts over with every status it's told
     private fun applyHeat() {
         val status = HeatStep.status(thermalStatus, thermalHeadroom)
-        if (status == heatSent) return
-        heatSent = status
-        controller?.setThermalStatus(status)
+        if (heatTold.isNews(status)) controller?.setThermalStatus(status)
     }
 
     private fun stopWatchingThermalStatus() {
         mainHandler.removeCallbacks(forecastHeat)
         thermalHeadroom = Float.NaN
         thermalStatus = 0
-        heatSent = -1
+        heatTold.end()
         val listener = thermalListener ?: return
         thermalListener = null
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return

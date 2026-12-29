@@ -188,7 +188,7 @@ object StillOptions {
         val manualIso = params["iso"]?.toIntOrNull()
         val bracket = params["bracket_ev"]?.takeIf { it.isNotBlank() }?.split(',')?.map {
             it.trim().toDoubleOrNull()?.takeIf { ev -> ev.isFinite() && abs(ev) <= MAX_EV }
-                ?: return refuse("bad_option", "Bracketing steps are EV numbers between -6 and 6")
+                ?: return refuse("bad_option", "Bracketing steps are EV numbers between -${MAX_EV.toInt()} and ${MAX_EV.toInt()}")
         }
         val focusSteps = params["focus_steps"]?.toIntOrNull() ?: 0
         if (extension != null && (manualExposure != null || bracket != null || focusSteps > 0))

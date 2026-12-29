@@ -160,6 +160,8 @@ class StillOptionsTest {
     @Test
     fun `bracket steps outside 12 EV or past 15 pictures are refused`() {
         assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to "-13,0")))
+        val said = StillOptions.parse(mapOf("format" to "jpeg", "bracket_ev" to "-13,0"), full, base) as StillOptions.Parsed.Refused
+        assertTrue("-12 and 12" in said.text, said.text)
         assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to "a,b")))
         assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to (1..16).joinToString(","))))
         // the widest bracket the phone says it takes
