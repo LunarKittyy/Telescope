@@ -534,7 +534,8 @@ fn first_start_still_loading(journal: &Value, running_elsewhere: &dyn Fn() -> bo
             Some(true) => grace.max(HANG_GRACE),
             None => grace,
         };
-        if now() - started_at >= grace.as_secs_f64() {
+        // A clock set back since counts as long ago
+        if !(0.0..grace.as_secs_f64()).contains(&(now() - started_at)) {
             return false;
         }
         std::thread::sleep(Duration::from_millis(250));
@@ -1385,6 +1386,13 @@ mod tests {
         confirm(&app);
         note_start_as(&app, 131);
         assert_eq!(read_journal(&app), None, "a confirmed one stays confirmed");
+    }
+
+    #[test]
+    fn a_clock_set_back_after_the_first_start_holds_up_no_later_one() {
+        let (done, ended) = std::sync::mpsc::channel();
+        std::thread::spawn(move || done.send(first_start_still_loading(&json!({"started_at": now() + 7200.0}), &|| false, Duration::from_secs(1))));
+        assert_eq!(ended.recv_timeout(Duration::from_secs(5)), Ok(false), "it waits for the old time to come round");
     }
 
     #[cfg(unix)]
