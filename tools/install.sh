@@ -2,8 +2,29 @@
 set -e
 
 dir="$HOME/Applications"
-app="$dir/Telescope-x86_64.AppImage"
+name="Telescope-x86_64.AppImage"
+app="$dir/$name"
+# The path the running app has for itself where the home folder is behind a link
+real="$(readlink -f "$dir" 2>/dev/null || echo "$dir")/$name"
 url="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-x86_64.AppImage"
+
+# Forget an update that never finished: the app's next start would put the version before it back
+forget_update() {
+    local f
+    if grep -qE "\"appimage\": *\"$name\"" "$dir/.update.json" 2>/dev/null; then
+        rm -f "$dir/.update.json"
+    fi
+    # Another AppImage in this folder can have an update of its own
+    for f in "$dir/.update-staging" "$dir/.previous"; do
+        if [ -e "$f/$name" ] || [ -e "$f/$name.partial" ]; then
+            rm -f "$f/$name" "$f/$name.partial"
+            rmdir "$f" 2>/dev/null || true
+        fi
+    done
+    if [ ! -e "$dir/.update.json" ]; then
+        rm -f "$dir/.update-failed"
+    fi
+}
 
 install() {
     mkdir -p "$dir"
@@ -17,6 +38,7 @@ install() {
 
     curl -fL "$url" -o "$tmp"
     chmod +x "$tmp"
+    forget_update
     mv -f "$tmp" "$app"
 
     if [ -n "$running" ]; then
@@ -83,7 +105,7 @@ stop_running() {
         [ "$p" = "$$" ] && continue
         exe=$(readlink "/proc/$p/exe" 2>/dev/null) || continue
         exe=${exe% (deleted)}
-        if [ "$exe" = "$app" ] || { [ "${exe##*/}" = telescope-rs ] && tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | grep -qxF "APPIMAGE=$app"; }; then
+        if [ "$exe" = "$app" ] || [ "$exe" = "$real" ] || { [ "${exe##*/}" = telescope-rs ] && tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | grep -qxF -e "APPIMAGE=$app" -e "APPIMAGE=$real"; }; then
             pids+=("$p")
         fi
     done
@@ -161,12 +183,13 @@ uninstall() {
     # Shortcuts that point at another copy (a tarball install) stay
     local f
     for f in "$menu" "$autostart" "$shortcuts"; do
-        if grep -qF "$app" "$f" 2>/dev/null; then
+        if grep -qF -e "$app" -e "$real" "$f" 2>/dev/null; then
             rm -f "$f"
             [ "$f" = "$menu" ] && rm -f "$data/icons/hicolor/256x256/apps/telescope.png"
         fi
     done
     rm -f "$app"
+    forget_update
     rm -rf "$cache/telescope"
 
     remove_system_files
@@ -175,6 +198,9 @@ uninstall() {
     local others
     others=$(other_copies "$menu" "$autostart" "$shortcuts" | sort -u) || true
     if [ -z "$others" ]; then
+        # The downloads for backgrounds and cutouts, which another copy would still use
+        rm -rf "$data/telescope/vision" "$data/telescope/matting"
+        rmdir "$data/telescope" 2>/dev/null || true
         echo "Telescope uninstalled"
         return
     fi
