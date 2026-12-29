@@ -561,3 +561,29 @@ fn a_script_comes_down_and_back_from_the_list_of_whats_on() {
     r.plugin.set_switched_on(&mut r.host, true, &was.setting);
     assert_eq!((r.sent(), r.plugin.switched_on().unwrap()), (sent, was));
 }
+
+#[test]
+fn each_phone_keeps_its_own_play_and_pause() {
+    let mut r = Rig::new();
+    r.streaming("p", default_state());
+    r.type_text("Hello");
+    r.click("send-clicked");
+    r.plugin.on_focus_lost(&mut r.host);
+    r.plugin.on_focus_gained(&mut r.host, &stream("other"));
+    r.click("send-clicked");
+    r.ui("play-toggled", vec![json!(true)]);
+    r.plugin.on_focus_lost(&mut r.host);
+    r.plugin.on_focus_gained(&mut r.host, &stream("p"));
+    assert_eq!(r.shown("play-text"), "Play");
+    r.sent();
+    r.ui("size-moved", vec![json!(60.0)]);
+    assert_eq!(r.sent(), [json!({"action": "notes_style", "size": 60, "speed": 3, "playing": 0})]);
+    r.plugin.on_focus_lost(&mut r.host);
+    r.plugin.on_focus_gained(&mut r.host, &stream("other"));
+    assert_eq!(r.shown("play-text"), "Pause");
+    // A start again of this end's own doesn't pause it either
+    r.host.restarting = true;
+    r.plugin.on_stream_stop(&mut r.host);
+    r.plugin.on_stream_start(&mut r.host, &stream("other"));
+    assert_eq!(r.shown("play-text"), "Pause");
+}

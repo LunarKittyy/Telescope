@@ -5,7 +5,7 @@
 use telescope_core::i18n::Fields;
 use crate::shared::Paired;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use telescope_core::actions::{self, SliderSpec};
 use telescope_core::config::clamped_int;
 use telescope_core::event::Event;
@@ -185,6 +185,8 @@ pub struct NotesPlugin {
     speed: i64,
     scroll_auto: bool,
     playing: bool,
+    /// The streams behind the panels whose script scrolls.
+    playing_behind: HashSet<String>,
     held: Option<bool>,
     paired: Paired,
     /// set_config has no host: the card hears the settings with the next hook that has one.
@@ -215,6 +217,7 @@ impl NotesPlugin {
             speed: SPEED_DEFAULT,
             scroll_auto: true,
             playing: false,
+            playing_behind: HashSet::new(),
             held: None,
             paired: Paired::default(),
             pending: false,
@@ -532,9 +535,20 @@ impl NotesPlugin {
     fn leave_stream(&mut self, host: &mut dyn Host) {
         host.cancel_schedule(T_POLL);
         host.cancel_schedule(T_FIRST_POLL);
-        self.ctrl = None;
+        self.turn_to(None);
         self.front = None;
         self.show(host);
+    }
+
+    /// Each phone scrolls or waits by itself, so Play goes with the stream shown.
+    fn turn_to(&mut self, ctrl: Option<String>) {
+        if ctrl == self.ctrl {
+            return;
+        }
+        if let Some(left) = std::mem::replace(&mut self.ctrl, ctrl).filter(|_| self.playing) {
+            self.playing_behind.insert(left);
+        }
+        self.playing = self.ctrl.as_ref().is_some_and(|c| self.playing_behind.remove(c)) && self.is_sent();
     }
 
     fn read_state(&mut self, host: &mut dyn Host, state: &Value) {
@@ -735,7 +749,7 @@ impl Plugin for NotesPlugin {
     }
 
     fn on_stream_start(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
-        self.ctrl = Some(stream.source_id.clone());
+        self.turn_to(Some(stream.source_id.clone()));
         host.schedule(POLL_MS, T_POLL);
         self.show(host);
     }
@@ -756,7 +770,7 @@ impl Plugin for NotesPlugin {
 
     fn on_focus_gained(&mut self, host: &mut dyn Host, stream: &StreamInfo) {
         // The phone still shows whatever it had: nothing to send again
-        self.ctrl = Some(stream.source_id.clone());
+        self.turn_to(Some(stream.source_id.clone()));
         self.front = None;
         host.schedule(POLL_MS, T_POLL);
         self.show(host);
