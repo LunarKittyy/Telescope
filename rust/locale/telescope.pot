@@ -125,9 +125,6 @@ msgstr ""
 msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr ""
 
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
-msgstr ""
-
 #, python-brace-format
 msgid ""
 "A plugin that hides part of the picture ran into a problem. Telescope closed rather than show what it hid.\n"
@@ -3239,6 +3236,9 @@ msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr ""
 
 msgid "It starts in the tray without opening the window."
 msgstr ""

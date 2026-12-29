@@ -124,9 +124,6 @@ msgstr "किसी फ़ोन की ISO रेंज खत्म हो �
 msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr "जो फ़ोन अब भी लगा है, उसकी पहुँच तब तक रहेगी जब तक आप उसे निकाल नहीं देते."
 
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
-msgstr "एक प्लगइन आपके कंप्यूटर पर कुछ भी कर सकता है. इसे तभी चालू करें जब आपको इसके स्रोत पर भरोसा हो."
-
 #, python-brace-format
 msgid ""
 "A plugin that hides part of the picture ran into a problem. Telescope closed rather than show what it hid.\n"
@@ -3248,6 +3245,9 @@ msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr ""
 
 msgid "It starts in the tray without opening the window."
 msgstr ""
@@ -11575,6 +11575,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "A phone called {name} paired as a new phone. That happens after Telescope is reinstalled on it or its data is cleared. Yes moves {name}'s settings and presets over to it and removes the old entry."
 #~ msgstr "{name} नाम का फ़ोन एक नए फ़ोन के रूप में पेयर हुआ. ऐसा तब होता है जब उस पर Telescope फिर से इंस्टॉल किया जाता है या उसका डेटा साफ़ किया जाता है. 'हाँ' चुनने से {name} की सेटिंग्स और प्रीसेट इस पर आ जाते हैं और पुरानी एंट्री हट जाती है."
+
+#~ msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
+#~ msgstr "एक प्लगइन आपके कंप्यूटर पर कुछ भी कर सकता है. इसे तभी चालू करें जब आपको इसके स्रोत पर भरोसा हो."
 
 #~ msgid "A plugin that comes with Telescope already has that name."
 #~ msgstr "Telescope के साथ आने वाले किसी प्लगइन का नाम पहले से ही यह है."

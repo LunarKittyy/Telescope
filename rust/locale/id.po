@@ -124,9 +124,6 @@ msgstr "Rentang ISO salah satu ponsel habis atau kedua ponsel tidak memiliki kec
 msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr "Ponsel yang masih tercolok tetap punya akses sampai Anda mencabutnya."
 
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
-msgstr "Plugin dapat melakukan apa saja di komputer Anda. Hanya aktifkan jika Anda mempercayai sumbernya."
-
 #, python-brace-format
 msgid ""
 "A plugin that hides part of the picture ran into a problem. Telescope closed rather than show what it hid.\n"
@@ -3241,6 +3238,9 @@ msgstr[0] "Membutuhkan {plugins}, yang sedang nonaktif."
 msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr ""
 
 msgid "It starts in the tray without opening the window."
 msgstr ""
@@ -11547,6 +11547,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "A phone called {name} paired as a new phone. That happens after Telescope is reinstalled on it or its data is cleared. Yes moves {name}'s settings and presets over to it and removes the old entry."
 #~ msgstr "Ponsel bernama {name} disandingkan sebagai ponsel baru. Hal ini terjadi setelah Telescope diinstal ulang atau datanya dihapus. Memilih Ya akan memindahkan pengaturan dan preset {name} ke ponsel ini serta menghapus entri lama."
+
+#~ msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
+#~ msgstr "Plugin dapat melakukan apa saja di komputer Anda. Hanya aktifkan jika Anda mempercayai sumbernya."
 
 #~ msgid "A plugin that comes with Telescope already has that name."
 #~ msgstr "Plugin bawaan Telescope sudah menggunakan nama tersebut."

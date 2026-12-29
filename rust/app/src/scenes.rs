@@ -2366,6 +2366,7 @@ pub fn all() -> Vec<Scene> {
         ("settings-plugin-off", "Curtain", &["phone", "notifications"][..], false, SETTINGS_SIZE),
         ("settings-plugin-off-all", "Curtain", &["phone", "streams", "app", "settings", "notifications"][..], false, SETTINGS_SIZE),
         ("settings-plugin-off-narrow", "Curtain for the evening stream and the desk seen from above", &["phone", "streams", "app", "settings", "notifications"][..], false, SMALLEST),
+        ("settings-plugin-off-asking", "Curtain", &["phone", "notifications"][..], false, SETTINGS_SIZE),
         ("settings-plugin-on", "Curtain", &["phone", "notifications"][..], true, SETTINGS_SIZE),
     ] {
         scenes.push(Scene::new(id, move || {
@@ -2382,11 +2383,14 @@ pub fn all() -> Vec<Scene> {
             Setup {
                 page: Page::SettingsPress { tab: "plugins".into(), press: Vec::new(), hover: if on { format!("{title} 1.0") } else { String::new() } },
                 every_optional: false,
-                then: Some(Box::new(|w| {
+                then: Some(Box::new(move |w| {
                     telescope_shell::settings::open(w, "plugins");
                     let Some(settings) = telescope_shell::settings::current() else { return };
                     let _ = settings.ui.set_property("plugin-query", telescope_shell::slint_source::from_json(&json!("curtain")));
                     settings.show_panel();
+                    if id.ends_with("-asking") {
+                        let _ = settings.ui.invoke("plugin-switched", &[telescope_shell::slint_source::from_json(&json!("curtain")), telescope_shell::slint_source::from_json(&json!(true))]);
+                    }
                 })),
                 ..Setup::window(Some(services), main_window_config(true), size.0, size.1)
             }

@@ -847,7 +847,7 @@ impl Panel {
             let (title, when_off) = item.map(|i| (i.title, i.when_off)).unwrap_or_else(|| (tile.title.clone(), String::new()));
             return Step::Ask(if on {
                 question(fill(&tr("Switch on {plugin}?"), &[("plugin", &title)]),
-                         tr("A plugin can do anything on your computer. Only switch it on if you trust its source."), tr("Switch on"), true)
+                         tr("It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."), tr("Switch on"), true)
             } else {
                 question(fill(&tr("Switch off {plugin}?"), &[("plugin", &title)]), switch_off_text(&[&when_off]), tr("Switch off"), false)
             }, Commit::Added { name: name.into(), on });

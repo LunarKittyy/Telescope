@@ -123,9 +123,6 @@ msgstr "En telefon nådde gränsen för sitt ISO-omfång eller så har de två t
 msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr "En telefon som fortfarande är inkopplad behåller åtkomsten tills du kopplar ur den."
 
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
-msgstr "Ett tillägg kan göra vad som helst på datorn. Slå bara på det om du litar på källan."
-
 #, python-brace-format
 msgid ""
 "A plugin that hides part of the picture ran into a problem. Telescope closed rather than show what it hid.\n"
@@ -3247,6 +3244,9 @@ msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr ""
 
 msgid "It starts in the tray without opening the window."
 msgstr ""
@@ -11574,6 +11574,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "A phone called {name} paired as a new phone. That happens after Telescope is reinstalled on it or its data is cleared. Yes moves {name}'s settings and presets over to it and removes the old entry."
 #~ msgstr "En telefon som heter {name} parkopplades som en ny telefon. Det händer när Telescope har installerats om på den eller dess data har rensats. Väljer du Ja flyttas inställningar och förinställningar för {name} över till den, och den gamla posten tas bort."
+
+#~ msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
+#~ msgstr "Ett tillägg kan göra vad som helst på datorn. Slå bara på det om du litar på källan."
 
 #~ msgid "A plugin that comes with Telescope already has that name."
 #~ msgstr "Ett tillägg som följer med Telescope har redan det namnet."
