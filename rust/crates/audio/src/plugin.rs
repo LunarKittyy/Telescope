@@ -540,8 +540,8 @@ impl MicrophonePlugin {
                            "reset-shown": self.reset_shown()}));
     }
 
-    /// The switch and the mute state are not part of the card's Reset.
-    const RESET_KEPT: &'static [&'static str] = &["enabled", "muted"];
+    /// The switch, the mute state and the phone's mic picked are not part of the card's Reset.
+    const RESET_KEPT: &'static [&'static str] = &["enabled", "muted", "phone_mic"];
 
     fn defaults() -> Value {
         json!({"enabled": false, "gain_db": 0, "auto_level": false, "noise_reduction": false})

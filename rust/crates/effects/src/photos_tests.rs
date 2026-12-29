@@ -1211,3 +1211,14 @@ fn heic_and_ultra_hdr_are_kept_but_never_cropped_to_the_zoom() {
         assert_eq!(rig.props()["use-zoom-enabled"], true);
     }
 }
+
+#[test]
+fn a_failed_photo_leaves_the_earlier_ones_folder_in_reach() {
+    let mut rig = Rig::new(Some(full_json()), true);
+    for (ok, files) in [(true, json!(["/p/IMG_1.jpg"])), (false, json!([]))] {
+        rig.ui("take-clicked", vec![]);
+        let id = *rig.plugin.taking.lock().unwrap().last().unwrap();
+        rig.event(Event::RequestDone { request: id, ok, message: String::new(), data: json!({"ok": ok, "files": files}) });
+    }
+    assert_eq!((rig.props()["status-kind"].clone(), rig.props()["open-enabled"].clone()), (json!("status_err"), json!(true)));
+}

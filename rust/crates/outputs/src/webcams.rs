@@ -500,7 +500,20 @@ pub fn node_is_still(sysfs: &std::path::Path, devices: &std::path::Path, device:
         return true;
     }
     let Some(node) = std::path::Path::new(&device.location).file_name() else { return true };
-    usb_key(&sysfs.join(node), devices) == device.key
+    let folder = sysfs.join(node);
+    let key = usb_key(&folder, devices);
+    key == device.key || twin_key(&key, &folder) == device.key
+}
+
+/// The port a USB camera's node is on ("8-4").
+fn usb_port(folder: &std::path::Path) -> String {
+    let iface = std::fs::canonicalize(folder.join("device")).unwrap_or_default();
+    iface.parent().and_then(|usb| usb.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
+}
+
+/// The key of a webcam whose serial another one has too, as cheap ones often do.
+fn twin_key(key: &str, folder: &std::path::Path) -> String {
+    format!("{key}-at-{}", usb_port(folder))
 }
 
 #[cfg(unix)]
@@ -557,8 +570,9 @@ impl LinuxScanner {
             .filter(|n| n.starts_with("video")).collect()).unwrap_or_default();
         nodes.sort_by_key(|n| n[5..].parse::<u64>().unwrap_or(0));
         let mut keys: Option<HashMap<String, String>> = None;
-        let mut known = HashMap::new();
-        let mut found = Vec::new();
+        let mut known: HashMap<String, (NodeIdent, Option<Device>, u8)> = HashMap::new();
+        let mut found: Vec<Device> = Vec::new();
+        let mut new = Vec::new();
         for node in nodes {
             let folder = self.sysfs.join(&node);
             let name = read(&folder.join("name"));
@@ -605,12 +619,37 @@ impl LinuxScanner {
             }
             if let Some(d) = &device {
                 found.push(d.clone());
+                new.push(node.clone());
             }
             let tries = if device.is_none() && failed { self.known.get(&node).filter(|c| c.0 == ident).map_or(0, |c| c.2).saturating_add(1) } else { 0 };
             known.insert(node, (ident, device, tries));
         }
+        // Of twins found together the one on the first port keeps the plain key, whichever Linux numbered first
+        new.sort_by_key(|node| std::cmp::Reverse(usb_port(&self.sysfs.join(node))));
+        for node in new {
+            self.part_twin(&node, &mut found, &mut known);
+        }
+        // A camera with two nodes to read from is one camera, read from the last of them
+        let last: HashMap<String, usize> = found.iter().enumerate().map(|(i, d)| (d.key.clone(), i)).collect();
+        let mut at = 0..;
+        found.retain(|d| last.get(&d.key).copied() == at.next());
         self.known = known;
         found
+    }
+
+    /// A webcam just seen, whose key one on another port already has, gets a key of its own.
+    fn part_twin(&self, node: &str, found: &mut [Device], known: &mut HashMap<String, (NodeIdent, Option<Device>, u8)>) {
+        let Some(device) = known.get_mut(node).and_then(|k| k.1.as_mut()).filter(|d| d.key.starts_with("usb-")) else { return };
+        let folder = self.sysfs.join(node);
+        let port = usb_port(&folder);
+        let taken = found.iter().any(|d| {
+            let other = std::path::Path::new(&d.location).file_name().map(|n| usb_port(&self.sysfs.join(n))).unwrap_or_default();
+            d.key == device.key && other != port
+        });
+        if taken {
+            device.key = twin_key(&device.key, &folder);
+            found.iter_mut().filter(|d| d.location == device.location).for_each(|d| d.key = device.key.clone());
+        }
     }
 }
 

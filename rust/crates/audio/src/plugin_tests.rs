@@ -1343,3 +1343,15 @@ fn a_key_that_never_came_up_leaves_the_mic_silent() {
     r.p.release_action(&mut host, "microphone.mute", &hold);
     assert!(r.p.muted);
 }
+
+#[test]
+fn a_picked_phone_mic_doesnt_leave_a_reset_that_does_nothing() {
+    let mut r = Rig::new(backend());
+    r.set_config(json!({"enabled": true, "phone_mic": "builtin:2"}));
+    assert!(!r.p.reset_shown());
+    r.ui("gain-moved", vec![json!(5)]);
+    assert!(r.p.reset_shown());
+    r.ui("reset-clicked", vec![]);
+    assert!(!r.p.reset_shown() && !r.h.on("reset-shown"));
+    assert_eq!(r.p.get_config()["phone_mic"], "builtin:2");
+}

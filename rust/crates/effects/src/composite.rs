@@ -493,6 +493,13 @@ pub fn cropped(tile: &Tile, handle: &str, dx: f64, dy: f64) -> Tile {
     Tile { x: nx, y: ny, w: nx1 - nx, h: ny1 - ny, crop_l: l, crop_t: t, crop_r: r, crop_b: b, ..tile.clone() }
 }
 
+/// tile moved onto the picture where it reaches past it, and made smaller in its own shape when it's too big for that.
+pub fn kept_inside(tile: Tile) -> Tile {
+    let fit = 1.0f64.min(1.0 / tile.w).min(1.0 / tile.h);
+    let (w, h) = ((tile.w * fit).min(1.0), (tile.h * fit).min(1.0));
+    Tile { x: tile.x.clamp(0.0, 1.0 - w), y: tile.y.clamp(0.0, 1.0 - h), w, h, ..tile }
+}
+
 /// tile with the side ("l", "t", "r" or "b") cropped to the share `v` of the stream (0 to 1) while the rest of it stays where it is
 /// on the picture. The tile has to be pinned() first.
 pub fn crop_side(tile: &Tile, side: &str, v: f64) -> Tile {

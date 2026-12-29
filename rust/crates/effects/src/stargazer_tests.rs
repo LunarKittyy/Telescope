@@ -1880,3 +1880,15 @@ fn a_run_and_the_stack_on_the_camera_come_back_from_the_list_of_whats_on() {
     r.settle();
     assert_eq!(on(&r), was);
 }
+
+#[test]
+fn a_camera_without_exposure_settings_has_no_reset_that_does_nothing() {
+    let mut host = photo_host();
+    host.still_caps = Some(json!({}));
+    let mut plugin = photo_plugin(&mut host, live_photos());
+    photo_ui(&mut plugin, &mut host, "customize-toggled", json!(true));
+    let before = plugin.state_props(&host)["settings-reset-shown"].clone();
+    photo_ui(&mut plugin, &mut host, "settings-reset-clicked", Value::Null);
+    photo_ui(&mut plugin, &mut host, "customize-toggled", json!(true));
+    assert_eq!((before, plugin.state_props(&host)["settings-reset-shown"].clone()), (json!(false), json!(false)), "{}", plugin.get_config());
+}

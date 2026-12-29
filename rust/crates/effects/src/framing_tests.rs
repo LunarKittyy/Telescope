@@ -1759,3 +1759,13 @@ fn whole_bodies_are_asked_for_while_a_person_is_being_picked_so_the_click_lands_
     r.event(Event::PreviewPickChanged { owner: String::new() });
     assert_eq!(r.heads(), Some(true));
 }
+
+#[test]
+fn the_card_hears_when_an_unclear_spell_lets_the_pick_go() {
+    let mut r = picked_pair(&at(0.45), &at(0.6));
+    assert_eq!(r.prop("following"), json!(true));
+    r.run(0.3, Some(&[]));
+    r.run(5.0, Some(&[at(0.38), at(0.48)]));
+    assert!(r.plugin.followed.is_none());
+    assert_eq!(r.prop("following"), json!(false));
+}

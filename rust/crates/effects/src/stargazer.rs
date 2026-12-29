@@ -1239,7 +1239,7 @@ impl StargazerPlugin {
             "run-text": match self.phase { Phase::Idle => tr("Start"), Phase::Collecting => tr("Stop"), Phase::Stacking => tr("Stacking") },
             "run-enabled": self.phase == Phase::Collecting || (idle && self.can_start(host)),
             "save-enabled": self.can_save(),
-            "settings-reset-shown": self.settings_reset_shown(),
+            "settings-reset-shown": self.settings_reset_shown(host),
             "reset-enabled": self.mode == Mode::Live && (self.count > 0 || self.refused > 0 || self.phase == Phase::Collecting),
             "status": status, "status-kind": kind, "tally": self.tally(), "limit": self.limit, "focus-text": self.focus_text(host),
             "camera": self.camera, "use-zoom": self.use_zoom, "saved": saved, "open-enabled": !self.last.is_empty(),
@@ -1262,10 +1262,16 @@ impl StargazerPlugin {
             return;
         }
         let Some(caps) = self.still_caps(host) else { return };
-        let shot = caps.shot.as_ref();
-        if shot.map(stills::shot_shutter_stops).unwrap_or_default().is_empty() { self.shot.shutter_s = None; }
-        if shot.map(stills::shot_iso_stops).unwrap_or_default().is_empty() { self.shot.iso = None; }
+        self.shot = Self::settable(self.shot.clone(), &caps);
         self.shot_default = false;
+    }
+
+    /// The shot without what this camera can't set.
+    fn settable(mut choice: ShotChoice, caps: &StillCaps) -> ShotChoice {
+        let shot = caps.shot.as_ref();
+        if shot.map(stills::shot_shutter_stops).unwrap_or_default().is_empty() { choice.shutter_s = None; }
+        if shot.map(stills::shot_iso_stops).unwrap_or_default().is_empty() { choice.iso = None; }
+        choice
     }
 
     fn catch_up(&mut self, host: &mut dyn Host) {
@@ -1741,9 +1747,13 @@ impl StargazerPlugin {
     const SETTINGS_KEPT: &'static [&'static str] = &["mode", "input", "camera"];
 
     /// Locked during a run, like the sliders it puts back.
-    fn settings_reset_shown(&self) -> bool {
+    fn settings_reset_shown(&self, host: &dyn Host) -> bool {
         let mut defaults = StargazerPlugin::new().get_config();
-        if self.input == Input::Photos { defaults["shot"] = Self::default_shot().to_options_value(); }
+        if self.input == Input::Photos {
+            let shot = Self::default_shot();
+            let caps = self.still_caps(host).filter(|_| !self.shot_default);
+            defaults["shot"] = caps.map_or_else(|| shot.clone(), |caps| Self::settable(shot.clone(), &caps)).to_options_value();
+        }
         self.phase == Phase::Idle && off_default(&self.get_config(), &defaults, Self::SETTINGS_KEPT)
     }
 

@@ -774,7 +774,10 @@ impl PhotosPlugin {
 
     fn done(&mut self, host: &mut dyn Host, result: &Value) {
         let files: Vec<String> = result.get("files").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect()).unwrap_or_default();
-        self.last_saved = files.clone();
+        // One that failed leaves the folder of the ones before in reach
+        if !files.is_empty() {
+            self.last_saved = files.clone();
+        }
         if result.get("ok").and_then(Value::as_bool) == Some(true) && !files.is_empty() {
             let name = Path::new(&files[0]).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let more = files.len() - 1;
@@ -921,7 +924,7 @@ impl Plugin for PhotosPlugin {
                 };
                 if let Some((_, mode, quality, kind, expected, reservation)) = merge {
                     if data.get("ok").and_then(Value::as_bool) == Some(true) {
-                        let files = self.last_saved.clone();
+                        let files = if data["files"].as_array().is_some_and(|f| !f.is_empty()) { self.last_saved.clone() } else { Vec::new() };
                         self.start_merge(host, &files, &mode, quality, kind, *request, expected, reservation);
                     }
                 }

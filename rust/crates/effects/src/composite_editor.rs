@@ -459,6 +459,7 @@ impl CompositePlugin {
             };
             composite::crop_side(&pinned, side, if by { now + pct / 100.0 } else { pct / 100.0 })
         };
+        let new = composite::kept_inside(new);
         let index = self.editor.as_ref().map_or(-1, |e| e.selected);
         self.replace_tile(host, index, new);
     }

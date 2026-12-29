@@ -328,8 +328,7 @@ pub fn write_cube(path: &Path, cube: &[f32], size: usize, title: &str) -> std::i
     let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
     name.push(".part");
     let temp = path.with_file_name(name);
-    std::fs::write(&temp, cube_text(cube, size, title))?;
-    std::fs::rename(&temp, path).inspect_err(|_| {
+    std::fs::write(&temp, cube_text(cube, size, title)).and_then(|()| std::fs::rename(&temp, path)).inspect_err(|_| {
         let _ = std::fs::remove_file(&temp);
     })
 }
@@ -488,5 +487,15 @@ mod tests {
         let lut = parse_cube("LUT_1D_SIZE 2\nDOMAIN_MIN 1 1 1\nDOMAIN_MAX 1.00000001 1.00000001 1.00000001\n0 0 0\n1 1 1\n");
         assert!(lut.is_ok());
         assert!(parse_cube("LUT_1D_SIZE 2\nDOMAIN_MIN 1 1 1\nDOMAIN_MAX 1 1 1\n0 0 0\n1 1 1\n").is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_full_disk_leaves_no_half_written_file() {
+        let dir = scratch_dir("cube-full");
+        let part = dir.join("grade.cube.part");
+        std::os::unix::fs::symlink("/dev/full", &part).unwrap();
+        assert!(write_cube(&dir.join("grade.cube"), &lattice(9), 9, "x").is_err());
+        assert!(part.symlink_metadata().is_err());
     }
 }
