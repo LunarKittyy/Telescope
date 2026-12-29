@@ -296,7 +296,7 @@ msgid "All frame steps"
 msgstr "Todos los pasos del fotograma"
 
 msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
-msgstr ""
+msgstr "Todas las cámaras de la imagen tienen su propia cámara virtual. Quita una de su cámara virtual."
 
 msgid "All phones"
 msgstr "Todos los teléfonos"
@@ -394,7 +394,7 @@ msgid "An app is using the camera or the mic is live"
 msgstr "Una app está usando la cámara o el micrófono está activo"
 
 msgid "An effect or layout fills in the background"
-msgstr ""
+msgstr "Un efecto o un diseño rellena el fondo"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Una segunda línea opcional más pequeña debajo de tu nombre, como tu puesto."
@@ -2412,7 +2412,7 @@ msgid "Fit its shape"
 msgstr "Ajustar a su forma"
 
 msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
-msgstr ""
+msgstr "Otras cinco, sin cámara virtual cada una. Van a Una sola imagen o a programas como OBS."
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Corrige un texto o agrega un idioma sin programar."
@@ -2997,7 +2997,7 @@ msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Cuánto de la transmisión queda recortado por arriba, en porcentaje de su altura."
 
 msgid "How much of this colour is mixed in, from 0 to 255."
-msgstr ""
+msgstr "Cuánto de este color se mezcla, de 0 a 255."
 
 msgid "How much room there is between and inside controls"
 msgstr "Cuánto espacio hay entre los controles y dentro de ellos"
@@ -3229,7 +3229,7 @@ msgstr[0] "Necesita un complemento llamado {plugins}, que esta versión de Teles
 msgstr[1] "Necesita complementos llamados {plugins}, que esta versión de Telescope no tiene."
 
 msgid "It needs no virtual camera of its own. While others stream, it starts right away."
-msgstr ""
+msgstr "No necesita una cámara virtual propia. Si otras cámaras ya transmiten, empieza enseguida."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -4234,11 +4234,11 @@ msgid "No stream"
 msgstr "Sin transmisión"
 
 msgid "No video"
-msgstr ""
+msgstr "Sin video"
 
 #, python-brace-format
 msgid "No video from {name}"
-msgstr ""
+msgstr "Sin video de {name}"
 
 msgid "No wait"
 msgstr "Sin espera"
@@ -5638,7 +5638,7 @@ msgid "Remove {shortcut}"
 msgstr "Quitar {shortcut}"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "Quitar {}"
 
 msgid "Removed"
 msgstr "Quitadas"
@@ -5879,11 +5879,11 @@ msgstr "Guarda y carga grupos de configuraciones con un solo clic."
 
 msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "Guardar como nuevo"
 
 msgctxt "preset"
 msgid "Save as new"
-msgstr ""
+msgstr "Guardar como nuevo"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
 msgstr "Guarda cómo está todo ahora en este ajuste preestablecido, para las tarjetas que están activas."
@@ -7864,7 +7864,7 @@ msgid "That address is a recording, or a live stream that has ended. Telescope o
 msgstr "Esa dirección es una grabación, o una transmisión en vivo que ya terminó. Telescope solo reproduce transmisiones en vivo."
 
 msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
-msgstr ""
+msgstr "Esa dirección es una página web. Escribe la dirección del video en sí, que suele terminar en /video."
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
@@ -9858,7 +9858,7 @@ msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Cuando ninguna app use la cámara (solo si Telescope inició la transmisión)"
 
 msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
+msgstr "Cuando está desactivado, al hacer clic en un diseño solo se abre para editarlo hasta que lo muestres. Los atajos y la ventana principal siempre cambian de inmediato."
 
 msgid "When switched on, it can:"
 msgstr "Cuando está activado, puede:"
@@ -10908,7 +10908,7 @@ msgstr "actualizar actualizacion nueva version version descargar instalar ultima
 
 #. in a saved preset's summary, after the zoom: "1.5×, upside down"
 msgid "upside down"
-msgstr "boca abajo"
+msgstr "de cabeza"
 
 msgctxt "search"
 msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
@@ -11542,7 +11542,7 @@ msgid "{wheel} colour"
 msgstr "Color de {wheel}"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "Máximo {} imágenes. Quita una para agregar otra."
 
 msgid "∞"
 msgstr "∞"
