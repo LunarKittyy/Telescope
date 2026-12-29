@@ -2284,7 +2284,7 @@ class CameraSessionController(
     // The lens a multi-lens camera streams from, as the session's outputs name it; null for the camera itself
     fun stillPhysicalId(): String? = currentCamera?.let { if (it.logicalId != null) it.id else null }
     fun stillActiveLens(): String? = activeLens
-    fun stillOpticalRatio(): Float = zoom.ratio
+    fun stillOpticalRatio(): Float = CameraRequestSelection.clamp(zoom.ratio, 1f, currentCamera?.zoomRatioMax ?: 1f)
     // What decides whether photo outputs fit next to the stream: the lens, the stream's size and its codec
     fun stillStreamKey(): String = "${currentCamera?.id}|${streamWidth}x$streamHeight|$codec${if (overdriveActive) "|overdrive" else ""}"
 

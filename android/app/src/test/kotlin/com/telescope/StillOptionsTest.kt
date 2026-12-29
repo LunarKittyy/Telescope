@@ -65,6 +65,14 @@ class StillOptionsTest {
     }
 
     @Test
+    fun `a zoomed whole photo needs another lens only on a camera that has one`() {
+        assertEquals(WholePhoto.ACTIVE_LENS, WholePhoto.of(3.7f, lensOfItsOwn = false, setOf("2", "5")))
+        assertEquals(WholePhoto.ONLY_LENS, WholePhoto.of(3.7f, lensOfItsOwn = false, emptySet()))
+        assertEquals(WholePhoto.AS_STREAMED, WholePhoto.of(1f, lensOfItsOwn = false, emptySet()))
+        assertEquals(WholePhoto.AS_STREAMED, WholePhoto.of(3.7f, lensOfItsOwn = true, emptySet()))
+    }
+
+    @Test
     fun `a bracket starts as bright as auto exposure with its boost`() {
         val base = StillExposure.of(HeldExposure(iso = 400, shutterNs = 10_000_000L, boostPercent = 200))
         assertEquals(StillExposure(10_000_000L, 800), base)

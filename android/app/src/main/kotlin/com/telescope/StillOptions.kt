@@ -120,6 +120,20 @@ data class StillExposure(val exposureNs: Long, val iso: Int) {
     }
 }
 
+// The picture a photo with the computer's own crop starts from: as the stream has it, whole from the lens zoomed in on, or whole from the only lens
+enum class WholePhoto {
+    AS_STREAMED, ACTIVE_LENS, ONLY_LENS;
+
+    companion object {
+        // lenses: the camera's own list of the lenses behind it, empty for a single one
+        fun of(ratio: Float, lensOfItsOwn: Boolean, lenses: Set<String>): WholePhoto = when {
+            lensOfItsOwn || ratio <= 1f -> AS_STREAMED
+            lenses.isEmpty() -> ONLY_LENS
+            else -> ACTIVE_LENS
+        }
+    }
+}
+
 // Reads POST /v1/still into a StillRequest, refusing what this lens can't do with a fixed code the desktop words.
 object StillOptions {
     const val JPEG = "jpeg"
