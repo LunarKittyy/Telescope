@@ -1510,6 +1510,12 @@ impl State {
             }
         }
         self.apply_device_profile(window.selected_device.as_deref(), cfg);
+        if cfg[profiles::MIC_MUTED] == true {
+            self.mic.1 = true; // also without its plugin, for when that is back
+            if let Some(i) = self.index("microphone") {
+                self.call(i, |p, host| p.run_action(host, "microphone.mute", &json!({"mode": "on"})));
+            }
+        }
         // What's picked is Connection's to say (conn.selected_device): the file's own field may be damaged or out of step with it
         if let Some(connection) = self.plugin_config("connection") {
             self.selected = connection.get("selected_phone").and_then(Value::as_str).map(str::to_string);
@@ -2114,7 +2120,8 @@ impl State {
         merge_for_save(&mut cfg, &window, &sections);
         profiles::drop_unchanged(&mut cfg, &self.changes_only, &self.defaults());
         profiles::set_mic_only(&mut cfg, &self.mic_only.borrow());
-        profiles::set_cameras_off(&mut cfg, self.camera_cover.on());
+        profiles::set_flag(&mut cfg, profiles::CAMERAS_OFF, self.camera_cover.on());
+        profiles::set_flag(&mut cfg, profiles::MIC_MUTED, self.mic.1);
         let aside = self.file.saves_aside();
         if self.file.save(&mut cfg) && (aside || !self.file.holds_changes()) {
             if !aside {

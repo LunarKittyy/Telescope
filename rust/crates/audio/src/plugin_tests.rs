@@ -1304,16 +1304,16 @@ fn the_microphone_starts_by_itself_once_vb_cables_setup_is_through() {
 }
 
 #[test]
-fn a_mute_outlives_telescope_and_no_other_cameras_settings_bring_or_lift_one() {
+fn no_cameras_settings_bring_or_lift_a_mute() {
     let mut r = Rig::new(backend());
     r.set_config(json!({"enabled": true}));
     r.ui("mute-toggled", vec![json!(true)]);
     let saved = r.p.get_config();
     let mut next = MicrophonePlugin::new(backend(), None);
-    next.set_config(&json!({"enabled": false})).unwrap();
-    next.set_config(&saved).unwrap();
-    assert!(next.muted, "after a crash too");
     let mut host = telescope_core::testing::FakeHost::new();
+    next.set_config(&saved).unwrap();
+    assert!(!next.muted);
+    next.run_action(&mut host, "microphone.mute", &json!({"mode": "on"})).unwrap();
     next.on_plugins_ready(&mut host);
     next.set_config(&json!({"enabled": true})).unwrap();
     assert!(next.muted);

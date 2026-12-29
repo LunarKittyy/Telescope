@@ -68,6 +68,7 @@ mod on_air_server;
 mod option_swaps;
 mod outside_changes;
 mod pan_lens_shots;
+mod parts_meet;
 mod peek_cards;
 mod phone_auto_rotate;
 mod phone_h265;
