@@ -4,7 +4,7 @@ use crate::frame::{Frame, FrameContext, FrameStage, FrameStep};
 use crate::host::{FrameStore, PacketStepFactory};
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -822,7 +822,7 @@ pub trait FramePipeline: Send {
     }
 }
 
-/// Goes with a stream's picture to whatever keeps it for a while before it leaves the app, which asks `ok` right before it sends it.
+/// Goes with a stream's picture to whatever keeps it for a while before it leaves the app, which sends it inside `let_out`.
 #[derive(Clone)]
 pub struct Leave {
     pub slot: Arc<dyn FrameSlot>,
@@ -835,7 +835,52 @@ pub struct Leave {
 impl Leave {
     /// Whether nothing began hiding since the picture was made.
     pub fn ok(&self) -> bool {
-        !self.slot.owes_hiding(Some(self.entered)) && self.layout.is_none_or(|at| at == self.slot.hidings())
+        !self.slot.owes_hiding(Some(self.entered)) && self.entered >= self.slot.leaves_from() && self.layout.is_none_or(|at| at == self.slot.hidings())
+    }
+
+    /// Runs `send` if the picture may still leave (None: nothing can hide it). What begins hiding meanwhile waits for it, so `send` only takes the picture out.
+    pub fn let_out<R>(leave: Option<&Leave>, send: impl FnOnce() -> R) -> Option<R> {
+        let _on_its_way = leave.and_then(|leave| leave.slot.sending());
+        leave.is_none_or(Leave::ok).then(send)
+    }
+}
+
+/// The pictures on their way out of the app, each from the last look for a hiding until it is out.
+#[derive(Default)]
+pub struct OnTheWay {
+    /// The next one's number, and the numbers of those under way.
+    pictures: Mutex<(u64, Vec<u64>)>,
+    gone: Condvar,
+}
+
+/// One of them, out once this is dropped.
+pub struct Sending<'a>(&'a OnTheWay, u64);
+
+impl OnTheWay {
+    pub fn enter(&self) -> Sending<'_> {
+        let mut pictures = self.pictures.lock().unwrap_or_else(PoisonError::into_inner);
+        let number = pictures.0;
+        pictures.0 += 1;
+        pictures.1.push(number);
+        Sending(self, number)
+    }
+
+    /// Waits for those under way now, `most` at the longest. One that isn't out by then hangs and is never waited for again.
+    pub fn wait(&self, most: Duration) {
+        let pictures = self.pictures.lock().unwrap_or_else(PoisonError::into_inner);
+        let next = pictures.0;
+        let (mut pictures, waited) = self.gone.wait_timeout_while(pictures, most, |p| p.1.iter().any(|n| *n < next)).unwrap_or_else(PoisonError::into_inner);
+        if waited.timed_out() {
+            log::warn!("Hiding went on without waiting for an output that hangs");
+            pictures.1.retain(|n| *n >= next);
+        }
+    }
+}
+
+impl Drop for Sending<'_> {
+    fn drop(&mut self) {
+        self.0.pictures.lock().unwrap_or_else(PoisonError::into_inner).1.retain(|n| *n != self.1);
+        self.0.gone.notify_all();
     }
 }
 
@@ -884,9 +929,15 @@ pub trait FrameSlot: Send + Sync {
     }
     /// Something began hiding in this stream, and its picture from before is out of reach (FrameStore::hidings).
     fn began_hiding(&self) {}
-    /// Held from the last look for a hiding until the picture is in the camera: whatever begins hiding in any stream waits for that, so nothing clear goes in after it.
-    fn sending(&self) -> Option<std::sync::MutexGuard<'_, ()>> {
+    /// Held from the last look for a hiding until the picture is out: whatever begins hiding in any stream waits for that, so nothing clear goes out after it.
+    fn sending(&self) -> Option<Sending<'_>> {
         None
+    }
+    /// Steps that hide came into this stream with `epoch`: no picture made before it leaves any more (Leave::ok), and one on its way is out once this returns.
+    fn leave_only_from(&self, _epoch: u64) {}
+    /// The epoch last given to leave_only_from, 0 before any.
+    fn leaves_from(&self) -> u64 {
+        0
     }
     /// FrameStore::hidings as this slot sees it.
     fn hidings(&self) -> u64 {

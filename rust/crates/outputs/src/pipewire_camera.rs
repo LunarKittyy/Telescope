@@ -183,7 +183,7 @@ impl Source {
             if leave.is_some_and(|leave| !leave.ok()) {
                 return Ok(true);
             }
-            sender.send_buffer(&mut self.picture)?;
+            sender.send_buffer(&mut self.picture, leave)?;
             self.sent = Some(Instant::now());
         }
         Ok(true)
@@ -265,22 +265,11 @@ mod tests {
     fn a_reader_gets_nothing_from_before_a_hiding_once_it_was_asked_for() {
         use telescope_core::media::FrameSlot;
         let Ok(connection) = Connection::shared() else { return eprintln!("skipped: PipeWire isn't running") };
-        /// A slot that only says from which epoch on its pictures are hidden.
-        struct Hides(std::sync::atomic::AtomicU64);
-        impl FrameSlot for Hides {
-            fn publish(&self, _: Frame) -> u64 { 0 }
-            fn published(&self) -> Option<Frame> { None }
-            fn replace(&self, _: Frame, _: u64) -> bool { false }
-            fn latest(&self) -> Option<(Frame, u64)> { None }
-            fn wait_newer(&self, _: u64, _: Duration) -> bool { false }
-            fn owes_hiding(&self, entered: Option<u64>) -> bool { entered.is_some_and(|e| e < self.0.load(Ordering::SeqCst)) }
-        }
-        let slot = Arc::new(Hides(Default::default()));
-        let leave = |entered| Some(Leave { slot: slot.clone(), entered, layout: None });
+        let slot = Arc::new(telescope_core::testing::HidingSlot::default());
         let label = format!("Telescope hiding test {}", std::process::id());
         let feed = Feed::join(9_999, label.clone(), "/dev/none");
         let picture = |luma: u8| Frame::new(64, 36, PixelFormat::I420, [vec![luma; 64 * 36], vec![128; 64 * 18]].concat());
-        feed.offer(&picture(128), leave(0));
+        feed.offer(&picture(128), slot.leave(0));
         let until = Instant::now() + Duration::from_secs(8);
         let node = loop {
             if let Some(node) = connection.nodes().into_iter().find(|n| n.prop("node.description") == Some(label.as_str())) {
@@ -293,12 +282,12 @@ mod tests {
         while reader.next(Duration::from_millis(100)).unwrap().is_none() {
             assert!(Instant::now() < until, "no picture arrived");
         }
-        slot.0.store(1, Ordering::SeqCst);
-        // One may have been past its last look
+        slot.hide_from(1);
+        // One may have gone out just before
         let _ = reader.next(Duration::from_millis(50));
         // Three times as long as a picture takes to be sent again
         assert!(reader.next(RESEND * 3).unwrap().is_none(), "the picture from before went out again");
-        feed.offer(&picture(16), leave(1));
+        feed.offer(&picture(16), slot.leave(1));
         assert!(reader.next(Duration::from_secs(2)).unwrap().is_some_and(|f| f.data[1] < 10), "the hidden one comes through");
     }
 

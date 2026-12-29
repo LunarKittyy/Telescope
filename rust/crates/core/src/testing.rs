@@ -1273,3 +1273,45 @@ mod tests {
         }
     }
 }
+
+/// A stream's slot that only hides, for what sends pictures on: `hide_from` waits for the one on its way as the app does.
+#[derive(Default)]
+pub struct HidingSlot {
+    from: AtomicU64,
+    sending: crate::media::OnTheWay,
+}
+
+impl HidingSlot {
+    /// What goes with a picture made under `entered`.
+    pub fn leave(self: &Arc<Self>, entered: u64) -> Option<crate::media::Leave> {
+        Some(crate::media::Leave { slot: self.clone(), entered, layout: None })
+    }
+}
+
+impl crate::media::FrameSlot for HidingSlot {
+    fn publish(&self, _: Frame) -> u64 {
+        0
+    }
+    fn published(&self) -> Option<Frame> {
+        None
+    }
+    fn replace(&self, _: Frame, _: u64) -> bool {
+        false
+    }
+    fn latest(&self) -> Option<(Frame, u64)> {
+        None
+    }
+    fn wait_newer(&self, _: u64, _: Duration) -> bool {
+        false
+    }
+    fn sending(&self) -> Option<crate::media::Sending<'_>> {
+        Some(self.sending.enter())
+    }
+    fn hide_from(&self, epoch: u64) {
+        self.from.store(epoch, Ordering::SeqCst);
+        self.sending.wait(Duration::from_secs(5));
+    }
+    fn owes_hiding(&self, entered: Option<u64>) -> bool {
+        entered.is_some_and(|e| e < self.from.load(Ordering::SeqCst))
+    }
+}

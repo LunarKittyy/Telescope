@@ -22,7 +22,7 @@ use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep,
 use telescope_core::host::Host;
 use telescope_core::i18n::{n_, n_ctx, tr, Fields};
 use telescope_core::joined::{StreamSender, SEND, SENDER};
-use telescope_core::media::PipelineFrame;
+use telescope_core::media::{Leave, PipelineFrame};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo, StreamInfo, Switched};
 use telescope_core::ui::{CardSpec, SlintSource, UiEvent, UiSpec};
 use crate::spout_shared::here;
@@ -84,8 +84,9 @@ pub trait Sender: Send {
     /// The next picture, B, G, R, A per pixel, top row first, at the size the sender was opened with.
     fn send(&mut self, bgra: &[u8]) -> Result<(), String>;
     /// send for a picture the caller won't keep: the sender may take the buffer and leave another (or an empty one) in its place, which the caller fills with the next picture.
-    fn send_buffer(&mut self, bgra: &mut Vec<u8>) -> Result<(), String> {
-        self.send(bgra)
+    /// It goes out only if `leave` still says so at that moment, which is Ok either way.
+    fn send_buffer(&mut self, bgra: &mut Vec<u8>, leave: Option<&Leave>) -> Result<(), String> {
+        Leave::let_out(leave, || self.send(bgra)).unwrap_or(Ok(()))
     }
 }
 
@@ -174,7 +175,7 @@ impl Shared {
     }
 
     /// Hands a stream's newest picture to its sender thread, starting one if the last ended.
-    fn offer(&self, source: &str, picture: &PipelineFrame, may_go: worker::MayGo) {
+    fn offer(&self, source: &str, picture: &PipelineFrame, leave: Option<Leave>) {
         let Some(backend) = self.backend.clone() else { return };
         let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
         let Some(entry) = entries.get_mut(source) else { return };
@@ -194,7 +195,7 @@ impl Shared {
             entry.worker = Worker::spawn(Called { key: entry.key.clone(), name: entry.name.clone() }, backend, tell, self.idle, self.retry, keep);
         }
         if let Some(worker) = &entry.worker {
-            worker.put(picture.clone(), entry.transparent, may_go);
+            worker.put(picture.clone(), entry.transparent, leave);
         }
     }
 
@@ -310,8 +311,7 @@ impl CpuStep for Tap {
     }
 
     fn finished(&mut self, picture: &PipelineFrame, ctx: &dyn FrameContext) {
-        let leave = ctx.leave();
-        self.0.offer(ctx.source_id(), picture, Box::new(move || leave.as_ref().is_none_or(telescope_core::media::Leave::ok)));
+        self.0.offer(ctx.source_id(), picture, ctx.leave());
     }
 }
 

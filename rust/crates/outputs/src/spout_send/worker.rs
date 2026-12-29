@@ -6,7 +6,7 @@ use super::{Backend, Resized, Sender};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use telescope_core::media::{PipelineFrame, StandIn};
+use telescope_core::media::{Leave, PipelineFrame, StandIn};
 
 /// Without a new picture for this long the sender is taken down, so a stream that stopped doesn't leave one behind.
 pub const IDLE: Duration = Duration::from_secs(3);
@@ -52,15 +52,13 @@ impl From<String> for Called {
     }
 }
 
-/// Whether a picture may still leave: false once something began hiding after it was made.
-pub type MayGo = Box<dyn Fn() -> bool + Send>;
-
 /// A picture to send.
 struct Offer {
     picture: PipelineFrame,
     /// Its cut-out goes out as alpha.
     transparent: bool,
-    may_go: MayGo,
+    /// Whether it may still leave, None when nothing can hide it.
+    leave: Option<Leave>,
 }
 
 struct Slot {
@@ -112,12 +110,12 @@ impl Worker {
     }
 
     /// Hands over a picture, in place of the one that hadn't been taken yet, with its cut-out as alpha when `transparent`. False when the thread has ended.
-    pub fn put(&self, picture: impl Into<PipelineFrame>, transparent: bool, may_go: MayGo) -> bool {
+    pub fn put(&self, picture: impl Into<PipelineFrame>, transparent: bool, leave: Option<Leave>) -> bool {
         let mut latest = self.slot.latest.lock().unwrap_or_else(|e| e.into_inner());
         if !self.alive() {
             return false;
         }
-        *latest = Some((Offer { picture: picture.into(), transparent, may_go }, None));
+        *latest = Some((Offer { picture: picture.into(), transparent, leave }, None));
         self.slot.ready.notify_all();
         true
     }
@@ -285,11 +283,11 @@ fn run(mut called: Called, backend: &dyn Backend, tell: &(dyn Fn(State) + Send +
             break;
         }
         // Hidden since it was made: the one that goes out next is the hidden one
-        if !(offer.may_go)() {
+        if !offer.leave.as_ref().is_none_or(Leave::ok) {
             continue;
         }
         if let Some((_, _, sender)) = open.as_mut() {
-            match sender.send_buffer(&mut bytes) {
+            match sender.send_buffer(&mut bytes, offer.leave.as_ref()) {
                 Ok(()) if offer.transparent && !cut => tell(State::Solid(size.0, size.1)),
                 Ok(()) => tell(State::Sending(size.0, size.1)),
                 Err(why) => {

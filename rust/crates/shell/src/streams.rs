@@ -2655,8 +2655,14 @@ impl FrameSlot for WakingSlot {
     fn began_hiding(&self) {
         self.inner.began_hiding();
     }
-    fn sending(&self) -> Option<std::sync::MutexGuard<'_, ()>> {
+    fn sending(&self) -> Option<telescope_core::media::Sending<'_>> {
         self.inner.sending()
+    }
+    fn leave_only_from(&self, epoch: u64) {
+        self.inner.leave_only_from(epoch);
+    }
+    fn leaves_from(&self) -> u64 {
+        self.inner.leaves_from()
     }
     fn hidings(&self) -> u64 {
         self.inner.hidings()
