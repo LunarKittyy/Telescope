@@ -1050,11 +1050,13 @@ fn validate_sections(mut cfg: Map<String, Value>) -> Map<String, Value> {
         }
         cfg.insert("plugin_configs".into(), json!({}));
     }
-    let devices_ok = match cfg.get("devices") {
-        Some(Value::Object(devices)) => devices.values().all(valid_device_entry),
-        _ => false,
-    };
-    if !devices_ok {
+    if let Some(Value::Object(devices)) = cfg.get_mut("devices") {
+        let all = devices.len();
+        devices.retain(|_, entry| valid_device_entry(entry));
+        if devices.len() < all {
+            log::warn!("Config 'devices' has {} malformed entries - leaving them out", all - devices.len());
+        }
+    } else {
         if cfg.contains_key("devices") {
             log::warn!("Config 'devices' section is malformed - resetting to defaults");
         }
