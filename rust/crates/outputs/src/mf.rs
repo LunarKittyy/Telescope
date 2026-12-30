@@ -7,6 +7,7 @@ use telescope_core::image::fit_frame;
 use crate::shared_region::Region;
 use std::time::{Duration, Instant};
 use telescope_core::frame::{Frame, PixelFormat};
+use telescope_core::media::Leave;
 use telescope_core::output::VideoOutput;
 
 pub const SHARED_NAME: &str = "Global\\TelescopeCamera";
@@ -158,11 +159,13 @@ pub struct MfCamera {
     last_write: Option<(Instant, u32, u32)>,
     /// Whether the slot still goes to the Windows 11 camera.
     still_mf: Box<dyn Fn() -> bool + Send>,
+    /// Whether the next frame may still leave when it is written (VideoOutput::goes_with).
+    leave: Option<Leave>,
 }
 
 impl MfCamera {
     pub fn new(width: u32, height: u32, device: String, open: Opener, still_mf: Box<dyn Fn() -> bool + Send>) -> MfCamera {
-        MfCamera { width, height, device, open, view: None, beat: None, beat_at: Instant::now(), stalled: None, linger: WATCH_LINGER, last_write: None, still_mf }
+        MfCamera { width, height, device, open, view: None, beat: None, beat_at: Instant::now(), stalled: None, linger: WATCH_LINGER, last_write: None, still_mf, leave: None }
     }
 
     /// The shared memory while an app reads the camera. Let go of once it stops (or stops asking for frames), so the
@@ -211,6 +214,7 @@ impl MfCamera {
 
     /// `urgent` skips the rate limit: the frame has to reach the reader, whatever came just before it.
     fn write_at(&mut self, frame: &Frame, now: Instant, urgent: bool) -> Result<(), String> {
+        let leave = self.leave.take();
         if !matches!(frame.format, PixelFormat::I420 | PixelFormat::Rgba) {
             return Err(format!("The Windows 11 camera takes I420 or RGBA frames, not {:?}", frame.format));
         }
@@ -230,8 +234,10 @@ impl MfCamera {
             PixelFormat::Rgba => rgb_to_i420(&frame.data, frame.width, frame.height, 4, false),
             _ => frame.clone(),
         };
-        self.view.as_mut().unwrap().write(&fit_frame(&frame, w, h));
-        self.last_write = Some((now, w, h));
+        let (frame, view) = (fit_frame(&frame, w, h), self.view.as_mut().unwrap());
+        if Leave::let_out(leave.as_ref(), || view.write(&frame)).is_some() {
+            self.last_write = Some((now, w, h));
+        }
         Ok(())
     }
 }
@@ -243,6 +249,10 @@ impl VideoOutput for MfCamera {
 
     fn send_now(&mut self, frame: &Frame) -> Result<(), String> {
         self.write_at(frame, Instant::now(), true)
+    }
+
+    fn goes_with(&mut self, leave: Leave) {
+        self.leave = Some(leave);
     }
 
     fn size(&self) -> (u32, u32) {
@@ -403,6 +413,20 @@ pub(crate) mod tests {
         assert_eq!((h.counter, h.frame_width, h.frame_height, h.frame_format), (2, 8, 4, NV12));
         c.send_at(&frame, now + Duration::from_millis(34)).unwrap();
         assert_eq!(o.header().counter, 4);
+    }
+
+    #[test]
+    fn a_picture_that_something_hides_while_it_is_made_ready_is_never_written() {
+        use telescope_core::media::FrameSlot as _;
+        let o = Opener::new(Some(reading(8, 4)));
+        let mut c = cam(&o, 8, 4);
+        let slot = Arc::new(telescope_core::testing::HidingSlot::default());
+        c.goes_with(slot.leave(1).unwrap());
+        slot.hide_from(2);
+        c.send(&grey(8, 4, 100)).unwrap();
+        assert_eq!(o.header().counter, 0, "it went out clear");
+        c.send_now(&grey(8, 4, 100)).unwrap();
+        assert_eq!(o.header().counter, 2, "what stands in for it comes without a leave");
     }
 
     #[test]

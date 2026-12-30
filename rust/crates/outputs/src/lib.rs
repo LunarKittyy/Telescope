@@ -46,6 +46,8 @@ use std::time::Duration;
 #[cfg(any(not(windows), test))]
 use telescope_core::frame::Frame;
 use telescope_core::frame::PixelFormat;
+#[cfg(target_os = "linux")]
+use telescope_core::media::Leave;
 use telescope_core::output::{Outputs, Released, SetupAction, SetupResult, SetupStatus, Slot, VideoOutput};
 
 /// Virtual cameras streams can go to at once: the usual one and up to three more.
@@ -92,13 +94,14 @@ struct V4l2 {
     bt709: Vec<u8>,
     /// The same pictures for the camera's PipeWire source.
     pipewire: Option<pipewire_camera::Feed>,
-    /// Whether the next frame may still leave when that source gets to it (VideoOutput::goes_with).
-    leave: Option<telescope_core::media::Leave>,
+    /// Whether the next frame may still leave when it is written, and when that source gets to it (VideoOutput::goes_with).
+    leave: Option<Leave>,
 }
 
 #[cfg(target_os = "linux")]
 impl VideoOutput for V4l2 {
     fn send(&mut self, frame: &Frame) -> Result<(), String> {
+        let leave = self.leave.take();
         let converted;
         let frame = match frame.format {
             PixelFormat::Rgba => {
@@ -112,26 +115,32 @@ impl VideoOutput for V4l2 {
             return Err(format!("{} takes I420 at {}x{}", camera.device, camera.width, camera.height));
         }
         let wrote = if v4l2::takes_bgr(frame.width, frame.height) {
-            camera.send(&convert::i420_to_bgr(frame))
+            let bgr = convert::i420_to_bgr(frame);
+            Leave::let_out(leave.as_ref(), || camera.send(&bgr))
         } else if self.obs.as_ref().is_some_and(v4l2::ObsWatch::alone) {
             bt709::planes_into(frame, &mut self.bt709);
-            camera.send(&self.bt709)
+            Leave::let_out(leave.as_ref(), || camera.send(&self.bt709))
         } else if let Some(there) = frame.surface() {
             // Straight from where the card put it, or from a copy when it can't be read there
             let mut wrote = None;
-            there.read(&mut |bytes| wrote = Some(camera.send(bytes)));
-            wrote.unwrap_or_else(|| camera.send(&there.ram().data))
+            there.read(&mut |bytes| wrote = Some(Leave::let_out(leave.as_ref(), || camera.send(bytes))));
+            wrote.unwrap_or_else(|| {
+                let copy = there.ram();
+                Leave::let_out(leave.as_ref(), || camera.send(&copy.data))
+            })
         } else {
-            camera.send(&frame.data)
+            Leave::let_out(leave.as_ref(), || camera.send(&frame.data))
         };
+        // Something began hiding while it was made ready: the hidden one comes next
+        let Some(wrote) = wrote else { return Ok(()) };
         wrote.map_err(|e| format!("{}: {e}", camera.device))?;
         if let Some(feed) = &self.pipewire {
-            feed.offer(frame, self.leave.take());
+            feed.offer(frame, leave);
         }
         Ok(())
     }
 
-    fn goes_with(&mut self, leave: telescope_core::media::Leave) {
+    fn goes_with(&mut self, leave: Leave) {
         self.leave = Some(leave);
     }
 
@@ -740,6 +749,33 @@ mod tests {
         let file = std::fs::File::create(&path).unwrap();
         V4l2 { camera: v4l2::VirtualCamera::on_file(file, width, height), obs: None, bt709: Vec::new(), pipewire: None, leave: None }.send(frame).unwrap();
         std::fs::read(&path).unwrap()
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_picture_that_something_hides_while_it_is_made_ready_is_never_written() {
+        use telescope_core::media::FrameSlot as _;
+        let path = telescope_core::testing::scratch_dir("vcam-leave").join("frame");
+        let wrote = || std::fs::metadata(&path).unwrap().len();
+        // Each way a picture can be written: as it is, in BT.709 for OBS, and from where the card put it
+        for (bt709, on_card) in [(false, false), (true, false), (false, true)] {
+            let file = std::fs::File::create(&path).unwrap();
+            let obs = v4l2::ObsWatch::told(Arc::new(AtomicBool::new(bt709)));
+            let mut camera = V4l2 { camera: v4l2::VirtualCamera::on_file(file, 8, 4), obs: Some(obs), bt709: Vec::new(), pipewire: None, leave: None };
+            let picture = Frame::new(8, 4, PixelFormat::I420, vec![100; 48]);
+            let picture = if on_card { Frame::from_surface(8, 4, PixelFormat::I420, Arc::new(OnCard(picture.data.to_vec()))) } else { picture };
+            let slot = Arc::new(telescope_core::testing::HidingSlot::default());
+            camera.goes_with(slot.leave(1).unwrap());
+            slot.hide_from(2);
+            camera.send(&picture).unwrap();
+            assert_eq!(wrote(), 0, "BT.709 {bt709}, on the card {on_card}: it went out clear");
+            // What stands in for it comes without a leave, and nothing is left over that keeps it in
+            camera.send_now(&picture).unwrap();
+            assert_eq!(wrote(), 48);
+            camera.goes_with(slot.leave(2).unwrap());
+            camera.send(&picture).unwrap();
+            assert_eq!(wrote(), 96);
+        }
     }
 
     /// A picture that is still where the card put it: only `read` may touch it.
