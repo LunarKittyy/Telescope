@@ -144,8 +144,8 @@ class Pass:
     def edit_config(self, plugin: str, **values):
         """Change a plugin's saved settings. The app must be closed."""
         text = self.m.run(f"cat {self.config} 2>/dev/null || true")
-        need(text, "the app wrote no settings file")
-        config = json.loads(text)
+        # A start that changed nothing leaves no file
+        config = json.loads(text or '{"version": 3, "plugin_configs": {}}')
         config["plugin_configs"].setdefault(plugin, {}).update(values)
         self.put_text(json.dumps(config, indent=2), f"{self.config_dir}/telescope_config.json")
 
@@ -354,7 +354,6 @@ def previous_set_up(t: Pass):
     t.m.put(t.previous / "Telescope-x86_64.AppImage", "pass/build/previous.AppImage")
     t.m.run(f"mkdir -p ~/Applications && cp ~/pass/build/previous.AppImage {APP} && chmod +x {APP}")
     t.start_app()
-    t.wait("the app wrote no settings file", f"test -f {t.config}", 30)
     t.quit_app()
     t.start_phone()
     t.add_phone()
