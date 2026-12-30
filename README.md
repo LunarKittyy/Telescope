@@ -42,7 +42,7 @@ This is how to use your phone as a webcam. [Webcams, capture cards and older DSL
 
 ## More than a webcam
 
-Run up to nine cameras at once. Four of them can be separate webcams and the rest go into a combined picture or a PipeWire/Spout stream that can be used in OBS as a source. IP cameras and other network streams work as cameras too. Switch between [the lenses your phone shares with other apps](https://telescope.webcam/troubleshooting/missing-lenses-and-controls/) and change exposure, focus and zoom from the computer or from Preview on the phone. Some phones film at 120 fps but give apps 30. **Overdrive** unlocks the faster rates. The phone's mic can be your microphone too, over USB or Wi-Fi like the picture.
+Run up to nine cameras at once, four as separate webcams or all in one picture. IP cameras work too. Switch between [the lenses your phone shares with other apps](https://telescope.webcam/troubleshooting/missing-lenses-and-controls/) and change exposure, focus and zoom from the computer or from Preview on the phone. If your phone films at 120 fps but only gives apps 30, **Overdrive** can unlock the faster rates. The phone's mic can be your microphone too, over USB or Wi-Fi like the picture.
 
 <table>
   <tr>
