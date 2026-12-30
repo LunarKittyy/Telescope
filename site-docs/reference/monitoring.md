@@ -9,7 +9,7 @@ group = "Sources and outputs"
 hint = "See that you're live and how the stream is doing"
 h1 = "On Air sign and monitoring"
 lede = "Let the people around you know you're on camera and check how the stream is doing."
-describes = "5.4"
+describes = "5.5"
 next = ["troubleshooting/lag-and-low-fps.md", "troubleshooting/report-a-bug.md", "reference/sound.md"]
 covers = ["rust/crates/effects/src/on_air*", "rust/crates/outputs/src/wait_screen*", "rust/crates/setup/src/adjustments.rs"]
 checked = "48c6c1683"
@@ -62,10 +62,8 @@ While you're on air an **On air** button shows in the header bar, near **Setting
 Frame rate
 : Frames per second and throughput are in the status bar at the bottom. A stream that's falling behind gets a note that suggests what to try.
 
-{% <upcoming version="5.5.0"> %}
 Load
 : A percentage in the status bar for all your cameras together. It's how full the fullest part is: the connection, the graphics card, the processor or memory. Point at it to see each one. Above 100% some pictures come late or not at all. At 125% a fifth of them are missing. To hide it, right-click it and pick **Unpin**. The **Stats** card has a star that brings it back.
-{% </upcoming> %}
 
 Dropped connection
 : It reconnects over any connection it has, such as Wi-Fi once the cable is out. After 10 seconds apps get a waiting screen instead of a frozen frame, and after 30 a banner reports that the phone can't be reached.
@@ -79,7 +77,6 @@ Stats
 Adjustments
 : Telescope makes small changes for a smoother stream. The header bar shows **Adjusting** with a count. Click it to see why. Most changes can be undone there, or switched off under **Automatic adjustments** on the Video tab in Settings.
 
-  {% <upcoming version="5.5.0"> %}
   With Light over Wi-Fi, **Auto** lowers the bitrate or frame rate too when the connection is slow. The switch for it is **Dynamic bitrate** under **Automatic adjustments**.
 
   When the computer can't keep up with the size and frame rate you picked, the phone sends a lighter stream. Your pick stays saved and the stream returns to it step by step when there is room.
@@ -89,7 +86,6 @@ Adjustments
   When the computer or the network can't carry all your cameras, the least important ones get a lighter stream first. Those are the cameras that no app reads and after them the small ones in a layout. The main camera comes last and only when the computer is still too slow. You see a short pause in a camera each time its size changes.
 
   When the computer can't keep up with Filters, Colour grading or most Fun pack effects, the phone draws them before it sends the picture. A warm phone, or one under 20% battery without a charger, gives them back to the computer. With Background on the computer draws them itself.
-  {% </upcoming> %}
 
   {% <fold title="What it may change"> %}
   - Heavy effects work less often while frames run late or the computer is saving power.
@@ -107,9 +103,7 @@ Adjustments
   The banner also shows when decoding the video is the slow part. If a graphics card could do that and **Hardware acceleration** is off, **Switch on** turns it on and reconnects the stream.
   {% </fold> %}
 
-  {% <upcoming version="5.5.0"> %}
   The falling behind banner leaves out the first 10 seconds of a stream and the 10 after its picture changes size.
-  {% </upcoming> %}
 
 ## Reporting a problem {#report}
 

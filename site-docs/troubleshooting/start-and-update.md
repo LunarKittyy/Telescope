@@ -24,9 +24,7 @@ An earlier Telescope is usually still running without a window. Restart the comp
 
 If you see the message again, another program is using port 47823. Telescope needs that one to run only once.
 
-{% <upcoming version="5.5.0"> %}
 On Linux, opening Telescope again closes the stuck one after 90 seconds. Until then you see a "Telescope is still starting" notification.
-{% </upcoming> %}
 {% </first> %}
 
 ## "Telescope is already running" (Windows) {#running}
@@ -55,13 +53,9 @@ It needs `fusermount` or `fusermount3`, which nearly every desktop has. Install 
 
 ## "Your settings couldn't be read" {#settings}
 
-Telescope started with the default settings because the settings file was damaged. Pair your phones again to carry on.
+Telescope started with the default settings because the settings file was damaged. If the banner mentions a copy from an earlier start, your phones are still paired and only the changes made since that start are gone. Otherwise pair your phones again to carry on.
 
 Your old settings are still there. The banner shows where the file was copied (`telescope_config.json.invalid-...`), in case you want to repair it.
-
-{% <upcoming version="5.5.0"> %}
-If the banner mentions a copy from an earlier start, your phones are still paired and only the changes made since that start are gone. You only need to pair again when there was no such copy.
-{% </upcoming> %}
 
 ## "…didn't start after updating and is held back" {#held-back}
 

@@ -9,7 +9,7 @@ group = "Picture"
 hint = "Auto framing, Background, Chroma key, Desk and document mode"
 h1 = "Framing and background"
 lede = "Framing you and changing or hiding what's behind you. Each one is off until you switch it on in Settings, under **Plugins**. Press **Restart now** afterwards."
-describes = "5.4"
+describes = "5.5"
 meta = "Looking for steps? [Blur or replace your background](@/guides/background.md) and [show paper or a whiteboard](@/guides/desk-and-whiteboard.md)."
 next = ["guides/background.md", "guides/desk-and-whiteboard.md", "reference/camera.md"]
 covers = ["rust/crates/effects/src/framing*", "rust/crates/effects/src/background*", "rust/crates/effects/src/face_exposure*", "rust/crates/effects/src/privacy_blur*", "rust/crates/effects/src/chroma_key*", "rust/crates/effects/src/desk*", "rust/crates/vision/src"]
@@ -50,25 +50,21 @@ If people walk past each other and it can't tell who's who, it drops your pick. 
 
 ## Background {#background}
 
-Blurs the room behind you or puts a picture there. It's under **Look** and needs the [vision download](#the-vision-download).
+Blurs the room behind you or puts a picture there. It's under **Look** and works without a download. Only **High quality cutout** needs its own. A chair or sofa next to you that's still sharp gets blurred or replaced after standing still for about five seconds.
 
 Blur or Picture
 : **Picture** takes a PNG, JPEG, WebP or BMP file.
 
 Edges{{ <button_icon name="edges" /> }}
-: How soft the outline is.
+: How soft the outline is. Up to the middle it follows your own outline closely. Further up it turns into a wide soft one.
 
 Cut-in{{ <button_icon name="cut_in" /> }}
 : Pulls the outline in towards you, to trim a rim of room around you.
 
 High quality cutout
-: A slower cutout that follows hair and edges much better and is steady where nothing moves. It uses more of the processor, about 40% of one core on a 1080p stream, and needs its own download (about 25 MB on Linux, 20 MB on Windows). Until it's ready the normal one is used. **Remove download** under People deletes it too.
+: A slower cutout that follows hair and edges much better and is steady where nothing moves. It uses more of the processor, about 40% of one core on a 1080p stream, and needs its own download (about 25 MB on Linux, 20 MB on Windows). Until it's ready the normal one is used. **Remove download** under People deletes it.
 
 It's for comfort, not privacy. It doesn't stop automatic photos from Phototrap or Stargazer.
-
-{% <upcoming version="5.5.0"> %}
-Background works without the vision download. Only **High quality cutout** needs its own. Up to the middle, **Edges** follows your own outline closely. Further up it turns into a wide soft one. A chair or sofa next to you that's still sharp gets blurred or replaced after standing still for about five seconds.
-{% </upcoming> %}
 
 {% <fold title="What it looks like while it catches up"> %}
 The previous outline is used until a new one is ready, which avoids a black picture. Right after you switch it on, everything is blurred or replaced for a moment, you included. Pale clothes, chair backs and other large faint areas next to you are drawn solid, with soft thin edges and loose hair.
@@ -93,15 +89,11 @@ When it sees more than one person it hides everything, with **Blur the whole pic
 Blur now
 : Blurs by hand until you click it again. It can go on a key and works without the vision download.
 
-With several cameras it watches the one shown in the window, and blurs the others while that one is covered.
-
-{% <upcoming version="5.5.0"> %}
 A camera that starts while Privacy blur is on is blurred until people have been looked for in its first pictures. That usually takes less than a second.
 
 With several cameras it counts the people on each one separately. A camera with more than one person in it is blurred even if it isn't the one shown in the window. While the shown one is covered all the others are blurred too.
 
 **Blur now** is still on after you close Telescope and open it again.
-{% </upcoming> %}
 
 ## Chroma key {#chroma-key}
 
@@ -147,11 +139,7 @@ The corners are saved for each phone and presets save them too.
 
 ## The vision download {#the-vision-download}
 
-Auto framing, Background, Expose for my face and Privacy blur find people with Google's MediaPipe, and the Fun pack can use it too. The first time you switch one of them on, Telescope shows a prompt to download it (about 47 MB on Linux, 28 MB on Windows). **Remove download** next to **People** in the Plugins tab deletes it.
-
-{% <upcoming version="5.5.0"> %}
-Background no longer needs it.
-{% </upcoming> %}
+Auto framing, Expose for my face and Privacy blur find people with Google's MediaPipe, and the Fun pack can use it too. The first time you switch one of them on, Telescope shows a prompt to download it (about 47 MB on Linux, 28 MB on Windows). **Remove download** next to **People** in the Plugins tab deletes it.
 
 It only works on 64-bit Intel and AMD computers for now.
 

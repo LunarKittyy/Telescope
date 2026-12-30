@@ -53,13 +53,9 @@ I don't want to install anything
 
 ## Install the camera driver {#driver .step}
 
-Telescope opens with a checklist. Click **Install driver** under **Virtual camera** and accept the admin prompt. The prompt names **Windows PowerShell**, which does the installing. Click **Yes**. The driver is what makes other apps see a webcam.
+Telescope opens with a checklist. The driver is what makes other apps see a webcam. It installs when your phone connects, or right away with **Install now** under **Virtual camera**. Either way, accept the admin prompt. It names **Windows PowerShell**, which does the installing. Click **Yes**.
 
-{% <upcoming version="5.5.0"> %}
-The button is now called **Install now**. You don't have to click it, since the driver also installs when your phone connects, with the same admin prompt.
-{% </upcoming> %}
-
-{{ <shot src="steps/checklist-windows.webp" alt="The Get set up checklist with an Install driver button under Virtual camera, a download code under Phone app and an Add a source button" /> }}
+{{ <shot src="steps/checklist-windows.webp" alt="The Get set up checklist with an Install now button under Virtual camera, a download code under Phone app and an Add a source button" /> }}
 
 {% <trouble> %}
 The install fails
@@ -90,13 +86,11 @@ Android won't install it
 
 ## Pair the phone with the computer {#pair .step}
 
-On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. A second code shows up. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. Otherwise open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
+The checklist Telescope opens with shows a pairing code under **Connect your phone**. Open Telescope on the phone, tap **Scan the code**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it. The phone's own camera app can't read this one.
 
-{% <upcoming version="5.5.0"> %}
-With no phone paired yet, the checklist already shows the code under **Connect your phone** and you can skip the clicks on the computer. On a phone with no computer paired, the button is called **Scan the code**.
-{% </upcoming> %}
+To pair from somewhere else, click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. A phone that already has a computer paired shows **Pair a computer** instead of **Scan the code**.
 
-{{ <howto name="pair-a-phone" alt="Pairing from the first screen. Add a source is clicked on the computer and a code appears. Pair a computer is tapped in the phone app and the phone scans the code. The computer then shows it's paired." /> }}
+{{ <howto name="pair-a-phone" alt="Pairing from the first screen. Add a source is clicked on the computer and a code appears. Scan the code is tapped in the phone app and the phone scans the code. The computer then shows it's paired." /> }}
 
 {% <pictures> %}
 {{ <picture src="steps/add-source-phone.webp" alt="The Android step of Add a source with Telescope app outlined" /> }}

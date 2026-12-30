@@ -9,7 +9,7 @@ group = "Picture"
 hint = "Full-quality photos saved on the computer"
 h1 = "Photos and night sky stacking"
 lede = "Take real photos on the phone or camera while it streams. They're saved on your computer. Switch them on in Settings, under **Plugins** (**Camera**), then press **Restart now** to get their cards."
-describes = "5.4"
+describes = "5.5"
 next = ["reference/camera.md", "reference/effects.md", "guides/things-to-try.md"]
 covers = ["rust/crates/effects/src/photos*", "rust/crates/effects/src/stargazer*", "rust/crates/effects/src/phototrap.rs"]
 checked = "48c6c1683"
@@ -21,11 +21,9 @@ checked = "48c6c1683"
 
 **Take photo** takes a photo at the camera's full quality, not a frame of the video, using the lens, focus and exposure the video has. It also works as a [keyboard shortcut](@/reference/desktop-app.md), even with Telescope in the background.
 
-{% <upcoming version="5.5.0"> %}
 A frame of the video from when you pressed is saved right away. The full photo replaces it under the same name when it arrives. Press again whenever you like. Up to eight photos wait their turn.
 
 If the connection drops or the computer's disk is full, the photo stays on the phone for up to 30 days. It's saved to your folder the next time that phone streams. Removing the computer on the phone deletes the photos still waiting for it.
-{% </upcoming> %}
 
 The card shows only what your lens can do. Many phones offer JPEG and a burst, while high-end ones offer everything below.
 
@@ -39,7 +37,7 @@ Shots
 : A burst of up to 60, an exposure bracket or a focus bracket.
 
   {% <fold title="Bracket settings"> %}
-  An exposure bracket takes 2 to 15 photos, from a third of a stop to 3 stops apart. A focus bracket takes 2 to 100 steps from near to far. Its **Focus range** slider picks the far and near ends, and a mark shows where the phone is focused now. Older phone apps allow up to 9 photos, 6 EV and 30 steps.
+  An exposure bracket takes 2 to 15 photos, from a third of a stop to 3 stops apart. A focus bracket takes 2 to 100 steps from near to far. Its **Focus range** slider picks the far and near ends, and a mark shows where the phone is focused now.
   {% </fold> %}
 
 Merge bracket

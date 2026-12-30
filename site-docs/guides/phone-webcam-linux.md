@@ -122,13 +122,11 @@ Android won't install it
 
 ## Pair the phone with the computer {#pair .step}
 
-On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. A second code shows up. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. Otherwise open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
+The checklist Telescope opens with shows a pairing code under **Connect your phone**. Open Telescope on the phone, tap **Scan the code**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it. The phone's own camera app can't read this one.
 
-{% <upcoming version="5.5.0"> %}
-With no phone paired yet, the checklist already shows the code under **Connect your phone** and you can skip the clicks on the computer. On a phone with no computer paired, the button is called **Scan the code**.
-{% </upcoming> %}
+To pair from somewhere else, click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. A phone that already has a computer paired shows **Pair a computer** instead of **Scan the code**.
 
-{{ <howto name="pair-a-phone" alt="Pairing from the first screen. Add a source is clicked on the computer and a code appears. Pair a computer is tapped in the phone app and the phone scans the code. The computer then shows it's paired." /> }}
+{{ <howto name="pair-a-phone" alt="Pairing from the first screen. Add a source is clicked on the computer and a code appears. Scan the code is tapped in the phone app and the phone scans the code. The computer then shows it's paired." /> }}
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
@@ -147,11 +145,7 @@ I want to use a cable
 
 ## Start streaming {#start .step}
 
-Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The first time, a password prompt appears to switch the virtual camera on. Leave **Also switch it on at every startup** ticked to only do that once.
-
-{% <upcoming version="5.5.0"> %}
-When you start from the setup checklist there's no box to tick. You enter your password and the camera then switches on at every startup. To turn that off, switch off **Load when the computer starts** under **Virtual camera & phone** in Settings.
-{% </upcoming> %}
+Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The first time, a password prompt appears to switch the virtual camera on. From the setup checklist, the camera is then switched on at every startup. To turn that off, switch off **Load when the computer starts** under **Virtual camera & phone** in Settings. Elsewhere, leave **Also switch it on at every startup** ticked to only do that once.
 
 {% <pictures> %}
 {{ <picture src="steps/start-streaming.webp" alt="The top right of the window with Start streaming outlined" /> }}

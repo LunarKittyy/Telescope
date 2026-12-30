@@ -18,11 +18,7 @@ checked = "48c6c1683"
 
 Set up the picture the way you like it, click **Presets**{{ <button_icon name="bookmark" /> }} and save it under a name like "Talking".
 
-A preset stores the camera, output and transform settings and the effects that are on. Each phone has its own.
-
-{% <upcoming version="5.5.0"> %}
-Privacy blur isn't part of a preset. Applying one leaves it as it is, on or off.
-{% </upcoming> %}
+A preset stores the camera, output and transform settings and the effects that are on. Each phone has its own. Privacy blur isn't part of a preset. Applying one leaves it as it is, on or off.
 
 {{ <shot src="steps/presets.webp" alt="The Presets menu with three saved presets and Save current as, Rename and Delete under them" /> }}
 
@@ -30,19 +26,15 @@ Privacy blur isn't part of a preset. Applying one leaves it as it is, on or off.
 
 Change what you want (zoom in on your hands, turn on an effect) and save it under another name. Click a preset to switch.
 
-{% <upcoming version="5.5.0"> %}
 The button has the name of the preset in use, followed by **changed** when something is different from it. **Update** in the menu saves the change in the preset.
 
 **Edit presets** opens a window where you rename, copy, delete and drag them into another order, and pick which cards each one changes.
-{% </upcoming> %}
 
 ## Give each preset a key {#keys .step}
 
 Open Settings{{ <button_icon name="sliders" /> }} and go to **Keyboard shortcuts**{{ <button_icon name="keyboard" /> }}. Add a shortcut for **Apply a preset**, pick the preset and press the key you want. Repeat for each preset.
 
-{% <upcoming version="5.5.0"> %}
 The keyboard button in the **Edit presets** window does the same for the preset you picked there.
-{% </upcoming> %}
 
 **Next or previous preset** goes through them with one key.
 
@@ -56,9 +48,7 @@ Add a shortcut for **Mute**{{ <button_icon name="mic" /> }} and set **Does** to 
 
 Almost anything can have a key. Right-click a control in the main window and pick **Add keyboard shortcut…**. A key can raise exposure by 1 while another lowers it by 0.3, or toggle a switch.
 
-{% <upcoming version="5.5.0"> %}
 With several cameras, a shortcut can be for one of them. Pick it under **Camera** in the shortcut and the key works on that one, whichever camera is in the preview. **Mute** and **Privacy blur** don't have the list because they cover every camera.
-{% </upcoming> %}
 
 ## Use a Stream Deck {#stream-deck .step}
 

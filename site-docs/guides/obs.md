@@ -58,13 +58,9 @@ With [several cameras](@/guides/several-cameras.md) running, each has its own de
 
 OBS can also take the picture as a video source. It can be see-through behind you, to [put yourself over a game or your screen](@/guides/over-a-game.md).
 
-1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Spout send** under **Streaming**, then click **Restart now**.
-2. Start the stream and switch on **Share this stream** on the **Spout send** card.
+1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Spout send** (**PipeWire output** on Linux) under **Streaming**, then click **Restart now**.
+2. Start the stream and switch on **Share this stream** on that card.
 3. Add it in OBS.
-
-{% <upcoming version="5.5.0"> %}
-On Linux the plugin and its card are called **PipeWire output**. On Windows they're still **Spout send**.
-{% </upcoming> %}
 
 {% <tabs group="os" label="Your system"> %}
 {% <tab key="linux" name="Linux"> %}
@@ -77,18 +73,12 @@ It's a Spout sender called **Telescope** followed by your phone's name. OBS need
 
 ### A see-through background {#see-through}
 
-Turn on **Transparent background** on the same card. It needs the **Background** or **Chroma key** plugin switched on. Whether it shows through depends on the program reading it.
-
-{% <upcoming version="5.5.0"> %}
-Press **Switch on** on the card if the Background plugin is off.
-{% </upcoming> %}
+Turn on **Transparent background** on the same card. It needs the **Background** or **Chroma key** plugin switched on. If Background is off, press **Switch on** on the card. Whether it shows through depends on the program reading it.
 
 ## The other direction {#from-obs}
 
-Telescope can also take a picture *from* OBS through [Spout capture](@/reference/sources.md#spout-capture). That needs OBS to share through Spout.
+Telescope can also take a picture *from* OBS.
 
-{% <upcoming version="5.5.0"> %}
-On Windows this needs a Spout plugin in OBS. On Linux click **Start Virtual Camera** in OBS and pick **OBS Virtual Camera** in Telescope's source picker. It's listed while OBS is sending.
+On Windows, add a Spout plugin to OBS and use [Spout capture](@/reference/sources.md#spout-capture). On Linux click **Start Virtual Camera** in OBS and pick **OBS Virtual Camera** in Telescope's source picker. It's listed while OBS is sending.
 
 Leave Telescope's camera out of the scene you send back, or the picture repeats inside itself.
-{% </upcoming> %}

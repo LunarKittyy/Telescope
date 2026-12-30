@@ -120,12 +120,8 @@ The teleprompter puts your text on the phone's screen right under the front came
 Two phones become one 3D picture, for red/cyan glasses or a headset. It's a Lab plugin, and two phones of the same model work best.
 
 1. Switch on **3D** under **Streaming** and click **Restart now**.
-2. Start one phone, then click the plus button{{ <button_icon name="plus" /> }} next to **Stop** and add the second.
+2. Start one phone, then open **Cameras**{{ <button_icon name="grid" /> }} and click an empty place to add the second.
 3. Turn on the switch on the **3D** card and pick a **Look**. **Swap eyes** fixes a picture that looks inside out.
-
-{% <upcoming version="5.5.0"> %}
-**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Click an empty place in it to add the second phone.
-{% </upcoming> %}
 
 The controls for lining the phones up are in [3D from two phones](@/reference/layouts.md#3d-from-two-phones).
 
@@ -157,11 +153,7 @@ Their camera shows up in your OBS looking much sharper than a screen-captured vi
 
 ### Use a friend's iPhone as a second camera {#use-a-friends-iphone-as-a-second-camera}
 
-Nothing to install on their phone. Click the plus button{{ <button_icon name="plus" /> }} next to **Stop**, pick **Browser camera**, and let them scan the code and tap **Start**. Their browser warns that the connection isn't private the first time, which is [expected](@/guides/iphone-webcam.md#open). Each device that joins gets its own virtual camera.
-
-{% <upcoming version="5.5.0"> %}
-**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Click an empty place there and pick **Browser camera** for each friend. A second device that scans the same code takes over that camera. Press **New link** on the card when the evening's over, as their link works until then.
-{% </upcoming> %}
+Nothing to install on their phone. Open **Cameras**{{ <button_icon name="grid" /> }}, click an empty place, pick **Browser camera** and let them scan the code and tap **Start**. Their browser warns that the connection isn't private the first time, which is [expected](@/guides/iphone-webcam.md#open). Do the same for each friend, since a second device that scans the same code takes over that camera. Press **New link** on the card when the evening's over, as their link works until then.
 
 ### Let an AI app set your colours {#ask-an-ai-app-to-tune-your-look}
 
@@ -169,13 +161,9 @@ With the MCP server, an AI app can look at Telescope and change its settings.
 
 1. Switch on **MCP server** under **Extras** and click **Restart now**.
 2. Add Telescope to the AI app's MCP settings, as shown in [MCP server](@/reference/mcp.md).
-3. Describe what you want. The right half of the **MCP**{{ <button_icon name="plug" /> }} button in the header bar undoes the AI's changes.
+3. Describe what you want. The right half of the **MCP**{{ <button_icon name="robot" /> }} button in the header bar undoes the AI's changes.
 
-{% <upcoming version="5.5.0"> %}
-The **MCP** button and its tab show a robot{{ <button_icon name="robot" /> }} instead of the plug.
-{% </upcoming> %}
-
-To let it look but not touch, set **Access** to **Read only** on the **MCP**{{ <button_icon name="plug" /> }} tab in settings.
+To let it look but not touch, set **Access** to **Read only** on the **MCP**{{ <button_icon name="robot" /> }} tab in settings.
 
 ## Odd jobs {#odd-jobs}
 

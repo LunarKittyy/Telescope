@@ -29,8 +29,7 @@ Neither one is a privacy tool. The room can still show for a moment or at the ed
 
 1. To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Background** under **Look**.
 2. Press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
-3. If the card shows a **Download** button, click it. That's only the first time.
-4. On the Background card pick **Blur** or **Picture**. For a picture, choose a PNG, JPEG, WebP or BMP file.
+3. On the Background card pick **Blur** or **Picture**. For a picture, choose a PNG, JPEG, WebP or BMP file.
 
 {% <pictures> %}
 {{ <picture src="steps/background-blur.webp" alt="The Background card with Blur outlined" /> }}
@@ -38,17 +37,15 @@ Neither one is a privacy tool. The room can still show for a moment or at the ed
 
 **Edges**{{ <button_icon name="edges" /> }} makes the outline around you softer or harder.
 
-{% <upcoming version="5.5.0"> %}
-Background works without a download and takes far less of the processor on a computer with a graphics card. Hair and hands get a cleaner outline that keeps up when you move, lie down or turn the phone. Fewer holes show in your hands and hair and less of the room is left around you, also when you sit further away. The colour of the wall behind you shows far less in your hair. Keep the camera still for the best result.
+Background works without a download. The outline follows your hair and hands and also works when you move, lie down or turn the phone. Hold the camera still for the best result.
 
 **Picture** has 18 backgrounds to pick from, like a bookshelf, a rainy window and northern lights. Pictures you open yourself stay in the same list, up to 15.
-{% </upcoming> %}
 
 {% <trouble> %}
 My hair or hands get cut off
 : Switch on **High quality cutout** on the card. It's a second download (about 25 MB on Linux, 20 MB on Windows) and uses more of the processor. Better light on you also helps.
 
-It's greyed out or won't download
+**High quality cutout** won't download
 : The download is only for 64-bit Intel and AMD computers.
 {% </trouble> %}
 

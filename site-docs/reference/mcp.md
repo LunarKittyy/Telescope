@@ -9,7 +9,7 @@ group = "The app"
 hint = "Let an AI app read and change settings"
 h1 = "MCP server"
 lede = "An AI app like Claude Desktop can look at Telescope and change its settings. Ask why the picture lags, or describe the look you want."
-describes = "5.4"
+describes = "5.5"
 next = ["reference/desktop-app.md", "reference/colour.md", "reference/privacy.md"]
 covers = ["rust/crates/system/src/mcp*.rs"]
 checked = "48c6c1683"
@@ -37,21 +37,17 @@ In Claude Desktop open Settings, **Developer**, **Edit Config** and add:
 }
 ```
 
-The **MCP**{{ <button_icon name="plug" /> }} tab in Telescope has this entry with a copy button. If your computer can't find `telescope`, use the program's full path.
+The **MCP**{{ <button_icon name="robot" /> }} tab in Telescope has this entry with a copy button. If your computer can't find `telescope`, use the program's full path.
 
 Other AI apps that run MCP servers from a command take the same command and argument. You can start the AI app before Telescope. It connects once Telescope is open.
 
 ## In Telescope {#button}
 
-The **MCP**{{ <button_icon name="plug" /> }} button in the header bar has a brighter icon while an AI app is connected. It gets an outline when the app looks at something or changes something. Click the left side to open the **MCP** tab. Click the right side to undo what the AI changed, for every AI app.
-
-{% <upcoming version="5.5.0"> %}
-The button and the tab now show a robot{{ <button_icon name="robot" /> }}. The plug{{ <button_icon name="plug" /> }} near it is **Plugins**.
-{% </upcoming> %}
+The **MCP**{{ <button_icon name="robot" /> }} button in the header bar has a brighter icon while an AI app is connected. It gets an outline when the app looks at something or changes something. Click the left side to open the **MCP** tab. Click the right side to undo what the AI changed, for every AI app.
 
 {{ <shot src="steps/mcp.webp" alt="The MCP tab with a connected AI app, the Access choice, the entry to copy and the recent activity" /> }}
 
-The **MCP**{{ <button_icon name="plug" /> }} tab shows:
+The **MCP**{{ <button_icon name="robot" /> }} tab shows:
 
 - the AI apps connected now
 - **Access**, either **Read and change** (default) or **Read only**. With **Read only** the AI can't use **set**, **revert** and **run_action**. The undo button still works
@@ -74,9 +70,7 @@ When the AI changes a control you can see, that control gets an outline for a se
 | revert | Undoes what **set** and **run_action** changed, newest first |
 | actions, run_action | The actions keyboard shortcuts run |
 
-{% <upcoming version="5.5.0"> %}
 **run_action** can take the `camera` to run on, by its name. **actions** lists the cameras and which actions can.
-{% </upcoming> %}
 
 A plugin that's switched off has no settings in **describe**.
 

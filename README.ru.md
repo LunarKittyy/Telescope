@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/TelescopeSetup.exe"><img src="docs/assets/download-windows.svg" alt="Скачать для Windows" height="56"></a>
-  <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-linux.tar.gz"><img src="docs/assets/download-linux.svg" alt="Скачать для Linux" height="56"></a>
+  <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-x86_64.AppImage"><img src="docs/assets/download-linux.svg" alt="Скачать для Linux" height="56"></a>
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope.apk"><img src="docs/assets/download-android.svg" alt="Скачать для Android" height="56"></a>
 </p>
 <details>
@@ -30,9 +30,9 @@ curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/
 
 <p align="center"><img src="site/media/setup.avif" alt="Список шагов в приложении на компьютере, сканирование кода сопряжения телефоном и выбор Telescope в качестве камеры для видеозвонка" width="800"></p>
 
-1. **Скачай приложение для компьютера.** В Windows запусти `TelescopeSetup.exe` (оно устанавливается только для твоей учётной записи и не требует прав администратора). В Linux распакуй архив и запусти `./start.sh`.
-2. **Следуй инструкциям, которые появятся при запуске.** Они помогут настроить виртуальную камеру, установить приложение на телефон с помощью QR-кода и связать оба приложения.
-3. **Выбери камеру в своём приложении.** В Discord, Zoom, OBS и любом другом приложении с поддержкой веб-камер ищи **Telescope**.
+1. **Скачай приложение для компьютера.** В Windows запусти `TelescopeSetup.exe`. Оно пока без подписи: если появится окно **Система Windows защитила ваш компьютер**, нажми **Подробнее**, затем **Выполнить в любом случае**. В Linux установи `v4l2loopback` из своего дистрибутива, разреши запуск `Telescope-x86_64.AppImage` как программы (в свойствах файла или через `chmod +x`) и открой его.
+2. **Следуй списку шагов, который появится при запуске.** Отсканируй первый код камерой телефона, чтобы скачать приложение, а второй уже из самого приложения, чтобы связать их. Android попросит разрешить установку из браузера. Если Play Protect предупредит, нажми **Подробнее**, а затем **Всё равно установить**. Виртуальная камера настраивается по ходу дела: Windows один раз спросит разрешение, а Linux попросит пароль при первой трансляции.
+3. **Нажми «Начать трансляцию» и выбери камеру в своём приложении.** В Discord, Zoom, OBS и любом другом приложении с поддержкой веб-камер ищи **Telescope**.
 
 <details>
 <summary>Что нужно для Linux</summary>
@@ -47,7 +47,7 @@ curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/
 
 ## Больше чем веб-камера
 
-Подключай телефоны по USB или Wi-Fi и используй до четырёх сразу, каждый как отдельную веб-камеру. Микрофон телефона тоже можно использовать на компьютере.
+Подключай телефоны по USB или Wi-Fi и используй до девяти камер сразу. Четыре из них могут быть отдельными веб-камерами, а остальные попадают в общую картинку или в OBS. Микрофон телефона тоже можно использовать на компьютере.
 
 <table>
   <tr>

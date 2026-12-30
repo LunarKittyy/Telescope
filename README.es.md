@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/TelescopeSetup.exe"><img src="docs/assets/download-windows.svg" alt="Descargar para Windows" height="56"></a>
-  <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-linux.tar.gz"><img src="docs/assets/download-linux.svg" alt="Descargar para Linux" height="56"></a>
+  <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope-x86_64.AppImage"><img src="docs/assets/download-linux.svg" alt="Descargar para Linux" height="56"></a>
   <a href="https://github.com/LunarKittyy/Telescope/releases/latest/download/Telescope.apk"><img src="docs/assets/download-android.svg" alt="Descargar para Android" height="56"></a>
 </p>
 <details>
@@ -30,9 +30,9 @@ curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/
 
 <p align="center"><img src="site/media/setup.avif" alt="La lista de pasos de la app de escritorio, un teléfono escaneando el código de vinculación y Telescope seleccionado como cámara en una videollamada" width="800"></p>
 
-1. **Descarga la app de escritorio.** En Windows ejecuta `TelescopeSetup.exe` (se instala solo para tu usuario y no necesita permisos de administrador). En Linux descomprime el archivo y ejecuta `./start.sh`.
-2. **Sigue la lista de pasos que aparece al abrirla.** Te guía para configurar la cámara virtual, instalar la app en tu teléfono mediante un código QR y vincular ambas apps.
-3. **Elige la cámara en tu app.** En Discord, Zoom, OBS o cualquier otra app que use una cámara web, la encontrarás como **Telescope**.
+1. **Descarga la app de escritorio.** En Windows ejecuta `TelescopeSetup.exe`. Todavía no está firmado: si aparece **Windows protegió su PC**, pulsa **Más información** y luego **Ejecutar de todas formas**. En Linux instala `v4l2loopback` desde tu distribución, permite ejecutar `Telescope-x86_64.AppImage` como programa (en sus Propiedades o con `chmod +x`) y ábrelo.
+2. **Sigue la lista de pasos que aparece al abrirla.** Escanea el primer código con la cámara del teléfono para descargar la app y luego el segundo desde la propia app para vincularlos. Android pide permitir instalaciones desde el navegador. Si Play Protect avisa, toca **Más detalles** y luego **Instalar de todas formas**. La cámara virtual se configura por el camino: Windows pide permiso una vez y Linux pide tu contraseña la primera vez que transmites.
+3. **Pulsa Iniciar transmisión y elige la cámara en tu app.** En Discord, Zoom, OBS o cualquier otra app que use una cámara web, la encontrarás como **Telescope**.
 
 <details>
 <summary>Qué necesita Linux</summary>
@@ -47,7 +47,7 @@ La [guía de configuración manual](docs/setup.md#linux) explica el resto.
 
 ## Más que una cámara web
 
-Conecta el teléfono por cable o por Wi-Fi. Puedes usar hasta cuatro a la vez, cada uno como una cámara web independiente. También puedes usar el micrófono del teléfono.
+Conecta el teléfono por cable o por Wi-Fi. Puedes usar hasta nueve cámaras a la vez. Cuatro pueden ser cámaras web independientes y el resto va a una imagen combinada o a OBS. También puedes usar el micrófono del teléfono.
 
 <table>
   <tr>

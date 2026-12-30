@@ -29,13 +29,9 @@ groups = []
 - **Your lenses.** Pick the ultra-wide, main or telephoto yourself, if your phone makes it available to other apps. Zooming in switches to the telephoto once your framing fits inside it, and the picture gets sharper instead of blurrier.
 - **Manual control** of ISO, shutter, focus, white balance and noise reduction from the computer, while it streams.
 - **Use only what you need.** Switch off the rest and you have a webcam with automatic exposure and focus. Auto framing, chroma key and colour grading are there for tinkering, and plugins can add more.
-- **Up to four cameras at once** from phones, tablets or laptops, each as a separate webcam.
+- **Up to nine cameras at once** from phones, tablets or laptops. Four can be separate webcams and the rest go into one picture or to programs such as OBS.
 - **Private.** Video goes straight from the phone to the computer, encrypted. There's no account and the apps don't track you. They only go online to look for updates or to fetch an extra part you ask for.
 - **Made on Linux.** The phone's mic appears as Telescope Microphone, with nothing extra to install on most desktops.
-
-{% <upcoming version="5.5.0"> %}
-Up to nine cameras can run at once. The fifth to ninth have no virtual camera of their own and go into one picture or to programs such as OBS.
-{% </upcoming> %}
 
 ## Where the others win {#others}
 

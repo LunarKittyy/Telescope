@@ -68,17 +68,13 @@ Adding a phone under **Found on your network** works with these ports closed, an
 
 ## The code won't scan, or "That's not a Telescope pairing code." {#wrong-code}
 
-Scan it from inside the Telescope phone app, with **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }}. The phone's own camera app can't read the pairing code.
+Scan it from inside the Telescope phone app, with **Scan the code**{{ <button_icon name="qr_scan" app="phone" /> }} (**Pair a computer** once a computer is paired). The phone's own camera app can't read the pairing code.
 
-{% <upcoming version="5.5.0"> %}
-While the phone has no computer paired, the button is called **Scan the code**. While the computer has no phone paired, the setup checklist also shows the pairing code, under **Connect your phone**.
-{% </upcoming> %}
-
-Telescope's setup checklist has another code under **Scan to download**. That one only gets you the app. The pairing code shows up when you click **Add a source**{{ <button_icon name="plus" /> }} and pick **Android**, then **Telescope app**.
+Telescope's setup checklist has another code under **Scan to download**. That one only gets you the app. The pairing code is under **Connect your phone** while no phone is paired, and also shows up when you click **Add a source**{{ <button_icon name="plus" /> }} and pick **Android**, then **Telescope app**.
 
 {% <pictures> %}
 {{ <picture src="steps/code-download.webp" alt="The Get set up checklist with the Scan to download code and the Add a source button under it" caption="This code only downloads the app" /> }}
-{{ <picture src="steps/code-pairing.webp" alt="The pairing window with a large code and the words In the phone app, tap Pair a computer" caption="This is the one to scan" /> }}
+{{ <picture src="steps/code-pairing.webp" alt="The pairing window with a large code and the words Scan this in the phone app" caption="This is the one to scan" /> }}
 {% </pictures> %}
 
 ## "This code is from a different Telescope version." {#versions}

@@ -20,24 +20,6 @@ That leaves a short pass on a real phone every release plus whatever sections ar
 5. Run `python tools/old_home.py <VERSION>` in `rust/` and merge the file it adds. It holds settings as this release saves them and the tests check that later versions keep all of it.
 6. Run `python pictures.py` in `automation/site-media`, look at the page it makes and merge the new pictures (see [its README](../../automation/site-media/README.md#after-a-release)). They show the newest release.
 7. Merge the draft PRs waiting for the release (README and website screenshots or text that show what's new). Until the release is out they would advertise the nightly. Also remove website text that a `{% <upcoming> %}` block for this version replaces.
-   For 5.5.0, also remove what's only true for older versions.
-   - "Hover a greyed out control on the **Camera** card to see why." in `site-docs/troubleshooting/shortcuts-and-plugins.md`
-   - The two sentences after "Swap them for 7479 to 7482." in `site-docs/reference/connection.md`
-   - "an older phone app" under **Sync** in `site-docs/reference/layouts.md`
-   - The sentence about older phone apps under **Bracket settings** in `site-docs/reference/photos.md`
-   - The section about the greyed out Preview in `site-docs/troubleshooting/missing-lenses-and-controls.md`
-   - **Greyed out** in `site-docs/reference/phone-controls.md`
-   - "and VB-Audio's setup prompts you to restart" and the whole sentence after it in `site-docs/guides/phone-microphone.md`
-   - "Then switch the mic off and on again in Telescope." in `site-docs/troubleshooting/sound.md`, and "and restart the computer" before it (the sentence then ends "and confirm the admin prompt.")
-   - "Restart afterwards, pick **CABLE Output** in your apps and switch the mic off and on in Telescope." in `site-docs/reference/sound.md`
-   - In `site-docs/reference/sources.md`, add the Linux name to the headings **Spout capture** and **Spout send** and to the steps under them, with the same anchors. Rewrite **Linux** under Spout capture, since more than Spout2PW works by then
-   - In `site-docs/guides/obs.md`, add **PipeWire output** to "Switch on **Spout send**" and "the **Spout send** card". "That needs OBS to share through Spout." goes
-   - Under **Not listed** for webcams in `site-docs/reference/sources.md`, OBS Virtual Camera is only left out on Windows
-   - The same for "Virtual cameras are left out on purpose" in `site-docs/guides/webcam-capture-card-dslr.md` and "So are virtual cameras, like OBS Virtual Camera" in `site-docs/troubleshooting/missing-lenses-and-controls.md`
-   - "Telescope can't set it on Windows yet." in `site-docs/guides/webcam-capture-card-dslr.md`
-   - "up to four" and "Up to three more" on `site-docs/guides/several-cameras.md`, also in its lede and description, and the "four cameras" lines in `site-docs/compare/` and `site/templates/index.html`
-   - **Pair a computer** where the phone has no computer paired yet (now **Scan the code**) in the setup guides, `site-docs/guides/away-from-home.md`, `site-docs/troubleshooting/pairing-fails.md` and `site-docs/reference/connection.md`
-   - Set `describes` to "5.5" on the reference pages
 8. Rename `docs/roadmap/next.md` after the release (for example `3.6.md`), add it to the list in `docs/roadmap/README.md` and start a fresh `next.md` with whatever didn't make it. Patch releases go into the file of the release they patch.
 
 The APK signing key lives in the repository secrets (see [Packaging and CI](packaging.md#ci)). Keep a backup of the keystore outside GitHub. Without it no future APK can install as an update over the current one.

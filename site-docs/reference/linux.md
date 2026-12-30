@@ -9,7 +9,7 @@ group = "System"
 hint = "Setting up v4l2loopback by hand"
 h1 = "Virtual camera on Linux"
 lede = "The AppImage, the camera module, adb and the USB link. The setup checklist covers this for most people."
-describes = "5.4"
+describes = "5.5"
 meta = "Looking for steps? [Use your phone as a webcam on Linux](@/guides/phone-webcam-linux.md)."
 next = ["troubleshooting/virtual-camera-wont-load.md", "reference/connection.md", "guides/phone-webcam-linux.md"]
 covers = ["rust/crates/outputs/src/linux_setup.rs", "rust/crates/link/src/adb.rs", "rust/crates/link/src/aoa"]
@@ -35,11 +35,7 @@ Telescope loads and unloads `v4l2loopback` but doesn't install it.
 | Nobara | `v4l2loopback` |
 | Fedora | `v4l2loopback` from [RPM Fusion](https://rpmfusion.org/) |
 
-Telescope loads the module when you start streaming. A password dialog appears with **Also switch it on at every startup** ticked. If your desktop has no password dialog (pkexec or a polkit agent), Telescope shows the command to run with a **Copy**{{ <button_icon name="copy" /> }} button.
-
-{% <upcoming version="5.5.0"> %}
-While the setup checklist is up there's no box to tick. It asks for your password and sets the camera to load at every startup.
-{% </upcoming> %}
+Telescope loads the module when you start streaming. A password dialog appears with **Also switch it on at every startup** ticked. From the setup checklist there's no box to tick and the camera is set to load at every startup. If your desktop has no password dialog (pkexec or a polkit agent), Telescope shows the command to run with a **Copy**{{ <button_icon name="copy" /> }} button.
 
 Secure Boot can block the module. See [Secure Boot](@/troubleshooting/virtual-camera-wont-load.md#secure-boot).
 
