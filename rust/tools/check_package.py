@@ -172,8 +172,10 @@ def check_first_start(name: str, command: list):
 def check_added_plugin(name: str, command: list):
     """Starts it with a plugin added, which has the window compiled anew."""
     code, logs, errors = start_fresh(name, command, TELESCOPE_DEV_PLUGINS=str(PLUGIN))
-    if code is not None and (code != 0 or "Loaded plugin black_and_white" not in logs):
-        problems.append(f"{name} doesn't start with an added plugin (exit {code}): {errors or logs[-1500:]}")
+    # A signal on Linux, an exception on Windows
+    crashed = code is not None and (code < 0 or code >= 0xC0000000)
+    if code is not None and (crashed or not all(line in logs for line in ("Loaded plugin black_and_white", "window.slint was"))):
+        problems.append(f"{name} doesn't start with an added plugin (exit {code}): {errors}\n{logs[-1500:]}")
 
 
 def start_fresh(name: str, command: list, **more):
