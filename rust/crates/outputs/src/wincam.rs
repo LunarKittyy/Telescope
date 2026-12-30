@@ -18,6 +18,8 @@ pub const FORCE_ENV: &str = "TELESCOPE_VCAM";
 /// What apps list the camera as. UnityCapture takes it at registration.
 pub const UC_NAME: &str = "Telescope";
 pub const UC_DEFAULT_NAME: &str = "Unity Video Capture";
+/// Where DirectShow lists its video cameras, under the classes key.
+pub const UC_INSTANCES: &str = r"CLSID\{860BB310-5D01-11d0-BD3B-00A0C911CE86}\Instance";
 const KSCATEGORY_VIDEO_CAMERA: &str = r"SYSTEM\CurrentControlSet\Control\DeviceClasses\{e5323777-f976-4f5b-9b55-b94699c46e44}";
 /// Windows' camera access switch, for the whole computer.
 const CONSENT: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam";
@@ -104,6 +106,15 @@ pub fn uc_names(reg: &dyn Registry) -> Vec<(u32, String)> {
         }
     }
     names
+}
+
+/// Whether an extra UnityCapture camera has the main one's device path, as they all did before uc_install_script told them
+/// apart: browsers then open the main camera for each of them.
+pub fn uc_paths_shared(reg: &dyn Registry) -> bool {
+    let path = |num: u32| reg.classes_string(&uc_key(num).replace("CLSID", UC_INSTANCES), "DevicePath");
+    let names = uc_names(reg);
+    let of = |slot: u32| names.iter().find(|(_, name)| *name == slot_label(slot)).and_then(|(num, _)| path(*num));
+    of(0).is_some_and(|main| (1..crate::MAX_SLOTS).any(|slot| of(slot).as_ref() == Some(&main)))
 }
 
 /// Whether UnityCapture camera num is Telescope's own filter (its DLL in uc_dir or Program Files), not another app's.
@@ -211,6 +222,7 @@ pub fn setup_status(reg: &dyn Registry, uc_dir: &Path, mf_dir: &Path) -> telesco
         outdated: mf_outdated(reg, mf_dir.join(MF_DLL).is_file()),
         registered_name: uc_registered_name(reg, uc_dir).unwrap_or_default(),
         in_app_folder: uc_in_app_folder(reg, uc_dir),
+        paths_shared: uc_paths_shared(reg),
         installable: mf_installable(reg, mf_dir),
         driver_files: crate::wininstall::UC_SHA256.iter().all(|(name, _)| uc_dir.join(name).exists()),
         ..Default::default()
@@ -410,6 +422,24 @@ pub(crate) mod tests {
         assert!(mf_outdated(&reg, true) && !mf_outdated(&reg, false));
         reg.classes.lock().unwrap().insert((format!(r"CLSID\{}", MF_CLSIDS[0]), "TelescopeVersion".into()), MF_VERSION.to_string());
         assert!(!mf_outdated(&reg, true));
+    }
+
+    #[test]
+    fn extra_cameras_with_the_main_ones_device_path_are_noticed() {
+        let reg = FakeRegistry::uc(&[(0, "Telescope"), (1, "Telescope #2"), (2, "Telescope #3"), (5, "Other")]);
+        let path = |num: u32, value: &str| {
+            let key = uc_key(num).replace("CLSID", UC_INSTANCES);
+            reg.classes.lock().unwrap().insert((key, "DevicePath".into()), value.into());
+        };
+        assert!(!uc_paths_shared(&reg), "no paths at all");
+        for num in [0, 1, 2, 5] {
+            path(num, "foo:bar");
+        }
+        assert!(uc_paths_shared(&reg));
+        path(1, "telescope:2");
+        assert!(uc_paths_shared(&reg), "one is still the same");
+        path(2, "telescope:3");
+        assert!(!uc_paths_shared(&reg), "another app's camera doesn't count");
     }
 
     fn put_class(reg: &FakeRegistry, path: &str, value: &str) {

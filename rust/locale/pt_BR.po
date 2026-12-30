@@ -850,6 +850,9 @@ msgstr "Navegador em {system}"
 msgid "Browser warns the connection isn't private?"
 msgstr "O navegador avisa que a conexão não é privada?"
 
+msgid "Browsers can't tell the cameras apart"
+msgstr ""
+
 msgid "Bug reports"
 msgstr "Relatórios de erros"
 
@@ -6198,6 +6201,9 @@ msgstr "Redefina o fundo, o desfoque, as bordas e a escolha da imagem para o pad
 
 msgid "Set the battery and temperature alerts back to default."
 msgstr "Redefina os alertas de bateria e temperatura para o padrão."
+
+msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
+msgstr ""
 
 msgid "Set the focus for the photos."
 msgstr "Defina o foco das fotos."

@@ -849,6 +849,9 @@ msgstr "Trình duyệt trên {system}"
 msgid "Browser warns the connection isn't private?"
 msgstr "Trình duyệt cảnh báo kết nối không riêng tư?"
 
+msgid "Browsers can't tell the cameras apart"
+msgstr ""
+
 msgid "Bug reports"
 msgstr "Báo cáo lỗi"
 
@@ -6185,6 +6188,9 @@ msgstr "Đặt lại nền, độ mờ, cạnh viền và lựa chọn ảnh v�
 
 msgid "Set the battery and temperature alerts back to default."
 msgstr "Đặt lại cảnh báo pin và nhiệt độ về mặc định."
+
+msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
+msgstr ""
 
 msgid "Set the focus for the photos."
 msgstr "Đặt lấy nét cho các ảnh."

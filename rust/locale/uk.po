@@ -851,6 +851,9 @@ msgstr "Браузер на {system}"
 msgid "Browser warns the connection isn't private?"
 msgstr "Браузер попереджає, що з'єднання не є приватним?"
 
+msgid "Browsers can't tell the cameras apart"
+msgstr ""
+
 msgid "Bug reports"
 msgstr "Звіти про помилки"
 
@@ -6211,6 +6214,9 @@ msgstr "Скинути фон, розмиття, краї та вибір кар
 
 msgid "Set the battery and temperature alerts back to default."
 msgstr "Скинути сповіщення про акумулятор і температуру до значень за замовчуванням."
+
+msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
+msgstr ""
 
 msgid "Set the focus for the photos."
 msgstr "Задати фокус для знімків."
