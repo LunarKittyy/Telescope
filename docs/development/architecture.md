@@ -1,4 +1,4 @@
-<!-- covers: rust/Cargo.toml android/app/src/main/AndroidManifest.xml rust/crates/*/src/lib.rs rust/windows/virtualcamera rust/crates/core/src/config.rs rust/crates/link/src/feeds.rs rust/crates/link/src/net.rs rust/crates/link/src/plugin.rs rust/crates/media/src/mjpeg.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wincam.rs rust/crates/shell/src/window.rs rust/crates/shell/src/worker.rs rust/crates/ui-kit/ui/theme.slint; checked: be094aaaf -->
+<!-- covers: rust/Cargo.toml android/app/src/main/AndroidManifest.xml rust/crates/*/src/lib.rs rust/windows/virtualcamera rust/crates/core/src/config.rs rust/crates/link/src/feeds.rs rust/crates/link/src/net.rs rust/crates/link/src/plugin.rs rust/crates/media/src/mjpeg.rs rust/crates/outputs/src/v4l2.rs rust/crates/outputs/src/wincam.rs rust/crates/shell/src/window.rs rust/crates/shell/src/worker.rs rust/crates/ui-kit/ui/theme.slint; checked: 68d0870fd -->
 # Architecture
 
 How Telescope fits together, for contributors. The wire format is in [protocol.md](protocol.md) and the desktop's crates and plugin rules in [rust/ARCHITECTURE.md](../../rust/ARCHITECTURE.md).
@@ -23,7 +23,7 @@ The desktop lists its open adb forwards and reverses in `adb-forwards/` in the s
 
 A photo on its way into a folder is a hidden `.telescope-...part` file until it's whole (`core/src/photo_file.rs`). `photo-folders.json` in the settings folder lists where photos went, and every start removes such files there once nothing has touched them for an hour.
 
-- **Linux:** two `v4l2loopback` devices (`/dev/video10` and `/dev/video11`). Telescope writes to `video11` and leaves `video10` free for other software like OBS. Each camera is also a PipeWire video source (`outputs/src/pipewire_camera.rs`) for apps that look for cameras there, such as Firefox on Fedora. It goes away while WirePlumber lists the device itself, which keeps the camera listed once. Frames are BT.601, which browsers assume. OBS reads every camera as BT.709. While it's the only app reading, the frames are BT.709 (`v4l2::ObsWatch`). The choice is made again for every frame. A picture the card laid out for the camera goes through the same step
+- **Linux:** two `v4l2loopback` devices (`/dev/video10` and `/dev/video11`). Telescope writes to `video11` and leaves `video10` free for other software like OBS. Each further camera gets a device of its own, added when it's needed. Each camera is also a PipeWire video source (`outputs/src/pipewire_camera.rs`) for apps that look for cameras there, such as Firefox on Fedora. It goes away while WirePlumber lists the device itself, which keeps the camera listed once. Frames are BT.601, which browsers assume. OBS reads every camera as BT.709. While it's the only app reading, the frames are BT.709 (`v4l2::ObsWatch`). The choice is made again for every frame. A picture the card laid out for the camera goes through the same step
 - **Windows 11:** Telescope's own camera, a Media Foundation media source (`rust/windows/virtualcamera/`) that every app can see. See [The Windows 11 camera](#the-windows-11-camera) below
 - **Windows 10:** a standalone DirectShow filter (UnityCapture), no OBS needed. Windows 11 falls back to it when its own camera can't be installed
 
@@ -87,7 +87,7 @@ On first launch the top card is **Connect to your computer** with one button, **
 
 ### Servers
 
-A foreground service (type `camera`, plus `microphone` once allowed) owns a Camera2 session and an HTTPS server on port 8080. All of it needs the bearer token issued at pairing. The endpoints (`/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/audio.udp`, `/v1/state` and `/v1/control`) are in [protocol.md](protocol.md).
+A foreground service (type `camera`, plus `microphone` once allowed) owns a Camera2 session and an HTTPS server on port 8080. All of it needs the bearer token issued at pairing. The endpoints (`/v1/video`, `/v1/video.h264`, `/v1/video.udp`, `/v1/audio`, `/v1/audio.udp`, `/v1/sensors`, `/v1/still`, `/v1/state`, `/v1/changes` and `/v1/control`) are in [protocol.md](protocol.md).
 
 A second responder, `SessionServer` on port 7480, runs independently so the desktop can reach the phone while it is idle. It answers `/v1/hello`, `/v1/ping`, `/v1/session` (start or stop the camera) and `/v1/unpair`. That's why the desktop's Start button is the only one that has to be pressed and why a stream can be stopped and restarted from the desktop after the phone's screen went dark.
 
@@ -134,7 +134,7 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 
 | Part | Library |
 |---|---|
-| UI | Slint, with the cards interpreted at start-up |
+| UI | Slint, with the cards interpreted at start-up and the result saved for the next one |
 | MJPEG decode | zune-jpeg, in `media/src/mjpeg.rs` |
 | H.264 and H.265 decode | FFmpeg's libavcodec (VA-API on Linux, D3D11VA on Windows). Without it only MJPEG is offered |
 | RTSP, SRT and RTMP streams | FFmpeg's libavformat with libsrt built in, in `media/src/netfeed.rs`. RTMP senders connect to `media/src/rtmp.rs`, which passes them on to FFmpeg and limits the memory a stream may take. Their sound (AAC, Opus or G.711) becomes 48 kHz mono in `media/src/sound.rs` and `netfeed.rs` keeps it in time with the picture. Without FFmpeg the Network stream source can't open |
@@ -160,7 +160,7 @@ Tapping the version line five times in phone Settings reveals a developer **Came
 - **Reaching the phone.** `RouteResolver` decides on every connect and status check, from scratch each time: USB first (a `/v1/hello` request shows which phone is on the cable), then Wi-Fi addresses probed in parallel. A failed route becomes the reason shown on the Connection card
 - **Reconnecting.** A dropped stream retries every second and re-resolves the route every 3 seconds, falling back to Wi-Fi when a cable is pulled. The virtual camera remains open meanwhile and every setting is resent after reconnecting
 - **Control client.** One background thread posts commands to `/v1/control` in order. Queued requests for the same action collapse to the latest value, except camera switches. Failed requests retry for up to 15 seconds
-- **Config.** One versioned JSON file with a debounced save. Camera, output, transform and monitoring settings are stored per phone id, connection settings and the canvas are global. A config from the previous major version carries over its global settings and drops pairings. An unreadable config is backed up as `telescope_config.json.invalid-<timestamp>`
+- **Config.** One versioned JSON file, saved a moment after the last change on a thread of its own. The window never waits for the drive. Camera, output, transform and monitoring settings are stored per phone id, connection settings and the canvas are global. A config from the previous major version carries over its global settings and drops pairings. An unreadable config is backed up as `telescope_config.json.invalid-<timestamp>`
 - **Linux root commands.** Every v4l2loopback operation is one `pkexec sh -c "..."` call so there's one password prompt. Without pkexec or an agent `sudo -n` is tried, and otherwise a command to paste is handed back. `sudo` never runs where it could wait for a password
 - **Single instance.** A local lock (a Unix socket on Linux, port 47823 on Windows). A second launch raises the first window
 - **Bitrate.** Auto is about 8 Mbps at 1080p30 scaled by size and fps and capped at 30 Mbps. Over Wi-Fi it goes under that while the link can't carry it. Dynamic follows the link too and goes up to about 2.5 times Auto. An encoder that fails mid-stream falls back to Heavy

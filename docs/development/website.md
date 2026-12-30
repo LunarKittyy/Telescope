@@ -1,4 +1,4 @@
-<!-- covers: site/zola.toml site/templates site/static/js site/static/css tools/site.py .github/workflows/site.yml; checked: 06894fdc5 -->
+<!-- covers: site/zola.toml site/templates site/static/js site/static/css tools/site.py .github/workflows/site.yml; checked: 68d0870fd -->
 # Website
 
 [telescope.webcam](https://telescope.webcam) is built with [Zola](https://www.getzola.org). The pages are Markdown in `site-docs/`. The templates, styles, scripts and pictures are in `site/`.
@@ -151,12 +151,13 @@ To swap a picture, replace the file with one of the same name and shape. They're
 
 The pictures of the desktop app are made by `automation/site-media/pictures.py` after each release. [Its README](../../automation/site-media/README.md#after-a-release) explains how to add one. The others in `steps` are [cut from captures](../../automation/site-media/README.md#pictures-of-other-programs-and-the-phone). They all have the same size, background and outline. Crop to the part someone has to find and outline the button they need. Draw another company's app as a simple menu if you can't capture it, and don't make the drawing look like a screenshot of it.
 
-The home page also has room for a photo across its whole width. Add `wide.webp` (2520x1080) and `wide-phone.webp` (1080x1350) to `pictures` and it shows up. Until then the published page leaves it out and the preview shows an empty box.
+The home page also has room for a photo across its whole width. Add `wide.webp` (2520x1080) and `wide-phone.webp` (1080x1350) to `pictures` and it shows up. Until then the page leaves it out.
 
 The video clips come from [automation/site-media](../../automation/site-media/README.md).
 
 ## Rules for the site
 
 - Nothing is loaded from other websites except Cloudflare's visit counter, which is only in the published build. Fonts and scripts are in `site/static`
+- No lookbehind (`(?<=` or `(?<!`) in the scripts, since Safari before 16.4 can't read a file with one. The check fails on it
 - Addresses don't change. If a page has to move, add its old address to `aliases` in the new page
 - The logo is only used in the top bar, the footer and as the tab icon, always in its real shape

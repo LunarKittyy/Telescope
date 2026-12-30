@@ -1,4 +1,4 @@
-<!-- covers: rust/locale/telescope.pot rust/tools/i18n.py rust/crates/core/src/i18n* rust/crates/core/tests/i18n.rs rust/app/tests/texts_in_code.rs rust/app/tests/text_fits.rs android/app/src/main/res/values/strings.xml automation/translation; checked: ee6e32977 -->
+<!-- covers: rust/locale/telescope.pot rust/tools/i18n.py rust/crates/core/src/i18n* rust/crates/core/tests/i18n.rs rust/app/tests/texts_in_code.rs rust/app/tests/text_fits.rs android/app/src/main/res/values/strings.xml automation/translation; checked: 68d0870fd -->
 # Translating Telescope
 
 ## Helping without any tools
@@ -136,6 +136,8 @@ The `.po` format is the same as above. Telescope's own translations don't change
 
 ## Adding a text (for developers)
 
+A new text doesn't need translations, those are added later. When an English phone text changes its meaning, delete it from every `values-*/strings.xml`. It then shows in English until it's translated again. On the desktop `extract` takes care of that.
+
 On the phone, add it to `values/strings.xml` and use `getString(R.string.x)` or `@string/x`. Code that builds a message without a `Context` takes a `Strings` (see `Pairing.kt`).
 
 On the desktop, wrap it in `tr()` from `telescope_core::i18n`. In a `.slint` file use `@tr()`:
@@ -148,6 +150,6 @@ label.set_text(trn("{n} phone", "{n} phones", count));
 const TITLE: &str = n_("Camera");                                              // in a const or table: mark it, then tr(TITLE) where it shows
 ```
 
-`trn_open` is `trn` for a plural text that has other fields too, which the caller fills in afterwards. A `// Translators:` comment right above the call goes into the `.po` file. `tr_ctx("search", "...")` gives a text a context. When a text a keyboard shortcut can pick is translated (a segment button, a list entry), use its English as the value. A saved shortcut then still finds it in another language.
+`trn_open` is `trn` for a plural text that has other fields too, which the caller fills in afterwards. A `// Translators:` comment right above the call goes into the `.po` file. `tr_ctx("search", "...")` gives a text a context and `n_ctx` marks one with a context in a table. When a text a keyboard shortcut can pick is translated (a segment button, a list entry), use its English as the value. A saved shortcut then still finds it in another language.
 
 Then run `python tools/i18n.py extract` in `rust/` and commit `locale`. A new text adds a few lines to each file and changes nothing else. Most pairs of PRs that add texts merge cleanly. When two collide, run `git checkout --ours rust/locale` and then `extract` again to add back the other PR's texts. `app/tests/texts_in_code.rs` fails when the template is out of date or when a text is built from pieces, and `core/tests/i18n.rs` fails when a catalogue is missing a text or a translation has a field the English doesn't.

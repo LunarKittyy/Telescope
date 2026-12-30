@@ -1,4 +1,4 @@
-<!-- covers: automation/smoothness rust/crates/link/examples/smoothness_probe.rs android/app/src/test/kotlin/com/telescope/BenchPhone.kt; checked: 229ff1b71 -->
+<!-- covers: automation/smoothness rust/crates/link/examples/smoothness_probe.rs android/app/src/test/kotlin/com/telescope/BenchPhone.kt; checked: 68d0870fd -->
 # Smoothness benchmark
 
 `automation/smoothness/` measures how smooth and how late a phone's video comes out of the desktop over bad Wi-Fi, without a phone. A change to the link or the reader (`rust/crates/link`, `rust/crates/media/src/reader.rs`) can be judged by numbers instead of by eye.
