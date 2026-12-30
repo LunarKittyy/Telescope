@@ -67,6 +67,11 @@ impl Poster for AtOnce {
     }
 }
 
+/// What an `--action` request closes the moment it arrives.
+pub(crate) fn arrived(request: &Value) -> Vec<Early> {
+    hush::arrived(request["action"].as_str().unwrap_or(""), request["params"]["mode"].as_str().unwrap_or("toggle"))
+}
+
 /// Hands `--action` requests from the lock's thread to the plugin on the window's thread and waits for the answer
 /// (TelescopeWindow.run_remote_action).
 #[derive(Clone, Default)]
@@ -88,8 +93,7 @@ impl RemoteActions {
             r.next += 1;
             let id = r.next;
             r.waiting.insert(id, tx);
-            let mode = request["params"]["mode"].as_str().unwrap_or("toggle");
-            r.closed.insert(id, hush::arrived(request["action"].as_str().unwrap_or(""), mode));
+            r.closed.insert(id, arrived(&request));
             (poster, id)
         };
         poster.post(REMOTE, json!({"id": id, "request": request}));
