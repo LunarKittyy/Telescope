@@ -24,8 +24,8 @@ $env:TELESCOPE_COMMIT = $Commit
 # The C runtime goes into the program, as with the camera's DLL: a clean Windows may not have the VC++ redistributable
 # rustc has the linker fold identical data, which gives mlua's type markers one address: every start with an added plugin crashes then
 $flags = @('-Ctarget-feature=+crt-static', '-Clink-arg=/opt:noicf')
-# Only a stable release waits for the slowest, most optimised build (Cargo.toml's nightly profile)
-$cargoProfile = if ($Channel -eq 'stable') { 'release' } else { 'nightly' }
+# Only a stable release waits for the slowest, most optimised build (Cargo.toml's nightly profile), and a nightly meant to try one
+$cargoProfile = if ($Channel -eq 'stable' -or $env:TELESCOPE_LIKE_RELEASE -eq 'true') { 'release' } else { 'nightly' }
 $triple = @()
 $built = "$target\$cargoProfile"
 if ($cargoProfile -eq 'nightly') {
