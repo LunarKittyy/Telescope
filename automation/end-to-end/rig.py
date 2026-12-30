@@ -36,6 +36,7 @@ def main() -> int:
     parser.add_argument("--image", default="system-images/android-36/google_apis/x86_64")
     parser.add_argument("--memory", type=int, default=2560, help="the emulator's, in MB")
     parser.add_argument("--gpu", default="swiftshader_indirect", help="what the emulator draws with: host is this computer's graphics card")
+    parser.add_argument("--software", action="store_true", help="hide this computer's graphics card and draw on the processor (lavapipe), which is a lot slower")
     parser.add_argument("--camera", help="a spare v4l2loopback device to go through, instead of the stand-in")
     parser.add_argument("--vm", help="with cable: the whole ssh command that gets into a Fedora virtual machine")
     parser.add_argument("--seed", type=int, default=1, help="with a_day: which day")
@@ -64,7 +65,7 @@ def main() -> int:
         if args.camera and (who := lab.others_using(args.camera)):
             print(f"{args.camera} is in use by {who}")
             return 2
-        return lab.enter([sys.executable, *sys.argv], args.camera)
+        return lab.enter([sys.executable, *sys.argv], args.camera, args.software)
     lab.end_with_parent()
     out = args.out or Path(tempfile.mkdtemp(prefix="telescope-rig-", dir=os.environ.get("TELESCOPE_RIG_FOLDER")))
     session = Session(args, out.resolve())
