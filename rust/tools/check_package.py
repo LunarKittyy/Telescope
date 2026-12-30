@@ -50,7 +50,7 @@ FORBIDDEN = re.compile(r"(^|/)(libx264|libx265|x264|avfilter|avdevice|postproc|a
 # More than this and the GPL build got in by mistake (it is about 170 MB)
 FFMPEG_LIMIT = 16 * 1024 * 1024
 
-# Loaded in the first start: linker settings can break Lua, which the tests of a normal build don't show
+# Added for a start of its own: linker settings can break Lua, which the tests of a normal build don't show
 PLUGIN = Path(__file__).resolve().parents[1] / "crates" / "plugin-host" / "example-plugins" / "black_and_white"
 
 problems = []
@@ -160,27 +160,38 @@ def run_info(program: Path, env=None, flags=()) -> dict:
 
 
 def check_first_start(name: str, command: list):
-    """Starts the program as on a new computer, with one added plugin. Every window has to come from the files in the package: compiling them takes seconds on a slow laptop."""
+    """Starts the program as on a new computer. Every window has to come from the files in the package: compiling them takes seconds on a slow laptop."""
+    code, logs, errors = start_fresh(name, command)
+    compiled = re.findall(r"(\S+) was compiled", logs)
+    if compiled:
+        problems.append(f"{name}'s first start compiles {', '.join(compiled)}: what's in ui-kit/compiled isn't what a fresh start opens")
+    elif code is not None and "window.slint was read" not in logs:
+        problems.append(f"{name} opened no window on its first start (exit {code}): {errors or logs[-1500:]}")
+
+
+def check_added_plugin(name: str, command: list):
+    """Starts it with a plugin added, which has the window compiled anew."""
+    code, logs, errors = start_fresh(name, command, TELESCOPE_DEV_PLUGINS=str(PLUGIN))
+    if code is not None and (code != 0 or "Loaded plugin black_and_white" not in logs):
+        problems.append(f"{name} doesn't start with an added plugin (exit {code}): {errors or logs[-1500:]}")
+
+
+def start_fresh(name: str, command: list, **more):
+    """How a start with an empty profile ended, its log and its errors. No exit code when there's no screen for it."""
     with tempfile.TemporaryDirectory(prefix="telescope-first-start-", ignore_cleanup_errors=True) as work:
         # In another language than the files, which hold English
-        env = dict(os.environ, TELESCOPE_DEV_PROFILE=work, TELESCOPE_LANG="de", TELESCOPE_DEV_PLUGINS=str(PLUGIN))
+        env = dict(os.environ, TELESCOPE_DEV_PROFILE=work, TELESCOPE_LANG="de", **more)
         if sys.platform == "linux":
             env.update(HOME=work, XDG_CONFIG_HOME=work + "/config", XDG_DATA_HOME=work + "/data", XDG_CACHE_HOME=work + "/cache")
             if not env.get("DISPLAY") and not env.get("WAYLAND_DISPLAY"):
                 if not shutil.which("xvfb-run"):
                     problems.append(f"{name} can't be started without a screen: install xvfb")
-                    return
+                    return None, "", ""
                 command = ["xvfb-run", "-a", *command]
         # Settings and the pop-out are looked up three seconds into the start
         result = subprocess.run([*command, "--quit-after", "8"], capture_output=True, text=True, errors="replace", timeout=180, env=env)
         logs = "".join(p.read_text(encoding="utf-8", errors="replace") for p in Path(work).rglob("telescope.log"))
-    compiled = re.findall(r"(\S+) was compiled", logs)
-    if compiled:
-        problems.append(f"{name}'s first start compiles {', '.join(compiled)}: what's in ui-kit/compiled isn't what a fresh start opens")
-    elif "window.slint was read" not in logs:
-        problems.append(f"{name} opened no window on its first start (exit {result.returncode}): {result.stderr.strip()[-1500:] or logs[-1500:]}")
-    if "window.slint was" in logs and "Loaded plugin black_and_white" not in logs:
-        problems.append(f"{name} didn't load an added plugin on its first start (exit {result.returncode}): {logs[-1500:]}")
+    return result.returncode, logs, result.stderr.strip()[-1500:]
 
 
 def first_match(name: str, folder: Path, pattern: str):
@@ -210,6 +221,7 @@ def check_linux(name: str, folder: Path, args):
     if run_info(folder / "start.sh") != stamp:
         problems.append(f"{name}'s program and _build.py disagree")
     check_first_start(name, [str((folder / "start.sh").resolve())])
+    check_added_plugin(name, [str((folder / "start.sh").resolve())])
     lib = folder.resolve() / "lib"
     # The system's libva when it has one, as start.sh does
     va = [lib / "fallback" / f for f in ("libdrm.so.2", "libva.so.2", "libva-drm.so.2")] if "not found" in linked else []
@@ -270,6 +282,7 @@ def check_appimage(image: Path, args):
                 problems.append(f"{name}'s program doesn't find its own {lib}: {linked}")
     check_stamp(f"{name}'s program", run_info(image.resolve(), flags=("--appimage-extract-and-run",)), args)
     check_first_start(name, [str(image.resolve()), "--appimage-extract-and-run"])
+    check_added_plugin(name, [str(image.resolve()), "--appimage-extract-and-run"])
 
 
 def pe_imports(data: bytes) -> set[str]:
@@ -309,6 +322,7 @@ def check_windows(name: str, folder: Path, args):
         return
     check_stamp(f"{name}'s exe", run_info(folder / "TelescopeDesktop.exe"), args)
     check_first_start(name, [str((folder / "TelescopeDesktop.exe").resolve())])
+    check_added_plugin(name, [str((folder / "TelescopeDesktop.exe").resolve())])
     os.add_dll_directory(folder.resolve())
     found = [first_match(name, folder.resolve(), "avutil-*.dll"), first_match(name, folder.resolve(), "avcodec-*.dll"), first_match(name, folder.resolve(), "avformat-*.dll")]
     if all(found):
