@@ -50,6 +50,9 @@ FORBIDDEN = re.compile(r"(^|/)(libx264|libx265|x264|avfilter|avdevice|postproc|a
 # More than this and the GPL build got in by mistake (it is about 170 MB)
 FFMPEG_LIMIT = 16 * 1024 * 1024
 
+# Loaded in the first start: linker settings can break Lua, which the tests of a normal build don't show
+PLUGIN = Path(__file__).resolve().parents[1] / "crates" / "plugin-host" / "example-plugins" / "black_and_white"
+
 problems = []
 
 
@@ -157,10 +160,10 @@ def run_info(program: Path, env=None, flags=()) -> dict:
 
 
 def check_first_start(name: str, command: list):
-    """Starts the program as on a new computer. Every window has to come from the files in the package: compiling them takes seconds on a slow laptop."""
+    """Starts the program as on a new computer, with one added plugin. Every window has to come from the files in the package: compiling them takes seconds on a slow laptop."""
     with tempfile.TemporaryDirectory(prefix="telescope-first-start-", ignore_cleanup_errors=True) as work:
         # In another language than the files, which hold English
-        env = dict(os.environ, TELESCOPE_DEV_PROFILE=work, TELESCOPE_LANG="de")
+        env = dict(os.environ, TELESCOPE_DEV_PROFILE=work, TELESCOPE_LANG="de", TELESCOPE_DEV_PLUGINS=str(PLUGIN))
         if sys.platform == "linux":
             env.update(HOME=work, XDG_CONFIG_HOME=work + "/config", XDG_DATA_HOME=work + "/data", XDG_CACHE_HOME=work + "/cache")
             if not env.get("DISPLAY") and not env.get("WAYLAND_DISPLAY"):
@@ -176,6 +179,8 @@ def check_first_start(name: str, command: list):
         problems.append(f"{name}'s first start compiles {', '.join(compiled)}: what's in ui-kit/compiled isn't what a fresh start opens")
     elif "window.slint was read" not in logs:
         problems.append(f"{name} opened no window on its first start (exit {result.returncode}): {result.stderr.strip()[-1500:] or logs[-1500:]}")
+    if "window.slint was" in logs and "Loaded plugin black_and_white" not in logs:
+        problems.append(f"{name} didn't load an added plugin on its first start (exit {result.returncode}): {logs[-1500:]}")
 
 
 def first_match(name: str, folder: Path, pattern: str):
