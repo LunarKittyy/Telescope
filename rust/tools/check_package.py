@@ -165,21 +165,20 @@ def check_first_start(name: str, command: list):
     compiled = re.findall(r"(\S+) was compiled", logs)
     if compiled:
         problems.append(f"{name}'s first start compiles {', '.join(compiled)}: what's in ui-kit/compiled isn't what a fresh start opens")
-    elif code is not None and "window.slint was read" not in logs:
-        problems.append(f"{name} opened no window on its first start (exit {code}): {errors or logs[-1500:]}")
+    elif code == 0 and "window.slint was read" not in logs:
+        problems.append(f"{name} opened no window on its first start: {errors or logs[-1500:]}")
 
 
 def check_added_plugin(name: str, command: list):
     """Starts it with a plugin added, which has the window compiled anew."""
+    name += " with an added plugin"
     code, logs, errors = start_fresh(name, command, TELESCOPE_DEV_PLUGINS=str(PLUGIN))
-    # A signal on Linux, an exception on Windows
-    crashed = code is not None and (code < 0 or code >= 0xC0000000)
-    if code is not None and (crashed or not all(line in logs for line in ("Loaded plugin black_and_white", "window.slint was"))):
-        problems.append(f"{name} doesn't start with an added plugin (exit {code}): {errors}\n{logs[-1500:]}")
+    if code == 0 and not all(line in logs for line in ("Loaded plugin black_and_white", "window.slint was")):
+        problems.append(f"{name} opened no window or didn't load it: {errors}\n{logs[-1500:]}")
 
 
 def start_fresh(name: str, command: list, **more):
-    """How a start with an empty profile ended, its log and its errors. No exit code when there's no screen for it."""
+    """How a start with an empty profile ended, its log and its errors. No exit code when there's no screen for it, and any but 0 is a problem."""
     with tempfile.TemporaryDirectory(prefix="telescope-first-start-", ignore_cleanup_errors=True) as work:
         # In another language than the files, which hold English
         env = dict(os.environ, TELESCOPE_DEV_PROFILE=work, TELESCOPE_LANG="de", **more)
@@ -193,7 +192,11 @@ def start_fresh(name: str, command: list, **more):
         # Settings and the pop-out are looked up three seconds into the start
         result = subprocess.run([*command, "--quit-after", "8"], capture_output=True, text=True, errors="replace", timeout=180, env=env)
         logs = "".join(p.read_text(encoding="utf-8", errors="replace") for p in Path(work).rglob("telescope.log"))
-    return result.returncode, logs, result.stderr.strip()[-1500:]
+    errors = result.stderr.strip()[-1500:]
+    # A crash while it starts or quits: a signal on Linux, an exception's code on Windows
+    if result.returncode != 0:
+        problems.append(f"{name} started and ended with exit code {result.returncode}: {errors}\n{logs[-1500:]}")
+    return result.returncode, logs, errors
 
 
 def first_match(name: str, folder: Path, pattern: str):
