@@ -10,7 +10,6 @@ Needs ffmpeg on this computer.
 """
 
 import argparse
-import hashlib
 import json
 import shutil
 import signal
@@ -368,11 +367,12 @@ def previous_set_up(t: Pass):
 
 @check("update", 6)
 def update_in_app(t: Pass):
-    """Updates & About, Check now, Update and restart. The app has to end up as exactly the build being tested."""
-    want = hashlib.sha256((t.build / "Telescope-x86_64.AppImage").read_bytes()).hexdigest()
-    channel = json.loads((t.build / "manifest.json").read_text()).get("channel")
+    """Updates & About, Check now, Update and restart. The app has to end up as the build being tested, or a newer one that came out since."""
+    want = json.loads((t.build / "manifest.json").read_text())
+    before = json.loads((t.previous / "manifest.json").read_text())["build"]
+    need(want["build"] > before, "the previous build isn't older than the one being tested")
     t.quit_app()
-    if channel == "nightly":
+    if want.get("channel") == "nightly":
         t.edit_config("updates", channel="nightly")  # the Channel dropdown, which can't be opened through accessibility
     t.start_app()
     t.ui("click", "Settings", timeout=30)
@@ -380,8 +380,8 @@ def update_in_app(t: Pass):
     t.ui("click", "Check now")
     need(t.has("Update and restart", timeout=60), "no update was offered")
     t.ui("click", "Update and restart")
-    t.wait("the AppImage wasn't replaced by the tested build (is the channel's newest a different one?)",
-           f"echo '{want}  '$HOME/Applications/Telescope-x86_64.AppImage | sha256sum -c --quiet", 240)
+    t.wait(f"the AppImage wasn't replaced by build {want['build']} or a newer one",
+           f"test $({APP} build-info | python3 -c 'import json, sys; print(json.load(sys.stdin)[\"build\"])') -ge {want['build']}", 240)
     time.sleep(5)
     t.wait("the app didn't come back after the update", "pgrep -x telescope-rs >/dev/null", 60)
     t.wait_window()

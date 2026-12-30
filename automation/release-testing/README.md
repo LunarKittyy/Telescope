@@ -46,7 +46,7 @@ The VM needs a snapshot called `clean` with these in it.
 
 `linux/machine.py` drives the VM through `linvm`, a small QEMU wrapper that isn't in this repo. For another kind of machine, write a class with the same methods.
 
-It breaks when a button or dialog is renamed (the failed check names what it couldn't find), when GNOME, OBS or Firefox add a dialog, and when the download line in `tools/install.sh` changes. An update check only passes while the build you give it is still the newest one on its channel.
+It breaks when a button or dialog is renamed (the failed check names what it couldn't find), when GNOME, OBS or Firefox add a dialog, and when the download line in `tools/install.sh` changes.
 
 ## Windows
 
