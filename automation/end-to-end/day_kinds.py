@@ -240,8 +240,8 @@ class Kinds:
             raise Trouble(f"nobody says that a {how} settings folder can't be written")
         self.hide_with()
         wait(f"The change being saved after a {how} settings folder", lambda: self.saved("privacy_blur").get("mode", "blur") == self.hide_how, 20)
-        if halves := [p.name for p in path.parent.glob("*.tmp-*")]:
-            raise Trouble(f"{halves} left after a {how} settings folder")
+        # A save beside the window can still be on its way
+        wait(f"The half-written settings going after a {how} settings folder", lambda: not list(path.parent.glob("*.tmp-*")), 10)
         return how
 
     def clock(self) -> str:

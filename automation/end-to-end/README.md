@@ -17,7 +17,7 @@ python3 automation/end-to-end/rig.py long --for 2h        # one long stream, and
 python3 automation/end-to-end/rig.py cable --vm "ssh tester@fedora-vm" --desktop Telescope-x86_64.AppImage   # a pretend USB phone, about 2 minutes
 ```
 
-It prints a pass or fail line for each scenario and exits with 1 if one failed. A folder for each scenario has a screenshot of the phone and of the desktop, the virtual camera's last picture and both logs. `--out` picks where they go. `--desktop` and `--apk` take other builds, such as a nightly's. A `known` line is a bug that was reported and not fixed yet. When the rig itself breaks it prints the reason and exits with 2.
+It prints a pass or fail line for each scenario and exits with 1 if one failed. A folder for each scenario has a screenshot of the phone and of the desktop, the virtual camera's last picture and both logs. `--out` picks where they go. `--desktop` and `--apk` take other builds, such as a nightly's. `--software` leaves the graphics card alone and draws on the processor, which is slower. A `known` line is a bug that was reported and not fixed yet. When the rig itself breaks it prints the reason and exits with 2.
 
 ## What it needs
 

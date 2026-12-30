@@ -446,6 +446,8 @@ class Day(Outputs, Picture, Setup, Kinds):
         said = self.new_log()
         # One that only came up after the picture was found right gets its time too
         until = time.monotonic() + 15
+        if self.banner() and took < 14:
+            self.hand.move(700, 12)  # a banner under the pointer stays on purpose
         while (banner := self.banner()) and took < 14 and time.monotonic() < until:
             time.sleep(0.25)
         if "in another program: " in problem:
