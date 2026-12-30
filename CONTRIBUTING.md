@@ -20,7 +20,7 @@ The Android app is in `android/` (Kotlin, Camera2) and the desktop app in `rust/
 ### Setup
 
 - **Desktop:** a recent stable Rust from [rustup](https://rustup.rs). On Linux you also need FFmpeg's headers, `clang`, fontconfig and a few fonts. [Building](docs/development/building.md#run-the-desktop-app-from-source) has the package list.
-- **Android:** JDK 21 and the Android SDK with `platform-tools`, `platforms;android-34` and `build-tools;34.0.0`.
+- **Android:** JDK 21 and the Android SDK with `platform-tools` and `platforms;android-37.0`.
 
 To try a change on a real phone without touching your normal install:
 
