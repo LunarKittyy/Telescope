@@ -18,7 +18,7 @@ class H264EncoderTest {
 
     @Test
     fun `every attempt with High has a Baseline one right after it`() {
-        val attempts = H264Encoder.ATTEMPTS
+        val attempts = H264Encoder.ATTEMPTS.filter { !it.level }
         attempts.forEachIndexed { i, a ->
             if (a.profile == H264Encoder.Profile.HIGH) {
                 assertEquals(H264Encoder.Attempt(a.extras, H264Encoder.Profile.BASELINE), attempts[i + 1])
@@ -44,6 +44,17 @@ class H264EncoderTest {
     }
 
     @Test
+    fun `High with a level is only tried once every High without one is refused, and before the last Baseline`() {
+        for (sdk in listOf(29, 30)) {
+            val attempts = H264Encoder.attemptsFor(sdk)
+            val leveled = attempts.indexOf(H264Encoder.Attempt(emptySet(), H264Encoder.Profile.HIGH, level = true))
+            assertEquals(1, attempts.count { it.level })
+            assertTrue(attempts.drop(leveled).none { it.profile == H264Encoder.Profile.HIGH && !it.level })
+            assertEquals(listOf(H264Encoder.Profile.BASELINE, H264Encoder.Profile.ANY), attempts.drop(leveled + 1).map { it.profile })
+        }
+    }
+
+    @Test
     fun `H265 is asked for with a level last, for encoders that refuse a profile alone`() {
         for (sdk in listOf(29, 30)) {
             val attempts = H264Encoder.attemptsFor(sdk, LightFormat.H265)
@@ -54,12 +65,26 @@ class H264EncoderTest {
 
     @Test
     fun `the H265 level is the lowest one the size, the rate and the bitrate fit in`() {
-        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel31, H264Encoder.h265Level(1280, 720, 30, 1_500_000))
-        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel4, H264Encoder.h265Level(1920, 1080, 30, 2_000_000))
-        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel41, H264Encoder.h265Level(1920, 1080, 60, 2_000_000))
-        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel41, H264Encoder.h265Level(1920, 1080, 30, 15_000_000))
-        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel5, H264Encoder.h265Level(3840, 2160, 30, 8_000_000))
-        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel52, H264Encoder.h265Level(7680, 4320, 60, 8_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel31, H264Encoder.level(LightFormat.H265, 1280, 720, 30, 1_500_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel4, H264Encoder.level(LightFormat.H265, 1920, 1080, 30, 2_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel41, H264Encoder.level(LightFormat.H265, 1920, 1080, 60, 2_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel41, H264Encoder.level(LightFormat.H265, 1920, 1080, 30, 15_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel5, H264Encoder.level(LightFormat.H265, 3840, 2160, 30, 8_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel52, H264Encoder.level(LightFormat.H265, 7680, 4320, 60, 8_000_000))
+    }
+
+    @Test
+    fun `the H264 level is the lowest one the blocks, their rate and the bitrate fit in`() {
+        fun level(width: Int, height: Int, fps: Int, bitrate: Int) = H264Encoder.level(LightFormat.H264, width, height, fps, bitrate)
+        assertEquals(MediaCodecInfo.CodecProfileLevel.AVCLevel3, level(256, 144, 30, 1_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.AVCLevel31, level(1280, 720, 30, 4_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.AVCLevel4, level(1920, 1080, 30, 8_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.AVCLevel41, level(1920, 1080, 30, 40_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.AVCLevel42, level(1920, 1080, 60, 12_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.AVCLevel51, level(1920, 1080, 120, 12_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.AVCLevel51, level(3840, 2160, 30, 30_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.AVCLevel52, level(4032, 2268, 30, 30_000_000))
+        assertEquals(MediaCodecInfo.CodecProfileLevel.AVCLevel52, level(7680, 4320, 60, 30_000_000))
     }
 
     @Test

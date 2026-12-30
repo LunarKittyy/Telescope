@@ -43,6 +43,12 @@ impl Error {
             _ => None,
         }
     }
+
+    /// Whether nobody answered at all, as while a phone is away from its Wi-Fi.
+    pub fn unreachable(&self) -> bool {
+        use io::ErrorKind::{ConnectionRefused, HostUnreachable, NetworkDown, NetworkUnreachable, TimedOut};
+        matches!(self, Error::Io(e) if matches!(e.kind(), ConnectionRefused | HostUnreachable | NetworkDown | NetworkUnreachable | TimedOut))
+    }
 }
 
 impl std::fmt::Display for Error {

@@ -2,7 +2,7 @@
 //! Each packet handed on is one whole frame, in order.
 
 use crate::feeds::{H264Feed, StopHandle, MAX_FRAME_BYTES};
-use crate::https::{Aborter, PhoneAuth, Request, Url};
+use crate::https::{Aborter, Error, PhoneAuth, Request, Url};
 use base64::Engine;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use serde_json::Value;
@@ -88,7 +88,7 @@ pub(crate) struct Failed(Mutex<Option<HashMap<String, Instant>>>);
 /// The video's and the sound's are apart: a bad moment as one starts says nothing about the other, and a link too thin for the video still
 /// has room for the sound.
 static VIDEO_FAILED: Failed = Failed(Mutex::new(None));
-/// Phones neither way brought a picture from, as with their camera off: UDP isn't to blame for the first one that comes over TCP then.
+/// Phones that neither way brought a picture from, as with their camera off, or that UDP just did: it isn't to blame for the first one over TCP then.
 static HAD_NONE: Failed = Failed(Mutex::new(None));
 pub(crate) static SOUND_FAILED: Failed = Failed(Mutex::new(None));
 
@@ -658,25 +658,27 @@ pub(crate) struct Session {
 }
 
 /// Opens a socket and asks url (a /v1/....udp) to send to it.
-pub(crate) fn open_session(url: &str, auth: &PhoneAuth, timeout: Duration, receive_buffer: usize, watch: &dyn Fn(Aborter)) -> Result<Session, String> {
-    let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
+pub(crate) fn open_session(url: &str, auth: &PhoneAuth, timeout: Duration, receive_buffer: usize, watch: &dyn Fn(Aborter)) -> Result<Session, Error> {
+    let bad = |why: &str| Error::Bad(why.into());
+    let sock = UdpSocket::bind("0.0.0.0:0").map_err(|e| bad(&e.to_string()))?;
     set_receive_buffer(&sock, receive_buffer);
-    sock.set_nonblocking(true).map_err(|e| e.to_string())?;
-    let port = sock.local_addr().map_err(|e| e.to_string())?.port();
-    let mut response = auth.open(Request::get(&format!("{url}?port={port}"), timeout).watched(watch)).map_err(|e| e.to_string())?;
+    sock.set_nonblocking(true).map_err(|e| bad(&e.to_string()))?;
+    let port = sock.local_addr().map_err(|e| bad(&e.to_string()))?.port();
+    let mut response = auth.open(Request::get(&format!("{url}?port={port}"), timeout).watched(watch))?;
     // Dropping the response on the way out closes it: the phone holds the session (and a stream slot) while it's open
     if !response.content_type().contains("application/x-telescope-udp") {
-        return Err("not a UDP session".into());
+        return Err(bad("not a UDP session"));
     }
-    let line = response.readline(4096).map_err(|e| e.to_string())?;
-    let hello: Value = serde_json::from_slice(&line).map_err(|e| e.to_string())?;
+    let line = response.readline(4096)?;
+    let hello: Value = serde_json::from_slice(&line).map_err(|e| bad(&e.to_string()))?;
     let key = hello.get("key").and_then(Value::as_str)
-        .and_then(|k| base64::engine::general_purpose::STANDARD.decode(k).ok()).ok_or("no key")?;
-    let phone_port = hello.get("port").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok()).ok_or("no port")?;
-    let host = Url::parse(url).map_err(|e| e.to_string())?.host;
+        .and_then(|k| base64::engine::general_purpose::STANDARD.decode(k).ok()).ok_or_else(|| bad("no key"))?;
+    let phone_port = hello.get("port").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok()).ok_or_else(|| bad("no port"))?;
+    let host = Url::parse(url)?.host;
     let ip: std::net::IpAddr = std::net::ToSocketAddrs::to_socket_addrs(&(host.as_str(), phone_port)).ok()
-        .and_then(|mut a| a.next()).map(|a| a.ip()).ok_or("no address")?;
-    Ok(Session { sock, response, phone: SocketAddr::new(ip, phone_port), seal_in: Seal::new(&key, TO_DESKTOP)?, seal_out: Seal::new(&key, TO_PHONE)? })
+        .and_then(|mut a| a.next()).map(|a| a.ip()).ok_or_else(|| bad("no address"))?;
+    let seal = |direction| Seal::new(&key, direction).map_err(|e| bad(&e));
+    Ok(Session { sock, response, phone: SocketAddr::new(ip, phone_port), seal_in: seal(TO_DESKTOP)?, seal_out: seal(TO_PHONE)? })
 }
 
 /// The session over UDP while it lasts.
@@ -708,6 +710,9 @@ struct Udp {
 impl Drop for Udp {
     fn drop(&mut self) {
         MOVED.lock().unwrap().remove(&self.opened_host);
+        if self.decoded_any.load(Ordering::SeqCst) {
+            HAD_NONE.mark(&self.opened_host);
+        }
         self.send(&[BYE]); // lost, the phone's side ends once it has been quiet for a while
     }
 }
@@ -838,6 +843,8 @@ impl UdpFeed {
         if !udp_failed(&host) {
             match feed.open_udp() {
                 Ok(()) => return Ok(feed),
+                // A phone that is away says nothing about UDP, and TCP would keep the stream if it came back right now
+                Err(e) if e.unreachable() => return Err(e.to_string()),
                 Err(e) => log::info!("UDP video didn't start ({e}); using TCP"),
             }
         }
@@ -852,7 +859,7 @@ impl UdpFeed {
         }
     }
 
-    fn open_udp(&mut self) -> Result<(), String> {
+    fn open_udp(&mut self) -> Result<(), Error> {
         let watch = |a: Aborter| self.stop.watch(a);
         let Session { sock, response, phone, seal_in, seal_out } = open_session(&self.url, &self.auth, self.timeout, RECEIVE_BUFFER, &watch)?;
         let host = Url::hostname(&self.url).unwrap_or_default();
@@ -862,6 +869,7 @@ impl UdpFeed {
                             skipped: Arc::new(AtomicU32::new(0)), heard: now, opened_host: host, again: VecDeque::new() };
         udp.hello(now, true);
         self.udp = Some(udp);
+        telescope_core::stats::note_transport(telescope_core::stats::Transport::Udp); // a feed before this one may have ended on TCP
         Ok(())
     }
 
@@ -897,7 +905,7 @@ impl VideoFeed for UdpFeed {
                 if read.is_err() {
                     hosts.iter().for_each(|host| HAD_NONE.mark(host));
                 } else if hosts.iter().any(|host| HAD_NONE.take(host)) {
-                    log::info!("The phone had no picture to send until now, so its video goes back to UDP");
+                    log::info!("UDP isn't blocked, the phone had no picture to send until now: its video goes back to UDP");
                     return Err(FeedEnd::Closed);
                 } else {
                     // TCP brings pictures and UDP didn't: likely a firewall, so don't wait for it again
@@ -1808,6 +1816,24 @@ mod tests {
     }
 
     #[test]
+    fn a_phone_nobody_reaches_gets_udp_again_at_the_next_try() {
+        let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        forget_failures();
+        let gone = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        // It answers nobody at first and is back for whoever asks second, as at the end of a Wi-Fi dropout
+        let away = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let asked = Arc::new(AtomicU32::new(0));
+        let (count, port) = (asked.clone(), away.local_addr().unwrap().port());
+        std::thread::spawn(move || away.incoming().map(|conn| (count.fetch_add(1, Ordering::SeqCst), conn)).collect::<Vec<_>>());
+        for port in [gone, port] {
+            let url = format!("http://127.0.0.1:{port}/v1/video.udp");
+            assert!(UdpFeed::open(&url, &PhoneAuth::new("secret", ""), Duration::from_millis(200), StopHandle::default()).is_err());
+        }
+        assert_eq!(asked.load(Ordering::SeqCst), 1, "not over TCP as well");
+        assert!(!udp_failed("127.0.0.1"));
+    }
+
+    #[test]
     fn udp_frames_are_whole_pictures_a_reader_may_drop() {
         let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         forget_failures();
@@ -1845,6 +1871,32 @@ mod tests {
         assert_eq!(first_read(frames(3)).err(), Some(FeedEnd::Closed), "it's back, so not a firewall");
         assert!(!udp_failed("127.0.0.1"));
         assert!(first_read(frames(3)).is_ok() && udp_failed("127.0.0.1"), "a firewall after all");
+        forget_failures();
+    }
+
+    #[test]
+    fn a_phone_whose_pictures_just_came_over_udp_is_not_taken_for_a_firewall() {
+        use telescope_core::stats::Transport;
+        let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        forget_failures();
+        let open = |phone: &FakePhone| UdpFeed::open(&url(phone), &PhoneAuth::new("secret", ""), Duration::from_secs(3), StopHandle::default()).unwrap();
+        let phone = fake_phone(frames(5), Behaviour::default());
+        assert!(!read_all(&mut open(&phone), 3).is_empty());
+        // Its camera goes and is back just as TCP takes over
+        let first_read = || {
+            let phone = fake_phone(frames(3), Behaviour { silent: true, ..Default::default() });
+            let mut feed = open(&phone);
+            feed.first_frame_s = 0.1;
+            feed.read()
+        };
+        let hub = telescope_core::stats::Hub::new();
+        let _counting = telescope_core::stats::bind(&hub.register("phone", 1));
+        let way = || hub.snapshot().sources[0].link.transport;
+        assert_eq!((first_read().err(), way()), (Some(FeedEnd::Closed), Transport::Tcp));
+        assert!(!udp_failed("127.0.0.1"));
+        drop(open(&fake_phone(vec![], Behaviour { silent: true, ..Default::default() })));
+        assert_eq!(way(), Transport::Udp);
+        assert!(first_read().is_ok() && udp_failed("127.0.0.1"), "a firewall after all");
         forget_failures();
     }
 
