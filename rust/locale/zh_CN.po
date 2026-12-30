@@ -849,7 +849,7 @@ msgstr "{system} 上的浏览器"
 msgid "Browser warns the connection isn't private?"
 msgstr "浏览器警告连接不是私密连接？"
 
-msgid "Browsers show the first camera for all of them"
+msgid "Browsers can't tell the cameras apart"
 msgstr ""
 
 msgid "Bug reports"

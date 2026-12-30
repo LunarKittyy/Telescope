@@ -851,7 +851,7 @@ msgstr "Браузер на {system}"
 msgid "Browser warns the connection isn't private?"
 msgstr "Браузер попереджає, що з'єднання не є приватним?"
 
-msgid "Browsers show the first camera for all of them"
+msgid "Browsers can't tell the cameras apart"
 msgstr ""
 
 msgid "Bug reports"

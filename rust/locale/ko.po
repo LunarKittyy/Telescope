@@ -849,7 +849,7 @@ msgstr "{system}의 브라우저"
 msgid "Browser warns the connection isn't private?"
 msgstr "브라우저에서 연결이 비공개로 설정되어 있지 않다고 경고하나요?"
 
-msgid "Browsers show the first camera for all of them"
+msgid "Browsers can't tell the cameras apart"
 msgstr ""
 
 msgid "Bug reports"

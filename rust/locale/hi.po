@@ -850,7 +850,7 @@ msgstr "{system} पर ब्राउज़र"
 msgid "Browser warns the connection isn't private?"
 msgstr "ब्राउज़र चेतावनी देता है कि कनेक्शन निजी नहीं है?"
 
-msgid "Browsers show the first camera for all of them"
+msgid "Browsers can't tell the cameras apart"
 msgstr ""
 
 msgid "Bug reports"

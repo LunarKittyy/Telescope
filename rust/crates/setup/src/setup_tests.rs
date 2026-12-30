@@ -350,7 +350,7 @@ fn a_registration_in_the_app_folder_asks_for_a_reinstall_and_says_why() {
 fn cameras_browsers_mix_up_ask_for_a_reinstall() {
     let mut r = Rig::windows();
     r.plugin.on_win_checks("Telescope", true, false, true, "", true);
-    assert!(r.plugin.panel.uc.text.contains("Browsers") && r.plugin.panel.uc_button == "Reinstall" && r.plugin.panel.uc_primary);
+    assert!(r.plugin.panel.uc.text.contains("tell the cameras apart") && r.plugin.panel.uc_button == "Reinstall" && r.plugin.panel.uc_primary);
     r.plugin.on_win_checks("Telescope", true, false, true, "ready", true);
     assert_eq!(r.plugin.panel.uc.text, "Ready", "the Windows 11 camera has no such trouble");
 }

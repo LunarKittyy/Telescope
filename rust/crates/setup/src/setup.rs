@@ -972,7 +972,7 @@ impl SetupPlugin {
             (Line::new(tr("Reinstall for a security fix"), "status_warn"), tr("Reinstall"),
              tr("Move the driver into Program Files (Windows asks for admin access once)."), true)
         } else if uc_name == UC_NAME && paths_shared {
-            (Line::new(tr("Browsers show the first camera for all of them"), "status_warn"), tr("Reinstall"),
+            (Line::new(tr("Browsers can't tell the cameras apart"), "status_warn"), tr("Reinstall"),
              tr("Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."), true)
         } else if uc_name == UC_NAME {
             (Line::new(tr("Ready"), "status_ok"), tr("Reinstall"), String::new(), false)
