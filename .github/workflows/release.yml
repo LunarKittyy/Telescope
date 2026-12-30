@@ -20,6 +20,11 @@ on:
       - '!.github/workflows/site.yml'
       - .github/NIGHTLY_NOTES.md
   workflow_dispatch:
+    inputs:
+      like_release:
+        description: Build the nightly exactly as a stable release, to try one before it's out
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.ref }}
@@ -128,6 +133,7 @@ jobs:
     with:
       build: ${{ needs.meta.outputs.build }}
       channel: ${{ needs.meta.outputs.channel }}
+      like_release: ${{ inputs.like_release || false }}
 
   # MediaPipe and its models for the optional plugins, downloaded by the app when one is switched on. Both platforms
   # build here (pip fetches the Windows wheels too), and they have to match rust/crates/vision/vision_pack.json, which the app builds in.
