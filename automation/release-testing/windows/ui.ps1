@@ -144,10 +144,10 @@ $UIA = [Windows.Automation.AutomationElement]
 $Scope = [Windows.Automation.TreeScope]
 
 function Wait-Until([scriptblock] $Test, [double] $Seconds = 20, [int] $StepMs = 250) {
-    $end = (Get-Date).AddSeconds($Seconds)
+    $waiting = [Diagnostics.Stopwatch]::StartNew()  # not the clock: a fresh snapshot's steps back by hours
     while ($true) {
         $got = & $Test
-        if ($got -or (Get-Date) -gt $end) { return $got }
+        if ($got -or $waiting.Elapsed.TotalSeconds -gt $Seconds) { return $got }
         Start-Sleep -Milliseconds $StepMs
     }
 }
@@ -269,23 +269,23 @@ function Is-On($Element) {
 # The Monochrome choice of Card colours: a tab in the Rust app's Settings, a check box in the Python app's (which a Rust
 # release is updated from)
 function Monochrome-Control([double] $Seconds = 20) {
-    $end = (Get-Date).AddSeconds($Seconds)
+    $waiting = [Diagnostics.Stopwatch]::StartNew()
     do {
         $e = Find-Control "Card colours: Monochrome" "" 1  # a tab in 5.4.1, a radio button after
         if (-not $e) { $e = Find-Control "Monochrome" "CheckBox" 1 }
         if ($e) { return $e }
-    } while ((Get-Date) -lt $end)
+    } while ($waiting.Elapsed.TotalSeconds -lt $Seconds)
     throw "no Monochrome choice for the card colours showed up"
 }
 
 # A switch by its name: a button in the Rust app's tree, a check box in the Python app's
 function Press-Switch([string] $Name, [double] $Seconds = 20) {
-    $end = (Get-Date).AddSeconds($Seconds)
+    $waiting = [Diagnostics.Stopwatch]::StartNew()
     do {
         $e = Find-Control $Name "Button" 1
         if (-not $e) { $e = Find-Control $Name "CheckBox" 1 }
         if ($e) { Press $e; return }
-    } while ((Get-Date) -lt $end)
+    } while ($waiting.Elapsed.TotalSeconds -lt $Seconds)
     throw "nothing called '$Name' (switch) showed up"
 }
 

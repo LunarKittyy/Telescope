@@ -978,17 +978,12 @@ fn window_shown() {
     }
 }
 
-/// Ends the process once the window is gone. Not with a normal exit on Linux and macOS: that takes the graphics driver down while its own threads may still be at the last pictures, which crashes, or waits for one that never ends.
-fn leave(code: i32) {
+/// Ends the process once the window is gone. Not with a normal exit: that takes the graphics driver down while its own threads may still be at the last pictures, which crashes, or waits for one that never ends. Windows ends those threads first, and letting go of the card after that is a crash too.
+fn leave(code: i32) -> ! {
     use std::io::Write;
     let _ = std::io::stdout().flush();
     let _ = std::io::stderr().flush();
-    #[cfg(unix)]
-    telescope_core::system::end_now(code);
-    #[cfg(not(unix))]
-    if code != 0 {
-        std::process::exit(code);
-    }
+    telescope_core::system::end_now(code)
 }
 
 /// What a start finds out before anything draws.
@@ -1021,7 +1016,6 @@ mod tests {
         assert!(super::about("pair").is_none() && super::about("--minimized").is_none());
     }
 
-    #[cfg(unix)]
     #[test]
     fn leaving_skips_the_clean_up_that_takes_the_graphics_driver_down() {
         extern "C" fn clean_up() {
