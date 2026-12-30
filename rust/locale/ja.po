@@ -849,6 +849,9 @@ msgstr "{system}上のブラウザー"
 msgid "Browser warns the connection isn't private?"
 msgstr "ブラウザーで接続がプライベートではないと警告されますか？"
 
+msgid "Browsers show the first camera for all of them"
+msgstr ""
+
 msgid "Bug reports"
 msgstr "バグ報告"
 
@@ -6185,6 +6188,9 @@ msgstr "背景、ぼかし、輪郭、画像の選択をデフォルトに戻し
 
 msgid "Set the battery and temperature alerts back to default."
 msgstr "バッテリーと温度のアラートをデフォルトに戻します。"
+
+msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
+msgstr ""
 
 msgid "Set the focus for the photos."
 msgstr "写真のフォーカスを設定します。"

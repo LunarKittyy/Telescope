@@ -273,7 +273,7 @@ fn windows_setup_status() {
         ("", false, "Not installed", "Install driver", "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."),
     ] {
         let mut r = Rig::windows();
-        r.plugin.on_win_checks(uc, adb, false, "", true); // the DLLs are there
+        r.plugin.on_win_checks(uc, adb, false, false, "", true); // the DLLs are there
         assert_eq!(r.plugin.panel.uc.text, uc_text);
         assert_eq!(r.plugin.panel.uc_button, button);
         assert_eq!(r.plugin.panel.adb.text, adb_text);
@@ -284,7 +284,7 @@ fn windows_setup_status() {
 #[test]
 fn windows_status_offers_download_when_dll_missing() {
     let mut r = Rig::windows();
-    r.plugin.on_win_checks("", true, false, "", false);
+    r.plugin.on_win_checks("", true, false, false, "", false);
     assert_eq!(r.plugin.panel.uc_button, "Install driver");
     assert!(r.plugin.panel.uc.text.contains("downloads"));
 }
@@ -314,9 +314,9 @@ fn a_camera_that_isnt_telescopes_is_not_shown_as_ready() {
 #[test]
 fn without_adb_advanced_offers_to_get_it() {
     let mut r = Rig::windows();
-    r.plugin.on_win_checks("Telescope", true, false, "", true);
+    r.plugin.on_win_checks("Telescope", true, false, false, "", true);
     assert!(!r.plugin.panel.adb_row);
-    r.plugin.on_win_checks("Telescope", false, false, "", true);
+    r.plugin.on_win_checks("Telescope", false, false, false, "", true);
     assert!(r.plugin.panel.adb_row);
     r.link.adb_answers.lock().unwrap().extend([Err("Couldn't download adb: <urlopen error x>".into()), Ok("37.0.1".into())]);
     r.ui("virtual-camera", "adb-clicked", vec![]);
@@ -330,7 +330,7 @@ fn without_adb_advanced_offers_to_get_it() {
 #[test]
 fn an_old_registration_offers_the_rename() {
     let mut r = Rig::windows();
-    r.plugin.on_win_checks("Unity Video Capture", true, false, "", true);
+    r.plugin.on_win_checks("Unity Video Capture", true, false, false, "", true);
     assert_eq!(r.plugin.panel.uc_button, "Rename");
     assert!(r.plugin.panel.uc.text.contains("Unity Video Capture"));
 }
@@ -338,12 +338,21 @@ fn an_old_registration_offers_the_rename() {
 #[test]
 fn a_registration_in_the_app_folder_asks_for_a_reinstall_and_says_why() {
     let mut r = Rig::windows();
-    r.plugin.on_win_checks("Telescope", true, true, "", true);
+    r.plugin.on_win_checks("Telescope", true, true, false, "", true);
     assert_eq!(r.plugin.panel.uc_button, "Reinstall");
     assert!(r.plugin.panel.uc.text.contains("security"));
     assert!(r.plugin.panel.uc_tip.contains("Program Files"));
     r.plugin.on_uc_done(true, "Installed");
     assert!(r.plugin.panel.uc.text == "Ready" && r.plugin.panel.uc_tip.is_empty());
+}
+
+#[test]
+fn cameras_browsers_mix_up_ask_for_a_reinstall() {
+    let mut r = Rig::windows();
+    r.plugin.on_win_checks("Telescope", true, false, true, "", true);
+    assert!(r.plugin.panel.uc.text.contains("Browsers") && r.plugin.panel.uc_button == "Reinstall" && r.plugin.panel.uc_primary);
+    r.plugin.on_win_checks("Telescope", true, false, true, "ready", true);
+    assert_eq!(r.plugin.panel.uc.text, "Ready", "the Windows 11 camera has no such trouble");
 }
 
 #[test]
@@ -383,7 +392,7 @@ fn install_driver_failure_offers_a_retry() {
 #[test]
 fn the_windows_11_camera_installed_is_ready() {
     let mut r = Rig::windows();
-    r.plugin.on_win_checks("", true, false, "ready", false);
+    r.plugin.on_win_checks("", true, false, false, "ready", false);
     assert_eq!(r.plugin.panel.uc.text, "Ready");
     assert_eq!(r.plugin.panel.uc_button, "Reinstall");
 }
@@ -392,7 +401,7 @@ fn the_windows_11_camera_installed_is_ready() {
 fn windows_11_offers_its_camera_over_an_older_one() {
     for (uc, mf, text) in [("Telescope", "offer", "Some apps can't see the camera"), ("", "update", "Update ready")] {
         let mut r = Rig::windows();
-        r.plugin.on_win_checks(uc, true, false, mf, false);
+        r.plugin.on_win_checks(uc, true, false, false, mf, false);
         assert_eq!(r.plugin.panel.uc.text, text);
         assert_eq!(r.plugin.panel.uc_button, "Update");
         assert!(r.plugin.panel.uc_tip.contains("Windows 11"));
@@ -402,7 +411,7 @@ fn windows_11_offers_its_camera_over_an_older_one() {
 #[test]
 fn windows_11_with_nothing_installed_has_nothing_to_download() {
     let mut r = Rig::windows();
-    r.plugin.on_win_checks("", true, false, "offer", false);
+    r.plugin.on_win_checks("", true, false, false, "offer", false);
     assert_eq!(r.plugin.panel.uc.text, "Not installed");
     assert_eq!(r.plugin.panel.uc_button, "Install driver");
 }
@@ -1186,7 +1195,7 @@ fn windows_background_check_knows_when_the_driver_files_are_there() {
 #[test]
 fn a_finished_driver_install_is_no_longer_the_primary_button() {
     let mut r = Rig::windows();
-    r.plugin.on_win_checks("", true, false, "", true);
+    r.plugin.on_win_checks("", true, false, false, "", true);
     assert!(r.plugin.panel.uc_primary);
     r.plugin.on_uc_done(true, "");
     assert!(!r.plugin.panel.uc_primary);

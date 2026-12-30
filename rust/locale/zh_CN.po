@@ -849,6 +849,9 @@ msgstr "{system} 上的浏览器"
 msgid "Browser warns the connection isn't private?"
 msgstr "浏览器警告连接不是私密连接？"
 
+msgid "Browsers show the first camera for all of them"
+msgstr ""
+
 msgid "Bug reports"
 msgstr "问题报告"
 
@@ -6185,6 +6188,9 @@ msgstr "将背景、虚化、边缘和图片选择恢复为默认值。"
 
 msgid "Set the battery and temperature alerts back to default."
 msgstr "将电池和温度提醒恢复为默认值。"
+
+msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
+msgstr ""
 
 msgid "Set the focus for the photos."
 msgstr "设置照片的对焦。"

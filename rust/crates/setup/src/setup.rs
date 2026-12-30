@@ -953,13 +953,13 @@ impl SetupPlugin {
         self.spawn(host, "win-checks", move |_| {
             let s = outputs.setup_status();
             let mf = if s.windows_camera { if s.outdated { "update" } else { "ready" } } else if s.installable { "offer" } else { "" };
-            json!({"uc_name": s.registered_name, "adb": link.adb_available(), "in_app_folder": s.in_app_folder, "mf": mf, "dlls": s.driver_files})
+            json!({"uc_name": s.registered_name, "adb": link.adb_available(), "in_app_folder": s.in_app_folder, "paths_shared": s.paths_shared, "mf": mf, "dlls": s.driver_files})
         });
     }
 
     /// _on_win_checks: mf is "ready" or "update" (an older one) for the Windows 11 camera, "offer" where it could be
     /// installed. dlls: UnityCapture's files are downloaded already.
-    pub fn on_win_checks(&mut self, uc_name: &str, adb_ok: bool, in_app_folder: bool, mf: &str, dlls: bool) {
+    pub fn on_win_checks(&mut self, uc_name: &str, adb_ok: bool, in_app_folder: bool, paths_shared: bool, mf: &str, dlls: bool) {
         let p = &mut self.panel;
         p.uc_enabled = !p.uc_installing;
         let (line, button, tip, primary) = if mf == "ready" {
@@ -971,6 +971,9 @@ impl SetupPlugin {
             // Registered by an older Telescope from the app's own folder, which any program running as this user can write to
             (Line::new(tr("Reinstall for a security fix"), "status_warn"), tr("Reinstall"),
              tr("Move the driver into Program Files (Windows asks for admin access once)."), true)
+        } else if uc_name == UC_NAME && paths_shared {
+            (Line::new(tr("Browsers show the first camera for all of them"), "status_warn"), tr("Reinstall"),
+             tr("Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."), true)
         } else if uc_name == UC_NAME {
             (Line::new(tr("Ready"), "status_ok"), tr("Reinstall"), String::new(), false)
         } else if !uc_name.is_empty() {
@@ -1410,7 +1413,7 @@ impl SetupPlugin {
             "win-checks" => {
                 let s = |k: &str| data.get(k).and_then(Value::as_str).unwrap_or("").to_string();
                 let b = |k: &str| data.get(k).and_then(Value::as_bool).unwrap_or(false);
-                self.on_win_checks(&s("uc_name"), b("adb"), b("in_app_folder"), &s("mf"), b("dlls"));
+                self.on_win_checks(&s("uc_name"), b("adb"), b("in_app_folder"), b("paths_shared"), &s("mf"), b("dlls"));
                 vec!["virtual-camera"]
             }
             "uc-msg" => {

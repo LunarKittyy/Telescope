@@ -194,6 +194,9 @@ pub struct SetupStatus {
     /// Windows: UnityCapture is registered from the app's own folder, which an older Telescope did.
     #[serde(default)]
     pub in_app_folder: bool,
+    /// Windows: browsers can't tell the extra UnityCapture cameras from the main one, as an older Telescope set them up.
+    #[serde(default)]
+    pub paths_shared: bool,
     /// Windows: the Windows 11 camera could be installed here.
     #[serde(default)]
     pub installable: bool,

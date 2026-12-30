@@ -850,6 +850,9 @@ msgstr "{system} üzerinde tarayıcı"
 msgid "Browser warns the connection isn't private?"
 msgstr "Tarayıcı bağlantının gizli olmadığı uyarısı mı veriyor?"
 
+msgid "Browsers show the first camera for all of them"
+msgstr ""
+
 msgid "Bug reports"
 msgstr "Hata raporları"
 
@@ -6198,6 +6201,9 @@ msgstr "Arka plan, bulanıklık, kenarlar ve görüntü seçimini varsayılana s
 
 msgid "Set the battery and temperature alerts back to default."
 msgstr "Pil ve sıcaklık uyarılarını varsayılana sıfırla."
+
+msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
+msgstr ""
 
 msgid "Set the focus for the photos."
 msgstr "Fotoğraflar için odağı ayarla."

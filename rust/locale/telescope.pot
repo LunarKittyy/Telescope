@@ -841,6 +841,9 @@ msgstr ""
 msgid "Browser warns the connection isn't private?"
 msgstr ""
 
+msgid "Browsers show the first camera for all of them"
+msgstr ""
+
 msgid "Bug reports"
 msgstr ""
 
@@ -6186,6 +6189,9 @@ msgid "Set the background, blur, edges and picture choice back to default."
 msgstr ""
 
 msgid "Set the battery and temperature alerts back to default."
+msgstr ""
+
+msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
 msgstr ""
 
 msgid "Set the focus for the photos."

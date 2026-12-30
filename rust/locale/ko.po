@@ -849,6 +849,9 @@ msgstr "{system}의 브라우저"
 msgid "Browser warns the connection isn't private?"
 msgstr "브라우저에서 연결이 비공개로 설정되어 있지 않다고 경고하나요?"
 
+msgid "Browsers show the first camera for all of them"
+msgstr ""
+
 msgid "Bug reports"
 msgstr "버그 신고"
 
@@ -6185,6 +6188,9 @@ msgstr "배경, 흐림 효과, 가장자리 및 사진 선택을 기본값으로
 
 msgid "Set the battery and temperature alerts back to default."
 msgstr "배터리 및 온도 알림을 기본값으로 다시 설정해요."
+
+msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
+msgstr ""
 
 msgid "Set the focus for the photos."
 msgstr "사진의 초점을 설정해요."
