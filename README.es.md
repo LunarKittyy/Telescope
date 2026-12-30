@@ -47,7 +47,7 @@ La [guía de configuración manual](docs/setup.md#linux) explica el resto.
 
 ## Más que una cámara web
 
-Conecta el teléfono por cable o por Wi-Fi. Puedes usar hasta nueve cámaras a la vez. Cuatro pueden ser cámaras web independientes y el resto va a una imagen combinada o a OBS. También puedes usar el micrófono del teléfono.
+Conecta el teléfono por cable o por Wi-Fi. Puedes usar hasta nueve cámaras a la vez. Cuatro pueden ser cámaras web independientes y el resto va a una imagen combinada o a una transmisión PipeWire/Spout que puedes usar en OBS como fuente. Las cámaras IP y otras transmisiones de red también sirven como cámaras. Algunos teléfonos graban a 120 fps pero a las apps solo les dan 30. El **Modo turbo** desbloquea las velocidades más altas. También puedes usar el micrófono del teléfono.
 
 <table>
   <tr>
