@@ -106,8 +106,8 @@ $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -Ru
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds {timeout}) -AllowStartIfOnBatteries
 Register-ScheduledTask {TASK} -Action $action -Principal $principal -Settings $settings -Force | Out-Null
 Start-ScheduledTask {TASK}
-$end = (Get-Date).AddSeconds({timeout + 15})
-while (-not (Test-Path '{WORK}\job.done') -and (Get-Date) -lt $end) {{ Start-Sleep -Milliseconds 300 }}
+$waiting = [Diagnostics.Stopwatch]::StartNew()
+while (-not (Test-Path '{WORK}\job.done') -and $waiting.Elapsed.TotalSeconds -lt {timeout + 15}) {{ Start-Sleep -Milliseconds 300 }}
 Unregister-ScheduledTask {TASK} -Confirm:$false
 if (-not (Test-Path '{WORK}\job.done')) {{ "JOB FAILED: timed out after {timeout}s" }}
 Get-Content '{WORK}\job.out' -Raw -ErrorAction SilentlyContinue
@@ -304,16 +304,18 @@ def zip_launch(a):
     out = a.win.desktop(ps(r"""
 [Watch]::Start("TelescopeDesktop")
 Open-AsUser (<<zip>> + "\TelescopeDesktop.exe")  # what a double-click on the exe in Explorer's view of the zip does
-$run = Find-Control "Run" "Pane" 15 ""
-if ($run) { Press $run }  # Windows asks whether to run it or extract everything first
+function Message { [Watch]::Windows("TelescopeDesktop") | Where-Object { $_ -like "*|Extract Telescope first|*" } }
+# Windows asks whether to run it or extract everything first, on a machine that just started only after a while
+$run = Wait-Until { if (Message) { "no question" } else { Find-Control "Run" "Pane" 1 "" } } 90
+if ($run -and $run -isnot [string]) { Press $run }
 # The exe is unpacked on its own and scanned by Defender before it runs, which takes a while the first time
-Wait-Until { [Watch]::Windows("TelescopeDesktop") | Where-Object { $_ -like "*|Extract Telescope first|*" } } 90 | Out-Null
+Wait-Until { Message } 90 | Out-Null
 Start-Sleep 3
 $texts = @(Get-Texts "TelescopeDesktop") | Sort-Object -Unique
 [Watch]::Stop() | ForEach-Object { "WATCH $_" }
 $texts | ForEach-Object { "TEXT $_" }
 Get-Process TelescopeDesktop* -ErrorAction SilentlyContinue | Stop-Process -Force
-""", zip=zip_path), timeout=180)
+""", zip=zip_path), timeout=240)
     titles = sorted({r["title"] for r in watch_log(out) if not r["gone"]})
     texts = [line[5:] for line in out.splitlines() if line.startswith("TEXT ")]
     need("Extract Telescope first" in titles,
@@ -326,7 +328,6 @@ def first_start_time(a, more="") -> float:
     """Open the installed copy from its Start menu entry for the first time; the seconds until its window is ready."""
     out = a.win.desktop(ps(r"""
 [Watch]::Start("TelescopeDesktop")
-$t0 = Get-Date
 $sw = [Diagnostics.Stopwatch]::StartNew()  # the VM's clock can step by hours while it settles after a snapshot restore
 Open-AsUser "<<menu>>"
 $main = Main-Window 300 -Stay
@@ -355,9 +356,9 @@ def clean_install(a):
     out = a.win.desktop(ps(r"""
 Open-AsUser <<setup>>
 # Its buttons are drawn by setup itself, so they show up as panes that need a real click
-$deadline = (Get-Date).AddMinutes(5)
+$waiting = [Diagnostics.Stopwatch]::StartNew()
 while ($true) {
-    if ((Get-Date) -gt $deadline) { throw "setup didn't get to Finish: $((Get-Texts 'TelescopeSetup') -join ' / ')" }
+    if ($waiting.Elapsed.TotalMinutes -gt 5) { throw "setup didn't get to Finish: $((Get-Texts 'TelescopeSetup') -join ' / ')" }
     if (Find-Control "Finish" "" 1 "TelescopeSetup") { break }
     # The first page asks for an install mode: per user is the recommended choice, and the one the checks below expect
     $perUser = Find-Control "Install for me only (recommended)" "" 1 "TelescopeSetup"
@@ -861,8 +862,8 @@ $cmd = (Get-ItemProperty <<key>>).UninstallString.Trim('"')
 Open-AsUser $cmd
 Press-Control "Yes" "" 30 ""  # are you sure
 $asked = @()
-$deadline = (Get-Date).AddMinutes(3)
-while ((Get-Date) -lt $deadline) {
+$waiting = [Diagnostics.Stopwatch]::StartNew()
+while ($waiting.Elapsed.TotalMinutes -lt 3) {
     $texts = Get-Texts ""
     if ($texts -match "Also remove the Telescope virtual camera") { $asked += "camera"; Press-Control "Yes" "" 5 ""; Start-Sleep 2; continue }
     if ($texts -match "Also delete your Telescope settings") { $asked += "settings"; Press-Control "No" "" 5 ""; Start-Sleep 2; continue }
