@@ -23,7 +23,7 @@ checked = "cd7dcb73c"
 
 ## Set the size before you open OBS {#size .step}
 
-**Canvas size** under **Video**{{ <button_icon name="video" /> }} in Telescope's settings decides the size of the picture other apps get. On Linux, close OBS before you change it, or Telescope keeps the old size.
+**Canvas size** under **Video**{{ <button_icon name="video" /> }} in Telescope's settings decides the size of the picture other apps get. Pick a size and press **Apply and reload** on Linux or **Apply** on Windows. On Linux, close OBS first, or Telescope keeps the old size.
 
 {% <pictures> %}
 {{ <picture src="steps/canvas-size.webp" alt="The Video settings with the Canvas size menu outlined" /> }}

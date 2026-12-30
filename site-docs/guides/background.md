@@ -43,7 +43,7 @@ Background works without a download. The outline follows your hair and hands and
 
 {% <trouble> %}
 My hair or hands get cut off
-: Switch on **High quality cutout** on the card. It's a second download (about 25 MB on Linux, 20 MB on Windows) and uses more of the processor. Better light on you also helps.
+: Switch on **High quality cutout** on the card. It's a second download (about 22 MB on Linux, 18 MB on Windows) and uses more of the processor. Better light on you also helps.
 
 **High quality cutout** won't download
 : The download is only for 64-bit Intel and AMD computers.
