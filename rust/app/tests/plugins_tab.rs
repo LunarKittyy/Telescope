@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use telescope_core::config::ConfigFile;
 use telescope_core::plugin::{Plugin, PluginInfo};
-use telescope_core::plugin_admin::{AddedPlugin, InstallFailure, NewerRelease, PluginAdmin, AUTO_UPDATE, CHECK_UPDATES};
+use telescope_core::plugin_admin::{AddedPlugin, InstallFailure, NewerRelease, PluginAdmin, WaitingUpdate, AUTO_UPDATE, CHECK_UPDATES};
 use telescope_core::testing::scratch_dir;
 use telescope_core::vision::{PackZip, VisionPack, VisionService};
 use telescope_plugin_host::admin::Admin;
@@ -513,6 +513,49 @@ fn clicking_a_switch_at_the_top_that_downloads_first_doesnt_scroll_the_list_away
     assert_eq!(admin.optional_on().into_iter().collect::<Vec<_>>(), ["framing"]);
     assert_eq!(s.ui.get_property(&offset).unwrap(), SValue::Number(0.0));
     settings::forget();
+}
+
+/// The permissions each row of the tab has for its tooltip, by the row's title.
+fn tooltip_permissions(ui: &ComponentInstance) -> std::collections::BTreeMap<String, String> {
+    let rows = |from: &SValue, name: &str| match from {
+        SValue::Struct(s) => match s.get_field(name) { Some(SValue::Model(m)) => m.iter().collect::<Vec<_>>(), _ => vec![] },
+        _ => vec![],
+    };
+    let text = |from: &SValue, name: &str| match from {
+        SValue::Struct(s) => match s.get_field(name) { Some(SValue::String(t)) => t.to_string(), _ => panic!("no {name}") },
+        _ => panic!("no row"),
+    };
+    let SValue::Model(groups) = ui.get_property("groups").unwrap() else { panic!("no groups") };
+    groups.iter().flat_map(|g| rows(&g, "tiles")).map(|t| (text(&t, "title"), text(&t, "can"))).collect()
+}
+
+/// The tab with a plugin that has every permission there is, one that has none, and the built-in ones.
+fn check_permissions_shown(on: bool) {
+    use telescope_plugin_host::manifest::PERMISSIONS;
+    let all: Vec<&str> = PERMISSIONS.iter().map(|(id, _)| *id).collect();
+    let words: Vec<&str> = PERMISSIONS.iter().map(|(_, what)| *what).collect();
+    let (_w, s, _) = settings_with("plugins-permissions", builtins(), |plugins, admin| {
+        added(plugins, "extra", json!({"permissions": all}));
+        added(plugins, "plain", json!({}));
+        admin.set_enabled("extra", on).unwrap();
+    });
+    s.show_panel();
+    for text in words.iter().chain([&"When switched on, it can:"]) {
+        assert_eq!(labelled(&s.ui, text).len(), usize::from(!on), "{text}");
+    }
+    let can = tooltip_permissions(&s.ui);
+    assert_eq!((can["Extra"].as_str(), can["Plain"].as_str(), can["Presets"].as_str()), (format!("It can:\n• {}", words.join("\n• ")).as_str(), "Needs no permissions", ""));
+    settings::forget();
+}
+
+#[test]
+fn every_permission_there_is_shows_on_a_plugins_row_before_its_switched_on() {
+    check_permissions_shown(false);
+}
+
+#[test]
+fn a_plugin_thats_on_has_its_permissions_in_the_tooltip_alone() {
+    check_permissions_shown(true);
 }
 
 #[test]
@@ -1026,4 +1069,43 @@ fn an_added_plugin_whose_ui_only_breaks_inside_the_shared_window_is_left_out() {
     }
     assert!(state.problems["card"].starts_with("card:"), "{}", state.problems["card"]);
     assert!(state.problems["hueless"].starts_with("settings mine"), "{}", state.problems["hueless"]);
+}
+
+#[test]
+fn an_update_that_needs_new_permissions_shows_them_before_it_goes_in() {
+    #[derive(Default)]
+    struct Waits(Mutex<Vec<Vec<String>>>);
+    impl PluginAdmin for Waits {
+        fn builtin_off(&self) -> BTreeSet<String> { BTreeSet::new() }
+        fn set_builtin_off(&self, _: &str, _: bool) -> io::Result<()> { Ok(()) }
+        fn reset_to_defaults(&self) -> io::Result<()> { Ok(()) }
+        fn optional_on(&self) -> BTreeSet<String> { BTreeSet::new() }
+        fn set_optional_on(&self, _: &str, _: bool) -> io::Result<()> { Ok(()) }
+        fn switch(&self, _: &str, default: bool) -> bool { default }
+        fn set_switch(&self, _: &str, _: bool) -> io::Result<()> { Ok(()) }
+        fn find_installed(&self) -> Vec<AddedPlugin> {
+            vec![AddedPlugin { name: "extra".into(), title: "Extra".into(), version: if self.0.lock().unwrap().is_empty() { "1.0" } else { "1.1" }.into(), enabled: true, ..Default::default() }]
+        }
+        fn waiting_update(&self, _: &str) -> Option<WaitingUpdate> {
+            self.0.lock().unwrap().is_empty().then(|| WaitingUpdate { version: "1.1".into(), asks: vec![("phone".into(), "Take photos".into())] })
+        }
+        fn install_waiting_update(&self, _: &str, allowed: &[String]) -> Result<(), String> {
+            self.0.lock().unwrap().push(allowed.to_vec());
+            Ok(())
+        }
+        fn auto_updated(&self, _: &str) -> Option<String> { (!self.0.lock().unwrap().is_empty()).then(|| "1.1".into()) }
+    }
+    let admin = Arc::new(Waits::default());
+    let mut panel = Panel::new(builtins(), ["extra".to_string()].into(), Default::default(), admin.clone(), Box::new(telescope_shell::plugins_tab::NoVision));
+    let extra = tile(&panel, "Extra 1.0");
+    assert!(extra.reviews && extra.on && extra.note.contains("Version 1.1 needs new permissions"), "{extra:?}");
+    assert!(!panel.pending.contains("extra"));
+    let mut asked = vec![];
+    panel.run(Request::Review { name: "extra".into() }, &mut |q| { asked.push(q.clone()); false });
+    assert!(asked[0].title == "Update Extra to 1.1?" && asked[0].text.contains("• Take photos") && asked[0].text.contains("Version 1.0 stays on"), "{asked:?}");
+    assert!(admin.0.lock().unwrap().is_empty());
+    panel.run(Request::Review { name: "extra".into() }, &mut yes);
+    assert_eq!(*admin.0.lock().unwrap(), [["phone"]]);
+    let extra = tile(&panel, "Extra 1.1");
+    assert!(!extra.reviews && extra.note.starts_with("Updated to 1.1. The new version runs") && panel.pending.contains("extra"), "{extra:?}");
 }

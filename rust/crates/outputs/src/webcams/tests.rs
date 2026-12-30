@@ -418,6 +418,61 @@ fn identical_webcams_without_a_serial_are_told_apart_by_their_port() {
 
 #[cfg(unix)]
 #[test]
+fn two_webcams_with_the_same_serial_are_both_listed_and_keep_their_keys() {
+    let root = sysfs();
+    usb(root.parent().unwrap(), &root, "video0", "8-4", "0001");
+    let (mut s, rig) = scanner(&root, false);
+    s.devices = root.parent().unwrap().join("devices");
+    rig.answers.lock().unwrap().extend([("video0".into(), webcam()), ("video2".into(), webcam())]);
+    let first = s.scan().remove(0).key;
+    usb(root.parent().unwrap(), &root, "video2", "8-5", "0001");
+    let found = s.scan();
+    let keys: Vec<String> = found.iter().map(|d| d.key.clone()).collect();
+    assert!(keys.len() == 2 && keys[0] == first && keys[1] != first, "{keys:?}");
+    assert!(found.iter().all(|d| node_is_still(&root, &s.devices, d)));
+    // The second keeps its key when the first is unplugged
+    std::fs::remove_dir_all(root.join("video0")).unwrap();
+    assert_eq!(s.scan()[0].key, keys[1]);
+}
+
+#[cfg(unix)]
+#[test]
+fn twins_plugged_in_at_start_keep_their_keys_however_linux_numbers_them() {
+    let key_on_first_port = |nodes: [&str; 2]| {
+        let root = sysfs();
+        for (node, port) in nodes.into_iter().zip(["8-4", "8-5"]) {
+            usb(root.parent().unwrap(), &root, node, port, "0001");
+        }
+        let (mut s, rig) = scanner(&root, false);
+        s.devices = root.parent().unwrap().join("devices");
+        rig.answers.lock().unwrap().extend([("video0".into(), webcam()), ("video2".into(), webcam())]);
+        let found = s.scan();
+        assert_eq!(found.len(), 2);
+        found.into_iter().find(|d| d.location.ends_with(nodes[0])).unwrap().key
+    };
+    assert_eq!(key_on_first_port(["video0", "video2"]), key_on_first_port(["video2", "video0"]));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_webcam_with_two_capture_nodes_is_one_camera_whose_name_stays() {
+    let root = sysfs();
+    usb(root.parent().unwrap(), &root, "video0", "8-4", "0001");
+    let iface = root.parent().unwrap().join("devices/pci0000:00/8-4/8-4:1.0");
+    std::os::unix::fs::symlink(iface, node(&root, "video2", "HD Pro Webcam C920", false).join("device")).unwrap();
+    let (mut s, rig) = scanner(&root, false);
+    rig.answers.lock().unwrap().extend([("video0".into(), webcam()), ("video2".into(), webcam())]);
+    let mut numbers = HashMap::new();
+    let names: Vec<String> = (0..4).flat_map(|_| {
+        let mut found = s.scan();
+        tell_apart(&mut found, &mut numbers);
+        found.into_iter().map(|d| d.name)
+    }).collect();
+    assert!(names.len() == 4 && names.iter().all(|n| *n == names[0]), "{names:?}");
+}
+
+#[cfg(unix)]
+#[test]
 fn a_key_that_fell_back_to_the_node_is_looked_up_again() {
     let root = sysfs();
     node(&root, "video2", "HD Webcam", false);

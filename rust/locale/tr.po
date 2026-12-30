@@ -61,7 +61,7 @@ msgid "60 Hz"
 msgstr "60 Hz"
 
 msgid "60 or 120 fps on phones that only give apps 30"
-msgstr ""
+msgstr "60 veya 120 fps, uygulamalara sadece 30 veren telefonlarda"
 
 msgid "65-point LUT (*.cube)"
 msgstr "65 noktalı LUT (*.cube)"
@@ -78,7 +78,7 @@ msgid "<a href=\"{url}\">Donate or read more</a>"
 msgstr "<a href=\"{url}\">Bağış yap veya daha fazla bilgi edin</a>"
 
 msgid "A Windows Firewall rule blocks Telescope on this network. Allow replaces it and lets devices on this network reach Telescope and nothing else."
-msgstr ""
+msgstr "Bir Windows Güvenlik Duvarı kuralı bu ağda Telescope'u engelliyor. İzin ver, bunun yerine geçer ve bu ağdaki cihazların sadece Telescope'a ulaşmasını sağlar."
 
 msgid "A blue screen comes up when the computer starts. Pick Enroll MOK, then Continue, then type the password you chose."
 msgstr "Bilgisayar açılırken mavi bir ekran gelir. Enroll MOK'u seç, Continue'ya bas, sonra seçtiğin parolayı yaz."
@@ -87,7 +87,7 @@ msgid "A browser reached this computer but hasn't accepted its certificate yet. 
 msgstr "Bir tarayıcı bu bilgisayara ulaştı ancak henüz sertifikasını kabul etmedi. Uyarı adımlarını geçerek devam et."
 
 msgid "A call or another app on the phone is using the microphone, or the phone's microphone access is off."
-msgstr ""
+msgstr "Bir arama ya da telefondaki başka bir uygulama mikrofonu kullanıyor ya da telefonun mikrofon erişimi kapalı."
 
 msgid "A command can't hold a key down. Pick another choice to copy its command."
 msgstr "Bir komut bir tuşu basılı tutamaz. Komutunu kopyalamak için başka bir seçenek seç."
@@ -111,6 +111,9 @@ msgstr "Bir niteleyici tuş tek başına kısayol olamaz. Yanına bir tuş ekle.
 msgid "A newer Telescope is already installed. This copy is left unchanged. Open the installed Telescope from the Start menu."
 msgstr "Daha yeni bir Telescope zaten yüklü. Bu kopya değiştirilmeden bırakıldı. Yüklü Telescope'u Başlat menüsünden aç."
 
+msgid "A newer version arrived in the meantime. Review it again."
+msgstr "Bu arada yeni bir sürüm geldi. Onu yeniden incele."
+
 #, python-brace-format
 msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
 msgstr "Bir telefon takılı. {phone} ise Telescope bundan sonra Wi-Fi yerine kabloyu kullanabilir."
@@ -120,9 +123,6 @@ msgstr "Bir telefonun ISO aralığı yetmedi veya iki telefonun ortak bir enstan
 
 msgid "A phone that's still plugged in keeps access until you unplug it."
 msgstr "Takılı kalan telefon, sen çıkarana kadar erişimini korur."
-
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
-msgstr "Bir eklenti bilgisayarında her şeyi yapabilir. Bunu sadece kaynağına güveniyorsan aç."
 
 #, python-brace-format
 msgid ""
@@ -143,19 +143,16 @@ msgstr ""
 "Günlüğü açmak ister misin?"
 
 msgid "A preset of how everything is set now."
-msgstr ""
+msgstr "Şu an her şeyin ayarlandığı hâliyle bir ön ayar."
 
 msgid "A record of what the app did to help track down a problem"
 msgstr "Bir sorunu bulmaya yardımcı olmak için uygulamanın yaptıklarının kaydı"
 
 msgid "A smaller number lets in more light and blurs the background more."
-msgstr ""
+msgstr "Daha küçük bir sayı daha fazla ışık alır ve arka planı daha çok bulanıklaştırır."
 
 msgid "A smaller share is sharper but noisier."
-msgstr ""
-
-msgid "A stick figure takes your place."
-msgstr "Senin yerini bir çöp adam alır."
+msgstr "Daha küçük pay daha keskin ama daha gürültülü olur."
 
 msgid "A stream started while the update downloaded. Stop streaming and update again."
 msgstr "Güncelleme indirilirken bir yayın başladı. Yayını durdur ve güncellemeyi yeniden dene."
@@ -177,7 +174,7 @@ msgid "Across"
 msgstr "Yana"
 
 msgid "Active cards"
-msgstr ""
+msgstr "Etkin kartlar"
 
 msgid "Active once two streams are running."
 msgstr "İki yayın çalıştığında etkinleşir."
@@ -186,7 +183,7 @@ msgid "Add"
 msgstr "Ekle"
 
 msgid "Add a camera"
-msgstr ""
+msgstr "Kamera ekle"
 
 msgid "Add a clone"
 msgstr "Bir klon ekle"
@@ -207,7 +204,7 @@ msgid "Add a source"
 msgstr "Kaynak ekle"
 
 msgid "Add cards and features and switch off those you don't use."
-msgstr ""
+msgstr "Kartlar ve özellikler ekle, kullanmadıklarını kapat."
 
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Düz bir görüntünün daha az düz görünmesi için orta boyutlu ayrıntılara kontrast ekle veya yumuşatmak için 0'ın altına in."
@@ -235,7 +232,7 @@ msgid "Add sources, pick one and connect to a phone over Wi-Fi or USB."
 msgstr "Kaynak ekle, birini seç ve Wi-Fi ya da USB üzerinden bir telefona bağlan."
 
 msgid "Add the virtual cameras this one needs."
-msgstr ""
+msgstr "Bunun ihtiyaç duyduğu sanal kameraları ekle."
 
 #, python-brace-format
 msgid "Add {name}"
@@ -267,7 +264,7 @@ msgid "Adds every frame and leaves out what only shows once, like satellites and
 msgstr "Her kareyi ekler, sadece bir kez görünen şeyleri (uydular ve parazit gibi) dışarıda bırakır. Soluk nesneler için."
 
 msgid "Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light."
-msgstr ""
+msgstr "Telefonun yavaş çekim modundaki oranları Yayın çıkışı'ndaki Kare hızı'na ekler. Daha fazla güç harcarlar, telefonu ısıtırlar, loş ışıkta daha tanecikli görünürler ve manuel pozlama, beyaz denge ve odağı kilitlerler. Sadece Hafif ile."
 
 #, python-brace-format
 msgid "Adjusting · {n}"
@@ -293,16 +290,16 @@ msgid "All"
 msgstr "Tümü"
 
 msgid "All cameras"
-msgstr ""
+msgstr "Tüm kameralar"
 
 msgid "All frame steps"
 msgstr "Tüm kare adımları"
 
-msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
-msgstr ""
+msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
+msgstr "Görüntüdeki bütün kameraların kendi sanal kamerası var. Bunlardan birini sanal kamerasından çıkar."
 
 msgid "All phones"
-msgstr ""
+msgstr "Tüm telefonlar"
 
 msgid "All settings"
 msgstr "Tüm ayarlar"
@@ -315,7 +312,7 @@ msgstr "En sağdaki Dinamik seçeneği bağlantına göre kendini ayarlar."
 
 #, python-brace-format
 msgid "All {n} virtual cameras are taken. It can still go into One picture or to other programs such as OBS."
-msgstr ""
+msgstr "Tüm {n} sanal kamera dolu. Yine de Tek görüntü'ye ya da OBS gibi başka programlara gidebilir."
 
 msgid "Allow"
 msgstr "İzin ver"
@@ -330,10 +327,10 @@ msgid "Allow USB debugging on the phone."
 msgstr "Telefonda USB hata ayıklamaya izin ver."
 
 msgid "Allow heavy effects such as Background and Auto framing to work less often while frames run late."
-msgstr ""
+msgstr "Kareler geç gelirken Arka plan ve Otomatik kadrajlama gibi ağır efektlerin daha seyrek çalışmasına izin ver."
 
 msgid "Allow the camera on the phone"
-msgstr ""
+msgstr "Telefondaki kameraya izin ver"
 
 msgid "Allow the microphone in Telescope on the phone"
 msgstr "Telefonda Telescope için mikrofona izin ver"
@@ -364,16 +361,16 @@ msgid "Also works while another app is in front"
 msgstr "Önde başka bir uygulama varken de çalışır"
 
 msgid "Alt with an arrow key moves a row"
-msgstr ""
+msgstr "Alt ve bir ok tuşu bir satırı taşır"
 
 msgid "Always H.264"
-msgstr ""
+msgstr "Her zaman H.264"
 
 msgid "Always fix lens distortion."
 msgstr "Lens bozulmasını her zaman düzelt."
 
 msgid "Always outline what the phone's longer lenses see, on the preview only."
-msgstr ""
+msgstr "Telefonun uzun lenslerinin gördüğünü sadece önizlemede çizgilerle göster."
 
 msgid "An AI app"
 msgstr "Yapay zeka uygulaması"
@@ -385,10 +382,10 @@ msgid "An AI app is connected."
 msgstr "Bir yapay zeka uygulaması bağlı."
 
 msgid "An app is using a virtual camera that was set up without Telescope's. Close every app that uses one, such as OBS or a video call, then check again."
-msgstr ""
+msgstr "Bir uygulama, Telescope'unki olmadan kurulmuş bir sanal kamera kullanıyor. OBS ya da bir görüntülü görüşme gibi bunu kullanan her uygulamayı kapat, sonra yeniden kontrol et."
 
 msgid "An app is using a virtual camera that was set up without Telescope's. Close every app that uses one, such as OBS or a video call, then try again."
-msgstr ""
+msgstr "Bir uygulama, Telescope'unki olmadan kurulmuş bir sanal kamera kullanıyor. OBS ya da bir görüntülü görüşme gibi bunu kullanan her uygulamayı kapat, sonra tekrar dene."
 
 msgid "An app is using the camera"
 msgstr "Bir uygulama kamerayı kullanıyor"
@@ -396,8 +393,8 @@ msgstr "Bir uygulama kamerayı kullanıyor"
 msgid "An app is using the camera or the mic is live"
 msgstr "Bir uygulama kamerayı kullanıyor veya mikrofon yayında"
 
-msgid "An effect or layout fills the background in"
-msgstr ""
+msgid "An effect or layout fills in the background"
+msgstr "Bir efekt ya da düzen arka planı dolduruyor"
 
 msgid "An optional smaller line under your name, like your role."
 msgstr "Adının altında, unvanın gibi isteğe bağlı daha küçük bir satır."
@@ -433,14 +430,14 @@ msgid "Android's tool for talking to a phone over USB"
 msgstr "Bir telefonla USB üzerinden iletişim kurmaya yarayan Android aracı"
 
 msgid "Another address can be picked under Other links."
-msgstr ""
+msgstr "Başka bir adres Diğer bağlantılar altından seçilebilir."
 
 msgid "Another app already uses this key"
 msgstr "Bu tuşu zaten başka bir uygulama kullanıyor"
 
 #, python-brace-format
 msgid "Another app is already sending its picture to {device}. Close that app or stop its camera."
-msgstr ""
+msgstr "Başka bir uygulama zaten görüntüsünü {device} cihazına gönderiyor. O uygulamayı kapat ya da kamerasını durdur."
 
 msgid "Another app is using it"
 msgstr "Başka bir uygulama kullanıyor"
@@ -456,29 +453,29 @@ msgstr "Telefonda başka bir uygulama kamerayı kullanıyor"
 
 #, python-brace-format
 msgid "Another app on {phone} is using the camera"
-msgstr ""
+msgstr "{phone} üzerindeki başka bir uygulama kamerayı kullanıyor"
 
 msgid "Another device on this network has this computer's name. Bookmarks with that name won't work until one of the two is renamed."
-msgstr ""
+msgstr "Bu ağdaki başka bir cihazda bu bilgisayarın adı var. Bu ada sahip yer imleri, ikisinden biri yeniden adlandırılana kadar çalışmaz."
 
 msgid "Another network stream already uses this address."
-msgstr ""
+msgstr "Başka bir ağ yayını bu adresi zaten kullanıyor."
 
 msgid "Another one goes out right away."
-msgstr ""
+msgstr "Diğeri hemen gider."
 
 msgid "Another preset has this name"
-msgstr ""
+msgstr "Başka bir ön ayar bu adı taşıyor"
 
 msgid "Another program"
-msgstr ""
+msgstr "Başka bir program"
 
 msgid "Another program is keeping the graphics card busy."
 msgstr "Başka bir program grafik kartını meşgul ediyor."
 
 #, python-brace-format
 msgid "Another program uses port {port}. Bookmarks from before won't work until it's free."
-msgstr ""
+msgstr "Başka bir program {port} bağlantı noktasını kullanıyor. O boşalana kadar eski yer imleri çalışmaz."
 
 msgid "Anti-flicker"
 msgstr "Titreşim önleme"
@@ -515,10 +512,10 @@ msgid "Apps list it as “{name}”"
 msgstr "Uygulamalar bunu “{name}” olarak listeler"
 
 msgid "Apps using the virtual camera still get the picture."
-msgstr ""
+msgstr "Sanal kamerayı kullanan uygulamalar yine de görüntüyü alır."
 
 msgid "Aqua"
-msgstr ""
+msgstr "Su yeşili"
 
 msgid "Armed"
 msgstr "Etkin"
@@ -536,7 +533,7 @@ msgid "Arrived too late"
 msgstr "Çok geç ulaştı"
 
 msgid "Arrow keys move it. Space presses and lets go."
-msgstr ""
+msgstr "Ok tuşları taşır. Boşluk basar ve bırakır."
 
 msgid "Arrow keys move the picked picture a little, Shift with an arrow moves it further."
 msgstr "Ok tuşları seçilen görüntüyü biraz taşır, Shift ile ok tuşu daha uzağa taşır."
@@ -552,7 +549,7 @@ msgid "Aspect ratio"
 msgstr "En boy oranı"
 
 msgid "At least this long from the start of one photo to the start of the next."
-msgstr ""
+msgstr "Bir fotoğrafın başından bir sonrakinin başına en az bu kadar süre olsun."
 
 msgid "Audio"
 msgstr "Ses"
@@ -604,13 +601,13 @@ msgid "Automatic adjustments"
 msgstr "Otomatik ayarlamalar"
 
 msgid "Automatic at this frame rate: exposure, white balance and focus"
-msgstr ""
+msgstr "Bu kare hızında otomatik: pozlama, beyaz denge ve odak"
 
 msgid "Automatic changes to H.265 when the bitrate is low for the picture's size, where it looks better. That takes Hardware acceleration and a phone with an H.265 encoder. Stats shows which one is in use."
-msgstr ""
+msgstr "Otomatik, bit hızı resmin boyutuna göre düşük olduğunda ve daha iyi görüneceği yerde H.265'e geçer. Bunun için Donanım hızlandırma ve H.265 kodlayıcısı olan bir telefon gerekir. İstatistikler hangisinin kullanıldığını gösterir."
 
 msgid "Automatic follows what your system picks. A change applies after a restart."
-msgstr ""
+msgstr "Otomatik, sisteminin seçtiğini takip eder. Değişiklik, yeniden başlatmadan sonra uygulanır."
 
 msgid "Automatic streaming"
 msgstr "Otomatik yayın"
@@ -619,7 +616,7 @@ msgid "Automatic: USB when the phone's plugged in, Wi-Fi otherwise."
 msgstr "Otomatik: Telefon takılıyken USB, aksi halde Wi-Fi."
 
 msgid "Autumn"
-msgstr ""
+msgstr "Sonbahar"
 
 msgid "Average the parts that hold still with the frames before them to clean up a dim room, without ghosting on anything that moves."
 msgstr "Loş bir odayı temizlemek için sabit duran kısımların önceki karelerle ortalamasını al, hareket eden hiçbir şeyde gölgelenme olmasın."
@@ -635,7 +632,7 @@ msgstr "Ekran kartından dönüş"
 
 #, python-brace-format
 msgid "Back to {n} fps"
-msgstr ""
+msgstr "{n} fps'e geri dön"
 
 msgid "Background"
 msgstr "Arka plan"
@@ -647,7 +644,7 @@ msgid "Background colour"
 msgstr "Arka plan rengi"
 
 msgid "Background is off"
-msgstr ""
+msgstr "Arka plan kapalı"
 
 msgid "Background picture"
 msgstr "Arka plan resmi"
@@ -656,7 +653,7 @@ msgid "Backlight compensation"
 msgstr "Arka ışık telafisi"
 
 msgid "Balanced"
-msgstr ""
+msgstr "Dengeli"
 
 msgid "Balancer moves"
 msgstr "Dengeleyici geçişleri"
@@ -684,7 +681,7 @@ msgid "Best quality"
 msgstr "En iyi kalite"
 
 msgid "Between streams apps might see a black picture or nothing at all."
-msgstr ""
+msgstr "Yayınlar arasında uygulamalar siyah bir görüntü ya da hiçbir şey görmeyebilir."
 
 msgid "Big and small"
 msgstr "Büyük ve küçük"
@@ -718,13 +715,13 @@ msgid "Blocked by Windows or security software"
 msgstr "Windows veya güvenlik yazılımı tarafından engellendi"
 
 msgid "Blossom"
-msgstr ""
+msgstr "Çiçek açması"
 
 msgid "Blue"
 msgstr "Mavi"
 
 msgid "Blue hour"
-msgstr ""
+msgstr "Mavi saat"
 
 msgid "Blur"
 msgstr "Bulanıklaştırma"
@@ -761,10 +758,10 @@ msgid "Bokeh"
 msgstr "Bokeh"
 
 msgid "Bookmark the link on the device to connect again without scanning. Anyone who has it can send video to this computer."
-msgstr ""
+msgstr "Bağlantıyı cihazda yer imine ekle, taramadan yeniden bağlanmak için. Buna sahip olan herkes bu bilgisayara video gönderebilir."
 
 msgid "Books"
-msgstr ""
+msgstr "Kitaplar"
 
 msgid "Boost dull colours more than strong colours and skin tones."
 msgstr "Soluk renkleri, güçlü renklerden ve cilt tonlarından daha fazla güçlendir."
@@ -834,11 +831,11 @@ msgid "Browser camera isn't available"
 msgstr "Tarayıcı kamerası kullanılamıyor"
 
 msgid "Browser camera links couldn't be saved"
-msgstr ""
+msgstr "Tarayıcı kamerası bağlantıları kaydedilemedi"
 
 #, python-brace-format
 msgid "Browser camera {n}"
-msgstr ""
+msgstr "Tarayıcı kamerası {n}"
 
 msgid "Browser mic"
 msgstr "Tarayıcı mikrofonu"
@@ -848,7 +845,7 @@ msgstr "Tarayıcı mikrofonu"
 
 #, python-brace-format
 msgid "Browser on {system}"
-msgstr ""
+msgstr "{system} üzerinde tarayıcı"
 
 msgid "Browser warns the connection isn't private?"
 msgstr "Tarayıcı bağlantının gizli olmadığı uyarısı mı veriyor?"
@@ -863,7 +860,7 @@ msgid "Burst"
 msgstr "Seri çekim"
 
 msgid "Buttons"
-msgstr ""
+msgstr "Düğmeler"
 
 msgid "By"
 msgstr "Miktar"
@@ -889,17 +886,20 @@ msgid "Camera access is off in Windows (Settings > Privacy & security > Camera).
 msgstr "Windows'ta kamera erişimi kapalı (Ayarlar > Gizlilik ve güvenlik > Kamera). Aç, ardından tekrar dene"
 
 msgid "Camera access is switched off on the phone"
-msgstr ""
+msgstr "Telefonda kamera erişimi kapalı"
 
 #, python-brace-format
 msgid "Camera access is switched off on {phone}"
-msgstr ""
+msgstr "{phone} üzerinde kamera erişimi kapalı"
+
+msgid "Camera and mic off"
+msgstr "Kamera ve mikrofon kapalı"
 
 msgid "Camera frame rate"
 msgstr "Kamera kare hızı"
 
 msgid "Camera is opening"
-msgstr ""
+msgstr "Kamera açılıyor"
 
 #, python-brace-format
 msgid "Camera level: {level}"
@@ -931,16 +931,16 @@ msgstr "Kamera {id} (ön)"
 
 #, python-brace-format
 msgid "Camera {n}"
-msgstr ""
+msgstr "Kamera {n}"
 
 msgid "Cameras"
-msgstr ""
+msgstr "Kameralar"
 
 msgid "Cameras and USB link"
 msgstr "Kameralar ve USB bağlantısı"
 
 msgid "Camp"
-msgstr ""
+msgstr "Kamp"
 
 msgid "Can't connect to the phone"
 msgstr "Telefona bağlanılamıyor"
@@ -988,7 +988,7 @@ msgstr "{phone} cihazına Wi-Fi üzerinden ulaşılamıyor"
 
 #, python-brace-format
 msgid "Can't save to the temp folder: {error}"
-msgstr ""
+msgstr "Geçici klasöre kaydedilemiyor: {error}"
 
 msgid "Cancel"
 msgstr "İptal"
@@ -1003,7 +1003,7 @@ msgid "Canvas updated"
 msgstr "Tuval güncellendi"
 
 msgid "Capture card"
-msgstr ""
+msgstr "Yakalama kartı"
 
 msgid "Card colours"
 msgstr "Kart renkleri"
@@ -1016,22 +1016,22 @@ msgid "Centre cross"
 msgstr "Merkez artı"
 
 msgid "Change"
-msgstr ""
+msgstr "Değiştir"
 
 msgid "Change address"
-msgstr ""
+msgstr "Adresi değiştir"
 
 msgid "Change its colour or take it off your list."
-msgstr ""
+msgstr "Rengini değiştir ya da listenden çıkar."
 
 msgid "Change its name or colour or take it off your list."
-msgstr ""
+msgstr "Adını ya da rengini değiştir ya da listenden çıkar."
 
 msgid "Change its name or colour."
-msgstr ""
+msgstr "Adını ya da rengini değiştir."
 
 msgid "Change its name, colour or address or take it off your list."
-msgstr ""
+msgstr "Adını, rengini ya da adresini değiştir ya da listenden çıkar."
 
 msgid "Change the colour and brightness of the midtones without changing black or white."
 msgstr "Siyahı veya beyazı değiştirmeden ara tonların rengini ve parlaklığını değiştir."
@@ -1055,23 +1055,26 @@ msgid "Change the keys of this shortcut."
 msgstr "Bu kısayolun tuşlarını değiştir."
 
 msgid "Change the keys that show this layout."
-msgstr ""
+msgstr "Bu düzeni gösteren tuşları değiştir."
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
 msgstr "Renk çarkları, eğriler ve LUT dosyalarıyla görüntünün görünümünü değiştir."
 
+msgid "Change the phone's camera settings and take photos"
+msgstr "Telefonun kamera ayarlarını değiştir ve fotoğraf çek"
+
 #, python-brace-format
 msgid "Change what goes to {camera}"
-msgstr ""
+msgstr "{camera} kamerasına giden şeyi değiştir"
 
 msgid "Changed"
-msgstr ""
+msgstr "Değiştirildi"
 
 msgid "Changed since it was saved. Click it to undo those changes."
-msgstr ""
+msgstr "Kaydedildikten sonra değiştirildi. Bu değişiklikleri geri almak için tıkla."
 
 msgid "Changes discarded"
-msgstr ""
+msgstr "Değişiklikler atıldı"
 
 msgid "Channel"
 msgstr "Kanal"
@@ -1104,7 +1107,7 @@ msgid "Check once a day for new versions of added plugins that publish releases 
 msgstr "GitHub'da sürüm yayınlayan eklenmiş eklentilerin yeni sürümlerini günde bir kez denetle ve burada göster. Hiçbir şey indirilmez."
 
 msgid "Check that it's on the same network as this computer, with Telescope open."
-msgstr ""
+msgstr "Telescope açıkken bunun bu bilgisayarla aynı ağda olduğunu kontrol et."
 
 msgid "Check that the app or camera is still streaming and on the same network"
 msgstr "Uygulamanın ya da kameranın hâlâ yayın yaptığından ve aynı ağda olduğundan emin ol"
@@ -1160,14 +1163,14 @@ msgid "Choose APK"
 msgstr "APK seç"
 
 msgid "Choose a phone, a webcam or another source."
-msgstr ""
+msgstr "Bir telefon, bir web kamerası ya da başka bir kaynak seç."
 
 msgid "Choose a picture"
 msgstr "Bir görüntü seç"
 
 #, python-brace-format
 msgid "Choose a value for {setting}."
-msgstr ""
+msgstr "{setting} için bir değer seç."
 
 msgid "Choose a wait screen"
 msgstr "Bir bekleme ekranı seç"
@@ -1179,7 +1182,7 @@ msgid "Choose image"
 msgstr "Görüntü seç"
 
 msgid "Choose its cameras, move them around and save layouts to switch between."
-msgstr ""
+msgstr "Kameralarını seç, yerlerini değiştir ve arasında geçiş yapmak için düzenleri kaydet."
 
 msgid "Choose picture"
 msgstr "Görüntü seç"
@@ -1188,16 +1191,16 @@ msgid "Choose the picture apps see on the virtual camera while nothing is stream
 msgstr "Hiçbir şey yayınlanmıyorken uygulamaların sanal kamerada göreceği görüntüyü seç."
 
 msgid "Choose what goes to each virtual camera and stream several at the same time."
-msgstr ""
+msgstr "Her sanal kameraya giden şeyi seç ve birkaçını aynı anda yayınla."
 
 msgid "Choose what plays in the preview and in apps that show your camera while it starts."
-msgstr ""
+msgstr "Önizlemede ve kamera başlarken onu gösteren uygulamalarda ne oynatılacağını seç."
 
 msgid "Choose what turns the sign on."
 msgstr "Tabelayı neyin açacağını seç."
 
 msgid "Choose which column each card goes on and in what order."
-msgstr ""
+msgstr "Her kartın hangi sütuna ve hangi sırayla gideceğini seç."
 
 msgid "Chroma key"
 msgstr "Chroma key"
@@ -1212,7 +1215,7 @@ msgid "Cinema tools"
 msgstr "Sinema araçları"
 
 msgid "Cinematic"
-msgstr ""
+msgstr "Sinematik"
 
 msgid "Clarity"
 msgstr "Netlik"
@@ -1240,10 +1243,10 @@ msgid "Clear script"
 msgstr "Metni temizle"
 
 msgid "Clear skies soon"
-msgstr ""
+msgstr "Yakında açık gökyüzü"
 
 msgid "Clear the key to press another"
-msgstr ""
+msgstr "Başka bir tuşa basmak için tuşu temizle"
 
 msgid "Clear zones"
 msgstr "Bölgeleri temizle"
@@ -1255,25 +1258,25 @@ msgid "Click Start streaming in the top right corner of this window."
 msgstr "Bu pencerenin sağ üst köşesindeki Yayını başlat düğmesine tıkla."
 
 msgid "Click a button in the bars to hide it."
-msgstr ""
+msgstr "Gizlemek için çubuklardaki bir düğmeye tıkla."
 
 msgid "Click a colour on the preview. Esc cancels."
 msgstr "Önizlemede bir renge tıkla. Esc iptal eder."
 
 msgid "Click a corner or the bottom centre in the small frame."
-msgstr ""
+msgstr "Küçük çerçevede bir köşeye ya da alt ortaya tıkla."
 
 msgid "Click a point on the picture. Esc cancels."
 msgstr "Resim üzerinde bir noktaya tıkla. Esc iptal eder."
 
 msgid "Click one person on the preview to follow only them."
-msgstr ""
+msgstr "Sadece birini takip etmek için önizlemede bir kişiye tıkla."
 
 msgid "Click something white or grey in the picture and the white balance is set from it."
-msgstr ""
+msgstr "Görüntüde beyaz ya da gri bir şeye tıkla, beyaz denge oradan ayarlanır."
 
 msgid "Click something white or grey on the preview. Esc cancels."
-msgstr ""
+msgstr "Önizlemede beyaz ya da gri bir şeye tıkla. İptal için Esc."
 
 msgid "Click the person to follow on the preview. Esc cancels."
 msgstr "Önizlemede takip edilecek kişiye tıkla. Esc iptal eder."
@@ -1288,10 +1291,10 @@ msgid "Click to clear"
 msgstr "Temizlemek için tıkla"
 
 msgid "Click to go to its card"
-msgstr ""
+msgstr "Kartına gitmek için tıkla"
 
 msgid "Click to pick another folder."
-msgstr ""
+msgstr "Başka bir klasör seçmek için tıkla."
 
 msgid "Clipped"
 msgstr "Patlamış"
@@ -1303,17 +1306,17 @@ msgid "Close"
 msgstr "Kapat"
 
 msgid "Close every app that uses a virtual camera, such as OBS or a video call, and try again."
-msgstr ""
+msgstr "Sanal kamera kullanan her uygulamayı, OBS ya da bir görüntülü görüşme gibi, kapat ve tekrar dene."
 
 msgid "Close the list"
-msgstr ""
+msgstr "Listeyi kapat"
 
 msgid "Close the setup guide"
 msgstr "Kurulum kılavuzunu kapat"
 
 #, python-brace-format
 msgid "Close {apps} and try again."
-msgstr ""
+msgstr "{apps} uygulamalarını kapat ve tekrar dene."
 
 msgid "Closed on the phone"
 msgstr "Telefonda kapatıldı"
@@ -1325,7 +1328,7 @@ msgid "Closing other programs will help."
 msgstr "Diğer programları kapatmak yardımcı olur."
 
 msgid "Closing this doesn't stop a camera."
-msgstr ""
+msgstr "Bunu kapatmak bir kamerayı durdurmaz."
 
 msgid "Cloudy"
 msgstr "Bulutlu"
@@ -1386,28 +1389,28 @@ msgid "Confirmation required"
 msgstr "Onay gerekiyor"
 
 msgid "Connect"
-msgstr ""
+msgstr "Bağlan"
 
 msgid "Connect it again or pick something else here."
-msgstr ""
+msgstr "Tekrar bağlan ya da burada başka bir şey seç."
 
 msgid "Connect it to the same Wi-Fi as your phone and the code shows here."
-msgstr ""
+msgstr "Telefonunla aynı Wi-Fi'a bağla, kod burada görünür."
 
 msgid "Connect shows the same six digits here and on the phone."
-msgstr ""
+msgstr "Bağlan, burada ve telefonda aynı altı haneyi gösterir."
 
 msgid "Connect via"
 msgstr "Şununla bağlan"
 
 msgid "Connect your phone"
-msgstr ""
+msgstr "Telefonunu bağla"
 
 msgid "Connected"
 msgstr "Bağlı"
 
 msgid "Connected."
-msgstr ""
+msgstr "Bağlandı."
 
 msgid "Connecting"
 msgstr "Bağlanıyor"
@@ -1432,7 +1435,7 @@ msgid "Consider stopping charging or closing other apps."
 msgstr "Şarjı durdurmayı veya diğer uygulamaları kapatmayı düşünebilirsin."
 
 msgid "Constellation"
-msgstr ""
+msgstr "Takımyıldız"
 
 #. what "make the writing stand out" does to the sheet: nothing, more contrast, or black and white
 msgid "Contrast"
@@ -1487,10 +1490,10 @@ msgid "Copy info for a bug report without pairing tokens, addresses or file path
 msgstr "Eşleştirme belirteçleri, adresler veya dosya yolları olmadan bir hata raporu için bilgileri kopyala."
 
 msgid "Copy the IP address link"
-msgstr ""
+msgstr "IP adresi bağlantısını kopyala"
 
 msgid "Copy the Tailscale link"
-msgstr ""
+msgstr "Tailscale bağlantısını kopyala"
 
 msgid "Copy the address to paste it into the app."
 msgstr "Adresi kopyala ve uygulamaya yapıştır."
@@ -1508,7 +1511,7 @@ msgid "Copy the last code to the clipboard again."
 msgstr "Son kodu panoya tekrar kopyala."
 
 msgid "Copy the link"
-msgstr ""
+msgstr "Bağlantıyı kopyala"
 
 msgid "Copy the link to open it in a browser that can't scan the code."
 msgstr "Kodu tarayamayan bir tarayıcıda açmak için bağlantıyı kopyala."
@@ -1642,7 +1645,7 @@ msgid "Couldn't restore the camera settings."
 msgstr "Kamera ayarları geri yüklenemedi."
 
 msgid "Couldn't save the photo here. It's kept on the phone."
-msgstr ""
+msgstr "Fotoğraf burada kaydedilemedi. Telefonda tutulur."
 
 msgid "Couldn't save the picture"
 msgstr "Görüntü kaydedilemedi"
@@ -1675,7 +1678,7 @@ msgstr "Telefon kamerası başlatılamadı"
 
 #, python-brace-format
 msgid "Couldn't start {name}"
-msgstr ""
+msgstr "{name} başlatılamadı"
 
 #, python-brace-format
 msgid "Couldn't start {n} plugin"
@@ -1691,7 +1694,7 @@ msgstr[1] "{plugins} başlatılamadı"
 
 #, python-brace-format
 msgid "Couldn't start: the camera links can't be saved ({error})."
-msgstr ""
+msgstr "Başlatılamadı: kamera bağlantıları kaydedilemiyor ({error})."
 
 #, python-brace-format
 msgid "Couldn't start: {error}"
@@ -1770,7 +1773,7 @@ msgid "Cut out"
 msgstr "Kesip çıkar"
 
 msgid "Cut out needs the Background or Chroma key plugin."
-msgstr ""
+msgstr "Kesip çıkar, Arka plan ya da Chroma key eklentisi gerektirir."
 
 msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
 msgstr "Yaklaşık %40 CPU çekirdeği kullanımıyla saçlarını ve kenarları daha temiz kırp."
@@ -1791,7 +1794,7 @@ msgid "Dark"
 msgstr "Koyu"
 
 msgid "Dark studio"
-msgstr ""
+msgstr "Karanlık stüdyo"
 
 msgid "Dark, classic, OLED black or light for the whole app"
 msgstr "Tüm uygulama için koyu, klasik, OLED siyahı veya açık"
@@ -1815,7 +1818,7 @@ msgid "Daylight"
 msgstr "Gün ışığı"
 
 msgid "Decode the Light format on the graphics card from the next stream on."
-msgstr ""
+msgstr "Hafif biçimini sonraki yayından itibaren grafik kartında çöz."
 
 msgid "Decoded"
 msgstr "Çözülen"
@@ -1836,7 +1839,7 @@ msgid "Decoding on the processor"
 msgstr "İşlemcide kod çözme"
 
 msgid "Decoding the video is too much for the processor. Hardware acceleration can help."
-msgstr ""
+msgstr "Videonun çözülmesi işlemci için fazla. Donanım hızlandırma yardımcı olabilir."
 
 msgid "Decrease by"
 msgstr "Azalt"
@@ -1863,10 +1866,10 @@ msgid "Delete this plugin's folder from the plugins folder."
 msgstr "Bu eklentinin klasörünü eklentiler klasöründen sil."
 
 msgid "Delete to reset"
-msgstr ""
+msgstr "Delete ile sıfırla"
 
 msgid "Deleted"
-msgstr ""
+msgstr "Silindi"
 
 msgid "Denoise"
 msgstr "Gürültü azaltma"
@@ -1967,7 +1970,7 @@ msgid "Download and switch on"
 msgstr "İndir ve aç"
 
 msgid "Download failed"
-msgstr ""
+msgstr "İndirilemedi"
 
 #, python-brace-format
 msgid "Download failed: {error}"
@@ -2023,10 +2026,10 @@ msgid "Drag across the preview to mark a place to watch. Up to four."
 msgstr "İzlenecek bir yer işaretlemek için önizlemenin üzerinde sürükle. En fazla dört."
 
 msgid "Drag it in the picture to move it. Hold Ctrl to move it without snapping. The arrow keys move it a pixel and Shift with them ten."
-msgstr ""
+msgstr "Taşımak için görüntüde sürükle. Ctrl basılı tutarsan hizalanmadan taşınır. Ok tuşları bir piksel taşır, Shift ile on piksel."
 
 msgid "Drag it onto another camera to swap them."
-msgstr ""
+msgstr "Yer değiştirmek için başka bir kameranın üzerine sürükle."
 
 msgid "Drag the corners into place, then press Enter. Esc cancels."
 msgstr "Köşeleri yerine sürükle, ardından Enter'a bas. Esc iptal eder."
@@ -2047,13 +2050,13 @@ msgid "Drag towards a colour to add it."
 msgstr "Eklemek istediğin renge doğru sürükle."
 
 msgid "Draw a line around this stream. At 0 there's none."
-msgstr ""
+msgstr "Bu yayının etrafına bir çizgi çiz. 0'da hiç olmaz."
 
 msgid "Draw the picture here again. Other apps get it either way."
-msgstr ""
+msgstr "Resmi buraya yeniden çiz. Diğer uygulamalar yine de alır."
 
 msgid "Draw the skeleton MediaPipe finds on the preview only."
-msgstr ""
+msgstr "MediaPipe'ın bulduğu iskeleti sadece önizlemede çiz."
 
 msgid "Draw zone"
 msgstr "Bölge çiz"
@@ -2068,7 +2071,7 @@ msgid "Drop the colour curve Match made and leave the phones' exposure as it is.
 msgstr "Eşle'nin oluşturduğu renk eğrisini kaldır ve telefonların pozlamasını olduğu gibi bırak."
 
 msgid "Drop the person you picked and frame everyone in view."
-msgstr ""
+msgstr "Seçtiğin kişiyi bırak ve herkesi görüşe al."
 
 msgid "Dropped"
 msgstr "Atlanan"
@@ -2080,7 +2083,7 @@ msgid "Dropped frames"
 msgstr "Atlanan kareler"
 
 msgid "Dusk"
-msgstr ""
+msgstr "Alacakaranlık"
 
 msgid "Dynamic"
 msgstr "Dinamik"
@@ -2108,13 +2111,13 @@ msgid "Each band of the picture runs a little behind the one before."
 msgstr "Görüntünün her şeridi bir öncekinin biraz gerisinden gelir."
 
 msgid "Each camera can show a different name."
-msgstr ""
+msgstr "Her kamera farklı bir ad gösterebilir."
 
 msgid "Each camera is checked for people separately. While the camera you're viewing is hidden, all the others are too."
-msgstr ""
+msgstr "Her kamera ayrı ayrı insan varlığı için kontrol edilir. Baktığın kamera gizliyken diğerleri de gizlenir."
 
 msgid "Each layout has its own."
-msgstr ""
+msgstr "Her düzenin kendine ait olanı var."
 
 msgid "Each plugin's events and card updates"
 msgstr "Her eklentinin olayları ve kart güncellemeleri"
@@ -2136,13 +2139,13 @@ msgid "Edit"
 msgstr "Düzenle"
 
 msgid "Edit buttons"
-msgstr ""
+msgstr "Düğmeleri düzenle"
 
 msgid "Edit picture"
 msgstr "Görüntüyü düzenle"
 
 msgid "Edit presets"
-msgstr ""
+msgstr "Ön ayarları düzenle"
 
 #, python-brace-format
 msgid "Edit {shortcut}"
@@ -2176,40 +2179,40 @@ msgid "Enter an address starting with http:// or https:// first."
 msgstr "Önce http:// veya https:// ile başlayan bir adres gir."
 
 msgid "Enter goes to its card."
-msgstr ""
+msgstr "Enter kartına gider."
 
 msgid "Enter opens this layout. Up and down arrows move it in the list."
-msgstr ""
+msgstr "Enter bu düzeni açar. Yukarı ve aşağı ok tuşları onu listede taşır."
 
 msgid "Enter picks this stream. Up and down arrows move it to another layer."
-msgstr ""
+msgstr "Enter bu yayını seçer. Yukarı ve aşağı ok tuşları onu başka bir katmana taşır."
 
 msgid "Enter saves it and Escape leaves it."
-msgstr ""
+msgstr "Enter kaydeder, Escape çıkar."
 
 msgid "Enter the address and the six-digit code the phone shows."
 msgstr "Telefonun gösterdiği adresi ve altı haneli kodu gir."
 
 msgid "Enter the address of an HLS, MPEG-TS, FLV, MP4 or MJPEG stream."
-msgstr ""
+msgstr "Bir HLS, MPEG-TS, FLV, MP4 ya da MJPEG yayınının adresini gir."
 
 msgid "Enter the camera's address, like http://192.168.1.20:8080/video."
-msgstr ""
+msgstr "Kameranın adresini gir, ör. http://192.168.1.20:8080/video."
 
 msgid "Enter the camera's address, like rtsp://192.168.1.20:8554/stream."
 msgstr "Kameranın adresini gir, örneğin rtsp://192.168.1.20:8554/stream."
 
 msgid "Enter the camera's key on the Camera card"
-msgstr ""
+msgstr "Kamera kartındaki kameranın anahtarını gir"
 
 msgid "Enter the iPhone's IP address, like 192.168.1.20."
 msgstr "iPhone'un IP adresini gir, örneğin 192.168.1.20."
 
 msgid "Enter the key from the camera's own settings."
-msgstr ""
+msgstr "Kameranın kendi ayarlarındaki anahtarı gir."
 
 msgid "Enter the stream's new address."
-msgstr ""
+msgstr "Yayının yeni adresini gir."
 
 msgid "Even"
 msgstr "Doğrusal"
@@ -2221,13 +2224,13 @@ msgid "Even out two different phones with the same shutter, similar brightness a
 msgstr "Aynı enstantane, benzer parlaklık ve sağdaki görüntünün soldaki gibi görünmesini sağlayan bir renk eğrisiyle iki farklı telefonu eşitle."
 
 msgid "Evening window"
-msgstr ""
+msgstr "Akşam penceresi"
 
 msgid "Every"
 msgstr "Her"
 
 msgid "Every app that uses the camera shows this picture from then on."
-msgstr ""
+msgstr "Kamerayı kullanan her uygulama bundan sonra bu görüntüyü gösterir."
 
 msgid "Every plugin is switched on."
 msgstr "Tüm eklentiler açık."
@@ -2239,7 +2242,7 @@ msgid "Every setting will go back to default. Telescope will restart and the str
 msgstr "Tüm ayarlar varsayılana dönecektir. Telescope yeniden başlatılacak ve yayın duracaktır. Eşleştirilmiş telefonların, ön ayarların ve notların sıfırlanmaz."
 
 msgid "Everything here is saved already. Closing this doesn't stop a camera."
-msgstr ""
+msgstr "Buradaki her şey zaten kaydedildi. Bunu kapatmak bir kamerayı durdurmaz."
 
 msgid "Everything you can pick to stream from."
 msgstr "Yayın yapmak için seçebileceğin her şey."
@@ -2297,7 +2300,7 @@ msgid "Exposure time"
 msgstr "Pozlama süresi"
 
 msgid "Exposure, white balance, focus, lenses and the camera's other settings."
-msgstr ""
+msgstr "Pozlama, beyaz denge, odak, lensler ve kameranın diğer ayarları."
 
 msgid "External"
 msgstr "Harici"
@@ -2382,7 +2385,7 @@ msgid "Find"
 msgstr "Bul"
 
 msgid "Find a control"
-msgstr ""
+msgstr "Bir denetim bul"
 
 msgid "Finding the current adb…"
 msgstr "Geçerli adb bulunuyor…"
@@ -2397,19 +2400,19 @@ msgid "Finish"
 msgstr "Bitiş"
 
 msgid "Finish VB-Cable's setup, then wait a few seconds for the microphone to start. If it doesn't, restart the computer."
-msgstr ""
+msgstr "VB-Cable kurulumunu bitir, sonra mikrofonun başlaması için birkaç saniye bekle. Başlamazsa bilgisayarı yeniden başlat."
 
 msgid "Firewall"
 msgstr "Güvenlik duvarı"
 
 msgid "First light"
-msgstr ""
+msgstr "İlk ışık"
 
 msgid "Fit its shape"
 msgstr "Kendi boyutuna sığdır"
 
-msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
-msgstr ""
+msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
+msgstr "Sanal kamerası olmayan beş kamera daha. Bunlar Tek görüntü'ye ya da OBS gibi programlara gider."
 
 msgid "Fix a text or add a language without any coding."
 msgstr "Kod yazmadan bir metni düzelt veya bir dil ekle."
@@ -2487,7 +2490,7 @@ msgid "Follow your body"
 msgstr "Vücudunu takip et"
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
-msgstr ""
+msgstr "Resmin yüksekliğini takip eder ve 720p ile 4K'da aynı görünür."
 
 msgid "For Android through scrcpy over Wi-Fi"
 msgstr "Android için, Wi-Fi üzerinden scrcpy"
@@ -2541,7 +2544,7 @@ msgstr "Kareler gecikti, kamera {sent} değerinden fazlasını kullanamıyor, {p
 
 #, python-brace-format
 msgid "Frames ran late: {size}"
-msgstr ""
+msgstr "Kareler geç geliyor: {size}"
 
 msgid "Frames to collect"
 msgstr "Toplanacak kareler"
@@ -2614,7 +2617,7 @@ msgid "Gamma master"
 msgstr "Ana gama"
 
 msgid "Garden lights"
-msgstr ""
+msgstr "Bahçe ışıkları"
 
 msgid "General"
 msgstr "Genel"
@@ -2656,19 +2659,19 @@ msgid "Give the box the stream's original shape again, without cropping or stret
 msgstr "Kutuya kırpmadan veya esnetmeden yayının orijinal şeklini geri ver."
 
 msgid "Gives the preset its settings from before the update."
-msgstr ""
+msgstr "Ön ayara güncellemeden önceki ayarlarını verir."
 
 msgid "Glide"
 msgstr "Süzülme"
 
 msgid "Glide moves the tiles to their new places and the rest mix the two pictures."
-msgstr ""
+msgstr "Süzülme kutucukları yeni yerlerine taşır, geri kalanı iki resmi karıştırır."
 
 msgid "Global shortcuts"
 msgstr "Genel kısayollar"
 
 msgid "Global shortcuts aren't available on this desktop. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
-msgstr ""
+msgstr "Genel kısayollar bu masaüstünde kullanılamıyor. Her yerde çalışan tuşlar için klavye ayarlarında bir kısayolun Komut satırını kopyala komutunu bağla."
 
 msgid "Glow"
 msgstr "Işıma"
@@ -2683,17 +2686,17 @@ msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7
 msgstr "Moblin'de 7790 numaralı bağlantı noktasında bir Mobcam yayını oluştur ve Canlı yayına geç'e bas (mobcam://localhost:7790)"
 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)."
-msgstr ""
+msgstr "Moblin'de 7790 bağlantı noktasında bir Mobcam yayınıyla canlı yayına geç (mobcam://localhost:7790)."
 
 msgid "Go to its card"
-msgstr ""
+msgstr "Kartına git"
 
 msgid "Go to the next line."
 msgstr "Sonraki satıra git."
 
 #, python-brace-format
 msgid "Goes to {camera} once you stream"
-msgstr ""
+msgstr "Yayına geçtiğinde {camera} kamerasına gider"
 
 msgid "Going off air"
 msgstr "Yayından çıkarken"
@@ -2738,7 +2741,7 @@ msgid "Green"
 msgstr "Yeşil"
 
 msgid "Greenhouse"
-msgstr ""
+msgstr "Sera"
 
 msgid "Grid"
 msgstr "Izgara"
@@ -2754,17 +2757,17 @@ msgid "H.264 at {size} stopped the camera on this phone"
 msgstr "{size} boyutundaki H.264 bu telefondaki kamerayı durdurdu"
 
 msgid "H.264 in place of H.265"
-msgstr ""
+msgstr "H.265 yerine H.264"
 
 #, python-brace-format
 msgid "H.264 isn't available at {size} on this phone"
 msgstr "H.264 bu telefonda {size} boyutunda kullanılamıyor"
 
 msgid "H.264 or H.265 from the phone's hardware encoder, with much less data than Heavy."
-msgstr ""
+msgstr "Telefonun donanım kodlayıcısından H.264 ya da H.265, Yoğun'dan çok daha az veriyle."
 
 msgid "H.265 would look better at this bitrate. This phone gets it again a day after the first failure, a week after the second and then once a month."
-msgstr ""
+msgstr "Bu bit hızında H.265 daha iyi görünürdü. Bu telefonda bir gün sonra, ikinci hatadan bir hafta sonra ve sonra ayda bir kez yeniden denenir."
 
 msgid "HDR"
 msgstr "HDR"
@@ -2773,13 +2776,13 @@ msgid "HEIC"
 msgstr "HEIC"
 
 msgid "HTTP address"
-msgstr ""
+msgstr "HTTP adresi"
 
 msgid "Hardware acceleration"
 msgstr "Donanım hızlandırma"
 
 msgid "Hardware acceleration can help."
-msgstr ""
+msgstr "Donanım hızlandırma yardımcı olabilir."
 
 msgid "Hardware acceleration is set there."
 msgstr "Donanım hızlandırma orada ayarlanır."
@@ -2801,7 +2804,7 @@ msgid "Heavy"
 msgstr "Yoğun"
 
 msgid "Heavy effects work less often while frames run late or the computer is saving power."
-msgstr ""
+msgstr "Kareler geç geldiğinde ya da bilgisayar güç tasarrufu yaptığında Yoğun efektler daha seyrek çalışır."
 
 msgid "Height"
 msgstr "Yükseklik"
@@ -2810,19 +2813,19 @@ msgid "Help translate"
 msgstr "Çeviriye yardım et"
 
 msgid "Here now"
-msgstr ""
+msgstr "Şu an burada"
 
 msgid "Hex"
 msgstr "Hex"
 
 msgid "Hidden by the picture for now."
-msgstr ""
+msgstr "Şimdilik resmin arkasında gizli."
 
 msgid "Hide"
 msgstr "Gizle"
 
 msgid "Hide active cards"
-msgstr ""
+msgstr "Etkin kartları gizle"
 
 msgid "Hide from the picker"
 msgstr "Listeden gizle"
@@ -2831,7 +2834,7 @@ msgid "Hide preview"
 msgstr "Önizlemeyi gizle"
 
 msgid "Hide what you don't use in the header bar, preview bar and status bar. Shortcuts keep working."
-msgstr ""
+msgstr "Başlık çubuğu, önizleme çubuğu ve durum çubuğunda kullanmadıklarını gizle. Kısayollar çalışmaya devam eder."
 
 #, python-brace-format
 msgid "Hide {name} from the picker"
@@ -2862,16 +2865,16 @@ msgid "Higher gain makes the picture brighter but grainier."
 msgstr "Daha yüksek kazanç görüntüyü daha parlak ama daha grenli yapar."
 
 msgid "Higher hides more of the room behind you."
-msgstr ""
+msgstr "Daha yüksek olması arkandaki odanın daha fazlasını gizler."
 
 msgid "Higher is sharper but needs a faster connection and more of the computer."
-msgstr ""
+msgstr "Daha yüksek olması daha keskin yapar ama daha hızlı bağlantı ve bilgisayarın daha fazla gücünü gerektirir."
 
 msgid "Higher is smoother but takes more of the computer."
-msgstr ""
+msgstr "Daha yüksek olması daha akıcı yapar ama bilgisayarın daha fazla gücünü alır."
 
 msgid "Higher is smoother but takes more of the computer. Spout senders don't share their own rate."
-msgstr ""
+msgstr "Daha yüksek olması daha akıcı yapar ama bilgisayarın daha fazla gücünü alır. Spout gönderenleri kendi hızlarını paylaşmaz."
 
 msgid "Higher quality gives bigger and cleaner JPEG files."
 msgstr "Daha yüksek kalite, daha büyük ve daha temiz JPEG dosyaları verir."
@@ -2913,7 +2916,7 @@ msgid "How bright something has to be to get stripes."
 msgstr "Çizgilerin görünmesi için bir yerin ne kadar parlak olması gerektiği."
 
 msgid "How far away the camera focuses, in the camera's own numbers: ∞ is far away and bigger numbers are nearer."
-msgstr ""
+msgstr "Kameranın kendi sayılarında odağın ne kadar uzağa ayarlandığı: ∞ uzak demek, büyük sayılar daha yakın demek."
 
 msgid "How far away the camera focuses."
 msgstr "Kameranın ne kadar uzağa odaklandığı."
@@ -2934,7 +2937,7 @@ msgid "How fast the text scrolls on the phone."
 msgstr "Metnin telefonda ne kadar hızlı kaydığı."
 
 msgid "How long a transition takes, from 0.1 to 3 seconds."
-msgstr ""
+msgstr "Bir geçişin ne kadar sürdüğü, 0,1 ile 3 saniye arası."
 
 msgid "How long the light trails last."
 msgstr "Işık izlerinin ne kadar süreceği."
@@ -2976,13 +2979,10 @@ msgid "How much data per second reaches this computer."
 msgstr "Saniyede bu bilgisayara ne kadar veri ulaştığı."
 
 msgid "How much data the phone sends. Balanced is safer on ordinary Wi-Fi."
-msgstr ""
+msgstr "Telefonun ne kadar veri gönderdiği. Sıradan Wi-Fi'da Dengeli daha güvenli."
 
 msgid "How much each press changes it"
 msgstr "Her basışın bunu ne kadar değiştirdiği"
-
-msgid "How much of it is in the colour, from 0 to 255."
-msgstr ""
 
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr "Yayının alt kısmından ne kadarının kesileceği, yüksekliğinin yüzdesi olarak."
@@ -2995,6 +2995,9 @@ msgstr "Yayının sağ tarafından ne kadarının kesileceği, genişliğinin y�
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
 msgstr "Yayının üst kısmından ne kadarının kesileceği, yüksekliğinin yüzdesi olarak."
+
+msgid "How much of this colour is mixed in, from 0 to 255."
+msgstr "Bu rengin ne kadarının karıştığı, 0 ile 255 arasında."
 
 msgid "How much room there is between and inside controls"
 msgstr "Denetimler arasındaki ve içindeki boşluk miktarı"
@@ -3045,7 +3048,7 @@ msgid "Hue vs sat"
 msgstr "Ton - Doygunluk"
 
 msgid "IP address"
-msgstr ""
+msgstr "IP adresi"
 
 msgid "ISO"
 msgstr "ISO"
@@ -3065,7 +3068,7 @@ msgid "Images ({formats})"
 msgstr "Resimler ({formats})"
 
 msgid "In One picture"
-msgstr ""
+msgstr "Tek görüntü içinde"
 
 msgid "In Telescope"
 msgstr "Telescope içinde"
@@ -3131,7 +3134,7 @@ msgid "Install new versions of the plugins you switched on and switch them on ag
 msgstr "Açtığın eklentilerin yeni sürümlerini yükle ve onları tekrar aç."
 
 msgid "Install now"
-msgstr ""
+msgstr "Şimdi yükle"
 
 msgid "Install over USB"
 msgstr "USB üzerinden yükle"
@@ -3164,7 +3167,7 @@ msgid "Installed."
 msgstr "Yüklendi."
 
 msgid "Installed. Asks for your password once."
-msgstr ""
+msgstr "Yüklendi. Bir kez şifreni ister."
 
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "Yüklendi. Sonraki adım için telefonda Telescope'u aç."
@@ -3197,14 +3200,27 @@ msgstr "İris"
 msgid "Is this {name} again?"
 msgstr "Bu yine {name} mi?"
 
-msgid "It couldn't start."
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
 msgstr ""
+"Yapabilir:\n"
+"{permissions}"
+
+msgid "It couldn't start."
+msgstr "Başlatılamadı."
 
 msgid "It has no virtual camera of its own."
-msgstr ""
+msgstr "Kendine ait bir sanal kamerası yok."
+
+msgid "It hides part of the picture. Your cameras are off until you turn them on."
+msgid_plural "Some of them hide part of the picture. Your cameras are off until you turn them on."
+msgstr[0] "Resmin bir kısmını gizliyor. Açana kadar kameraların kapalı kalır."
+msgstr[1] "Bazıları resmin bir kısmını gizliyor. Açana kadar kameraların kapalı kalır."
 
 msgid "It isn't connected."
-msgstr ""
+msgstr "Bağlı değil."
 
 #, python-brace-format
 msgid "It needs a plugin called {plugins}, which this version of Telescope doesn't have."
@@ -3212,8 +3228,8 @@ msgid_plural "It needs plugins called {plugins}, which this version of Telescope
 msgstr[0] "Bu Telescope sürümünde olmayan {plugins} adlı bir eklentiye ihtiyacı var."
 msgstr[1] "Bu Telescope sürümünde olmayan {plugins} adlı eklentilere ihtiyacı var."
 
-msgid "It needs no virtual camera of its own. While others stream it starts right away."
-msgstr ""
+msgid "It needs no virtual camera of its own. While others stream, it starts right away."
+msgstr "Kendi sanal kamerası gerekmez. Diğer kameralar yayın yaparken hemen başlar."
 
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off."
@@ -3223,53 +3239,56 @@ msgstr[1] "{plugins} gerekiyor, ama kapalı."
 
 msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Bir hatayla karşılaştı ve Telescope yeniden başlayana kadar kapalı."
+msgstr[1] "Hatalarla karşılaştılar ve Telescope yeniden başlayana kadar kapalılar."
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr "Telescope'un içinde çalışır ve kameranın gösterdiğini değiştirebilir. Sadece yapanına güveniyorsan aç."
 
 msgid "It starts in the tray without opening the window."
-msgstr ""
+msgstr "Pencereyi açmadan sistem tepsisinde başlar."
 
 msgid "It starts when this layout is shown."
-msgstr ""
+msgstr "Bu düzen gösterildiğinde başlar."
 
 msgid "It stays in your sources."
-msgstr ""
+msgstr "Kaynaklarında kalır."
 
 msgid "It switches on with your first picture and at every startup after that, which needs your password once."
-msgstr ""
+msgstr "İlk resminle açılır ve bundan sonraki her açılışta da açılır, bu da bir kez şifreni ister."
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
-msgstr ""
+msgstr "Arka plan ya da Chroma key'in kişi kesimini kullanır. Bir yayın için ikisi de açık değilken Arka plan onu bulanıklaştırır."
 
 msgid "It's how you stop and how you see that you're live."
-msgstr ""
+msgstr "Durdurmanın yolu bu ve canlı olduğunu görmenin yolu da bu."
 
 msgid "Its keyboard shortcuts keep working."
-msgstr ""
+msgstr "Klavye kısayolları çalışmaya devam eder."
 
 msgid "Its layouts and cameras are in the Cameras window now, where you also choose it for Telescope."
-msgstr ""
+msgstr "Düzenleri ve kameraları artık Kameralar penceresinde. Telescope için seçtiğin yer de orası."
 
 msgid "Its name and settings are the same as before."
-msgstr ""
+msgstr "Adı ve ayarları öncekiyle aynı."
 
 msgid "Its place in the picture is empty until it's connected."
-msgstr ""
+msgstr "Bağlanana kadar resimdeki yeri boş."
 
 msgid "Its settings are saved for when you switch it back on."
 msgstr "Ayarları, tekrar açtığın zaman için kaydedilir."
 
 msgid "Its settings carry over. Like any added plugin, it's switched off at first."
-msgstr ""
+msgstr "Ayarları korunur. Eklenen her eklenti gibi ilk başta kapalı gelir."
 
 msgid "Its shortcuts move to the new name."
-msgstr ""
+msgstr "Kısayolları yeni adına geçer."
 
 msgid "JPEG"
 msgstr "JPEG"
 
 msgid "JPEG opens everywhere. RAW leaves the most room for editing but the files are much bigger."
-msgstr ""
+msgstr "JPEG her yerde açılır. RAW düzenleme için en çok yer bırakır ama dosyaları çok daha büyük olur."
 
 msgid "JPEG quality"
 msgstr "JPEG kalitesi"
@@ -3293,7 +3312,7 @@ msgid "Keep the black level from changing as the light changes."
 msgstr "Işık değiştikçe siyah seviyesinin değişmesini önle."
 
 msgid "Keep the camera's flash on as a light."
-msgstr ""
+msgstr "Kameranın flaşını ışık olarak açık tut."
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Telefon döndürüldüğünde görüntüyü olduğu gibi tut."
@@ -3302,7 +3321,7 @@ msgid "Keep this copy where it is"
 msgstr "Bu kopyayı olduğu yerde tut"
 
 msgid "Keeping up"
-msgstr ""
+msgstr "Yetişiyor"
 
 msgid "Kernel module"
 msgstr "Çekirdek modülü"
@@ -3335,7 +3354,7 @@ msgid "Lab"
 msgstr "Laboratuvar"
 
 msgid "Lamp"
-msgstr ""
+msgstr "Lamba"
 
 msgid "Language"
 msgstr "Dil"
@@ -3351,7 +3370,7 @@ msgid "Layout {n}"
 msgstr "Düzen {n}"
 
 msgid "Layouts"
-msgstr ""
+msgstr "Düzenler"
 
 #. Speed 1 to 10, slowest first, as a playful word for each step; keep them short
 msgid "Lazy"
@@ -3365,28 +3384,28 @@ msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "Pürüzsüz bir ten ve duvarlar için bundan küçük ayrıntılara dokunma."
 
 msgid "Leave the names as they are."
-msgstr ""
+msgstr "İsimleri olduğu gibi bırak."
 
 msgid "Leave without changing anything."
-msgstr ""
+msgstr "Hiçbir şeyi değiştirmeden çık."
 
 msgid "Left"
 msgstr "Sol"
 
 msgid "Left and right arrows move it a step."
-msgstr ""
+msgstr "Sol ve sağ ok tuşları bir adım taşır."
 
 msgid "Left and right arrows move it."
-msgstr ""
+msgstr "Sol ve sağ ok tuşları taşır."
 
 msgid "Left and right arrows move it. Enter opens its menu."
-msgstr ""
+msgstr "Sol ve sağ ok tuşları taşır. Enter menüsünü açar."
 
 msgid "Left as it is"
-msgstr ""
+msgstr "Olduğu gibi bırak"
 
 msgid "Left column"
-msgstr ""
+msgstr "Sol sütun"
 
 msgid "Left tilt"
 msgstr "Sol eğim"
@@ -3413,13 +3432,13 @@ msgid "LensLink Camera"
 msgstr "LensLink Camera"
 
 msgid "Less delay on busy Wi-Fi. Switch it off if the picture stutters."
-msgstr ""
+msgstr "Yoğun Wi-Fi'da daha az gecikme. Görüntü takılırsa kapat."
 
 msgid "Less range gives finer steps. More range helps a quiet phone."
 msgstr "Daha az aralık daha hassas adımlar sağlar. Daha fazla aralık sessiz bir telefona yardımcı olur."
 
 msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late or the network can't carry every camera."
-msgstr ""
+msgstr "Kareler geç gelirken ya da ağ her kamerayı taşıyamazken Telescope'un bir telefondan daha küçük bir resim ya da daha düşük bir kare hızı istemesine izin ver."
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "Bir yapay zeka uygulamasının Telescope'un ayarlarını okumasına ve değiştirmesine izin ver."
@@ -3434,16 +3453,16 @@ msgid "Let the camera decide."
 msgstr "Kameranın karar vermesine izin ver."
 
 msgid "Let the camera pick the exposure or set ISO and shutter speed yourself."
-msgstr ""
+msgstr "Pozlamayı kameranın seçmesine izin ver ya da ISO ve enstantaneyi kendin ayarla."
 
 msgid "Let the camera set the white balance or set it yourself."
-msgstr ""
+msgstr "Beyaz dengeyi kameranın ayarlamasına izin ver ya da kendin ayarla."
 
 msgid "Let the next keyframe through to restore the picture."
 msgstr "Görüntüyü eski haline getirmek için sonraki anahtar karenin geçmesine izin ver."
 
 msgid "Let the phone lower the bitrate and frame rate when the connection is slow and Bitrate is set to Auto or Dynamic."
-msgstr ""
+msgstr "Bağlantı yavaşken ve Bit hızı Otomatik ya da Dinamik olduğunda telefonun bit hızını ve kare hızını düşürmesine izin ver."
 
 msgid "Let the webcam lower its frame rate in dim light for a brighter picture."
 msgstr "Web kamerasının daha parlak bir görüntü için loş ışıkta kare hızını düşürmesine izin ver."
@@ -3494,7 +3513,7 @@ msgid "Light"
 msgstr "Işık"
 
 msgid "Light format"
-msgstr ""
+msgstr "Hafif biçim"
 
 msgid "Light format required. Heavy sends whole pictures with no keyframes to work with."
 msgstr "Hafif biçimi gerekiyor. Yoğun, üzerinde çalışılacak anahtar kareler olmadan tüm görüntüleri gönderir."
@@ -3515,17 +3534,17 @@ msgid "Lighter effects when saving power"
 msgstr "Güç tasarrufunda daha hafif efektler"
 
 msgid "Lighter stream"
-msgstr ""
+msgstr "Hafif yayın"
 
 #, python-brace-format
 msgid "Lighter streams for now: {cameras}"
-msgstr ""
+msgstr "Şimdilik hafif yayınlar: {cameras}"
 
 msgid "Like the camera"
 msgstr "Kamera gibi"
 
 msgid "Lilac paper"
-msgstr ""
+msgstr "Leylak kağıdı"
 
 msgid "Limited"
 msgstr "Sınırlı"
@@ -3551,7 +3570,7 @@ msgid "Link"
 msgstr "Bağlantı"
 
 msgid "Link problem"
-msgstr ""
+msgstr "Bağlantı sorunu"
 
 msgid "Linux has to allow Telescope to use your phone over USB. It asks for your password once."
 msgstr "Linux, Telescope'un telefonunu USB üzerinden kullanmasına izin vermeli. Bir kez şifre sorar."
@@ -3588,7 +3607,7 @@ msgstr "Yükle"
 
 msgctxt "how busy"
 msgid "Load"
-msgstr ""
+msgstr "Yük"
 
 msgid "Load LUT"
 msgstr "LUT yükle"
@@ -3683,17 +3702,17 @@ msgstr "Kare hızını düşür"
 
 #, python-brace-format
 msgid "Lower frame rate for now: {sent}"
-msgstr ""
+msgstr "Şimdilik daha düşük kare hızı: {sent}"
 
 #, python-brace-format
 msgid "Lower frame rate from {camera} for now: {sent}"
-msgstr ""
+msgstr "Şimdilik {camera} kamerasından daha düşük kare hızı: {sent}"
 
 msgid "Lower it if the picture stutters or the room is dark."
-msgstr ""
+msgstr "Görüntü takılırsa ya da oda karanlıksa düşür."
 
 msgid "Lower it to mix in more of the picture without the LUT."
-msgstr ""
+msgstr "LUT olmadan resme daha fazla karıştırmak için düşür."
 
 msgid "Lower numbers open the lens wider and let in more light."
 msgstr "Daha düşük sayılar lensi daha geniş açar ve içeri daha fazla ışık alır."
@@ -3725,13 +3744,13 @@ msgid "Made by <a href=\"{url}\">LunarKittyy</a>"
 msgstr "<a href=\"{url}\">LunarKittyy</a> tarafından yapıldı"
 
 msgid "Made from the cameras in the layout and sent out on Telescope, whichever camera you're viewing."
-msgstr ""
+msgstr "Düzendeki kameralardan yapılır ve Telescope üzerinden gönderilir, hangi kameraya bakıyor olursan ol."
 
 msgid "Made from two cameras and sent out on Telescope, whichever camera you're viewing."
-msgstr ""
+msgstr "İki kameradan yapılır ve Telescope üzerinden gönderilir, hangi kameraya bakıyor olursan ol."
 
 msgid "Make a new link and code for this camera. The old ones stop working."
-msgstr ""
+msgstr "Bu kamera için yeni bir bağlantı ve kod oluştur. Eskileri çalışmayı durdurur."
 
 msgid "Make a new link. The old link stops working and headsets on it are disconnected."
 msgstr "Yeni bir bağlantı oluştur. Eski bağlantı çalışmayı bırakır ve üzerindeki VR gözlüklerinin bağlantısı kesilir."
@@ -3767,7 +3786,7 @@ msgid "Make the phone mic louder or quieter for other apps. The range is in Adva
 msgstr "Diğer uygulamalar için telefon mikrofonunun sesini yükselt veya kıs. Aralık, Gelişmiş bölümündedir."
 
 msgid "Make the picture brighter or darker than automatic exposure does."
-msgstr ""
+msgstr "Resmi otomatik pozlamanın yapacağından daha parlak ya da daha koyu yap."
 
 msgid "Make the picture brighter or darker than the webcam's automatic exposure."
 msgstr "Görüntüyü web kamerasının otomatik pozlamasından daha parlak veya daha karanlık yap."
@@ -3779,7 +3798,7 @@ msgid "Make the picture warmer or cooler."
 msgstr "Görüntüyü daha sıcak veya daha soğuk yap."
 
 msgid "Make the stream's sound louder or quieter for other apps. The range is in Advanced."
-msgstr ""
+msgstr "Yayının sesini diğer uygulamalar için daha yüksek ya da daha alçak yap. Aralık Gelişmiş'te."
 
 msgid "Make the writing on the sheet stand out."
 msgstr "Kağıttaki yazıyı belirginleştir."
@@ -3788,7 +3807,7 @@ msgid "Make the writing stand out"
 msgstr "Yazıları belirginleştir"
 
 msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
-msgstr ""
+msgstr "Telescope'u kapatana kadar telefon, yavaş bağlantıda bile sabit bir bit hızıyla gönderir."
 
 msgid "Manual"
 msgstr "Manuel"
@@ -3822,7 +3841,7 @@ msgid "Match failed"
 msgstr "Eşleme başarısız oldu"
 
 msgid "Match the mains frequency to stop lights flickering in the picture. Only used while the shutter is automatic."
-msgstr ""
+msgstr "Işıkların görüntüde titremesini durdurmak için şebeke frekansını eşleştir. Sadece deklanşör otomatikken kullanılır."
 
 msgid "Match your mains frequency to stop lights flickering or banding."
 msgstr "Işıkların titremesini veya şeritlenmesini durdurmak için şebeke frekansınla eşleştir."
@@ -3840,7 +3859,7 @@ msgid "Max zoom"
 msgstr "Maksimum yakınlaştırma"
 
 msgid "Maximum"
-msgstr ""
+msgstr "En yüksek"
 
 msgid "Maximum microphone gain and the limiter."
 msgstr "Maksimum mikrofon kazancı ve sınırlayıcı."
@@ -3893,7 +3912,7 @@ msgstr "Yöntem"
 
 #, python-brace-format
 msgid "Mic: {name}"
-msgstr ""
+msgstr "Mikrofon: {name}"
 
 msgid "Microphone"
 msgstr "Mikrofon"
@@ -3911,7 +3930,7 @@ msgid "Mirror it for apps that flip the camera"
 msgstr "Kamerayı ters çeviren uygulamalar için aynala"
 
 msgid "Missing"
-msgstr ""
+msgstr "Eksik"
 
 msgid "Missing your language, or spotted a text that reads wrong?"
 msgstr "Dilin eksik mi veya kulağa yanlış gelen bir metin mi gördün?"
@@ -3942,26 +3961,30 @@ msgid "Monochrome"
 msgstr "Tek renkli"
 
 msgid "Moon lamp"
-msgstr ""
+msgstr "Ay lambası"
 
 msgid "More"
 msgstr "Daha fazla"
 
 msgid "More cameras"
-msgstr ""
+msgstr "Daha fazla kamera"
 
 #, python-brace-format
 msgid "More for {name}"
-msgstr ""
+msgstr "{name} için daha fazlası"
 
 msgid "More on this camera"
-msgstr ""
+msgstr "Bu kameradaki diğer ayarlar"
+
+#, python-brace-format
+msgid "More than one camera is called {name}. Use one of these ids: {ids}"
+msgstr "Birden fazla kamera {name} adını taşıyor. Şu kimliklerden birini kullan: {ids}"
 
 msgid "Morning light"
-msgstr ""
+msgstr "Sabah ışığı"
 
 msgid "Moth to the light"
-msgstr ""
+msgstr "Işığa pervane"
 
 msgid "Motion"
 msgstr "Hareket"
@@ -4040,6 +4063,9 @@ msgstr[1] "Bu Telescope sürümünde olmayan {plugins} adlı eklentilere ihtiya�
 
 msgid "Needs attention"
 msgstr "İlgilenilmeli"
+
+msgid "Needs no permissions"
+msgstr "İzin gerektirmez"
 
 #, python-brace-format
 msgid "Needs {plugins}, which is switched off. Switch it on too."
@@ -4133,22 +4159,22 @@ msgid "No key set in the desktop's shortcut settings"
 msgstr "Masaüstü ortamının kısayol ayarlarında hiçbir tuş atanmamış"
 
 msgid "No longer lens to outline here"
-msgstr ""
+msgstr "Burada artık ana hatları çizilecek lens yok"
 
 msgid "No manual exposure at this frame rate. Pick 30 fps for it. Hold freezes the current exposure."
-msgstr ""
+msgstr "Bu kare hızında manuel pozlama yok. Bunun için 30 fps seç. Tut, mevcut pozlamayı dondurur."
 
 msgid "No manual exposure on this lens. Hold freezes the current exposure."
 msgstr "Bu lensde manuel pozlama yok. Sabit, mevcut pozlamayı dondurur."
 
 msgid "No manual focus at this frame rate. Pick 30 fps for it. Hold freezes the current focus."
-msgstr ""
+msgstr "Bu kare hızında manuel odak yok. Bunun için 30 fps seç. Tut, mevcut odağı dondurur."
 
 msgid "No manual focus on this lens. Hold freezes the current focus."
 msgstr "Bu lensde manuel odak yok. Sabit, mevcut odağı dondurur."
 
 msgid "No manual white balance at this frame rate. Pick 30 fps for it. Hold freezes the current white balance."
-msgstr ""
+msgstr "Bu kare hızında manuel beyaz denge yok. Bunun için 30 fps seç. Tut, mevcut beyaz dengeyi dondurur."
 
 msgid "No manual white balance on this lens. Hold freezes the current white balance."
 msgstr "Bu lensde manuel beyaz dengesi yok. Sabit, mevcut beyaz dengesini dondurur."
@@ -4187,13 +4213,13 @@ msgid "No plugins match “{text}”."
 msgstr "“{text}” ile eşleşen eklenti yok."
 
 msgid "No program is sharing its picture right now"
-msgstr ""
+msgstr "Şu an hiçbir program resmini paylaşmıyor"
 
 msgid "No shortcuts yet"
 msgstr "Henüz kısayol yok"
 
 msgid "No sound is coming from the stream"
-msgstr ""
+msgstr "Yayından ses gelmiyor"
 
 msgid "No source yet"
 msgstr "Henüz kaynak yok"
@@ -4207,11 +4233,18 @@ msgstr "Analiz edilecek sabit bir görüntü yok. Hiçbir şey hareket etmiyorke
 msgid "No stream"
 msgstr "Yayın yok"
 
+msgid "No video"
+msgstr "Video yok"
+
+#, python-brace-format
+msgid "No video from {name}"
+msgstr "{name} kaynağında video yok"
+
 msgid "No wait"
 msgstr "Bekleme yok"
 
 msgid "No zones"
-msgstr ""
+msgstr "Bölge yok"
 
 msgid "Noise reduction"
 msgstr "Gürültü azaltma"
@@ -4226,7 +4259,7 @@ msgid "Normal"
 msgstr "Normal"
 
 msgid "Northern lights"
-msgstr ""
+msgstr "Kuzey ışıkları"
 
 msgid "Not allowed yet"
 msgstr "Henüz izin verilmedi"
@@ -4247,13 +4280,13 @@ msgid "Not confirmed in the desktop's dialog"
 msgstr "Masaüstü ortamının iletişim kutusunda onaylanmadı"
 
 msgid "Not connected"
-msgstr ""
+msgstr "Bağlı değil"
 
 msgid "Not connected yet"
 msgstr "Henüz bağlı değil"
 
 msgid "Not connecting?"
-msgstr ""
+msgstr "Bağlanamıyor mu?"
 
 msgid "Not found. Pairing and installing over USB need adb; Wi-Fi doesn't."
 msgstr "Bulunamadı. USB üzerinden eşleştirme ve yükleme için adb gerekir; Wi-Fi için gerekmez."
@@ -4262,7 +4295,7 @@ msgid "Not going out"
 msgstr "Yayında değil"
 
 msgid "Not in the list? Quit that app fully and open it again."
-msgstr ""
+msgstr "Listede yok mu? Bu uygulamayı tamamen kapat ve yeniden aç."
 
 msgid "Not in the picture"
 msgstr "Görüntüde değil"
@@ -4271,7 +4304,7 @@ msgid "Not in this version of Telescope"
 msgstr "Telescope'un bu sürümünde yok"
 
 msgid "Not in use"
-msgstr ""
+msgstr "Kullanılmıyor"
 
 msgid "Not included with this app"
 msgstr "Bu uygulamaya dahil değil"
@@ -4299,7 +4332,7 @@ msgstr "Henüz telefonda değil"
 
 #, python-brace-format
 msgid "Not on {camera} yet"
-msgstr ""
+msgstr "Henüz {camera} üzerinde değil"
 
 msgid "Not plugged in"
 msgstr "Takılı değil"
@@ -4334,7 +4367,7 @@ msgid "Not working"
 msgstr "Çalışmıyor"
 
 msgid "Note on the lens"
-msgstr ""
+msgstr "Lensteki not"
 
 msgid "Notes"
 msgstr "Notlar"
@@ -4346,7 +4379,7 @@ msgid "Nothing changed. Click Allow again and pick Yes when Windows asks."
 msgstr "Hiçbir şey değişmedi. İzin ver düğmesine yeniden tıkla ve Windows sorduğunda Evet'i seç."
 
 msgid "Nothing has changed since it was saved."
-msgstr ""
+msgstr "Kaydedildiğinden beri hiçbir şey değişmedi."
 
 #, python-brace-format
 msgid "Nothing has reached this computer yet. Check that the device is on the same network as the address in the code and that the firewall allows port {port}."
@@ -4359,7 +4392,7 @@ msgid "Nothing in it"
 msgstr "İçi boş"
 
 msgid "Nothing is installed until you click Update"
-msgstr ""
+msgstr "Güncelle'ye tıklayana kadar hiçbir şey yüklenmez"
 
 msgid "Nothing matches every word. These match some of the words."
 msgstr "Hiçbir şey tüm sözcüklerle eşleşmiyor. Bunlar sözcüklerin bazılarıyla eşleşiyor."
@@ -4372,16 +4405,16 @@ msgid "Nothing needs changing. Auto's earlier changes were removed."
 msgstr "Hiçbir şeyin değişmesi gerekmiyor. Otomatik'in önceki değişiklikleri kaldırıldı."
 
 msgid "Nothing picked"
-msgstr ""
+msgstr "Hiçbir şey seçilmedi"
 
 msgid "Nothing showing up? Try another cable, some only charge. On the phone, tap the USB notification and pick File transfer so the computer can see it."
-msgstr ""
+msgstr "Hiçbir şey görünmüyor mu? Başka bir kablo dene, bazıları sadece şarj eder. Telefonda USB bildirimine dokun ve bilgisayarın görebilmesi için Dosya aktarımı'nı seç."
 
 msgid "Nothing to remove"
 msgstr "Kaldırılacak bir şey yok"
 
 msgid "Nothing warns you about a low battery or a hot phone."
-msgstr ""
+msgstr "Düşük pil ya da ısınan telefon hakkında hiçbir şey uyarmaz."
 
 msgid "Nothing yet"
 msgstr "Henüz bir şey yok"
@@ -4402,7 +4435,7 @@ msgid "Now"
 msgstr "Şu an"
 
 msgid "Now pick Telescope as the camera in your call"
-msgstr ""
+msgstr "Şimdi aramanda kamera olarak Telescope'u seç"
 
 #, python-brace-format
 msgid "Now {now}, best {best}"
@@ -4421,13 +4454,13 @@ msgid "Number of photos in the exposure bracket, spread evenly around the video'
 msgstr "Pozlama serisindeki fotoğraf sayısı, videonun pozlaması etrafında eşit dağıtılır."
 
 msgid "OBS and other programs on this computer get it as a source of its own."
-msgstr ""
+msgstr "OBS ve bu bilgisayardaki diğer programlar onu kendi kaynağı olarak görür."
 
 msgid "OBS isn't sending a picture"
-msgstr ""
+msgstr "OBS görüntü göndermiyor"
 
 msgid "OBS isn't sending a picture. Start its virtual camera to continue."
-msgstr ""
+msgstr "OBS görüntü göndermiyor. Devam etmek için sanal kamerasını başlat."
 
 msgid "OK"
 msgstr "Tamam"
@@ -4436,7 +4469,7 @@ msgid "OLED"
 msgstr "OLED"
 
 msgid "Observatory"
-msgstr ""
+msgstr "Gözlemevi"
 
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Off"
@@ -4450,10 +4483,10 @@ msgid "Off air"
 msgstr "Yayında değil"
 
 msgid "Off in Plugins"
-msgstr ""
+msgstr "Eklentiler'de kapalı"
 
 msgid "Off in Plugins. This opens the switch for it."
-msgstr ""
+msgstr "Eklentiler'de kapalı. Bunun anahtarını açar."
 
 msgid "Off since the plugin's files changed after you switched it on. Switch it on again if you trust the new version."
 msgstr "Eklentiyi açtıktan sonra dosyaları değiştiği için kapalı. Yeni sürüme güveniyorsan tekrar aç."
@@ -4467,13 +4500,10 @@ msgid "Off since there's less than {size} GB free on the drive"
 msgstr "Sürücüde {size} GB'den az boş alan kaldığı için kapalı"
 
 msgid "Off until you pick where it goes."
-msgstr ""
+msgstr "Nereye gideceğini seçene kadar kapalı."
 
 msgid "Off until you restart Telescope because the graphics card failed"
 msgstr "Ekran kartı arızalandığı için Telescope'u yeniden başlatana kadar kapalı"
-
-msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
-msgstr ""
 
 msgid "Offline"
 msgstr "Çevrimdışı"
@@ -4508,14 +4538,14 @@ msgstr "Yayında olma koşulu"
 
 #, python-brace-format
 msgid "On for {name}"
-msgstr ""
+msgstr "{name} için açık"
 
 #, python-brace-format
 msgid "On for {name}. Turning the microphone on here turns it off for {name}."
 msgstr "{name} için açık. Mikrofonu burada açmak {name} için kapatır."
 
 msgid "On now"
-msgstr ""
+msgstr "Şimdi açık"
 
 msgid "On screen"
 msgstr "Ekranda"
@@ -4531,13 +4561,13 @@ msgstr "Bu bilgisayarda"
 
 #, python-brace-format
 msgid "On {camera} now"
-msgstr ""
+msgstr "{camera} şimdi açık"
 
 msgid "One picture"
 msgstr "Tek görüntü"
 
 msgid "One picture still shows it."
-msgstr ""
+msgstr "Tek görüntü yine de gösterir."
 
 msgid "One-push automatic"
 msgstr "Tek seferlik otomatik"
@@ -4554,27 +4584,27 @@ msgid "Only a phone can turn its camera off and keep streaming its mic."
 msgstr "Sadece bir telefon kamerasını kapatıp mikrofonundan yayın yapmaya devam edebilir."
 
 msgid "Only here"
-msgstr ""
+msgstr "Sadece burada"
 
 msgid "Only needed when the status isn't Ready."
 msgstr "Sadece durum Hazır olmadığında gerekir."
 
 msgid "Only seen while the border is thicker than 0."
-msgstr ""
+msgstr "Sadece kenarlık 0'dan kalınken görünür."
 
 #, python-brace-format
 msgid "Only the first {n} cameras get a virtual camera."
-msgstr ""
+msgstr "Sadece ilk {n} kameraya sanal kamera verilir."
 
 msgid "Only the person signed in at this computer can use a phone over USB. Sign in there and try again."
 msgstr "USB üzerinden telefon kullanmaya sadece bu bilgisayarda oturum açmış kişi izinlidir. Orada oturum aç ve yeniden dene."
 
 #, python-brace-format
 msgid "Only the video's picture was saved. {error}"
-msgstr ""
+msgstr "Sadece videonun resmi kaydedildi. {error}"
 
 msgid "Only this one stops."
-msgstr ""
+msgstr "Sadece bu biri durur."
 
 msgid "Only used in Auto exposure."
 msgstr "Sadece otomatik pozlamada kullanılır."
@@ -4593,7 +4623,7 @@ msgstr "Sadece tek bir kamera yayın yaparken."
 
 #, python-brace-format
 msgid "Only {camera} can show it."
-msgstr ""
+msgstr "Sadece {camera} gösterebilir."
 
 msgid "Open"
 msgstr "Aç"
@@ -4608,7 +4638,7 @@ msgid "Open Telescope on it."
 msgstr "Telescope'u cihazda aç."
 
 msgid "Open Telescope on the phone and scan this"
-msgstr ""
+msgstr "Telefonda Telescope'u aç ve bunu tara"
 
 msgid "Open Telescope on the phone once, then try again"
 msgstr "Telefonda Telescope'u bir kez aç, ardından tekrar dene"
@@ -4646,10 +4676,10 @@ msgid "Open folder"
 msgstr "Klasörü aç"
 
 msgid "Open it here. People see it once you show it."
-msgstr ""
+msgstr "Burada aç. Gösterdiğinde insanlar görür."
 
 msgid "Open it on a device to connect as this camera."
-msgstr ""
+msgstr "Bu kamera olarak bağlanmak için bir cihazda aç."
 
 msgid "Open log"
 msgstr "Günlüğü aç"
@@ -4658,7 +4688,7 @@ msgid "Open or close the step-by-step guide for the virtual camera, the phone ap
 msgstr "Sanal kamera, telefon uygulaması ve eşleştirme için adım adım kılavuzu aç veya kapat."
 
 msgid "Open picture"
-msgstr ""
+msgstr "Resmi aç"
 
 msgid "Open plugins folder"
 msgstr "Eklentiler klasörünü aç"
@@ -4673,7 +4703,7 @@ msgid "Open the Telescope page in the browser again."
 msgstr "Tarayıcıda Telescope sayfasını tekrar aç."
 
 msgid "Open the camera's link on the device or scan the code on the Browser camera card."
-msgstr ""
+msgstr "Kameranın bağlantısını cihazda aç ya da Tarayıcı kamerası kartındaki kodu tara."
 
 msgid "Open the folder the stacks are saved in."
 msgstr "Yığınların kaydedildiği klasörü aç."
@@ -4700,13 +4730,13 @@ msgid "Open the sign in a browser on a tablet, a phone or another computer"
 msgstr "Tabelayı bir tablette, telefonda veya başka bir bilgisayarda tarayıcıda aç"
 
 msgid "Opening the image…"
-msgstr ""
+msgstr "Resim açılıyor…"
 
 msgid "Opens it in Settings."
-msgstr ""
+msgstr "Ayarlar'da açar."
 
 msgid "Opens its editor with this camera in it."
-msgstr ""
+msgstr "Bu kamerayı içinde bulunduran düzenleyiciyi açar."
 
 msgid "Option"
 msgstr "Seçenek"
@@ -4715,22 +4745,22 @@ msgid "Or plug the phone in over USB. This needs USB debugging."
 msgstr "Ya da telefonu USB ile tak. Bunun için USB hata ayıklama gerekir."
 
 msgid "Orange"
-msgstr ""
+msgstr "Turuncu"
 
 msgid "Other apps don't get this key while Telescope runs"
-msgstr ""
+msgstr "Telescope çalışırken diğer uygulamalar bu tuşu almaz"
 
 msgid "Other apps see Telescope as a webcam through this driver. It installs when your phone connects, or now with this button."
-msgstr ""
+msgstr "Diğer uygulamalar Telescope'u bu sürücü üzerinden web kamerası olarak görür. Telefonun bağlandığında ya da şimdi bu düğmeyle yüklenir."
 
 msgid "Other links"
-msgstr ""
+msgstr "Diğer bağlantılar"
 
 msgid "Other programs get this camera."
-msgstr ""
+msgstr "Diğer programlar bu kamerayı alır."
 
 msgid "Other programs list it as Telescope and this source's name."
-msgstr ""
+msgstr "Diğer programlar bunu Telescope ve kaynağın adıyla listeler."
 
 msgid "Outline the parts of the picture that are in focus."
 msgstr "Görüntünün odakta olan kısımlarının hatlarını belirginleştir."
@@ -4749,16 +4779,16 @@ msgid "Over Wi-Fi or USB debugging"
 msgstr "Wi-Fi veya USB hata ayıklama üzerinden"
 
 msgid "Over the roofs"
-msgstr ""
+msgstr "Çatıların üstünde"
 
 msgid "Over time"
 msgstr "Zamanla"
 
 msgid "Overdrive"
-msgstr ""
+msgstr "Overdrive"
 
 msgid "Overdrive rates use the phone's slow motion mode. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus."
-msgstr ""
+msgstr "Overdrive oranları telefonun yavaş çekim modunu kullanır. Daha fazla güç harcarlar, telefonu ısıtırlar, loş ışıkta daha tanecikli görünürler ve manuel pozlama, beyaz denge ve odağı kilitlerler."
 
 msgid "POST sends the text as the request body and GET adds it to the address."
 msgstr "POST metni istek gövdesi olarak gönderir, GET ise adrese ekler."
@@ -4878,7 +4908,7 @@ msgid "People can't be picked while the preview shows a combined picture or anot
 msgstr "Önizleme birleşik bir görüntü ya da başka bir kamera gösterirken kişi seçilemez. 3D'yi veya Tek görüntü düzenini kapat ya da tek bir kamera göster."
 
 msgid "People see it as soon as you click it."
-msgstr ""
+msgstr "Tıkladığın anda insanlar görür."
 
 msgid "People tracking"
 msgstr "Kişi takibi"
@@ -4914,7 +4944,7 @@ msgid "Phone mic"
 msgstr "Telefon mikrofonu"
 
 msgid "Phone mic input"
-msgstr ""
+msgstr "Telefon mikrofon girişi"
 
 msgid "Phone microphone"
 msgstr "Telefon mikrofonu"
@@ -4946,7 +4976,7 @@ msgid "Phones and cameras on this network that you can add in one press."
 msgstr "Bu ağdaki, tek dokunuşla ekleyebileceğin telefon ve kameralar."
 
 msgid "Phones may take longer to show up"
-msgstr ""
+msgstr "Telefonlar görünmesi daha uzun sürebilir"
 
 msgid "Photo mode"
 msgstr "Fotoğraf modu"
@@ -4969,7 +4999,7 @@ msgstr "Tetikleme başına fotoğraf"
 
 #, python-brace-format
 msgid "Photos that were still on the phone or camera are now in {folder}"
-msgstr ""
+msgstr "Telefonda ya da kamerada hâlâ duran fotoğraflar artık {folder} klasöründe"
 
 msgid "Photos to take"
 msgstr "Çekilecek fotoğraf"
@@ -4984,7 +5014,7 @@ msgid "Pick"
 msgstr "Seç"
 
 msgid "Pick 30 fps to use Heavy."
-msgstr ""
+msgstr "Yoğun'u kullanmak için 30 fps seç."
 
 msgid "Pick Telescope as the camera in Discord, Zoom or your browser, not OBS Virtual Camera. An app that was already open lists it once you open the app again."
 msgstr "Discord, Zoom ya da tarayıcında kamera olarak Telescope'u seç, OBS Virtual Camera'yı değil. Zaten açık bir uygulama, sen onu yeniden açtığında Telescope'u listeler."
@@ -4999,7 +5029,7 @@ msgid "Pick a .cube LUT file to apply on top of the grade."
 msgstr "Renk düzenlemesinin üzerine uygulamak için bir .cube LUT dosyası seç."
 
 msgid "Pick a camera"
-msgstr ""
+msgstr "Bir kamera seç"
 
 msgid "Pick a control and the key for it"
 msgstr "Bir denetim ve bunun için tuşu seç"
@@ -5020,7 +5050,7 @@ msgid "Pick a source"
 msgstr "Bir kaynak seç"
 
 msgid "Pick a webcam to use this"
-msgstr ""
+msgstr "Bunu kullanmak için bir web kamerası seç"
 
 msgid "Pick an adb or platform-tools zip you already have."
 msgstr "Zaten bilgisayarında olan bir adb ya da platform-tools zip dosyasını seç."
@@ -5032,7 +5062,7 @@ msgid "Pick from the preview"
 msgstr "Önizlemeden seç"
 
 msgid "Pick keys that show this layout. They work while another app is in front."
-msgstr ""
+msgstr "Bu düzeni gösteren tuşları seç. Başka bir uygulama önplandayken de çalışırlar."
 
 msgid "Pick someone"
 msgstr "Birini seç"
@@ -5044,28 +5074,28 @@ msgid "Pick the colour that goes behind you."
 msgstr "Arkana gelecek rengi seç."
 
 msgid "Pick the look and language and set up keyboard shortcuts."
-msgstr ""
+msgstr "Görünümü ve dili seç ve klavye kısayollarını ayarla."
 
 msgid "Pick the one on the same network as the device."
-msgstr ""
+msgstr "Cihazla aynı ağda olanı seç."
 
 msgid "Pick the one on the same network as the headset."
-msgstr ""
+msgstr "Kulaklıkla aynı ağda olanı seç."
 
 msgid "Pick the one on the same network as the other device."
-msgstr ""
+msgstr "Öteki cihazla aynı ağda olanı seç."
 
 msgid "Pick the picture that goes behind you."
 msgstr "Arkana gelecek görüntüyü seç."
 
 msgid "Pick where it goes"
-msgstr ""
+msgstr "Nereye gideceğini seç"
 
 msgid "Pick which of the phone's cameras to stream."
 msgstr "Telefonun hangi kamerasından yayın yapılacağını seç."
 
 msgid "Pick which of the phone's microphones to use."
-msgstr ""
+msgstr "Telefonun hangi mikrofonunun kullanılacağını seç."
 
 msgid "Pick which phone gets the app when more than one is plugged in"
 msgstr "Birden fazla telefon takılı olduğunda uygulamanın hangi telefona yükleneceğini seç"
@@ -5079,7 +5109,7 @@ msgstr "{file} ya da platform-tools zip dosyasını seç"
 
 #, python-brace-format
 msgid "Pick {option} to use this"
-msgstr ""
+msgstr "Bunu kullanmak için {option} seç"
 
 msgid "Picked"
 msgstr "Seçilen"
@@ -5100,31 +5130,31 @@ msgid "Pictures (*.png *.jpg *.jpeg *.webp *.bmp)"
 msgstr "Görüntüler (*.png *.jpg *.jpeg *.webp *.bmp)"
 
 msgid "Pictures start to come late at 100%."
-msgstr ""
+msgstr "%100'de resimler geç gelmeye başlar."
 
 msgid "Pictures you open stay in this list."
-msgstr ""
+msgstr "Açtığın resimler bu listede kalır."
 
 msgid "Pill"
 msgstr "Kapsül"
 
 msgid "Pin this stream so it can't be moved or changed."
-msgstr ""
+msgstr "Bu yayını sabitle, taşınamasın ya da değiştirilmesin."
 
 msgid "Pin to the status bar"
-msgstr ""
+msgstr "Durum çubuğuna sabitle"
 
 msgid "Pink"
-msgstr ""
+msgstr "Pembe"
 
 msgid "Pinned while several streams run"
 msgstr "Birkaç yayın çalışırken sabitlendi"
 
 msgid "PipeWire input"
-msgstr ""
+msgstr "PipeWire girişi"
 
 msgid "PipeWire output"
-msgstr ""
+msgstr "PipeWire çıkışı"
 
 msgid "Pivot"
 msgstr "Pivot"
@@ -5151,7 +5181,7 @@ msgid "Plug in the iPhone. If it already is, check that usbmuxd is installed."
 msgstr "iPhone'u tak. Zaten takılıysa usbmuxd'nin yüklü olduğundan emin ol."
 
 msgid "Plug in the iPhone. In Moblin, create a Mobcam stream with the URL mobcam://localhost:7790 and press Go live."
-msgstr ""
+msgstr "iPhone'u tak. Moblin'de mobcam://localhost:7790 adresiyle bir Mobcam yayını oluştur ve Canlı yayına geç'e bas."
 
 msgid "Plug in with USB debugging on, or click Back and pick Telescope app over USB."
 msgstr "USB hata ayıklama açıkken tak ya da Geri'ye tıklayıp Telescope uygulamasını USB üzerinden seç."
@@ -5192,7 +5222,7 @@ msgid "Point focus"
 msgstr "Nokta odak"
 
 msgid "Point on the picture"
-msgstr ""
+msgstr "Resimde nokta"
 
 msgid "Pop out"
 msgstr "Ayrı pencere"
@@ -5234,13 +5264,13 @@ msgid "Presets"
 msgstr "Ön ayarlar"
 
 msgid "Presets don't save or change this setting."
-msgstr ""
+msgstr "Ön ayarlar bu ayarı kaydetmez ya da değiştirmez."
 
 msgid "Press Download under High quality cutout in Background to try again."
 msgstr "Tekrar denemek için Arka plan içindeki Yüksek kaliteli kırpma altındaki İndir'e bas."
 
 msgid "Press Set up to add it."
-msgstr ""
+msgstr "Eklemek için Kur'a bas."
 
 msgid "Press a key"
 msgstr "Bir tuşa bas"
@@ -5308,28 +5338,28 @@ msgid "Push"
 msgstr "İtme"
 
 msgid "Push to talk or push to mute"
-msgstr ""
+msgstr "Bas-konuş ya da bas-sesi kapat"
 
 msgid "Put a colour or a picture where the screen was."
 msgstr "Perdenin olduğu yere bir renk veya görüntü koy."
 
 msgid "Put at least two cameras in the picture first."
-msgstr ""
+msgstr "Önce resme en az iki kamera koy."
 
 msgid "Put it in the source picker, ready to stream from."
-msgstr ""
+msgstr "Kaynak seçicide, yayın yapmak için hazır olarak koy."
 
 msgid "Put it one layer down."
-msgstr ""
+msgstr "Bir katman aşağı indir."
 
 msgid "Put it one layer up."
-msgstr ""
+msgstr "Bir katman yukarı al."
 
 msgid "Put the streams you run side by side or inside each other on one virtual camera."
 msgstr "Yayınları tek bir sanal kamerada yan yana veya iç içe yerleştir."
 
 msgid "Put this one in One picture."
-msgstr ""
+msgstr "Bunu Tek görüntü'ye koy."
 
 msgid "Put this stream in the picture."
 msgstr "Bu yayını görüntüye ekle."
@@ -5344,7 +5374,7 @@ msgid "QR code reader"
 msgstr "QR kod okuyucu"
 
 msgid "QR code that connects the phone app to this computer"
-msgstr ""
+msgstr "Telefon uygulamasını bu bilgisayara bağlayan QR kodu"
 
 msgid "QR code that downloads the phone app"
 msgstr "Telefon uygulamasını indiren QR kodu"
@@ -5363,10 +5393,13 @@ msgid "Quit"
 msgstr "Çık"
 
 msgid "Quit Telescope?"
-msgstr ""
+msgstr "Telescope kapatılsın mı?"
+
+msgid "Quit or restart Telescope and show or hide its window"
+msgstr "Telescope'u kapat ya da yeniden başlat ve penceresini göster ya da gizle"
 
 msgid "Quitting stops the stream to your apps."
-msgstr ""
+msgstr "Kapatmak, uygulamalarına giden yayını durdurur."
 
 msgid "R"
 msgstr "R"
@@ -5391,7 +5424,7 @@ msgstr "Telescope'un bu kopyasında RNNoise eksik. Geri getirmek için Telescope
 
 #, python-brace-format
 msgid "RTMP stream on port {port}"
-msgstr ""
+msgstr "{port} bağlantı noktasında RTMP yayını"
 
 #, python-brace-format
 msgid "RTMP · port {port}"
@@ -5400,14 +5433,17 @@ msgstr "RTMP · bağlantı noktası {port}"
 msgid "RTSP address"
 msgstr "RTSP adresi"
 
+msgid "RTSP, RTMP or HTTP"
+msgstr "RTSP, RTMP ya da HTTP"
+
 msgid "RTSP, SRT, RTMP or HTTP"
-msgstr ""
+msgstr "RTSP, SRT, RTMP ya da HTTP"
 
 msgid "Radius"
 msgstr "Yarıçap"
 
 msgid "Rainy window"
-msgstr ""
+msgstr "Yağmurlu pencere"
 
 msgid "Raise by"
 msgstr "Yükselt"
@@ -5430,6 +5466,9 @@ msgstr "Her ayarı okudu"
 
 msgid "Read only"
 msgstr "Salt okunur"
+
+msgid "Read other plugins' settings, apply presets and move a phone's settings"
+msgstr "Diğer eklentilerin ayarlarını oku, ön ayarları uygula ve bir telefonun ayarlarını taşı"
 
 msgid "Read stats"
 msgstr "İstatistikleri okudu"
@@ -5481,7 +5520,7 @@ msgid "Red"
 msgstr "Kırmızı"
 
 msgid "Red light"
-msgstr ""
+msgstr "Kırmızı ışık"
 
 msgid "Red/cyan"
 msgstr "Kırmızı/camgöbeği"
@@ -5496,7 +5535,7 @@ msgid "Reduce shake with optical stabilisation in the lens."
 msgstr "Lensteki optik sabitleme ile sarsıntıyı azalt."
 
 msgid "Reduce shake. Cinematic is smoother but crops the picture more."
-msgstr ""
+msgstr "Sarsıntıyı azalt. Sinematik daha yumuşak ama resmi daha çok kırpar."
 
 msgid "Reduced"
 msgstr "Azaltılmış"
@@ -5533,7 +5572,7 @@ msgstr "Kaldır"
 
 #, python-brace-format
 msgid "Remove \"{name}\" from your sources?"
-msgstr ""
+msgstr "\"{name}\" kaynaklarından kaldırılsın mı?"
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes its camera settings on this computer and unpairs it on the phone too if Telescope can reach it."
@@ -5541,11 +5580,11 @@ msgstr "\"{name}\" ögesini kaldırmak istiyor musun? Bu işlem kameranın bu bi
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes its presets and camera settings on this computer, and its link stops working."
-msgstr ""
+msgstr "\"{name}\" kaldırılsın mı? Bu, bu bilgisayardaki ön ayarlarını ve kamera ayarlarını siler ve bağlantısı çalışmayı durdurur."
 
 #, python-brace-format
 msgid "Remove \"{name}\"? This deletes the settings it had on this computer. The browser can still connect with the code."
-msgstr ""
+msgstr "\"{name}\" kaldırılsın mı? Bu, bu bilgisayarda sahip olduğu ayarları siler. Tarayıcı yine de kodla bağlanabilir."
 
 msgid "Remove LUT"
 msgstr "LUT'u kaldır"
@@ -5575,7 +5614,7 @@ msgid "Remove the download?"
 msgstr "İndirmeyi kaldırmak istiyor musun?"
 
 msgid "Remove the extra virtual cameras. Use Set up in the Cameras window to add them again."
-msgstr ""
+msgstr "Fazla sanal kameraları kaldır. Bunları yeniden eklemek için Kameralar penceresindeki Kur'u kullan."
 
 msgid "Remove the screen's colour from your edges and skin."
 msgstr "Perdenin rengini kenarlarından ve cildinden temizle."
@@ -5599,7 +5638,7 @@ msgid "Remove {shortcut}"
 msgstr "{shortcut} kısayolunu kaldır"
 
 msgid "Remove {}"
-msgstr ""
+msgstr "{} kaldır"
 
 msgid "Removed"
 msgstr "Kaldırıldı"
@@ -5622,7 +5661,7 @@ msgid "Rename layout"
 msgstr "Düzeni yeniden adlandır"
 
 msgid "Rename source"
-msgstr ""
+msgstr "Kaynağı yeniden adlandır"
 
 msgid "Reorder cards"
 msgstr "Kartları yeniden sırala"
@@ -5634,7 +5673,7 @@ msgid "Replace"
 msgstr "Değiştir"
 
 msgid "Replace a green or blue screen behind you with a colour or a picture. While Background shows a picture, that covers the screen."
-msgstr ""
+msgstr "Arkanda yeşil ya da mavi bir ekranı bir renk ya da resimle değiştir. Arka plan bir resim gösterirken bu ekranı kaplar."
 
 msgid "Replace preset"
 msgstr "Ön ayarın üzerine yaz"
@@ -5704,7 +5743,7 @@ msgid "Restart"
 msgstr "Yeniden başlat"
 
 msgid "Restart Telescope"
-msgstr ""
+msgstr "Telescope'u yeniden başlat"
 
 msgid "Restart Telescope in the language you picked."
 msgstr "Telescope'u seçtiğin dilde yeniden başlat."
@@ -5722,7 +5761,7 @@ msgid "Restart Telescope to use the graphics choices you made."
 msgstr "Yaptığın grafik seçimlerini kullanmak için Telescope'u yeniden başlat."
 
 msgid "Restart Telescope to use them. What you changed since it opened isn't kept."
-msgstr ""
+msgstr "Kullanmak için Telescope'u yeniden başlat. Açıldığından beri değiştirdiklerin korunmaz."
 
 msgid "Restart Telescope with the graphics choices you made."
 msgstr "Yaptığın grafik seçimleriyle Telescope'u yeniden başlat."
@@ -5763,8 +5802,11 @@ msgstr "Tekrar dene"
 msgid "Revert"
 msgstr "Geri al"
 
+msgid "Review update"
+msgstr "Güncellemeyi incele"
+
 msgid "Right column"
-msgstr ""
+msgstr "Sağ sütun"
 
 msgid "Right tilt"
 msgstr "Sağ eğim"
@@ -5780,7 +5822,7 @@ msgid "Room to move"
 msgstr "Hareket payı"
 
 msgid "Rose"
-msgstr ""
+msgstr "Gül"
 
 msgid "Rotation"
 msgstr "Döndürme"
@@ -5792,7 +5834,7 @@ msgid "Round"
 msgstr "Yuvarlak"
 
 msgid "Round the corners of this stream. At 0 they're square."
-msgstr ""
+msgstr "Bu yayının köşelerini yuvarla. 0'da kare olur."
 
 msgid "Round trip, jitter and clock offset"
 msgstr "Gidiş-dönüş, gecikme dalgalanması ve saat farkı"
@@ -5811,7 +5853,7 @@ msgstr "Meşgul olsa bile Telescope'u kapatana kadar efektleri grafik kartında 
 
 #, python-brace-format
 msgid "SRT stream on port {port}"
-msgstr ""
+msgstr "{port} bağlantı noktasında SRT yayını"
 
 #, python-brace-format
 msgid "SRT · port {port}"
@@ -5835,17 +5877,22 @@ msgstr "Kaydet"
 msgid "Save and load groups of settings with one click."
 msgstr "Ayar gruplarını tek bir tıklamayla kaydet ve yükle."
 
+msgctxt "layout"
 msgid "Save as new"
-msgstr ""
+msgstr "Yeni olarak kaydet"
+
+msgctxt "preset"
+msgid "Save as new"
+msgstr "Yeni olarak kaydet"
 
 msgid "Save how everything is set now in this preset, for the cards that are on."
-msgstr ""
+msgstr "Şu an her şeyin ayarlandığı hâli bu ön ayarda kaydet, açık olan kartlar için."
 
 msgid "Save in"
 msgstr "Kayıt yeri"
 
 msgid "Save it once more and go on with the copy, to try something without losing this one."
-msgstr ""
+msgstr "Bunu bir kez daha kaydet ve kopyayla devam et, bu birini kaybetmeden bir şey denemek için."
 
 msgid "Save layout"
 msgstr "Düzeni kaydet"
@@ -5869,7 +5916,7 @@ msgid "Save the photos and one picture merged from them."
 msgstr "Fotoğrafları ve bunlardan birleştirilmiş bir görüntüyü kaydet."
 
 msgid "Save your changes under the same name."
-msgstr ""
+msgstr "Değişikliklerini aynı adla kaydet."
 
 msgid "Saved"
 msgstr "Kaydedildi"
@@ -5920,7 +5967,7 @@ msgid "Saved {name} from {used} of {frames} photos. The photos are still saved."
 msgstr "{name}, {frames} fotoğrafın {used} tanesinden oluşturulup kaydedildi. Fotoğraflar yine de kayıtlı."
 
 msgid "Saved. The full photo is on its way…"
-msgstr ""
+msgstr "Kaydedildi. Tam fotoğraf yolda…"
 
 msgid "Scale"
 msgstr "Ölçeklendir"
@@ -5938,7 +5985,7 @@ msgid "Scan the code with a phone, or type the link into the headset's browser."
 msgstr "Kodu bir telefonla tara ya da bağlantıyı VR gözlüğünün tarayıcısına yaz."
 
 msgid "Scan this in the phone app"
-msgstr ""
+msgstr "Bunu telefon uygulamasında tara"
 
 msgid "Scan to download"
 msgstr "İndirmek için tara"
@@ -6010,6 +6057,9 @@ msgstr "Yayın çalışırken sayılara göz at: gelen ve giden kareler, atlanan
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
 msgstr "Canlı görüntüyü pencerenin ortasında gör ve altındaki düğmeyle kamerayı açıp kapat."
 
+msgid "See the new permissions this update needs before it's installed."
+msgstr "Kurulmadan önce, bu güncellemenin ihtiyaç duyduğu yeni izinleri gör."
+
 msgid "Select APK"
 msgstr "APK Seç"
 
@@ -6017,10 +6067,10 @@ msgid "Select device"
 msgstr "Cihaz seç"
 
 msgid "Send H.264 or H.265 as the caller, with no passphrase."
-msgstr ""
+msgstr "H.264 ya da H.265'i arayan olarak, parolasız gönder."
 
 msgid "Send H.264 or H.265 from the app to this computer."
-msgstr ""
+msgstr "Uygulamadan bu bilgisayara H.264 ya da H.265 gönder."
 
 msgid "Send a test"
 msgstr "Test gönder"
@@ -6050,13 +6100,13 @@ msgid "Send the request now to check that it works"
 msgstr "Çalıştığını kontrol etmek için isteği şimdi gönder"
 
 msgid "Send the script to the phone first"
-msgstr ""
+msgstr "Önce betiği telefona gönder"
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Videoyu Wi-Fi üzerinden, kayıp paketleri beklemek yerine onları atlayan UDP ile gönder"
 
 msgid "Send this one to other programs or put it in One picture."
-msgstr ""
+msgstr "Bunu diğer programlara gönder ya da Tek görüntü'ye koy."
 
 msgid "Send to phone"
 msgstr "Telefona gönder"
@@ -6071,7 +6121,7 @@ msgid "Sending…"
 msgstr "Gönderiliyor…"
 
 msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "Kareler geç gelirken bile, Telescope'u kapatana kadar seçtiğin boyutu ve kare hızını gönderir."
 
 msgid "Sends the size you picked until you close Telescope, even while frames run late."
 msgstr "Kareler gecikirken bile Telescope'u kapatana kadar seçtiğin boyutu gönderir."
@@ -6089,11 +6139,11 @@ msgid "Set Focus to Manual to use this"
 msgstr "Bunu kullanmak için Odak'ı Manuel yap"
 
 msgid "Set ISO yourself and let the phone pick the shutter speed."
-msgstr ""
+msgstr "ISO'yu kendin ayarla, enstantaneyi telefon seçsin."
 
 #, python-brace-format
 msgid "Set Start animation to Wait screen and it turns into {animation} when you start."
-msgstr ""
+msgstr "Başlangıç animasyonunu Bekleme ekranı olarak ayarlarsan başladığında {animation} olur."
 
 msgid "Set White balance to Manual to use this"
 msgstr "Bunu kullanmak için Beyaz dengesi'ni Manuel yap"
@@ -6132,7 +6182,7 @@ msgid "Set how wide the detail Sharpen picks up is."
 msgstr "Keskinleştir'in algıladığı ayrıntıların ne kadar geniş olacağını ayarla."
 
 msgid "Set it lower to be warned earlier."
-msgstr ""
+msgstr "Daha önce uyarılmak için daha düşük ayarla."
 
 msgid "Set keys for Telescope's controls, including ones that work in other apps."
 msgstr "Telescope'un denetimleri için diğer uygulamalarda çalışanlar da dahil olmak üzere tuşlar ayarla."
@@ -6195,7 +6245,7 @@ msgid "Set the shutter speed for the photo. ISO is the camera's unless you set i
 msgstr "Fotoğraf için enstantaneyi ayarla. Aşağıda ayarlamazsan ISO kameranınki olur. Enstantane açıkken video duraklar."
 
 msgid "Set the shutter speed yourself and let the phone pick ISO."
-msgstr ""
+msgstr "Enstantaneyi kendin ayarla, ISO'yu telefon seçsin."
 
 msgid "Set the size and frame rate back to default."
 msgstr "Boyutu ve kare hızını varsayılana sıfırla."
@@ -6251,7 +6301,7 @@ msgstr "Sanal kamerayı, telefon uygulamasını ve eşleştirmeyi adım adım ku
 
 #, python-brace-format
 msgid "Set up {camera}"
-msgstr ""
+msgstr "{camera} kur"
 
 msgid "Set what AI apps are allowed to do back to default. The activity log and undo history aren't reset."
 msgstr "Yapay zeka uygulamalarının yapmasına izin verilenleri varsayılana sıfırla. Etkinlik günlüğü ve geri alma geçmişi sıfırlanmaz."
@@ -6273,7 +6323,7 @@ msgid "Set {changes}"
 msgstr "Ayarladı: {changes}"
 
 msgid "Setting camera up"
-msgstr ""
+msgstr "Kamera kuruluyor"
 
 msgid "Setting up more virtual cameras…"
 msgstr "Daha fazla sanal kamera kuruluyor…"
@@ -6328,14 +6378,14 @@ msgid "Share this stream's picture with other programs on this computer, such as
 msgstr "Bu yayının görüntüsünü OBS gibi bu bilgisayardaki diğer programlarla paylaş."
 
 msgid "Shared through PipeWire"
-msgstr ""
+msgstr "PipeWire üzerinden paylaşılıyor"
 
 #, python-brace-format
 msgid "Shares as {name} while this stream runs"
 msgstr "Bu yayın çalışırken {name} adıyla paylaşılır"
 
 msgid "Sharing now"
-msgstr ""
+msgstr "Şimdi paylaşılıyor"
 
 msgid "Sharing pictures isn't available on this system."
 msgstr "Bu sistemde görüntü paylaşımı kullanılamıyor."
@@ -6394,13 +6444,13 @@ msgid "Shift the picture towards magenta or green."
 msgstr "Görüntüyü macenta veya yeşile doğru kaydır."
 
 msgid "Shortcut"
-msgstr ""
+msgstr "Kısayol"
 
 msgid "Shortcuts"
 msgstr "Kısayollar"
 
 msgid "Shorten the delay right after another tooltip."
-msgstr ""
+msgstr "Başka bir ipucundan hemen sonraki gecikmeyi kısalt."
 
 #, python-brace-format
 msgid "Shot {n} of {m}"
@@ -6416,7 +6466,7 @@ msgid "Show a horizon line from the phone's motion sensors."
 msgstr "Telefonun hareket sensörlerinden bir ufuk çizgisi göster."
 
 msgid "Show a layout as soon as it's clicked"
-msgstr ""
+msgstr "Bir düzene tıklandığı anda göster"
 
 msgid "Show a notification when the battery is low."
 msgstr "Pil azaldığında bildirim göster."
@@ -6425,22 +6475,25 @@ msgid "Show a notification when the phone is too hot."
 msgstr "Telefon çok ısındığında bildirim göster."
 
 msgid "Show a picture from this computer behind the streams."
-msgstr ""
+msgstr "Yayınların arkasında bu bilgisayardan bir resim göster."
 
 msgid "Show a smaller part of this stream, larger."
-msgstr ""
+msgstr "Bu yayının daha küçük bir parçasını daha büyük göster."
 
 msgid "Show all of the stream again at the same place and size."
-msgstr ""
+msgstr "Yayının tamamını aynı yerde ve boyutta yeniden göster."
 
 msgid "Show all plugins"
 msgstr "Tüm eklentileri göster"
+
+msgid "Show desktop notifications"
+msgstr "Masaüstü bildirimlerini göster"
 
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr "Her eklentinin maliyeti dahil ölçülebilen tüm sayıları göster."
 
 msgid "Show everything"
-msgstr ""
+msgstr "Hepsini göster"
 
 msgid "Show focus peaking, zebras, false colour, scopes, guides and a level on the preview."
 msgstr "Önizlemede odak belirginleştirme, zebra, sahte renk, skoplar, kılavuzlar ve su terazisi göster."
@@ -6449,17 +6502,17 @@ msgid "Show hands"
 msgstr "Elleri göster"
 
 msgid "Show in a notification how long no app used the camera"
-msgstr ""
+msgstr "Hiçbir uygulamanın kamerayı kullanmadığı süreyi bir bildirimde göster"
 
 msgid "Show in the picker"
 msgstr "Listede göster"
 
 msgid "Show me how"
-msgstr ""
+msgstr "Bana göster"
 
 #, python-brace-format
 msgid "Show on {camera}"
-msgstr ""
+msgstr "{camera} üzerinde göster"
 
 msgid "Show only the person, using this stream's Background or Chroma key"
 msgstr "Sadece kişiyi göster; bu yayının Arka planını ya da Chroma key'ini kullan"
@@ -6479,6 +6532,9 @@ msgstr "Ayarları göster"
 msgid "Show stripes on areas that are about to clip to white."
 msgstr "Beyazda patlamak üzere olan alanlarda çizgiler göster."
 
+msgid "Show that camera in the preview to mark the sheet"
+msgstr "Sayfayı işaretlemek için o kamerayı önizlemede göster"
+
 msgid "Show the next tooltip sooner"
 msgstr "Bir sonraki ipucunu daha erken göster"
 
@@ -6489,7 +6545,7 @@ msgid "Show the people around you that your camera or microphone is in use."
 msgstr "Kameranın veya mikrofonun kullanımda olduğunu etrafındakilere göster."
 
 msgid "Show the plain colour behind the streams. The file isn't deleted."
-msgstr ""
+msgstr "Yayınların arkasında düz rengi göster. Dosya silinmez."
 
 msgid "Show the sign on a web page"
 msgstr "Tabelayı bir web sayfasında göster"
@@ -6510,7 +6566,7 @@ msgid "Show this stream's settings in the cards."
 msgstr "Kartlarda bu yayının ayarlarını göster."
 
 msgid "Show what was copied in a notification, also while another app is in front"
-msgstr ""
+msgstr "Kopyalanan şeyi bir bildirimde göster, başka bir uygulama önplandayken de"
 
 msgid "Show your name and pronouns in a corner of the picture."
 msgstr "Görüntünün bir köşesinde adını ve zamirlerini göster."
@@ -6533,10 +6589,10 @@ msgid "Shown at {size}"
 msgstr "Boyutu: {size}"
 
 msgid "Shown in the source picker."
-msgstr ""
+msgstr "Kaynak seçicide gösterilir."
 
 msgid "Shown on the picture until you clear it."
-msgstr ""
+msgstr "Temizleyene kadar resimde gösterilir."
 
 msgid "Shuffle"
 msgstr "Karıştır"
@@ -6563,13 +6619,13 @@ msgid "Sign on another device"
 msgstr "Başka bir cihazdaki tabela"
 
 msgid "Silenced by the phone"
-msgstr ""
+msgstr "Telefon tarafından sessize alındı"
 
 msgid "Silly effects like clones, an invisibility cloak, light painting, retro looks and datamosh."
 msgstr "Klonlar, görünmezlik pelerini, ışıkla boyama, retro görünümler ve datamosh gibi eğlenceli efektler."
 
 msgid "Simple"
-msgstr ""
+msgstr "Basit"
 
 msgid "Single"
 msgstr "Tek çekim"
@@ -6616,11 +6672,11 @@ msgstr "Küçük"
 
 #, python-brace-format
 msgid "Smaller picture for now: {sent}"
-msgstr ""
+msgstr "Şimdilik daha küçük resim: {sent}"
 
 #, python-brace-format
 msgid "Smaller picture from {camera} for now: {sent}"
-msgstr ""
+msgstr "{camera} kamerasından şimdilik daha küçük resim: {sent}"
 
 msgid "Smaller stream size"
 msgstr "Daha küçük yayın boyutu"
@@ -6799,16 +6855,19 @@ msgid "Start again to continue streaming."
 msgstr "Yayına devam etmek için tekrar başlat."
 
 msgid "Start an H.264 or H.265 stream and enter its address."
-msgstr ""
+msgstr "Bir H.264 ya da H.265 yayını başlat ve adresini gir."
 
 msgid "Start and stop automatically"
 msgstr "Otomatik olarak başlat ve durdur"
+
+msgid "Start and stop streams and change the virtual camera"
+msgstr "Yayınları başlat ve durdur ve sanal kamerayı değiştir"
 
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr "Bir uygulama sanal kamerayı kullandığında yayını otomatik olarak başlat ve durdur."
 
 msgid "Start animation"
-msgstr ""
+msgstr "Başlangıç animasyonu"
 
 msgid "Start anyway"
 msgstr "Yine de başlat"
@@ -6866,20 +6925,20 @@ msgid "Start the stream first so Auto has a picture to look at."
 msgstr "Otomatik'in bakabileceği bir görüntü olması için önce yayını başlat."
 
 msgid "Start the virtual camera in OBS or pick another camera."
-msgstr ""
+msgstr "OBS'de sanal kamerayı başlat ya da başka bir kamera seç."
 
 msgid "Start the virtual camera in OBS."
-msgstr ""
+msgstr "OBS'de sanal kamerayı başlat."
 
 msgid "Start this one alone."
-msgstr ""
+msgstr "Bunu tek başına başlat."
 
 msgid "Start with the phone's camera off and stream only its mic."
 msgstr "Telefonun kamerası kapalı olarak başla ve sadece mikrofonundan yayın yap."
 
 #, python-brace-format
 msgid "Start {name}"
-msgstr ""
+msgstr "{name} başlat"
 
 msgid "Starting"
 msgstr "Başlatılıyor"
@@ -6888,7 +6947,7 @@ msgid "Starting Telescope…"
 msgstr "Telescope başlatılıyor…"
 
 msgid "Starting the camera on the iPhone"
-msgstr ""
+msgstr "iPhone'da kamera başlatılıyor"
 
 msgid "Starting the phone's camera..."
 msgstr "Telefonun kamerası başlatılıyor..."
@@ -6928,20 +6987,17 @@ msgstr "Görüntüden çık. Kısa bir geri sayımdan sonra boş oda çekilir."
 msgid "Steps"
 msgstr "Adım sayısı"
 
-msgid "Stick figure"
-msgstr "Çöp adam"
-
 msgid "Still merging the last brackets. Try again in a moment."
 msgstr "Son seriler hâlâ birleştiriliyor. Birazdan tekrar dene."
 
 msgid "Still shows while an AI app is at work."
-msgstr ""
+msgstr "Bir yapay zekâ uygulaması çalışırken hâlâ gösterilir."
 
 msgid "Still shows while the camera is off."
-msgstr ""
+msgstr "Kamera kapalıyken hâlâ gösterilir."
 
 msgid "Still shows while the preview is hidden."
-msgstr ""
+msgstr "Önizleme gizliyken hâlâ gösterilir."
 
 #. the short form of Start streaming / Stop streaming, on a narrow window
 msgid "Stop"
@@ -6964,11 +7020,11 @@ msgid "Stop all streams"
 msgstr "Tüm yayınları durdur"
 
 msgid "Stop all streams and try again."
-msgstr ""
+msgstr "Tüm yayınları durdur ve tekrar dene."
 
 #, python-brace-format
 msgid "Stop all streams, close {apps} and try again."
-msgstr ""
+msgstr "Tüm yayınları durdur, {apps} uygulamalarını kapat ve tekrar dene."
 
 msgid "Stop drawing the preview without changing the camera output."
 msgstr "Kamera çıkışını değiştirmeden önizlemeyi çizmeyi durdur."
@@ -7005,7 +7061,7 @@ msgid "Stop the streams going to them first."
 msgstr "Önce onlara giden yayınları durdur."
 
 msgid "Stop this camera."
-msgstr ""
+msgstr "Bu kamerayı durdur."
 
 msgid "Stopped after an error. It's off until Telescope restarts, which tries it again."
 msgstr "Bir hatadan sonra durduruldu. Telescope yeniden başlayana kadar kapalı kalır; yeniden başlayınca tekrar dener."
@@ -7027,7 +7083,7 @@ msgstr[0] "Erken durduruldu ve sahip olduğu en keskin {n} kareyi yığınladı"
 msgstr[1] "Erken durduruldu ve sahip olduğu en keskin {n} kareyi yığınladı"
 
 msgid "Stopped early. What the phone took comes over later."
-msgstr ""
+msgstr "Erken durdu. Telefonun çektikleri sonra gelir."
 
 msgid "Stopped streaming to let the phone cool down."
 msgstr "Telefonun soğumasını sağlamak için yayın durduruldu."
@@ -7049,7 +7105,7 @@ msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it bac
 msgstr "Dinamik'in bit hızını ya da kare hızını düşürmesini durdurur; Ayarlar'daki Video bölümünden tekrar açana kadar."
 
 msgid "Stops Telescope asking phones for a smaller picture or a lower frame rate, until you switch it back on under Video in Settings."
-msgstr ""
+msgstr "Telescope'un telefonlardan daha küçük bir resim ya da daha düşük bir kare hızı istemesini durdurur. Ayarlar'da Video altında tekrar açana kadar."
 
 msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
 msgstr "Kareler gecikince Telescope'un efektleri hafifletmesini durdurur; Ayarlar'daki Video bölümünden tekrar açana kadar."
@@ -7076,7 +7132,7 @@ msgid "Straighten the marked sheet."
 msgstr "İşaretlenen kağıdı düzelt."
 
 msgid "Stream Deck buttons set up for Telescope stop working too."
-msgstr ""
+msgstr "Telescope için ayarlanmış Stream Deck düğmeleri de çalışmayı durdurur."
 
 msgid "Stream an Android 12 or newer phone's camera over adb, without the Telescope app on it."
 msgstr "Android 12 ya da daha yeni bir telefonun kamerasından adb üzerinden yayın yap, telefonda Telescope uygulaması olmadan."
@@ -7095,10 +7151,10 @@ msgid "Stream from games, OBS and other programs on this computer that share the
 msgstr "Görüntülerini Spout üzerinden paylaşan bu bilgisayardaki oyunlardan, OBS'ten ve diğer programlardan yayın yap."
 
 msgid "Stream from other programs on this computer that share their picture through PipeWire, such as gamescope."
-msgstr ""
+msgstr "Gamescope gibi PipeWire üzerinden resmini paylaşan bu bilgisayardaki diğer programlardan yayın yap."
 
 msgid "Stream from programs on this computer that share their picture through PipeWire."
-msgstr ""
+msgstr "PipeWire üzerinden resmini paylaşan bu bilgisayardaki programlardan yayın yap."
 
 msgid "Stream from programs on this computer that share their picture through Spout."
 msgstr "Görüntülerini Spout üzerinden paylaşan bu bilgisayardaki programlardan yayın yap."
@@ -7110,14 +7166,14 @@ msgid "Stream from the Moblin app on your iPhone over a USB cable."
 msgstr "iPhone'undaki Moblin uygulamasından USB kablosu üzerinden yayın yap."
 
 msgid "Stream from this computer"
-msgstr ""
+msgstr "Bu bilgisayardan yayın yap"
 
 msgid "Stream from webcams and capture cards plugged into this computer."
 msgstr "Bu bilgisayara takılı web kameralarından ve yakalama kartlarından yayın yap."
 
 #, python-brace-format
 msgid "Stream from {address}"
-msgstr ""
+msgstr "{address} adresinden yayın yap"
 
 #, python-brace-format
 msgid "Stream on virtual camera {n}"
@@ -7130,10 +7186,10 @@ msgid "Stream reconnected"
 msgstr "Yayın yeniden bağlandı"
 
 msgid "Stream sound"
-msgstr ""
+msgstr "Yayın sesi"
 
 msgid "Stream with no virtual camera"
-msgstr ""
+msgstr "Sanal kamera olmadan yayın yap"
 
 msgid "Streaming"
 msgstr "Yayın"
@@ -7193,7 +7249,7 @@ msgid "Streams"
 msgstr "Yayınlar"
 
 msgid "Streams use the size and format the phone picks."
-msgstr ""
+msgstr "Yayınlar, telefonun seçtiği boyutu ve biçimi kullanır."
 
 msgid "Strength"
 msgstr "Yoğunluk"
@@ -7214,7 +7270,7 @@ msgid "Style"
 msgstr "Stil"
 
 msgid "Sunflowers"
-msgstr ""
+msgstr "Ayçiçekleri"
 
 #, python-brace-format
 msgid "Supports: {features}"
@@ -7230,16 +7286,16 @@ msgid "Swap which phone is the left eye and which is the right if the 3D looks i
 msgstr "3D görüntü ters görünüyorsa hangi telefonun sol göz, hangisinin sağ göz olduğunu değiştir."
 
 msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest."
-msgstr ""
+msgstr "Hareket ettikçe kayıtlı düzenler arasında geçiş yapar. Başka bir yayında tutulan eller, o yayını en büyük gösteren düzeni getirir."
 
 msgid "Swaps position and size with the stream you pick."
 msgstr "Seçtiğin yayınla yer ve boyut değiştirir."
 
 msgid "Switch back on"
-msgstr ""
+msgstr "Yeniden aç"
 
 msgid "Switch effects off here without looking for their cards."
-msgstr ""
+msgstr "Efektleri kartlarını aramadan burada kapat."
 
 msgid "Switch every automatic adjustment back on."
 msgstr "Tüm otomatik ayarlamaları yeniden aç."
@@ -7295,10 +7351,10 @@ msgid "Switch while held, back on release"
 msgstr "Basılı tutulduğunda değiştir, bırakıldığında geri dön"
 
 msgid "Switched off, it stays as it is when you pick the preset."
-msgstr ""
+msgstr "Kapalıyken ön ayarı seçtiğinde olduğu gibi kalır."
 
 msgid "Switched on, picking the preset changes this for every camera. Switched off, it stays as it is."
-msgstr ""
+msgstr "Açıkken ön ayarı seçmek bunu her kamera için değiştirir. Kapalıyken olduğu gibi kalır."
 
 msgid "Switched to Heavy"
 msgstr "Yoğun formatına geçildi"
@@ -7314,10 +7370,10 @@ msgstr[0] "Anahtarlar eski haline döndü. Başka {n} değişikliğin geçerli o
 msgstr[1] "Anahtarlar eski haline döndü. Başka {n} değişikliğin geçerli olması için yeniden başlatma gerekiyor"
 
 msgid "Switches the lens outlines and skeleton off."
-msgstr ""
+msgstr "Lens çizgilerini ve iskeleti kapatır."
 
 msgid "Switching layouts"
-msgstr ""
+msgstr "Düzen değiştirme"
 
 msgid "Switching needs a restart."
 msgstr "Değiştirmek için yeniden başlatma gerekir."
@@ -7335,7 +7391,7 @@ msgid "Tab"
 msgstr "Sekme"
 
 msgid "Tailscale"
-msgstr ""
+msgstr "Tailscale"
 
 msgid "Take a burst of photos when something moves in the zones you draw, for wildlife and anything that shows up while nobody's looking."
 msgstr "Çizdiğin bölgelerde bir şey hareket ettiğinde bir seri fotoğraf çek; vahşi yaşam ve kimse bakmazken görünen her şey için."
@@ -7350,7 +7406,7 @@ msgid "Take one photo, a burst or a set at different exposures or focus distance
 msgstr "Tek bir fotoğraf, seri çekim veya farklı pozlama ya da odak mesafelerinde bir dizi fotoğraf çek."
 
 msgid "Take out"
-msgstr ""
+msgstr "Çıkar"
 
 msgid "Take photo"
 msgstr "Fotoğraf çek"
@@ -7379,12 +7435,15 @@ msgstr "Odak serisini iki tutamaç arasından al; soldaki en uzak odaktan sağda
 msgid "Take this stream out of the picture."
 msgstr "Bu yayını görüntüden çıkar."
 
+msgid "Take video from an app or camera over RTSP, RTMP or HTTP."
+msgstr "Bir uygulamadan ya da kameradan RTSP, RTMP ya da HTTP üzerinden video al."
+
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
-msgstr ""
+msgstr "Bir uygulamadan ya da kameradan RTSP, SRT, RTMP ya da HTTP üzerinden video al."
 
 #, python-brace-format
 msgid "Take {name} out"
-msgstr ""
+msgstr "{name} çıkar"
 
 msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
 msgstr "Birkaç saniyede bir karenin en parlak değerini alır; yıldızları çizgi olarak çizer."
@@ -7468,23 +7527,23 @@ msgid "Telescope can't find adb. Close this and use Get adb from the card."
 msgstr "Telescope adb'yi bulamıyor. Bunu kapat ve karttaki adb'yi edin düğmesine bas."
 
 msgid "Telescope can't hear phones announce themselves on your network. If a phone doesn't show up, restart Telescope."
-msgstr ""
+msgstr "Telescope, telefonların ağınızda kendilerini duyurduğunu duyamıyor. Bir telefon görünmezse Telescope'u yeniden başlat."
 
 msgid "Telescope can't open that file."
 msgstr "Telescope bu dosyayı açamıyor."
 
 #, python-brace-format
 msgid "Telescope can't play this stream's sound ({codec})."
-msgstr ""
+msgstr "Telescope bu yayının sesini çalamıyor ({codec})."
 
 msgid "Telescope can't read encrypted streams."
-msgstr ""
+msgstr "Telescope şifreli yayınları okuyamıyor."
 
 msgid "Telescope can't read that file as an image"
-msgstr ""
+msgstr "Telescope bu dosyayı resim olarak okuyamıyor"
 
 msgid "Telescope can't read the camera's answer."
-msgstr ""
+msgstr "Telescope kameranın yanıtını okuyamıyor."
 
 msgid "Telescope can't read this sender's picture. Try another sender, or check the sender's output settings."
 msgstr "Telescope bu göndericinin görüntüsünü okuyamıyor. Başka bir gönderici dene veya göndericinin çıkış ayarlarını kontrol et."
@@ -7502,10 +7561,10 @@ msgstr ""
 "Zip'e sağ tıkla, Tümünü Ayıkla'yı seç ve Telescope'u ayıklanan klasörden aç."
 
 msgid "Telescope can't start streaming while it's closed."
-msgstr ""
+msgstr "Telescope kapalıyken yayın yapamaz."
 
 msgid "Telescope can't tell when one of the pictures was taken. Phones only send the time on Light. The newest picture of each is used."
-msgstr ""
+msgstr "Telescope resimlerden birinin ne zaman çekildiğini anlayamıyor. Telefonlar zamanı sadece Hafif'te gönderir. Her birinin en yeni resmi kullanılır."
 
 msgid "Telescope can't update itself because the folder holding this AppImage isn't writable."
 msgstr "Telescope kendisini güncelleyemiyor çünkü bu AppImage'ın bulunduğu klasör yazılabilir değil."
@@ -7557,7 +7616,7 @@ msgstr "Telescope değişikliği kaydedemedi: {error}"
 
 #, python-brace-format
 msgid "Telescope couldn't save the photo in its folder. It's in {folder} instead."
-msgstr ""
+msgstr "Telescope fotoğrafı klasöründe kaydedemedi. Bunun yerine {folder} klasöründe."
 
 msgid "Telescope couldn't save the photo."
 msgstr "Telescope fotoğrafı kaydedemedi."
@@ -7580,7 +7639,7 @@ msgstr "Telescope zamanında yanıt vermedi."
 
 #, python-brace-format
 msgid "Telescope didn't open on {phone}. Make sure it's installed and up to date, unlock the phone and try again."
-msgstr ""
+msgstr "Telescope {phone} üzerinde açılmadı. Kurulu ve güncel olduğundan emin ol, telefonun kilidini aç ve tekrar dene."
 
 msgid "Telescope didn't understand the request. Is the running Telescope an older version? Update Telescope to use --action."
 msgstr "Telescope isteği anlamadı. Çalışan Telescope eski bir sürüm mü? --action kullanmak için Telescope'u güncelle."
@@ -7593,7 +7652,7 @@ msgstr "Telescope kapanmak zorunda kaldı"
 
 #, python-brace-format
 msgid "Telescope has adjusted {cameras} for smoother streams. Open the list to see how and to undo any of it."
-msgstr ""
+msgstr "Telescope, daha akıcı yayınlar için {cameras} ayarını değiştirdi. Nasıl yaptığını görmek ve herhangi birini geri almak için listeyi aç."
 
 msgid "Telescope is already running"
 msgstr "Telescope zaten çalışıyor"
@@ -7609,13 +7668,13 @@ msgstr "Telescope geride kalıyor"
 
 #, python-brace-format
 msgid "Telescope is falling behind on {cameras}"
-msgstr ""
+msgstr "Telescope {cameras} için geride kalıyor"
 
 msgid "Telescope is still running"
 msgstr "Telescope hâlâ çalışıyor"
 
 msgid "Telescope is still starting"
-msgstr ""
+msgstr "Telescope hâlâ başlıyor"
 
 msgid "Telescope is streaming"
 msgstr "Telescope yayın yapıyor"
@@ -7666,16 +7725,16 @@ msgstr ""
 
 #, python-brace-format
 msgid "Telescope reads 8-bit H.264 and H.265 here. The app is sending {codec}. Switch it to one of those in its settings."
-msgstr ""
+msgstr "Telescope burada 8 bit H.264 ve H.265 okur. Uygulama {codec} gönderiyor. Ayarlarında bunlardan birine geçir."
 
 msgid "Telescope rejected the request because it didn't come from this user's Telescope command."
 msgstr "Telescope bu kullanıcının Telescope komutundan gelmediği için isteği reddetti."
 
 msgid "Telescope runs nine cameras at once. Take one out first."
-msgstr ""
+msgstr "Telescope aynı anda dokuz kamera çalıştırır. Önce birini çıkar."
 
 msgid "Telescope saves the key and only sends it to this camera."
-msgstr ""
+msgstr "Telescope anahtarı kaydeder ve sadece bu kameraya gönderir."
 
 msgid "Telescope started with its defaults and paired phones need pairing again."
 msgstr "Telescope varsayılanlarıyla başlatıldı ve eşleştirilmiş telefonların yeniden eşleştirilmesi gerekiyor."
@@ -7684,10 +7743,10 @@ msgid "Telescope still can't use the cable. Remove the USB link in Settings, the
 msgstr "Telescope hâlâ kabloyu kullanamıyor. Ayarlar'da USB bağlantısını kaldır, sonra buradan yeniden kur."
 
 msgid "Telescope still lowers effects, frame rate and bitrate as before."
-msgstr ""
+msgstr "Telescope efektleri, kare hızını ve bit hızını daha önce olduğu gibi düşürmeye devam eder."
 
 msgid "Telescope still opens at sign-in if it did before."
-msgstr ""
+msgstr "Daha önce açılıyorduysa Telescope giriş yaparken yine açılır."
 
 msgid "Telescope stopped streaming"
 msgstr "Telescope yayını durdurdu"
@@ -7739,6 +7798,9 @@ msgid ""
 "\n"
 "Allow them in the phone's settings, or open Telescope on the phone and try again."
 msgstr ""
+"Telescope'un bildirimleri telefonda kapalı ve başka hiçbir şey kamerasının açık olduğunu göstermez.\n"
+"\n"
+"Telefonun ayarlarından izin ver ya da telefonda Telescope'u aç ve tekrar dene."
 
 msgid "Telescope's own effects are using most of the computer."
 msgstr "Telescope'un kendi efektleri bilgisayarın büyük kısmını kullanıyor."
@@ -7772,14 +7834,14 @@ msgstr "Renk sıcaklığı"
 
 msgctxt "phone"
 msgid "Temperature"
-msgstr ""
+msgstr "Sıcaklık"
 
 #, python-brace-format
 msgid "Temperature is {temp} °C."
 msgstr "Sıcaklık {temp} °C."
 
 msgid "Test card"
-msgstr ""
+msgstr "Test kartı"
 
 #, python-brace-format
 msgid "Test request failed: {error}"
@@ -7793,20 +7855,20 @@ msgstr "Metin boyutu"
 
 #, python-brace-format
 msgid "That address doesn't send video that Telescope can read ({kind})."
-msgstr ""
+msgstr "Bu adres Telescope'un okuyabildiği bir video göndermiyor ({kind})."
 
 msgid "That address doesn't send video that Telescope can read."
-msgstr ""
+msgstr "Bu adres Telescope'un okuyabildiği bir video göndermiyor."
 
 msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
-msgstr ""
+msgstr "Bu adres bir kayıt ya da bitmiş bir canlı yayın. Telescope sadece canlı yayınları oynatır."
 
-msgid "That address is a web page. Enter the address of the video itself."
-msgstr ""
+msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
+msgstr "Bu adres bir web sayfası. Videonun kendi adresini gir; genellikle /video ile biter."
 
 #, python-brace-format
 msgid "That address sends {format}, which Telescope can't read. Use an HLS (.m3u8) address if there is one."
-msgstr ""
+msgstr "Bu adres {format} gönderiyor, Telescope bunu okuyamaz. Varsa bir HLS (.m3u8) adresi kullan."
 
 msgid "That isn't a folder in the plugins folder."
 msgstr "Bu, eklentiler klasöründeki bir klasör değil."
@@ -7818,14 +7880,14 @@ msgid "That spot has hardly any colour. Click the screen itself."
 msgstr "O noktada neredeyse hiç renk yok. Ekranın kendisine tıkla."
 
 msgid "That stream has no video."
-msgstr ""
+msgstr "Bu yayında video yok."
 
 #, python-brace-format
 msgid "That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from."
-msgstr ""
+msgstr "Bu yayın {codec} biçiminde, Telescope bunu okuyamaz. Gönderildiği yerde H.264'e geçir."
 
 msgid "The .zip holds a file with a path that's too long (over 1000 characters or 32 folders)."
-msgstr ""
+msgstr ".zip içinde yolu çok uzun bir dosya var (1000 karakterden ya da 32 klasörden fazla)."
 
 msgid "The AI apps connected right now"
 msgstr "Şu anda bağlı olan yapay zeka uygulamaları"
@@ -7834,7 +7896,7 @@ msgid "The AI hasn't changed anything."
 msgstr "Yapay zeka hiçbir şeyi değiştirmedi."
 
 msgid "The Background plugin cuts you out of the picture. Telescope restarts to switch it on."
-msgstr ""
+msgstr "Arka plan eklentisi seni resimden kesip çıkarır. Telescope onu açmak için yeniden başlar."
 
 msgid "The Camera card has the phone's own Sharpening and Noise reduction. Using both looks worse."
 msgstr "Kamera kartında telefonun kendi Keskinleştirme ve Gürültü azaltma ayarları vardır. İkisini birden kullanmak daha kötü görünür."
@@ -7846,7 +7908,7 @@ msgid "The On Air webhook failed"
 msgstr "Yayında web kancası başarısız oldu"
 
 msgid "The Plugins tab in Settings shows what went wrong."
-msgstr ""
+msgstr "Ayarlar'daki Eklentiler sekmesi neyin ters gittiğini gösterir."
 
 msgid "The Telescope app on the phone was signed differently. Uninstall it on the phone, then try again."
 msgstr "Telefondaki Telescope uygulaması farklı imzalanmış. Telefondan kaldır, ardından tekrar dene."
@@ -7868,7 +7930,7 @@ msgid "The Telescope app on {phone} is older than this one. Update it on the pho
 msgstr "{phone} üzerindeki Telescope uygulaması bu sürümden daha eski. Telefonda güncelle."
 
 msgid "The USB connection keeps dropping. It will be tried again soon. If it keeps happening, try another cable or USB port."
-msgstr ""
+msgstr "USB bağlantısı sürekli kopuyor. Yakında yeniden denenecek. Bu devam ederse başka bir kablo ya da USB bağlantı noktası dene."
 
 msgid "The USB link is already set up"
 msgstr "USB bağlantısı zaten kurulu"
@@ -7900,7 +7962,7 @@ msgid "The address looks like 192.168.1.20:37099, with the port after a colon. C
 msgstr "Adres 192.168.1.20:37099 gibi görünür, bağlantı noktası iki noktadan sonra gelir. Adresi eşleştirme ekranından kopyala."
 
 msgid "The animation that belongs to the wait screen you use. Simple if it has none."
-msgstr ""
+msgstr "Kullandığın bekleme ekranının animasyonu. Yoksa Basit."
 
 msgid "The app"
 msgstr "Uygulama"
@@ -7910,7 +7972,7 @@ msgid "The app is sending a picture of {width} by {height}, which is larger than
 msgstr "Uygulama {width}×{height} boyutunda bir görüntü gönderiyor. Bu, Telescope'un kabul ettiğinden büyük. Ayarlarında çözünürlüğü düşür."
 
 msgid "The arrow keys move it"
-msgstr ""
+msgstr "Ok tuşları taşır"
 
 msgid "The battery level that counts as low, also while charging if the level keeps dropping."
 msgstr "Şarj olurken seviye düşmeye devam ediyorsa bile düşük sayılan pil seviyesi."
@@ -7933,7 +7995,7 @@ msgstr "Sertifika bu bilgisayarın kendisine ait olduğu için tarayıcı bağla
 
 #, python-brace-format
 msgid "The camera answered with an error ({code})."
-msgstr ""
+msgstr "Kamera bir hatayla yanıt verdi ({code})."
 
 #, python-brace-format
 msgid "The camera can't feed H.264 at {size} on this phone"
@@ -7946,13 +8008,13 @@ msgid "The camera can't take a JPEG with its image quality locked to RAW."
 msgstr "Kamera, görüntü kalitesi RAW olarak kilitliyken JPEG çekemez."
 
 msgid "The camera can't use this right now."
-msgstr ""
+msgstr "Kamera bunu şu an kullanamıyor."
 
 msgid "The camera couldn't take the photo."
 msgstr "Kamera fotoğrafı çekemedi."
 
 msgid "The camera didn't take this key."
-msgstr ""
+msgstr "Kamera bu tuşu kabul etmedi."
 
 msgid "The camera didn't turn back on"
 msgstr "Kamera yeniden açılmadı"
@@ -7961,10 +8023,10 @@ msgid "The camera didn't turn back on. Another app may be using it."
 msgstr "Kamera yeniden açılmadı. Başka bir uygulama kullanıyor olabilir."
 
 msgid "The camera gives no video address Telescope can use. It has to be on the camera itself."
-msgstr ""
+msgstr "Kamera Telescope'un kullanabileceği bir video adresi vermiyor. Kameranın kendisinde olmalı."
 
 msgid "The camera has nothing at that address. Check the path at the end of it."
-msgstr ""
+msgstr "Kamera bu adreste hiçbir şey bulamadı. Sonundaki yolu kontrol et."
 
 msgid "The camera is already taking a photo."
 msgstr "Kamera zaten bir fotoğraf çekiyor."
@@ -7982,7 +8044,7 @@ msgid "The camera is producing fewer frames than requested. Dim light lowers the
 msgstr "Kamera istenenden daha az kare üretiyor. Loş ışık kare hızını düşürür."
 
 msgid "The camera isn't answering. Your changes don't reach it."
-msgstr ""
+msgstr "Kamera yanıt vermiyor. Değişikliklerin ona ulaşmıyor."
 
 msgid "The camera only sent part of the photo. The part that arrived is saved."
 msgstr "Kamera fotoğrafın sadece bir kısmını gönderdi. Ulaşan kısım kaydedildi."
@@ -7994,17 +8056,17 @@ msgid "The camera turned down the user name or password. Check them in the strea
 msgstr "Kamera kullanıcı adını ya da şifreyi reddetti. Yayın adresindeki bilgileri denetle."
 
 msgid "The camera uses its own automatic settings."
-msgstr ""
+msgstr "Kamera kendi otomatik ayarlarını kullanır."
 
 msgid "The camera's certificate isn't trusted. Use an http:// address if it has one."
-msgstr ""
+msgstr "Kameranın sertifikası güvenilir değil. Varsa bir http:// adresi kullan."
 
 msgid "The camera's key"
-msgstr ""
+msgstr "Kameranın anahtarı"
 
 #, python-brace-format
 msgid "The camera's message: {text}"
-msgstr ""
+msgstr "Kameranın mesajı: {text}"
 
 msgid "The camera's mode doesn't allow that setting."
 msgstr "Kameranın modu bu ayara izin vermiyor."
@@ -8017,7 +8079,7 @@ msgid "The cameras weren't removed: {message}"
 msgstr "Kameralar kaldırılamadı: {message}"
 
 msgid "The cards and the preview follow the source picked here."
-msgstr ""
+msgstr "Kartlar ve önizleme buradan seçilen kaynağı izler."
 
 #. Show Details, visit this website, Advanced and Proceed are what Safari and Chrome call their buttons: use the names those browsers show in your language
 msgid ""
@@ -8047,7 +8109,7 @@ msgid "The computer is low on memory."
 msgstr "Bilgisayarın belleği azalıyor."
 
 msgid "The computer is out of memory. Closing other programs helps."
-msgstr ""
+msgstr "Bilgisayarın belleği doldu. Diğer programları kapatmak yardımcı olur."
 
 msgid "The computer is running on battery."
 msgstr "Bilgisayar pil ile çalışıyor."
@@ -8059,7 +8121,7 @@ msgid "The computer is too slow for the effects in use."
 msgstr "Bilgisayar, kullanılan efektler için çok yavaş."
 
 msgid "The connection can't carry the video in time. A cable or a lower bitrate helps."
-msgstr ""
+msgstr "Bağlantı videoyu zamanında taşıyamıyor. Bir kablo ya da daha düşük bit hızı yardımcı olur."
 
 #, python-brace-format
 msgid "The connection is set to USB only: {why}. Switch to Auto to use Wi-Fi instead."
@@ -8067,7 +8129,7 @@ msgstr "Bağlantı sadece USB'ye ayarlı: {why}. Wi-Fi kullanmak için Otomatik'
 
 #, python-brace-format
 msgid "The connection is slow: {n} Mbps"
-msgstr ""
+msgstr "Bağlantı yavaş: {n} Mbps"
 
 #, python-brace-format
 msgid "The connection is slow: {n} fps"
@@ -8127,10 +8189,10 @@ msgid "The exact value to set"
 msgstr "Ayarlanacak tam değer"
 
 msgid "The file isn't deleted."
-msgstr ""
+msgstr "Dosya silinmez."
 
 msgid "The file was damaged. A copy from an earlier start was loaded, including your paired phones."
-msgstr ""
+msgstr "Dosya bozulmuş. Telefonların da dahil olduğu eşleştirmelerin olduğu önceki bir başlangıçtan bir kopya yüklendi."
 
 msgid "The folder has to have the same name as the plugin, using only lowercase letters, digits and _ (starting with a letter)."
 msgstr "Klasör, eklentiyle aynı ada sahip olmalı ve sadece küçük harfler, rakamlar ve _ içermelidir (bir harfle başlamalıdır)."
@@ -8139,13 +8201,13 @@ msgid "The graphics card"
 msgstr "Ekran kartı"
 
 msgid "The graphics card couldn't decode the phone's H.265"
-msgstr ""
+msgstr "Grafik kartı telefonun H.265'ini çözemedi"
 
 msgid "The graphics card is busy"
 msgstr "Grafik kartı meşgul"
 
 msgid "The graphics card is too slow for this. Fewer effects or a lower resolution helps."
-msgstr ""
+msgstr "Grafik kartı bunun için çok yavaş. Daha az efekt ya da daha düşük çözünürlük yardımcı olur."
 
 msgid "The graphics card was too slow"
 msgstr "Grafik kartı çok yavaştı"
@@ -8157,7 +8219,7 @@ msgid "The high quality cutout didn't load on this computer. The normal one is u
 msgstr "Yüksek kaliteli kırpma bu bilgisayara yüklenemedi. Bunun yerine normal olan kullanılıyor."
 
 msgid "The image is too big to open"
-msgstr ""
+msgstr "Resim açmak için çok büyük"
 
 #, python-brace-format
 msgid "The installer stopped (code {code}). This copy of Telescope wasn't changed."
@@ -8170,7 +8232,7 @@ msgid "The language of every text in the app"
 msgstr "Uygulamadaki her metnin dili"
 
 msgid "The last camera can only be changed."
-msgstr ""
+msgstr "Son kamera sadece değiştirilebilir."
 
 msgid "The last start of Telescope closed while it was looking for graphics cards. Telescope now draws on the processor and doesn't look again until it is updated."
 msgstr "Telescope'un son açılışı grafik kartı ararken kapandı. Telescope artık çizimi işlemcide yapıyor ve güncellenene kadar yeniden bakmıyor."
@@ -8188,7 +8250,7 @@ msgid "The latest stable build is {version}."
 msgstr "En son Kararlı derleme {version}."
 
 msgid "The layout goes out through this camera. First add another one that is only in the layout."
-msgstr ""
+msgstr "Düzen bu kamera üzerinden gider. Önce sadece düzende olan başka bir tane ekle."
 
 msgid "The level needs a phone's motion sensors."
 msgstr "Su terazisi için telefonun hareket sensörleri gerekir."
@@ -8200,33 +8262,50 @@ msgid "The light is mixed or coloured. White balance was not changed."
 msgstr "Işık karışık veya renkli. Beyaz dengesi değiştirilmedi."
 
 msgid "The microphone stopped."
+msgstr "Mikrofon durdu."
+
+#, python-brace-format
+msgid ""
+"The new version needs these permissions as well:\n"
+"\n"
+"{permissions}\n"
+"\n"
+"Version {version} stays on if you don't update."
 msgstr ""
+"Yeni sürüm şu izinlere de ihtiyaç duyuyor:\n"
+"\n"
+"{permissions}\n"
+"\n"
+"Güncellemezsen {version} sürümü açık kalır."
 
 msgid "The numbers are about this camera while several stream."
-msgstr ""
+msgstr "Sayılar, birkaçı yayın yaparken bu kameraya aittir."
 
 #, python-brace-format
 msgid "The old link could work again after Telescope restarts. Delete {file} in Telescope's settings folder. Saving failed: {error}"
-msgstr ""
+msgstr "Eski bağlantı Telescope yeniden başladıktan sonra yeniden çalışabilir. Telescope'un ayarlar klasöründeki {file} dosyasını sil. Kaydetme başarısız: {error}"
 
 #, python-brace-format
 msgid "The old link is gone, but the new links only work until Telescope closes unless saving works again. Saving failed: {error}"
-msgstr ""
+msgstr "Eski bağlantı gitti, ama yeni bağlantılar kaydetme yeniden çalışmadıkça Telescope kapanana kadar çalışır. Kaydetme başarısız: {error}"
 
 msgid "The older layout of that name is gone after this."
-msgstr ""
+msgstr "Bu adla olan eski düzen bundan sonra silinir."
+
+msgid "The one in the preview"
+msgstr "Önizlemedeki"
 
 msgid "The phone already has a newer Telescope app."
 msgstr "Telefonda zaten daha yeni bir Telescope uygulaması var."
 
 msgid "The phone and this computer have to be on the same Wi-Fi."
-msgstr ""
+msgstr "Telefon ve bu bilgisayar aynı Wi-Fi'da olmalı."
 
 msgid "The phone app that streams the camera to this computer"
 msgstr "Kamerayı bu bilgisayara yayınlayan telefon uygulaması"
 
 msgid "The phone can't show Preview in its slow motion mode. Close Preview on the phone, then pick the rate again."
-msgstr ""
+msgstr "Telefon yavaş çekim modunda Önizleme'yi gösteremiyor. Telefonda Önizleme'yi kapat, sonra oranı yeniden seç."
 
 msgid "The phone couldn't start its microphone"
 msgstr "Telefon mikrofonunu başlatamadı"
@@ -8257,7 +8336,7 @@ msgid "The phone got hot and lowered the frame rate to {fps} fps."
 msgstr "Telefon ısındı ve kare hızını {fps} fps değerine düşürdü."
 
 msgid "The phone has no room for the photo. Free up some space on it and try again."
-msgstr ""
+msgstr "Telefonda fotoğraf için yer yok. Biraz yer aç ve tekrar dene."
 
 msgid ""
 "The phone hasn't given Telescope camera access.\n"
@@ -8293,7 +8372,7 @@ msgstr "Telefon daha yavaş ve genellikle kalabalık olan 2,4 GHz Wi-Fi ağına 
 
 #, python-brace-format
 msgid "The phone is still using {live}, probably because the scene is too dark or too close for {tele}."
-msgstr ""
+msgstr "Telefon hâlâ {live} kullanıyor, büyük ihtimalle sahne {tele} için çok karanlık ya da çok yakın."
 
 msgid "The phone is streaming to another computer."
 msgstr "Telefon başka bir bilgisayara yayın yapıyor."
@@ -8322,7 +8401,7 @@ msgid "The phone needs Android 12 or newer"
 msgstr "Telefonun Android 12 ya da daha yeni olması gerekiyor"
 
 msgid "The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin."
-msgstr ""
+msgstr "Telefonun 8 bit H.264 ya da H.265 göndermesi gerekiyor. Moblin'de video codec'ini H.264/AVC olarak ayarla."
 
 msgid "The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink."
 msgstr "Telefonun H.264'ü standart renkle göndermesi gerekiyor. LensLink'te HEVC, HDR ve Log'u kapat."
@@ -8336,16 +8415,16 @@ msgid "The phone rejected the request to start streaming ({error})."
 msgstr "Telefon yayını başlatma isteğini reddetti ({error})."
 
 msgid "The phone sends the smallest picture that still fills the virtual camera, which is easier for this computer to decode. It moves up to the picked size when you zoom in or use Auto framing."
-msgstr ""
+msgstr "Telefon, bu bilgisayarın çözmesi daha kolay olsun diye sanal kamerayı dolduran en küçük resmi gönderir. Yakınlaştırdığında ya da Otomatik kadrajlama kullandığında seçtiğin boyuta yükselir."
 
 msgid "The phone sent data this version can't read. Update both apps to the same version."
 msgstr "Telefon bu sürümün okuyamadığı veriler gönderdi. Her iki uygulamayı da aynı sürüme güncelle."
 
 msgid "The phone sent too much for one photo. The files that came first are saved."
-msgstr ""
+msgstr "Telefon bir fotoğraf için çok fazla gönderdi. İlk gelen dosyalar kaydedildi."
 
 msgid "The phone sets this itself at this frame rate. Pick 30 fps to use your own setting."
-msgstr ""
+msgstr "Telefon bu kare hızında bunu kendisi ayarlar. Kendi ayarını kullanmak için 30 fps seç."
 
 msgid "The phone stopped streaming"
 msgstr "Telefon yayın yapmayı durdurdu"
@@ -8354,16 +8433,16 @@ msgid "The phone took too long to take the photo."
 msgstr "Telefonun fotoğrafı çekmesi çok uzun sürdü."
 
 msgid "The phone wouldn't start its slow motion mode."
-msgstr ""
+msgstr "Telefon yavaş çekim modunu başlatamadı."
 
 msgid "The phone's H.264 encoder stopped"
 msgstr "Telefonun H.264 kodlayıcısı durdu"
 
 msgid "The phone's H.265 encoder stopped working"
-msgstr ""
+msgstr "Telefonun H.265 kodlayıcısı çalışmayı durdurdu"
 
 msgid "The phone's H.265 encoder was too slow"
-msgstr ""
+msgstr "Telefonun H.265 kodlayıcısı çok yavaştı"
 
 msgid "The phone's Wi-Fi signal is weak. Moving it closer to the router or plugging in a cable will help the most."
 msgstr "Telefonun Wi-Fi sinyali zayıf. Modeme yaklaştırmak veya bir kablo takmak en çok faydayı sağlar."
@@ -8397,23 +8476,23 @@ msgstr ""
 "Telefonda bir izin istemi veya hata olup olmadığını kontrol et."
 
 msgid "The phone's camera stopped working"
-msgstr ""
+msgstr "Telefonun kamerası çalışmayı durdurdu"
 
 msgid "The phone's microphone is in use"
 msgstr "Telefonun mikrofonu kullanımda"
 
 msgid "The phone's microphone stops working in call apps too."
-msgstr ""
+msgstr "Telefonun mikrofonu çağrı uygulamalarında da çalışmayı durdurur."
 
 msgid "The phone's slow motion mode was no faster than the usual one here."
-msgstr ""
+msgstr "Telefonun yavaş çekim modu burada normal moddan hızlı değildi."
 
 #, python-brace-format
 msgid "The photo arrived late. Saved {name}"
 msgstr "Fotoğraf geç ulaştı. {name} kaydedildi"
 
 msgid "The photo is kept on the phone and comes over later."
-msgstr ""
+msgstr "Fotoğraf telefonda tutulur ve sonra gelir."
 
 msgid "The photo is too big to stack in the memory there is"
 msgstr "Fotoğraf, mevcut bellekte yığınlanamayacak kadar büyük"
@@ -8437,7 +8516,7 @@ msgstr[0] "Fotoğraflar geç geldi. {name} ve {n} tane daha kaydedildi"
 msgstr[1] "Fotoğraflar geç geldi. {name} ve {n} tane daha kaydedildi"
 
 msgid "The picture already looks right."
-msgstr ""
+msgstr "Resim zaten doğru görünüyor."
 
 msgid "The picture can wobble for a moment during the switch."
 msgstr "Geçiş sırasında görüntü bir anlığına titreyebilir."
@@ -8446,19 +8525,19 @@ msgid "The picture changed. Take the empty room again."
 msgstr "Görüntü değişti. Boş odayı tekrar çek."
 
 msgid "The picture needs a camera that has no virtual camera of its own."
-msgstr ""
+msgstr "Resim, kendi sanal kamerası olmayan bir kamera gerektiriyor."
 
 msgid "The picture returns once Camera access is turned on in the phone's quick settings."
-msgstr ""
+msgstr "Telefonun hızlı ayarlarında Kamera erişimi açıldığında resim geri döner."
 
 msgid "The picture returns once the camera opens again. Restart the phone if that takes long."
-msgstr ""
+msgstr "Kamera yeniden açıldığında resim geri döner. Uzun sürerse telefonu yeniden başlat."
 
 msgid "The picture shows in this window. Other apps can't use it as a camera on macOS yet."
 msgstr "Görüntü bu pencerede gösterilir. Diğer uygulamalar bunu macOS'te henüz kamera olarak kullanamaz."
 
 msgid "The picture stopped in the phone's slow motion mode."
-msgstr ""
+msgstr "Resim telefonun yavaş çekim modunda durdu."
 
 msgid "The plugin can't be switched on until there's a download for this computer."
 msgstr "Bu bilgisayar için bir indirme olana kadar eklenti açılamaz."
@@ -8493,22 +8572,22 @@ msgstr "Eklentinin dosyaları okunamadı."
 
 #, python-brace-format
 msgid "The plugin's folder ({folder}) is deleted from the plugins folder."
-msgstr ""
+msgstr "Eklentinin klasörü ({folder}) eklentiler klasöründen silinir."
 
 msgid "The preset the shortcut applies"
 msgstr "Kısayolun uyguladığı ön ayar"
 
 msgid "The preview is in its own window"
-msgstr ""
+msgstr "Önizleme kendi penceresinde"
 
 msgid "The processor"
 msgstr "İşlemci"
 
 msgid "The processor is decoding for a while because the graphics card was too slow."
-msgstr ""
+msgstr "İşlemci bir süre çözüyor çünkü grafik kartı çok yavaştı."
 
 msgid "The processor is too slow for this. Fewer effects or a lower resolution helps."
-msgstr ""
+msgstr "İşlemci bunun için çok yavaş. Daha az efekt ya da daha düşük çözünürlük yardımcı olur."
 
 msgid "The resolution and FPS are already at their lowest."
 msgstr "Çözünürlük ve FPS zaten en düşük seviyede."
@@ -8520,7 +8599,7 @@ msgid "The right picture's brightness and colour now follow the left one's."
 msgstr "Sağdaki görüntünün parlaklığı ve rengi artık soldakini takip ediyor."
 
 msgid "The run ends after this many. More photos bring out fainter things."
-msgstr ""
+msgstr "Çalışma bu kadar fotoğraftan sonra biter. Daha fazla fotoğraf daha soluk şeyleri ortaya çıkarır."
 
 msgid "The script is on the phone's screen."
 msgstr "Metin telefonun ekranında."
@@ -8565,7 +8644,7 @@ msgid "The sound server didn't answer (pactl list failed)."
 msgstr "Ses sunucusu yanıt vermedi (pactl list başarısız oldu)."
 
 msgid "The source stays in your sources."
-msgstr ""
+msgstr "Kaynak kaynaklarında kalır."
 
 #, python-brace-format
 msgid "The stream from {name} stopped unexpectedly"
@@ -8585,14 +8664,14 @@ msgid "The teleprompter only works with a phone as the camera."
 msgstr "Prompter sadece kamera olarak telefon kullanıldığında çalışır."
 
 msgid "The top one in this list is in front. Drag it to another layer."
-msgstr ""
+msgstr "Bu listedeki en üstteki önde. Başka bir katmana sürükle."
 
 msgid "The two pictures were taken within half a frame of each other."
 msgstr "İki görüntü birbirinden yarım kare aralıkla çekildi."
 
 #, python-brace-format
 msgid "The update couldn't be unpacked: {error}"
-msgstr ""
+msgstr "Güncelleme açılamadı: {error}"
 
 msgid "The update failed."
 msgstr "Güncelleme başarısız oldu."
@@ -8605,10 +8684,10 @@ msgid "The update wasn't installed while {file} is in use. Try again after a res
 msgstr "{file} kullanımdayken güncelleme yüklenmedi. Yeniden başlattıktan sonra tekrar dene."
 
 msgid "The v4l2loopback on this computer can only change its cameras while nothing uses them."
-msgstr ""
+msgstr "Bu bilgisayardaki v4l2loopback kameralarını sadece hiçbir şey kullanmıyorken değiştirebilir."
 
 msgid "The video is in H.265, which this computer decodes on the processor. Switch the app or camera to H.264 or try a lower resolution or FPS."
-msgstr ""
+msgstr "Video H.265 ve bu bilgisayar bunu işlemcide çözer. Uygulamayı ya da kamerayı H.264'e geçir ya da daha düşük çözünürlük ya da FPS dene."
 
 msgid "The video is paused while the phone takes a photo"
 msgstr "Telefon fotoğraf çekerken video duraklatıldı"
@@ -8634,7 +8713,7 @@ msgstr "Sanal kamera {device} {format} olarak ayarlı, Telescope bunu yazamıyor
 
 #, python-brace-format
 msgid "The virtual camera {name} isn't set up yet."
-msgstr ""
+msgstr "{name} sanal kamerası henüz kurulmadı."
 
 msgid "The virtual microphone stopped taking audio."
 msgstr "Sanal mikrofon ses almayı durdurdu."
@@ -8643,7 +8722,7 @@ msgid "The vision pack couldn't be installed."
 msgstr "Vision paketi yüklenemedi."
 
 msgid "The way back here when the other buttons are hidden."
-msgstr ""
+msgstr "Diğer düğmeler gizliyken buraya dönmenin yolu."
 
 msgid "The web address that gets a request when the sign goes on or off air"
 msgstr "Tabela yayına geçtiğinde veya yayından çıktığında istek alan web adresi"
@@ -8671,10 +8750,10 @@ msgid "There are no Mac updates yet. Get new versions from the Telescope website
 msgstr "Mac için henüz güncelleme yok. Yeni sürümleri Telescope web sitesinden indir."
 
 msgid "There are no presets yet"
-msgstr ""
+msgstr "Henüz ön ayar yok"
 
 msgid "There are no saved layouts yet"
-msgstr ""
+msgstr "Henüz kayıtlı düzen yok"
 
 msgid "There are none to remove"
 msgstr "Kaldırılacak hiçbir şey yok"
@@ -8701,10 +8780,10 @@ msgid "There's no nightly release yet."
 msgstr "Henüz bir Nightly sürümü yok."
 
 msgid "There's no room for another clone. Clear them to start again."
-msgstr ""
+msgstr "Başka bir klon için yer yok. Baştan başlamak için temizle."
 
 msgid "There's no room for the photo on this computer. Free up some space and try again."
-msgstr ""
+msgstr "Bu bilgisayarda fotoğraf için yer yok. Biraz yer aç ve tekrar dene."
 
 msgid "There's no stable release yet."
 msgstr "Henüz kararlı bir sürüm yok."
@@ -8716,20 +8795,24 @@ msgid "There's no vision pack for this computer."
 msgstr "Bu bilgisayar için vision paketi yok."
 
 msgid "There's nothing new to save in this layout."
-msgstr ""
+msgstr "Bu düzende kaydedilecek yeni bir şey yok."
 
 msgid "There's one choice for all your paired phones."
-msgstr ""
+msgstr "Eşleştirilmiş tüm telefonların için tek bir seçenek var."
 
 msgid "There's only one photo mode here"
-msgstr ""
+msgstr "Burada sadece bir fotoğraf modu var"
 
 #, python-brace-format
 msgid "There's room for {n} layouts. Delete one first."
-msgstr ""
+msgstr "{n} düzen için yer var. Önce birini sil."
 
 msgid "These are the same for every layout."
-msgstr ""
+msgstr "Bunlar her düzen için aynı."
+
+#, python-brace-format
+msgid "These can also name a camera that isn't in the preview: {cards}"
+msgstr "Bunlar önizlemede olmayan bir kamerayı da adlandırabilir: {cards}"
 
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
@@ -8779,16 +8862,16 @@ msgid "This camera can't take that kind of photo."
 msgstr "Bu kamera böyle bir fotoğraf çekemez."
 
 msgid "This camera doesn't have this control"
-msgstr ""
+msgstr "Bu kamerada bu denetim yok"
 
 msgid "This camera needs a newer version of Telescope."
-msgstr ""
+msgstr "Bu kamera Telescope'un daha yeni bir sürümünü gerektiriyor."
 
 msgid "This camera's microphone doesn't go through Telescope. Pick it as the microphone in the app that uses the camera instead."
 msgstr "Bu kameranın mikrofonu Telescope üzerinden geçmez. Bunun yerine kamerayı kullanan uygulamada mikrofon olarak onu seç."
 
 msgid "This can take a minute on a slow computer."
-msgstr ""
+msgstr "Yavaş bir bilgisayarda bu bir dakika sürebilir."
 
 #. added under "Starting Telescope…" while the app starts on Windows. The scan is Windows checking new program files
 msgid "This can take a minute while Windows runs a security scan."
@@ -8805,17 +8888,17 @@ msgstr "Bu bilgisayar, Telescope'un USB kabloyu adb olmadan kullanmasına zaten 
 
 #, python-brace-format
 msgid "This computer can't keep up with the {picked} you picked. The stream returns to it once there is room. Use what I picked switches to it now, even if the video stutters."
-msgstr ""
+msgstr "Bu bilgisayar seçtiğin {picked} ile yetişemiyor. Yer açıldığında yayın tekrar buna döner. Seçtiğimi kullan buna hemen geçer, video takılsa bile."
 
 msgid "This computer can't keep up with what you picked for them. They return to it once there is room. Use what I picked switches to it now, even if the video stutters."
-msgstr ""
+msgstr "Bu bilgisayar onlar için seçtiğin şeye yetişemiyor. Yer açıldığında tekrar buna dönerler. Seçtiğimi kullan buna hemen geçer, video takılsa bile."
 
 #, python-brace-format
 msgid "This computer can't reach {phone} yet. Unlock it, tap the USB notification, pick File transfer and try again."
 msgstr "Bu bilgisayar henüz {phone} telefonuna ulaşamıyor. Kilidini aç, USB bildirimine dokun, Dosya aktarımı'nı seç ve yeniden dene."
 
 msgid "This computer couldn't keep up with the size and frame rate you picked. The phone sends a lighter stream until there is room for them again."
-msgstr ""
+msgstr "Bu bilgisayar seçtiğin boyut ve kare hızına yetişemedi. Yeniden yer açılana kadar telefon daha hafif bir yayın gönderir."
 
 #, python-brace-format
 msgid "This computer couldn't open {phone}. Unplug it, plug it back in and try again."
@@ -8838,16 +8921,19 @@ msgid "This computer isn't connected to a network. Reconnect it, or plug the pho
 msgstr "Bu bilgisayar bir ağa bağlı değil. Yeniden bağla ya da telefonu USB kablosuyla tak."
 
 msgid "This computer isn't on a network"
-msgstr ""
+msgstr "Bu bilgisayar bir ağa bağlı değil"
 
 msgid "This computer isn't on a network right now. Pair over USB."
 msgstr "Bu bilgisayar şu anda bir ağda değil. USB üzerinden eşleştir."
 
 msgid "This computer was too slow for H.265"
-msgstr ""
+msgstr "Bu bilgisayar H.265 için çok yavaş"
+
+msgid "This computer's version of Telescope can't receive SRT. Add an RTMP stream instead."
+msgstr "Bu bilgisayarın Telescope sürümü SRT alamaz. Bunun yerine bir RTMP yayını ekle."
 
 msgid "This counts for every camera."
-msgstr ""
+msgstr "Bu her kamera için geçerli."
 
 #, python-brace-format
 msgid "This desktop doesn't offer global shortcuts to apps ({why})."
@@ -8879,13 +8965,13 @@ msgid "This is a source checkout. Update it with git."
 msgstr "Bu bir kaynak kod kopyasıdır. Git ile güncelle."
 
 msgid "This is the vision pack, not a plugin. It's being checked and installed in the background."
-msgstr ""
+msgstr "Bu bir eklenti değil, görüntü paketi. Arka planda kontrol edilip yükleniyor."
 
 msgid "This isn't a .cube LUT because the size is missing."
 msgstr "Boyut eksik olduğundan bu bir .cube LUT değil."
 
 msgid "This isn't available on macOS yet."
-msgstr ""
+msgstr "Bu, macOS'ta henüz kullanılamıyor."
 
 msgid "This lens and mode have no extra noise reduction or sharpening to offer"
 msgstr "Bu lens ve modda ek gürültü azaltma veya keskinleştirme yok"
@@ -8907,7 +8993,7 @@ msgstr "Bu lens beyaz dengesini ayarlayamaz ya da sabitleyemez."
 
 #, python-brace-format
 msgid "This lens goes up to {n} fps"
-msgstr ""
+msgstr "Bu lens {n} fps'e kadar çıkıyor"
 
 msgid "This lens has no Night mode to offer"
 msgstr "Bu lensin sunabileceği bir Gece modu yok"
@@ -8928,7 +9014,7 @@ msgid "This needs adb, which comes with Android's platform tools."
 msgstr "Bunun için Android'in platform araçlarıyla gelen adb gerekiyor."
 
 msgid "This one isn't saved yet. Use Save as new."
-msgstr ""
+msgstr "Bu henüz kaydedilmedi. Yeni olarak kaydet'i kullan."
 
 #, python-brace-format
 msgid "This one-time download (about {mb} MB) gives the Background cutout cleaner edges."
@@ -8967,7 +9053,7 @@ msgid "This plugin can't be switched off. Telescope needs it to work."
 msgstr "Bu eklenti kapatılamaz. Telescope'un çalışması için buna ihtiyacı var."
 
 msgid "This plugin has technical limitations that will likely never get resolved."
-msgstr ""
+msgstr "Bu eklentinin teknik sınırlamaları var ve büyük ihtimalle hiç çözülmeyecek."
 
 msgid "This plugin is always on while `telescope-rs dev --plugin` loads it."
 msgstr "`telescope-rs dev --plugin` eklentiyi yüklediği sürece bu eklenti her zaman açıktır."
@@ -8992,7 +9078,7 @@ msgid "This version of Telescope encrypts the connection to {phone}, which needs
 msgstr "Bu Telescope sürümü {phone} ile bağlantıyı şifreliyor, bu da yeni bir eşleştirme gerektiriyor. Kaynak ekle'ye tıkla ve kodu yeniden tara."
 
 msgid "This virtual camera isn't set up yet."
-msgstr ""
+msgstr "Bu sanal kamera henüz kurulmadı."
 
 msgid "Those corners were bunched up or in a line and weren't used. Mark the sheet again with a point on each corner."
 msgstr "Bu köşeler birbirine çok yakındı veya bir çizgi üzerindeydi ve kullanılmadı. Her köşeye bir nokta koyarak sayfayı tekrar işaretle."
@@ -9004,10 +9090,10 @@ msgid "Throttling"
 msgstr "Hız kısıtlama"
 
 msgid "Through PipeWire on this computer"
-msgstr ""
+msgstr "Bu bilgisayardaki PipeWire üzerinden"
 
 msgid "Through Spout on this computer"
-msgstr ""
+msgstr "Bu bilgisayardaki Spout üzerinden"
 
 msgid "Throughput"
 msgstr "Aktarım hızı"
@@ -9047,7 +9133,7 @@ msgid "Tolerance"
 msgstr "Tolerans"
 
 msgid "Tonight's moon"
-msgstr ""
+msgstr "Bu geceki ay"
 
 msgid "Too dark"
 msgstr "Çok karanlık"
@@ -9129,13 +9215,16 @@ msgid "Try lower quality."
 msgstr "Daha düşük kalite dene."
 
 msgid "Try something in the copy without losing this one."
-msgstr ""
+msgstr "Kopyada bir şey dene, bu birini kaybetmeden."
 
 msgid "Try this if the link above doesn't open on a device."
-msgstr ""
+msgstr "Yukarıdaki bağlantı bir cihazda açılmazsa bunu dene."
 
 msgid "Tungsten"
 msgstr "Akkor"
+
+msgid "Turn cameras on"
+msgstr "Kameraları aç"
 
 msgid "Turn every filter off to see the picture without them."
 msgstr "Görüntüyü filtreler olmadan görmek için tüm filtreleri kapat."
@@ -9158,6 +9247,12 @@ msgstr "Kablosuz hata ayıklamayı aç ve telefonu bu bilgisayarla aynı ağda t
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
 msgstr "Önce telefon mikrofonunu aç. Kamera kapalıyken sadece mikrofon yayın yapar."
 
+msgid "Turn the camera back on."
+msgstr "Kamerayı yeniden aç."
+
+msgid "Turn the camera off for every app. The sound carries on."
+msgstr "Kamerayı tüm uygulamalar için kapat. Ses devam eder."
+
 msgid "Turn the effect off and set every slider back to default."
 msgstr "Efekti kapat ve tüm kaydırıcıları varsayılana sıfırla."
 
@@ -9168,7 +9263,7 @@ msgid "Turn the left eye's picture to line it up with the right."
 msgstr "Sol gözün görüntüsünü sağ gözle hizalanacak şekilde çevir."
 
 msgid "Turn the microphone on to use this"
-msgstr ""
+msgstr "Bunu kullanmak için mikrofonu aç"
 
 msgid "Turn the phone's camera back on."
 msgstr "Telefonun kamerasını tekrar aç."
@@ -9177,7 +9272,7 @@ msgid "Turn the phone's camera off and keep streaming its mic."
 msgstr "Telefonun kamerasını kapat ve mikrofonundan yayın yapmaya devam et."
 
 msgid "Turn the picture by hand. Auto-rotate is added on top."
-msgstr ""
+msgstr "Resmi elle döndür. Otomatik döndürme üstüne eklenir."
 
 msgid "Turn the picture over when the phone is turned upside down."
 msgstr "Telefon baş aşağı çevrildiğinde görüntüyü ters çevir."
@@ -9217,7 +9312,7 @@ msgid "Two streams required"
 msgstr "İki yayın gerekli"
 
 msgid "Type a name"
-msgstr ""
+msgstr "Bir ad yaz"
 
 msgid "Type or paste what you want to read on the phone."
 msgstr "Telefonda okumak istediğin metni yaz veya yapıştır."
@@ -9278,13 +9373,13 @@ msgid "Undo"
 msgstr "Geri al"
 
 msgid "Undo brings it back."
-msgstr ""
+msgstr "Geri al, bunu geri getirir."
 
 msgid "Undo delete"
-msgstr ""
+msgstr "Silmeyi geri al"
 
 msgid "Undo update"
-msgstr ""
+msgstr "Güncellemeyi geri al"
 
 msgid "Undo what the AI changed"
 msgstr "Yapay zekanın değiştirdiklerini geri al"
@@ -9329,7 +9424,7 @@ msgid "Unpin"
 msgstr "Sabitlemeyi kaldır"
 
 msgid "Unpin from the status bar"
-msgstr ""
+msgstr "Durum çubuğundan sabitlemeyi kaldır"
 
 msgid "Update"
 msgstr "Güncelle"
@@ -9338,13 +9433,13 @@ msgid "Update Telescope on the phone to add it"
 msgstr "Eklemek için telefondaki Telescope'u güncelle"
 
 msgid "Update Telescope on this computer to add it"
-msgstr ""
+msgstr "Eklemek için bu bilgisayarda Telescope'u güncelle"
 
 msgid "Update and restart"
 msgstr "Güncelle ve yeniden başlat"
 
 msgid "Update in the menu saves the changes."
-msgstr ""
+msgstr "Menüdeki Güncelle değişiklikleri kaydeder."
 
 msgid "Update over USB"
 msgstr "USB üzerinden güncelle"
@@ -9364,11 +9459,19 @@ msgstr "Telescope'u kullanıcın için yüklemek yerine arşivden çıkarılmı�
 
 #, python-brace-format
 msgid "Update {name}"
-msgstr ""
+msgstr "{name} güncelle"
+
+#, python-brace-format
+msgid "Update {plugin} to {version}?"
+msgstr "{plugin} {version} sürümüne güncellensin mi?"
 
 #, python-brace-format
 msgid "Updated to {version} automatically. The new version runs after Telescope restarts."
 msgstr "Otomatik olarak {version} sürümüne güncellendi. Yeni sürüm Telescope yeniden başlatıldıktan sonra çalışır."
+
+#, python-brace-format
+msgid "Updated to {version}. The new version runs after Telescope restarts."
+msgstr "{version} sürümüne güncellendi. Yeni sürüm Telescope yeniden başladıktan sonra çalışır."
 
 msgid "Updated. Close and reopen Telescope to finish."
 msgstr "Güncellendi. Tamamlamak için Telescope'u kapatıp yeniden aç."
@@ -9401,13 +9504,13 @@ msgid "Use USB or Wi-Fi, or let Telescope pick."
 msgstr "USB veya Wi-Fi kullan ya da seçimi Telescope'a bırak."
 
 msgid "Use a cable"
-msgstr ""
+msgstr "Bir kablo kullan"
 
 msgid "Use a fixed bitrate"
 msgstr "Sabit bit hızı kullan"
 
 msgid "Use autofocus, click the preview to focus on a point or set the distance yourself."
-msgstr ""
+msgstr "Otomatik odağı kullan, odağı bir noktaya almak için önizlemeye tıkla ya da mesafeyi kendin ayarla."
 
 msgid "Use default"
 msgstr "Varsayılanı kullan"
@@ -9416,7 +9519,7 @@ msgid "Use extra noise reduction and sharpening on the photo only, not the video
 msgstr "Videoda değil, sadece fotoğrafta ek gürültü azaltma ve keskinleştirme kullan. Fotoğrafın çekilmesi biraz daha uzun sürer."
 
 msgid "Use full colours with brighter text and lines. System follows your desktop's contrast setting."
-msgstr ""
+msgstr "Daha parlak metin ve çizgilerle tam renkleri kullan. Sistem masaüstünün kontrast ayarını takip eder."
 
 msgid "Use full quality"
 msgstr "Tam kaliteyi kullan"
@@ -9467,10 +9570,10 @@ msgstr "Seçtiğim boyutu kullan"
 
 #, python-brace-format
 msgid "Use the stream's sound as a microphone on this computer. Apps list it as “{name}”."
-msgstr ""
+msgstr "Yayının sesini bu bilgisayarda mikrofon olarak kullan. Uygulamalar onu “{name}” olarak listeler."
 
 msgid "Use what I picked"
-msgstr ""
+msgstr "Seçtiğimi kullan"
 
 msgid "Use zoom"
 msgstr "Yakınlaştır"
@@ -9480,7 +9583,7 @@ msgid "Use {phone} over the cable?"
 msgstr "{phone} kabloyla kullanılsın mı?"
 
 msgid "Uses H.265 with this phone again within a few seconds."
-msgstr ""
+msgstr "Bu telefonla H.265'i birkaç saniye içinde yeniden kullanır."
 
 msgid "Using adb"
 msgstr "adb kullanılıyor"
@@ -9534,7 +9637,11 @@ msgstr "Sürüm {version}"
 #. keep the <a href="{url}"> link
 #, python-brace-format
 msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."
-msgstr ""
+msgstr "Sürüm {version} çıktı. <a href=\"{url}\">Eklentinin sürüm sayfasından indir</a> ve buraya kur."
+
+#, python-brace-format
+msgid "Version {version} needs new permissions and waits for you."
+msgstr "{version} sürümü yeni izinler gerektiriyor ve senin onayını bekliyor."
 
 msgid "Version, log, bug reports and help."
 msgstr "Sürüm, günlük, hata raporları ve yardım."
@@ -9546,7 +9653,7 @@ msgid "Video"
 msgstr "Video"
 
 msgid "Video format"
-msgstr ""
+msgstr "Video biçimi"
 
 msgid "Video paused while exposing"
 msgstr "Pozlama sırasında video duraklatıldı"
@@ -9558,7 +9665,7 @@ msgid "Vignette"
 msgstr "Vinyet"
 
 msgid "Violet"
-msgstr ""
+msgstr "Mor"
 
 msgid "Virtual camera"
 msgstr "Sanal kamera"
@@ -9583,7 +9690,7 @@ msgid "Vulkan first"
 msgstr "Önce Vulkan"
 
 msgid "Vulkan first is the default. DirectX 12 first lets the graphics card pass pictures to effects without a copy through memory, which can use less processor with effects and more memory, depending on the card. A change applies after a restart."
-msgstr ""
+msgstr "Varsayılan sıra Vulkan önce. DirectX 12 önce seçilirse grafik kartı, belleğe kopyalamadan efektlere resim aktarabilir. Bu, karta göre efektlerle daha az işlemci, ama daha fazla bellek kullanabilir. Değişiklik, yeniden başlatmadan sonra uygulanır."
 
 msgid "W"
 msgstr "W"
@@ -9611,7 +9718,7 @@ msgid "Waiting for a phone that can take photos"
 msgstr "Fotoğraf çekebilen bir telefon bekleniyor"
 
 msgid "Waiting for admin access. Pick Yes when Windows asks."
-msgstr ""
+msgstr "Yönetici erişimi bekleniyor. Windows sorduğunda Evet'i seç."
 
 msgid "Waiting for camera"
 msgstr "Kamera bekleniyor"
@@ -9625,13 +9732,13 @@ msgid "Waiting for the app to send SRT to port {port}"
 msgstr "Uygulamanın SRT göndermesi bekleniyor. Bağlantı noktası: {port}"
 
 msgid "Waiting for the browser. Open the camera's link on the device or scan the code on the Browser camera card, then tap Start."
-msgstr ""
+msgstr "Tarayıcı bekleniyor. Kameranın bağlantısını cihazda aç ya da Tarayıcı kamerası kartındaki kodu tara, sonra Başlat'a dokun."
 
 msgid "Waiting for the first frame…"
 msgstr "İlk kare bekleniyor…"
 
 msgid "Waiting for the first picture"
-msgstr ""
+msgstr "İlk resim bekleniyor"
 
 msgid "Waiting for the first picture from the phone"
 msgstr "Telefondan ilk görüntü bekleniyor"
@@ -9667,7 +9774,7 @@ msgid "Warm"
 msgstr "Ilık"
 
 msgid "Warp"
-msgstr ""
+msgstr "Warp"
 
 msgid "Watch the 3D picture in a headset's browser on the same Wi-Fi."
 msgstr "3D görüntüyü aynı Wi-Fi'daki bir VR gözlüğünün tarayıcısında izle."
@@ -9695,7 +9802,7 @@ msgid "Webcams and capture cards can't be used on a Mac yet."
 msgstr "Web kameraları ve yakalama kartları henüz Mac'te kullanılamıyor."
 
 msgid "Webcams, cameras and phones connected to this computer."
-msgstr ""
+msgstr "Bu bilgisayara bağlı web kameraları, kameralar ve telefonlar."
 
 msgid "Webhook"
 msgstr "Webhook"
@@ -9723,7 +9830,7 @@ msgstr "Neler denenebilir"
 
 #, python-brace-format
 msgid "What you change now is lost when Telescope closes. Check that the drive isn't full and that Telescope may write to {folder}."
-msgstr ""
+msgstr "Şu an değiştirdiğin şey Telescope kapanınca kaybolur. Sürücünün dolu olmadığını ve Telescope'un {folder} klasörüne yazabildiğini kontrol et."
 
 msgid "What your phones call this computer."
 msgstr "Telefonlarının bu bilgisayara verdiği ad."
@@ -9736,7 +9843,7 @@ msgid "What {name} adds to every frame"
 msgstr "{name} her kareye ne ekliyor"
 
 msgid "What's here now stops unless you use it somewhere else too."
-msgstr ""
+msgstr "Burada şu an olanı başka bir yerde de kullanmazsan durur."
 
 msgid "What's new"
 msgstr "Yenilikler"
@@ -9750,8 +9857,14 @@ msgstr "Kamerayı hiçbir uygulama kullanmadığında (yayını ben başlatmış
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr "Kamerayı hiçbir uygulama kullanmadığında (sadece yayını Telescope başlattıysa)"
 
+msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr "Kapalıyken bir düzene tıklamak, onu sen gösterene kadar sadece düzenlemek için açar. Kısayollar ve ana pencere her zaman hemen geçer."
+
+msgid "When switched on, it can:"
+msgstr "Açıkken şunları yapabilir:"
+
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
-msgstr ""
+msgstr "Bilgisayar ya da ağ her kamerayı taşıyamadığında, hiçbir uygulamanın okumadığı ve düzendeki küçük olanlar önce küçülür."
 
 msgid "When the device is ready"
 msgstr "Cihaz hazır olduğunda"
@@ -9766,7 +9879,7 @@ msgid "When to stop streaming automatically"
 msgstr "Yayının otomatik olarak ne zaman durdurulacağı"
 
 msgid "Where the cards sit in the window and which buttons its bars have."
-msgstr ""
+msgstr "Kartların pencerede nerede durduğu ve çubuklarında hangi düğmelerin olduğu."
 
 msgid "Where the photos go. Click to open the folder."
 msgstr "Fotoğrafların gittiği yer. Klasörü açmak için tıkla."
@@ -9793,7 +9906,7 @@ msgid "Which option the shortcut picks"
 msgstr "Kısayolun hangi seçeneği belirlediği"
 
 msgid "Which programs can do this?"
-msgstr ""
+msgstr "Hangi programlar bunu yapabilir?"
 
 msgid "Which scope is drawn on the preview."
 msgstr "Önizlemede hangi skobun çizileceği."
@@ -9802,7 +9915,7 @@ msgid "Which source to stream from"
 msgstr "Hangi kaynaktan yayın yapılacağı"
 
 msgid "Which video format Light uses"
-msgstr ""
+msgstr "Hafif hangi video biçimini kullanır"
 
 msgid "Which way the bands run."
 msgstr "Şeritlerin hangi yönde ilerlediği."
@@ -9823,7 +9936,7 @@ msgid "White balance mode"
 msgstr "Beyaz dengesi modu"
 
 msgid "White room"
-msgstr ""
+msgstr "Beyaz oda"
 
 msgid "Wi-Fi or network"
 msgstr "Wi-Fi veya ağ"
@@ -9845,7 +9958,7 @@ msgid "Windows asks for permission."
 msgstr "Windows izin ister."
 
 msgid "Windows asks once if it may be installed"
-msgstr ""
+msgstr "Windows bir kez kurulabilir mi diye sorar"
 
 msgid "Windows can't use this key everywhere"
 msgstr "Windows bu tuşu her yerde kullanamaz"
@@ -9881,10 +9994,10 @@ msgid "With a free app or the browser"
 msgstr "Ücretsiz bir uygulama veya tarayıcıyla"
 
 msgid "With the same settings as before."
-msgstr ""
+msgstr "Öncekiyle aynı ayarlarla."
 
 msgid "Without it you're asked for your password again after a restart."
-msgstr ""
+msgstr "Bunsuz yeniden başlattıktan sonra bir kez daha şifreni istenir."
 
 msgid "Work out the shape from the corners."
 msgstr "Şekli köşelerden hesapla."
@@ -9893,7 +10006,10 @@ msgid "Working..."
 msgstr "İşleniyor..."
 
 msgid "Works away from home on a device that's signed in to your Tailscale."
-msgstr ""
+msgstr "Tailscale'ine giriş yapmış bir cihazda evden uzakta da çalışır."
+
+msgid "Works on this camera while the preview shows another one too"
+msgstr "Önizleme başka birini de gösterirken bu kamerada çalışır"
 
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "Yeniden başlatmadan sonra modülün yüklenmesi için ayarı /etc/modprobe.d/ ve /etc/modules-load.d/ içine yaz."
@@ -9919,7 +10035,7 @@ msgid "Y"
 msgstr "Y"
 
 msgid "Yellow"
-msgstr ""
+msgstr "Sarı"
 
 msgid "Yellow: the limiter is holding peaks down. Red: the sound clipped."
 msgstr "Sarı: sınırlayıcı tepe noktalarını bastırıyor. Kırmızı: seste kırpılma oldu."
@@ -9935,23 +10051,23 @@ msgid "You"
 msgstr "Sen"
 
 msgid "You can do this until this window is closed."
-msgstr ""
+msgstr "Bu pencere kapanana kadar bunu yapabilirsin."
 
 msgid "You can switch it back on here until you close the list."
-msgstr ""
+msgstr "Listeyi kapatana kadar burada yeniden açabilirsin."
 
 msgid "You can undo it until this window is closed."
-msgstr ""
+msgstr "Bu pencere kapanana kadar geri alabilirsin."
 
 msgid "You can undo it until you close this window."
-msgstr ""
+msgstr "Bu pencereyi kapatana kadar geri alabilirsin."
 
 #, python-brace-format
 msgid "You don't have permission to use {device}. Run {command} in a terminal, then restart the computer."
-msgstr ""
+msgstr "{device} kullanma iznin yok. Bir terminalde {command} çalıştır, sonra bilgisayarı yeniden başlat."
 
 msgid "You find its cameras and layouts again when you pick it the next time."
-msgstr ""
+msgstr "Bir dahaki sefere seçtiğinde kameralarını ve düzenlerini yeniden bulursun."
 
 msgid "You have the latest version."
 msgstr "En son sürüme sahipsin."
@@ -9961,23 +10077,23 @@ msgstr "Telefon olmayan bir kamera seçtin."
 
 msgid "You turned this off in Plugins."
 msgid_plural "You turned these off in Plugins."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Bunu Eklentiler'de kapattın."
+msgstr[1] "Bunları Eklentiler'de kapattın."
 
 msgid "Your desktop asks you to confirm global shortcuts and you can change their keys in the desktop's settings. The key the desktop assigned is shown next to each shortcut."
 msgstr "Masaüstü ortamın genel kısayolları onaylamanı ister ve tuşlarını masaüstü ortamının ayarlarından değiştirebilirsin. Masaüstü ortamının atadığı tuş her kısayolun yanında gösterilir."
 
 msgid "Your line"
-msgstr ""
+msgstr "Kendi satırın"
 
 msgid "Your line, like: Back in 5 minutes"
-msgstr ""
+msgstr "Satırın, örneğin: 5 dakikaya dönerim"
 
 msgid "Your other layouts stay as they are."
-msgstr ""
+msgstr "Diğer düzenlerin olduğu gibi kalır."
 
 msgid "Your own pictures don't show a line. Pick one of the others to use it."
-msgstr ""
+msgstr "Kendi resimlerin bir satır göstermez. Kullanmak için diğerlerinden birini seç."
 
 msgid "Your own wheels and curves would have clipped the picture. Auto applied only part of the change."
 msgstr "Kendi çarkların ve eğrilerin görüntüyü kırpacaktı. Otomatik, değişikliğin sadece bir kısmını uyguladı."
@@ -10007,26 +10123,26 @@ msgid "Your phone is on the cable. Telescope can use USB directly for less delay
 msgstr "Telefon kabloda. Telescope daha az gecikme için USB'yi doğrudan kullanabilir."
 
 msgid "Your phone needs the same version"
-msgstr ""
+msgstr "Telefonun aynı sürümü olmalı"
 
 #, python-brace-format
 msgid "Your phones and settings are back as soon as Telescope can read {folder}. What you change until then isn't kept."
-msgstr ""
+msgstr "Telescope {folder} klasörünü okuyabildiği anda telefonların ve ayarların geri gelir. O zamana kadar yaptığın değişiklikler korunmaz."
 
 msgid "Your picture"
-msgstr ""
+msgstr "Senin resmin"
 
 msgid "Your saved presets aren't deleted."
-msgstr ""
+msgstr "Kayıtlı ön ayarların silinmez."
 
 msgid "Your settings are back"
-msgstr ""
+msgstr "Ayarların geri geldi"
 
 msgid "Your settings can't be reached"
-msgstr ""
+msgstr "Ayarlara ulaşılamıyor"
 
 msgid "Your settings can't be saved"
-msgstr ""
+msgstr "Ayarlar kaydedilemiyor"
 
 msgid "Your settings couldn't be read"
 msgstr "Ayarların okunamadı"
@@ -10066,10 +10182,10 @@ msgid "Zoom in on the phone that sees the wider view (the right one over 100%, t
 msgstr "Her ikisinin de aynı şeyi göstermesini sağlamak için daha geniş açıyı gören telefona yakınlaştır (sağdaki %100'ün üzerinde, soldaki altında)."
 
 msgid "Zoom in to use this"
-msgstr ""
+msgstr "Bunu kullanmak için yakınlaştır"
 
 msgid "Zoom in with the camera itself. The picture stays sharp."
-msgstr ""
+msgstr "Kameranın kendisiyle yakınlaştır. Resim keskin kalır."
 
 msgid "Zoom, pan, flip, rotate and stretch the picture."
 msgstr "Görüntüyü yakınlaştır, kaydır, ters çevir, döndür ve esnet."
@@ -10085,6 +10201,10 @@ msgstr "Bu bilgisayarda yakınlaştırıldı"
 
 msgid "Zoomed on this computer since this lens can't zoom"
 msgstr "Bu lens yakınlaştıramadığı için bu bilgisayarda yakınlaştırıldı"
+
+#. stands for a camera's name in a shortcut, when it has none any more
+msgid "a camera that's gone"
+msgstr "Artık olmayan bir kamera"
 
 msgid "a local socket"
 msgstr "yerel bir soket"
@@ -10146,7 +10266,7 @@ msgid "audio sound voice input volume"
 msgstr "ses ses girişi mikrofon ses seviyesi düzey audio sound voice input volume"
 
 msgid "auto exposure"
-msgstr ""
+msgstr "otomatik pozlama"
 
 msgctxt "search"
 msgid "auto framing face head body tracking power saving lighter effects processor battery"
@@ -10206,7 +10326,7 @@ msgid "centred"
 msgstr "ortalanmış"
 
 msgid "changed"
-msgstr ""
+msgstr "değişti"
 
 msgid "close to throttling"
 msgstr "hız kısıtlamasına yakın"
@@ -10293,7 +10413,7 @@ msgid "focus {distance}"
 msgstr "odak {distance}"
 
 msgid "for One picture"
-msgstr ""
+msgstr "Tek görüntü için"
 
 #, python-brace-format
 msgid "frames waited {n} for the card"
@@ -10338,7 +10458,7 @@ msgstr "yeşil"
 
 msgctxt "search"
 msgid "h265 hevc h264 avc codec format compression quality weak wifi bitrate 4k light"
-msgstr ""
+msgstr "h265 hevc h264 avc codec format sıkıştırma kalite zayıf wifi bit hızı bitrate 4k hafif light"
 
 msgid "held there on purpose"
 msgstr "bilerek orada tutuluyor"
@@ -10349,7 +10469,7 @@ msgstr "yardım destek sorun giderme soru sss problem çalışmıyor takıldı s
 
 msgctxt "search"
 msgid "hide show remove button eye edit pins active cards status bar bottom bar footer"
-msgstr ""
+msgstr "gizle göster kaldır düğme göz düzenle sabitle etkin kartlar durum çubuğu alt çubuk altlık hide show remove button eye edit pins active cards status bar bottom bar footer"
 
 msgid "highlights"
 msgstr "parlak alanlar"
@@ -10393,7 +10513,7 @@ msgid "in"
 msgstr "giriş"
 
 msgid "in One picture"
-msgstr ""
+msgstr "Tek görüntü içinde"
 
 msgctxt "search"
 msgid "info version help support credits"
@@ -10436,7 +10556,7 @@ msgid "magenta"
 msgstr "macenta"
 
 msgid "manual focus"
-msgstr ""
+msgstr "manuel odak"
 
 msgctxt "search"
 msgid "mcp ai claude model assistant agent connect access read only"
@@ -10465,8 +10585,9 @@ msgctxt "search"
 msgid "mirror upside down"
 msgstr "aynala baş aşağı ayna mirror upside down"
 
+#. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
-msgstr ""
+msgstr "aynalı"
 
 msgid "modprobe -r failed"
 msgstr "modprobe -r başarısız oldu"
@@ -10505,10 +10626,10 @@ msgstr "gürültü azaltma"
 
 #. under the joined picture's tile, when no virtual camera shows it
 msgid "not going out"
-msgstr ""
+msgstr "dışarı çıkmıyor"
 
 msgid "not in this layout"
-msgstr ""
+msgstr "bu düzende değil"
 
 msgid "not streaming"
 msgstr "yayın yapmıyor"
@@ -10552,7 +10673,7 @@ msgstr "çıkış"
 
 msgctxt "search"
 msgid "overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth"
-msgstr ""
+msgstr "overdrive 120 fps 60 fps yavaş çekim yavaş hareket slow-mo yüksek hız kare hızı akıcı overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth"
 
 msgid "paused"
 msgstr "duraklatıldı"
@@ -10579,11 +10700,11 @@ msgstr "pembe"
 
 msgctxt "search"
 msgid "pipewire spout obs share send output virtual camera program transparent see-through"
-msgstr ""
+msgstr "pipewire spout obs paylaş gönder çıkış sanal kamera program şeffaf pipewire spout obs share send output virtual camera program transparent see-through"
 
 msgctxt "search"
 msgid "pipewire spout spout2pw gamescope game program input capture receive"
-msgstr ""
+msgstr "pipewire spout spout2pw gamescope oyun program giriş yakalama al pipewire spout spout2pw gamescope game program input capture receive"
 
 msgid "playing"
 msgstr "oynatılıyor"
@@ -10663,7 +10784,7 @@ msgstr "kaynak kaynaklar ekle telefon tarayıcı kamerası web kamerası webcam 
 
 msgctxt "search"
 msgid "spout pipewire obs game program input capture receive"
-msgstr ""
+msgstr "spout pipewire obs oyun program giriş yakalama al spout pipewire obs game program input capture receive"
 
 msgid "spring green"
 msgstr "bahar yeşili"
@@ -10674,11 +10795,11 @@ msgstr "kararlı nightly beta sürüm kanalı derlemeler test stable nightly bet
 
 msgctxt "search"
 msgid "start animation loading intro warp stars space iris constellation opening transition call"
-msgstr ""
+msgstr "başlangıç animasyonu yükleme giriş warp yıldız uzay iris takımyıldız geçiş arama start animation loading intro warp stars space iris constellation opening transition call"
 
 msgctxt "search"
 msgid "stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
-msgstr ""
+msgstr "yayın boyutu çözünürlük kare hızı fps 4k 1080p 720p küçük düşük hafif çözme yavaş geç kareler stream size resolution frame rate fps 4k 1080p 720p smaller lower lighter decode slow late frames"
 
 msgctxt "search"
 msgid "stretch squish aspect tall"
@@ -10699,8 +10820,9 @@ msgstr "metin boyutu yazı tipi büyük küçük yakınlaştır okunabilir text 
 msgid "the ISO"
 msgstr "ISO"
 
+#. stands for a camera with no known name, inside another sentence
 msgid "the camera"
-msgstr ""
+msgstr "kamera"
 
 msgid "the card was clear for a while"
 msgstr "kart bir süredir boştu"
@@ -10720,8 +10842,9 @@ msgstr "telefon USB üzerinden yanıt vermiyor"
 msgid "the phone plugged in over USB is a different one"
 msgstr "USB üzerinden bağlı telefon farklı bir telefon"
 
+#. fills {what} in "{camera} still shows {what}"
 msgid "the picture from before"
-msgstr ""
+msgstr "önceki görüntü"
 
 msgid "the preview only"
 msgstr "sadece önizlemeye"
@@ -10783,8 +10906,9 @@ msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr "güncelle yükselt yeni sürüm sürüm indir yükle en son update upgrade new version release download install latest"
 
+#. in a saved preset's summary, after the zoom: "1.5×, upside down"
 msgid "upside down"
-msgstr ""
+msgstr "baş aşağı"
 
 msgctxt "search"
 msgid "usb cable adb accessory udev rule permission direct faster latency linux phone"
@@ -10792,13 +10916,13 @@ msgstr "usb kablosu kablo adb aksesuar udev kuralı kural izin doğrudan daha h�
 
 #, python-brace-format
 msgid "v4l2loopback can't have more than {n} cameras. Remove some of the others first."
-msgstr ""
+msgstr "v4l2loopback en fazla {n} kameraya sahip olabilir. Önce diğerlerinden birkaçını kaldır."
 
 msgid "v4l2loopback couldn't add the cameras"
-msgstr ""
+msgstr "v4l2loopback kameraları ekleyemedi"
 
 msgid "v4l2loopback couldn't remove them (an app may still have one open)"
-msgstr ""
+msgstr "v4l2loopback bunları kaldıramadı (bir uygulama hâlâ birini açık tutuyor olabilir)"
 
 msgid "v4l2loopback isn't installed. Install it via your package manager (v4l2loopback-dkms on Debian/Ubuntu/Arch, v4l2loopback via RPM Fusion on Fedora/Nobara), then try again."
 msgstr "v4l2loopback yüklü değil. Paket yöneticinle yükle (Debian/Ubuntu/Arch'ta v4l2loopback-dkms, Fedora/Nobara'da RPM Fusion üzerinden v4l2loopback), ardından tekrar dene."
@@ -10847,11 +10971,11 @@ msgstr "Web kamerasını {app} kullanıyor. Web kamerasını orada kapat, ardın
 
 #, python-brace-format
 msgid "{app} on this computer"
-msgstr ""
+msgstr "Bu bilgisayardaki {app}"
 
 #, python-brace-format
 msgid "{app} on {device}"
-msgstr ""
+msgstr "{device} üzerindeki {app}"
 
 #, python-brace-format
 msgid "{band} GHz"
@@ -10863,19 +10987,24 @@ msgstr "{band} GHz, {n} dBm"
 
 #, python-brace-format
 msgid "{browser} on {system}"
-msgstr ""
+msgstr "{system} üzerindeki {browser}"
 
 #, python-brace-format
 msgid "{camera} (infrared)"
-msgstr ""
+msgstr "{camera} (kızılötesi)"
 
 #, python-brace-format
 msgid "{camera} has an effect on that doesn't work with Cut out."
-msgstr ""
+msgstr "{camera} üzerinde Kesip çıkar ile çalışmayan bir efekt var."
 
 #, python-brace-format
+msgid "{camera} isn't on"
+msgstr "{camera} açık değil"
+
+#. {what} is a layout's name, a kind of camera or "the picture from before"
+#, python-brace-format
 msgid "{camera} still shows {what}"
-msgstr ""
+msgstr "{camera} hâlâ {what} gösteriyor"
 
 #, python-brace-format
 msgid "{device} already exists and is not a v4l2loopback device."
@@ -10887,7 +11016,7 @@ msgstr "{device}, onu okuyan bir uygulama tarafından {width}x{height} boyutunda
 
 #, python-brace-format
 msgid "{device} with {app}"
-msgstr ""
+msgstr "{device} ve {app}"
 
 #, python-brace-format
 msgid "{error}. The size is set back to {size}, the last size that worked."
@@ -10915,7 +11044,7 @@ msgstr "{file} dosyasının sağlama toplamı doğrulaması başarısız oldu - 
 
 #, python-brace-format
 msgid "{file} has to be an ordinary file under {size} KB."
-msgstr ""
+msgstr "{file} {size} KB'ın altında sıradan bir dosya olmalı."
 
 #, python-brace-format
 msgid "{file} has to give the folder's name as \"name\"."
@@ -10931,7 +11060,7 @@ msgstr "{file} zaten var. Değiştirmek istiyor musun?"
 
 #, python-brace-format
 msgid "{file} isn't an ordinary file."
-msgstr ""
+msgstr "{file} sıradan bir dosya değil."
 
 #, python-brace-format
 msgid "{file} isn't valid JSON."
@@ -10951,11 +11080,11 @@ msgstr "{first} ile {last} arası"
 
 #, python-brace-format
 msgid "{folder} doesn't answer. Check your network and the computer it's on. What you change now isn't kept."
-msgstr ""
+msgstr "{folder} yanıt vermiyor. Ağını ve üzerinde olduğu bilgisayarı kontrol et. Şu an yaptığın değişiklikler korunmaz."
 
 #, python-brace-format
 msgid "{fps} fps"
-msgstr ""
+msgstr "{fps} fps"
 
 #. the end of a list, as in "Camera, Microphone and Preview"
 #, python-brace-format
@@ -10965,6 +11094,10 @@ msgstr "{items} ve {last}"
 #, python-brace-format
 msgid "{keys} already does \"{action}\". Pick another key."
 msgstr "{keys} zaten \"{action}\" işlemini yapıyor. Başka bir tuş seç."
+
+#, python-brace-format
+msgid "{keys} stopped working in other apps. Look in Settings under Shortcuts."
+msgstr "{keys} diğer uygulamalarda çalışmayı durdurdu. Ayarlar'da Kısayollar altına bak."
 
 #, python-brace-format
 msgid "{label}: decrease by {amount}"
@@ -11060,7 +11193,7 @@ msgstr "{name} grafik kartını kullanıyor"
 
 #, python-brace-format
 msgid "{name} isn't in this layout."
-msgstr ""
+msgstr "{name} bu düzende değil."
 
 #, python-brace-format
 msgid "{name} isn't plugged in"
@@ -11076,11 +11209,11 @@ msgstr "{name} yayın yapmıyor"
 
 #, python-brace-format
 msgid "{name} isn't streaming."
-msgstr ""
+msgstr "{name} yayın yapmıyor."
 
 #, python-brace-format
 msgid "{name} joined"
-msgstr ""
+msgstr "{name} katıldı"
 
 #, python-brace-format
 msgid "{name} paired as a new phone. This happens after Telescope is reinstalled on the phone or the app's data is cleared. Yes moves {name}'s settings and presets to the new entry and removes the old one."
@@ -11107,6 +11240,10 @@ msgid "{n} Mbps"
 msgstr "{n} Mbps"
 
 #, python-brace-format
+msgid "{n} cameras are streaming, which is the most at once. Stop one of them first."
+msgstr "{n} kamera aynı anda yayın yapıyor, bu en fazla. Önce birini durdur."
+
+#, python-brace-format
 msgid "{n} dBm"
 msgstr "{n} dBm"
 
@@ -11116,7 +11253,7 @@ msgstr "{n} fps"
 
 #, python-brace-format
 msgid "{n} fps (Overdrive)"
-msgstr ""
+msgstr "{n} fps (Overdrive)"
 
 #, python-brace-format
 msgid "{n} frame"
@@ -11126,7 +11263,7 @@ msgstr[1] "{n} kare"
 
 #, python-brace-format
 msgid "{n} hidden. A right-click on a bar brings you back here."
-msgstr ""
+msgstr "{n} gizli. Bir çubuğa sağ tıklarsan buraya dönersin."
 
 #, python-brace-format
 msgid "{n} in all"
@@ -11142,7 +11279,7 @@ msgstr "{n} ms"
 
 #, python-brace-format
 msgid "{n} on"
-msgstr ""
+msgstr "{n} açık"
 
 #, python-brace-format
 msgid "{n} photo"
@@ -11167,8 +11304,8 @@ msgstr "{n} sn önce"
 #, python-brace-format
 msgid "{n} zone"
 msgid_plural "{n} zones"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} bölge"
+msgstr[1] "{n} bölge"
 
 #, python-brace-format
 msgid "{n} °C"
@@ -11196,9 +11333,10 @@ msgstr "{total} eklentiden {on} açık"
 msgid "{owner} is moving the zoom and pan"
 msgstr "{owner} yakınlaştırma ve kaydırmayı değiştiriyor"
 
+#. the name of a status bar number; {part} is one part of the computer's work
 #, python-brace-format
 msgid "{part}, load"
-msgstr ""
+msgstr "{part}, yük"
 
 #, python-brace-format
 msgid "{phone} battery is at {level}% and still dropping despite being plugged in - the charger may not be keeping up."
@@ -11250,7 +11388,7 @@ msgstr "{phone} kablo üzerinden bağlı"
 
 #, python-brace-format
 msgid "{phone} is nearby. Scan this with it or click Connect."
-msgstr ""
+msgstr "{phone} yakında. Bunu onunla tara ya da Bağlan'a tıkla."
 
 #, python-brace-format
 msgid "{phone} is streaming over the cable. Stop the stream and try again."
@@ -11262,7 +11400,7 @@ msgstr "{phone}, {computer} bilgisayarına yayın yapıyor"
 
 #, python-brace-format
 msgid "{phone} is very hot"
-msgstr ""
+msgstr "{phone} çok sıcak"
 
 #, python-brace-format
 msgid "{phone} isn't taking requests. Is Telescope open?"
@@ -11282,7 +11420,7 @@ msgstr "{phone} {seconds} saniye sonra yeniden istek kabul edecek."
 
 #, python-brace-format
 msgid "{phone} through scrcpy"
-msgstr ""
+msgstr "{phone} scrcpy üzerinden"
 
 #, python-brace-format
 msgid "{phone} was unplugged. Plug it back in and try again."
@@ -11298,11 +11436,11 @@ msgstr "{phone} pili %{level} seviyesinde"
 
 #, python-brace-format
 msgid "{phone}'s camera didn't turn back on"
-msgstr ""
+msgstr "{phone} kamerası tekrar açılmadı"
 
 #, python-brace-format
 msgid "{phone}'s camera stopped working"
-msgstr ""
+msgstr "{phone} kamerası çalışmayı durdurdu"
 
 #, python-brace-format
 msgid "{phone}: temperature is {temp} °C."
@@ -11310,7 +11448,7 @@ msgstr "{phone}: sıcaklık {temp} °C."
 
 #, python-brace-format
 msgid "{place}, in One picture"
-msgstr ""
+msgstr "{place}, Tek görüntü içinde"
 
 #, python-brace-format
 msgid "{plugins} is turned off"
@@ -11364,11 +11502,11 @@ msgstr "{seconds} sn"
 
 #, python-brace-format
 msgid "{sent}, for the main camera"
-msgstr ""
+msgstr "{sent}, ana kamera için"
 
 #, python-brace-format
 msgid "{sent}, too slow for more"
-msgstr ""
+msgstr "{sent}, daha fazlası için çok yavaş"
 
 #, python-brace-format
 msgid "{size} at {fps} fps"
@@ -11391,11 +11529,20 @@ msgid "{value} (no longer available)"
 msgstr "{value} (artık kullanılamıyor)"
 
 #, python-brace-format
+msgid "{what} ({camera})"
+msgstr "{what} ({camera})"
+
+#. {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
+#, python-brace-format
+msgid "{what} ({camera}). {missed} isn't on."
+msgstr "{what} ({camera}). {missed} açık değil."
+
+#, python-brace-format
 msgid "{wheel} colour"
 msgstr "{wheel} rengi"
 
 msgid "{} pictures is the most. Remove one to add another."
-msgstr ""
+msgstr "En fazla {} görüntü olabilir. Yenisini eklemek için birini kaldır."
 
 msgid "∞"
 msgstr "∞"
@@ -11450,11 +11597,17 @@ msgstr "∞"
 #~ msgid "A phone called {name} paired as a new phone. That happens after Telescope is reinstalled on it or its data is cleared. Yes moves {name}'s settings and presets over to it and removes the old entry."
 #~ msgstr "{name} adlı bir telefon yeni bir telefon olarak eşleştirildi. Bu durum, üzerinde Telescope yeniden yüklendiğinde veya verileri temizlendiğinde gerçekleşir. Evet, {name} ayarlarını ve ön ayarlarını buna aktarır ve eski kaydı kaldırır."
 
+#~ msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
+#~ msgstr "Bir eklenti bilgisayarında her şeyi yapabilir. Bunu sadece kaynağına güveniyorsan aç."
+
 #~ msgid "A plugin that comes with Telescope already has that name."
 #~ msgstr "Telescope ile birlikte gelen bir eklenti zaten bu ada sahip."
 
 #~ msgid "A smaller line under your name, like your role. Leave it empty for none"
 #~ msgstr "Adının altında rolün gibi daha küçük bir satır. İstemiyorsan boş bırak"
+
+#~ msgid "A stick figure takes your place."
+#~ msgstr "Senin yerini bir çöp adam alır."
 
 #~ msgid "AMD and Intel graphics cards decode through VA-API, which the PyAV that comes with Telescope leaves out. Telescope can use one that has it instead."
 #~ msgstr "AMD ve Intel ekran kartları, Telescope ile gelen PyAV'nin dahil etmediği VA-API üzerinden kod çözer. Telescope bunun yerine buna sahip bir sürümü kullanabilir."
@@ -13298,6 +13451,9 @@ msgstr "∞"
 
 #~ msgid "Step out of the picture: it's taken after a short countdown"
 #~ msgstr "Görüntüden dışarı çık: kısa bir geri sayımdan sonra çekilir"
+
+#~ msgid "Stick figure"
+#~ msgstr "Çöp adam"
 
 #, python-brace-format
 #~ msgid "Still streaming over {now}, so Connect via stays on {kept}."

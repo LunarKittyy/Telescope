@@ -6,7 +6,10 @@
     <string name="black_screen_button">Svart skärm</string>
     <string name="black_screen_description">Släck skärmen utan att stoppa strömningen</string>
     <string name="black_screen_hint">Dubbeltryck för att väcka</string>
+    <string name="storage_full_title">Telefonens lagring är full</string>
+    <string name="storage_full_text">Telescope fungerar fortfarande, men det kan inte spara dina parkopplingar. Frigör lite utrymme. Om telefonen eller appen startar om innan dess kan du behöva parkoppla datorn igen.</string>
     <string name="port_busy_title">En annan app använder Telescopes port</string>
+    <string name="port_busy_text">Din dator kan inte nå den här telefonen eftersom en annan app använder porten som Telescope behöver. Det är troligen en annan Telescope-version, till exempel Telescope (dev), eller Telescope som körs för en annan användare av telefonen. Stäng den och öppna sedan den här appen igen.</string>
     <string name="old_computer_title">Datorappen är föråldrad</string>
     <string name="old_computer_text">Uppdatera Telescope på %1$s för att fortsätta använda telefonen med den</string>
     <string name="old_computer_text_unnamed">Uppdatera Telescope på datorn för att fortsätta använda telefonen med den</string>
@@ -53,6 +56,9 @@
     <string name="allow">Tillåt</string>
     <string name="open_settings">Öppna inställningar</string>
     <string name="pairing_title">Parkoppling</string>
+    <string name="connect_title">Anslut till din dator</string>
+    <string name="connect_intro">Öppna Telescope på datorn och rikta sedan telefonen mot koden som visas där.</string>
+    <string name="scan_the_code">Skanna koden</string>
     <string name="pair_a_computer">Parkoppla en dator</string>
     <string name="manage">Hantera</string>
     <plurals name="computers_paired">
@@ -72,6 +78,7 @@
     <string name="remove_all_title">Vill du ta bort alla datorer?</string>
     <string name="remove_all_message">Ingen av dem kan använda den här telefonens kamera förrän du parkopplar dem igen.</string>
     <string name="scan_prompt">Rikta kameran mot parkopplingskoden på din dator</string>
+    <string name="scan_download_link">Den koden laddar ner appen. Skanna den under Anslut din telefon.</string>
     <string name="scan_not_pairing_code">Det där är ingen parkopplingskod för Telescope.</string>
     <string name="scan_other_version">Den här koden är från en annan version av Telescope. Uppdatera appen på din dator och den här appen till samma version och försök sedan igen.</string>
     <string name="default_computer_name">Dator</string>
@@ -81,11 +88,15 @@
     <string name="pair_request_message">Acceptera bara om %1$s visar samma kod.</string>
     <string name="pair_request_again_title">Vill du parkoppla med %1$s igen?</string>
     <string name="pair_request_again_message">Acceptera bara om %1$s visar samma kod. Då ersätts den tidigare parkopplingen.</string>
+    <string name="pair_request_unproven_message">Godkänn bara om %1$s visar samma kod. Den läggs till som en ny dator bredvid den som parkopplades förut.</string>
     <string name="pair_request_finish">Klicka sedan på Koderna stämmer på %1$s.</string>
     <string name="pair_request_accept">Acceptera</string>
     <string name="pair_request_decline">Neka</string>
     <string name="pair_request_code_description">Kod %1$s</string>
     <string name="pairing_failed">Parkopplingen misslyckades</string>
+    <string name="pairing_no_wifi_title">Telefonen är inte ansluten till Wi-Fi</string>
+    <string name="pairing_no_wifi">Anslut den till samma Wi-Fi som datorn och försök igen.</string>
+    <string name="wifi_settings">Wi-Fi-inställningar</string>
     <string name="pairing_unreachable">Kunde inte nå din dator.</string>
     <string name="pairing_no_address">Koden har ingen adress som telefonen kan prova.</string>
     <string name="pairing_tried">Provade:</string>
@@ -105,10 +116,12 @@
     <string name="local_only">Bara lokalt - USB</string>
     <string name="local_only_hint">Bara en USB-anslutning kan komma åt kameran.</string>
     <string name="wait_for_computer">Vänta på min dator</string>
+    <string name="wait_notifications_off">Med avstängda aviseringar kan en dator bara starta kameran medan appen är öppen. Tillåt dem i Androids inställningar.</string>
     <string name="wait_for_computer_hint">Låt en parkopplad dator starta kameran medan skärmen är avstängd.</string>
     <string name="stop_streaming">Stoppa strömning</string>
     <string name="status_title">Status</string>
     <string name="status_not_streaming">Strömmar inte</string>
+    <string name="status_start_on_computer">Tryck på Starta strömning på datorn</string>
     <string name="status_starting">Startar…</string>
     <string name="status_streaming">Strömmar</string>
     <string name="status_quality">I %1$dp och %2$d fps</string>
@@ -116,6 +129,8 @@
     <string name="status_mic_only">Strömmar mikrofonen, kameran avstängd</string>
     <string name="status_too_hot">Telefonen är för varm. Strömmen är pausad tills den har svalnat.</string>
     <string name="status_camera_taken">En annan app använder kameran. Strömningen fortsätter när den är ledig.</string>
+    <string name="status_camera_access_off">Slå på kameraåtkomst i telefonens snabbinställningar.</string>
+    <string name="status_camera_failed">Telefonens kamera slutade fungera. Telescope fortsätter att försöka öppna den igen.</string>
     <string name="streaming_started_remotely">Strömningen startades från din dator</string>
     <string name="settings">Inställningar</string>
     <string name="back">Tillbaka</string>
@@ -157,6 +172,7 @@
     <string name="probe_error_too_hot">Telefonen är för varm. Låt den svalna och försök igen.</string>
     <string name="probe_error_no_permission">Kamerabehörighet krävs.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
+    <string name="probe_cache_saved">Sparad i appens cache.</string>
     <string name="probe_cache_failed">Cachefilen kunde inte sparas. Kopiera rapporten härifrån innan du stänger.</string>
     <string name="probe_leave_title">Stoppa kameratestet?</string>
     <string name="probe_leave_message">Resultaten som samlats in hittills sparas i rapporten.</string>
@@ -192,6 +208,7 @@
     <string name="notif_mic_streaming">Mikrofonen strömmar, kameran avstängd</string>
     <string name="notif_camera_off">Kameran är av</string>
     <string name="notif_waiting">Väntar på din dator</string>
+    <string name="notif_wait_again">Tryck för att fortsätta vänta på din dator</string>
     <string name="notif_usb_link">Kopplad till din dator via USB</string>
     <string name="notif_usb_files">Använd USB för filer</string>
     <string name="notif_stop_waiting">Sluta vänta</string>
@@ -204,6 +221,7 @@
     <string name="preview_focus">Fokus</string>
     <string name="preview_zoom">Zoom</string>
     <string name="preview_flip_camera">Vänd kameran</string>
+    <string name="preview_torch">Ficklampa</string>
     <string name="preview_shutter_short">S</string>
     <string name="preview_wb_short">VB</string>
     <string name="preview_auto_letter">A</string>

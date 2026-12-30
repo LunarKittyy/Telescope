@@ -31,7 +31,7 @@ use telescope_core::i18n::{n_, n_ctx, tr, Fields};
 use telescope_core::event::{Event, FoundSource, SourceKindOffer};
 use telescope_core::media::{Codec, Decoded, Decoder, FeedEnd, FeedStopper, OpenStop, Packet, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
-use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
+use telescope_core::source::{ControlClient, Mends, SourceAbout, StreamSource, Trouble};
 use telescope_core::ui::{CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
 
 pub const NAME: &str = "spout";
@@ -330,6 +330,10 @@ impl StreamSource for SpoutSource {
     fn waiting_text(&self) -> String {
         self.waiting.lock().unwrap().clone()
     }
+    fn trouble(&self) -> Option<Trouble> {
+        let unread = tr(CANT_READ_TEXT);
+        Some(self.waiting_text()).filter(|text| !text.is_empty()).map(|text| Trouble { mends: if text == unread { Mends::Person } else { Mends::Waiting }, text })
+    }
 }
 
 /// The pictures of one opened sender, handed out no faster than the frame rate picked.
@@ -454,6 +458,8 @@ pub struct SpoutPlugin {
     /// How each sender's stream is going, as the stream last said: ("ok", "1920×1080"), ("gone", "") or ("silent", "").
     states: HashMap<String, (String, String)>,
     selected_key: String,
+    /// The one on the card while a preset goes to another (turn_to).
+    on_card: Option<String>,
     stopped: bool,
     pace: crate::scan_pace::ScanPace,
     /// Asks the scanning thread for a look; the thread ends when this is dropped.
@@ -489,7 +495,7 @@ fn spawn_scanner(backend: Arc<dyn Backend>, poster: Arc<dyn Poster>) -> Option<m
 impl SpoutPlugin {
     /// The plugin reading senders through `backend`; None for a system that has no way to.
     pub fn new(backend: Option<Arc<dyn Backend>>) -> SpoutPlugin {
-        SpoutPlugin { backend, shared: Arc::default(), poster: None, sources: HashMap::new(), states: HashMap::new(), selected_key: String::new(), stopped: false, pace: Default::default(),
+        SpoutPlugin { backend, shared: Arc::default(), poster: None, sources: HashMap::new(), states: HashMap::new(), selected_key: String::new(), on_card: None, stopped: false, pace: Default::default(),
             scanner: None, scanning: false, problem: None, listed: Vec::new(),
         }
     }
@@ -654,6 +660,9 @@ impl SpoutPlugin {
     }
 
     fn render(&mut self, host: &mut dyn Host) {
+        if self.on_card.is_some() {
+            return;
+        }
         let streaming = self.sources.get(&self.selected_key).is_some_and(|s| host.is_streaming_from(Some(&s.id())));
         host.set_ui_props("card", &self.props(streaming));
     }
@@ -674,6 +683,16 @@ impl Plugin for SpoutPlugin {
             in_presets: true,
             ..PluginInfo::default()
         }
+    }
+
+    fn turn_to(&mut self, camera: Option<&str>) -> bool {
+        let Some(id) = camera else {
+            self.selected_key = self.on_card.take().unwrap_or_default();
+            return true;
+        };
+        let shown = std::mem::replace(&mut self.selected_key, id.strip_prefix(SOURCE_PREFIX).unwrap_or("").into());
+        self.on_card.get_or_insert(shown);
+        true
     }
 
     fn setup(&mut self, host: &mut dyn Host) {

@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use telescope_core::balance::{Balance, Place};
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, PixelFormat, Touch};
-use telescope_core::media::{Codec, DecodeOptions, Decoder, FeedEnd, FeedStopper, FramePipeline, FrameReader, Media, Packet, PacketTap, Scaler, StagedStep, StreamFrames, VideoFeed};
+use telescope_core::media::{Codec, DecodeOptions, Decoder, FeedEnd, FeedStopper, FramePipeline, FrameReader, Leave, Media, Packet, PacketTap, Scaler, StagedStep, StreamFrames, VideoFeed};
 use telescope_core::output::{Held, Outputs, Slot as OutputSlot, VideoOutput};
 use telescope_core::plugin::{Plugin, StreamInfo};
 use telescope_core::testing::FakeHost;
@@ -106,6 +106,8 @@ type Told = Arc<dyn Fn(bool) + Send + Sync>;
 #[derive(Default)]
 struct Camera {
     sent: Mutex<Vec<(Instant, [f64; 2], f64)>>,
+    /// Told between the stream's last look for a hiding and the camera's own, which then takes this long to come.
+    held_up: Mutex<Option<(std::sync::mpsc::Sender<()>, Duration)>>,
     reads: Mutex<Option<Told>>,
 }
 
@@ -136,11 +138,10 @@ impl Camera {
 
 struct Cameras([Arc<Camera>; 2]);
 
-struct Opened(Arc<Camera>, (u32, u32));
+struct Opened(Arc<Camera>, (u32, u32), Option<Leave>);
 
 impl VideoOutput for Opened {
     fn send(&mut self, frame: &Frame) -> Result<(), String> {
-        let at = Instant::now();
         let frame = frame.materialise();
         let luma = &frame.data[..frame.width as usize * frame.height as usize];
         // Clear is where both of its stripes are next to each other
@@ -149,8 +150,19 @@ impl VideoOutput for Opened {
             let clear = windows.clone().filter(|w| stripes.iter().all(|s| w.iter().filter(|y| y.abs_diff(*s) <= 3).count() >= 3)).count();
             clear as f64 / windows.count() as f64
         };
-        self.0.sent.lock().unwrap().push((at, CLEAR.map(share), luma.iter().filter(|y| **y <= 20).count() as f64 / luma.len() as f64));
+        let (clear, dark) = (CLEAR.map(share), luma.iter().filter(|y| **y <= 20).count() as f64 / luma.len() as f64);
+        // Looked at again right before the write, as every real camera does
+        Leave::let_out(self.2.take().as_ref(), || self.0.sent.lock().unwrap().push((Instant::now(), clear, dark)));
         Ok(())
+    }
+    /// Called right after the stream's last look.
+    fn goes_with(&mut self, leave: Leave) {
+        self.2 = Some(leave);
+        let held_up = self.0.held_up.lock().unwrap().take();
+        if let Some((looked, takes)) = held_up {
+            looked.send(()).unwrap();
+            std::thread::sleep(takes);
+        }
     }
     fn size(&self) -> (u32, u32) {
         self.1
@@ -183,7 +195,7 @@ impl Outputs for Cameras {
         vec![PixelFormat::I420]
     }
     fn open(&self, slot: u32, width: u32, height: u32, _fps: u32) -> Result<Box<dyn VideoOutput>, String> {
-        Ok(Box::new(Opened(self.0[slot as usize].clone(), (width, height))))
+        Ok(Box::new(Opened(self.0[slot as usize].clone(), (width, height), None)))
     }
     fn watch_slot(&self, slot: u32, on_change: Box<dyn Fn(bool) + Send + Sync>) -> Option<Box<dyn Held>> {
         *self.0[slot as usize].reads.lock().unwrap() = Some(Arc::from(on_change));
@@ -400,6 +412,24 @@ fn the_main_streams_clear_picture_goes_nowhere_while_it_waits_its_turn_to_hide()
 #[test]
 fn another_streams_clear_picture_goes_nowhere_while_it_waits_its_turn_to_hide() {
     nothing_gets_out_before_its_turn(1);
+}
+
+/// Another stream begins hiding while a layout is on its way into the camera: no clear picture goes in after, also when that takes longer than hiding waits for it.
+#[test]
+fn a_stream_that_hides_while_a_layout_goes_out_is_never_clear_in_it_however_slow_the_camera_is() {
+    for asked in [true, false] {
+        let Some(mut rig) = Rig::new(false) else { return };
+        for round in 0..ROUNDS {
+            let (looked, looks) = std::sync::mpsc::channel();
+            *rig.cameras[0].held_up.lock().unwrap() = Some((looked, Duration::from_millis(if round % 2 == 0 { 30 } else { 130 })));
+            looks.recv_timeout(Duration::from_secs(10)).expect("a picture on its way into the camera");
+            let then = if asked { rig.hide_later(1, Duration::ZERO) } else { rig.hide(1, false) };
+            std::thread::sleep(Duration::from_millis(120));
+            assert_eq!(rig.cameras[0].clear_after(1, then).0, 0, "asked for {asked}, round {round}: a clear picture after hiding");
+            assert!(rig.cameras[0].went_dark_after(then).is_none(), "asked for {asked}, round {round}: it flashed dark");
+            rig.show(1, false);
+        }
+    }
 }
 
 /// A slow computer takes longer to hide a picture than the camera waits for a new layout: that one is still waited for.

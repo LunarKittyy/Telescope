@@ -433,7 +433,7 @@ fn words(four: &[ElementHandle; 4]) -> bool {
     shown[0]
 }
 
-telescope_core::shares!(start_stays_whole_in_a_narrow_window_in_every_language: a, b, c, d, e, f);
+telescope_core::shares!(start_stays_whole_in_a_narrow_window_in_every_language: a, b, c, d, e, f, g, h, i, j, k, l);
 
 fn start_stays_whole_in_a_narrow_window_in_every_language(share: telescope_core::testing::Share) {
     use telescope_core::i18n::{self, tr};

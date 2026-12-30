@@ -572,6 +572,8 @@ pub fn start(events: &'static EventLog, dir: &Path, app_dir: Option<&Path>, vers
         events.add("CRASH", &what);
         // Only the main thread's panic ends the start; a worker's is caught and logged
         if std::thread::current().name() == Some("main") && CATCHING.with(|c| c.get()) == 0 {
+            // What was changed just before is still on its way to the file
+            crate::config::settle_all(crate::config::LAST_WRITE_WITHIN);
             // A panic has its reason in hand, so it isn't blamed on the graphics card, unless a card was chosen in Settings: that one may be what
             // can't draw the window, and left unmarked it would be tried again at every start
             if crate::gpu_pick::choice().is_empty() && !crate::gpu_marker::panic_blames_card(&what) {

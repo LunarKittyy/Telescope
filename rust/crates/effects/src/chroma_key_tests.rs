@@ -1023,15 +1023,17 @@ fn a_saved_picture_on_a_drive_that_doesnt_answer_holds_nothing_up() {
     *r.gate.lock().unwrap() = false;
     let (began, reads) = (std::time::Instant::now(), r.reads());
     let gate = r.gate.clone();
-    // The drive gives up at last, which the settings mustn't wait for
+    // The drive answers once it's told to, or gives up at last, which the settings mustn't wait for
+    let (tell, told) = std::sync::mpsc::channel::<()>();
     let drive = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(4));
+        let _ = told.recv_timeout(std::time::Duration::from_secs(4));
         *gate.lock().unwrap() = true;
     });
     r.plugin.set_config(&settings(true)).unwrap();
     assert!(began.elapsed() < std::time::Duration::from_secs(3), "waited {:?}", began.elapsed());
     assert_eq!(shader(&mut r.plugin).uniforms["backdrop"][3], json!(0.0), "the colour until it's there");
     assert_eq!(r.plugin.get_config()["picture"], json!("/away/red.png"));
+    tell.send(()).unwrap();
     drive.join().unwrap();
     r.land();
     assert_eq!(shader(&mut r.plugin).uniforms["backdrop"][3], json!(1.0));

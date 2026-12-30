@@ -873,8 +873,12 @@ fn a_sequence_header_sent_again_with_other_parameters_keeps_the_stream_working()
 
 #[test]
 fn a_start_right_behind_a_stop_waits_for_the_port() {
+    let _streams = TestStreams;
     let over = Duration::from_millis(400);
-    for stream in [|port| NetworkStream::SrtListen { port }, |port| NetworkStream::RtmpListen { port }] {
+    let rtmp: fn(u16) -> NetworkStream = |port| NetworkStream::RtmpListen { port };
+    // Homebrew's FFmpeg has no SRT
+    let srt: &[fn(u16) -> NetworkStream] = if FfmpegMedia.reads_srt() { &[|port| NetworkStream::SrtListen { port }] } else { &[] };
+    for stream in srt.iter().chain([&rtmp]) {
         let port = free_port();
         let (first, second) = (OpenStop::default(), OpenStop::default());
         let before = open_in_thread(stream(port), first.clone());
@@ -882,11 +886,26 @@ fn a_start_right_behind_a_stop_waits_for_the_port() {
         let after = open_in_thread(stream(port), second.clone());
         thread::sleep(over / 4);
         first.stop();
-        assert!(matches!(before.recv_timeout(Duration::from_secs(3)), Ok(Err(NetworkError::Stopped))));
+        assert_eq!(before.recv_timeout(Duration::from_secs(3)).map(|opened| opened.err()), Ok(Some(NetworkError::Stopped)));
         assert!(after.recv_timeout(over).is_err(), "it listens on port {port} now");
         second.stop();
-        assert!(matches!(after.recv_timeout(Duration::from_secs(3)), Ok(Err(NetworkError::Stopped))));
+        assert_eq!(after.recv_timeout(Duration::from_secs(3)).map(|opened| opened.err()), Ok(Some(NetworkError::Stopped)));
     }
+}
+
+/// What reads_srt says is what an open runs into.
+#[test]
+fn srt_is_listened_for_where_this_ffmpeg_has_it() {
+    let _streams = TestStreams;
+    let stop = OpenStop::default();
+    let opened = open_in_thread(NetworkStream::SrtListen { port: free_port() }, stop.clone());
+    let failed = opened.recv_timeout(Duration::from_millis(400)).ok();
+    stop.stop();
+    if failed.is_none() {
+        // libsrt can't be put away while the open still runs, and on Windows the test's process would never end
+        assert_eq!(opened.recv_timeout(Duration::from_secs(3)).map(|opened| opened.err()), Ok(Some(NetworkError::Stopped)));
+    }
+    assert_eq!(failed.is_none(), FfmpegMedia.reads_srt(), "{:?}", failed.map(|opened| opened.err()));
 }
 
 #[test]

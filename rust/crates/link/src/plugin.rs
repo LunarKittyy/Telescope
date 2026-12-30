@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use telescope_core::event::{Event, FoundSource, RememberedSource, SourceKindOffer, SourceName};
+use telescope_core::event::{Event, FoundSource, RememberedSource, SourceKindOffer, SourceName, StreamState};
 use telescope_core::host::{FileDialog, FileDialogKind, Host, Poster, RequestId};
 use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::link::{CablePhone, FoundPhone, Link, NetworkPairing, PairAnswer, PairRefused, PairingOffer, PhoneStatus, Resolution, RoutePreference, UsbDevice,
@@ -243,7 +243,7 @@ fn systems() -> [System; 5] {
     [System { id: "android", title: "Android".into(), sub: tr("Phone or tablet"), icon: "phone" },
      System { id: "ios", title: tr("iPhone and iPad"), sub: tr("With a free app or the browser"), icon: "phone" },
      System { id: "browser", title: tr("Browser camera"), sub: tr("Anything with a browser"), icon: "wifi" },
-     System { id: "network", title: tr("Network stream"), sub: tr("RTSP, SRT, RTMP or HTTP"), icon: "stream" },
+     System { id: "network", title: tr("Network stream"), sub: String::new(), icon: "stream" },
      System { id: "program", title: tr("Another program"), icon: "monitor",
               sub: tr(if cfg!(target_os = "linux") { n_("Through PipeWire on this computer") } else { n_("Through Spout on this computer") }) }]
 }
@@ -287,6 +287,8 @@ pub struct ConnectionPlugin {
     no_phone_issue: Option<Issue>,
     /// The "Can't connect" banner and the phone it is about, while it may still be up.
     unreachable_issue: Option<(String, Issue)>,
+    /// The check behind the last "Can't connect to the phone", for its buttons.
+    start_problem: Option<Resolution>,
     /// That phone just didn't answer, which is all it takes to be over once it says it's there.
     only_away: bool,
     desktop_version: String,
@@ -316,6 +318,8 @@ pub struct ConnectionPlugin {
     /// The choice picked on the open step, as its place among the kind's.
     step_choice: usize,
     statuses: HashMap<String, (String, String, String)>,
+    /// How each stream is doing (StreamStates).
+    streams: Vec<StreamState>,
     same_phone: Option<SamePhone>,
     /// Sources to remove once they have stopped streaming.
     removing: Vec<String>,
@@ -382,8 +386,8 @@ fn test_offer_file() -> Option<std::path::PathBuf> {
 impl ConnectionPlugin {
     pub fn new(link: Arc<dyn Link>, shared: Arc<Shared>) -> ConnectionPlugin {
         ConnectionPlugin {
-            link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None, only_away: false,
-            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), same_phone: None, removing: Vec::new(),
+            link, shared, poster: None, work: Work::default(), sources: Vec::new(), remembered: Vec::new(), active_key: None, no_phone_issue: None, unreachable_issue: None, start_problem: None, only_away: false,
+            updating_phone: false, update_note: None, add: None, add_open: false, programs_off: false, add_system: String::new(), add_kind: String::new(), editing: None, edit_text: String::new(), found: Vec::new(), kinds: BTreeMap::new(), plugged: BTreeMap::new(), step_error: String::new(), step_busy: String::new(), step_choice: 0, statuses: HashMap::new(), streams: Vec::new(), same_phone: None, removing: Vec::new(),
             picker_ids: Vec::new(), picker_names: Vec::new(), picker_icons: Vec::new(), picker_groups: Vec::new(), sources_props: Value::Null,
             picker_open: false, picker_stale: false, action_options: Vec::new(), stale: true, adb_available: false, apk_bundled: false, downloader: adb_download::AdbDownloader::system(),
             outputs: None, vcam_source: None, adb_asked: None, desktop_version: String::new(), version_notice: None,
@@ -467,13 +471,30 @@ impl ConnectionPlugin {
         }
     }
 
+    /// Why a stream gives no picture, as the card's status line shows a problem.
+    fn trouble(&self, id: &str) -> Option<(String, String, String)> {
+        self.streams.iter().find(|s| s.source_id == id && !s.text.is_empty()).map(|s| (s.kind.clone(), s.word.clone(), s.text.clone()))
+    }
+
+    /// The word on a streaming source's row, and its colour.
+    fn row_status(&self, id: &str) -> (String, &'static str) {
+        if let Some((_, text, _)) = self.statuses.get(id) {
+            return (text.clone(), "warn");
+        }
+        match self.streams.iter().find(|s| s.source_id == id) {
+            Some(state) if state.kind == "ok" => (tr_ctx("status", "Streaming"), "ok"),
+            Some(state) => (state.word.clone(), if state.kind == "warn" { "warn" } else { "dim" }),
+            None => (tr("Starting"), "dim"),
+        }
+    }
+
     fn render(&mut self, host: &mut dyn Host) {
         self.sync_presence();
         let props = {
             let c = self.conn();
             card_props(&c, &CardCtx {
                 source: self.source_name(c.selected_id.as_deref()),
-                status: c.selected_id.as_ref().and_then(|id| self.statuses.get(id)).cloned(),
+                status: c.selected_id.as_ref().and_then(|id| self.statuses.get(id).cloned().or_else(|| self.trouble(id))),
                 hint: c.selected_id.as_deref().and_then(|id| self.offered(id)).map(|(k, _)| k.card_hint.clone()).unwrap_or_default(),
                 update_note: self.update_note.clone(),
                 updating_phone: self.updating_phone,
@@ -630,7 +651,7 @@ impl ConnectionPlugin {
                 let ip = phone.active_ip.clone().or_else(|| phone.ips.first().cloned()).unwrap_or_default();
                 let sub = if ip.is_empty() { tr("Phone with Telescope") } else { tr("Phone with Telescope · {ip}").field("ip", &ip) };
                 let (status, kind) = if streaming(&phone.id) {
-                    (tr_ctx("status", "Streaming"), "ok")
+                    self.row_status(&phone.id)
                 } else {
                     match c.resolution.as_ref().filter(|_| c.selected_id.as_deref() == Some(phone.id.as_str())).map(|r| r.status) {
                         Some(PhoneStatus::Ready) => (tr("Ready"), ""),
@@ -648,7 +669,7 @@ impl ConnectionPlugin {
                 let live = streaming(&s.id);
                 let listed = c.added_sources.iter().any(|a| a == &s.id);
                 let about = &s.about;
-                let status = if live { (tr_ctx("status", "Streaming"), "ok") } else { (String::new(), "") };
+                let status = if live { self.row_status(&s.id) } else { (String::new(), "") };
                 if let Some((kind, sub)) = self.offered(&s.id) {
                     let status = if live { status } else { (tr("Ready"), "") };
                     let ask = if kind.id == BROWSER_SOURCE { removing_a_camera(&name) } else {
@@ -880,6 +901,7 @@ impl ConnectionPlugin {
                 };
                 self.unreachable_issue = Some((source_id.clone(), issue.clone()));
                 self.only_away = resolution.status == PhoneStatus::Unreachable && !resolution.other_app && !resolution.other_telescope;
+                self.start_problem = Some(resolution);
                 host.show_issue("start", issue, Until::CameraConnects(source_id));
             }
             StartProblem::Forward { source_id } => {
@@ -937,8 +959,9 @@ impl ConnectionPlugin {
 
     // ── App versions ──────────────────────────────────────────────────────
 
-    fn update_action(&mut self, host: &mut dyn Host) {
-        let Some(res) = self.conn().resolution.clone() else { return };
+    /// res: the check whose button this is, of the picked phone on the card and of the phone a banner names.
+    fn update_action(&mut self, host: &mut dyn Host, res: Option<Resolution>) {
+        let Some(res) = res else { return };
         if res.status == PhoneStatus::DesktopOutdated {
             host.emit(Event::UpdateRequested);
             return;
@@ -1983,8 +2006,10 @@ impl ConnectionPlugin {
             return self.ways(&self.add_system).iter().map(|k| row(k, &self.add_system, false)).collect();
         }
         let systems = systems();
+        // What a stream can come in depends on the FFmpeg here, which its kind knows
+        let network = self.ways("network").first().map_or_else(String::new, |k| k.sub.clone());
         let mut rows: Vec<Value> = systems.iter().filter(|s| !self.ways(s.id).is_empty() || (s.id == "program" && self.programs_off))
-            .map(|s| json!({"id": format!("{SYSTEM}{}", s.id), "title": s.title, "sub": s.sub, "icon": s.icon, "system": s.id, "tile": true})).collect();
+            .map(|s| json!({"id": format!("{SYSTEM}{}", s.id), "title": s.title, "sub": if s.sub.is_empty() { &network } else { &s.sub }, "icon": s.icon, "system": s.id, "tile": true})).collect();
         rows.extend(self.add_kinds().iter().filter(|k| !k.systems.iter().any(|named| systems.iter().any(|s| s.id == named))).map(|k| row(k, "", true)));
         rows
     }
@@ -2428,6 +2453,12 @@ impl ConnectionPlugin {
         let Some(add) = self.add.as_mut() else { return };
         let Some(offer) = add.offer.clone() else { return };
         let Some(phone) = offer.poll() else {
+            // Opened without a network, it has no code to show until there is one. A phone being paired over USB keeps the offer it has
+            let offline = add.qr.1 == 0 && add.chosen.is_none() && !add.confirming;
+            if self.add_open && self.add_kind == "phone" && offline && self.net_flow.is_none() && add.addresses != own_addresses() {
+                self.end_pairing(host);
+                return self.open_add_phone(host);
+            }
             host.schedule(PAIR_POLL_MS, T_PAIR_POLL);
             return;
         };
@@ -3287,6 +3318,11 @@ impl Plugin for ConnectionPlugin {
                 }
                 self.refresh_sources(host);
             }
+            Event::StreamStates { states } => {
+                self.streams = states.clone();
+                self.render(host);
+                self.refresh_sources(host);
+            }
             Event::WindowShown { shown } => {
                 if *shown { self.link.presence_hint(); }
                 let check = self.conn().set_poll_reason("shown", *shown, now);
@@ -3417,7 +3453,10 @@ impl Plugin for ConnectionPlugin {
                 self.render(host);
                 host.reconnect_stream(); // automatic routing picks USB now that it answers
             }
-            ("card", "update") => self.update_action(host),
+            ("card", "update") => {
+                let resolution = self.conn().resolution.clone();
+                self.update_action(host, resolution);
+            }
             ("card", "route-picked") => {
                 let i = event.args.first().and_then(Value::as_i64).unwrap_or(0);
                 self.set_route_preference(host, route_of_index(i));
@@ -3509,7 +3548,7 @@ impl Plugin for ConnectionPlugin {
     fn on_issue_action(&mut self, host: &mut dyn Host, key: &str, id: &str) {
         match (key, id) {
             (_, "add_phone") => self.open_add_phone(host),
-            (_, "update") => self.update_action(host),
+            (_, "update") => self.update_action(host, self.start_problem.clone()),
             (_, "switch_auto") => self.set_route_preference(host, RoutePreference::Auto),
             ("usb_phone", "usb_phone:yes") => {
                 let wanted = self.cable_question.take().map(|(phone, _)| phone);
@@ -5305,6 +5344,26 @@ mod tests {
     }
 
     #[test]
+    fn the_update_button_of_a_banner_is_about_the_phone_it_names() {
+        let mut e = env();
+        e.link.answer(ready(wifi()));
+        e.add("id-b", "Other");
+        e.add("id-a", "Pixel");
+        e.resolve(ready(wifi()));
+        let problem = |e: &mut Env, resolution| {
+            let data = serde_json::to_value(StartProblem::Unreachable { source_id: "id-b".into(), resolution }).unwrap();
+            e.plugin.on_event(&mut e.host, &Event::Posted { owner: NAME.into(), token: crate::shared::POST_START_PROBLEM.into(), data });
+        };
+        problem(&mut e, Resolution::new(PhoneStatus::DesktopOutdated));
+        e.plugin.on_issue_action(&mut e.host, "start", "update");
+        assert!(e.host.events.contains(&Event::UpdateRequested));
+        problem(&mut e, Resolution { route: Some(usb()), ..Resolution::new(PhoneStatus::PhoneOutdated) });
+        e.plugin.on_issue_action(&mut e.host, "start", "update");
+        e.settle();
+        assert_eq!(*e.link.installs.lock().unwrap(), [("serial-1".to_string(), "Telescope.apk".to_string())]);
+    }
+
+    #[test]
     fn a_problem_shows_its_fix_on_the_card() {
         let mut e = env();
         e.add("id-a", "Pixel");
@@ -6086,6 +6145,25 @@ mod tests {
     }
 
     #[test]
+    fn a_source_only_reads_as_streaming_while_its_pictures_come() {
+        let mut e = env();
+        webcams_plugged_in(&mut e);
+        e.ui("header", "picked", vec![json!(1)]);
+        e.host.streaming = true;
+        e.host.live = vec!["webcam:a".into()];
+        let now = |e: &mut Env, kind: &str, word: &str, text: &str| {
+            let state = StreamState { source_id: "webcam:a".into(), kind: kind.into(), word: word.into(), text: text.into() };
+            e.plugin.on_event(&mut e.host, &Event::StreamStates { states: vec![state] });
+            let row = e.props("sources")["plugged"].as_array().unwrap().iter().find(|r| r["id"] == "webcam:a").cloned().unwrap();
+            (row["status"].as_str().unwrap().to_string(), row["status-kind"].as_str().unwrap().to_string())
+        };
+        assert_eq!(now(&mut e, "dim", "Connecting", ""), ("Connecting".into(), "dim".into()));
+        assert_eq!(now(&mut e, "warn", "No video", "It is a web page."), ("No video".into(), "warn".into()));
+        assert_eq!((e.status().as_str(), e.props("card")["note-text"].clone()), ("No video", json!("It is a web page.")));
+        assert_eq!(now(&mut e, "ok", "Live", ""), ("Streaming".into(), "ok".into()));
+    }
+
+    #[test]
     fn a_saved_source_selection_is_restored() {
         let mut e = env();
         browser_camera_offered(&mut e);
@@ -6752,6 +6830,22 @@ mod tests {
         e.ui("card", "add-kind-picked", vec![json!("phone")]);
         assert_eq!(e.props("card")["wifi-text"], "This computer isn't on a network right now. Pair over USB.");
         assert_eq!(e.props("card")["qr-size"], 0);
+    }
+
+    #[test]
+    fn the_code_comes_up_once_the_network_is_back() {
+        let mut e = env();
+        *e.link.offline.lock().unwrap() = true;
+        e.ui("card", "add-kind-picked", vec![json!("phone")]);
+        let poll = |e: &mut Env| e.plugin.on_event(&mut e.host, &Event::TimerFired { owner: NAME.into(), token: T_PAIR_POLL.into() });
+        poll(&mut e);
+        assert_eq!(e.props("card")["qr-size"], 0, "still the same addresses");
+        *e.link.offline.lock().unwrap() = false;
+        e.plugin.add.as_mut().unwrap().addresses = vec!["none of today's".into()];
+        poll(&mut e);
+        assert!(e.props("card")["qr-size"].as_u64().unwrap() > 0);
+        assert_eq!(e.props("card")["wifi-text"], "Scan this in the phone app");
+        assert!(e.host.is_scheduled(T_PAIR_POLL) && e.host.is_scheduled(T_PAIR_USB));
     }
 
     #[test]

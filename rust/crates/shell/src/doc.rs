@@ -1362,6 +1362,7 @@ export component TelescopeSettings inherits Window {
     in property <[UpdateRowView]> update-rows;
     callback plugin-switched(string, bool);
     callback plugin-removed(string);
+    callback plugin-reviewed(string);
     callback remove-pack;
     callback update-switched(string, bool);
     callback open-url(string);
@@ -1433,6 +1434,7 @@ const SETTINGS_RAIL: &str = r#"    Rectangle {
             text <=> root.query;
             placeholder: @tr("Search settings");
             label: @tr("Search settings");
+            wraps: true;
             has-icon: true;
             icon: Icons.search;
             clearable: true;
@@ -1476,6 +1478,7 @@ const PLUGINS_PANEL: &str = r#"        PluginsPanel {
             update-rows: root.update-rows;
             switched(name, on) => { root.plugin-switched(name, on); }
             removed(name) => { root.plugin-removed(name); }
+            reviewed(name) => { root.plugin-reviewed(name); }
             remove-pack => { root.remove-pack(); }
             update-switched(id, on) => { root.update-switched(id, on); }
             open-url(u) => { root.open-url(u); }

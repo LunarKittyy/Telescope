@@ -22,7 +22,7 @@ use telescope_core::host::{Host, Poster};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, Decoder, VideoFeed};
 use telescope_core::plugin::{ConfigRejected, Plugin, PluginInfo};
-use telescope_core::source::{ControlClient, SourceAbout, SourceStills, StreamSource};
+use telescope_core::source::{ControlClient, Mends, SourceAbout, SourceStills, StreamSource, Trouble};
 use telescope_core::ui::{ActionSpec, CardSpec, Issue, SlintSource, UiEvent, UiSpec, Until};
 
 mod actions;
@@ -370,6 +370,11 @@ impl StreamSource for WebcamSource {
     fn waiting_text(&self) -> String {
         self.waiting.lock().unwrap().clone()
     }
+    fn trouble(&self) -> Option<Trouble> {
+        use webcam_capture::{BUSY_TEXT, CLAIMED_TEXT, DENIED_TEXT, OBS_OFF_TEXT};
+        let person = |text: &str| [BUSY_TEXT, CLAIMED_TEXT, DENIED_TEXT, OBS_OFF_TEXT].iter().any(|t| tr(t) == text);
+        Some(self.waiting_text()).filter(|text| !text.is_empty()).map(|text| Trouble { mends: if person(&text) { Mends::Person } else { Mends::Waiting }, text })
+    }
     fn stills(&self) -> Option<Arc<dyn SourceStills>> {
         // A DSLR takes full photos through the camera thread that streams its live view, on Linux and on Windows
         let device = self.shared.device(&self.key)?;
@@ -399,6 +404,8 @@ pub struct WebcamPlugin {
     states: HashMap<String, (String, String)>,
     modes: HashMap<String, String>,
     selected_key: String,
+    /// The one on the card while a preset goes to another (turn_to).
+    on_card: Option<String>,
     /// Which of several cameras of one name each is, by key (tell_apart).
     numbers: HashMap<String, u32>,
     stopped: bool,
@@ -440,7 +447,7 @@ impl WebcamPlugin {
     pub fn new(scan: Scanner, controls_for: ControlsFor, system: System) -> WebcamPlugin {
         WebcamPlugin {
             scan, controls_for, system, shared: Arc::default(), poster: None, controls: HashMap::new(), backends: HashMap::new(),
-            sources: HashMap::new(), states: HashMap::new(), modes: HashMap::new(), selected_key: String::new(), numbers: HashMap::new(), stopped: false, pace: Default::default(), shown_rows: None, shown_tiles: None, held: None, jogged: None,
+            sources: HashMap::new(), states: HashMap::new(), modes: HashMap::new(), selected_key: String::new(), on_card: None, numbers: HashMap::new(), stopped: false, pace: Default::default(), shown_rows: None, shown_tiles: None, held: None, jogged: None,
             switched: HashMap::new(), refused: false, actions_made_from: String::new(), dslr_poster: Arc::default(),
         }
     }
@@ -1049,6 +1056,9 @@ impl WebcamPlugin {
     }
 
     fn render(&mut self, host: &mut dyn Host) {
+        if self.on_card.is_some() {
+            return;
+        }
         let streaming = self.sources.get(&self.selected_key).is_some_and(|s| host.is_streaming_from(Some(&s.id())));
         let mut props = self.props(streaming);
         let rows = props["rows"].as_array().cloned().unwrap_or_default();
@@ -1090,6 +1100,19 @@ impl Plugin for WebcamPlugin {
             in_presets: true,
             ..PluginInfo::default()
         }
+    }
+
+    fn turn_to(&mut self, camera: Option<&str>) -> bool {
+        let Some(id) = camera else {
+            self.selected_key = self.on_card.take().unwrap_or_default();
+            return true;
+        };
+        let shown = std::mem::replace(&mut self.selected_key, id.strip_prefix(SOURCE_PREFIX).unwrap_or("").into());
+        self.on_card.get_or_insert(shown);
+        if self.shared.device(&self.selected_key).is_some() {
+            self.read_controls(&self.selected_key.clone());
+        }
+        true
     }
 
     fn setup(&mut self, host: &mut dyn Host) {

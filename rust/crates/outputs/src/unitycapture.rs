@@ -5,6 +5,7 @@ use crate::convert::{i420_to_rgba_flipped_into, rgb_to_i420};
 use telescope_core::image::fit_frame;
 use crate::shared_region::Region;
 use telescope_core::frame::{Frame, PixelFormat};
+use telescope_core::media::Leave;
 use telescope_core::output::VideoOutput;
 use std::time::Instant;
 
@@ -137,16 +138,19 @@ pub struct UcCamera {
     /// What that picture was made from: the same pixels again (a wait screen showing one picture) aren't converted and written again.
     primed_from: Option<Made>,
     prime_every: std::time::Duration,
+    /// Whether the next frame may still leave when it is written (VideoOutput::goes_with).
+    leave: Option<Leave>,
 }
 
 impl UcCamera {
     pub fn new(width: u32, height: u32, device: String, target: Box<dyn Target>, moved: Box<dyn Fn() -> bool + Send>) -> UcCamera {
-        UcCamera { width, height, device, target, moved, rgba: Vec::new(), made: None, primed: None, primed_from: None, prime_every: PRIME_EVERY }
+        UcCamera { width, height, device, target, moved, rgba: Vec::new(), made: None, primed: None, primed_from: None, prime_every: PRIME_EVERY, leave: None }
     }
 }
 
 impl VideoOutput for UcCamera {
     fn send(&mut self, frame: &Frame) -> Result<(), String> {
+        let leave = self.leave.take();
         if !matches!(frame.format, PixelFormat::I420 | PixelFormat::Rgba) {
             return Err(format!("UnityCapture takes I420 or RGBA frames, not {:?}", frame.format));
         }
@@ -160,7 +164,7 @@ impl VideoOutput for UcCamera {
                     let mut picture = Vec::new();
                     if picture_into(frame, self.width, self.height, &mut picture).is_ok() {
                         // Only a picture that was written counts as primed: a skipped write is tried again soon, not left to the next refresh
-                        if self.target.prime(&picture, self.width, self.height) {
+                        if Leave::let_out(leave.as_ref(), || self.target.prime(&picture, self.width, self.height)) == Some(true) {
                             self.primed_from = Some(Made::of(frame));
                         } else {
                             self.primed = Instant::now().checked_sub(self.prime_every.saturating_sub(PRIME_RETRY));
@@ -176,13 +180,16 @@ impl VideoOutput for UcCamera {
             picture_into(frame, self.width, self.height, &mut self.rgba)?;
             self.made = Some(Made::of(frame));
         }
-        self.target.send(&self.rgba, self.width, self.height)
+        Leave::let_out(leave.as_ref(), || self.target.send(&self.rgba, self.width, self.height)).unwrap_or(Ok(()))
     }
     fn send_now(&mut self, frame: &Frame) -> Result<(), String> {
         // After a hiding the picture waiting for an app to open the camera must be this one, not the clear one from up to a second ago
         self.primed = None;
         self.primed_from = None;
         self.send(frame)
+    }
+    fn goes_with(&mut self, leave: Leave) {
+        self.leave = Some(leave);
     }
     fn size(&self) -> (u32, u32) {
         (self.width, self.height)
@@ -546,6 +553,23 @@ mod tests {
         assert_eq!(primed.lock().unwrap().len(), 1);
         cam.send(&grey(4, 4, 200)).unwrap();
         assert_eq!(primed.lock().unwrap().len(), 2, "a new picture is written");
+    }
+
+    #[test]
+    fn a_picture_that_something_hides_while_it_is_made_ready_is_never_written() {
+        use telescope_core::media::FrameSlot as _;
+        let slot = std::sync::Arc::new(telescope_core::testing::HidingSlot::default());
+        slot.hide_from(2);
+        let primed = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let waiting = UcCamera::new(4, 4, "cam".into(), Box::new(Priming(primed.clone())), Box::new(|| false));
+        let (open, sent) = camera(true);
+        for (mut cam, wrote) in [(waiting, primed), (open, sent)] {
+            cam.goes_with(slot.leave(1).unwrap());
+            cam.send(&grey(4, 4, 200)).unwrap();
+            assert!(wrote.lock().unwrap().is_empty(), "it went out clear");
+            cam.send_now(&grey(4, 4, 200)).unwrap();
+            assert_eq!(wrote.lock().unwrap().len(), 1, "what stands in for it comes without a leave");
+        }
     }
 
     #[test]

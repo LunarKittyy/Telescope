@@ -10,7 +10,7 @@ use std::time::Instant;
 use telescope_core::frame::{Frame, PixelFormat};
 use telescope_core::i18n::tr;
 use telescope_core::output::{Opening, MAX_SLOTS};
-use telescope_core::start::{self, i420, raster::Canvas, Colour, Colours, Look, Moment, Picture, COMES, LIVE, WORDS};
+use telescope_core::start::{self, i420, raster::Canvas, Clock, Colour, Colours, Look, Moment, Picture, COMES, LIVE, WORDS};
 
 /// A start on one camera: what it looks like and when each step came.
 #[derive(Clone)]
@@ -106,7 +106,7 @@ impl StartOn {
     pub fn opens(&self) -> Option<Opened> {
         let show = self.show().take().filter(|s| s.ended().is_none());
         let under = self.under.lock().unwrap_or_else(|e| e.into_inner()).take()?;
-        show.map(|show| Opened { show, under, canvas: start::canvas(), picture: Picture::default(), live: false })
+        show.map(|show| Opened { show, clock: Clock::default(), under, canvas: start::canvas(), picture: Picture::default(), live: None })
     }
 }
 
@@ -149,21 +149,26 @@ impl Waiting {
 /// The start opening onto a stream's pictures.
 pub struct Opened {
     show: Show,
+    /// Goes from the first picture on: a stream's first ones come unevenly, which mustn't make it jump.
+    clock: Clock,
     /// The wait screen's picture, which a quick start may not have left behind yet.
     under: Picture,
     canvas: Canvas,
     picture: Picture,
-    live: bool,
+    /// When the first picture came.
+    live: Option<f64>,
 }
 
 impl Opening for Opened {
     fn over(&mut self, frame: &Frame) -> Option<Frame> {
-        let now = self.show.now();
-        if !std::mem::replace(&mut self.live, true) {
-            self.show.marks.push((now, LIVE));
-        }
-        let since = now - self.show.marks.last()?.0;
-        if since >= self.show.look.opens as f64 || !matches!(frame.format, PixelFormat::I420 | PixelFormat::Rgba) {
+        let real = self.show.now();
+        self.clock.frame(real);
+        let live = *self.live.get_or_insert_with(|| {
+            self.show.marks.push((real, LIVE));
+            real
+        });
+        let now = live + self.clock.now();
+        if self.clock.now() >= self.show.look.opens as f64 || !matches!(frame.format, PixelFormat::I420 | PixelFormat::Rgba) {
             return None;
         }
         let here = frame.materialise();

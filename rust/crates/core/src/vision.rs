@@ -133,6 +133,11 @@ impl Uprights {
         self.behind.remove(source_id)
     }
 
+    /// The view of a stream behind the panels was changed there.
+    pub fn set_behind(&mut self, source_id: &str, upright: Upright) {
+        self.behind.insert(source_id.to_string(), upright);
+    }
+
     pub fn is_behind(&self, source_id: &str) -> bool {
         self.behind.contains_key(source_id)
     }
@@ -275,6 +280,12 @@ pub trait VisionService: Send + Sync {
     fn want_people(&self, owner: &str, on: bool);
     /// The owner's people are enough as faces with shoulders (see HostVision::want_heads). The default ignores it, so people stay whole.
     fn want_heads(&self, _owner: &str, _on: bool) {}
+    /// Each look for people counts faces too while any owner wants that (see HostVision::want_faces).
+    fn want_faces(&self, _owner: &str, _on: bool) {}
+    /// See HostVision::faces_seen.
+    fn faces_seen(&self, _source_id: &str) -> u32 {
+        0
+    }
     fn wants_people(&self) -> bool;
     /// Whether feed_raw would look at this stream's next frame now: a caller that has to make the frame's pixels first (off a card) only does when this is true. The default always looks.
     fn people_due(&self, _source_id: &str) -> bool {

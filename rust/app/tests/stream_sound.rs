@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 use telescope_audio::worker::{AudioWorker, MicSink, OpenSink};
@@ -44,19 +44,39 @@ fn ready_with(encoder: &str, protocol: &str) -> bool {
     ready
 }
 
+fn flash() -> String {
+    format!("color=black:s=320x240:r=30,drawbox=c=white:t=fill:enable='lt(mod(t,{EVERY}),0.1)'")
+}
+
+/// One flash in H.265 to send over and over: encoding it live takes a slow computer nearly all its time, and then the picture and all else come late.
+fn h265_clip() -> &'static str {
+    static CLIP: OnceLock<String> = OnceLock::new();
+    CLIP.get_or_init(|| {
+        let clip = telescope_core::testing::scratch_dir("stream-sound-h265").join("flash.mp4").to_string_lossy().into_owned();
+        let made = ffmpeg().args(["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", &flash(), "-t", &EVERY.to_string()]).args(&H265[2..])
+            .arg(&clip).stdin(Stdio::null()).status().expect("ffmpeg starts");
+        assert!(made.success(), "the clip can't be made");
+        clip
+    })
+}
+
 /// Sends the clip in real time to the outputs `output` maps it to.
 fn sender(output: &[&str]) -> Child {
-    let flash = format!("color=black:s=320x240:r=30,drawbox=c=white:t=fill:enable='lt(mod(t,{EVERY}),0.1)'");
+    let flash = flash();
     let beep = format!("aevalsrc='0.6*sin(2*PI*1000*t)*lt(mod(t,{EVERY}),0.1)+0.02*(random(0)-0.5)':s=48000");
     ffmpeg()
-        .args(["-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i", &flash, "-re", "-f", "lavfi", "-i", &beep])
-        .args(output).stdin(Stdio::null()).stdout(Stdio::null()).spawn().expect("ffmpeg starts")
+        .args(["-hide_banner", "-loglevel", "error", "-re"])
+        .args(if output.contains(&"copy") { ["-stream_loop", "-1", "-i", h265_clip()] } else { ["-f", "lavfi", "-i", &flash] })
+        .args(["-re", "-f", "lavfi", "-i", &beep]).args(output).stdin(Stdio::null()).stdout(Stdio::null()).spawn().expect("ffmpeg starts")
 }
 
 const VIDEO: [&str; 12] = ["-map", "0:v", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "15", "-preset", "ultrafast", "-tune", "zerolatency"];
 
 /// The same in H.265.
 const H265: [&str; 14] = ["-map", "0:v", "-c:v", "libx265", "-pix_fmt", "yuv420p", "-g", "15", "-preset", "ultrafast", "-tune", "zerolatency", "-x265-params", "log-level=none"];
+
+/// The same encoded beforehand (h265_clip).
+const H265_CLIP: [&str; 4] = ["-map", "0:v", "-c:v", "copy"];
 
 /// Runs a sender until dropped, again when it ends (it may come up before Telescope listens).
 struct Sending(Arc<AtomicBool>, Option<thread::JoinHandle<()>>);
@@ -101,6 +121,21 @@ fn port_pair() -> [UdpSocket; 2] {
     }
 }
 
+/// The kind of RTCP packet that says which time an RTP timestamp stands for.
+const SENDER_REPORT: u8 = 200;
+
+fn number(packet: &[u8], at: usize) -> u32 {
+    u32::from_be_bytes(packet[at..at + 4].try_into().unwrap())
+}
+
+/// Makes a sender report count time from the track's first packet, as a camera's one clock does. FFmpeg counts each track from when it got
+/// round to starting it, a tenth of a second or more apart on a busy computer, and sound and picture stay that far apart for good.
+fn on_one_clock(report: &mut [u8], first: u32, rate: i64) {
+    let since = i64::from(number(report, 16).wrapping_sub(first).cast_signed());
+    let time = (3_900_000_000_u64 << 32).wrapping_add_signed((since << 32) / rate);
+    report[8..16].copy_from_slice(&time.to_be_bytes());
+}
+
 type Players = Arc<Mutex<Option<(TcpStream, Instant)>>>;
 
 /// How a camera treats a request to set up its sound.
@@ -132,11 +167,19 @@ fn camera_with(video: &[&str], audio: &[&str], kind: Camera) -> (Sending, u16) {
 
     // Who plays it, and since when
     let players: Players = Arc::default();
+    let firsts: [Arc<OnceLock<u32>>; 2] = Default::default();
     for (channel, socket) in video_ports.into_iter().chain(audio_ports).enumerate() {
-        let players = players.clone();
+        let (players, first) = (players.clone(), firsts[channel / 2].clone());
+        let rate = if channel < 2 { 90_000 } else if audio.contains(&"8000") { 8_000 } else { 48_000 };
         thread::spawn(move || {
             let mut packet = [0; 2048];
             while let Ok(size) = socket.recv(&mut packet) {
+                if channel % 2 == 0 {
+                    first.get_or_init(|| number(&packet, 4));
+                } else if packet[1] == SENDER_REPORT {
+                    let Some(first) = first.get() else { continue };
+                    on_one_clock(&mut packet, *first, rate);
+                }
                 let mut player = players.lock().unwrap();
                 if matches!((kind, &*player), (Camera::SoundLater(wait), Some((_, since))) if channel >= 2 && since.elapsed() < wait) {
                     continue;
@@ -369,6 +412,20 @@ fn rtsp(port: u16) -> NetworkStream {
 }
 
 #[test]
+fn a_cameras_tracks_share_a_clock_however_far_apart_ffmpeg_starts_them() {
+    // Two seconds into the clip, by a track that started on time and one that started a second late, with a timestamp about to wrap
+    let report = |started: u64, first: u32, rate: u32| {
+        let mut report = [0; 28];
+        report[1] = SENDER_REPORT;
+        report[8..16].copy_from_slice(&((started + 2) << 32).to_be_bytes());
+        report[16..20].copy_from_slice(&first.wrapping_add(2 * rate).to_be_bytes());
+        on_one_clock(&mut report, first, i64::from(rate));
+        report[8..16].to_vec()
+    };
+    assert_eq!(report(0, 1234, 90_000), report(1, u32::MAX - 10, 48_000));
+}
+
+#[test]
 fn an_rtsp_cameras_aac_is_heard_with_its_picture() {
     if ready("rtp") {
         let (_sending, port) = camera(&AAC, Camera::Willing);
@@ -449,7 +506,7 @@ fn rtmp_with_aac_at_another_rate_is_heard_with_its_picture() {
 #[test]
 fn an_rtsp_cameras_h265_is_shown_with_its_sound() {
     if ready_with("libx265", "rtp") {
-        let (_sending, port) = camera_with(&H265, &AAC, Camera::Willing);
+        let (_sending, port) = camera_with(&H265_CLIP, &AAC, Camera::Willing);
         together("RTSP with H.265", rtsp(port));
     }
 }
@@ -458,7 +515,7 @@ fn an_rtsp_cameras_h265_is_shown_with_its_sound() {
 fn h265_over_srt_is_shown_with_its_sound() {
     if ready_with("libx265", "srt") {
         let port = free_port();
-        let _sending = sent_as(&H265, port, &[&AAC[..], &LIVE].concat(), "mpegts", "srt://127.0.0.1:PORT");
+        let _sending = sent_as(&H265_CLIP, port, &[&AAC[..], &LIVE].concat(), "mpegts", "srt://127.0.0.1:PORT");
         together("SRT with H.265", NetworkStream::SrtListen { port });
     }
 }
@@ -467,7 +524,7 @@ fn h265_over_srt_is_shown_with_its_sound() {
 fn h265_over_rtmp_is_shown_with_its_sound() {
     if ready_with("libx265", "rtmp") {
         let port = free_port();
-        let _sending = sent_as(&H265, port, &AAC, "flv", "rtmp://127.0.0.1:PORT/live/telescope");
+        let _sending = sent_as(&H265_CLIP, port, &AAC, "flv", "rtmp://127.0.0.1:PORT/live/telescope");
         together("RTMP with H.265", NetworkStream::RtmpListen { port });
     }
 }

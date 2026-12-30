@@ -37,6 +37,10 @@ Telescope loads and unloads `v4l2loopback` but doesn't install it.
 
 Telescope loads the module when you start streaming. A password dialog appears with **Also switch it on at every startup** ticked. If your desktop has no password dialog (pkexec or a polkit agent), Telescope shows the command to run with a **Copy**{{ <button_icon name="copy" /> }} button.
 
+{% <upcoming version="5.5.0"> %}
+While the setup checklist is up there's no box to tick. It asks for your password and sets the camera to load at every startup.
+{% </upcoming> %}
+
 Secure Boot can block the module. See [Secure Boot](@/troubleshooting/virtual-camera-wont-load.md#secure-boot).
 
 **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings loads and unloads it too. By hand:

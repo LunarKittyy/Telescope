@@ -7,6 +7,7 @@ use super::{Connection, Stream, StreamConfig, StreamHandler, StreamRef, StreamSt
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use telescope_core::image::{fit_box, resize_linear_into};
+use telescope_core::media::Leave;
 
 const PW_STREAM_FLAG_MAP_BUFFERS: u32 = 4;
 /// What the name of every video node Telescope makes starts with, so none of them is ever taken as a source.
@@ -24,8 +25,8 @@ struct Latest {
     ready_height: AtomicU32,
     /// The last size a reader settled on, kept on offer after a resize for one that won't change (OBS).
     agreed: Mutex<Option<(u32, u32)>>,
-    /// Shared so a cycle copies it outside the lock, and the sender can swap in the next picture meanwhile.
-    bytes: Mutex<Arc<Vec<u8>>>,
+    /// Shared so a cycle copies it outside the lock, and the sender can swap in the next picture meanwhile. With it, whether it may still leave.
+    picture: Mutex<(Arc<Vec<u8>>, Option<Leave>)>,
 }
 
 impl Latest {
@@ -127,27 +128,30 @@ impl StreamHandler for Producer {
     fn process(&mut self, stream: &StreamRef) {
         let Some(ready) = self.latest.ready() else { return };
         // A picture of another size, or none yet after a resize, would leave a short or mismatched buffer
-        let bytes = self.latest.bytes.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let (bytes, leave) = self.latest.picture.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let size = self.latest.size();
         if bytes.len() != size.0 as usize * size.1 as usize * 4 {
             return;
         }
         // A reader that fell behind would get the one before now, which can be from before a stop and not hidden, and this one only with the next
         stream.flush();
-        let buffer = stream.dequeue();
-        if buffer.is_null() {
-            return;
-        }
         let picture = if size == ready {
             &bytes[..]
         } else {
             fit(&bytes, size, ready, &mut self.fitted);
             &self.fitted[..]
         };
-        // SAFETY: the buffer was just dequeued from this stream
-        unsafe { fill(buffer, ready, picture) };
-        // SAFETY: the buffer was dequeued from this stream and is queued once here
-        unsafe { stream.queue(buffer) };
+        // This cycle can come a while after the sender's own look, and once something began hiding nothing takes the place of what was flushed
+        Leave::let_out(leave.as_ref(), || {
+            let buffer = stream.dequeue();
+            if buffer.is_null() {
+                return;
+            }
+            // SAFETY: the buffer was just dequeued from this stream
+            unsafe { fill(buffer, ready, picture) };
+            // SAFETY: the buffer was dequeued from this stream and is queued once here
+            unsafe { stream.queue(buffer) };
+        });
     }
 
     fn add_buffer(&mut self, _stream: &StreamRef, _buffer: *mut PwBuffer) {}
@@ -214,7 +218,7 @@ impl VideoSender {
         let hash = key.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
         let node = format!("{OWN_NODE}{readable}-{:08x}", hash >> 32);
         let props = [("media.class", "Video/Source"), ("node.name", node.as_str()), ("node.description", description), ("media.role", "Camera")];
-        let latest = Arc::new(Latest { streaming: AtomicBool::new(false), error: Mutex::new(None), width: AtomicU32::new(width), height: AtomicU32::new(height), ready_width: AtomicU32::new(0), ready_height: AtomicU32::new(0), agreed: Mutex::new(None), bytes: Mutex::new(Arc::default()) });
+        let latest = Arc::new(Latest { streaming: AtomicBool::new(false), error: Mutex::new(None), width: AtomicU32::new(width), height: AtomicU32::new(height), ready_width: AtomicU32::new(0), ready_height: AtomicU32::new(0), agreed: Mutex::new(None), picture: Mutex::default() });
         let config = StreamConfig { name: description, props: &props, direction: PW_DIRECTION_OUTPUT, target: SPA_ID_INVALID, flags: PW_STREAM_FLAG_DRIVER | PW_STREAM_FLAG_MAP_BUFFERS };
         let stream = Stream::connect(connection, &config, &latest.offers(), Box::new(Producer { latest: latest.clone(), fitted: Vec::new() }))?;
         Ok(VideoSender { connection: connection.clone(), stream, latest })
@@ -250,7 +254,7 @@ impl VideoSender {
             let latest = &self.latest;
             latest.width.store(width, Ordering::SeqCst);
             latest.height.store(height, Ordering::SeqCst);
-            *latest.bytes.lock().unwrap_or_else(|e| e.into_inner()) = Arc::default();
+            *latest.picture.lock().unwrap_or_else(|e| e.into_inner()) = Default::default();
             stream.update_params(&latest.offers());
         });
     }
@@ -258,14 +262,14 @@ impl VideoSender {
     /// The next picture, `width * height * 4` bytes: it goes out on the cycle this starts.
     pub fn send(&self, bgra: &[u8]) -> Result<(), String> {
         self.check(bgra.len())?;
-        self.put(bgra.to_vec());
+        self.put(bgra.to_vec(), None);
         Ok(())
     }
 
-    /// send, taking the picture's buffer; what comes back in its place is the buffer of an earlier picture no cycle is still copying, or an empty one.
-    pub fn send_buffer(&self, bgra: &mut Vec<u8>) -> Result<(), String> {
+    /// send, taking the picture's buffer; what comes back in its place is the buffer of an earlier picture no cycle is still copying, or an empty one. The cycle asks `leave` right before the picture goes.
+    pub fn send_buffer(&self, bgra: &mut Vec<u8>, leave: Option<&Leave>) -> Result<(), String> {
         self.check(bgra.len())?;
-        let old = self.put(std::mem::take(bgra));
+        let old = self.put(std::mem::take(bgra), leave.cloned());
         *bgra = Arc::try_unwrap(old).unwrap_or_default();
         Ok(())
     }
@@ -282,8 +286,8 @@ impl VideoSender {
         Ok(())
     }
 
-    fn put(&self, bgra: Vec<u8>) -> Arc<Vec<u8>> {
-        let old = std::mem::replace(&mut *self.latest.bytes.lock().unwrap_or_else(|e| e.into_inner()), Arc::new(bgra));
+    fn put(&self, bgra: Vec<u8>, leave: Option<Leave>) -> Arc<Vec<u8>> {
+        let (old, _) = std::mem::replace(&mut *self.latest.picture.lock().unwrap_or_else(|e| e.into_inner()), (Arc::new(bgra), leave));
         self.stream.trigger_process();
         old
     }
@@ -294,7 +298,7 @@ mod tests {
     use super::*;
 
     fn latest() -> Latest {
-        Latest { streaming: AtomicBool::new(false), error: Mutex::new(None), width: AtomicU32::new(4), height: AtomicU32::new(4), ready_width: AtomicU32::new(0), ready_height: AtomicU32::new(0), agreed: Mutex::new(None), bytes: Mutex::new(Arc::default()) }
+        Latest { streaming: AtomicBool::new(false), error: Mutex::new(None), width: AtomicU32::new(4), height: AtomicU32::new(4), ready_width: AtomicU32::new(0), ready_height: AtomicU32::new(0), agreed: Mutex::new(None), picture: Mutex::default() }
     }
 
     #[test]

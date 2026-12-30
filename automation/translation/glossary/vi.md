@@ -107,6 +107,16 @@ Avoid: tải xuống, kích chuột, nhắp chuột, tiến hành, thực hiện
 | Codes match | Mã khớp nhau |
 | USB link | Liên kết USB |
 | Network stream | Luồng phát qua mạng |
+| Cameras | Các camera |
+| One picture | Một khung hình |
+| Overdrive | Siêu tốc |
+| Use what I picked | Dùng lựa chọn của bạn |
+| Active cards | Thẻ đang hoạt động |
+| Edit buttons | Chỉnh sửa nút |
+| Edit presets | Chỉnh sửa cài đặt sẵn |
+| Start animation | Hoạt ảnh bắt đầu |
+| Capture card | Thiết bị thu video |
+| Warp | Vượt sao |
 
 ## Framing speeds, slowest first (keep short)
 Sên, Rùa, Lững thững, Thong dong, Khoan thai, Đều tay, Mau lẹ, Nhanh, Thần tốc, Tia chớp

@@ -145,7 +145,7 @@ fn shot(r: &Rig, name: &str) {
 #[test]
 fn the_window_follows_cameras_that_differ_change_and_wait() {
     let (r, cameras) = streaming(&["least", "swap", "plain", "locked"]);
-    r.until("three stream and one waits", |r| (0..4).map(|n| state(r, n)).eq(["Live", "Live", "Live", "Waiting"]));
+    r.until("three stream and one wants its key", |r| (0..4).map(|n| state(r, n)).eq(["Live", "Live", "Live", "No video"]));
 
     // Nothing to control is no broken answer
     show(&r, 0);

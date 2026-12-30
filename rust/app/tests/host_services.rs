@@ -192,7 +192,7 @@ fn notes_ask_the_window_for_the_phones_state_while_theyre_sent() {
 }
 
 fn packet_owners(st: &State) -> Vec<Vec<String>> {
-    st.effects.iter().filter_map(|e| if let Effect::Packets(m) = e { Some(m.owners()) } else { None }).collect()
+    st.effects.iter().filter_map(|e| if let Effect::Packets(_, m) = e { Some(m.owners()) } else { None }).collect()
 }
 
 #[test]
@@ -210,7 +210,7 @@ fn datamosh_puts_its_packet_step_on_the_stream_and_says_why_on_heavy() {
     st.ui_event("fun_pack", UiEvent { ui: "card".into(), callback: "clean-clicked".into(), args: vec![] });
     assert_eq!(packet_owners(&st), [vec![], vec!["fun_pack".to_string()]]);
     st.ui_event("fun_pack", UiEvent { ui: "card".into(), callback: "effect-picked".into(), args: vec![json!(0)] });
-    assert!(st.packet_makers.0.is_empty());
+    assert!(st.packet_makers.is_empty());
 
     // Heavy sends whole pictures
     st.streams.url = Some("http://phone/v1/video.mjpeg".into());

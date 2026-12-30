@@ -1,6 +1,6 @@
 //! The Plugins tab's view of the plugins folder, the switches and the update check, as core's PluginAdmin.
 
-use crate::manifest::text;
+use crate::manifest::{in_words, text};
 use crate::package::{InstallError, PluginFolder};
 use crate::updater::PluginUpdater;
 use crate::Installed;
@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use telescope_core::plugin_admin::{AddedPlugin, InstallFailure, NewerRelease, PluginAdmin};
+use telescope_core::plugin_admin::{AddedPlugin, InstallFailure, NewerRelease, PluginAdmin, WaitingUpdate};
 
 pub struct Admin {
     folder: PluginFolder,
@@ -19,7 +19,7 @@ fn added(item: Installed) -> AddedPlugin {
     AddedPlugin {
         folder: item.folder, name: item.name, title: item.title, version: item.version, author: item.author, description: item.description,
         when_off: text(item.manifest.get("when_off")), needs: item.manifest.needs(), repo: item.repo, category: item.category, problem: item.problem, enabled: item.enabled, changed: item.changed,
-        dev: item.dev,
+        dev: item.dev, asks: in_words(&item.permissions),
     }
 }
 
@@ -103,6 +103,12 @@ impl PluginAdmin for Admin {
     }
     fn poll_updates(&self) -> bool {
         self.updater().poll(&self.folder)
+    }
+    fn waiting_update(&self, name: &str) -> Option<WaitingUpdate> {
+        self.updater().waiting(&self.folder, &self.find(name)?)
+    }
+    fn install_waiting_update(&self, name: &str, allowed: &[String]) -> Result<(), String> {
+        self.updater().install_waiting(&self.folder, name, allowed)
     }
     fn auto_updated(&self, name: &str) -> Option<String> {
         self.updater().updated.get(name).cloned()

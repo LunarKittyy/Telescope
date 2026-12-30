@@ -285,6 +285,7 @@ pub fn config_snapshot(folder: Option<&str>, services: Arc<Services>, scratch: &
     let plugins: Vec<String> = {
         let mut state = window.state.borrow_mut();
         state.save_now();
+        state.file.settle();
         state.slots.iter().map(|s| s.info.name.clone()).filter(|n| !n.is_empty()).collect()
     };
     let result = telescope_core::snapshot::result(folder, scratch, &plugins).map_err(|e| e.to_string());

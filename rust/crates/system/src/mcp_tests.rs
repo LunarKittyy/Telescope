@@ -514,6 +514,39 @@ fn run_action_runs_one_and_refuses_the_ones_left_to_the_person() {
 }
 
 #[test]
+fn run_action_on_a_camera_behind_the_preview_is_undone_once_that_camera_is_shown() {
+    let mut r = Rig::new();
+    let action = |id: &str| ActionSpec { id: id.into(), label: id.into(), group: String::new(), params: Vec::new(), repeats: false, on_release: false, current: None, keywords: String::new() };
+    r.host.actions = vec![("filters".into(), action("filters.on")), ("microphone".into(), action("microphone.mute"))];
+    r.host.plugins.push("filters".into());
+    r.host.plugin_configs.insert("filters".into(), json!({"on": false}));
+    r.host.configs_at.insert(("tablet".into(), "filters".into()), json!({"on": false}));
+    r.host.action_effects.insert("filters.on".into(), ("filters".into(), json!({"on": true})));
+    let camera = |id: &str, name: &str| telescope_core::host::RunningCamera { source_id: id.into(), name: name.into(), ..Default::default() };
+    r.host.running = vec![camera("phone", "Pixel"), camera("tablet", "Tablet")];
+
+    let listed = r.ask("actions", json!({})).unwrap();
+    assert_eq!(listed["cameras"], json!([{"id": "phone", "name": "Pixel"}, {"id": "tablet", "name": "Tablet"}]));
+    assert_eq!((&listed["actions"][0]["per_camera"], &listed["actions"][1]["per_camera"]), (&json!(true), &json!(false)));
+    assert!(r.ask("run_action", json!({"action": "microphone.mute", "camera": "Tablet"})).unwrap_err().contains("takes no camera"));
+    assert!(r.ask("run_action", json!({"action": "filters.on", "camera": "Nokia"})).unwrap_err().contains("Pixel | Tablet"));
+
+    let said = r.ask("run_action", json!({"action": "filters.on", "camera": "Tablet"})).unwrap();
+    assert_eq!((&said["said"], &said["changed"]), (&json!("filters.on ran (Tablet)"), &json!([{"id": "filters.on", "was": false, "now": true}])));
+    assert_eq!(r.host.plugin_configs["filters"], json!({"on": false}), "the shown one keeps its own");
+    // Undone from the preview of another camera it waits
+    let undone = r.ask("revert", json!({})).unwrap();
+    assert_eq!(undone["reverted"], json!([]));
+    assert_eq!(r.host.plugin_configs["filters"], json!({"on": false}));
+    // That camera comes to the preview with what it has
+    r.host.focused = Some("tablet".into());
+    r.host.plugin_configs.insert("filters".into(), json!({"on": true}));
+    let undone = r.ask("revert", json!({})).unwrap();
+    assert_eq!(undone["reverted"][0]["id"], "filters.on");
+    assert_eq!(r.host.plugin_configs["filters"], json!({"on": false}));
+}
+
+#[test]
 fn an_actions_params_are_checked_so_a_typo_does_not_run_the_default() {
     let mut r = Rig::new();
     let slider = json!([

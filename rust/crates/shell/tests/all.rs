@@ -4,6 +4,7 @@ mod appearance_tokens;
 mod banner_motion;
 mod banner_window;
 mod card_order_ui;
+mod centred_words;
 mod choice_list;
 mod collapse_hover;
 mod collapse_language;

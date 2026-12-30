@@ -6,7 +6,10 @@
     <string name="black_screen_button">黑屏</string>
     <string name="black_screen_description">让屏幕变黑，同时继续串流</string>
     <string name="black_screen_hint">双击唤醒</string>
+    <string name="storage_full_title">手机存储空间已满</string>
+    <string name="storage_full_text">Telescope 仍可使用，但无法保存配对信息。请释放一些空间。如果在此之前手机或应用重启，你可能需要重新配对电脑。</string>
     <string name="port_busy_title">端口被其他应用占用</string>
+    <string name="port_busy_text">另一个应用正在占用 Telescope 需要的端口，电脑无法连接到这部手机。很可能是另一个 Telescope 版本（例如 Telescope (dev)），或是此手机上其他用户运行的 Telescope。请关闭它，然后重新打开此应用。</string>
     <string name="old_computer_title">桌面端版本过旧</string>
     <string name="old_computer_text">请在 %1$s 上更新 Telescope，以便继续使用这部手机</string>
     <string name="old_computer_text_unnamed">请在电脑上更新 Telescope，以便继续使用这部手机</string>
@@ -53,6 +56,9 @@
     <string name="allow">允许</string>
     <string name="open_settings">打开设置</string>
     <string name="pairing_title">配对</string>
+    <string name="connect_title">连接到电脑</string>
+    <string name="connect_intro">在电脑上打开 Telescope，然后用手机对准电脑上显示的码。</string>
+    <string name="scan_the_code">扫描二维码</string>
     <string name="pair_a_computer">配对电脑</string>
     <string name="manage">管理</string>
     <plurals name="computers_paired">
@@ -71,6 +77,7 @@
     <string name="remove_all_title">移除所有电脑？</string>
     <string name="remove_all_message">重新配对前，所有电脑都将无法使用这台手机的相机。</string>
     <string name="scan_prompt">将相机对准电脑上的配对码</string>
+    <string name="scan_download_link">那个码会下载应用。请扫描“连接你的手机”下方的码。</string>
     <string name="scan_not_pairing_code">这不是 Telescope 配对码。</string>
     <string name="scan_other_version">此配对码来自不同的 Telescope 版本。请把电脑端和手机端更新到同一版本，然后重试。</string>
     <string name="default_computer_name">电脑</string>
@@ -80,11 +87,15 @@
     <string name="pair_request_message">只有 %1$s 上显示的配对码相同时才接受。</string>
     <string name="pair_request_again_title">要重新与 %1$s 配对吗？</string>
     <string name="pair_request_again_message">只有 %1$s 上显示的配对码相同时才接受。这会替换之前的配对。</string>
+    <string name="pair_request_unproven_message">只有当 %1$s 显示相同的配对码时才接受。它会作为一台新电脑添加，与之前配对的电脑并列。</string>
     <string name="pair_request_finish">现在在 %1$s 上点击“配对码一致”。</string>
     <string name="pair_request_accept">接受</string>
     <string name="pair_request_decline">拒绝</string>
     <string name="pair_request_code_description">配对码 %1$s</string>
     <string name="pairing_failed">配对失败</string>
+    <string name="pairing_no_wifi_title">这部手机没有连接 Wi-Fi</string>
+    <string name="pairing_no_wifi">请连接到与电脑相同的 Wi-Fi，然后再试一次。</string>
+    <string name="wifi_settings">Wi-Fi 设置</string>
     <string name="pairing_unreachable">无法连接你的电脑。</string>
     <string name="pairing_no_address">配对码中没有这台手机可尝试的地址。</string>
     <string name="pairing_tried">已尝试：</string>
@@ -103,10 +114,12 @@
     <string name="local_only">仅限本地 - USB</string>
     <string name="local_only_hint">只有通过 USB 连接才能访问相机。</string>
     <string name="wait_for_computer">等待我的电脑</string>
+    <string name="wait_notifications_off">通知关闭时，电脑只能在此应用打开时启动相机。请在 Android 设置中允许通知。</string>
     <string name="wait_for_computer_hint">允许已配对的电脑在屏幕关闭时启动相机。</string>
     <string name="stop_streaming">停止串流</string>
     <string name="status_title">状态</string>
     <string name="status_not_streaming">未串流</string>
+    <string name="status_start_on_computer">在电脑上点击“开始串流”</string>
     <string name="status_starting">正在启动…</string>
     <string name="status_streaming">正在串流</string>
     <string name="status_quality">%1$dp %2$d fps</string>
@@ -114,6 +127,8 @@
     <string name="status_mic_only">仅串流麦克风，相机已关闭</string>
     <string name="status_too_hot">手机过热。串流已暂停，直至降温。</string>
     <string name="status_camera_taken">其他应用正在使用相机。相机空闲后将继续串流。</string>
+    <string name="status_camera_access_off">请在此手机的快捷设置中开启“相机访问权限”。</string>
+    <string name="status_camera_failed">此手机的相机已停止工作。Telescope 会不断尝试重新打开它。</string>
     <string name="streaming_started_remotely">已从电脑端启动串流</string>
     <string name="settings">设置</string>
     <string name="back">返回</string>
@@ -155,6 +170,7 @@
     <string name="probe_error_too_hot">手机温度过高，请等它冷却后再试。</string>
     <string name="probe_error_no_permission">需要相机权限。</string>
     <string name="probe_step_detail">%1$s：%2$s（%3$s）</string>
+    <string name="probe_cache_saved">已保存到应用缓存。</string>
     <string name="probe_cache_failed">无法保存缓存文件。关闭前请先在这里复制报告。</string>
     <string name="probe_leave_title">要停止相机检测吗？</string>
     <string name="probe_leave_message">目前已收集的结果会保存到报告中。</string>
@@ -190,6 +206,7 @@
     <string name="notif_mic_streaming">麦克风正在串流，相机已关闭</string>
     <string name="notif_camera_off">相机已关闭</string>
     <string name="notif_waiting">正在等待电脑</string>
+    <string name="notif_wait_again">点按以继续等待电脑</string>
     <string name="notif_usb_link">已通过 USB 连接到电脑</string>
     <string name="notif_usb_files">用 USB 传输文件</string>
     <string name="notif_stop_waiting">停止等待</string>
@@ -202,6 +219,7 @@
     <string name="preview_focus">对焦</string>
     <string name="preview_zoom">缩放</string>
     <string name="preview_flip_camera">翻转相机</string>
+    <string name="preview_torch">手电筒</string>
     <string name="preview_shutter_short">S</string>
     <string name="preview_wb_short">WB</string>
     <string name="preview_auto_letter">A</string>

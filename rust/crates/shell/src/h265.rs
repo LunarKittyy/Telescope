@@ -162,7 +162,7 @@ impl Window {
     pub(crate) fn sync_h265(&self, source: &SourceRef) {
         let never = self.state.borrow().plugin_config("setup").is_some_and(|c| c.get("h265") == Some(&json!("never")));
         // A step that changes the stream's packets reads H.264
-        let steps = !self.streams.packet_makers.borrow().owners().is_empty();
+        let steps = !self.streams.packet_steps(source.id_str()).is_empty();
         let mut streams = self.streams.h265.borrow_mut();
         let Some(stream) = streams.get_mut(source.id_str()).filter(|stream| stream.known) else { return };
         let may = stream.takes == H265Card::Yes && !never && !steps && stream.rests.is_none();

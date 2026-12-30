@@ -726,3 +726,15 @@ fn it_is_named_and_found_by_what_this_system_shares_pictures_through() {
     assert!(["obs", "share", "output", "virtual camera"].iter().all(|word| output.keywords.contains(word)));
     assert_eq!(input.keywords.contains("obs"), !cfg!(target_os = "linux"), "OBS on Linux shares nothing through PipeWire");
 }
+
+#[test]
+fn a_preset_for_another_sender_leaves_the_one_on_the_card_alone() {
+    let mut env = env();
+    pick(&mut env, Some("other"));
+    let (here, preset) = (env.plugin.shared.fps("other"), json!({"senders": {"cam": {"fps": 24}, "other": {"fps": 15}}}));
+    assert!(env.plugin.turn_to(Some("spout:cam")));
+    env.plugin.apply_preset(&mut env.host, &preset).unwrap();
+    env.plugin.turn_to(None);
+    assert_eq!((env.plugin.shared.fps("cam"), env.plugin.shared.fps("other")), (24, here));
+    assert_eq!(env.plugin.selected_key, "other");
+}

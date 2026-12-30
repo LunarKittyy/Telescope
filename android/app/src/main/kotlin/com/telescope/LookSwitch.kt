@@ -49,6 +49,7 @@ class LookSwitch @JvmOverloads constructor(context: Context, attrs: AttributeSet
         buttonDrawable = null
         if (resources.configuration.fontScale >= LARGE_FONT) hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NORMAL
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        includeFontPadding = false
         minHeight = (48 * d).toInt()
         minimumHeight = minHeight
         endInset = paddingEnd.toFloat()

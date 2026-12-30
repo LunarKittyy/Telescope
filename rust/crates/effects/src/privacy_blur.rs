@@ -9,6 +9,7 @@ use telescope_core::controls::{button, choice, switch, Controls};
 use telescope_core::event::Event;
 use telescope_core::frame::{CpuStep, Frame, FrameContext, FrameStage, FrameStep, Touch};
 use telescope_core::host::Host;
+use telescope_core::hush::{self, Hush};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::image::with_spares;
 use telescope_core::people;
@@ -98,6 +99,7 @@ impl Looked {
 /// The step every stream gets. What hides a stream is read live, since one behind the panels keeps the step it was handed.
 struct Step {
     shown_blurs: Arc<AtomicBool>,
+    hush: Arc<Hush>,
     looked: Arc<Looked>,
     spares: Vec<Vec<u8>>,
 }
@@ -105,7 +107,7 @@ struct Step {
 impl Step {
     /// Whether this stream's picture is hidden now.
     fn wanted(&self, source_id: &str) -> bool {
-        self.shown_blurs.load(Ordering::Relaxed) || self.looked.hides(source_id)
+        self.shown_blurs.load(Ordering::Relaxed) || self.hush.hushed() || self.looked.hides(source_id)
     }
 }
 
@@ -153,6 +155,8 @@ pub struct PrivacyBlurPlugin {
     /// What the host was last told with set_hiding for each stream, and under an empty id for those without an answer of their own.
     told_hiding: HashMap<String, bool>,
     shown_blurs: Arc<AtomicBool>,
+    /// Closes every picture as soon as a key arrives.
+    hush: Arc<Hush>,
     looked: Arc<Looked>,
     /// The looks each stream still waiting for that has had: how many, the most people one found and when the first was.
     looks: HashMap<String, (u32, u32, f64)>,
@@ -179,11 +183,11 @@ impl PrivacyBlurPlugin {
         PrivacyBlurPlugin {
             controls: Controls::new(NAME, TITLE, n_("Blur the whole picture or show the wait screen when more than one person is in it."), "eye-off", vec![
                 switch("on", TITLE, false).in_header().unlisted().tip(n_("Blur automatically when more than one person is in the picture."))
-                    .shortcut("privacy_blur.auto", n_("Privacy blur when someone walks in")),
+                    .shortcut("privacy_blur.auto", n_("Privacy blur when someone walks in")).hides(),
                 choice("mode", n_("What happens"), &MODES).icon("eye-off").tip(n_("What happens while more than one person is in the picture."))
                     .about("What is shown while hidden").options_about(&["The whole picture blurred", "The wait screen"])
                     .shortcut("privacy_blur.mode", n_("Privacy blur: what happens")),
-                button("now", n_("Blur now")).icon("blur").tip(n_("Blur the picture until you click again.")).shortcut("privacy_blur.now", n_("Blur now")).with_vision(),
+                button("now", n_("Blur now")).icon("blur").tip(n_("Blur the picture until you click again.")).shortcut("privacy_blur.now", n_("Blur now")).with_vision().hides(),
             ]).resets(n_("Set what happens with more than one person back to default.")),
             triggers: HashMap::new(),
             active: false,
@@ -195,6 +199,7 @@ impl PrivacyBlurPlugin {
             asked_streams: Vec::new(),
             told_hiding: HashMap::new(),
             shown_blurs: Arc::new(AtomicBool::new(false)),
+            hush: Arc::default(),
             looked: Arc::default(),
             looks: HashMap::new(),
             told_waiting: HashSet::new(),
@@ -224,6 +229,10 @@ impl PrivacyBlurPlugin {
         if want != self.wanting {
             self.wanting = want;
             host.want_people(TITLE, want);
+        }
+        if auto != self.keeping_frames {
+            // Two people close together often are one body to the model, and their faces two
+            host.want_faces(TITLE, auto);
         }
         // A paused stream sees nobody enter, and would send clear frames on waking until people are found again
         if auto != self.keeping_frames {
@@ -351,6 +360,7 @@ impl Plugin for PrivacyBlurPlugin {
     }
 
     fn setup(&mut self, host: &mut dyn Host) {
+        hush::offer(&self.hush, &[("privacy_blur.now", "off")]);
         self.update(host);
     }
 
@@ -379,6 +389,7 @@ impl Plugin for PrivacyBlurPlugin {
         if self.keeping_frames {
             self.keeping_frames = false;
             host.want_frames(TITLE, false);
+            host.want_faces(TITLE, false);
         }
     }
 
@@ -392,7 +403,7 @@ impl Plugin for PrivacyBlurPlugin {
             // the model's own count of this update, not the steadied one in PeopleTracked
             Event::PeopleSeen { source_id, people } if self.controls.on("on") && host.is_streaming_from(Some(source_id)) => {
                 let now = (self.clock)();
-                self.triggers.entry(source_id.clone()).or_default().update(found_in(people), now);
+                self.triggers.entry(source_id.clone()).or_default().update(found_in(people).max(host.faces_seen(source_id)), now);
                 self.update(host);
             }
             Event::StreamCovered { covered } => {
@@ -417,7 +428,7 @@ impl Plugin for PrivacyBlurPlugin {
                 let now = (self.clock)();
                 let (looks, most, since) = self.looks.entry(source_id.clone()).or_insert((0, 0, now));
                 *looks += 1;
-                *most = found_in(people).max(*most);
+                *most = found_in(people).max(host.faces_seen(source_id)).max(*most);
                 let enough = if *most == 0 { NOBODY_LOOKS } else { FIRST_LOOKS };
                 if *most >= 2 || *looks >= enough || now - *since >= FIRST_LOOKS_S {
                     self.looks.remove(source_id);
@@ -493,7 +504,7 @@ impl Plugin for PrivacyBlurPlugin {
     }
 
     fn frame_step(&mut self) -> Option<FrameStep> {
-        Some(FrameStep::Cpu(Box::new(Step { spares: Vec::new(), shown_blurs: self.shown_blurs.clone(), looked: self.looked.clone() })))
+        Some(FrameStep::Cpu(Box::new(Step { spares: Vec::new(), shown_blurs: self.shown_blurs.clone(), hush: self.hush.clone(), looked: self.looked.clone() })))
     }
 
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {

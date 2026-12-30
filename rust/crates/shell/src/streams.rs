@@ -5,7 +5,7 @@ use telescope_core::i18n::Fields;
 use crate::cameras::look_fields;
 use crate::session::{Source, SourceRef, Worker};
 use crate::sources::{limited_by_camera, on_alive, on_camera_check, on_phone_state, recovery_probed, show_heat, start_action, Answer, PhoneKind, PlanNow, PluginKind, Report, Run, SourceHost, StreamPlan};
-use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow, ENDED_BY_ITSELF, QUITTING, SOURCE_GONE};
+use crate::stream_flow::{FlowHost, Hook, Later, StreamFlow, ENDED_BY_ITSELF, PHONE_GONE, QUITTING, SOURCE_GONE};
 use crate::texts::fill;
 use crate::window::{with_window, Window};
 use crate::worker::{Running, StreamWorker, VideoWorker, WorkerEvent, WorkerMaker, WorkerSetup};
@@ -23,7 +23,7 @@ use telescope_core::i18n::tr;
 use telescope_core::joined::SourceLook;
 use telescope_core::media::FrameSlot;
 use telescope_core::py::truthy;
-use telescope_core::source::{RouteSpec, StreamSource};
+use telescope_core::source::{Mends, RouteSpec, StreamSource, Trouble};
 use telescope_core::ui::{Issue, IssueAction, IssueDoes, Until};
 
 /// How long a stream going behind the panels waits for its LUT, which no later refresh brings it.
@@ -44,8 +44,8 @@ pub struct ShellWorker {
     /// The panels moved: its frame steps are taken again once the flow's call is through.
     steps_due: Cell<bool>,
     /// The plugins' packet step makers, shared with Streams: set_packets hands the tap those of the owners it's given.
-    makers: Rc<RefCell<crate::shell::PacketMakers>>,
-    /// The LUT a bake last gave it behind the panels.
+    makers: Rc<RefCell<BTreeMap<String, crate::shell::PacketMakers>>>,
+    /// The LUT it was given last.
     lut: RefCell<Option<Arc<Baked>>>,
 }
 
@@ -58,7 +58,8 @@ impl Worker for ShellWorker {
     fn set_packets(&self, owners: &[String]) -> bool {
         let Some(tap) = self.inner.tap() else { return false };
         let makers = self.makers.borrow();
-        tap.set(owners.iter().filter_map(|o| makers.0.iter().find(|(m, _)| m == o).cloned()).collect())
+        let mine = self.inner.source_id().and_then(|id| makers.get(id)).map_or(&[][..], |makers| &makers.0);
+        tap.set(owners.iter().filter_map(|o| mine.iter().find(|(m, _)| m == o).cloned()).collect())
     }
     fn parked(&self) -> bool {
         self.inner.parked()
@@ -100,6 +101,8 @@ pub struct Streams {
     /// Whether the idle Start button was last shown for a camera that's off.
     idle_camera_off: Cell<bool>,
     reconnecting: RefCell<Option<(slint::Timer, String, Cell<u32>)>>,
+    /// How every stream was doing when the plugins were last told.
+    states: RefCell<Vec<telescope_core::event::StreamState>>,
     /// By source: the session whose phone was asked for photos it still has, and whether that stream is still up.
     left_photos: RefCell<std::collections::HashMap<String, (u64, Arc<std::sync::atomic::AtomicBool>)>>,
     /// The last streams summary the log got, so it says it again only when it changes.
@@ -108,8 +111,8 @@ pub struct Streams {
     fps_tone_timer: slint::Timer,
     /// By source: how long a resolution change may take before the status bar says it didn't land.
     resolution_timers: RefCell<std::collections::HashMap<String, slint::Timer>>,
-    /// The packet steps plugins asked for, which go with the panels from stream to stream.
-    pub(crate) packet_makers: Rc<RefCell<crate::shell::PacketMakers>>,
+    /// The packet steps plugins asked for, by source.
+    pub(crate) packet_makers: Rc<RefCell<BTreeMap<String, crate::shell::PacketMakers>>>,
     /// What each phone's stream was told about H.265.
     pub(crate) h265: RefCell<crate::h265::Streams>,
     /// Starts workers in place of StreamWorker (tests).
@@ -139,6 +142,11 @@ pub struct Streams {
 }
 
 impl Streams {
+    /// The owners of the packet steps on this source's stream.
+    pub(crate) fn packet_steps(&self, source_id: &str) -> Vec<String> {
+        self.packet_makers.borrow().get(source_id).map(crate::shell::PacketMakers::owners).unwrap_or_default()
+    }
+
     pub fn new() -> Streams {
         Streams { flow: RefCell::new(StreamFlow::new()), ..Streams::default() }
     }
@@ -391,9 +399,11 @@ impl Window {
         let plugin_source = source.kind.as_phone().is_none();
         // Idle without a mic, a remembered mic only starts with the camera, so it reads as on until the mic is back
         let off = off && (source.has_session() || flow.sessions.waking || host.mic_enabled());
+        let covered = flow.cover.on();
         let streams = &mut self.state.borrow_mut().streams;
-        (streams.camera_off, streams.camera_off_auto, streams.can_turn_off, streams.plugin_source) = (off, auto, can_turn_off, plugin_source);
-        off
+        (streams.camera_off, streams.camera_off_auto, streams.can_turn_off, streams.plugin_source) = (off || covered, auto, can_turn_off, plugin_source);
+        streams.covered = covered && !off;
+        off || covered
     }
 
     /// (id, name) of everything a camera can stream from, the hidden ones left out.
@@ -420,12 +430,14 @@ impl Window {
         self.with_flow(move |flow, host| flow.set_camera_on(host, on, auto));
     }
 
-    /// _on_mic_changed: with neither, the stream would carry nothing.
+    /// The mic went on or off, which a stream with its camera off says. The camera stays off: turning the mic off never shows anybody.
     pub(crate) fn mic_changed(self: &Rc<Self>) {
         self.sync_camera();
-        let (enabled, camera_off) = { let st = self.state.borrow(); (st.mic.0, st.streams.camera_off) };
-        if !enabled && camera_off {
-            self.set_camera_on(true, false);
+        let source = self.active_source();
+        if source.camera_off() && source.has_session() && !source.recovering() {
+            self.with_flow(|flow, host| flow.show_camera_off(host, &source));
+        } else if self.state.borrow().streams.covered && source.has_session() {
+            self.show_status(&source);
         }
     }
 
@@ -439,11 +451,13 @@ impl Window {
     }
 
     /// _on_resolution_pending: the phone has to reopen its camera, so the frame rate says it's waiting.
-    pub(crate) fn resolution_pending(self: &Rc<Self>, width: u32, height: u32) {
-        let source = self.active_source();
+    pub(crate) fn resolution_pending(self: &Rc<Self>, width: u32, height: u32, source_id: Option<&str>) {
+        let source = source_id.map_or_else(|| self.active_source(), |id| self.source(Some(id)));
         source.state.borrow_mut().pending_resolution = Some((width, height));
-        self.streams.fps_tone_timer.stop();
-        self.set("fps-tone", "warn");
+        if source_id.is_none() || self.is_shown(&source) {
+            self.streams.fps_tone_timer.stop();
+            self.set("fps-tone", "warn");
+        }
         let (me, id) = (Rc::downgrade(self), source.id.clone());
         self.streams.resolution_timers.borrow_mut().entry(source.id_str().into()).or_default().start(slint::TimerMode::SingleShot, RESOLUTION_WAIT, move || {
             if let Some(w) = me.upgrade() {
@@ -476,10 +490,11 @@ impl Window {
         }
     }
 
-    /// _settle_stream: the phone is restarting its camera, so the shown stream isn't judged until it's back.
-    pub(crate) fn settle_stream(self: &Rc<Self>) {
-        let focus = self.streams.flow.borrow().sessions.focus.clone();
-        if let Some(worker) = focus.and_then(|f| self.worker_of(&f)) {
+    /// _settle_stream: the phone is restarting its camera, so this stream (the shown one without an id) isn't judged until it's back.
+    pub(crate) fn settle_stream(self: &Rc<Self>, source_id: Option<&str>) {
+        let sessions = &self.streams.flow.borrow().sessions;
+        let source = source_id.map_or_else(|| sessions.focus.clone(), |id| sessions.find(Some(id)));
+        if let Some(worker) = source.and_then(|f| self.worker_of(&f)) {
             worker.inner.settle();
         }
     }
@@ -511,6 +526,8 @@ impl Window {
             st.had_mic.insert(id);
         }
         st.streams.live = s.streams.iter().filter(|x| x.has_session()).map(|x| x.id_str().to_string()).collect();
+        let live = st.streams.live.clone();
+        st.streams.streamed.extend(live);
         // A stream with a camera of its own takes photos through it, and tells when what it can take changes
         let bus = st.bus.sender();
         let installed: Vec<(String, Arc<dyn telescope_core::source::SourceStills>)> = s.streams.iter().filter(|x| x.has_session()).filter_map(|src| {
@@ -534,6 +551,7 @@ impl Window {
         st.streams.waking_id = s.wake_source.as_ref().filter(|_| s.waking).map(|w| w.id_str().to_string());
         st.sync_preview_source();
         st.streams.url = s.focus.as_ref().and_then(|f| f.session()).map(|x| x.url);
+        st.streams.urls = s.streams.iter().filter_map(|x| Some((x.id_str().to_string(), x.session()?.url))).collect();
         st.streams.background = s.streams.iter().filter(|x| !crate::session::same(&s.focus, x))
             .map(|x| telescope_core::host::BackgroundStream { source_id: x.id_str().to_string(), name: x.kind.name(), session: x.session().map_or(0, |s| s.id) }).collect();
         st.streams.running = s.streams.iter().map(|x| {
@@ -567,6 +585,8 @@ impl Window {
         }
         let view = &mut st.streams;
         view.behind_states.retain(|id, _| view.live.contains(id));
+        drop(st);
+        self.tell_states(flow);
     }
 
     /// One line for the log whenever the streams, their outputs or One picture change.
@@ -695,7 +715,16 @@ impl Window {
     /// A stopped plugin's steps leave the streams behind the panels, the rest kept.
     pub(crate) fn drop_steps_behind(self: &Rc<Self>, owner: &str) {
         for w in self.streams.workers.borrow().iter().filter(|w| !w.live.get()) {
-            w.inner.replace_owner_steps(owner, telescope_core::frame::FrameStage::default(), Vec::new());
+            w.inner.replace_owner_steps(crate::worker::OwnerSteps { owner: owner.into(), ..Default::default() });
+        }
+    }
+
+    /// What copies of plugins made for streams behind the panels goes to them.
+    pub(crate) fn take_steps_behind(&self) {
+        for behind in std::mem::take(&mut self.state.borrow_mut().steps_behind) {
+            if let Some(w) = self.streams.workers.borrow().iter().find(|w| !w.live.get() && w.inner.source_id() == Some(&behind.source)) {
+                w.inner.replace_owner_steps(behind.steps);
+            }
         }
     }
 
@@ -703,8 +732,12 @@ impl Window {
     pub fn refresh_frame_steps(self: &Rc<Self>) {
         let live: Vec<Rc<ShellWorker>> = self.streams.workers.borrow().iter().filter(|w| w.live.get()).cloned().collect();
         for w in live {
-            let steps = self.state.borrow_mut().pipeline_steps(w.inner.source_id());
+            let (lut, steps) = {
+                let mut state = self.state.borrow_mut();
+                (state.colour.lut(w.inner.source_id()), state.pipeline_steps(w.inner.source_id()))
+            };
             w.inner.set_steps(steps);
+            *w.lut.borrow_mut() = lut;
         }
     }
 
@@ -724,19 +757,31 @@ impl Window {
         }
     }
 
-    /// A colour bake finished. A stream behind the panels takes its own LUT and keeps the rest of the steps it had, as
+    /// A colour bake finished: the streams whose LUT it was take it. One behind the panels keeps the rest of the steps it had, as
     /// Python's frames look their LUT up each time.
     pub fn colour_baked(self: &Rc<Self>) {
-        self.refresh_frame_steps();
+        if self.streams.workers.borrow().iter().any(|w| w.live.get() && self.has_another_lut(w).is_some()) {
+            self.refresh_frame_steps();
+        }
+        self.colours_behind();
+    }
+
+    /// The LUT of the stream's colour stages when it isn't the one the stream has.
+    fn has_another_lut(&self, w: &ShellWorker) -> Option<Option<Arc<Baked>>> {
+        let lut = self.state.borrow_mut().colour.lut(w.inner.source_id());
+        let same = match (&*w.lut.borrow(), &lut) {
+            (Some(old), Some(new)) => Arc::ptr_eq(old, new),
+            (None, None) => true,
+            _ => false,
+        };
+        (!same).then_some(lut)
+    }
+
+    /// The streams behind the panels whose LUT is another one now take it, the shown one is left alone.
+    pub(crate) fn colours_behind(self: &Rc<Self>) {
         let behind: Vec<Rc<ShellWorker>> = self.streams.workers.borrow().iter().filter(|w| !w.live.get()).cloned().collect();
         for w in behind {
-            let lut = self.state.borrow_mut().colour.lut(w.inner.source_id());
-            let same = match (&*w.lut.borrow(), &lut) {
-                (Some(old), Some(new)) => Arc::ptr_eq(old, new),
-                (None, None) => true,
-                _ => false,
-            };
-            if !same {
+            if let Some(lut) = self.has_another_lut(&w) {
                 w.inner.set_colour(lut.iter().map(|l| l.frame_step()).collect());
                 *w.lut.borrow_mut() = lut;
             }
@@ -872,7 +917,7 @@ impl Window {
         } else {
             self.set_status(&tr("Not streaming"), "dim");
         }
-        if !shows_command && !result.ok && (!command.is_empty() || blocked_now) {
+        if !shows_command && !result.ok {
             let actions = if command.is_empty() { vec![] } else { vec![IssueAction { label: tr("Copy command"), does: IssueDoes::OpenUrl { url: format!("copy:{command}") } }] };
             let issue = Issue { title: tr("Resize the virtual camera"), text: result.message.clone(), actions, kind: "warn".into(), details: command.clone(), tell_dismiss: false };
             self.state.borrow_mut().banners.show("vcam", issue, Until::Connected);
@@ -932,12 +977,12 @@ impl Window {
         }
     }
 
-    /// host.change_packets: the makers as they are now, on the shown stream's tap.
-    pub fn change_packets(&self, makers: crate::shell::PacketMakers) {
+    /// host.change_packets: a source's makers as they are now, on its stream's tap.
+    pub fn change_packets(&self, source_id: &str, makers: crate::shell::PacketMakers) {
         let owners = makers.owners();
-        *self.streams.packet_makers.borrow_mut() = makers;
-        let focus = self.streams.flow.borrow().sessions.focus.clone();
-        let Some(source) = focus else { return };
+        self.streams.packet_makers.borrow_mut().insert(source_id.into(), makers);
+        let source = self.streams.flow.borrow().sessions.find(Some(source_id));
+        let Some(source) = source else { return };
         self.sync_h265(&source);
         let Some(worker) = source.session().and_then(|s| s.worker).and_then(|w| self.shell_worker(&w)) else { return };
         if worker.set_packets(&owners) {
@@ -1251,6 +1296,9 @@ impl Window {
                 "idle" if source.has_session() => self.ended_by_itself(source, true),
                 _ => {}
             }
+            if matches!(kind, "info" | "warn" | "waiting" | "reconnecting") {
+                self.tell_trouble(source);
+            }
             return;
         }
         match kind {
@@ -1293,9 +1341,62 @@ impl Window {
             }
             _ => self.set_status_for(Some(source), msg, "dim"),
         }
+        if matches!(kind, "info" | "warn" | "waiting" | "reconnecting") {
+            self.tell_trouble(source);
+        }
+    }
+
+    /// Takes in why a source without a picture gives none and shows its banner: at once for a reason that takes a person, else once it has
+    /// been gone a while.
+    fn tell_trouble(self: &Rc<Self>, source: &SourceRef) {
+        if !source.has_session() || source.state.borrow().connected {
+            return;
+        }
+        let trouble = source.kind.trouble();
+        let (gone_long, told) = {
+            let mut st = source.state.borrow_mut();
+            st.trouble = trouble.clone();
+            (st.gone_long, st.told.clone())
+        };
+        self.refresh_tiles();
+        self.tell_states(&self.streams.flow.borrow());
+        let key = format!("stopped:{}", source.id_str());
+        let (title, text, actions) = match trouble {
+            Some(trouble) if gone_long || trouble.mends != Mends::Waiting => no_video_issue(source.id_str(), &source.kind.name(), trouble),
+            _ if gone_long => (fill(&tr("Can't reach {name}"), &[("name", &source.kind.name())]), source.kind.lost_hint(), vec![]),
+            _ => {
+                if told.is_some() && self.state.borrow().banners.issue(&key).is_some() {
+                    source.state.borrow_mut().told = None;
+                    self.clear_issue(&key);
+                }
+                return;
+            }
+        };
+        let says = (title, text);
+        if told.as_ref() == Some(&says) {
+            return;
+        }
+        source.kind.note_unreachable(true);
+        source.state.borrow_mut().told = Some(says.clone());
+        Window::show_issue(self, &key, &says.0, &says.1, actions, Until::CameraConnectsOrStops(source.id_str().into()));
+    }
+
+    /// Tells the plugins how every stream is doing, when that changed.
+    fn tell_states(&self, flow: &StreamFlow) {
+        let states: Vec<telescope_core::event::StreamState> = flow.sessions.streams.iter().map(|source| {
+            let (word, kind) = crate::cameras::word(source, flow.cover.on());
+            let text = source.state.borrow().trouble.as_ref().map(|t| t.text.clone()).unwrap_or_default();
+            telescope_core::event::StreamState { source_id: source.id_str().into(), kind: kind.trim_start_matches("status_").into(), word, text }
+        }).collect();
+        if *self.streams.states.borrow() != states {
+            self.streams.states.replace(states.clone());
+            self.state.borrow().bus.emit(Event::StreamStates { states });
+        }
     }
 
     fn camera_connected(self: &Rc<Self>, source: &SourceRef, shown: bool) {
+        source.state.borrow_mut().forget_trouble();
+        self.tell_states(&self.streams.flow.borrow());
         {
             let mut st = self.state.borrow_mut();
             st.banners.camera_connected(source.id_str(), shown);
@@ -1395,8 +1496,13 @@ impl Window {
         }
         // The Connection card says how far connecting has got
         self.set("spoken-status", if kind == "dim" { String::new() } else { msg.to_string() });
+        let off = { let st = self.state.borrow(); (kind == "ok" && st.camera_cover.on()).then_some(st.mic.0) };
         let kind = match kind { "warn" => "status_warn", "err" => "status_err", _ => "status_dim" };
-        self.set("status", msg.to_string());
+        self.set("status", match off {
+            Some(true) => tr("Camera off"),
+            Some(false) => tr("Camera and mic off"),
+            None => msg.to_string(),
+        });
         self.set("status-kind", kind);
     }
 
@@ -1445,19 +1551,13 @@ impl Window {
     pub fn refresh_tiles(&self) {
         let flow = self.streams.flow.borrow();
         let s = &flow.sessions;
+        let covered = flow.cover.on();
         let mut entries: Vec<(SourceRef, u32, String, &str)> = s.streams.iter().map(|src| {
             let st = src.state.borrow();
-            let has_worker = st.session.as_ref().is_some_and(|x| x.worker.is_some());
-            let (state, kind) = if st.recovering {
-                (tr("Reconnecting"), "status_warn")
-            } else if st.connected || !has_worker {
-                (tr("Live"), "status_ok")
-            } else if st.status.1 == "warn" {
-                (tr("Waiting"), "status_warn")
-            } else {
-                (tr("Connecting"), "status_dim")
-            };
-            (src.clone(), st.slot, state, kind)
+            let slot = st.slot;
+            drop(st);
+            let (state, kind) = crate::cameras::word(src, covered);
+            (src.clone(), slot, state, kind)
         }).collect();
         if !s.streams.is_empty() {
             if let Some(src) = s.wake_source.clone().filter(|_| s.waking) {
@@ -1500,8 +1600,8 @@ impl Window {
                     // Translators: under the joined picture's tile, when no virtual camera shows it
                     ("output".to_string(), SValue::String(if nowhere { tr("not going out") } else { goes_to(0) }.into())),
                     ("stop-label".to_string(), SValue::String(Default::default())),
-                    ("state".to_string(), SValue::String(if nowhere { tr(crate::cameras::NO_CARRIER) } else { String::new() }.into())),
-                    ("kind".to_string(), SValue::String(if nowhere { "status_warn" } else { "status_ok" }.into())),
+                    ("state".to_string(), SValue::String(if nowhere { tr(crate::cameras::NO_CARRIER) } else if covered { tr("Camera off") } else { String::new() }.into())),
+                    ("kind".to_string(), SValue::String(if nowhere { "status_warn" } else if covered { "status_dim" } else { "status_ok" }.into())),
                     ("focused".to_string(), SValue::Bool(false)),
                     ("joined".to_string(), SValue::Bool(true)),
                     ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::from(layouts)))),
@@ -1572,7 +1672,11 @@ impl Window {
         let big = cameras.then(|| self.camera_picture_size()).flatten();
         for src in &flow.sessions.streams {
             let Some(stream) = self.worker_of(src) else { continue };
-            let latest = stream.inner.slot().latest_picture();
+            let slot = stream.inner.slot();
+            if flow.cover.on() && slot.owes_hiding(None) {
+                continue; // its last picture is from before the camera went off, for as long as nothing newer comes
+            }
+            let latest = slot.latest_picture();
             let on_place = big.filter(|_| self.place_shown(src).is_some()).unwrap_or(THUMB);
             match own.as_ref().filter(|_| src.slot() == 0) {
                 Some(own) => {
@@ -1582,6 +1686,14 @@ impl Window {
                 None => self.ask_thumbnail(worker, src.id_str(), latest, on_place),
             }
         }
+    }
+
+    /// The pictures on the tiles and places go, also those being made: they're from before the camera went off or on.
+    fn forget_thumbnails(&self) {
+        self.streams.thumbs.borrow_mut().clear();
+        self.streams.thumb_asked.borrow_mut().clear();
+        self.streams.thumb_runs.borrow_mut().clear();
+        self.streams.tile_ids.borrow_mut().clear(); // so the row is made again
     }
 
     /// Has a picture made small for a tile or a place, once for each frame.
@@ -1791,6 +1903,7 @@ impl Window {
     pub(crate) fn camera_name(&self, id: &str) -> String {
         let known = self.source_choices().into_iter().find(|(s, _)| s == id).map(|(_, name)| name);
         let saved = || self.state.borrow().grid.borrow().name_of(id).filter(|n| !n.is_empty());
+        // Translators: stands for a camera with no known name, inside another sentence
         known.or_else(saved).unwrap_or_else(|| tr("the camera"))
     }
 
@@ -2084,11 +2197,15 @@ impl Window {
                 if !source.recovering() || !source.has_session() {
                     return;
                 }
-                source.kind.note_unreachable(true);
-                let title = fill(&tr("Can't reach {name}"), &[("name", &source.kind.name())]);
-                Window::show_issue(self, &format!("stopped:{}", source.id_str()), &title, &source.kind.lost_hint(), vec![], Until::CameraConnectsOrStops(source.id_str().into()));
+                source.state.borrow_mut().gone_long = true;
+                self.tell_trouble(&source);
             }
-            "clear_unreachable" => self.clear_issue(&format!("stopped:{}", source.id_str())),
+            "clear_unreachable" => {
+                let mut st = source.state.borrow_mut();
+                (st.gone_long, st.told) = (false, None);
+                drop(st);
+                self.clear_issue(&format!("stopped:{}", source.id_str()));
+            }
             "clear_camera_gone" => self.clear_issue(&format!("camera_gone:{}", source.id_str())),
             "probe" => {
                 if let (Some(p), Some(session)) = (source.kind.as_phone(), source.session()) {
@@ -2154,7 +2271,7 @@ impl SourceHost for Rc<Window> {
         let s = source.clone();
         let taking_photo = self.state.borrow().stills.iter().any(|(_, _, id)| id == source.id_str());
         self.with_flow(move |flow, host| {
-            flow.stop_reason = if taking_photo { "taking a photo" } else { "the phone stopping or disconnecting" };
+            flow.stop_reason = if taking_photo { "taking a photo" } else { PHONE_GONE };
             flow.stop(host, false, Some(s), false);
         });
     }
@@ -2168,10 +2285,22 @@ impl SourceHost for Rc<Window> {
         self.with_flow(|flow, host| flow.mic_reconnected(host, source));
     }
     fn lost_contact(&self, source: &SourceRef) {
-        self.start_reconnecting_animation(Some(source), &tr("Lost the phone - reconnecting"));
+        let says = tr("Lost the phone - reconnecting");
+        source.state.borrow_mut().status = (says.clone(), "warn".into());
+        // The status bar is the shown camera's
+        if crate::session::same(&self.streams.flow.borrow().sessions.focus, source) {
+            self.start_reconnecting_animation(Some(source), &says);
+        }
         let s = source.clone();
         self.with_flow(move |flow, host| flow.begin_recovery(host, Some(s)));
     }
+}
+
+/// The banner about a source that says why it gives no picture: title, text and buttons.
+pub fn no_video_issue(source_id: &str, name: &str, trouble: Trouble) -> (String, String, Vec<IssueAction>) {
+    let change = IssueAction { label: tr("Change address"), does: IssueDoes::ChangeAddress { source_id: source_id.into() } };
+    let actions = if trouble.mends == Mends::Address { vec![change] } else { vec![] };
+    (tr("No video from {name}").field("name", name), trouble.text, actions)
 }
 
 pub(crate) struct NoSource;
@@ -2341,6 +2470,13 @@ impl FlowHost for Host<'_> {
         self.w.set("net", "-");
         self.w.set_status(&tr("Not streaming"), "dim");
     }
+    fn cover_cameras(&mut self, on: bool) {
+        let mut state = self.w.state.borrow_mut();
+        state.cover_cameras(on);
+        state.save_now(); // a crash right after must not show anybody
+        drop(state);
+        self.w.forget_thumbnails();
+    }
     fn show_camera_off(&mut self) {
         self.w.set("fps", "-");
         self.w.set("fps-tip", "");
@@ -2360,8 +2496,8 @@ impl FlowHost for Host<'_> {
     fn save_profile(&mut self, source_id: Option<&str>, plugins: &[String]) {
         self.w.state.borrow_mut().save_profile(source_id, plugins);
     }
-    fn let_go(&mut self) {
-        self.w.state.borrow_mut().let_go();
+    fn let_go(&mut self, next: Option<&str>) {
+        self.w.state.borrow_mut().let_go(next);
     }
     fn apply_device_profile(&mut self, source_id: Option<&str>, plugins: &[String]) {
         self.w.state.borrow_mut().apply_profile(source_id, plugins);
@@ -2495,11 +2631,8 @@ impl FlowHost for Host<'_> {
         });
         let _ = wait.recv_timeout(Duration::from_millis(250));
     }
-    fn packet_steps(&self) -> Vec<String> {
-        self.w.streams.packet_makers.borrow().owners()
-    }
-    fn ask_keyframe(&mut self, source: &SourceRef) {
-        ask_keyframe(source);
+    fn packet_steps(&self, source_id: &str) -> Vec<String> {
+        self.w.streams.packet_steps(source_id)
     }
     fn freeze_steps(&mut self, source: &SourceRef) {
         if let Some(w) = self.w.worker_of(source) {
@@ -2592,6 +2725,18 @@ impl FrameSlot for WakingSlot {
     }
     fn began_hiding(&self) {
         self.inner.began_hiding();
+    }
+    fn sending(&self) -> Option<telescope_core::media::Sending<'_>> {
+        self.inner.sending()
+    }
+    fn wait_for_sending(&self) {
+        self.inner.wait_for_sending();
+    }
+    fn leave_only_from(&self, epoch: u64) {
+        self.inner.leave_only_from(epoch);
+    }
+    fn leaves_from(&self) -> u64 {
+        self.inner.leaves_from()
     }
     fn hidings(&self) -> u64 {
         self.inner.hidings()

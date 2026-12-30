@@ -1,7 +1,7 @@
 //! The Microphone plugin: the phone's microphone as a microphone on this computer.
 //!
 //! Per phone. While it's on, it follows the stream: it starts with it and stops with it. Mute keeps the virtual mic
-//! and the stream running and writes silence; it isn't saved. Setting up and removing the virtual mic, and stopping the
+//! and the stream running and writes silence, over a restart too. Setting up and removing the virtual mic, and stopping the
 //! worker, all wait on other processes or threads, so they run in order on one background thread.
 
 use telescope_core::i18n::Fields;
@@ -16,6 +16,7 @@ use telescope_core::audio::{AudioFeed, AudioPacket, MicDevices, MicOf, SourceAud
 use telescope_core::media::FeedStopper;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, Poster};
+use telescope_core::hush::{self, Hush};
 use telescope_core::i18n::{n_, tr, tr_ctx};
 use telescope_core::link::{Link, PhoneSession};
 use telescope_core::settings::{off_default, reset_config};
@@ -61,6 +62,8 @@ pub trait MicWorker: Send {
     fn hand_over(&self, url: &str, open: Opener);
     fn set_gain(&self, gain: f32);
     fn set_muted(&self, on: bool);
+    /// Silent while this is closed too.
+    fn follow(&self, _hush: Arc<Hush>) {}
     fn set_limit(&self, on: bool);
     fn set_auto_level(&self, on: bool);
     fn set_noise_reduction(&self, on: bool);
@@ -82,6 +85,9 @@ impl MicWorker for AudioWorker {
     }
     fn set_muted(&self, on: bool) {
         self.controls().set_muted(on)
+    }
+    fn follow(&self, hush: Arc<Hush>) {
+        self.controls().follow(hush)
     }
     fn set_limit(&self, on: bool) {
         self.controls().set_limit(on)
@@ -356,6 +362,10 @@ pub struct MicrophonePlugin {
     /// How many times the install was asked about: the card opens its question when this moves.
     confirm_asked: u32,
     muted: bool,
+    /// Closes the mic as soon as a key arrives.
+    hush: Arc<Hush>,
+    /// Somebody turned the microphone off: no camera's saved settings turn it on until somebody does.
+    put_off: bool,
     gain_db: i32,
     auto_level: bool,
     /// What's saved; it only reaches the worker while RNNoise can be loaded.
@@ -417,6 +427,8 @@ impl MicrophonePlugin {
             installing: false,
             confirm_asked: 0,
             muted: false,
+            hush: Arc::default(),
+            put_off: false,
             gain_db: 0,
             auto_level: false,
             noise_reduction: false,
@@ -528,8 +540,8 @@ impl MicrophonePlugin {
                            "reset-shown": self.reset_shown()}));
     }
 
-    /// The switch and the mute state are not part of the card's Reset.
-    const RESET_KEPT: &'static [&'static str] = &["enabled"];
+    /// The switch, the mute state and the phone's mic picked are not part of the card's Reset.
+    const RESET_KEPT: &'static [&'static str] = &["enabled", "muted", "phone_mic"];
 
     fn defaults() -> Value {
         json!({"enabled": false, "gain_db": 0, "auto_level": false, "noise_reduction": false})
@@ -639,10 +651,23 @@ impl MicrophonePlugin {
 
     fn set_muted(&mut self, h: &mut dyn MicHost, on: bool) {
         self.muted = on;
+        self.hush.set(on);
         if let Some(w) = &self.worker {
             w.set_muted(on);
         }
+        h.schedule_save(); // it's kept over a restart
         self.show_mute(h);
+    }
+
+    /// Muted or not by the card or the tray: a held key coming up later doesn't undo it.
+    fn mute_by_hand(&mut self, h: &mut dyn MicHost, on: bool) {
+        self.held_from = None;
+        self.set_muted(h, on);
+    }
+
+    /// Without a mic to hear, Mute is remembered for when it comes on. Only showing more waits for that.
+    fn unmutes_nothing(&self, mode: &str) -> bool {
+        !self.enabled && !self.taking && (mode == "off" || (mode == "hold" && self.muted))
     }
 
     fn tick_meter(&mut self, h: &mut dyn MicHost) {
@@ -686,6 +711,7 @@ impl MicrophonePlugin {
 
     /// Somebody switches it. Off is off: no other camera that had it brings it back.
     fn switch(&mut self, h: &mut dyn MicHost, on: bool) {
+        self.put_off = !on;
         if !on {
             (self.handing_on, self.taking) = (false, false);
             h.emit(Event::MicSwitched { on });
@@ -787,7 +813,7 @@ impl MicrophonePlugin {
             return;
         }
         // The window moves the stream hooks over (focus lost there, gained here); until then nothing listens
-        self.taking = true;
+        (self.taking, self.put_off) = (true, false);
         self.stream = None;
         self.stop_worker(h);
         self.sync_place(h);
@@ -854,6 +880,7 @@ impl MicrophonePlugin {
         let mut worker = (self.make_worker)(&key, open, self.backend.open_sink(), status);
         worker.set_gain(10f32.powf(self.gain_db as f32 / 20.0));
         worker.set_muted(self.muted);
+        worker.follow(self.hush.clone());
         worker.set_limit(self.limit);
         worker.set_auto_level(self.auto_level);
         worker.set_noise_reduction(self.noise_reduction && self.nr_problem.is_empty());
@@ -1075,7 +1102,7 @@ impl MicrophonePlugin {
     pub fn catch_up(&mut self, h: &mut dyn MicHost) {
         if let Some(on) = self.pending.take() {
             self.render(h);
-            self.set_enabled(h, on || self.handing_on);
+            self.set_enabled(h, (on && !self.put_off) || self.handing_on);
             self.show_toggle(h);
             self.refresh(h);
         }
@@ -1138,7 +1165,7 @@ impl MicrophonePlugin {
         match event.callback.as_str() {
             "toggled" => self.on_toggled(h, b(0)),
             "input-picked" => self.pick_input(h, n(0).max(0.0) as usize),
-            "mute-toggled" => self.set_muted(h, b(0)),
+            "mute-toggled" => self.mute_by_hand(h, b(0)),
             "gain-moved" => self.set_gain(h, n(0).round() as i32),
             "gain-typed" => {
                 // takes +6, 6, "6 dB" or "+6 dB"; set_gain holds it to the limits
@@ -1189,16 +1216,19 @@ impl MicrophonePlugin {
                 Some(group_label(tr("Phone mic input"), self.inputs[i].1.clone()))
             }
             "microphone.mute" => {
-                // The live mic, whichever camera the panels show
-                if !self.enabled {
+                // The live mic, whichever camera the panels show, or the one that comes on next
+                let mode = params.get("mode").and_then(Value::as_str).unwrap_or("toggle");
+                if self.unmutes_nothing(mode) {
                     return None;
                 }
-                let mode = params.get("mode").and_then(Value::as_str).unwrap_or("toggle");
+                if mode != "hold" {
+                    self.held_from = None;
+                }
                 let want = match mode {
                     "on" => true,
                     "off" => false,
                     "hold" => !*self.held_from.get_or_insert(self.muted),
-                    _ => !self.muted,
+                    _ => !self.muted || !(self.enabled || self.taking),
                 };
                 if want != self.muted {
                     self.set_muted(h, want);
@@ -1216,14 +1246,18 @@ impl MicrophonePlugin {
                 if self.mic_of().is_none() || (self.elsewhere.is_some() && !h.is_up(h.focused_source_id().as_deref())) {
                     return None;
                 }
-                let checked = self.here();
                 let mode = params.get("mode").and_then(Value::as_str).unwrap_or("toggle");
+                // A key that switches turns off a mic that's on for a camera behind the panels, it never moves it here
+                let checked = if mode == "on" { self.here() } else { self.enabled || self.taking };
                 let want = match mode {
                     "on" => true,
                     "hold" => !*self.held_on_from.get_or_insert(checked),
                     _ => !checked,
                 };
-                if want != checked {
+                if !want {
+                    self.switch(h, false);
+                    self.show_toggle(h);
+                } else if want != checked {
                     self.on_toggled(h, want);
                 }
                 // It's about to be on here while it moves over, and couldn't if it's still live for another camera
@@ -1258,10 +1292,12 @@ impl MicrophonePlugin {
         if params.get("mode").and_then(Value::as_str) != Some("hold") {
             return;
         }
+        // One that came up by itself (the window lost the keyboard) never makes a mic live
+        let lost = params["lost"] == true;
         match id {
             "microphone.mute" => {
                 if let Some(before) = self.held_from.take() {
-                    if self.muted != before {
+                    if self.muted != before && (before || !lost) {
                         self.set_muted(h, before);
                     }
                 }
@@ -1269,7 +1305,7 @@ impl MicrophonePlugin {
             "microphone.on" => {
                 if let Some(before) = self.held_on_from.take() {
                     // The mic the key was held for, even if the panels show another camera by now
-                    if (self.enabled || self.taking) != before {
+                    if (self.enabled || self.taking) != before && !(before && lost) {
                         self.switch(h, before);
                         self.show_toggle(h);
                     }
@@ -1308,6 +1344,7 @@ impl Plugin for MicrophonePlugin {
     }
 
     fn setup(&mut self, host: &mut dyn Host) {
+        hush::offer(&self.hush, &[("microphone.mute", "off"), ("microphone.on", "on"), ("streaming.start_stop", "start")]);
         self.poster = host.poster();
         // Loading RNNoise can take seconds on a first start (a virus scan of the DLL), so it happens off the window's thread
         match self.poster.clone() {
@@ -1364,7 +1401,7 @@ impl Plugin for MicrophonePlugin {
     fn on_tray_action(&mut self, host: &mut dyn Host, id: &str) {
         if id == TRAY_MUTE {
             let on = !self.muted;
-            self.set_muted(&mut Hosted(host), on);
+            self.mute_by_hand(&mut Hosted(host), on);
         }
     }
 
@@ -1412,7 +1449,7 @@ impl Plugin for MicrophonePlugin {
 
     fn why_not(&mut self, _host: &mut dyn Host, id: &str, params: &Value) -> Option<String> {
         match (id, &self.elsewhere) {
-            ("microphone.mute", _) => (!self.enabled).then(|| tr(MIC_FIRST)),
+            ("microphone.mute", _) => self.unmutes_nothing(params["mode"].as_str().unwrap_or("toggle")).then(|| tr(MIC_FIRST)),
             ("microphone.on", _) if params["mode"] == "off" => None,
             _ if self.mic_of().is_none() => Some(tr(NO_MIC_TIP)),
             ("microphone.on", other) => other.is_some().then(|| tr("Not streaming")),
@@ -1491,9 +1528,13 @@ impl Plugin for MicrophonePlugin {
         if !self.picked_input.is_empty() {
             cfg["phone_mic"] = json!(self.picked_input);
         }
+        if self.muted {
+            cfg["muted"] = json!(true);
+        }
         cfg
     }
 
+    /// Leaves mute alone: it is about whichever camera has the mic, so the window saves it (mic_muted) and mutes at the start.
     fn set_config(&mut self, cfg: &Value) -> Result<(), ConfigRejected> {
         let gain = match cfg.get("gain_db") {
             Some(Value::Number(n)) => n.as_f64().map_or(0, |f| f as i32),
@@ -1536,9 +1577,19 @@ impl Plugin for MicrophonePlugin {
         Ok(())
     }
 
+    /// A mute isn't part of a preset.
+    fn preset_config(&self) -> Value {
+        let mut cfg = self.get_config();
+        cfg.as_object_mut().map(|cfg| cfg.remove("muted"));
+        cfg
+    }
+
     /// An undo switches the microphone back as well, unless it's on another camera's stream by now.
     fn put_back(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), ConfigRejected> {
         self.apply_preset(host, cfg)?;
+        if cfg.get("muted").is_some_and(|m| *m != json!(true)) {
+            self.mute_by_hand(&mut Hosted(host), false); // it was an AI app that muted
+        }
         let theirs = matches!((&self.stream, host.focused_source_id()), (Some(on), Some(focused)) if *on != focused);
         if let Some(on) = cfg.get("enabled").and_then(Value::as_bool).filter(|_| !theirs) {
             let mut h = Hosted(host);

@@ -835,6 +835,7 @@ async function start() {
   try {
     if (!await openMedia()) return;
   } catch (err) {
+    stopMedia();  // the mic can be open already
     startBtn.disabled = false;
     show(cameraError(err), "err");
     return;

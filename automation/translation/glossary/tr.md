@@ -107,6 +107,16 @@ Avoid: aplikasyon, download etmek, upload etmek, restart etmek, aktif etmek, dea
 | Codes match | Kodlar eşleşiyor |
 | USB link | USB bağlantısı |
 | Network stream | Ağ yayını |
+| Cameras | Kameralar |
+| One picture | Tek görüntü |
+| Overdrive | Overdrive |
+| Use what I picked | Seçtiğimi kullan |
+| Active cards | Etkin kartlar |
+| Edit buttons | Düğmeleri düzenle |
+| Edit presets | Ön ayarları düzenle |
+| Start animation | Başlangıç animasyonu |
+| Capture card | Yakalama kartı |
+| Warp | Warp |
 
 ## Framing speeds, slowest first (keep short)
 Salyangoz, Uyuşuk, Aheste, Sakin, Dengeli, Seri, Hızlı, Çevik, Fırtına, Şimşek

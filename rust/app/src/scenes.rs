@@ -1401,13 +1401,23 @@ fn add_phone(adb: bool, network: bool) -> Setup {
     add_phone_pairing(adb, network, false)
 }
 
-/// Runs the event loop for a while, for what plugins do on timers (Add a source polls for a pairing every 250 ms).
+/// Runs the event loop for a while, for what plugins do on timers (Add a source polls for a pairing every 250 ms). Only the timers' clock goes
+/// on where every thread sleeps past the end.
 fn wait(w: &std::rc::Rc<telescope_shell::window::Window>, ms: u64) {
-    let start = std::time::Instant::now();
-    while start.elapsed() < std::time::Duration::from_millis(ms) {
+    const STEP: std::time::Duration = std::time::Duration::from_millis(10);
+    let mut left = std::time::Duration::from_millis(ms);
+    while !left.is_zero() {
+        let start = std::time::Instant::now();
         telescope_shell::offscreen::pump();
         w.process();
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        let skipped = if telescope_shell::offscreen::all_asleep(left) {
+            telescope_shell::offscreen::skip(STEP);
+            STEP
+        } else {
+            std::thread::sleep(STEP);
+            std::time::Duration::ZERO
+        };
+        left = left.saturating_sub(start.elapsed() + skipped);
     }
 }
 
@@ -2268,6 +2278,29 @@ pub fn all() -> Vec<Scene> {
     scenes.push(Scene::new("tiles-nine", || tile_row(9, (WIDTH_THREE_COL, 900.0))));
     scenes.push(Scene::new("tiles-nine-narrow", || tile_row(9, SMALLEST)));
     scenes.push(Scene::new("tiles-four", || tile_row(4, (WIDTH_THREE_COL, 900.0))));
+    // Two that stream with the camera off for both
+    scenes.push(Scene::new("cameras-off", || {
+        let mut config = mic_config();
+        config["cameras_off"] = json!(true);
+        config["cameras"] = CAMERA_PHONES[..2].iter().enumerate().map(|(n, (id, name))| json!({"source": id, "output": n, "name": name})).collect();
+        config["plugin_configs"]["onboarding"] = json!({"streamed": true, "picked": true});
+        let changes = Changes { vcam_ready: true, four_cameras: Some(4), ..Changes::default() };
+        Setup {
+            page: Page::WindowTop,
+            every_optional: false,
+            then: Some(Box::new(|w| {
+                telescope_shell::scenes::hold_still(w);
+                w.state.borrow_mut().streams.streaming = true;
+                start_stream(w, "phone-1", None);
+                w.emit(telescope_core::Event::StreamConnected { source_id: "phone-1".into() });
+                w.process();
+                let screen = telescope_outputs::wait_screen::default_screen(640, 360);
+                telescope_shell::scenes::cover_all_cameras(w, &[CAMERA_PHONES[0].1, CAMERA_PHONES[1].1], (screen.width, screen.height, &screen.data));
+                wait(w, 400);
+            })),
+            ..Setup::window(Some(services_with(quiet(), changes)), config, WIDTH_THREE_COL, 900.0)
+        }
+    }));
     // Two that stream in a window too small for tall pictures
     scenes.push(Scene::new("cameras-running-narrow", || cameras_window(2, 3, SMALLEST)));
     // Only the first virtual camera is set up, the question about the others over it, over the main window alone, and in the smallest window at the largest text
@@ -2303,6 +2336,66 @@ pub fn all() -> Vec<Scene> {
         })),
         ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
     }));
+    // An added plugin whose update needs new permissions, and what its button asks
+    for (id, asks) in [("settings-plugin-update", false), ("settings-plugin-update-asking", true)] {
+        scenes.push(Scene::new(id, move || {
+            let mut services = services(quiet());
+            if let Some(s) = Arc::get_mut(&mut services) {
+                s.plugin_admin = Some(Arc::new(many::Updating));
+                let others = std::mem::replace(&mut s.plugins, Box::new(Vec::new));
+                s.plugins = Box::new(move || others().into_iter().chain([Box::new(many::Updating) as Box<dyn telescope_core::plugin::Plugin>]).collect());
+            }
+            Setup {
+                page: Page::Settings("plugins".into()),
+                every_optional: false,
+                then: Some(Box::new(move |w| {
+                    telescope_shell::settings::open(w, "plugins");
+                    let Some(settings) = telescope_shell::settings::current() else { return };
+                    let _ = settings.ui.set_property("plugin-query", telescope_shell::slint_source::from_json(&json!("curtain")));
+                    settings.show_panel();
+                    if asks {
+                        let _ = settings.ui.invoke("plugin-reviewed", &[telescope_shell::slint_source::from_json(&json!("curtain"))]);
+                    }
+                })),
+                ..Setup::window(Some(services), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
+            }
+        }));
+    }
+    // What an added plugin may do, under its row while it's off and in its tooltip once it's on
+    for (id, title, asks, on, size) in [
+        ("settings-plugin-off", "Curtain", &["phone", "notifications"][..], false, SETTINGS_SIZE),
+        ("settings-plugin-off-all", "Curtain", &["phone", "streams", "app", "settings", "notifications"][..], false, SETTINGS_SIZE),
+        ("settings-plugin-off-narrow", "Curtain for the evening stream and the desk seen from above", &["phone", "streams", "app", "settings", "notifications"][..], false, SMALLEST),
+        ("settings-plugin-off-asking", "Curtain", &["phone", "notifications"][..], false, SETTINGS_SIZE),
+        ("settings-plugin-on", "Curtain", &["phone", "notifications"][..], true, SETTINGS_SIZE),
+    ] {
+        scenes.push(Scene::new(id, move || {
+            let mut services = services(quiet());
+            if let Some(s) = Arc::get_mut(&mut services) {
+                let asks: Vec<String> = asks.iter().map(|a| a.to_string()).collect();
+                s.plugin_admin = Some(Arc::new(many::Installed(vec![telescope_core::plugin_admin::AddedPlugin {
+                    name: "curtain".into(), title: title.into(), version: "1.0".into(), author: "Someone".into(), description: "Draws a curtain over the picture.".into(),
+                    repo: if on { String::new() } else { "https://github.com/someone/curtain".into() }, enabled: on, asks: telescope_plugin_host::manifest::in_words(&asks), ..Default::default()
+                }])));
+                let others = std::mem::replace(&mut s.plugins, Box::new(Vec::new));
+                s.plugins = Box::new(move || others().into_iter().chain(on.then(|| Box::new(many::Updating) as Box<dyn telescope_core::plugin::Plugin>)).collect());
+            }
+            Setup {
+                page: Page::SettingsPress { tab: "plugins".into(), press: Vec::new(), hover: if on { format!("{title} 1.0") } else { String::new() } },
+                every_optional: false,
+                then: Some(Box::new(move |w| {
+                    telescope_shell::settings::open(w, "plugins");
+                    let Some(settings) = telescope_shell::settings::current() else { return };
+                    let _ = settings.ui.set_property("plugin-query", telescope_shell::slint_source::from_json(&json!("curtain")));
+                    settings.show_panel();
+                    if id.ends_with("-asking") {
+                        let _ = settings.ui.invoke("plugin-switched", &[telescope_shell::slint_source::from_json(&json!("curtain")), telescope_shell::slint_source::from_json(&json!(true))]);
+                    }
+                })),
+                ..Setup::window(Some(services), main_window_config(true), size.0, size.1)
+            }
+        }));
+    }
     // The main window as it starts with a saved custom order: microphone moved from the left column to the right, the phone card to the left
     for (id, width) in [("main-card-order-wide", WIDTH_THREE_COL), ("main-card-order-medium", WIDTH_TWO_COL), ("main-card-order-narrow", 560.0)] {
         scenes.push(Scene::new(id, move || {
@@ -2334,6 +2427,29 @@ pub fn all() -> Vec<Scene> {
             ..Setup::window(Some(services(quiet())), main_window_config(true), SETTINGS_SIZE.0, SETTINGS_SIZE.1)
         }
     }));
+    // A shortcut for one of several cameras: the list with one, its editor, and the editor's Camera list, with three cameras, with nine and with long names
+    for (id, cameras, press) in [("shortcut-camera-list", 3, 0), ("shortcut-camera-list-long", 10, 0), ("shortcut-camera", 3, 1), ("shortcut-camera-open", 3, 2), ("shortcut-camera-long", 10, 1), ("shortcut-camera-nine", 9, 2), ("shortcut-camera-number", 3, 1)] {
+        scenes.push(Scene::new(id, move || {
+            let phones = SceneLink { paired: cameras, ..quiet() }.phones();
+            let desk = &phones[1];
+            let mut config = main_window_config(true);
+            config["plugin_configs"]["connection"]["phones"] = phones.iter().map(|p| json!({"id": p.id, "name": p.name, "token": "token", "ips": [], "active_ip": null})).collect();
+            config["plugin_configs"]["shortcuts"] = json!({"bindings": [
+                {"id": "a", "keys": "Ctrl+Alt+T", "action": "camera.torch", "params": {"mode": "toggle", "camera": desk.id}, "camera_name": desk.name, "global": true},
+                {"id": "b", "keys": "Ctrl+Alt+M", "action": "microphone.mute", "params": {"mode": "hold"}, "global": true},
+                {"id": "c", "keys": "F8", "action": "transforms.flip_horizontal", "params": {}, "global": false}]});
+            let mut edit = format!("Edit Torch: switch on or off ({})", desk.name);
+            if id.ends_with("number") {
+                config["plugin_configs"]["shortcuts"]["bindings"][0] = json!({"id": "a", "keys": "Ctrl+Alt+Z", "action": "transforms.zoom", "params": {"op": "up", "amount": 0.5, "camera": "phone-2"}, "camera_name": "Desk phone", "global": true});
+                edit = "Edit Zoom: increase by 0.50× (Desk phone)".into();
+            }
+            let press = [edit, "Camera".to_string()][..press].to_vec();
+            Setup {
+                page: Page::SettingsPress { tab: "shortcuts".into(), press, hover: String::new() },
+                ..Setup::window(Some(services_with(SceneLink { paired: cameras, ..quiet() }, Changes { hotkeys: true, ..Changes::default() })), config, SETTINGS_SIZE.0, SETTINGS_SIZE.1)
+            }
+        }));
+    }
     // translation_scenes_setup's pages: the settings window on a tab as Setup leaves it
     for (id, tab) in [("setup-about", "about"), ("setup-module-not-loaded", "devices"), ("setup-module-ready", "devices")] {
         scenes.push(Scene::new(id, move || {
@@ -2398,6 +2514,18 @@ pub fn all() -> Vec<Scene> {
             page: Page::Picker { label: "Presets".into(), size: (640.0, 300.0) },
             ..Setup::window(Some(services_with(quiet(), Changes { vcam_ready: true, ..Changes::default() })), config, WIDTH_THREE_COL, 700.0)
         }
+    }));
+    scenes.push(Scene::new("banner-hiding-plugin-missing", || {
+        let services = services_with(quiet(), Changes { vcam_ready: true, ..Changes::default() });
+        services.plugin_problems.lock().unwrap().push(telescope_core::services::PluginProblem {
+            name: "curtain".into(), title: "Curtain".into(), error: "main.lua:1: no".into(), blocked: false, hides: true,
+        });
+        let still = |w: &std::rc::Rc<telescope_shell::window::Window>| {
+            telescope_shell::scenes::hold_still(w);
+            w.process();
+            wait(w, 1000);
+        };
+        Setup { page: Page::WindowTop, then: Some(Box::new(still)), ..Setup::window(Some(services), main_window_config(true), WIDTH_THREE_COL, 700.0) }
     }));
     scenes.push(Scene::new("banner-save-failed", || Setup {
         page: Page::WindowTop,
@@ -3141,6 +3269,7 @@ fn sources_scenes(scenes: &mut Vec<Scene>) {
     program_scenes(scenes);
     lenslink_scenes(scenes);
     network_scenes(scenes);
+    no_video_scenes(scenes);
     scrcpy_pair_scenes(scenes);
     link_scenes(scenes);
     // The Connection card for a webcam: one status line, with and without a problem
@@ -3392,6 +3521,55 @@ fn network_scenes(scenes: &mut Vec<Scene>) {
     scenes.push(Scene::new("network-sources-tab", || {
         network_setup(Page::Settings("sources".into()), 940.0, 830.0, |w| telescope_shell::settings::open(w, "sources"))
     }));
+}
+
+/// A stream at `address` that gives no picture for this reason, in the window or on the Sources tab.
+fn no_video_setup(page: Page, address: &'static str, text: &str, mends: telescope_core::source::Mends) -> Setup {
+    let (width, height) = if matches!(page, Page::Settings(_)) { (940.0, 420.0) } else { (1000.0, 300.0) };
+    let (mut config, sources) = sources_setup(1, 0);
+    let connection = &mut config["plugin_configs"]["connection"];
+    connection["phones"][0]["name"] = json!("Desk phone");
+    connection["phones"][0]["ips"] = json!(["192.168.1.30"]);
+    connection["phones"][0]["active_ip"] = json!("192.168.1.30");
+    connection["source_names"] = json!({"network:1": "Front door"});
+    connection["selected_phone"] = json!("network:1");
+    config["plugin_configs"]["network_stream"] = json!({"streams": [{"id": "network:1", "protocol": address.split(':').next(), "address": address}]});
+    config["plugin_configs"]["onboarding"] = json!({"streamed": true, "picked": true});
+    let trouble = telescope_core::source::Trouble { text: text.into(), mends };
+    Setup {
+        page,
+        then: Some(Box::new(move |w| {
+            let mut all = sources.clone();
+            all.extend(offered(w, "network:"));
+            w.emit(telescope_core::Event::StreamSourcesChanged { sources: all });
+            w.emit(telescope_core::Event::SelectSource { source_id: "network:1".into() });
+            start_stream(w, "network:1", None);
+            w.state.borrow_mut().streams.ids = vec!["network:1".into()];
+            let state = telescope_core::event::StreamState { source_id: "network:1".into(), kind: "warn".into(), word: tr("No video"), text: trouble.text.clone() };
+            w.emit(telescope_core::Event::StreamStates { states: vec![state] });
+            let (title, text, actions) = telescope_shell::streams::no_video_issue("network:1", "Front door", trouble.clone());
+            w.show_streaming(1);
+            w.set_status(&trouble.text, "warn");
+            telescope_shell::scenes::show_banner(w, "stopped:network:1", telescope_core::ui::Issue { title, text, actions, kind: "warn".into(), details: String::new(), tell_dismiss: false });
+            wait(w, 600);
+            telescope_shell::scenes::hold_still(w);
+        })),
+        ..Setup::window(Some(services(quiet())), config, width, height)
+    }
+}
+
+fn no_video_scenes(scenes: &mut Vec<Scene>) {
+    use telescope_core::source::Mends;
+    let web_page = || tr("That address is a web page. Enter the address of the video itself, which often ends in /video.");
+    scenes.push(Scene::new("no-video-web-page", move || no_video_setup(Page::WindowTop, "http://192.168.1.20:8080", &web_page(), Mends::Address)));
+    scenes.push(Scene::new("no-video-login", || {
+        no_video_setup(Page::WindowTop, "rtsp://192.168.1.20:8554/live", &tr("The camera turned down the user name or password. Check them in the stream address."), Mends::Address)
+    }));
+    scenes.push(Scene::new("no-video-codec", || {
+        let text = tr("That stream is in {codec}, which Telescope can't read. Switch it to H.264 where it's sent from.").field("codec", "AV1");
+        no_video_setup(Page::WindowTop, "http://192.168.1.20:8080/live.m3u8", &text, Mends::Person)
+    }));
+    scenes.push(Scene::new("no-video-sources-tab", move || no_video_setup(Page::Settings("sources".into()), "http://192.168.1.20:8080", &web_page(), Mends::Address)));
 }
 
 /// Add a source's step that pairs a phone for Wireless debugging, empty, filled in, working and refused.

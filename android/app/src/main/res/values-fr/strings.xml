@@ -6,7 +6,10 @@
     <string name="black_screen_button">Écran noir</string>
     <string name="black_screen_description">Éteindre l\'écran sans arrêter la diffusion</string>
     <string name="black_screen_hint">Touchez deux fois pour réactiver</string>
+    <string name="storage_full_title">Le stockage de ce téléphone est plein</string>
+    <string name="storage_full_text">Telescope fonctionne toujours, mais elle ne peut plus enregistrer ses associations. Libérez de l\'espace. Si le téléphone ou l\'application redémarre avant, vous devrez peut-être associer à nouveau votre ordinateur.</string>
     <string name="port_busy_title">Une autre application utilise le port de Telescope</string>
+    <string name="port_busy_text">Votre ordinateur ne peut pas atteindre ce téléphone, car une autre application utilise le port dont Telescope a besoin. Il s\'agit probablement d\'une autre version de Telescope, comme Telescope (dev), ou de Telescope lancé par un autre utilisateur de ce téléphone. Fermez l\'autre instance, puis rouvrez cette application.</string>
     <string name="old_computer_title">L\'application de l\'ordinateur est obsolète</string>
     <string name="old_computer_text">Mettez à jour Telescope sur %1$s pour continuer à utiliser ce téléphone</string>
     <string name="old_computer_text_unnamed">Mettez à jour Telescope sur votre ordinateur pour continuer à utiliser ce téléphone</string>
@@ -53,6 +56,9 @@
     <string name="allow">Autoriser</string>
     <string name="open_settings">Ouvrir les paramètres</string>
     <string name="pairing_title">Association</string>
+    <string name="connect_title">Connecter à votre ordinateur</string>
+    <string name="connect_intro">Ouvrez Telescope sur votre ordinateur, puis pointez ce téléphone vers le code qu\'il affiche.</string>
+    <string name="scan_the_code">Scanner le code</string>
     <string name="pair_a_computer">Associer un ordinateur</string>
     <string name="manage">Gérer</string>
     <plurals name="computers_paired">
@@ -72,6 +78,7 @@
     <string name="remove_all_title">Retirer tous les ordinateurs ?</string>
     <string name="remove_all_message">Aucun d\'eux ne pourra utiliser la caméra de ce téléphone tant que vous ne les aurez pas associés à nouveau.</string>
     <string name="scan_prompt">Pointez la caméra vers le code d\'association sur votre ordinateur</string>
+    <string name="scan_download_link">Ce code télécharge l\'application. Scannez celui sous « Connecter votre téléphone ».</string>
     <string name="scan_not_pairing_code">Ce n\'est pas un code d\'association Telescope.</string>
     <string name="scan_other_version">Ce code provient d\'une version différente de Telescope. Mettez à jour l\'application sur votre ordinateur et cette application vers la même version, puis réessayez.</string>
     <string name="default_computer_name">Ordinateur</string>
@@ -81,11 +88,15 @@
     <string name="pair_request_message">Acceptez seulement si %1$s affiche le même code.</string>
     <string name="pair_request_again_title">Associer à nouveau %1$s ?</string>
     <string name="pair_request_again_message">Acceptez seulement si %1$s affiche le même code. Cela remplace son association précédente.</string>
+    <string name="pair_request_unproven_message">Acceptez seulement si %1$s affiche le même code. Il sera ajouté comme nouvel ordinateur, à côté de celui associé précédemment.</string>
     <string name="pair_request_finish">Cliquez maintenant sur « Codes identiques » sur l\'ordinateur %1$s.</string>
     <string name="pair_request_accept">Accepter</string>
     <string name="pair_request_decline">Refuser</string>
     <string name="pair_request_code_description">Code %1$s</string>
     <string name="pairing_failed">Échec de l\'association</string>
+    <string name="pairing_no_wifi_title">Ce téléphone n\'est pas connecté au Wi-Fi</string>
+    <string name="pairing_no_wifi">Connectez-le au même Wi-Fi que votre ordinateur, puis réessayez.</string>
+    <string name="wifi_settings">Paramètres Wi-Fi</string>
     <string name="pairing_unreachable">Impossible de joindre votre ordinateur.</string>
     <string name="pairing_no_address">Le code ne contient aucune adresse que ce téléphone pourrait essayer.</string>
     <string name="pairing_tried">Adresses essayées :</string>
@@ -105,10 +116,12 @@
     <string name="local_only">Local uniquement - USB</string>
     <string name="local_only_hint">Seule une connexion USB peut accéder à la caméra.</string>
     <string name="wait_for_computer">Attendre mon ordinateur</string>
+    <string name="wait_notifications_off">Sans notifications, un ordinateur ne peut démarrer la caméra que si cette application est ouverte. Autorisez-les dans les paramètres d\'Android.</string>
     <string name="wait_for_computer_hint">Permet à un ordinateur associé de démarrer la caméra lorsque l\'écran est éteint.</string>
     <string name="stop_streaming">Arrêter la diffusion</string>
     <string name="status_title">État</string>
     <string name="status_not_streaming">Ne diffuse pas</string>
+    <string name="status_start_on_computer">Appuyez sur Démarrer la diffusion sur l\'ordinateur</string>
     <string name="status_starting">Démarrage…</string>
     <string name="status_streaming">Diffusion</string>
     <string name="status_quality">À %1$dp %2$d fps</string>
@@ -116,6 +129,8 @@
     <string name="status_mic_only">Diffusion du micro, caméra désactivée</string>
     <string name="status_too_hot">Le téléphone est trop chaud. Le flux est suspendu jusqu\'à ce qu\'il refroidisse.</string>
     <string name="status_camera_taken">Une autre application utilise la caméra. La diffusion reprendra dès qu\'elle sera libérée.</string>
+    <string name="status_camera_access_off">Activez l\'accès à la caméra dans les réglages rapides de ce téléphone.</string>
+    <string name="status_camera_failed">La caméra du téléphone a cessé de fonctionner. Telescope continue d\'essayer de la rouvrir.</string>
     <string name="streaming_started_remotely">Diffusion démarrée depuis votre ordinateur</string>
     <string name="settings">Paramètres</string>
     <string name="back">Retour</string>
@@ -157,6 +172,7 @@
     <string name="probe_error_too_hot">Le téléphone est trop chaud. Laissez-le refroidir, puis réessayez.</string>
     <string name="probe_error_no_permission">Autorisation d\'accès à la caméra requise.</string>
     <string name="probe_step_detail">%1$s : %2$s (%3$s)</string>
+    <string name="probe_cache_saved">Enregistré dans le cache de l\'application.</string>
     <string name="probe_cache_failed">Impossible d\'enregistrer le fichier de cache. Copiez le rapport d\'ici avant de fermer l\'application.</string>
     <string name="probe_leave_title">Arrêter le test de la caméra ?</string>
     <string name="probe_leave_message">Les résultats déjà collectés seront enregistrés dans le rapport.</string>
@@ -192,6 +208,7 @@
     <string name="notif_mic_streaming">Le microphone diffuse, caméra désactivée</string>
     <string name="notif_camera_off">Caméra éteinte</string>
     <string name="notif_waiting">En attente de votre ordinateur</string>
+    <string name="notif_wait_again">Touchez pour continuer d\'attendre votre ordinateur</string>
     <string name="notif_usb_link">Liaison établie avec votre ordinateur par USB</string>
     <string name="notif_usb_files">Utiliser l\'USB pour les fichiers</string>
     <string name="notif_stop_waiting">Arrêter d\'attendre</string>
@@ -204,6 +221,7 @@
     <string name="preview_focus">Mise au point</string>
     <string name="preview_zoom">Zoom</string>
     <string name="preview_flip_camera">Changer de caméra</string>
+    <string name="preview_torch">Lampe torche</string>
     <string name="preview_shutter_short">S</string>
     <string name="preview_wb_short">WB</string>
     <string name="preview_auto_letter">A</string>

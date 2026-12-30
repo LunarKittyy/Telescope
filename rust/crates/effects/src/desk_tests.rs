@@ -394,3 +394,12 @@ fn a_frame_too_small_to_hold_a_sheet_passes_through() {
 fn the_declared_settings_round_trip() {
     telescope_core::testing::settings_round_trip(&mut DeskPlugin::new(), &mut telescope_core::testing::FakeHost::new());
 }
+
+#[test]
+fn a_refused_sheet_is_not_said_of_another_camera_or_after_a_reset() {
+    let mut r = Rig::new(true);
+    r.pick(&[[32.0, 90.0], [128.0, 90.0], [192.0, 90.0], [288.0, 90.0]]);
+    assert_eq!(r.status(), "Sheet unclear");
+    r.config(json!({"on": true, "corners": corners_json()}));
+    assert_eq!(r.status(), "");
+}

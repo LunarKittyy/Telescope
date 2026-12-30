@@ -1,4 +1,4 @@
-<!-- covers: LICENSE BRANDING.md rust/crates/ui-kit/ui/fonts rust/windows/unitycapture rust/crates/streams/scrcpy rust/tools/write_notices.py rust/tools/build_ffmpeg.sh rust/Cargo.lock; checked: 5abe9814d -->
+<!-- covers: LICENSE BRANDING.md rust/crates/ui-kit/ui/fonts rust/windows/unitycapture rust/crates/streams/scrcpy rust/tools/write_notices.py rust/tools/build_ffmpeg.sh rust/Cargo.lock; checked: 68d0870fd -->
 # Licenses
 
 Telescope is licensed under the [GNU Affero General Public License v3.0](https://www.gnu.org/licenses/agpl-3.0.html). The full text is in [LICENSE](../LICENSE).
@@ -35,7 +35,7 @@ Source of the sample: <https://github.com/microsoft/Windows-Camera/tree/master/S
 **IBM Plex Sans** - the font in both apps (Regular, Medium and SemiBold on the phone). Copyright (c) 2017 IBM Corp. SIL Open Font License 1.1. The licence text ships with each: `rust/crates/ui-kit/ui/fonts/OFL.txt` on the desktop, `IBMPlexSans-OFL.txt` in the phone app's assets.
 Source: <https://github.com/IBM/plex>
 
-**scrcpy-server** (`rust/crates/streams/scrcpy/`) - inside the program. [Android through scrcpy](features/sources.md) puts it on a phone over adb to reach its camera. Version 5.2, used as released. Copyright (C) 2018 Genymobile, Copyright (C) 2018-2026 Romain Vimont. Apache License 2.0, see `rust/crates/streams/scrcpy/LICENSE`.
+**scrcpy-server** (`rust/crates/streams/scrcpy/`) - inside the program. [Android through scrcpy](https://telescope.webcam/reference/sources/#android-through-scrcpy) puts it on a phone over adb to reach its camera. Version 5.2, used as released. Copyright (C) 2018 Genymobile, Copyright (C) 2018-2026 Romain Vimont. Apache License 2.0, see `rust/crates/streams/scrcpy/LICENSE`.
 Source: <https://github.com/Genymobile/scrcpy>
 
 **Android SDK Platform Tools** - not included. On Windows, Telescope downloads `adb.exe` from Google when you ask for it, for USB mode.
@@ -50,7 +50,10 @@ Source: <https://github.com/google-ai-edge/mediapipe>
 **Robust Video Matting** and **ONNX Runtime** - not included. Telescope downloads them from its own GitHub releases when you switch on High quality in Background. The model is by Peter Lin under the GNU GPL v3 and ONNX Runtime is by Microsoft under the MIT license. The download includes both licence texts, ONNX Runtime's own third-party notices and a notices file (`NOTICES.txt`).
 Sources: <https://github.com/PeterL1n/RobustVideoMatting> and <https://github.com/microsoft/onnxruntime>
 
-**FFmpeg** (libavcodec, libavutil, libswresample, libswscale) - a decoder-only build under the LGPL v2.1 or later, in every package. `rust/tools/build_ffmpeg.sh` is the exact recipe and you can swap in your own build of the same major version.
+**FFmpeg** (libavcodec, libavformat, libavutil, libswresample, libswscale) - a small build under the LGPL v2.1 or later, in every package. It has decoders and what reading network streams needs, no encoders. `rust/tools/build_ffmpeg.sh` is the exact recipe and you can swap in your own build of the same major version.
+
+**libsrt** - inside FFmpeg's libavformat, for SRT streams. Copyright (c) 2018 Haivision Systems Inc. Mozilla Public License 2.0. `rust/tools/build_ffmpeg.sh` pins the version and changes one thing in it.
+Source: <https://github.com/Haivision/srt>
 
 **IBM Plex Sans** (`rust/crates/ui-kit/ui/fonts/`) - the typeface of the window, in four weights. Copyright (c) 2017 IBM Corp., with Reserved Font Name "Plex". SIL Open Font License 1.1, the text is in `OFL.txt` next to the fonts.
 Source: <https://github.com/IBM/plex>

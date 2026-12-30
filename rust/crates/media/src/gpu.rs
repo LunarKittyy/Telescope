@@ -101,6 +101,8 @@ pub(crate) enum Fault {
     RefusedSubmit,
     /// wgpu panics while waiting, as it can when a driver resets.
     PollPanic,
+    /// The same while it only looks what is done.
+    TidyPanic,
     /// The device-lost callback fires.
     Lost,
     /// wgpu panics while the picture goes up.
@@ -550,10 +552,10 @@ impl Gpu {
         let lost = Arc::new(AtomicBool::new(false));
         let flag = lost.clone();
         device.set_device_lost_callback(move |reason, why| {
+            flag.store(true, Ordering::SeqCst);
             if matches!(reason, wgpu::DeviceLostReason::Unknown) {
                 log::error!("The graphics card was lost ({reason:?}): {why}");
             }
-            flag.store(true, Ordering::SeqCst);
         });
         Gpu {
             serial: NEXT_SERIAL.fetch_add(1, Ordering::Relaxed),
@@ -661,12 +663,23 @@ impl Gpu {
         })
     }
 
+    /// Has wgpu let go of what the card is done with, without waiting. It panics when the card turns out to be lost.
+    pub(crate) fn tidy(&self) {
+        let _ = self.guarded("tidying up", || {
+            #[cfg(test)]
+            if self.take_fault(|f| matches!(f, Fault::TidyPanic)) {
+                panic!("an injected panic while tidying up");
+            }
+            self.device.poll(wgpu::PollType::Poll).map_err(|e| e.to_string())
+        });
+    }
+
     /// Lets go of the kept textures and download buffers (the stream stopped), so they don't hold the card's memory while idle.
     pub fn release_idle(&self) {
         self.pool.lock().unwrap().clear();
         self.downloads.lock().unwrap().clear();
         // wgpu only hands the freed memory back to the driver when it is polled
-        let _ = self.device.poll(wgpu::PollType::Poll);
+        self.tidy();
     }
 
     /// The last stream stopped: lets go of what's kept, and of what still comes back, until `stream_began`.
@@ -1065,7 +1078,7 @@ impl Gpu {
         if self.take_fault(|f| matches!(f, Fault::LiftPanic)) {
             panic!("an injected panic while lifting");
         }
-        let _ = self.device.poll(wgpu::PollType::Poll);
+        self.tidy();
         self.card_ok()?;
         #[cfg(all(target_os = "linux", ffmpeg))]
         if let Some(source) = frame.surface() {
@@ -1589,7 +1602,7 @@ impl Gpu {
         let (_, waited) = self.download_unkept(enc, &[&target], &[4], cancel)?;
         drop(target);
         drop(used);
-        let _ = self.device.poll(wgpu::PollType::Poll);
+        self.tidy();
         Ok(waited)
     }
 
@@ -3303,6 +3316,15 @@ mod tests {
         let told = |said: &str| { let said = said.to_string(); catch_unwind(AssertUnwindSafe(|| wait_once(|| panic!("{said}")))) };
         assert!(matches!(told("If the queue is empty, the current submission index (3) should be at least the wait submission index (9)"), Ok(Err(wgpu::PollError::Timeout))));
         assert!(told("the driver was reset").is_err());
+    }
+
+    #[test]
+    fn a_card_lost_while_the_last_stream_ends_is_only_a_lost_card() {
+        let Ok(gpu) = Gpu::open() else { return eprintln!("no graphics card; skipped") };
+        gpu.inject(Fault::TidyPanic);
+        gpu.release_idle();
+        assert!(gpu.is_lost());
+        gpu.release_idle();
     }
 
     #[test]

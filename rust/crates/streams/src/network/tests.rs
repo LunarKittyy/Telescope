@@ -33,11 +33,19 @@ pub(super) struct Scripted {
     answers: Mutex<Vec<Result<(), NetworkError>>>,
     opens: AtomicUsize,
     last: Mutex<Option<NetworkStream>>,
+    /// An FFmpeg built without SRT.
+    no_srt: bool,
 }
 
 impl Scripted {
     pub(super) fn new(answers: Vec<Result<(), NetworkError>>) -> Arc<Self> {
-        Arc::new(Self { answers: Mutex::new(answers), opens: AtomicUsize::new(0), last: Mutex::new(None) })
+        Arc::new(Self { answers: Mutex::new(answers), opens: AtomicUsize::new(0), last: Mutex::new(None), no_srt: false })
+    }
+
+    pub(super) fn without_srt() -> Arc<Self> {
+        let mut media = Self::new(vec![]);
+        Arc::get_mut(&mut media).unwrap().no_srt = true;
+        media
     }
 }
 
@@ -47,6 +55,9 @@ impl Media for Scripted {
     }
     fn scaler(&self) -> Box<dyn Scaler> {
         Box::new(NoScaler)
+    }
+    fn reads_srt(&self) -> bool {
+        !self.no_srt
     }
     fn open_network_stream(&self, stream: &NetworkStream, _open: &OpenStop, _notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
         self.opens.fetch_add(1, Ordering::SeqCst);
@@ -150,6 +161,15 @@ fn a_port_another_program_uses_says_which_port_and_what_to_do() {
         assert!(source.open_feed().err().unwrap().contains(&port.to_string()));
         assert_eq!(source.waiting_text(), format!("Port {port} is already used by another program. Close it or pick another port."));
     }
+}
+
+#[test]
+fn an_srt_stream_says_when_this_computer_cant_receive_it_and_waits_for_nobody() {
+    let media = Scripted::without_srt();
+    let source = source(&media, NetworkStream::SrtListen { port: 9000 });
+    assert!(source.open_feed().err().unwrap().contains("no SRT"));
+    assert_eq!(source.waiting_text(), "This computer's version of Telescope can't receive SRT. Add an RTMP stream instead.");
+    assert_eq!(media.opens.load(Ordering::SeqCst), 0);
 }
 
 #[test]

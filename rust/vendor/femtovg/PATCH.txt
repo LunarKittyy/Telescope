@@ -1,4 +1,4 @@
-femtovg 0.27.0 from crates.io with six changes. The first is in src/renderer/wgpu.rs (search for "Telescope patch"): the pipeline cache keeps
+femtovg 0.27.0 from crates.io with seven changes. The first is in src/renderer/wgpu.rs (search for "Telescope patch"): the pipeline cache keeps
 pipelines a flush didn't use until it holds more than 128, instead of dropping them after every flush.
 
 Why: a Slint frame flushes several times, and each flush dropped the pipelines the other flushes used, so every frame compiled
@@ -34,3 +34,8 @@ Sixth change, in src/renderer/wgpu.rs (search for only_clears_the_screen): a flu
 items is still cleared.
 
 Why: with a rendering notifier set, Slint clears the window and flushes before it draws. That was a render pass and a submission of its own for every frame, on the queue the streams use as well.
+
+Seventh change, in src/renderer/wgpu.rs (search for "Telescope patch: create_buffer_init"): the viewport's buffer is filled without wgpu's create_buffer_init, which panics when the graphics card was lost.
+
+Why: a driver that resets the card in the middle of a frame closed Telescope. Without the panic Slint notices at the next frame and the window is opened again (on_a_new_card in crates/shell/src/asleep.rs).
+Drop it when femtovg or wgpu does the same.

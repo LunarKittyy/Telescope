@@ -1,7 +1,7 @@
 // The settings window and its Plugins tab. The window itself
 // is written at startup by doc.rs, with every plugin's settings sections placed on their tabs.
 
-import { FlickBar, Theme, Icons, Icon, Ghost, FocusRing, Button, IconButton, LinkText, Switch, Segmented, Worm, SearchWords, SettingRow, TextField, Tip, TipBody, ColumnScrollbar, ProgressBar, Motion, Status, Card, RailRow, TagData, SwitchRow, Unfolding, UnfoldGroup } from "@ui-kit/ui-kit.slint";
+import { FlickBar, Theme, Word, Icons, Icon, Ghost, FocusRing, Button, IconButton, LinkText, Switch, Segmented, Worm, SearchWords, SettingRow, TextField, Tip, TipBody, ColumnScrollbar, ProgressBar, Motion, Status, Card, RailRow, TagData, SwitchRow, Unfolding, UnfoldGroup } from "@ui-kit/ui-kit.slint";
 
 export struct NavTab {
     id: string,
@@ -41,6 +41,11 @@ export struct TileView {
     byline-url: string,
     // More words the settings search finds it by
     keywords: string,
+    // An update waits until somebody has seen what it asks for
+    reviews: bool,
+    // What an added plugin may do once it's on, shown while it's off, and the same as one text for its tooltip
+    asks: [string],
+    can: string,
     // An added plugin has a remove button, named for it
     removable: bool,
     remove-label: string,
@@ -104,8 +109,8 @@ component NavItem inherits Rectangle {
             color: selected ? Theme.ink : Theme.ink2;
             vertical-alignment: center;
             // A long name takes a second line. The whole row's height, since a system font's lines (Japanese) are taller than Plex's
-            y: (parent.height - self.height) / 2;
-            height: root.height;
+            y: (parent.height - root.height) / 2;
+            height: Theme.words-height(root.height, self.font-size, self.preferred-height);
             wrap: word-wrap;
             overflow: elide;
         }
@@ -342,8 +347,10 @@ component PluginRow inherits Rectangle {
     in property <TileView> tile;
     callback switched(bool);
     callback removed;
+    callback reviewed;
     callback open-url(string);
-    height: max(lay.preferred-height, Theme.row);
+    property <bool> tells: !tile.on && tile.asks.length > 0;
+    height: max(lay.preferred-height, Theme.row) + (tells ? told.preferred-height : 0px);
     accessible-role: groupbox;
     accessible-label: tile.title;
     accessible-description: tile.about;
@@ -352,12 +359,16 @@ component PluginRow inherits Rectangle {
     // Two texts on separate lines, without an empty line when one is missing
     pure function lines(a: string, b: string) -> string { a == "" ? b : b == "" ? a : a + "\n" + b }
     // What it does is the detail; who made it, what it needs and how it's doing go in the footer
-    Tip { says: tile.title; detail: tile.about; hint: lines(lines(lines(tile.byline, tile.badges.length > 0 && tile.badges[0].kind != "lab" && tile.badges[0].kind != "limited" ? tile.badges[0].text : ""), tile.note), tile.tooltip); inert: true; }
+    Tip { says: tile.title; detail: tile.about; hint: lines(lines(lines(lines(tile.byline, tile.badges.length > 0 && tile.badges[0].kind != "lab" && tile.badges[0].kind != "limited" ? tile.badges[0].text : ""), tile.note), tile.tooltip), tells ? "" : tile.can); inert: true; }
     lay := RailRow {
+        y: 0px;
         width: parent.width;
+        height: max(self.preferred-height, Theme.row);
         icon: Icons.named(tile.icon);
         label: tile.title;
         named: true;
+        // In a narrow window a long name gives way before the switch does
+        name-least: tile.removable && root.width < Theme.u(170) ? Theme.u(45) : Theme.u(80);
         tags: tile.tags;
         // The row carries the marker itself (its description, the whole row)
         searchable: false;
@@ -374,6 +385,14 @@ component PluginRow inherits Rectangle {
             if tile.note-link != "": VerticalLayout {
                 alignment: center;
                 LinkText { text: tile.note-link; url: tile.note-url; horizontal-stretch: 0; opened(u) => { root.open-url(u); } }
+            }
+            if tile.reviews: VerticalLayout {
+                alignment: center;
+                Button {
+                    text: @tr("Review update");
+                    tip: @tr("See the new permissions this update needs before it's installed.");
+                    clicked => { root.reviewed(); }
+                }
             }
             if tile.removable: IconButton {
                 icon: Icons.trash;
@@ -394,6 +413,29 @@ component PluginRow inherits Rectangle {
             }
         }
     }
+    told := VerticalLayout {
+        y: lay.height;
+        width: parent.width;
+        height: self.preferred-height;
+        visible: tells;
+        padding-left: Theme.u(18);
+        padding-bottom: tells ? Theme.u(3) : 0px;
+        spacing: Theme.u(1);
+        if tells: Text {
+            width: root.width - Theme.u(18);
+            wrap: word-wrap;
+            text: @tr("When switched on, it can:");
+            font-family: Theme.font;
+            font-size: Theme.small;
+            color: Theme.ink2;
+        }
+        // As tall as its words at this width, which the row's height is made of
+        for what in tells ? tile.asks : []: Rectangle {
+            height: words.preferred-height;
+            Text { x: 0px; y: 0px; accessible-role: none; text: "•"; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; }
+            words := Text { x: Theme.u(5); width: parent.width - self.x; text: what; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; wrap: word-wrap; }
+        }
+    }
 }
 
 export component PluginsPanel inherits VerticalLayout {
@@ -408,6 +450,7 @@ export component PluginsPanel inherits VerticalLayout {
     in property <[UpdateRowView]> update-rows;
     callback switched(string, bool);
     callback removed(string);
+    callback reviewed(string);
     callback remove-pack;
     callback update-switched(string, bool);
     callback open-url(string);
@@ -470,6 +513,7 @@ export component PluginsPanel inherits VerticalLayout {
             tile: t;
             switched(on) => { root.switched(t.name, on); }
             removed => { root.removed(t.name); }
+            reviewed => { root.reviewed(t.name); }
             open-url(u) => { root.open-url(u); }
         }
     }
@@ -583,16 +627,14 @@ export component DownloadBanner inherits Rectangle {
                     fill: Theme.stage;
                 }
             }
-            Text {
+            Word {
                 visible: root.percent >= 0;
                 width: Theme.u(18);
                 text: root.percent + "%";
                 horizontal-alignment: right;
-                vertical-alignment: center;
-                font-family: Theme.font;
                 font-size: Theme.small;
                 font-weight: Theme.w-value;
-                color: Theme.stage;
+                ink: Theme.stage;
             }
         }
     }

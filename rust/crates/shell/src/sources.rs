@@ -301,14 +301,19 @@ pub fn on_alive(host: &dyn SourceHost, source: &SourceRef, ok: bool) {
     }
 }
 
-/// PhoneSource._on_camera_check: the phone says whether the camera came back on; one that couldn't (in use elsewhere) stays
-/// off.
+/// PhoneSource._on_camera_check: the phone says whether its camera is on or off as this stream wants it. One that couldn't
+/// come back on (in use elsewhere) stays off.
 pub fn on_camera_check(host: &dyn SourceHost, source: &SourceRef, state: Option<&Value>) {
     let Some(state) = state.filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) else { return };
-    if source.camera_off() {
+    let failed = truthy(state.get("camera_error_code"));
+    if truthy(state.get("camera_off")) != source.camera_off() && (source.camera_off() || !failed) {
+        // The switch got lost in a drop longer than it's tried for
+        if let Some(session) = source.session() {
+            session.client.send(&serde_json::json!({"action": "camera_on", "value": if source.camera_off() { 0 } else { 1 }}));
+        }
         return;
     }
-    if truthy(state.get("camera_off")) && truthy(state.get("camera_error_code")) {
+    if !source.camera_off() && truthy(state.get("camera_off")) {
         source.state.borrow_mut().camera_off = true;
         let why = tr("The camera didn't turn back on. Another app may be using it.");
         if let Some(phone) = source.kind.as_phone() {
@@ -354,7 +359,7 @@ pub fn camera_rates(state: Option<&Value>) -> CameraRates {
 /// The phone's state to the window, a moment after the stream began: a phone that's not ready yet is asked again, and one
 /// that never answers gets an empty state when `report_failure` says the plugins are waiting for one.
 pub(crate) fn fetch_state(controls: &dyn PhoneControl, pause: impl Fn(Duration), report_failure: bool, report: impl Fn(Value)) {
-    pause(STATE_WAIT);
+    pause(controls.state_after());
     for _ in 0..3 {
         if controls.closed() {
             return;
@@ -389,13 +394,13 @@ impl FirstPicture {
 /// The state of a stream that just began: as soon as its first picture came, and again at the usual moment, when the phone has taken in the
 /// settings and knows about a codec that failed. An early answer that names no camera in use counts as none.
 fn fetch_first_state(controls: &dyn PhoneControl, picture: &FirstPicture, pause: impl Fn(Duration), report: impl Fn(Value)) {
-    let began = Instant::now();
-    let early = picture.wait(STATE_WAIT) && !controls.closed();
+    let (began, usual) = (Instant::now(), controls.state_after());
+    let early = picture.wait(usual) && !controls.closed();
     let in_use = |s: &Value| s.get("cameras").and_then(Value::as_array).is_some_and(|c| c.iter().any(|c| truthy(c.get("current"))));
     let told = early && controls.peek_state().filter(in_use).map(&report).is_some();
     // Long enough after an early answer for one that was too early to be put right
-    let again = STATE_WAIT.saturating_sub(began.elapsed()).max(if told { STATE_AGAIN } else { Duration::ZERO });
-    fetch_state(controls, |time| pause(if time == STATE_WAIT { again } else { time }), !told, report);
+    let again = usual.saturating_sub(began.elapsed()).max(if told { STATE_AGAIN } else { Duration::ZERO });
+    fetch_state(controls, |time| pause(if time == usual { again } else { time }), !told, report);
 }
 
 /// 0 (not known yet, or no answer) blames the link.
@@ -403,8 +408,7 @@ pub fn limited_by_camera(rates: CameraRates, arrival: f32) -> bool {
     rates.camera > 0.0 && arrival >= rates.camera * CAMERA_LIMITED_SHARE
 }
 
-/// How long after a stream began its state is asked for, and how long between tries when the phone isn't ready.
-const STATE_WAIT: Duration = Duration::from_millis(1500);
+/// How long between tries when the phone isn't ready, and before one that was asked early is asked again.
 const STATE_RETRY: Duration = Duration::from_secs(2);
 const STATE_AGAIN: Duration = Duration::from_millis(500);
 
@@ -858,8 +862,12 @@ impl PhoneKind {
         }
         let (answers, busy) = (self.answers(Run::Stream(session_id)), self.state_poll_busy.clone());
         std::thread::spawn(move || {
-            if let Some(state) = controls.get_state().filter(|s| truthy(s.get("codec_error_code")) || truthy(s.get("camera_gone"))) {
-                answers.send(Answer::State(state));
+            if let Some(state) = controls.get_state() {
+                if truthy(state.get("codec_error_code")) || truthy(state.get("camera_gone")) {
+                    answers.send(Answer::State(state));
+                } else if truthy(state.get("camera_off")) && !truthy(state.get("camera_error_code")) {
+                    answers.send(Answer::CameraCheck(Some(state)));
+                }
             }
             busy.store(false, Ordering::SeqCst);
         });
@@ -980,9 +988,13 @@ impl PhoneKind {
         }
         let (answers, busy) = (self.answers(Run::Stream(session_id)), self.alive_busy.clone());
         std::thread::spawn(move || {
-            let ok = controls.get_state().is_some();
+            let state = controls.get_state();
+            answers.send(Answer::Alive(state.is_some()));
+            // It's only asked with the camera off, so a phone that says otherwise never got the switch
+            if let Some(state) = state.filter(|s| !truthy(s.get("camera_off"))) {
+                answers.send(Answer::CameraCheck(Some(state)));
+            }
             busy.store(false, Ordering::SeqCst);
-            answers.send(Answer::Alive(ok));
         });
     }
 
@@ -1408,6 +1420,9 @@ impl SourceKind for PluginKind {
             Ok(Opened { codec, feed, own_decoder: source.decoder(), clock: None })
         }))
     }
+    fn trouble(&self) -> Option<telescope_core::source::Trouble> {
+        self.source().trouble()
+    }
     fn waiting_text(&self) -> Option<crate::worker::WaitingText> {
         let shared = self.source.clone();
         Some(Arc::new(move || {
@@ -1560,7 +1575,7 @@ mod tests {
         // Answers go from the last one to the first
         let (got, paused) = first_state(vec![Some(ready(2)), Some(ready(1))]);
         assert_eq!(got, [ready(1), ready(2)]);
-        assert!(paused.len() == 1 && paused[0] > Duration::from_millis(500) && paused[0] <= STATE_WAIT, "the usual moment stays where it was: {paused:?}");
+        assert!(paused.len() == 1 && paused[0] > Duration::from_millis(500) && paused[0] <= Duration::from_millis(1500), "the usual moment stays where it was: {paused:?}");
         // A phone that has no answer that early, or no camera in use yet, is asked like before, and one that never answers still gives the empty state
         let early = json!({"cameras": [{"id": "0", "current": false}]});
         for answer in [None, Some(json!({})), Some(early)] {
@@ -1650,14 +1665,14 @@ mod tests {
         controls: Arc<FakeControl>,
     }
 
-    /// The stream's camera controls, which a hand-over carries along; where they were retargeted.
+    /// The stream's camera controls, which a hand-over carries along; where they were retargeted and what the phone says.
     #[derive(Default)]
-    struct FakeControl(Mutex<Vec<String>>);
+    struct FakeControl(Mutex<Vec<String>>, Mutex<Option<Value>>);
 
     impl PhoneControl for FakeControl {
         fn send(&self, _body: &Value) {}
         fn get_state(&self) -> Option<Value> {
-            None
+            self.1.lock().unwrap().clone()
         }
         fn retarget(&self, stream_base: &str) {
             self.0.lock().unwrap().push(stream_base.into());
@@ -2239,6 +2254,47 @@ mod tests {
         assert_eq!(*host.calls.borrow(), ["lost p1"]);
     }
 
+    /// The stream's control client, writing down what it's sent.
+    struct Sent(Rc<RefCell<Vec<Value>>>);
+
+    impl Client for Sent {
+        fn close(&self) {}
+        fn send(&self, body: &Value) {
+            self.0.borrow_mut().push(body.clone());
+        }
+    }
+
+    #[test]
+    fn a_camera_switch_the_phone_never_got_is_sent_again() {
+        let (source, link, posted, host) = streaming();
+        let sent: Rc<RefCell<Vec<Value>>> = Rc::default();
+        source.state.borrow_mut().session.as_mut().unwrap().client = Rc::new(Sent(sent.clone()));
+        let phone = source.kind.as_phone().unwrap();
+        let check = |ask: &dyn Fn(), says: Value| {
+            *link.controls.1.lock().unwrap() = Some(says);
+            posted.lock().unwrap().clear();
+            ask();
+            let until = Instant::now() + Duration::from_secs(5);
+            while phone.alive_busy.load(Ordering::SeqCst) || phone.state_poll_busy.load(Ordering::SeqCst) {
+                assert!(Instant::now() < until, "the check never ended");
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            for report in posted.lock().unwrap().drain(..) {
+                if let Answer::CameraCheck(state) = report.answer {
+                    on_camera_check(&host, &source, state.as_ref());
+                }
+            }
+            sent.take()
+        };
+        source.state.borrow_mut().camera_off = true;
+        assert_eq!(check(&|| phone.check_alive(1), json!({"battery": 50})), [json!({"action": "camera_on", "value": 0})]);
+        assert!(check(&|| phone.check_alive(1), json!({"camera_off": true})).is_empty());
+        source.state.borrow_mut().camera_off = false;
+        assert_eq!(check(&|| phone.poll_codec_state(1), json!({"camera_off": true})), [json!({"action": "camera_on", "value": 1})]);
+        assert!(check(&|| phone.poll_codec_state(1), json!({"battery": 50})).is_empty());
+        assert!(!source.camera_off());
+    }
+
     #[test]
     fn a_camera_that_stays_off_says_so() {
         let (source, _, _, host) = streaming();
@@ -2291,14 +2347,17 @@ mod tests {
             assert!(Instant::now() < until, "the route was never opened");
             std::thread::sleep(Duration::from_millis(5));
         }
+        let (tell, told) = std::sync::mpsc::channel::<()>();
         let release = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_secs(2));
+            // Two seconds if whoever ends it waits for the route
+            let _ = told.recv_timeout(Duration::from_secs(2));
             *gate.0.lock().unwrap() = true;
             gate.1.notify_all();
         });
         let asked = Instant::now();
         end(&source);
         let took = asked.elapsed();
+        tell.send(()).unwrap();
         release.join().unwrap();
         assert!(!opening.join().unwrap(), "the video was opened on a route nobody wants any more");
         assert!(took < Duration::from_millis(500), "the window stood still for {took:?}");

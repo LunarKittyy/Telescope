@@ -3,6 +3,7 @@
 
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
+import { Word } from "word.slint";
 import { Reveal } from "folds.slint";
 import { FocusRing, KeyFocus, Answers } from "basics.slint";
 import { Tip } from "tip.slint";
@@ -94,28 +95,22 @@ export component Jog inherits Rectangle {
     }
     FocusRing { shown: focus.has-focus; radius: 7px; width: parent.width + 2 * Theme.stroke; height: parent.height + 2 * Theme.stroke; }
     usage := Tip { says: root.tip; detail: root.tip-detail; hint: root.tip-hint; cut: max(near-label.preferred-width, far-label.preferred-width) > near-label.width + 0.5px ? root.near-text + ", " + root.far-text : ""; keys: root.tip-keys; hover: touch.has-hover; inert: !root.enabled; focused: focus.has-focus && KeyFocus.keyboard; }
-    near-label := Text {
+    near-label := Word {
         x: 11px;
         width: root.width / 2 - 24px;
-        height: parent.height;
         text: root.near-text;
-        font-family: Theme.font;
         font-size: Theme.small;
-        color: enabled ? Theme.faint : Theme.dis;
-        vertical-alignment: center;
+        ink: enabled ? Theme.faint : Theme.dis;
         overflow: elide;
         accessible-role: none;
     }
-    far-label := Text {
+    far-label := Word {
         x: root.width / 2 + 13px;
         width: root.width / 2 - 24px;
-        height: parent.height;
         text: root.far-text;
-        font-family: Theme.font;
         font-size: Theme.small;
-        color: enabled ? Theme.faint : Theme.dis;
+        ink: enabled ? Theme.faint : Theme.dis;
         horizontal-alignment: right;
-        vertical-alignment: center;
         overflow: elide;
         accessible-role: none;
     }

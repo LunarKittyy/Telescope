@@ -47,7 +47,7 @@ For the virtual camera package you need, see [Set up on Linux](@/guides/phone-we
 curl -fsSL https://raw.githubusercontent.com/LunarKittyy/Telescope/master/tools/install.sh | bash -s -- --uninstall
 ```
 
-This stops and removes the AppImage in `~/Applications`, its app menu and sign-in entries and its cache. If you set up the virtual camera or the USB link, it asks for your password to remove their system files. It also asks whether to delete your settings and paired phones.
+This stops and removes the AppImage in `~/Applications`, its app menu and sign-in entries, its cache and the extra parts it downloaded for backgrounds. If you set up the virtual camera or the USB link, it asks for your password to remove their system files. It also asks whether to delete your settings and paired phones.
 
 An AppImage or tarball you put somewhere else stays. Quit it and delete it yourself.
 

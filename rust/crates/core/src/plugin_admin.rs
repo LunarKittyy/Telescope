@@ -36,6 +36,8 @@ pub struct AddedPlugin {
     pub dev: bool,
     /// The built-in plugins it can't work without (plugin.json "needs").
     pub needs: Vec<String>,
+    /// What it's allowed to do once it's on, by id and in words.
+    pub asks: Vec<(String, String)>,
 }
 
 /// A newer release of an added plugin that the last update check found.
@@ -44,6 +46,14 @@ pub struct NewerRelease {
     pub tag: String,
     /// Its page on GitHub.
     pub page: String,
+}
+
+/// A downloaded update that asks for more than the version that's on, so it waits for the person.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WaitingUpdate {
+    pub version: String,
+    /// What it asks for on top, by id and in words.
+    pub asks: Vec<(String, String)>,
 }
 
 /// Why a .zip didn't go in.
@@ -100,6 +110,14 @@ pub trait PluginAdmin: Send + Sync {
     /// Takes in a check that finished (and installs what auto-update downloaded); true when one had.
     fn poll_updates(&self) -> bool {
         false
+    }
+    /// The update that waits for the person to allow what it asks for.
+    fn waiting_update(&self, _name: &str) -> Option<WaitingUpdate> {
+        None
+    }
+    /// Installs it and keeps the plugin on; allowed are the ids the person saw.
+    fn install_waiting_update(&self, _name: &str, _allowed: &[String]) -> Result<(), String> {
+        Err(String::new())
     }
     /// The version auto-update installed this run.
     fn auto_updated(&self, _name: &str) -> Option<String> {

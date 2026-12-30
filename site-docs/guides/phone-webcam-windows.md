@@ -55,6 +55,10 @@ I don't want to install anything
 
 Telescope opens with a checklist. Click **Install driver** under **Virtual camera** and accept the admin prompt. The prompt names **Windows PowerShell**, which does the installing. Click **Yes**. The driver is what makes other apps see a webcam.
 
+{% <upcoming version="5.5.0"> %}
+The button is now called **Install now**. You don't have to click it, since the driver also installs when your phone connects, with the same admin prompt.
+{% </upcoming> %}
+
 {{ <shot src="steps/checklist-windows.webp" alt="The Get set up checklist with an Install driver button under Virtual camera, a download code under Phone app and an Add a source button" /> }}
 
 {% <trouble> %}
@@ -87,6 +91,10 @@ Android won't install it
 ## Pair the phone with the computer {#pair .step}
 
 On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. A second code shows up. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. Otherwise open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
+
+{% <upcoming version="5.5.0"> %}
+With no phone paired yet, the checklist already shows the code under **Connect your phone** and you can skip the clicks on the computer. On a phone with no computer paired, the button is called **Scan the code**.
+{% </upcoming> %}
 
 {{ <howto name="pair-a-phone" alt="Pairing from the first screen. Add a source is clicked on the computer and a code appears. Pair a computer is tapped in the phone app and the phone scans the code. The computer then shows it's paired." /> }}
 

@@ -19,11 +19,12 @@ const BLUE: [u8; 3] = [0, 0, 255];
 struct Store {
     outgoing: Mutex<Option<Frame>>,
     epoch: AtomicU64,
+    sending: telescope_core::media::OnTheWay,
 }
 
 impl Store {
     fn new() -> Store {
-        Store { outgoing: Mutex::new(None), epoch: AtomicU64::new(0) }
+        Store { outgoing: Mutex::new(None), epoch: AtomicU64::new(0), sending: Default::default() }
     }
 }
 
@@ -40,6 +41,9 @@ impl FrameStore for Store {
     fn outgoing_frame(&self, source_id: Option<&str>) -> Option<StreamFrame> {
         let frame = self.outgoing.lock().unwrap().clone()?;
         Some(StreamFrame { source_id: source_id?.into(), name: String::new(), frame })
+    }
+    fn sending(&self) -> Option<telescope_core::media::Sending<'_>> {
+        Some(self.sending.enter())
     }
     fn pipeline_epoch(&self) -> u64 {
         self.epoch.load(Ordering::SeqCst)
@@ -299,6 +303,7 @@ fn a_headset_that_is_behind_skips_to_the_newest_picture() {
     feed.publish(picture(3), 0);
     assert_eq!(sent.recv_timeout(Duration::from_secs(10)).unwrap()[0], 1);
     typed.send(masked(TEXT, ACK)).unwrap();
+    assert_eq!(message(&sent), (TEXT, SHOW.to_vec()));
     let (opcode, payload) = message(&sent);
     assert_eq!((opcode, payload[0]), (BINARY, 3), "the picture in between was never sent");
     feed.close();
@@ -646,5 +651,60 @@ fn a_picture_made_before_a_hiding_step_came_on_is_never_sent() {
     let (opcode, payload) = message(&sent);
     assert_eq!((opcode, payload.as_slice()), (BINARY, [0xFF, 0xD8, 9].as_slice()));
     feed.close();
+    viewer.join().unwrap();
+}
+
+/// A headset's link where every write waits until it is read, with the store its pictures are looked at in.
+fn slow_headset() -> (Arc<Feed>, Arc<Store>, std::thread::JoinHandle<()>, mpsc::Receiver<Vec<u8>>, mpsc::Sender<Vec<u8>>) {
+    let (feed, store) = (open_feed(), Arc::new(Store::new()));
+    feed.watch_epochs(store.clone());
+    let (socket, sent, typed) = pipe(0);
+    let upgrade = Headset(feed.clone()).upgrade(&ws_request(TOKEN), &stats()).expect("an upgrade");
+    (feed, store, std::thread::spawn(move || (upgrade.run)(socket)), sent, typed)
+}
+
+#[test]
+fn a_picture_the_headset_has_is_not_shown_once_something_began_hiding_and_a_slow_link_holds_no_hiding_up() {
+    let (feed, store, viewer, sent, typed) = slow_headset();
+    feed.publish(Message::Jpeg(Arc::new(vec![1; 300])), 0);
+    assert_eq!(sent.recv_timeout(Duration::from_secs(10)).unwrap()[0] & 0x0F, BINARY);
+    // The rest of the picture is stuck in the link
+    store.epoch.store(1, Ordering::SeqCst);
+    let began = Instant::now();
+    store.sending.wait(Duration::from_secs(5));
+    assert!(began.elapsed() < Duration::from_secs(1), "hiding waited for the link");
+    assert_eq!(sent.recv_timeout(Duration::from_secs(10)).unwrap().len(), 300);
+    typed.send(masked(TEXT, ACK)).unwrap();
+    feed.publish(Message::Jpeg(Arc::new(vec![2; 300])), 1);
+    assert_eq!(message(&sent), (BINARY, vec![2; 300]), "the one from before is never shown");
+    typed.send(masked(TEXT, ACK)).unwrap();
+    assert_eq!(message(&sent), (TEXT, SHOW.to_vec()));
+    feed.close();
+    while sent.recv_timeout(Duration::from_secs(10)).is_ok() {}
+    viewer.join().unwrap();
+}
+
+#[test]
+fn hiding_waits_for_a_picture_that_is_just_being_shown() {
+    let (feed, store, viewer, sent, typed) = slow_headset();
+    feed.publish(Message::Jpeg(Arc::new(vec![1; 300])), 0);
+    assert_eq!(message(&sent).0, BINARY);
+    typed.send(masked(TEXT, ACK)).unwrap();
+    // It's past the last look once the first bytes are here
+    let head = sent.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(head[0] & 0x0F, TEXT);
+    let (hid, hides) = mpsc::channel();
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            store.epoch.store(1, Ordering::SeqCst);
+            store.sending.wait(Duration::from_secs(5));
+            hid.send(()).unwrap();
+        });
+        assert!(hides.recv_timeout(Duration::from_millis(100)).is_err(), "it was still being told to show it");
+        assert_eq!(sent.recv_timeout(Duration::from_secs(10)).unwrap(), SHOW);
+        hides.recv_timeout(Duration::from_secs(2)).expect("and goes on once it's out");
+    });
+    feed.close();
+    while sent.recv_timeout(Duration::from_secs(10)).is_ok() {}
     viewer.join().unwrap();
 }

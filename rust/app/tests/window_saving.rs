@@ -28,6 +28,7 @@ fn asks<R>(r: &Rig, f: impl FnOnce(&mut dyn Host) -> R) -> R {
 #[cfg(unix)]
 fn lock(r: &Rig, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
+    r.w.state.borrow().file.settle();
     std::fs::set_permissions(r.w.state.borrow().file.path(), std::fs::Permissions::from_mode(mode)).unwrap();
 }
 

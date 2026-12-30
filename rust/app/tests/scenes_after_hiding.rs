@@ -16,7 +16,9 @@ fn whole_windows_scrolled_part_of_the_way() {
     check(&["main-wide", "main-narrow"]);
 }
 
-#[test]
-fn cards_banners_and_lists() {
-    check(&["banner-plugins-off-several", "stats-nerd", "refused-key", "photos-phone", "link-browser"]);
+telescope_core::shares!(cards_banners_and_lists: a, b, c, d, e);
+
+fn cards_banners_and_lists(share: telescope_core::testing::Share) {
+    let ids: Vec<&str> = share.of(["banner-plugins-off-several", "stats-nerd", "refused-key", "photos-phone", "link-browser"]).collect();
+    check(&ids);
 }

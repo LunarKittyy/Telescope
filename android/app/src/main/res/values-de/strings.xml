@@ -6,7 +6,10 @@
     <string name="black_screen_button">Schwarzer Bildschirm</string>
     <string name="black_screen_description">Bildschirm schwarz schalten, ohne den Stream zu stoppen</string>
     <string name="black_screen_hint">Zum Aufwecken doppelt tippen</string>
+    <string name="storage_full_title">Der Speicher des Smartphones ist voll</string>
+    <string name="storage_full_text">Telescope läuft noch, kann aber seine Kopplungen nicht speichern. Gib etwas Speicherplatz frei. Wenn das Smartphone oder die App vorher neu startet, musst du deinen Computer vielleicht erneut koppeln.</string>
     <string name="port_busy_title">Eine andere App nutzt Telescopes Port</string>
+    <string name="port_busy_text">Dein Computer erreicht dieses Smartphone nicht, weil eine andere App den Port nutzt, den Telescope braucht. Wahrscheinlich ist es eine andere Version von Telescope, etwa Telescope (dev), oder Telescope, das für einen anderen Nutzer dieses Smartphones läuft. Schließe sie und öffne diese App dann neu.</string>
     <string name="old_computer_title">Computer-App ist veraltet</string>
     <string name="old_computer_text">Aktualisiere Telescope auf %1$s, damit du dieses Smartphone weiter nutzen kannst</string>
     <string name="old_computer_text_unnamed">Aktualisiere Telescope auf deinem Computer, damit du dieses Smartphone weiter nutzen kannst</string>
@@ -53,6 +56,9 @@
     <string name="allow">Erlauben</string>
     <string name="open_settings">Einstellungen öffnen</string>
     <string name="pairing_title">Kopplung</string>
+    <string name="connect_title">Mit deinem Computer verbinden</string>
+    <string name="connect_intro">Öffne Telescope auf deinem Computer und richte dieses Smartphone auf den Code, den er zeigt.</string>
+    <string name="scan_the_code">Code scannen</string>
     <string name="pair_a_computer">Computer koppeln</string>
     <string name="manage">Verwalten</string>
     <plurals name="computers_paired">
@@ -72,6 +78,7 @@
     <string name="remove_all_title">Alle Computer entfernen?</string>
     <string name="remove_all_message">Keiner davon kann die Kamera des Smartphones nutzen, bis du sie erneut koppelst.</string>
     <string name="scan_prompt">Richte die Kamera auf den Kopplungscode auf deinem Computer</string>
+    <string name="scan_download_link">Dieser Code lädt die App herunter. Scanne den unter „Smartphone verbinden“.</string>
     <string name="scan_not_pairing_code">Das ist kein Kopplungscode von Telescope.</string>
     <string name="scan_other_version">Der Code stammt von einer anderen Telescope-Version. Aktualisiere das Programm auf deinem Computer und diese App auf dieselbe Version und versuche es erneut.</string>
     <string name="default_computer_name">Computer</string>
@@ -81,11 +88,15 @@
     <string name="pair_request_message">Tippe nur auf „Annehmen“, wenn %1$s denselben Code zeigt.</string>
     <string name="pair_request_again_title">Mit %1$s erneut koppeln?</string>
     <string name="pair_request_again_message">Tippe nur auf „Annehmen“, wenn %1$s denselben Code zeigt. Die alte Kopplung von %1$s wird dadurch ersetzt.</string>
+    <string name="pair_request_unproven_message">Nur annehmen, wenn %1$s denselben Code zeigt. Es wird als neuer Computer neben dem bisher gekoppelten hinzugefügt.</string>
     <string name="pair_request_finish">Klicke jetzt am Computer %1$s auf „Codes sind gleich“.</string>
     <string name="pair_request_accept">Annehmen</string>
     <string name="pair_request_decline">Ablehnen</string>
     <string name="pair_request_code_description">Code %1$s</string>
     <string name="pairing_failed">Kopplung fehlgeschlagen</string>
+    <string name="pairing_no_wifi_title">Kein Wi-Fi auf diesem Smartphone</string>
+    <string name="pairing_no_wifi">Verbinde es mit demselben Wi-Fi wie dein Computer und versuche es erneut.</string>
+    <string name="wifi_settings">Wi-Fi-Einstellungen</string>
     <string name="pairing_unreachable">Dein Computer konnte nicht erreicht werden.</string>
     <string name="pairing_no_address">Der Code enthält keine Adresse, die das Smartphone ausprobieren könnte.</string>
     <string name="pairing_tried">Versucht:</string>
@@ -105,10 +116,12 @@
     <string name="local_only">Nur lokal - USB</string>
     <string name="local_only_hint">Die Kamera ist nur über eine USB-Verbindung erreichbar.</string>
     <string name="wait_for_computer">Auf meinen Computer warten</string>
+    <string name="wait_notifications_off">Ohne Benachrichtigungen kann ein Computer die Kamera nur starten, solange diese App offen ist. Erlaube sie in den Android-Einstellungen.</string>
     <string name="wait_for_computer_hint">Lass einen gekoppelten Computer die Kamera starten, während der Bildschirm aus ist.</string>
     <string name="stop_streaming">Streaming stoppen</string>
     <string name="status_title">Status</string>
     <string name="status_not_streaming">Streamt nicht</string>
+    <string name="status_start_on_computer">Auf dem Computer „Streaming starten“ drücken</string>
     <string name="status_starting">Startet…</string>
     <string name="status_streaming">Streaming</string>
     <string name="status_quality">Mit %1$dp %2$d fps</string>
@@ -116,6 +129,8 @@
     <string name="status_mic_only">Mikrofon streamt, Kamera aus</string>
     <string name="status_too_hot">Das Smartphone ist zu heiß. Der Stream ist pausiert, bis es abgekühlt ist.</string>
     <string name="status_camera_taken">Eine andere App verwendet die Kamera. Das Streaming wird fortgesetzt, sobald sie frei ist.</string>
+    <string name="status_camera_access_off">Schalte den Kamerazugriff in den Schnelleinstellungen dieses Smartphones ein.</string>
+    <string name="status_camera_failed">Die Kamera des Smartphones funktioniert nicht mehr. Telescope versucht immer wieder, sie zu öffnen.</string>
     <string name="streaming_started_remotely">Streaming wurde von deinem Computer gestartet</string>
     <string name="settings">Einstellungen</string>
     <string name="back">Zurück</string>
@@ -157,6 +172,7 @@
     <string name="probe_error_too_hot">Das Smartphone ist zu heiß. Lass es abkühlen und versuch es erneut.</string>
     <string name="probe_error_no_permission">Kameraberechtigung erforderlich.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
+    <string name="probe_cache_saved">Im App-Cache gespeichert.</string>
     <string name="probe_cache_failed">Die Cache-Datei konnte nicht gespeichert werden. Kopiere den Bericht von hier, bevor du die App schließt.</string>
     <string name="probe_leave_title">Kameratest stoppen?</string>
     <string name="probe_leave_message">Bisher gesammelte Ergebnisse werden im Bericht gespeichert.</string>
@@ -192,6 +208,7 @@
     <string name="notif_mic_streaming">Mikrofon streamt, Kamera aus</string>
     <string name="notif_camera_off">Kamera ist aus</string>
     <string name="notif_waiting">Wartet auf deinen Computer</string>
+    <string name="notif_wait_again">Tippen, um weiter auf deinen Computer zu warten</string>
     <string name="notif_usb_link">Über USB mit deinem Computer verbunden</string>
     <string name="notif_usb_files">USB für Dateien verwenden</string>
     <string name="notif_stop_waiting">Warten beenden</string>
@@ -204,6 +221,7 @@
     <string name="preview_focus">Fokus</string>
     <string name="preview_zoom">Zoom</string>
     <string name="preview_flip_camera">Kamera wechseln</string>
+    <string name="preview_torch">Lampe</string>
     <string name="preview_shutter_short">S</string>
     <string name="preview_wb_short">WB</string>
     <string name="preview_auto_letter">A</string>

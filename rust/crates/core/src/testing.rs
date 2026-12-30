@@ -202,6 +202,8 @@ pub struct FakeHost {
     pub settings: Vec<PluginSettings>,
     pub streaming: bool,
     pub focused: Option<String>,
+    /// What picked_source_id() answers instead of the focused one.
+    pub picked: Option<String>,
     pub view: View,
     /// What view_aspect() answers.
     pub aspect: f32,
@@ -232,6 +234,9 @@ pub struct FakeHost {
     pub window_active: bool,
     /// The phone's camera is off (set_camera_on(false) turns it off too).
     pub camera_off: bool,
+    pub camera_covered: bool,
+    /// run_action panics for this one.
+    pub panics_on: String,
     /// What background_streams() lists.
     pub background: Vec<BackgroundStream>,
     /// What camera_name() knows, and the stream carries_picture() is true for.
@@ -262,6 +267,8 @@ pub struct FakeHost {
     pub matting_pack: crate::vision::VisionPack,
     /// What tracked_people() answers for each source id.
     pub tracked: HashMap<String, (Vec<Value>, u32)>,
+    /// What faces_seen() answers for each source id.
+    pub faces: HashMap<String, u32>,
     /// What packets_problem() answers instead of "".
     pub packets_problem: String,
     /// The newest frame of each stream, as frames() hands them out.
@@ -325,6 +332,11 @@ pub struct FakeHost {
     pub cameras: Vec<(u32, String, Option<u32>, Option<u32>)>,
     /// What cameras() answers: every source there is.
     pub all_cameras: Vec<crate::joined::CameraInfo>,
+    /// Sources has_streamed() is true for besides the ones that stream.
+    pub streamed: Vec<String>,
+    /// What config_at() and actions_at() answer for a camera, by (camera, plugin).
+    pub configs_at: HashMap<(String, String), Value>,
+    pub actions_there: HashMap<(String, String), Vec<ActionSpec>>,
     /// What show_picture() last said.
     pub picture: Option<crate::joined::PictureNow>,
     /// Streams is_streaming_from() says run, besides the focused one while streaming.
@@ -431,6 +443,9 @@ impl HostSettings for FakeHost {
     fn reduced_motion(&self) -> (bool, bool) {
         self.reduced_motion
     }
+    fn config_at(&self, camera: &str, plugin: &str) -> Option<Value> {
+        self.configs_at.get(&(camera.to_string(), plugin.to_string())).cloned()
+    }
     fn preset_plugins(&self) -> Vec<String> {
         self.preset_plugins.clone()
     }
@@ -516,11 +531,17 @@ impl HostStreams for FakeHost {
     fn focused_source_id(&self) -> Option<String> {
         self.focused.clone()
     }
+    fn picked_source_id(&self) -> Option<String> {
+        self.picked.clone().or_else(|| self.focused.clone())
+    }
     fn streams_small(&self, source_id: &str) -> bool {
         self.small.contains(source_id)
     }
     fn background_streams(&self) -> Vec<BackgroundStream> {
         self.background.clone()
+    }
+    fn has_streamed(&self, source_id: &str) -> bool {
+        self.streamed.iter().any(|id| id == source_id) || self.running.iter().any(|c| c.source_id == source_id)
     }
     fn camera_name(&self, source_id: &str) -> Option<String> {
         self.names.get(source_id).cloned()
@@ -581,6 +602,9 @@ impl HostStreams for FakeHost {
 impl HostCamera for FakeHost {
     fn is_camera_on(&self) -> bool {
         !self.camera_off
+    }
+    fn is_camera_covered(&self) -> bool {
+        self.camera_covered
     }
     fn is_camera_off_auto(&self) -> bool {
         self.camera_off && self.camera_off_auto
@@ -660,9 +684,17 @@ impl HostShell for FakeHost {
     fn shortcut_actions(&self) -> Vec<(String, ActionSpec)> {
         self.actions.clone()
     }
+    fn actions_at(&mut self, plugin: &str, camera: &str) -> Vec<ActionSpec> {
+        let there = self.actions_there.get(&(camera.to_string(), plugin.to_string())).cloned();
+        there.unwrap_or_else(|| self.actions.iter().filter(|(p, _)| p == plugin).map(|(_, a)| a.clone()).collect())
+    }
     fn run_action(&mut self, plugin: &str, id: &str, params: &Value) -> Option<String> {
         self.note(format!("run_action {plugin} {id} {params}"));
-        if let Some((name, config)) = self.action_effects.get(id).cloned() {
+        assert_ne!(id, self.panics_on, "asked to panic");
+        let there = params["camera"].as_str().filter(|camera| self.focused.as_deref() != Some(*camera));
+        if let (Some(camera), Some((name, config))) = (there, self.action_effects.get(id).cloned()) {
+            self.configs_at.insert((camera.to_string(), name), config);
+        } else if let Some((name, config)) = self.action_effects.get(id).cloned() {
             let old = self.plugin_configs.insert(name.clone(), config.clone()).unwrap_or(Value::Null);
             self.moved(&name, &old, &config);
         }
@@ -836,6 +868,12 @@ impl HostVision for FakeHost {
     }
     fn want_heads(&mut self, owner: &str, on: bool) {
         self.note(format!("want_heads {owner} {on}"));
+    }
+    fn want_faces(&mut self, owner: &str, on: bool) {
+        self.note(format!("want_faces {owner} {on}"));
+    }
+    fn faces_seen(&self, source_id: &str) -> u32 {
+        self.faces.get(source_id).copied().unwrap_or(0)
     }
     fn tracked_people(&self, source_id: Option<&str>) -> (Vec<Value>, u32) {
         self.tracked.get(source_id.unwrap_or("")).cloned().unwrap_or_default()
@@ -1238,5 +1276,47 @@ mod tests {
             dealt.sort();
             assert_eq!(dealt, (0..cases).collect::<Vec<_>>());
         }
+    }
+}
+
+/// A stream's slot that only hides, for what sends pictures on: `hide_from` waits for the one on its way as the app does.
+#[derive(Default)]
+pub struct HidingSlot {
+    from: AtomicU64,
+    sending: crate::media::OnTheWay,
+}
+
+impl HidingSlot {
+    /// What goes with a picture made under `entered`.
+    pub fn leave(self: &Arc<Self>, entered: u64) -> Option<crate::media::Leave> {
+        Some(crate::media::Leave { slot: self.clone(), entered, layout: None })
+    }
+}
+
+impl crate::media::FrameSlot for HidingSlot {
+    fn publish(&self, _: Frame) -> u64 {
+        0
+    }
+    fn published(&self) -> Option<Frame> {
+        None
+    }
+    fn replace(&self, _: Frame, _: u64) -> bool {
+        false
+    }
+    fn latest(&self) -> Option<(Frame, u64)> {
+        None
+    }
+    fn wait_newer(&self, _: u64, _: Duration) -> bool {
+        false
+    }
+    fn sending(&self) -> Option<crate::media::Sending<'_>> {
+        Some(self.sending.enter())
+    }
+    fn hide_from(&self, epoch: u64) {
+        self.from.store(epoch, Ordering::SeqCst);
+        self.sending.wait(Duration::from_secs(5));
+    }
+    fn owes_hiding(&self, entered: Option<u64>) -> bool {
+        entered.is_some_and(|e| e < self.from.load(Ordering::SeqCst))
     }
 }

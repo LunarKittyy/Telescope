@@ -6,7 +6,10 @@
     <string name="black_screen_button">黒画面</string>
     <string name="black_screen_description">ストリーミングを止めずに画面を黒くする</string>
     <string name="black_screen_hint">ダブルタップで復帰</string>
+    <string name="storage_full_title">スマートフォンの空き容量がいっぱいです</string>
+    <string name="storage_full_text">Telescopeは動作を続けますが、ペアリングを保存できません。空き容量を確保してください。それまでにスマートフォンかアプリが再起動すると、コンピューターを再度ペアリングする必要があるかもしれません。</string>
     <string name="port_busy_title">別のアプリがTelescopeのポートを使用中</string>
+    <string name="port_busy_text">コンピューターからこのスマートフォンに接続できません。Telescopeが使うポートを別のアプリが使用しています。Telescope (dev) などの別のビルド、またはこのスマートフォンの別のユーザーが実行しているTelescopeである可能性が高いです。そのアプリを終了してから、このアプリを開き直してください。</string>
     <string name="old_computer_title">デスクトップ アプリが古くなっています</string>
     <string name="old_computer_text">このスマートフォンを引き続き使うには、%1$sのTelescopeをアップデートしてください</string>
     <string name="old_computer_text_unnamed">このスマートフォンを引き続き使うには、コンピューターのTelescopeをアップデートしてください</string>
@@ -53,6 +56,9 @@
     <string name="allow">許可</string>
     <string name="open_settings">設定を開く</string>
     <string name="pairing_title">ペアリング</string>
+    <string name="connect_title">コンピューターに接続</string>
+    <string name="connect_intro">コンピューターでTelescopeを開き、表示されたコードにこのスマートフォンをかざしてください。</string>
+    <string name="scan_the_code">コードをスキャン</string>
     <string name="pair_a_computer">コンピューターをペアリング</string>
     <string name="manage">管理</string>
     <plurals name="computers_paired">
@@ -71,6 +77,7 @@
     <string name="remove_all_title">すべてのコンピューターを削除しますか？</string>
     <string name="remove_all_message">再度ペアリングするまで、どのコンピューターもこのスマートフォンのカメラを使用できなくなります。</string>
     <string name="scan_prompt">カメラをコンピューターのペアリング コードに向けてください</string>
+    <string name="scan_download_link">このコードはアプリをダウンロードします。「スマートフォンを接続」の下にあるコードをスキャンしてください。</string>
     <string name="scan_not_pairing_code">これはTelescopeのペアリング コードではありません。</string>
     <string name="scan_other_version">このコードは異なるバージョンのTelescopeのものです。コンピューターのアプリとこのアプリを同じバージョンにアップデートしてから、再試行してください。</string>
     <string name="default_computer_name">コンピューター</string>
@@ -80,11 +87,15 @@
     <string name="pair_request_message">%1$sに同じコードが表示されている場合だけ「承諾」を押してください。</string>
     <string name="pair_request_again_title">%1$sと再度ペアリングしますか？</string>
     <string name="pair_request_again_message">%1$sに同じコードが表示されている場合だけ「承諾」を押してください。以前のペアリングは置き換えられます。</string>
+    <string name="pair_request_unproven_message">%1$sに同じコードが表示される場合のみ承認してください。以前ペアリングしたコンピューターの隣に、新しいコンピューターとして追加されます。</string>
     <string name="pair_request_finish">次に、%1$sで「コードが一致」を押してください。</string>
     <string name="pair_request_accept">承諾</string>
     <string name="pair_request_decline">拒否</string>
     <string name="pair_request_code_description">コード %1$s</string>
     <string name="pairing_failed">ペアリングに失敗しました</string>
+    <string name="pairing_no_wifi_title">このスマートフォンはWi-Fiに接続されていません</string>
+    <string name="pairing_no_wifi">コンピューターと同じWi-Fiに接続してから、もう一度お試しください。</string>
+    <string name="wifi_settings">Wi-Fiの設定</string>
     <string name="pairing_unreachable">コンピューターにアクセスできませんでした。</string>
     <string name="pairing_no_address">コードにはこのスマートフォンから接続可能なアドレスが含まれていません。</string>
     <string name="pairing_tried">試行したアドレス:</string>
@@ -103,10 +114,12 @@
     <string name="local_only">ローカルのみ - USB</string>
     <string name="local_only_hint">USB接続でのみカメラに接続できます。</string>
     <string name="wait_for_computer">コンピューターを待機</string>
+    <string name="wait_notifications_off">通知がオフの場合、コンピューターはこのアプリを開いている間しかカメラを起動できません。Androidの設定で通知を許可してください。</string>
     <string name="wait_for_computer_hint">画面がオフのときでも、ペアリング済みのコンピューターからカメラを開始できるようにします。</string>
     <string name="stop_streaming">ストリーミング停止</string>
     <string name="status_title">ステータス</string>
     <string name="status_not_streaming">ストリーミング停止中</string>
+    <string name="status_start_on_computer">コンピューターで「ストリーミング開始」を押してください</string>
     <string name="status_starting">開始中…</string>
     <string name="status_streaming">ストリーミング中</string>
     <string name="status_quality">%1$dp %2$d fps</string>
@@ -114,6 +127,8 @@
     <string name="status_mic_only">マイクをストリーミング中、カメラはオフ</string>
     <string name="status_too_hot">スマートフォンの温度が高すぎます。温度が下がるまでストリームは一時停止されます。</string>
     <string name="status_camera_taken">別のアプリがカメラを使用しています。カメラが解放されるとストリーミングが再開されます。</string>
+    <string name="status_camera_access_off">このスマートフォンのクイック設定で、カメラへのアクセスをオンにしてください。</string>
+    <string name="status_camera_failed">スマートフォンのカメラが動作しなくなりました。Telescopeは再び開くことを試し続けます。</string>
     <string name="streaming_started_remotely">コンピューターからストリーミングが開始されました</string>
     <string name="settings">設定</string>
     <string name="back">戻る</string>
@@ -155,6 +170,7 @@
     <string name="probe_error_too_hot">スマートフォンが熱くなっています。冷ましてから、もう一度お試しください。</string>
     <string name="probe_error_no_permission">カメラの許可が必要です。</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
+    <string name="probe_cache_saved">アプリのキャッシュに保存しました。</string>
     <string name="probe_cache_failed">キャッシュ ファイルを保存できませんでした。閉じる前に、ここからレポートをコピーしてください。</string>
     <string name="probe_leave_title">カメラ検査を停止しますか？</string>
     <string name="probe_leave_message">ここまでの結果はレポートに保存されます。</string>
@@ -190,6 +206,7 @@
     <string name="notif_mic_streaming">マイクをストリーミング中、カメラはオフ</string>
     <string name="notif_camera_off">カメラはオフです</string>
     <string name="notif_waiting">コンピューターを待機中</string>
+    <string name="notif_wait_again">タップしてコンピューターの接続を待ち続ける</string>
     <string name="notif_usb_link">USBでコンピューターと接続しました</string>
     <string name="notif_usb_files">ファイル用に USB を使用</string>
     <string name="notif_stop_waiting">待機を停止</string>
@@ -202,6 +219,7 @@
     <string name="preview_focus">フォーカス</string>
     <string name="preview_zoom">ズーム</string>
     <string name="preview_flip_camera">カメラを切り替え</string>
+    <string name="preview_torch">ライト</string>
     <string name="preview_shutter_short">S</string>
     <string name="preview_wb_short">WB</string>
     <string name="preview_auto_letter">A</string>

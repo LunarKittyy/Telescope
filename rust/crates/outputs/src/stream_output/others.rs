@@ -83,7 +83,7 @@ struct Makes {
     held_back: bool,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Others {
     /// Which streams' pictures each plugin puts in which stream's, and how big (Event::PicturesUsed).
     used: HashMap<String, (String, BTreeMap<String, f32>)>,
@@ -230,7 +230,7 @@ impl StreamOutputPlugin {
                 let live = self.sizes.current().filter(|_| self.phone_picked && self.own.is_none())?;
                 let top = Level { size: self.trim.map_or(live, |t| t.enough), fps: self.usable_fps(None) };
                 let fast = self.overdrive_modes.clone().filter(|_| self.overdriven()).unwrap_or_default();
-                return Some(Phone { id: id.clone(), top, now: Level { size: live, fps: self.fps() }, listed: self.sizes.res.clone(), usual: self.camera_max_fps, fast, busy: self.still_busy || self.one_size, held });
+                return Some(Phone { id: id.clone(), top, now: Level { size: live, fps: self.fps() }, listed: self.sizes.res.clone(), usual: self.camera_max_fps, fast, busy: !self.still_busy.is_empty() || self.one_size, held });
             }
             let state = host.phone_state(Some(id)).filter(|_| telescope_core::source::is_phone_id(id))?;
             let cam = state.get("cameras")?.as_array()?.iter().find(|c| truthy(c.get("current")))?;

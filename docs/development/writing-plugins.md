@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/plugin-host/src rust/crates/plugin-host/tests/plugin_api.txt rust/crates/plugin-host/example-plugins rust/crates/plugin-host/tests/lua.rs; checked: b4c238058 -->
+<!-- covers: rust/crates/plugin-host/src rust/crates/plugin-host/tests/plugin_api.txt rust/crates/plugin-host/example-plugins rust/crates/plugin-host/tests/lua.rs; checked: 68d0870fd -->
 # Writing a plugin
 
 Plugins are written in Lua, with GPU shaders for whatever changes the picture. To switch plugins on and off or install ones other people made, see [Plugins](https://telescope.webcam/reference/plugins/). Plugins written in Python for the old Telescope (API 1) don't run any more.
@@ -35,6 +35,8 @@ cargo run -p telescope-plugin-host --bin check-plugin -- path/to/my_plugin
 ```
 
 It loads your plugin outside Telescope with a stand-in for the window, builds its card, compiles its shaders the way the GPU will, saves and restores its settings and takes it through a stream starting, dropping and stopping. Every problem gets a line with the file and line number it came from. It also gives you a note about your `repo` and `version` when update checks can't follow them.
+
+In a checkout, `cargo run -p telescope-app -- dev --keep --plugin path/to/my_plugin` in `rust/` starts a dev desktop with your plugin loaded and restarts it on every save (see [Building](building.md#try-a-change-without-touching-your-real-install)).
 
 Telescope loads a plugin you're working on straight from its folder when it runs with a dev profile (`TELESCOPE_DEV_PROFILE` set to a throwaway folder) and `TELESCOPE_DEV_PLUGINS` pointing at your plugin's folder. Several folders go in one variable separated like `PATH`. A plugin loaded that way is always on and remains on when you change its files.
 
@@ -292,7 +294,7 @@ Plugins can't call each other. They can leave values for each other with the hos
 - `host.share("level")` with no value takes it back.
 - Your values go when your plugin stops, right after its `shutdown` hook, which can still read them. Whatever reads them has to cope with them not being there, the same as with any other plugin being off.
 
-Some calls need a permission in `plugin.json`. People see the permissions on the Plugins tab before they switch your plugin on.
+Some calls need a permission in `plugin.json`. The Plugins tab lists what they allow under your plugin's name while it's off and in its tooltip once it's on.
 
 | Permission | What it allows |
 |---|---|
@@ -352,7 +354,7 @@ fn a_drop_shows_one_notification() {
 
 - **Don't reach into other plugins.** Use events and the host. Other plugins can be switched off and yours has to work without them.
 - **Keep your functions quick.** They run on the window's thread. One that takes longer than 3 seconds is stopped with an error. A plugin can use up to 64 MB of memory.
-- **A failing `frame_step()` in a plugin that hides things shows a dark picture.** For `background`, `privacy` and `cover` plugins an error or a timeout in `frame_step()` isn't taken as "no shader" (that would show the clear picture). Return `nil` when nothing needs hiding.
+- **A failing `frame_step()` in a plugin that hides things shows a dark picture.** For `background`, `privacy` and `cover` plugins an error or a timeout in `frame_step()` isn't taken as "no shader" (that would show the clear picture). Return `nil` when nothing needs hiding. One that can't load at all leaves every camera off until the person turns them on.
 - **Don't flood the bus.** A plugin can have 4096 of its own events, or 8 MB of their data, waiting to be delivered. `host.emit` raises an error past that.
 - **Name files differently on Windows and macOS.** Two files in a `.zip` whose names differ only in capital letters or accents can't be installed, since Windows and macOS treat them as one file.
 - **Keep paths short.** A `.zip` with a path over 1000 characters or 32 folders deep can't be installed.
@@ -378,4 +380,4 @@ black_and_white.zip
 
 Bump `version` in `plugin.json` whenever you share a new one. People install it with **Install** on the Plugins tab, which replaces the old version and leaves its settings as they were. They have to switch your plugin on again after each update.
 
-If `repo` points at GitHub you can publish each version as a GitHub Release with the `.zip` attached, tagged with the version number (`v1.3` or `1.3`, matching `"version": "1.3"`). Telescope compares the tag of your latest release with the installed `version` once a day and mentions a newer one on the Plugins tab. Name the file after your plugin (`black_and_white.zip`) when a release has more than one `.zip`. People who switched on **Install updates without asking** get your release installed and running from their next start without seeing it first. Treat your GitHub account like the keys to their computers.
+If `repo` points at GitHub you can publish each version as a GitHub Release with the `.zip` attached, tagged with the version number (`v1.3` or `1.3`, matching `"version": "1.3"`). Telescope compares the tag of your latest release with the installed `version` once a day and mentions a newer one on the Plugins tab. Name the file after your plugin (`black_and_white.zip`) when a release has more than one `.zip`. People who switched on **Install updates without asking** get your release installed and running from their next start without seeing it first, unless it asks for a permission the version they have doesn't. That one waits until they've seen the new permissions and clicked **Update**. Treat your GitHub account like the keys to their computers.

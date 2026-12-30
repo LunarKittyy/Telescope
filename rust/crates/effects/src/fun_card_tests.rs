@@ -127,6 +127,7 @@ fn bench_crt_on_the_card() {
 fn through(effect: &str, place: Place) -> impl FnMut(Frame) -> Frame {
     let mut plugin = FunPackPlugin::new();
     let mut host = telescope_core::testing::FakeHost::new();
+    host.focused = Some("phone".into());
     plugin.setup(&mut host);
     plugin.on_event(&mut host, &telescope_core::event::Event::PhonesChanged { count: 1 });
     plugin.set_config(&json!({"effect": effect})).unwrap();

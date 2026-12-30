@@ -50,6 +50,10 @@ The camera is reported as in use
 
 The lights flicker or show bands
 : On Linux, change anti-flicker on the **Webcam** card to match your mains, 50 or 60 Hz. Telescope can't set it on Windows yet. A shutter speed of 1/50 or 1/60 can help there if your webcam has manual exposure.
+
+  {% <upcoming version="5.5.0"> %}
+  On Windows, some cameras now let Telescope set anti-flicker too.
+  {% </upcoming> %}
 {% </trouble> %}
 
 ## Capture card {#capture-card}

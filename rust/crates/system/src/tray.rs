@@ -36,6 +36,8 @@ struct State {
     revision: u32,
     /// Tray item ids clicked, "" for the icon itself.
     clicks: VecDeque<String>,
+    /// What the clicks the window hasn't come to yet have muted already.
+    closed: Vec<telescope_core::hush::Early>,
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
@@ -44,6 +46,7 @@ type Shared = Arc<Mutex<State>>;
 fn click(shared: &Shared, id: String) {
     let wake = {
         let mut st = shared.lock().unwrap();
+        st.closed.extend(id.split_once('/').into_iter().flat_map(|(_, action)| telescope_core::hush::arrived(action, "toggle")));
         st.clicks.push_back(id);
         st.wake.clone()
     };
@@ -341,7 +344,12 @@ impl Tray for SniTray {
     }
 
     fn poll_click(&mut self) -> Option<String> {
-        self.shared.lock().unwrap().clicks.pop_front()
+        let mut st = self.shared.lock().unwrap();
+        let next = st.clicks.pop_front();
+        if next.is_none() {
+            st.closed.clear();
+        }
+        next
     }
 
     fn set_wake(&mut self, wake: Arc<dyn Fn() + Send + Sync>) -> bool {

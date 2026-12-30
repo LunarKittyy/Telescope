@@ -12,7 +12,7 @@
 //! lower case), where the usual wording ("Zoom: increase by 5%") doesn't fit.
 
 use telescope_core::i18n::Fields;
-use crate::remote::{all_actions, answered, choices, clean_value, fmt_number, full_params, handle_remote, number, own_actions, refusal, run_own, shown, why_missing, IN_TERMINAL, WINDOW_SHOWN};
+use crate::remote::{all_actions, answered, camera_in, cameras, choices, clean_value, fmt_number, full_params, handle_remote, number, own_actions, place, refusal, run, run_own, shown, why_missing, CAMERA, IN_TERMINAL, WINDOW_SHOWN};
 use crate::hotkeys::{self, Hotkey, HotkeyBackend, Signals, HOTKEY};
 use crate::keys;
 use serde_json::{json, Map, Value};
@@ -25,18 +25,46 @@ use telescope_core::actions::{self, PhoneAction, PHONE_ACTIONS};
 use telescope_core::event::Event;
 use telescope_core::fuzzy::{self, Doc};
 use telescope_core::host::{Host, Poster};
+use telescope_core::hush::{self, Early};
 use telescope_core::i18n::{n_, tr};
 use telescope_core::plugin::{Plugin, PluginInfo};
 use telescope_core::settings::{off_default, reset_config};
 use telescope_core::ui::{ActionSpec, KeyInput, SettingsSection, ShortcutEntry, SlintSource, UiEvent, UiSpec};
 
 const REMOTE: &str = "remote";
+/// A key the system took back has this long to come back by itself, as after a sleep, before somebody is told.
+const DEAD: &str = "dead";
+const DEAD_MS: u64 = 3000;
 
 #[derive(Default)]
 struct Remote {
     poster: Option<Arc<dyn Poster>>,
     next: u64,
     waiting: HashMap<u64, Sender<Value>>,
+    /// What a request closed as it came in, until the window has run it.
+    closed: HashMap<u64, Vec<Early>>,
+}
+
+/// What each global shortcut runs (action, mode), and what the presses still on their way to the window have closed.
+#[derive(Default)]
+struct Arrivals {
+    runs: HashMap<String, (String, String)>,
+    closed: Vec<(String, Vec<Early>)>,
+}
+
+/// Passes the system's key presses on, and closes at once what they mute or hide: the window may be busy or wait for a slow drive.
+struct AtOnce(Arc<dyn Poster>, Arc<Mutex<Arrivals>>);
+
+impl Poster for AtOnce {
+    fn post(&self, token: &str, data: Value) {
+        if token == HOTKEY && data["kind"] == "pressed" {
+            let mut arrivals = self.1.lock().unwrap_or_else(|e| e.into_inner());
+            let id = data["id"].as_str().unwrap_or("").to_string();
+            let closed = arrivals.runs.get(&id).map(|(action, mode)| hush::arrived(action, mode)).unwrap_or_default();
+            arrivals.closed.push((id, closed));
+        }
+        self.0.post(token, data);
+    }
 }
 
 /// Hands `--action` requests from the lock's thread to the plugin on the window's thread and waits for the answer
@@ -47,6 +75,10 @@ pub struct RemoteActions(Arc<Mutex<Remote>>);
 impl RemoteActions {
     /// From the single-instance thread: run request on the window's thread, waiting up to 5 s.
     pub fn handle(&self, request: Value) -> Value {
+        self.within(request, Duration::from_secs(5))
+    }
+
+    fn within(&self, request: Value, time: Duration) -> Value {
         let (tx, rx) = channel();
         let (poster, id) = {
             let mut r = self.0.lock().unwrap();
@@ -56,10 +88,12 @@ impl RemoteActions {
             r.next += 1;
             let id = r.next;
             r.waiting.insert(id, tx);
+            let mode = request["params"]["mode"].as_str().unwrap_or("toggle");
+            r.closed.insert(id, hush::arrived(request["action"].as_str().unwrap_or(""), mode));
             (poster, id)
         };
         poster.post(REMOTE, json!({"id": id, "request": request}));
-        let answer = rx.recv_timeout(Duration::from_secs(5));
+        let answer = rx.recv_timeout(time);
         self.0.lock().unwrap().waiting.remove(&id);
         answer.unwrap_or_else(|_| json!({"ok": false, "text": tr("Telescope didn't answer in time.")}))
     }
@@ -87,11 +121,17 @@ pub struct Binding {
     pub action: String,
     pub params: Map<String, Value>,
     pub global: bool,
+    /// What the camera in its params was called last, for when that camera is gone. "" for one that names no camera.
+    pub camera_name: String,
 }
 
 impl Binding {
     pub fn to_json(&self) -> Value {
-        json!({"id": self.id, "keys": self.keys, "action": self.action, "params": self.params, "global": self.global})
+        let mut out = json!({"id": self.id, "keys": self.keys, "action": self.action, "params": self.params, "global": self.global});
+        if !self.camera_name.is_empty() {
+            out["camera_name"] = json!(self.camera_name);
+        }
+        out
     }
 }
 
@@ -139,7 +179,9 @@ pub fn clean_bindings(raw: &Value) -> Vec<Binding> {
                 }
             },
         };
-        out.push(Binding { id, keys, action: action.into(), params: clean_params(&b["params"]), global: b["global"] == true });
+        let params = clean_params(&b["params"]);
+        let camera_name = b["camera_name"].as_str().filter(|_| !camera_in(&params).is_empty()).unwrap_or("").chars().take(200).collect();
+        out.push(Binding { id, keys, action: action.into(), params, global: b["global"] == true, camera_name });
     }
     out
 }
@@ -173,6 +215,8 @@ pub struct ShortcutsPlugin {
     bindings: Vec<Binding>,
     notify: bool,
     actions: Vec<(Option<String>, ActionSpec)>,
+    /// Every camera a shortcut can name, as (id, name).
+    cameras: Vec<(String, String)>,
     /// The plugins running now that have actions in PHONE_ACTIONS.
     phone_plugins: std::collections::HashSet<&'static str>,
     backend: Option<Box<dyn HotkeyBackend>>,
@@ -181,6 +225,11 @@ pub struct ShortcutsPlugin {
     held: HashMap<String, Source>,
     /// Binding id: the scan code of the key that pressed it inside Telescope (0 when the system gave none).
     held_scan: HashMap<String, u32>,
+    arrivals: Arc<Mutex<Arrivals>>,
+    /// The global shortcuts that worked since the system was last handed them.
+    worked: HashSet<String>,
+    /// Binding id: what a held one ran with where it names a camera, to let go of it on the camera it went to.
+    held_there: HashMap<String, (String, Value)>,
     /// The shortcut editor is open: keys are being pressed to pick one.
     editing: bool,
     /// What the system was last handed, so a same list isn't rebound.
@@ -212,8 +261,8 @@ impl ShortcutsPlugin {
 
     pub fn with_backend(remote: RemoteActions, factory: BackendFactory) -> ShortcutsPlugin {
         ShortcutsPlugin {
-            remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(), phone_plugins: Default::default(),
-            backend: None, started: false, held: HashMap::new(), held_scan: HashMap::new(), editing: false, last_global: None, recent: HashMap::new(),
+            remote, factory: Some(factory), poster: None, bindings: Vec::new(), notify: false, actions: Vec::new(), cameras: Vec::new(), phone_plugins: Default::default(),
+            backend: None, started: false, held: HashMap::new(), held_scan: HashMap::new(), arrivals: Arc::default(), worked: HashSet::new(), held_there: HashMap::new(), editing: false, last_global: None, recent: HashMap::new(),
             refused: None, missing: HashMap::new(), editor: None, removed: BTreeMap::new(), section_made: false, note_override: None, menu: None, from_menu: None, launch: Box::new(spawn_detached),
         }
     }
@@ -225,7 +274,7 @@ impl ShortcutsPlugin {
         self.started = true;
         self.sync_actions(host);
         if let (Some(factory), Some(poster)) = (self.factory.take(), self.poster.clone()) {
-            self.backend = factory(Signals(poster));
+            self.backend = factory(Signals(Arc::new(AtOnce(poster, self.arrivals.clone()))));
         }
         self.apply(host);
     }
@@ -234,6 +283,7 @@ impl ShortcutsPlugin {
     fn sync_actions(&mut self, host: &dyn Host) {
         if self.started {
             self.actions = all_actions(host);
+            self.cameras = cameras(host);
             self.phone_plugins = PHONE_ACTIONS.iter().map(|a| a.plugin).filter(|p| host.has_plugin(p)).collect();
         }
     }
@@ -258,19 +308,41 @@ impl ShortcutsPlugin {
 
     pub fn set_bindings(&mut self, host: &mut dyn Host, bindings: Vec<Binding>) {
         // Held keys come up against the bindings they went down on: a removed binding's release would find nothing once the list is replaced
-        for id in self.held.keys().cloned().collect::<Vec<_>>() {
-            self.release(host, &id);
-        }
+        self.lose_held(host);
         let raw = Value::Array(bindings.iter().map(Binding::to_json).collect());
         self.bindings = clean_bindings(&raw);
         host.schedule_save();
         self.apply(host);
     }
 
+    /// A camera has another id now (paired again): the shortcuts that name it follow.
+    fn follow_camera(&mut self, host: &mut dyn Host, data: &Value) {
+        let (old, new) = (data["old"].as_str().unwrap_or(""), data["new"].as_str().unwrap_or(""));
+        if old.is_empty() || new.is_empty() || !self.bindings.iter().any(|b| camera_in(&b.params) == old) {
+            return;
+        }
+        let mut bindings = self.bindings.clone();
+        for b in bindings.iter_mut().filter(|b| camera_in(&b.params) == old) {
+            b.params.insert(CAMERA.into(), json!(new));
+        }
+        self.sync_actions(host);
+        self.set_bindings(host, bindings);
+    }
+
+    /// What a camera a shortcut names is called: as it is now, else as it was.
+    fn camera_name(&self, id: &str, was: &str) -> String {
+        let now = self.cameras.iter().find(|(c, _)| c == id).map(|(_, name)| name.clone());
+        // Translators: stands for a camera's name in a shortcut, when it has none any more
+        now.unwrap_or_else(|| if was.is_empty() { tr("a camera that's gone") } else { was.to_string() })
+    }
+
     /// What `action` holds by name in `param` was renamed: the shortcuts for the old name take the new one.
     fn follow_rename(&mut self, host: &mut dyn Host, (action, param): (&str, &str), data: &Value) {
         let (old, new) = (data["old"].as_str().unwrap_or(""), data["new"].as_str().unwrap_or(""));
-        let renamed = |b: &Binding| b.action == action && b.params.get(param).and_then(Value::as_str) == Some(old);
+        // Presets are each camera's own, so one renamed here is another than one of that name there
+        let here = host.focused_source_id();
+        let its = |b: &Binding| camera_in(&b.params).is_empty() || Some(camera_in(&b.params)) == here.as_deref();
+        let renamed = |b: &Binding| b.action == action && its(b) && b.params.get(param).and_then(Value::as_str) == Some(old);
         if old.is_empty() || new.is_empty() || !self.bindings.iter().any(renamed) {
             return;
         }
@@ -285,9 +357,7 @@ impl ShortcutsPlugin {
 
     /// Hand the global bindings to the system; the rest are matched as keys come in.
     fn apply(&mut self, host: &mut dyn Host) {
-        for id in self.held.keys().cloned().collect::<Vec<_>>() {
-            self.release(host, &id);
-        }
+        self.lose_held(host);
         self.missing = self.bindings.iter().filter(|b| self.started && !self.has_action(&b.action))
             .filter_map(|b| Some((b.action.clone(), why_missing(host, &b.action)?))).collect();
         self.apply_backend();
@@ -295,6 +365,7 @@ impl ShortcutsPlugin {
     }
 
     fn apply_backend(&mut self) {
+        self.tell_arrivals();
         if let (true, Some(_)) = (self.started, self.backend.as_ref()) {
             let skip = clashes(&self.bindings);
             let hotkeys: Vec<Hotkey> = self.bindings.iter()
@@ -307,6 +378,7 @@ impl ShortcutsPlugin {
                 if let Some(backend) = self.backend.as_mut() {
                     backend.apply(&hotkeys);
                 }
+                self.worked.clear();
                 self.last_global = Some(hotkeys);
             }
         }
@@ -314,10 +386,14 @@ impl ShortcutsPlugin {
 
     /// What a binding does, for the list: "Streaming: start or stop".
     pub fn describe(&self, binding: &Binding) -> String {
-        match self.action(&binding.action) {
-            Some((_, action)) => summary(action, &clean_full_params(action, &binding.params)),
+        let camera = camera_in(&binding.params);
+        let does = match self.action(&binding.action) {
+            // The camera's own choices needn't be the ones of the camera in the preview
+            Some((_, action)) if !camera.is_empty() => summary(action, &with_own(action, &binding.params)),
+            Some((_, action)) => summary(action, &full_params(action, &binding.params)),
             None => self.phone_action(&binding.action).map_or_else(|| binding.action.clone(), |a| tr(a.label)),
-        }
+        };
+        if camera.is_empty() { does } else { tr("{what} ({camera})").field("what", does).field("camera", self.camera_name(camera, &binding.camera_name)) }
     }
 
     /// (text, ok) for where this binding works, or why it doesn't.
@@ -359,20 +435,27 @@ impl ShortcutsPlugin {
 
     fn press(&mut self, host: &mut dyn Host, id: &str, source: Source, repeat: bool, scan: u32) -> Option<String> {
         let binding = self.bindings.iter().find(|b| b.id == id)?.clone();
-        if source == Source::Global && self.editing {
+        if source == Source::Global && self.editing && host.window_active() {
+            if let Some(b) = self.backend.as_mut() {
+                b.suspend(true); // they were taken back while another app was in front
+            }
             // The user is pressing keys to pick one, not to run them
             return None;
         }
         self.sync_actions(host);
-        let Some((owner, action)) = self.action(&binding.action).cloned() else {
-            if !repeat {
-                let why = why_missing(host, &binding.action).unwrap_or_else(|| tr(NOT_HERE));
-                self.refuse(host, why);
+        let found = self.action(&binding.action).cloned();
+        let place = match place(host, found, &binding.action, &binding.params, &binding.camera_name) {
+            Some(Ok(place)) => place,
+            nowhere => {
+                if !repeat {
+                    let why = nowhere.and_then(Result::err).or_else(|| why_missing(host, &binding.action)).unwrap_or_else(|| tr(NOT_HERE));
+                    self.refuse(host, why);
+                }
+                return None;
             }
-            return None;
         };
-        let params = clean_full_params(&action, &binding.params);
-        if repeat && !repeats(&action, &params) {
+        let params = full_params(&place.action, &binding.params);
+        if repeat && !repeats(&place.action, &params) {
             return None;
         }
         let now = Instant::now();
@@ -387,20 +470,19 @@ impl ShortcutsPlugin {
             self.held.insert(id.into(), source);
             self.held_scan.insert(id.into(), scan);
         }
-        let params = Value::Object(params);
-        let said = match &owner {
-            None => run_own(host, &action.id, &params),
-            Some(plugin) => host.run_action(plugin, &action.id, &params),
-        };
-        let Some(said) = said else {
+        let params = place.with(params);
+        let Some(said) = run(host, &place, &params) else {
             if !repeat {
                 // Nothing happened, so there's nothing to undo on release
                 self.held.remove(id);
-                let why = refusal(host, owner.as_deref(), &action, &params);
+                let why = refusal(host, &place, &params);
                 self.refuse(host, why);
             }
             return None;
         };
+        if let (Some(plugin), Some(_), true) = (&place.owner, place.camera_id(), place.action.on_release) {
+            self.held_there.insert(id.into(), (plugin.clone(), params));
+        }
         self.refused = None;
         // Showing the window says it all, and Windows only activates it a moment later
         if source != Source::App && self.notify && !host.window_active() && said != tr(WINDOW_SHOWN) {
@@ -409,20 +491,72 @@ impl ShortcutsPlugin {
         Some(said)
     }
 
+    /// The global keys that worked and don't any more, so somebody would press a dead mute key.
+    fn dead_keys(&mut self) -> Vec<(String, String)> {
+        let Some(backend) = &self.backend else { return Vec::new() };
+        let mut dead = Vec::new();
+        for b in self.bindings.iter().filter(|b| b.global) {
+            match backend.status(&b.id) {
+                Some(st) if st.working => drop(self.worked.insert(b.id.clone())),
+                Some(_) if self.worked.contains(&b.id) => dead.push((b.id.clone(), b.keys.clone())),
+                _ => {}
+            }
+        }
+        dead
+    }
+
+    /// Says once which keys are still dead.
+    fn tell_dead_keys(&mut self, host: &mut dyn Host) {
+        let dead = self.dead_keys();
+        if !dead.is_empty() {
+            let keys: Vec<&str> = dead.iter().map(|(_, keys)| keys.as_str()).collect();
+            host.tell(&tr("{keys} stopped working in other apps. Look in Settings under Shortcuts.").field("keys", keys.join(", ")));
+            dead.iter().for_each(|(id, _)| {
+                self.worked.remove(id);
+            });
+        }
+    }
+
+    /// What the system's keys run, for a press that comes while the window is busy.
+    fn tell_arrivals(&self) {
+        let runs = self.bindings.iter().filter(|b| b.global)
+            .map(|b| (b.id.clone(), (b.action.clone(), b.params.get("mode").and_then(Value::as_str).unwrap_or("toggle").to_string()))).collect();
+        self.arrivals.lock().unwrap_or_else(|e| e.into_inner()).runs = runs;
+    }
+
     fn is_held(&self, id: &str) -> bool {
         self.held.contains_key(id)
     }
 
-    fn release(&mut self, host: &mut dyn Host, id: &str) {
+    /// Every held key counts as up, though nobody let go of it.
+    fn lose_held(&mut self, host: &mut dyn Host) {
+        for id in self.held.keys().cloned().collect::<Vec<_>>() {
+            self.release(host, &id, true);
+        }
+    }
+
+    /// lost: the key didn't come up as far as anybody knows, so nothing is unmuted or shown for it.
+    fn release(&mut self, host: &mut dyn Host, id: &str, lost: bool) {
         self.held_scan.remove(id);
+        let there = self.held_there.remove(id);
         if self.held.remove(id).is_none() {
             return;
         }
         self.sync_actions(host);
         let Some(binding) = self.bindings.iter().find(|b| b.id == id) else { return };
+        if let Some((plugin, mut params)) = there {
+            if lost {
+                params["lost"] = json!(true);
+            }
+            return host.release_action(&plugin, &binding.action, &params);
+        }
         let Some((Some(plugin), action)) = self.action(&binding.action).cloned() else { return };
         if action.on_release {
-            host.release_action(&plugin, &action.id, &Value::Object(clean_full_params(&action, &binding.params)));
+            let mut params = Value::Object(full_params(&action, &binding.params));
+            if lost {
+                params["lost"] = json!(true);
+            }
+            host.release_action(&plugin, &action.id, &params);
         }
     }
 
@@ -434,7 +568,7 @@ impl ShortcutsPlugin {
             let on_key = |b: &Binding| key.is_none_or(|k| keys::parse(&b.keys).is_some_and(|c| c.key.eq_ignore_ascii_case(k)));
             let same_scan = scan != 0 && self.held_scan.get(&id) == Some(&scan);
             if self.bindings.iter().find(|b| b.id == id).is_none_or(on_key) || same_scan {
-                self.release(host, &id);
+                self.release(host, &id, key.is_none());
             }
         }
     }
@@ -491,18 +625,32 @@ impl ShortcutsPlugin {
         let id = data["id"].as_str().unwrap_or("");
         match data["kind"].as_str() {
             Some("pressed") => {
+                // Held until this returns, whichever way it does
+                let _closed = {
+                    let mut arrivals = self.arrivals.lock().unwrap_or_else(|e| e.into_inner());
+                    arrivals.closed.iter().position(|(closed, _)| closed == id).map(|at| arrivals.closed.remove(at))
+                };
                 self.press(host, id, Source::Global, false, 0);
             }
-            Some("released") => self.release(host, id),
-            Some("changed") => self.refresh(host),
+            Some("released") => self.release(host, id, false),
+            Some("lost") => self.release(host, id, true),
+            Some("changed") => {
+                self.refresh(host);
+                if !self.dead_keys().is_empty() {
+                    host.schedule(DEAD_MS, DEAD);
+                }
+            }
             _ => {}
         }
     }
 }
 
 
-fn clean_full_params(action: &ActionSpec, params: &Map<String, Value>) -> Map<String, Value> {
-    full_params(action, params)
+/// full_params with the choices made kept as they are, for an action of a camera that offers others than the one in the preview.
+fn with_own(action: &ActionSpec, params: &Map<String, Value>) -> Map<String, Value> {
+    let mut out = full_params(action, params);
+    out.extend(params.iter().filter(|(_, v)| v.as_str().is_some_and(|s| !s.is_empty())).map(|(k, v)| (k.clone(), v.clone())));
+    out
 }
 
 /// Whether holding the key repeats it: a step does, a "set to" doesn't.
@@ -746,6 +894,9 @@ struct Editor {
     picking: bool,
     /// Kept while another is looked for.
     action: Option<String>,
+    /// The action as the camera it names has it: its lenses, its presets.
+    there: Option<ActionSpec>,
+    camera_name: String,
     params: Map<String, Value>,
     keys: String,
     /// The last key pressed was a modifier alone, which changes nothing.
@@ -774,10 +925,11 @@ impl ShortcutsPlugin {
     }
 
     fn open_editor(&mut self, host: &mut dyn Host, binding: Binding) {
-        let action = self.action(&binding.action).map(|(_, a)| a.clone());
+        let there = self.spec_there(host, &binding.action, camera_in(&binding.params));
+        let action = there.clone().or_else(|| self.action(&binding.action).map(|(_, a)| a.clone()));
         let params = action.as_ref().map_or_else(|| binding.params.clone(), |a| self.start_params(a, &binding.params));
         let action = (!binding.action.is_empty()).then(|| binding.action.clone());
-        self.editor = Some(Editor { id: binding.id, query: String::new(), picking: action.is_none(), action, params, keys: binding.keys, bare_modifier: false, global: binding.global, copied: false });
+        self.editor = Some(Editor { id: binding.id, query: String::new(), picking: action.is_none(), action, there, camera_name: binding.camera_name, params, keys: binding.keys, bare_modifier: false, global: binding.global, copied: false });
         // Global keys let go where that's cheap, so pressing one records it instead of running it
         self.editing = true;
         if let Some(b) = self.backend.as_mut() {
@@ -793,6 +945,53 @@ impl ShortcutsPlugin {
             b.suspend(false);
         }
         self.refresh(host);
+    }
+
+    /// Action `id` as this camera has it. None for the one in the preview, or while the camera has nothing to say about it.
+    fn spec_there(&self, host: &mut dyn Host, id: &str, camera: &str) -> Option<ActionSpec> {
+        if camera.is_empty() || !actions::about_one_camera(id) {
+            return None;
+        }
+        let owner = self.action(id).and_then(|(owner, _)| owner.clone()).unwrap_or_else(|| actions::owner_of(id).to_string());
+        host.actions_at(&owner, camera).into_iter().find(|a| a.id == id)
+    }
+
+    /// The action being edited, as the camera it is for has it.
+    fn edited(&self) -> Option<&ActionSpec> {
+        let e = self.editor.as_ref()?;
+        e.there.as_ref().or_else(|| self.action(e.action.as_deref()?).map(|(_, a)| a))
+    }
+
+    /// The editor's Camera list as (id, name), the one in the preview first. Empty where there's nothing to pick from.
+    fn camera_choices(&self, e: &Editor) -> Vec<(String, String)> {
+        let named = camera_in(&e.params);
+        let known = self.cameras.iter().any(|(id, _)| id == named);
+        if !e.action.as_deref().is_some_and(actions::about_one_camera) || self.cameras.len() < 2 && named.is_empty() {
+            return Vec::new();
+        }
+        let mut out = vec![(String::new(), tr("The one in the preview"))];
+        out.extend(self.cameras.iter().cloned());
+        if !named.is_empty() && !known {
+            out.push((named.to_string(), tr("{value} (no longer available)").field("value", self.camera_name(named, &e.camera_name))));
+        }
+        out
+    }
+
+    /// Another camera was picked in the editor: the action is that camera's now, without the choices it doesn't have.
+    fn pick_camera(&mut self, host: &mut dyn Host, row: usize) {
+        let Some(e) = &self.editor else { return };
+        let Some((camera, name)) = self.camera_choices(e).into_iter().nth(row) else { return };
+        let Some(id) = e.action.clone() else { return };
+        let there = self.spec_there(host, &id, &camera);
+        let Some(action) = there.clone().or_else(|| self.action(&id).map(|(_, a)| a.clone())) else { return };
+        let mut given = e.params.clone();
+        given.retain(|k, v| param(&action, k).is_none_or(|p| p["kind"] == "number" || choices(p).iter().any(|(c, _)| v == c)));
+        given.insert(CAMERA.into(), json!(camera));
+        let params = self.start_params(&action, &given);
+        if let Some(e) = self.editor.as_mut() {
+            (e.params, e.there) = (params, there);
+            e.camera_name = if camera.is_empty() { String::new() } else { name };
+        }
     }
 
     /// A binding's params as the editor starts them: cleaned, and a "Set to" with no value at where the control is.
@@ -817,6 +1016,8 @@ impl ShortcutsPlugin {
             if e.action.as_deref() != Some(id) {
                 e.action = Some(id.into());
                 e.params = params;
+                e.there = None;
+                e.camera_name.clear();
             }
         }
     }
@@ -826,7 +1027,7 @@ impl ShortcutsPlugin {
         if e.picking {
             return Some(tr("Pick a control."));
         }
-        let action = e.action.as_deref().and_then(|id| self.action(id)).map(|(_, a)| a);
+        let action = self.edited();
         let unset = |p: &&Value| p["kind"] != "number" && shown(p, &e.params) && picked_choice(p, &e.params).is_none();
         if let Some(p) = action.and_then(|a| a.params.iter().find(unset)) {
             return Some(tr("Choose a value for {setting}.").field("setting", p["label"].as_str().unwrap_or("")));
@@ -870,7 +1071,7 @@ impl ShortcutsPlugin {
         let Some(e) = &self.editor else { return json!({"editor-open": false}) };
         let rows = if e.picking { Self::control_rows(&self.shown_actions(&e.query)) } else { Vec::new() };
         let (controls, headings): (Vec<String>, Vec<bool>) = rows.into_iter().map(|(t, a)| (t, a.is_none())).unzip();
-        let action = e.action.as_deref().filter(|_| !e.picking).and_then(|id| self.action(id)).map(|(_, a)| a);
+        let action = self.edited().filter(|_| !e.picking);
         // An action this version doesn't have is kept
         let unknown = || e.action.as_deref().filter(|_| !e.picking).map(|id| tr("Unknown ({action})").field("action", id));
         let picked = action.map(|a| a.label.clone()).or_else(unknown).unwrap_or_default();
@@ -900,6 +1101,13 @@ impl ShortcutsPlugin {
         // Hidden ones are left out rather than shrunk (a shrunk row still gets the form's spacing); `at` keeps each one's place
         let params: Vec<Value> = params.into_iter().enumerate().filter(|(_, p)| p["shown"] == true)
             .map(|(i, mut p)| { p["at"] = json!(i); p }).collect();
+        let mut params = params;
+        let cameras = if action.is_some() { self.camera_choices(e) } else { Vec::new() };
+        if let Some(at) = cameras.iter().position(|(id, _)| id == camera_in(&e.params)) {
+            let items: Vec<&str> = cameras.iter().map(|(_, name)| name.as_str()).collect();
+            params.push(json!({"label": tr("Camera"), "tip": tr("Works on this camera while the preview shows another one too"), "number": false, "items": items, "current": at, "text": "", "unit": "",
+                               "shown": true, "at": action.map_or(0, |a| a.params.len())}));
+        }
         let (problem, blocking) = self.editor_problem(e);
         let missing = self.editor_missing(e);
         let hold = e.params.get("mode").and_then(Value::as_str) == Some("hold");
@@ -1009,8 +1217,8 @@ impl ShortcutsPlugin {
     /// The shortcut for one choice of an action (a preset): the saved one, or a new one with the choice made.
     fn for_choice(&self, action: &str, value: &str) -> Option<Binding> {
         let name = self.choice_of(action)?;
-        let saved = self.bindings.iter().find(|b| b.action == action && b.params.get(&name).and_then(Value::as_str) == Some(value)).cloned();
-        Some(saved.unwrap_or_else(|| Binding { id: new_binding_id(), keys: String::new(), action: action.into(), params: Map::from_iter([(name, json!(value))]), global: true }))
+        let saved = self.bindings.iter().find(|b| b.action == action && camera_in(&b.params).is_empty() && b.params.get(&name).and_then(Value::as_str) == Some(value)).cloned();
+        Some(saved.unwrap_or_else(|| Binding { id: new_binding_id(), keys: String::new(), action: action.into(), params: Map::from_iter([(name, json!(value))]), global: true, camera_name: String::new() }))
     }
 
     /// A right-click menu's item: a new shortcut for an action, or for one option of it as "id=option" ("add"), or a saved one ("edit"), in
@@ -1022,7 +1230,7 @@ impl ShortcutsPlugin {
         let binding = match callback {
             "add" if self.action(action).is_some() => {
                 let params = option.map(|o| [("op".to_string(), json!("set")), ("option".to_string(), json!(o))]).into_iter().flatten().collect();
-                Some(Binding { id: new_binding_id(), keys: String::new(), action: action.into(), params, global: true })
+                Some(Binding { id: new_binding_id(), keys: String::new(), action: action.into(), params, global: true, camera_name: String::new() })
             }
             "edit" => self.bindings.iter().find(|b| b.id == id).cloned(),
             "open-for" => self.for_choice(id, args.get(1).and_then(Value::as_str).unwrap_or_default()),
@@ -1070,7 +1278,7 @@ impl ShortcutsPlugin {
         let binding_at = |s: &Self, i: i64| usize::try_from(i).ok().and_then(|i| s.rows().get(i).copied()).filter(|(_, removed)| !removed).map(|(b, _)| b.clone());
         match callback {
             "add" => {
-                let blank = Binding { id: new_binding_id(), keys: String::new(), action: String::new(), params: Map::new(), global: true };
+                let blank = Binding { id: new_binding_id(), keys: String::new(), action: String::new(), params: Map::new(), global: true, camera_name: String::new() };
                 self.open_editor(host, blank);
             }
             "edit" => {
@@ -1126,7 +1334,11 @@ impl ShortcutsPlugin {
             }
             "param-picked" | "param-edited" | "param-committed" => {
                 let Some(e) = self.editor.as_ref() else { return };
-                let Some((_, action)) = e.action.as_deref().and_then(|id| self.action(id)).cloned() else { return };
+                let Some(action) = self.edited().cloned() else { return };
+                if callback == "param-picked" && int(0) == action.params.len() as i64 {
+                    self.pick_camera(host, usize::try_from(int(1)).unwrap_or(usize::MAX));
+                    return self.refresh(host);
+                }
                 let Some(p) = usize::try_from(int(0)).ok().and_then(|i| action.params.get(i)) else { return };
                 let Some(name) = p["name"].as_str() else { return };
                 let value = if callback == "param-picked" {
@@ -1160,7 +1372,7 @@ impl ShortcutsPlugin {
             // The arrow keys in a number's box: Up raises it and Down lowers it by one in the last place it shows (the box sends Down as +1)
             "param-step" => {
                 let Some(e) = self.editor.as_ref() else { return };
-                let Some((_, action)) = e.action.as_deref().and_then(|id| self.action(id)).cloned() else { return };
+                let Some(action) = self.edited().cloned() else { return };
                 let Some(p) = usize::try_from(int(0)).ok().and_then(|i| action.params.get(i)) else { return };
                 let Some(name) = p["name"].as_str().filter(|_| p["kind"] == "number") else { return };
                 let by = -int(1).signum() as f64;
@@ -1222,7 +1434,9 @@ impl ShortcutsPlugin {
                 if self.editor_missing(e).is_some() || self.editor_problem(e).1 {
                     return;
                 }
-                let binding = Binding { id: e.id.clone(), keys: e.keys.clone(), action, params: e.params.clone(), global: e.global };
+                let camera = camera_in(&e.params);
+                let camera_name = if camera.is_empty() { String::new() } else { self.camera_name(camera, &e.camera_name) };
+                let binding = Binding { id: e.id.clone(), keys: e.keys.clone(), action, params: e.params.clone(), global: e.global, camera_name };
                 let mut bindings = self.bindings.clone();
                 let added = match bindings.iter_mut().find(|b| b.id == binding.id) {
                     Some(old) => {
@@ -1275,8 +1489,13 @@ impl Plugin for ShortcutsPlugin {
     }
 
     fn shutdown(&mut self, host: &mut dyn Host) {
+        // First, as a plugin that panicked can do it again below: nobody is left to finish a press
+        {
+            let mut remote = self.remote.0.lock().unwrap_or_else(|e| e.into_inner());
+            (remote.poster, remote.closed) = (None, HashMap::new());
+            *self.arrivals.lock().unwrap_or_else(|e| e.into_inner()) = Arrivals::default();
+        }
         host.set_shortcut_menu(None);
-        self.remote.0.lock().unwrap().poster = None;
         if let Some(backend) = self.backend.as_mut() {
             backend.stop();
         }
@@ -1307,8 +1526,18 @@ impl Plugin for ShortcutsPlugin {
         self.key(host, key)
     }
 
+    fn on_keys_over(&mut self, host: &mut dyn Host) {
+        self.lose_held(host);
+    }
+
     fn on_keys_lost(&mut self, host: &mut dyn Host) {
         self.release_app_keys(host, None, 0);
+        if self.editing {
+            // An editor left open behind a call app must not leave the keys dead there
+            if let Some(b) = self.backend.as_mut() {
+                b.suspend(false);
+            }
+        }
     }
 
     fn settings(&self) -> Vec<telescope_core::settings::SettingSpec> {
@@ -1326,12 +1555,14 @@ impl Plugin for ShortcutsPlugin {
         if self.started {
             self.held.clear();
             self.held_scan.clear();
+            self.held_there.clear();
             self.apply_backend();
         }
         Ok(())
     }
 
     fn apply_preset(&mut self, host: &mut dyn Host, cfg: &Value) -> Result<(), telescope_core::plugin::ConfigRejected> {
+        self.lose_held(host);
         self.set_config(cfg)?;
         self.refresh(host);
         Ok(())
@@ -1354,10 +1585,6 @@ impl Plugin for ShortcutsPlugin {
         run_own(host, id, params)
     }
 
-    fn why_not(&mut self, host: &mut dyn Host, id: &str, _params: &Value) -> Option<String> {
-        crate::remote::why_own(host, id)
-    }
-
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         if let Event::TimerFired { owner, token } = event {
             if owner == "shortcuts" && token == COPIED {
@@ -1365,6 +1592,8 @@ impl Plugin for ShortcutsPlugin {
                     e.copied = false;
                 }
                 self.refresh(host);
+            } else if owner == "shortcuts" && token == DEAD {
+                self.tell_dead_keys(host);
             } else if owner == "shortcuts" && token == FROM_MENU {
                 if let Some(binding) = self.from_menu.take() {
                     self.open_editor(host, binding);
@@ -1378,7 +1607,11 @@ impl Plugin for ShortcutsPlugin {
                 telescope_core::event::LAYOUT_RENAMED => self.follow_rename(host, ("composite.layout", "option"), data),
                 // Only what Telescope shows: the system would have to be handed them all again
                 telescope_core::event::ACTIONS_CHANGED => self.refresh(host),
-                telescope_core::event::SOURCE_MOVED => self.follow_rename(host, ("phone.pick", "option"), data),
+                telescope_core::event::SOURCE_MOVED => {
+                    self.follow_rename(host, ("phone.pick", "option"), data);
+                    self.follow_camera(host, data);
+                }
+                telescope_core::joined::CAMERAS_CHANGED => self.refresh(host),
                 _ => {}
             }
             return;
@@ -1388,8 +1621,11 @@ impl Plugin for ShortcutsPlugin {
                 return;
             }
             if token == REMOTE {
+                let id = data["id"].as_u64().unwrap_or(0);
+                // Held until the request is through, whichever way that ends and also when nobody waits for the answer any more
+                let _closed = self.remote.0.lock().unwrap().closed.remove(&id);
                 let answer = self.run_remote(host, &data["request"]);
-                self.remote.reply(data["id"].as_u64().unwrap_or(0), answer);
+                self.remote.reply(id, answer);
             } else if token == HOTKEY {
                 self.on_hotkey(host, data);
             }
@@ -1534,7 +1770,7 @@ mod tests {
     }
 
     #[test]
-    fn the_arrow_keys_step_a_number_in_the_editor() {
+    fn a_number_in_the_editor_is_typed_or_stepped() {
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+T", "camera.torch", json!({}), false)]), false, true);
         host.actions[2].1.current = Some(30.0);
         add_for(&mut plugin, &mut host, "Transforms", "Zoom");
@@ -1546,6 +1782,8 @@ mod tests {
         ui(&mut plugin, &mut host, "param-step", json!([at, 1]));
         ui(&mut plugin, &mut host, "param-step", json!([at, 1]));
         assert_eq!(plugin.section_props()["params"][1]["text"], json!("29"));
+        ui(&mut plugin, &mut host, "param-committed", json!([at, "31,2"]));
+        assert_eq!(plugin.section_props()["params"][1]["text"], json!("31"), "a decimal comma is fine");
         // Past its range it stays at the end
         for _ in 0..400 {
             ui(&mut plugin, &mut host, "param-step", json!([at, -1]));
@@ -1981,13 +2219,17 @@ mod tests {
     #[test]
     fn global_presses_are_ignored_while_the_editor_records_a_key() {
         let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true)]), false, true);
+        host.window_active = true;
         ui(&mut plugin, &mut host, "add", json!([]));
         plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
         assert!(!plugin.on_key(&mut host, &key("m", true, true)));
         assert!(ran(&host).is_empty());
+        host.window_active = false;
+        plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
+        assert_eq!(ran(&host).len(), 1, "an editor left open behind the call");
         ui(&mut plugin, &mut host, "cancel", json!([]));
         plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
-        assert_eq!(ran(&host).len(), 1);
+        assert_eq!(ran(&host).len(), 2);
     }
 
     #[test]
@@ -2088,7 +2330,103 @@ mod tests {
         plugin.on_hotkey(&mut host, &json!({"kind": "pressed", "id": "a"}));
         plugin.set_bindings(&mut host, Vec::new());
         assert_eq!(ran(&host), [r#"run_action microphone microphone.mute {"mode":"hold"}"#,
-                                r#"release_action microphone microphone.mute {"mode":"hold"}"#]);
+                                r#"release_action microphone microphone.mute {"mode":"hold","lost":true}"#]);
+    }
+
+    #[test]
+    fn a_global_key_the_desktop_takes_back_is_told_unless_it_returns_by_itself() {
+        let (mut plugin, mut host, seen) = make(json!([b("a", "Ctrl+Alt+M", "microphone.mute", json!({}), true)]), false, true);
+        let is = |plugin: &mut ShortcutsPlugin, host: &mut FakeHost, working: bool| {
+            seen.lock().unwrap().statuses.insert("a".into(), HotkeyStatus::new(working, String::new()));
+            plugin.on_hotkey(host, &json!({"kind": "changed"}));
+        };
+        let waited = |plugin: &mut ShortcutsPlugin, host: &mut FakeHost| plugin.on_event(host, &Event::TimerFired { owner: "shortcuts".into(), token: DEAD.into() });
+        let told = |host: &FakeHost| host.told.len();
+        is(&mut plugin, &mut host, false);
+        waited(&mut plugin, &mut host);
+        let before = told(&host);
+        is(&mut plugin, &mut host, true);
+        is(&mut plugin, &mut host, false);
+        is(&mut plugin, &mut host, true);
+        waited(&mut plugin, &mut host);
+        assert_eq!(told(&host), before, "it never worked, or works again after the sleep");
+        is(&mut plugin, &mut host, false);
+        waited(&mut plugin, &mut host);
+        waited(&mut plugin, &mut host);
+        assert_eq!(told(&host), before + 1, "once: {:?}", host.told);
+    }
+
+    #[test]
+    fn a_press_mutes_before_the_window_gets_to_it() {
+        let hush = Arc::new(hush::Hush::default());
+        hush::offer(&hush, &[("test.early", "off")]);
+        let (mut plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "test.early", json!({}), true)]), false, true);
+        plugin.tell_arrivals();
+        let posted = Arc::new(Mutex::new(Vec::new()));
+        struct Later(Arc<Mutex<Vec<Value>>>);
+        impl Poster for Later {
+            fn post(&self, _token: &str, data: Value) {
+                self.0.lock().unwrap().push(data);
+            }
+        }
+        Signals(Arc::new(AtOnce(Arc::new(Later(posted.clone())), plugin.arrivals.clone()))).pressed("a");
+        assert!(hush.hushed(), "the window hasn't come to it");
+        let data = posted.lock().unwrap()[0].clone();
+        plugin.on_hotkey(&mut host, &data);
+        assert!(!hush.hushed(), "from here on it's what the plugin decided");
+    }
+
+    /// Whether a press of camera.torch is still closing what it closes.
+    fn early() -> (Arc<hush::Hush>, ShortcutsPlugin, FakeHost) {
+        let hush = Arc::new(hush::Hush::default());
+        hush::offer(&hush, &[("camera.torch", "off")]);
+        let (plugin, mut host, _) = make(json!([b("a", "Ctrl+Alt+M", "camera.torch", json!({}), true)]), false, true);
+        plugin.tell_arrivals();
+        host.action_answers.insert("camera.torch".into(), Some("Early: on".into()));
+        (hush, plugin, host)
+    }
+
+    struct Kept(Mutex<Vec<Value>>);
+
+    impl Poster for Kept {
+        fn post(&self, _token: &str, data: Value) {
+            self.0.lock().unwrap().push(data);
+        }
+    }
+
+    #[test]
+    fn a_press_that_panics_doesnt_leave_it_closed() {
+        let (hush, mut plugin, mut host) = early();
+        host.panics_on = "camera.torch".into();
+        let kept = Arc::new(Kept(Mutex::default()));
+        AtOnce(kept.clone(), plugin.arrivals.clone()).post(HOTKEY, json!({"kind": "pressed", "id": "a"}));
+        assert!(hush.hushed());
+        let data = kept.0.lock().unwrap()[0].clone();
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| plugin.on_hotkey(&mut host, &data))).is_err());
+        assert!(!hush.hushed());
+        // The host then switches the plugin off, with presses on their way
+        let at_once = AtOnce(kept, plugin.arrivals.clone());
+        at_once.post(HOTKEY, json!({"kind": "pressed", "id": "a"}));
+        plugin.shutdown(&mut host);
+        assert!(!hush.hushed());
+        at_once.post(HOTKEY, json!({"kind": "pressed", "id": "a"}));
+        assert!(!hush.hushed(), "nobody is there to finish it");
+    }
+
+    #[test]
+    fn a_request_nobody_answers_in_time_is_closed_until_the_window_gets_to_it_and_no_longer() {
+        let (hush, mut plugin, mut host) = early();
+        let kept = Arc::new(Kept(Mutex::default()));
+        plugin.remote.0.lock().unwrap().poster = Some(kept.clone());
+        let ask = |plugin: &ShortcutsPlugin| plugin.remote.within(json!({"action": "camera.torch"}), Duration::from_millis(1));
+        assert_eq!(ask(&plugin)["ok"], false);
+        assert!(hush.hushed(), "it still runs once the window is back");
+        let data = kept.0.lock().unwrap()[0].clone();
+        plugin.on_event(&mut host, &Event::Posted { owner: "shortcuts".into(), token: REMOTE.into(), data });
+        assert!(!hush.hushed());
+        ask(&plugin);
+        plugin.shutdown(&mut host);
+        assert!(!hush.hushed());
     }
 
     #[test]
@@ -2295,7 +2633,7 @@ mod tests {
     #[test]
     fn config_round_trip_and_editing() {
         let (mut plugin, mut host, seen) = make(json!([]), false, true);
-        let binding = |id: &str, keys: &str, global: bool| Binding { id: id.into(), keys: keys.into(), action: "camera.torch".into(), params: Map::new(), global };
+        let binding = |id: &str, keys: &str, global: bool| Binding { id: id.into(), keys: keys.into(), camera_name: String::new(), action: "camera.torch".into(), params: Map::new(), global };
         plugin.set_bindings(&mut host, vec![binding("a", "ctrl+f1", true)]);
         assert_eq!(host.calls.iter().filter(|c| *c == "schedule_save").count(), 1);
         assert_eq!(plugin.get_config(), json!({"bindings": [b("a", "Ctrl+F1", "camera.torch", json!({}), true)], "notify": false}));
@@ -2713,5 +3051,166 @@ mod tests {
     #[test]
     fn the_declared_settings_round_trip() {
         telescope_core::testing::settings_round_trip(&mut ShortcutsPlugin::new(RemoteActions::default()), &mut FakeHost::default());
+    }
+
+    /// A host where "pixel" is in the preview and "oneplus" streams behind it, a third phone is known and nothing more.
+    fn cameras_on(host: &mut FakeHost, running: &[(&str, &str)]) {
+        let named = |(id, name): (&str, &str)| telescope_core::host::RunningCamera { source_id: id.into(), name: name.into(), ..Default::default() };
+        host.focused = running.first().map(|(id, _)| id.to_string());
+        host.running = running.iter().map(|c| named(*c)).collect();
+        let all = [("pixel", "Pixel"), ("oneplus", "OnePlus"), ("old", "Old phone")];
+        host.all_cameras = all.iter().map(|(id, name)| telescope_core::joined::CameraInfo { id: id.to_string(), name: name.to_string(), ..Default::default() }).collect();
+        host.names = all.iter().map(|(id, name)| (id.to_string(), name.to_string())).collect();
+    }
+
+    const BOTH: [(&str, &str); 2] = [("pixel", "Pixel"), ("oneplus", "OnePlus")];
+
+    fn lens(names: &[&str]) -> ActionSpec {
+        let options: Vec<(&str, String)> = names.iter().map(|n| (*n, n.to_string())).collect();
+        actions::choice_action("camera.lens", "Lens", "Camera", "", &options)
+    }
+
+    #[test]
+    fn a_shortcut_runs_on_the_camera_it_names_and_says_which() {
+        let (mut plugin, mut host, _) = make(json!([b("a", "F5", "camera.torch", json!({"mode": "on", "camera": "oneplus"}), false)]), true, false);
+        cameras_on(&mut host, &BOTH);
+        host.actions = vec![("camera_control".into(), torch())];
+        host.action_answers.insert("camera.torch".into(), Some("Torch: on".into()));
+        plugin.press(&mut host, "a", Source::Global, false, 0);
+        assert_eq!(ran(&host), [r#"run_action camera_control camera.torch {"mode":"on","camera":"oneplus"}"#]);
+        assert_eq!(notes(&host).last().unwrap().1, "Torch: on (OnePlus)");
+        assert_eq!(plugin.describe(&plugin.bindings()[0].clone()), "Torch: turn on (OnePlus)");
+    }
+
+    #[test]
+    fn a_harmless_shortcut_goes_to_the_only_camera_when_its_own_never_streamed() {
+        let (mut plugin, mut host, _) = make(json!([
+            b("a", "F5", "camera.torch", json!({"mode": "on", "camera": "oneplus"}), false),
+            b("b", "F6", "transforms.zoom", json!({"camera": "oneplus"}), false),
+        ]), true, false);
+        cameras_on(&mut host, &BOTH[..1]);
+        host.actions = vec![("camera_control".into(), torch()), ("transforms".into(), zoom())];
+        host.action_answers.insert("camera.torch".into(), Some("Torch: on".into()));
+        assert_eq!(plugin.press(&mut host, "a", Source::App, false, 0).as_deref(), Some("Torch: on (Pixel). OnePlus isn't on."));
+        assert_eq!(plugin.press(&mut host, "b", Source::App, false, 0), None, "what may show more never goes elsewhere");
+        assert_eq!(host.told.last().unwrap(), "Zoom: OnePlus isn't on");
+        host.streamed = vec!["oneplus".into()];
+        let before = ran(&host).len();
+        assert_eq!(plugin.press(&mut host, "a", Source::App, false, 0), None, "it was on, so it is the one that is meant");
+        assert_eq!(host.told.last().unwrap(), "Torch: OnePlus isn't on");
+        assert_eq!(ran(&host).len(), before);
+    }
+
+    #[test]
+    fn a_held_shortcut_lets_go_on_the_camera_it_went_to() {
+        let (mut plugin, mut host, _) = make(json!([b("a", "F5", "camera.torch", json!({"mode": "hold", "camera": "oneplus"}), false)]), false, false);
+        cameras_on(&mut host, &BOTH[..1]);
+        host.actions = vec![("camera_control".into(), torch())];
+        assert!(plugin.press(&mut host, "a", Source::App, false, 0).is_some());
+        cameras_on(&mut host, &BOTH); // the one it names comes on while the key is down
+        plugin.release(&mut host, "a", false);
+        assert!(plugin.press(&mut host, "a", Source::App, false, 0).is_some());
+        plugin.lose_held(&mut host);
+        let released: Vec<&String> = host.calls.iter().filter(|c| c.starts_with("release_action")).collect();
+        assert_eq!(released, [r#"release_action camera_control camera.torch {"mode":"hold","camera":"pixel"}"#,
+                              r#"release_action camera_control camera.torch {"mode":"hold","camera":"oneplus","lost":true}"#]);
+    }
+
+    #[test]
+    fn a_choice_only_the_named_camera_has_is_kept_and_run() {
+        let (mut plugin, mut host, _) = make(json!([b("a", "F5", "camera.lens", json!({"op": "set", "option": "Tele", "camera": "oneplus"}), false)]), false, false);
+        cameras_on(&mut host, &BOTH);
+        host.actions = vec![("camera_control".into(), lens(&["Back", "Front"]))];
+        host.actions_there.insert(("oneplus".into(), "camera_control".into()), vec![lens(&["Back", "Tele"])]);
+        plugin.sync_actions(&host);
+        assert_eq!(plugin.describe(&plugin.bindings()[0].clone()), "Lens: Tele (OnePlus)");
+        assert!(plugin.press(&mut host, "a", Source::App, false, 0).is_some());
+        assert_eq!(ran(&host), [r#"run_action camera_control camera.lens {"op":"set","option":"Tele","camera":"oneplus"}"#]);
+    }
+
+    #[test]
+    fn the_editor_offers_the_cameras_and_what_the_picked_one_has() {
+        let (mut plugin, mut host, _) = make(json!([]), false, false);
+        cameras_on(&mut host, &BOTH);
+        host.actions = vec![("camera_control".into(), lens(&["Back", "Front"])), ("microphone".into(), mute())];
+        host.actions_there.insert(("oneplus".into(), "camera_control".into()), vec![lens(&["Back", "Tele"])]);
+        add_for(&mut plugin, &mut host, "Camera", "Lens");
+        choose(&mut plugin, &mut host, "Does", "Pick");
+        assert_eq!(shown_params(&plugin), ["Does", "Option", "Camera"]);
+        let row = |plugin: &ShortcutsPlugin, label: &str| plugin.section_props()["params"].as_array().unwrap().iter().find(|p| p["label"] == label).unwrap().clone();
+        assert_eq!(row(&plugin, "Camera")["items"], json!(["The one in the preview", "Pixel", "OnePlus", "Old phone"]));
+        assert_eq!(row(&plugin, "Camera")["current"], 0);
+        choose(&mut plugin, &mut host, "Option", "Front");
+        choose(&mut plugin, &mut host, "Camera", "OnePlus");
+        assert_eq!(row(&plugin, "Option")["items"], json!(["Back", "Tele"]));
+        assert_eq!(row(&plugin, "Option")["current"], -1, "that one has no Front");
+        assert_eq!(plugin.section_props()["save-enabled"], false);
+        choose(&mut plugin, &mut host, "Option", "Tele");
+        ui(&mut plugin, &mut host, "key-pressed", json!(["k", true, false, false, false]));
+        ui(&mut plugin, &mut host, "save", json!([]));
+        let saved = plugin.get_config()["bindings"][0].clone();
+        assert_eq!((&saved["params"], &saved["camera_name"]), (&json!({"camera": "oneplus", "op": "set", "option": "Tele"}), &json!("OnePlus")));
+
+        // Back to the preview's one, and nothing of the camera is left
+        ui(&mut plugin, &mut host, "edit", json!([0]));
+        assert_eq!(row(&plugin, "Camera")["current"], 2);
+        choose(&mut plugin, &mut host, "Camera", "The one in the preview");
+        choose(&mut plugin, &mut host, "Option", "Back");
+        ui(&mut plugin, &mut host, "save", json!([]));
+        let saved = plugin.get_config()["bindings"][0].clone();
+        assert_eq!((&saved["params"], saved.get("camera_name")), (&json!({"op": "set", "option": "Back"}), None));
+
+        // The microphone is the same whichever camera is up
+        add_for(&mut plugin, &mut host, "Microphone", "Mute");
+        assert!(!shown_params(&plugin).contains(&"Camera".to_string()));
+    }
+
+    #[test]
+    fn a_camera_that_is_gone_stays_named_and_one_that_is_paired_again_is_followed() {
+        let mut binding = b("a", "F5", "camera.torch", json!({"mode": "on", "camera": "gone"}), false);
+        binding["camera_name"] = json!("Kitchen phone");
+        let (mut plugin, mut host, _) = make(json!([binding]), false, false);
+        cameras_on(&mut host, &BOTH);
+        host.actions = vec![("camera_control".into(), torch())];
+        plugin.sync_actions(&host);
+        assert_eq!(plugin.describe(&plugin.bindings()[0].clone()), "Torch: turn on (Kitchen phone)");
+        assert_eq!(plugin.press(&mut host, "a", Source::App, false, 0), None);
+        assert_eq!(host.told.last().unwrap(), "Torch: Kitchen phone isn't on");
+        ui(&mut plugin, &mut host, "edit", json!([0]));
+        let items = plugin.section_props()["params"].as_array().unwrap().last().unwrap()["items"].clone();
+        assert_eq!(items.as_array().unwrap().last().unwrap(), "Kitchen phone (no longer available)");
+        ui(&mut plugin, &mut host, "cancel", json!([]));
+        plugin.on_event(&mut host, &Event::Custom { name: telescope_core::event::SOURCE_MOVED.into(), data: json!({"old": "gone", "new": "old"}) });
+        assert_eq!(plugin.describe(&plugin.bindings()[0].clone()), "Torch: turn on (Old phone)");
+    }
+
+    #[test]
+    fn renaming_a_preset_of_the_camera_shown_leaves_the_other_cameras_alone() {
+        let (mut plugin, mut host, _) = make(json!([
+            b("a", "F5", "presets.apply", json!({"name": "Desk"}), false),
+            b("b", "F6", "presets.apply", json!({"name": "Desk", "camera": "pixel"}), false),
+            b("c", "F7", "presets.apply", json!({"name": "Desk", "camera": "oneplus"}), false),
+        ]), false, false);
+        cameras_on(&mut host, &BOTH);
+        plugin.on_event(&mut host, &Event::Custom { name: telescope_core::event::PRESET_RENAMED.into(), data: json!({"old": "Desk", "new": "Table"}) });
+        let names: Vec<Value> = plugin.bindings().iter().map(|b| b.params["name"].clone()).collect();
+        assert_eq!(names, ["Table", "Table", "Desk"]);
+    }
+
+    #[test]
+    fn the_command_line_takes_a_camera_by_name() {
+        let mut host = FakeHost::new();
+        cameras_on(&mut host, &BOTH);
+        host.actions = vec![("camera_control".into(), torch()), ("microphone".into(), mute())];
+        host.action_answers.insert("camera.torch".into(), Some("Torch: on".into()));
+        let mut ask = |action: &str, camera: &str| handle_remote(&mut host, &json!({"action": action, "params": {"mode": "on", "camera": camera}}))["text"].as_str().unwrap().to_string();
+        assert_eq!(ask("camera.torch", "oneplus"), "Torch: on (OnePlus)");
+        assert_eq!(ask("camera.torch", " onePLUS "), "Torch: on (OnePlus)", "as a person writes it");
+        assert_eq!(ask("camera.torch", "Old phone"), "Torch: Old phone isn't on");
+        assert_eq!(ask("camera.torch", "nokia"), "camera can be Pixel | OnePlus | Old phone, not 'nokia'.");
+        assert_eq!(ask("camera.torch", ""), "Torch: on");
+        assert_eq!(ask("microphone.mute", "OnePlus"), "microphone.mute has no setting 'camera'.");
+        let list = handle_remote(&mut host, &json!({"list": true}))["text"].as_str().unwrap().to_string();
+        assert!(list.ends_with("These can also name a camera that isn't in the preview: Camera\n    camera=Pixel | OnePlus | Old phone"), "{list}");
     }
 }

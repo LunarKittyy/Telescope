@@ -65,6 +65,20 @@ class StillOptionsTest {
     }
 
     @Test
+    fun `a zoomed whole photo needs another lens only on a camera that has one`() {
+        assertEquals(WholePhoto.ACTIVE_LENS, WholePhoto.of(3.7f, lensOfItsOwn = false, setOf("2", "5")))
+        assertEquals(WholePhoto.ONLY_LENS, WholePhoto.of(3.7f, lensOfItsOwn = false, emptySet()))
+        assertEquals(WholePhoto.AS_STREAMED, WholePhoto.of(1f, lensOfItsOwn = false, emptySet()))
+        assertEquals(WholePhoto.AS_STREAMED, WholePhoto.of(3.7f, lensOfItsOwn = true, emptySet()))
+    }
+
+    @Test
+    fun `a bracket starts as bright as auto exposure with its boost`() {
+        val base = StillExposure.of(HeldExposure(iso = 400, shutterNs = 10_000_000L, boostPercent = 200))
+        assertEquals(StillExposure(10_000_000L, 800), base)
+    }
+
+    @Test
     fun `quality is fitted to 1 to 100 and defaults to 95`() {
         assertEquals(100, ok(mapOf("format" to "jpeg", "quality" to "500"), plain).quality)
         assertEquals(95, ok(mapOf("format" to "jpeg"), plain).quality)
@@ -146,6 +160,8 @@ class StillOptionsTest {
     @Test
     fun `bracket steps outside 12 EV or past 15 pictures are refused`() {
         assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to "-13,0")))
+        val said = StillOptions.parse(mapOf("format" to "jpeg", "bracket_ev" to "-13,0"), full, base) as StillOptions.Parsed.Refused
+        assertTrue("-12 and 12" in said.text, said.text)
         assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to "a,b")))
         assertEquals("bad_option", refused(mapOf("format" to "jpeg", "bracket_ev" to (1..16).joinToString(","))))
         // the widest bracket the phone says it takes

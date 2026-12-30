@@ -28,7 +28,7 @@ fn plugins() -> PluginFolder {
 }
 
 fn manifest(name: &str, version: &str) -> String {
-    json!({"name": name, "title": name, "version": version, "api": 2, "repo": REPO_URL}).to_string()
+    json!({"name": name, "title": name, "version": version, "api": 2, "repo": REPO_URL, "permissions": ["notifications"]}).to_string()
 }
 
 fn install(p: &PluginFolder, name: &str, version: &str, on: bool) {
@@ -42,12 +42,23 @@ fn install(p: &PluginFolder, name: &str, version: &str, on: bool) {
 }
 
 fn zip_bytes(name: &str, version: &str) -> Vec<u8> {
+    zip_of(name, &manifest(name, version))
+}
+
+/// Version 1.1 of extra with these permissions.
+fn asking(permissions: &[&str]) -> Vec<u8> {
+    let mut manifest: serde_json::Value = serde_json::from_str(&manifest("extra", "1.1")).unwrap();
+    manifest["permissions"] = json!(permissions);
+    zip_of("extra", &manifest.to_string())
+}
+
+fn zip_of(name: &str, manifest: &str) -> Vec<u8> {
     let mut buf = std::io::Cursor::new(Vec::new());
     {
         let mut zip = zip::ZipWriter::new(&mut buf);
         let options = zip::write::SimpleFileOptions::default();
         zip.start_file(format!("{name}/plugin.json"), options).unwrap();
-        zip.write_all(manifest(name, version).as_bytes()).unwrap();
+        zip.write_all(manifest.as_bytes()).unwrap();
         zip.start_file(format!("{name}/main.lua"), options).unwrap();
         zip.write_all(b"return {}\n").unwrap();
         zip.finish().unwrap();
@@ -237,4 +248,52 @@ fn a_release_whose_zip_isnt_newer_isnt_installed() {
     check(&p, &mut u);
     let now = item(&p, "extra");
     assert!(now.version == "1.1" && now.enabled && u.updated.is_empty());
+}
+
+#[test]
+fn an_update_that_asks_for_more_waits_for_the_person_and_the_version_there_stays_on() {
+    let p = plugins();
+    install(&p, "extra", "1.0", true);
+    p.switches.set_switch(AUTO_UPDATE, true).unwrap();
+    let github = Arc::new(GitHub { data: asking(&["notifications", "phone", "app"]), ..GitHub::new() });
+    let mut u = updater(&p, &github);
+    check(&p, &mut u);
+    let still = |p: &PluginFolder| { let now = item(p, "extra"); now.version == "1.0" && now.enabled && now.permissions == ["notifications"] };
+    assert!(still(&p) && u.updated.is_empty(), "{:?}", item(&p, "extra"));
+    // Over a restart too, without another download
+    let mut u = updater(&p, &github);
+    u.cache_mut().repos.clear();
+    u.cache().save();
+    check(&p, &mut u);
+    assert_eq!(github.zips_asked(), 1);
+    let waiting = u.waiting(&p, &item(&p, "extra")).expect("it waits");
+    assert_eq!((waiting.version.as_str(), waiting.asks.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>()), ("1.1", vec!["phone", "app"]));
+    assert!(waiting.asks.iter().all(|(_, what)| !what.is_empty()));
+    assert!(u.install_waiting(&p, "extra", &["app".into()]).is_err() && still(&p), "somebody saw another list");
+    u.install_waiting(&p, "extra", &["app".into(), "phone".into()]).unwrap();
+    let now = item(&p, "extra");
+    assert!(now.version == "1.1" && now.enabled && now.permissions.len() == 3, "{now:?}");
+    assert!(u.waiting(&p, &now).is_none() && u.updated["extra"] == "1.1");
+}
+
+#[test]
+fn an_update_that_asks_for_less_doesnt_wait() {
+    let p = plugins();
+    install(&p, "extra", "1.0", true);
+    p.switches.set_switch(AUTO_UPDATE, true).unwrap();
+    let mut u = updater(&p, &Arc::new(GitHub { data: asking(&[]), ..GitHub::new() }));
+    check(&p, &mut u);
+    assert!(item(&p, "extra").version == "1.1" && item(&p, "extra").enabled);
+}
+
+#[test]
+fn an_update_that_waits_is_gone_with_the_plugin_switched_off() {
+    let p = plugins();
+    install(&p, "extra", "1.0", true);
+    p.switches.set_switch(AUTO_UPDATE, true).unwrap();
+    let mut u = updater(&p, &Arc::new(GitHub { data: asking(&["phone"]), ..GitHub::new() }));
+    check(&p, &mut u);
+    p.set_enabled(&item(&p, "extra"), false).unwrap();
+    assert!(u.waiting(&p, &item(&p, "extra")).is_none() && u.install_waiting(&p, "extra", &["phone".into()]).is_err());
+    assert_eq!(item(&p, "extra").version, "1.0");
 }

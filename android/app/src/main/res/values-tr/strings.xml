@@ -6,7 +6,10 @@
     <string name="black_screen_button">Siyah ekran</string>
     <string name="black_screen_description">Yayını durdurmadan ekranı karart</string>
     <string name="black_screen_hint">Uyandırmak için çift dokun</string>
+    <string name="storage_full_title">Bu telefonun depolama alanı dolu</string>
+    <string name="storage_full_text">Telescope hâlâ çalışıyor ama eşleştirmelerini kaydedemiyor. Biraz yer aç. Bundan önce telefon ya da uygulama yeniden başlarsa bilgisayarını yeniden eşleştirmen gerekebilir.</string>
     <string name="port_busy_title">Başka bir uygulama Telescope\'un bağlantı noktasını kullanıyor</string>
+    <string name="port_busy_text">Bilgisayarın bu telefona ulaşamıyor, çünkü Telescope\'un ihtiyaç duyduğu bağlantı noktasını başka bir uygulama kullanıyor. Büyük ihtimalle bu Telescope\'un başka bir sürümü (ör. Telescope (dev)) ya da bu telefonu başka bir kullanıcı için çalıştıran Telescope. Onu kapat, sonra bu uygulamayı yeniden aç.</string>
     <string name="old_computer_title">Bilgisayar uygulaması güncel değil</string>
     <string name="old_computer_text">Bu telefonu kullanmaya devam etmek için %1$s üzerindeki Telescope\'u güncelle</string>
     <string name="old_computer_text_unnamed">Bu telefonu kullanmaya devam etmek için bilgisayarındaki Telescope\'u güncelle</string>
@@ -53,6 +56,9 @@
     <string name="allow">İzin ver</string>
     <string name="open_settings">Ayarları aç</string>
     <string name="pairing_title">Eşleştirme</string>
+    <string name="connect_title">Bilgisayarına bağlan</string>
+    <string name="connect_intro">Bilgisayarında Telescope\'u aç, sonra bu telefonla onun gösterdiği kodu tara.</string>
+    <string name="scan_the_code">Kodu tara</string>
     <string name="pair_a_computer">Bir bilgisayar eşleştir</string>
     <string name="manage">Yönet</string>
     <plurals name="computers_paired">
@@ -72,6 +78,7 @@
     <string name="remove_all_title">Tüm bilgisayarları kaldırmak istiyor musun?</string>
     <string name="remove_all_message">Tekrar eşleştirene kadar hiçbiri bu telefonun kamerasını kullanamaz.</string>
     <string name="scan_prompt">Kamerayı bilgisayarındaki eşleştirme koduna doğrult</string>
+    <string name="scan_download_link">Bu kod uygulamayı indirir. Telefonunu bağla altındakini tara.</string>
     <string name="scan_not_pairing_code">Bu bir Telescope eşleştirme kodu değil.</string>
     <string name="scan_other_version">Bu kod farklı bir Telescope sürümüne ait. Bilgisayarındaki uygulamayı ve bu uygulamayı aynı sürüme güncelle, ardından tekrar dene.</string>
     <string name="default_computer_name">Bilgisayar</string>
@@ -81,11 +88,15 @@
     <string name="pair_request_message">Sadece %1$s aynı kodu gösteriyorsa kabul et.</string>
     <string name="pair_request_again_title">%1$s ile yeniden eşleştirmek ister misin?</string>
     <string name="pair_request_again_message">Sadece %1$s aynı kodu gösteriyorsa kabul et. Bu, daha önceki eşleştirmenin yerine geçer.</string>
+    <string name="pair_request_unproven_message">Sadece %1$s aynı kodu gösteriyorsa kabul et. Daha önce eşleştirilen bilgisayarın yanına yeni bir bilgisayar olarak eklenir.</string>
     <string name="pair_request_finish">Şimdi %1$s bilgisayarında Kodlar eşleşiyor düğmesine tıkla.</string>
     <string name="pair_request_accept">Kabul et</string>
     <string name="pair_request_decline">Reddet</string>
     <string name="pair_request_code_description">Kod %1$s</string>
     <string name="pairing_failed">Eşleştirme başarısız oldu</string>
+    <string name="pairing_no_wifi_title">Bu telefon Wi-Fi\'a bağlı değil</string>
+    <string name="pairing_no_wifi">Bilgisayarınla aynı Wi-Fi\'a bağla, sonra yeniden dene.</string>
+    <string name="wifi_settings">Wi-Fi ayarları</string>
     <string name="pairing_unreachable">Bilgisayarına ulaşılamadı.</string>
     <string name="pairing_no_address">Kodda bu telefonun deneyebileceği bir adres yok.</string>
     <string name="pairing_tried">Denenenler:</string>
@@ -105,10 +116,12 @@
     <string name="local_only">Sadece yerel - USB</string>
     <string name="local_only_hint">Kameraya sadece USB üzerinden erişilebilir.</string>
     <string name="wait_for_computer">Bilgisayarımı bekle</string>
+    <string name="wait_notifications_off">Bildirimler kapalıyken bir bilgisayar kamerayı sadece bu uygulama açıkken başlatabilir. Android ayarlarından bildirimlere izin ver.</string>
     <string name="wait_for_computer_hint">Eşleştirilmiş bir bilgisayarın ekran kapalıyken kamerayı başlatmasına izin ver.</string>
     <string name="stop_streaming">Yayını durdur</string>
     <string name="status_title">Durum</string>
     <string name="status_not_streaming">Yayın yapmıyor</string>
+    <string name="status_start_on_computer">Bilgisayarda Yayını başlat düğmesine bas</string>
     <string name="status_starting">Başlatılıyor…</string>
     <string name="status_streaming">Yayın yapıyor</string>
     <string name="status_quality">%1$dp %2$d fps</string>
@@ -116,6 +129,8 @@
     <string name="status_mic_only">Kamera kapalı, mikrofon yayın yapıyor</string>
     <string name="status_too_hot">Telefon çok sıcak. Yayın, telefon soğuyana kadar duraklatıldı.</string>
     <string name="status_camera_taken">Kamerayı başka bir uygulama kullanıyor. Kamera serbest kaldığında yayın devam eder.</string>
+    <string name="status_camera_access_off">Bu telefonun hızlı ayarlarında Kamera erişimini aç.</string>
+    <string name="status_camera_failed">Telefonun kamerası çalışmayı durdurdu. Telescope onu yeniden açmayı denemeye devam ediyor.</string>
     <string name="streaming_started_remotely">Yayın bilgisayarından başlatıldı</string>
     <string name="settings">Ayarlar</string>
     <string name="back">Geri</string>
@@ -157,6 +172,7 @@
     <string name="probe_error_too_hot">Telefon çok sıcak. Soğumasını bekleyip tekrar dene.</string>
     <string name="probe_error_no_permission">Kamera izni gerekli.</string>
     <string name="probe_step_detail">%1$s: %2$s (%3$s)</string>
+    <string name="probe_cache_saved">Uygulama önbelleğine kaydedildi.</string>
     <string name="probe_cache_failed">Önbellek dosyası kaydedilemedi. Kapatmadan önce raporu buradan kopyala.</string>
     <string name="probe_leave_title">Kamera testi durdurulsun mu?</string>
     <string name="probe_leave_message">Şimdiye kadar toplanan sonuçlar rapora kaydedilecek.</string>
@@ -192,6 +208,7 @@
     <string name="notif_mic_streaming">Mikrofon yayın yapıyor, kamera kapalı</string>
     <string name="notif_camera_off">Kamera kapalı</string>
     <string name="notif_waiting">Bilgisayarın bekleniyor</string>
+    <string name="notif_wait_again">Bilgisayarını beklemeye devam etmek için dokun</string>
     <string name="notif_usb_link">USB üzerinden bilgisayarına bağlı</string>
     <string name="notif_usb_files">Dosyalar için USB kullan</string>
     <string name="notif_stop_waiting">Beklemeyi durdur</string>
@@ -204,6 +221,7 @@
     <string name="preview_focus">Odak</string>
     <string name="preview_zoom">Yakınlaştırma</string>
     <string name="preview_flip_camera">Kamerayı çevir</string>
+    <string name="preview_torch">El feneri</string>
     <string name="preview_shutter_short">E</string>
     <string name="preview_wb_short">BD</string>
     <string name="preview_auto_letter">O</string>

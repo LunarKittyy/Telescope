@@ -29,7 +29,7 @@ const SENDS: &str = "spout_send";
 pub(crate) const PICTURE_ID: &str = "\u{1}picture";
 
 /// Why the picture doesn't go out while others stream: it goes out in place of a camera that isn't needed anywhere else.
-pub(crate) const NO_CARRIER: &str = n_("All its cameras go to a virtual camera of their own. Take one of them out there.");
+pub(crate) const NO_CARRIER: &str = n_("All its cameras have their own virtual camera. Take one off its virtual camera.");
 
 #[derive(Default)]
 pub(crate) struct Cameras {
@@ -251,7 +251,20 @@ impl Window {
     fn carries_alone(&self, id: &str) -> bool {
         let state = self.state.borrow();
         let grid = state.grid.borrow();
-        state.picture.on && !grid.takes(0) && grid.carriers() == [id]
+        let (on_it, carriers) = (grid.at(0).map(|c| c.source.clone()), grid.carriers());
+        drop(grid);
+        let on = state.picture.on;
+        drop(state);
+        // One that isn't there could carry it again later, not now
+        on && carriers.iter().any(|c| c == id) && !on_it.iter().chain(&carriers).any(|other| other != id && self.can_run(other)) && (carriers.len() == 1 && on_it.is_none() || self.can_run(id))
+    }
+
+    /// Whether a camera has a picture to give now: it streams or is about to, or it's there while nothing streams.
+    fn can_run(&self, id: &str) -> bool {
+        let flow = self.streams.flow.borrow();
+        let s = &flow.sessions;
+        let starts = flow.is_coming(id) || s.pending.as_ref().is_some_and(|p| p.id_str() == id);
+        self.source_there(id) && (s.streams.is_empty() || s.is_streaming_from(Some(id)) || starts)
     }
 
     /// Whether taking `id` out would leave the picture that is out with no camera to go out on.
@@ -265,7 +278,7 @@ impl Window {
         let state = self.state.borrow();
         let grid = state.grid.borrow();
         let moved_past = goes_nowhere(output) && !grid.is_sent(id);
-        moved_past || grid.at(output).is_some_and(|c| c.source != id) || grid.carriers().iter().any(|other| other != id)
+        moved_past || grid.at(output).map(|c| c.source.clone()).into_iter().chain(grid.carriers()).any(|other| other != id && self.can_run(&other))
     }
 
     /// What a place is called: its virtual camera as apps list it, or just its number.
@@ -720,11 +733,8 @@ impl Window {
         }
     }
 
-    /// Keeps what Host::cameras answers. True when the picture's plugin has to hear that it's another list.
+    /// Keeps what Host::cameras answers. True when it's another list, which the plugins that show it have to hear.
     pub(crate) fn tell_cameras(&self) -> bool {
-        if self.picture_plugin().is_none() {
-            return false;
-        }
         let on = self.state.borrow().picture.on;
         let mut cameras: Vec<CameraInfo> = self.source_choices().into_iter().map(|(id, name)| {
             let place = self.place_of_source(&id);
@@ -793,7 +803,9 @@ impl Window {
             tr("Not on {camera} yet").field("camera", &camera)
         } else {
             let shown = if picture.on { picture.layout.clone() } else { self.streaming_to(0).map(|s| s.kind.name()).unwrap_or_default() };
+            // Translators: fills {what} in "{camera} still shows {what}"
             let what = if shown.is_empty() { tr("the picture from before") } else { shown };
+            // Translators: {what} is a layout's name, a kind of camera or "the picture from before"
             tr("{camera} still shows {what}").field("camera", &camera).field("what", what)
         };
         let _ = crate::same::set(&self.ui, "picture-title", text(spec.short));
@@ -880,7 +892,7 @@ impl Window {
         let (past, sent, used) = { let state = self.state.borrow(); let grid = state.grid.borrow(); (goes_nowhere(output), grid.is_sent(&id), grid.has_use(&id)) };
         let mut place = Place { filled: true, id, name, can_remove: !last, also, past, sent: past && sent, unused: past && !used, ..Place::default() };
         if let Some(source) = running {
-            (place.state, place.kind, place.problem) = doing(&source, same(&s.pending, &source));
+            (place.state, place.kind, place.problem) = doing(&source, same(&s.pending, &source), flow.cover.on());
             return place;
         }
         let there = self.source_there(&place.id);
@@ -926,7 +938,7 @@ impl Window {
         let mut place = Place { filled: true, joined: true, name: tr("One picture"), cameras, can_remove: others, ..Place::default() };
         match running {
             Some(source) => {
-                (place.state, place.kind, place.problem) = doing(&source, same(&flow.sessions.pending, &source));
+                (place.state, place.kind, place.problem) = doing(&source, same(&flow.sessions.pending, &source), flow.cover.on());
                 place.id = source.id_str().into();
             }
             None if streams => place.problem = tr(NO_CARRIER),
@@ -977,6 +989,11 @@ impl Window {
 
     /// For scenes: tiles of streams that run.
     pub(crate) fn pretend_tiles(&self, names: &[&str], colours: &[[u8; 3]]) {
+        self.pretend_tiles_with(names, colours.iter().map(|colour| faded(*colour)).collect(), (&tr("Live"), "status_ok"));
+    }
+
+    /// The same with these pictures, and this under each name.
+    pub(crate) fn pretend_tiles_with(&self, names: &[&str], pictures: Vec<slint::Image>, (state, kind): (&str, &str)) {
         let rows: Vec<SValue> = names.iter().enumerate().map(|(at, name)| {
             let output = match at as u32 {
                 n if !goes_nowhere(n) => tr("to {output}").field("output", crate::session::output_label(n)),
@@ -986,12 +1003,12 @@ impl Window {
             let look = SourceLook { icon: "phone".into(), system: "android".into(), colour: String::new() };
             SValue::Struct(Struct::from_iter(look_fields(look).into_iter().chain([
                 ("id".to_string(), text(*name)), ("name".to_string(), text(*name)), ("output".to_string(), text(output)), ("stop-label".to_string(), text(tr("Stop streaming {name}").field("name", *name))),
-                ("state".to_string(), text(tr("Live"))), ("kind".to_string(), text("status_ok")), ("focused".to_string(), SValue::Bool(at == 0)),
+                ("state".to_string(), text(state)), ("kind".to_string(), text(kind)), ("focused".to_string(), SValue::Bool(at == 0)),
                 ("joined".to_string(), SValue::Bool(false)),
                 ("layouts".to_string(), SValue::Model(ModelRc::new(VecModel::<SValue>::default()))), ("layout".to_string(), SValue::Number(-1.0)),
             ])))
         }).collect();
-        let pictures: Vec<SValue> = colours.iter().map(|colour| SValue::Image(faded(*colour))).collect();
+        let pictures: Vec<SValue> = pictures.into_iter().map(SValue::Image).collect();
         let _ = self.ui.set_property("tile-thumbs", SValue::Model(ModelRc::new(VecModel::from(pictures))));
         let _ = self.ui.set_property("tiles", SValue::Model(ModelRc::new(VecModel::from(rows))));
     }
@@ -1009,26 +1026,39 @@ fn shows(picture: &PictureNow, id: &str) -> bool {
     picture.cameras.iter().any(|(camera, _)| camera == id)
 }
 
-/// How a stream is doing: in a word or two, the colour for that, and what's wrong.
-fn doing(source: &SourceRef, waits: bool) -> (String, &'static str, String) {
+/// How a stream is doing in a word or two, and the colour for that.
+pub(crate) fn word(source: &SourceRef, covered: bool) -> (String, &'static str) {
     let st = source.state.borrow();
-    let trouble = matches!(st.status.1.as_str(), "warn" | "err") && !st.connected;
+    let mic_alone = st.camera_off || st.session.as_ref().is_some_and(|s| s.worker.is_none());
+    if st.trouble.is_some() && !st.connected {
+        (tr("No video"), "status_warn")
+    } else if st.recovering {
+        // One that never gave a picture has nothing to go back to
+        (if st.was_connected || mic_alone { tr("Reconnecting") } else { tr("Waiting") }, "status_warn")
+    } else if mic_alone || covered && st.connected {
+        (tr("Camera off"), "status_dim")
+    } else if st.connected {
+        (tr("Live"), "status_ok")
+    } else if st.status.1 == "warn" {
+        (tr("Waiting"), "status_warn")
+    } else {
+        (tr("Connecting"), "status_dim")
+    }
+}
+
+/// How a stream is doing at its place: in a word or two, the colour for that, and what's wrong.
+fn doing(source: &SourceRef, waits: bool, covered: bool) -> (String, &'static str, String) {
     let (state, kind) = if waits {
         (tr("Waiting"), "status_dim")
     } else if !source.has_session() {
         (tr("Starting"), "status_dim")
-    } else if st.recovering {
-        (tr("Reconnecting"), "status_warn")
-    } else if trouble {
-        (tr("Waiting"), "status_warn")
-    } else if let Some(fps) = st.fps_text.parse::<f32>().ok().filter(|_| st.connected) {
-        (tr("{fps} fps").field("fps", fps.round()), "status_ok")
-    } else if st.connected || st.camera_off {
-        (tr("Live"), "status_ok")
     } else {
-        (tr("Connecting"), "status_dim")
+        word(source, covered)
     };
-    (state, kind, if trouble { st.status.0.clone() } else { String::new() })
+    let st = source.state.borrow();
+    let fps = st.fps_text.parse::<f32>().ok().filter(|_| kind == "status_ok");
+    let trouble = matches!(st.status.1.as_str(), "warn" | "err") && !st.connected;
+    (fps.map_or(state, |fps| tr("{fps} fps").field("fps", fps.round())), kind, if trouble { st.status.0.clone() } else { String::new() })
 }
 
 /// The place a callback is about, its first argument. A list that shuts says -1.

@@ -1926,6 +1926,27 @@ fn faces_are_followed_only_while_effects_are_lighter_and_every_owner_needs_only_
 }
 
 #[test]
+fn faces_are_counted_next_to_the_bodies_once_a_few_looks_in_a_row_found_them() {
+    let r = faces_ready();
+    r.v.want_people("Privacy blur", true);
+    feed_answered(&r, 1);
+    assert!(r.backend.log.lock().unwrap().faced.is_empty(), "nobody wants them");
+    r.v.want_faces("Privacy blur", true);
+    let mut seen = Vec::new();
+    for _ in 0..STEADY_FACES {
+        r.people.lock().unwrap().clear();
+        feed_answered(&r, 1);
+        seen.push(r.v.faces_seen("a"));
+    }
+    assert_eq!(seen, [0, 0, 1]);
+    assert!(!r.people.lock().unwrap().is_empty() && !r.v.following_heads(), "the people are still whole bodies");
+    r.v.want_faces("Privacy blur", false);
+    r.people.lock().unwrap().clear();
+    feed_answered(&r, 1);
+    assert_eq!(r.v.faces_seen("a"), 0);
+}
+
+#[test]
 fn following_faces_runs_the_face_finder_and_checks_the_body_once_a_second() {
     let r = faces_ready();
     r.v.fake_clock();

@@ -265,8 +265,6 @@ class CameraSessionController(
     private var stillSetup: ((Boolean) -> Unit)? = null
     // Automatic changes waiting for the photo under way to end (camera thread)
     private val photoHold = PhotoHold<() -> Unit>()
-    // The newest result of the repeating request: what auto exposure and focus settled on, for photos
-    @Volatile private var lastResult: TotalCaptureResult? = null
 
     @Volatile private var currentCamera: CameraEntry? = null
 
@@ -1296,7 +1294,7 @@ class CameraSessionController(
     }
 
     private fun clearMeasurements() {
-        lastResult = null; lastCCM = null; lastMeasuredGains = null; lastMeasuredWb = null
+        lastCCM = null; lastMeasuredGains = null; lastMeasuredWb = null
         activeLens = null; lensFocus = null; frameExposure = null; afState = null; aeState = null
     }
 
@@ -2286,7 +2284,7 @@ class CameraSessionController(
     // The lens a multi-lens camera streams from, as the session's outputs name it; null for the camera itself
     fun stillPhysicalId(): String? = currentCamera?.let { if (it.logicalId != null) it.id else null }
     fun stillActiveLens(): String? = activeLens
-    fun stillOpticalRatio(): Float = zoom.ratio
+    fun stillOpticalRatio(): Float = CameraRequestSelection.clamp(zoom.ratio, 1f, currentCamera?.zoomRatioMax ?: 1f)
     // What decides whether photo outputs fit next to the stream: the lens, the stream's size and its codec
     fun stillStreamKey(): String = "${currentCamera?.id}|${streamWidth}x$streamHeight|$codec${if (overdriveActive) "|overdrive" else ""}"
 
@@ -2295,10 +2293,7 @@ class CameraSessionController(
         val iso = currentIso
         val shutter = currentShutterNs
         if (iso != null && shutter != null && !overdriveActive) return StillExposure(shutter, iso)
-        val result = lastResult ?: return null
-        val e = result.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: return null
-        val s = result.get(CaptureResult.SENSOR_SENSITIVITY) ?: return null
-        return StillExposure(e, s)
+        return frameExposure?.held?.let(StillExposure::of)
     }
 
     // The shutter the stream's requests set by hand, which a photo's shot without its own exposure keeps; 0 = auto
@@ -2458,7 +2453,6 @@ class CameraSessionController(
             }
             appliedFpsRange = result.get(CaptureResult.CONTROL_AE_TARGET_FPS_RANGE)
             if (!switching) {
-                lastResult = result
                 val ccm = result.get(CaptureResult.COLOR_CORRECTION_TRANSFORM)
                 val gains = result.get(CaptureResult.COLOR_CORRECTION_GAINS)
                 if (ccm != null) lastCCM = ccm

@@ -216,7 +216,7 @@ class Kinds:
         if how == "read-only":
             self.rig.lab.read_only(self.desktop.profile, but=self.desktop.log.parent)
         else:
-            self.rig.lab.trick("slow", 1500 if how == "slow" else -1)  # the window waits for each save, and an action for 5 s at most
+            self.rig.lab.trick("slow", 1500 if how == "slow" else -1)
         problem, warned = "", False
         try:
             for _ in range(3):

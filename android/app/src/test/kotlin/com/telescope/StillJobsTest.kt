@@ -121,6 +121,19 @@ class StillJobsTest {
     }
 
     @Test
+    fun `file numbers stay plain on a phone with digits of its own`() {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.forLanguageTag("ar-EG"))
+        try {
+            val jobs = jobs()
+            val id = jobs.start(1, 0)!!
+            writeFile(jobs, id, "jpg", 1)
+            val name = jobs.status(id, "pc")!!.files.single().name
+            assertTrue(name.endsWith("_01.jpg"), name)
+        } finally { java.util.Locale.setDefault(before) }
+    }
+
+    @Test
     fun `files are named after when the request started, without the id`() {
         val jobs = jobs()
         val id = jobs.start(2, 0)!!

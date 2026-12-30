@@ -382,7 +382,7 @@ fn its_tile_says_when_no_camera_carries_it_any_more_and_drops_the_old_picture() 
     r.w.with_flow(|flow, host| flow.stop_stream(host, Some("pixel")));
     r.pump();
     assert_eq!(tile()["output"], "not going out");
-    assert_eq!(tile()["state"], "All its cameras go to a virtual camera of their own. Take one of them out there.");
+    assert_eq!(tile()["state"], "All its cameras have their own virtual camera. Take one off its virtual camera.");
     assert!(!r.tile_pictured(&id), "the last picture stayed on the tile");
     r.w.with_flow(|flow, host| flow.start_next_to(host, "pixel"));
     r.until("it goes out again", |_| tile()["output"] == "to Telescope" && tile()["state"].is_empty());
@@ -494,7 +494,7 @@ fn the_editor_says_why_nothing_carries_the_picture() {
     pick(&r, 0, &id);
     call(&r, "picture-show", &[]);
     let says = r.text("picture-status");
-    assert_eq!(says, "All its cameras go to a virtual camera of their own. Take one of them out there.");
+    assert_eq!(says, "All its cameras have their own virtual camera. Take one off its virtual camera.");
     let there = |name: &str| r.w.ui_property("composite", "editor", name);
     let Some(SValue::Model(layouts)) = there("layouts") else { panic!("the list") };
     use slint::Model;
@@ -614,10 +614,11 @@ fn stage(shot: &telescope_shell::offscreen::Picture) -> (u32, u32, Vec<String>) 
     ((x1 + 1 - x0) as u32, (y1 + 1 - y0) as u32, wrong)
 }
 
-#[test]
-fn the_picture_in_the_editor_has_its_own_shape_with_nothing_around_it() {
+telescope_core::shares!(the_picture_in_the_editor_has_its_own_shape_with_nothing_around_it: a, b, c, d);
+
+fn the_picture_in_the_editor_has_its_own_shape_with_nothing_around_it(share: telescope_core::testing::Share) {
     let mut wrong = Vec::new();
-    for (w, h) in [(1920, 1080), (1440, 1080), (1080, 1080), (1080, 1920)] {
+    for (w, h) in share.of([(1920, 1080), (1440, 1080), (1080, 1080), (1080, 1920)]) {
         let green = json!({"name": "Green", "tiles": [], "background": "#00ff00"});
         let config = json!({"plugins": {"on": ["composite"]}, "selected_device": "pixel", "cameras": joined(),
             "plugin_configs": {"composite": {"on": true, "layout": green, "layouts": [green]}}});
@@ -982,4 +983,20 @@ fn the_only_camera_under_the_picture_is_neither_dragged_nor_taken_from_a_place_p
     // Dragged onto another camera it changes places with that one, which carries the picture then
     call(&r, "camera-swap", &[SValue::Number(4.0), SValue::Number(1.0)]);
     assert_eq!((places(&r)[1].as_str(), places(&r)[4].as_str()), ("Third", "Pixel"));
+}
+
+#[test]
+fn a_camera_that_isnt_there_doesnt_count_as_one_that_can_carry_the_picture() {
+    // Unplugged, or a phone that isn't reached
+    for (name, away) in [("pic-away-gone", "gone"), ("pic-away-off", "third")] {
+        let r = opened(name, json!([{"source": "pixel"}, {"source": "oneplus", "output": 1}, {"source": away}]), true);
+        stream(&r, if away == "gone" { 2 } else { 3 });
+        if away == "third" {
+            call(&r, "tile-stop", &[SValue::String(away.into())]);
+            r.until("it's off", |r| r.streaming().len() == 2);
+        }
+        assert_eq!(why_not(&r, 2, "pixel"), NEEDS_ONE, "{away}");
+        call(&r, "camera-swap", &[SValue::Number(1.0), SValue::Number(2.0)]);
+        assert!(r.w.streams.flow.borrow().sessions.streams.iter().any(|s| s.id_str() == "pixel" && s.slot() == 0), "{away}");
+    }
 }

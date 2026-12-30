@@ -74,6 +74,10 @@ When the AI changes a control you can see, that control gets an outline for a se
 | revert | Undoes what **set** and **run_action** changed, newest first |
 | actions, run_action | The actions keyboard shortcuts run |
 
+{% <upcoming version="5.5.0"> %}
+**run_action** can take the `camera` to run on, by its name. **actions** lists the cameras and which actions can.
+{% </upcoming> %}
+
 A plugin that's switched off has no settings in **describe**.
 
 **stats** and **watch** need a stream. They work with the Stats card off. At `level: nerd` they add stage times, processor use and memory. Effects then run while they collect, even if no app is using the camera.

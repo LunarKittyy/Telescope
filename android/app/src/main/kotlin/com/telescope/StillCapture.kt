@@ -97,6 +97,7 @@ class StillCapture(
                             val cameraId: String, var array: SensorBox?, var maxResArray: SensorBox?) {
         var physicalId = controller.stillPhysicalId()
         var pinnedLens = false
+        var unzoomed = false          // the photo leaves the stream's zoom out, on the same lens
         var lensRatio: Float? = if (request.wholePhoto) 1f else null
         var active = true
         var attempt = 0               // a go without the best quality modes after a stall is the second
@@ -251,10 +252,13 @@ class StillCapture(
         armTimeout(r)
         try {
             if (request.extension != null) { shootExtension(r, device); return }
-            if (request.wholePhoto && cam.logicalId == null && controller.stillOpticalRatio() > 1f) {
-                if (!pinPreviewLens(r, cam)) return
-                alone(r)
-                return
+            if (request.wholePhoto) when (wholePhotoOf(cam)) {
+                WholePhoto.AS_STREAMED -> {}
+                WholePhoto.ONLY_LENS -> r.unzoomed = true
+                WholePhoto.ACTIVE_LENS -> {
+                    if (pinPreviewLens(r, cam)) alone(r)
+                    return
+                }
             }
             // Two JPEG outputs in one session aren't a combination Camera2 promises, and they brought down an S10+'s camera service
             if (controller.stillVideoIsJpeg() && request.format != null) { alone(r); return }
@@ -285,6 +289,9 @@ class StillCapture(
             end(r, "failed", "The phone couldn't take the photo")
         }
     }
+
+    private fun wholePhotoOf(cam: CameraEntry): WholePhoto = WholePhoto.of(controller.stillOpticalRatio(), cam.logicalId != null,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) manager.getCameraCharacteristics(cam.id).physicalCameraIds else emptySet())
 
     private fun pinPreviewLens(r: Run, cam: CameraEntry): Boolean {
         fun unsupported(): Boolean {
@@ -325,7 +332,7 @@ class StillCapture(
 
     private fun photoRequest(r: Run, device: CameraDevice, template: Int): CaptureRequest.Builder =
         controller.stillRequest(device, template, wholePhoto = r.request.wholePhoto).also { builder ->
-            if (r.pinnedLens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, 1f)
+            if ((r.pinnedLens || r.unzoomed) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, 1f)
         }
 
     // Images still being written hold their reader's buffers, so the readers close after them
@@ -576,7 +583,7 @@ class StillCapture(
             if (only != null) addTarget(only) else r.outputs!!.list.forEach { addTarget(it.reader.surface) }
             // A long or bracketed exposure would flash through the video: those frames stay out of it
             if (only == null && streamTargets && shot.exposureNs == null &&
-                !(req.wholePhoto && controller.stillHasDigitalCrop())) controller.stillStreamTargets().forEach { addTarget(it) }
+                !r.unzoomed && !(req.wholePhoto && controller.stillHasDigitalCrop())) controller.stillStreamTargets().forEach { addTarget(it) }
             set(CaptureRequest.JPEG_QUALITY, req.quality.toByte())
             set(CaptureRequest.JPEG_ORIENTATION, req.rotation)
             if (req.nrHq) set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY)
@@ -853,9 +860,10 @@ class StillCapture(
         val type = StillOptions.EXTENSIONS.entries.first { it.value == r.request.extension }.key
         val ext = manager.getCameraExtensionCharacteristics(cam.logicalId ?: cam.id)
         val keys = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ext.getAvailableCaptureRequestKeys(type) else emptySet()
-        val lensRatio = controller.stillRequest(device, CameraDevice.TEMPLATE_STILL_CAPTURE)
+        val whole = if (r.request.desktopTransforms) wholePhotoOf(cam) else WholePhoto.AS_STREAMED
+        val lensRatio = if (whole == WholePhoto.ONLY_LENS) 1f else controller.stillRequest(device, CameraDevice.TEMPLATE_STILL_CAPTURE)
             .get(CaptureRequest.CONTROL_ZOOM_RATIO)
-        if (r.request.desktopTransforms && (cam.logicalId != null || lensRatio != null && lensRatio > 1f))
+        if (r.request.desktopTransforms && (cam.logicalId != null || whole == WholePhoto.ACTIVE_LENS))
             return end(r, "unsupported", "This photo mode can't select the preview's physical lens")
         val size = r.caps.extensionSizes[r.request.extension] ?: StillCatalog.extensionSize(ext, type)
             ?: return end(r, "unsupported", "This lens has no '${r.request.extension}' mode")

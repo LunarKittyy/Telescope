@@ -5,7 +5,7 @@ use telescope_core::i18n::Fields;
 use crate::cube::{read_cube, write_cube, CubeLut, ReadError};
 use crate::editors::{Change, Curve, Kind, Wheel};
 use crate::grade::{self, Grade, CHANNELS, LINEAR, MASTER_DEFAULT, MASTER_RANGE, WHEELS};
-use crate::shared::{number_in, read_soon, with_props, Paired, FILE_WAIT};
+use crate::shared::{kept, number_in, read_soon, with_props, LateFiles, Paired, FILE_WAIT};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -165,6 +165,7 @@ enum Ask {
 }
 
 /// A saved .cube file's parse, for as long as the file is the same.
+#[derive(Clone)]
 struct Parsed {
     path: String,
     stamp: (u128, u64),
@@ -211,6 +212,7 @@ pub struct ColourGradingPlugin {
     /// The saved LUT is being read on a thread (lut_gen says which read counts); nothing is published until it lands.
     lut_gen: u64,
     lut_loading: bool,
+    late: LateFiles<Arc<CubeLut>>,
     lut_slot: Arc<Mutex<Vec<LutRead>>>,
     lut_left: Vec<LeftGrade>,
     stage_slot: Arc<Mutex<Option<(u64, ColourStage)>>>,
@@ -261,6 +263,7 @@ impl ColourGradingPlugin {
             stage_busy: false,
             lut_gen: 0,
             lut_loading: false,
+            late: LateFiles::new(kept),
             lut_slot: Arc::new(Mutex::new(Vec::new())),
             lut_left: Vec::new(),
             stage_slot: Arc::default(),
@@ -328,8 +331,14 @@ impl ColourGradingPlugin {
         self.stage_gen += 1;
         // the grade isn't whole until the LUT is in: landing it publishes, and the last camera's mustn't stay on till then
         if self.lut_loading {
-            host.set_colour_stage(OWNER, None, 0, None);
+            // A camera behind the panels keeps the grade it had until redo
+            if !self.late.is_copy() {
+                host.set_colour_stage(OWNER, None, 0, None);
+            }
             return;
+        }
+        if let Some(lut) = &self.grade.lut {
+            self.late.know(&self.lut_path, lut);
         }
         let wanted = self.on && !self.grade.is_identity();
         let poster = self.auto.poster.clone().filter(|_| wanted);
@@ -443,6 +452,11 @@ impl ColourGradingPlugin {
     fn read_saved_lut(&mut self, wait: Duration) {
         let path = self.lut_path.clone();
         let read = self.lut_reading(&path);
+        if self.late.is_copy() {
+            let came = self.late.get(&path, move || read().and_then(|(_, lut)| lut.ok()));
+            (self.lut_loading, self.grade.lut) = (came.is_none(), came.flatten());
+            return;
+        }
         let came = match self.auto.poster.clone() {
             Some(poster) => {
                 self.lut_gen += 1;
@@ -1121,8 +1135,19 @@ impl Plugin for ColourGradingPlugin {
         }
     }
 
+    fn copy(&self, camera: &str) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(ColourGradingPlugin {
+            grade: self.grade.clone(), lut_path: self.lut_path.clone(), parsed: self.parsed.clone(), page: self.page, paired: self.paired.clone(), late: self.late.at(camera), ..ColourGradingPlugin::new()
+        }))
+    }
+
+    fn redo(&mut self, host: &mut dyn Host) {
+        self.publish(host);
+    }
+
     fn setup(&mut self, host: &mut dyn Host) {
         self.auto.poster = host.poster();
+        self.late.poster = self.auto.poster.clone();
         self.auto.ready = host.is_streaming() && host.focused_source_id().is_some();
         self.show(host, &ColourGradingPlugin::fixed_props());
         self.show_all(host);
@@ -1150,6 +1175,7 @@ impl Plugin for ColourGradingPlugin {
 
     fn on_event(&mut self, host: &mut dyn Host, event: &Event) {
         self.catch_up(host);
+        self.late.on_event(host, NAME, event);
         if let Some(on) = self.paired.hear(event) {
             self.show(host, &json!({"active": on}));
         }

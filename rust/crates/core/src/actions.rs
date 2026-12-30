@@ -51,7 +51,8 @@ pub fn toggle_wanted(params: &Value, is_on: bool, held: &mut Option<bool>) -> bo
     }
 }
 
-/// A held key came back up: where the switch was before the hold, to put it back there (None when it wasn't a hold).
+/// A held key came back up: where the switch was before the hold, to put it back there (None when it wasn't a hold). With `"lost": true` in
+/// its params the key came up by itself, for example since the window lost the keyboard: what hides or mutes stays as it is then.
 pub fn hold_released(params: &Value, held: &mut Option<bool>) -> Option<bool> {
     if params.get("mode").and_then(Value::as_str) != Some("hold") {
         return None;
@@ -323,6 +324,32 @@ pub fn slider_text(label: &str, readout: &str) -> String {
     tr("{label}: {value}").field("label", label).field("value", readout)
 }
 
+/// The groups of actions that are about one camera's picture or controls, so a shortcut can name the camera.
+const ONE_CAMERA: [&str; 11] = ["camera", "transforms", "background", "chroma_key", "colour_grading", "filters", "name_tag", "desk", "fun_pack", "photos", "presets"];
+
+/// Those among them that need the camera in the preview: they work on its live picture, or on the preview itself.
+const ONLY_SHOWN: [&str; 6] = ["colour_grading.compare", "desk.mark", "fun_pack.plate", "fun_pack.clone", "fun_pack.clean", "fun_pack.smear"];
+
+/// What may go to another camera when the one it names isn't on: nothing here shows more of the picture, brings something hidden back or stops it.
+/// An action that isn't listed never does.
+const HARMLESS_ELSEWHERE: [&str; 13] = ["camera.torch", "camera.exposure_mode", "camera.iso", "camera.shutter", "camera.compensation", "camera.wb_mode",
+    "camera.temperature", "camera.tint", "camera.focus_mode", "camera.focus", "camera.noise_reduction", "camera.sharpening", "camera.low_light"];
+
+/// Whether a shortcut for this action can name the camera it is for.
+pub fn about_one_camera(id: &str) -> bool {
+    id.split_once('.').is_some_and(|(group, _)| ONE_CAMERA.contains(&group)) && !ONLY_SHOWN.contains(&id)
+}
+
+/// Where an action for a named camera goes: there while it streams. When it hasn't streamed since Telescope started, a harmless one goes to the only
+/// other camera that does. None: nowhere.
+pub fn camera_for<'a>(id: &str, named: &'a str, streaming: &[&'a str], streamed_before: bool) -> Option<&'a str> {
+    match streaming {
+        on if on.contains(&named) => Some(named),
+        [only] if !streamed_before && HARMLESS_ELSEWHERE.contains(&id) => Some(only),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -454,5 +481,26 @@ mod tests {
             let pos = val_to_log_pos(value, 2000.0, 50.0, 6400.0);
             assert!(near(log_pos_to_val(pos, 2000.0, 50.0, 6400.0), value, 0.003), "{value}");
         }
+    }
+
+    #[test]
+    fn an_action_goes_to_the_camera_it_names_or_a_harmless_one_to_the_only_other() {
+        assert_eq!(camera_for("transforms.zoom", "a", &["a", "b"], true), Some("a"));
+        assert_eq!(camera_for("camera.torch", "a", &["b"], false), Some("b"));
+        assert_eq!(camera_for("camera.torch", "a", &["b"], true), None, "it was on, so another one isn't what's meant");
+        assert_eq!(camera_for("camera.torch", "a", &["b", "c"], false), None);
+        assert_eq!(camera_for("camera.torch", "a", &[], false), None);
+        for id in ["transforms.zoom", "transforms.reset", "camera.lens", "camera.stabilization", "presets.apply", "background.mode", "chroma_key.on", "filters.on", "something.new"] {
+            assert_eq!(camera_for(id, "a", &["b"], false), None, "{id}");
+        }
+    }
+
+    #[test]
+    fn what_is_for_every_camera_or_the_shown_one_never_names_one() {
+        for id in ["microphone.mute", "privacy_blur.now", "streaming.camera", "streaming.start_stop", "layouts.apply", "phone.pick", "desk.mark", "colour_grading.compare", "framing.on"] {
+            assert!(!about_one_camera(id), "{id}");
+        }
+        assert!(HARMLESS_ELSEWHERE.iter().all(|id| about_one_camera(id)));
+        assert!(about_one_camera("camera.torch") && about_one_camera("presets.apply") && about_one_camera("desk.on"));
     }
 }

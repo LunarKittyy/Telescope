@@ -313,6 +313,8 @@ pub struct UpdatesPlugin {
     manual: bool,
     phase: Phase,
     relaunch_argv: Option<Vec<String>>,
+    /// An update went in and waits for Telescope to be opened again; another one would replace the only version that is known to start.
+    reopen_first: bool,
     progress: (u64, u64),
     cancel: Arc<AtomicBool>,
     done: Arc<Mutex<Vec<Done>>>,
@@ -358,6 +360,7 @@ impl UpdatesPlugin {
             manual: false,
             phase: Phase::Idle,
             relaunch_argv: None,
+            reopen_first: false,
             progress: (0, 0),
             cancel: Arc::new(AtomicBool::new(false)),
             done: Arc::new(Mutex::new(Vec::new())),
@@ -565,7 +568,8 @@ impl UpdatesPlugin {
         if !self.auto_check || self.built_channel == "dev" || self.busy() {
             return;
         }
-        if !self.checked || now() - self.last_check >= CHECK_INTERVAL_S {
+        // A last check in the future is from a clock that has been put right since
+        if !self.checked || !(0.0..CHECK_INTERVAL_S).contains(&(now() - self.last_check)) {
             self.check(host, false);
         }
     }
@@ -646,7 +650,7 @@ impl UpdatesPlugin {
                 self.checked = true;
                 self.last_check = now();
                 host.schedule_save();
-                let newer = self.backend.is_newer(manifest.as_ref()) && manifest.as_ref().is_some_and(|m| self.backend.asset(m).is_some());
+                let newer = !self.reopen_first && self.backend.is_newer(manifest.as_ref()) && manifest.as_ref().is_some_and(|m| self.backend.asset(m).is_some());
                 self.available = if newer { manifest.clone() } else { None };
                 self.rolled_back = if self.backend.was_rolled_back(manifest.as_ref()) { manifest.clone() } else { None };
                 self.latest = manifest;
@@ -756,6 +760,7 @@ impl UpdatesPlugin {
             // The new version is in place; staying open beats quitting with nothing to replace us
             log::error!("Couldn't restart after the update: {e}");
             self.phase = Phase::Idle;
+            (self.reopen_first, self.available) = (true, None);
             self.error = tr("Updated. Close and reopen Telescope to finish.");
             self.refresh(host);
             return;
@@ -1133,6 +1138,15 @@ mod tests {
     }
 
     #[test]
+    fn a_clock_put_back_doesnt_stop_the_daily_check() {
+        let (mut plugin, mut host, fake) = env();
+        plugin.maybe_auto_check(&mut host);
+        plugin.last_check = now() + 365.0 * 86400.0;
+        plugin.maybe_auto_check(&mut host);
+        assert_eq!(fake.channels.lock().unwrap().len(), 2);
+    }
+
+    #[test]
     fn each_launch_checks_even_if_the_last_check_was_recent() {
         let (mut plugin, mut host, fake) = env();
         plugin.set_config(&json!({"last_check": now() - 60.0})).unwrap();
@@ -1402,6 +1416,12 @@ mod tests {
         assert_eq!(quits(&host), 0);
         assert!(!plugin.busy());
         assert!(plugin.status_text(&host).0.contains("reopen Telescope"));
+        // Another update now would throw away the version from before, which a roll-back needs
+        let installs = *fake.installs.lock().unwrap();
+        plugin.update_now(&mut host);
+        plugin.check(&mut host, false);
+        plugin.update_now(&mut host);
+        assert_eq!((*fake.installs.lock().unwrap(), installs), (1, 1));
     }
 
     #[test]

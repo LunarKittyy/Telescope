@@ -289,7 +289,6 @@ fn the_cpu_fun_effects_make_pythons_pictures() {
     let mut seen = 0;
     for case in fun["cases"].as_array().unwrap() {
         let effect = case["effect"].as_str().unwrap();
-        let point = |v: &Value| (v[0].as_f64().unwrap(), v[1].as_f64().unwrap());
         let look = Look {
             effect: effect.into(),
             plate: case["plate"].as_bool().unwrap().then(|| plate.clone()).or_else(|| (effect == "cloak" || effect == "clones").then(|| plate.clone())),
@@ -299,9 +298,6 @@ fn the_cpu_fun_effects_make_pythons_pictures() {
             brightness: case["brightness"].as_i64().unwrap(),
             spread: case["spread"].as_i64().unwrap(),
             across: case["across"].as_bool().unwrap(),
-            lines: case["lines"].as_array().unwrap().iter().map(|l| (point(&l[0]), point(&l[1]))).collect(),
-            heads: case["heads"].as_array().unwrap().iter().map(|l| (point(&l[0]), l[1].as_f64().unwrap())).collect(),
-            reset: 0,
         };
         let mut e = Effect::named(effect).unwrap();
         let mut shown = None;

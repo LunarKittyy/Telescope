@@ -112,6 +112,9 @@ msgstr ""
 msgid "A newer Telescope is already installed. This copy is left unchanged. Open the installed Telescope from the Start menu."
 msgstr ""
 
+msgid "A newer version arrived in the meantime. Review it again."
+msgstr ""
+
 #, python-brace-format
 msgid "A phone is plugged in. If it's {phone}, Telescope can use the cable instead of Wi-Fi from now on."
 msgstr ""
@@ -120,9 +123,6 @@ msgid "A phone ran out of ISO range or the two phones have no shutter speed in c
 msgstr ""
 
 msgid "A phone that's still plugged in keeps access until you unplug it."
-msgstr ""
-
-msgid "A plugin can do anything on your computer. Only switch it on if you trust its source."
 msgstr ""
 
 #, python-brace-format
@@ -146,9 +146,6 @@ msgid "A smaller number lets in more light and blurs the background more."
 msgstr ""
 
 msgid "A smaller share is sharper but noisier."
-msgstr ""
-
-msgid "A stick figure takes your place."
 msgstr ""
 
 msgid "A stream started while the update downloaded. Stop streaming and update again."
@@ -292,7 +289,7 @@ msgstr ""
 msgid "All frame steps"
 msgstr ""
 
-msgid "All its cameras go to a virtual camera of their own. Take one of them out there."
+msgid "All its cameras have their own virtual camera. Take one off its virtual camera."
 msgstr ""
 
 msgid "All phones"
@@ -390,7 +387,7 @@ msgstr ""
 msgid "An app is using the camera or the mic is live"
 msgstr ""
 
-msgid "An effect or layout fills the background in"
+msgid "An effect or layout fills in the background"
 msgstr ""
 
 msgid "An optional smaller line under your name, like your role."
@@ -886,6 +883,9 @@ msgstr ""
 msgid "Camera access is switched off on {phone}"
 msgstr ""
 
+msgid "Camera and mic off"
+msgstr ""
+
 msgid "Camera frame rate"
 msgstr ""
 
@@ -1049,6 +1049,9 @@ msgid "Change the keys that show this layout."
 msgstr ""
 
 msgid "Change the look of the picture with colour wheels, curves and LUT files."
+msgstr ""
+
+msgid "Change the phone's camera settings and take photos"
 msgstr ""
 
 #, python-brace-format
@@ -2399,7 +2402,7 @@ msgstr ""
 msgid "Fit its shape"
 msgstr ""
 
-msgid "Five more, with no virtual camera each. They go into One picture or to programs such as OBS."
+msgid "Five more cameras with no virtual camera. They go into One picture or to programs such as OBS."
 msgstr ""
 
 msgid "Fix a text or add a language without any coding."
@@ -2972,9 +2975,6 @@ msgstr ""
 msgid "How much each press changes it"
 msgstr ""
 
-msgid "How much of it is in the colour, from 0 to 255."
-msgstr ""
-
 msgid "How much of the stream is cut off at its bottom, in percent of its height."
 msgstr ""
 
@@ -2985,6 +2985,9 @@ msgid "How much of the stream is cut off at its right side, in percent of its wi
 msgstr ""
 
 msgid "How much of the stream is cut off at its top, in percent of its height."
+msgstr ""
+
+msgid "How much of this colour is mixed in, from 0 to 255."
 msgstr ""
 
 msgid "How much room there is between and inside controls"
@@ -3188,11 +3191,22 @@ msgstr ""
 msgid "Is this {name} again?"
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"It can:\n"
+"{permissions}"
+msgstr ""
+
 msgid "It couldn't start."
 msgstr ""
 
 msgid "It has no virtual camera of its own."
 msgstr ""
+
+msgid "It hides part of the picture. Your cameras are off until you turn them on."
+msgid_plural "Some of them hide part of the picture. Your cameras are off until you turn them on."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "It isn't connected."
 msgstr ""
@@ -3203,7 +3217,7 @@ msgid_plural "It needs plugins called {plugins}, which this version of Telescope
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "It needs no virtual camera of its own. While others stream it starts right away."
+msgid "It needs no virtual camera of its own. While others stream, it starts right away."
 msgstr ""
 
 #, python-brace-format
@@ -3216,6 +3230,9 @@ msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "It runs inside Telescope and can change what your camera shows. Only switch it on if you trust the person who made it."
+msgstr ""
 
 msgid "It starts in the tray without opening the window."
 msgstr ""
@@ -3948,6 +3965,10 @@ msgstr ""
 msgid "More on this camera"
 msgstr ""
 
+#, python-brace-format
+msgid "More than one camera is called {name}. Use one of these ids: {ids}"
+msgstr ""
+
 msgid "Morning light"
 msgstr ""
 
@@ -4030,6 +4051,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Needs attention"
+msgstr ""
+
+msgid "Needs no permissions"
 msgstr ""
 
 #, python-brace-format
@@ -4196,6 +4220,13 @@ msgid "No steady picture to analyse. Try again while nothing moves."
 msgstr ""
 
 msgid "No stream"
+msgstr ""
+
+msgid "No video"
+msgstr ""
+
+#, python-brace-format
+msgid "No video from {name}"
 msgstr ""
 
 msgid "No wait"
@@ -4461,9 +4492,6 @@ msgid "Off until you pick where it goes."
 msgstr ""
 
 msgid "Off until you restart Telescope because the graphics card failed"
-msgstr ""
-
-msgid "Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away."
 msgstr ""
 
 msgid "Offline"
@@ -5356,6 +5384,9 @@ msgstr ""
 msgid "Quit Telescope?"
 msgstr ""
 
+msgid "Quit or restart Telescope and show or hide its window"
+msgstr ""
+
 msgid "Quitting stops the stream to your apps."
 msgstr ""
 
@@ -5391,6 +5422,9 @@ msgstr ""
 msgid "RTSP address"
 msgstr ""
 
+msgid "RTSP, RTMP or HTTP"
+msgstr ""
+
 msgid "RTSP, SRT, RTMP or HTTP"
 msgstr ""
 
@@ -5420,6 +5454,9 @@ msgid "Read every setting"
 msgstr ""
 
 msgid "Read only"
+msgstr ""
+
+msgid "Read other plugins' settings, apply presets and move a phone's settings"
 msgstr ""
 
 msgid "Read stats"
@@ -5754,6 +5791,9 @@ msgstr ""
 msgid "Revert"
 msgstr ""
 
+msgid "Review update"
+msgstr ""
+
 msgid "Right column"
 msgstr ""
 
@@ -5826,6 +5866,11 @@ msgstr ""
 msgid "Save and load groups of settings with one click."
 msgstr ""
 
+msgctxt "layout"
+msgid "Save as new"
+msgstr ""
+
+msgctxt "preset"
 msgid "Save as new"
 msgstr ""
 
@@ -5999,6 +6044,9 @@ msgid "See numbers about the stream as it runs: frames in and out, dropped frame
 msgstr ""
 
 msgid "See the live picture in the middle of the window and turn the camera on and off with the button under it."
+msgstr ""
+
+msgid "See the new permissions this update needs before it's installed."
 msgstr ""
 
 msgid "Select APK"
@@ -6427,6 +6475,9 @@ msgstr ""
 msgid "Show all plugins"
 msgstr ""
 
+msgid "Show desktop notifications"
+msgstr ""
+
 msgid "Show every number that can be measured, including what each plugin costs."
 msgstr ""
 
@@ -6468,6 +6519,9 @@ msgid "Show settings"
 msgstr ""
 
 msgid "Show stripes on areas that are about to clip to white."
+msgstr ""
+
+msgid "Show that camera in the preview to mark the sheet"
 msgstr ""
 
 msgid "Show the next tooltip sooner"
@@ -6795,6 +6849,9 @@ msgstr ""
 msgid "Start and stop automatically"
 msgstr ""
 
+msgid "Start and stop streams and change the virtual camera"
+msgstr ""
+
 msgid "Start and stop the stream automatically when an app uses the virtual camera."
 msgstr ""
 
@@ -6917,9 +6974,6 @@ msgid "Step out of the picture. The empty room is taken after a short countdown.
 msgstr ""
 
 msgid "Steps"
-msgstr ""
-
-msgid "Stick figure"
 msgstr ""
 
 msgid "Still merging the last brackets. Try again in a moment."
@@ -7370,6 +7424,9 @@ msgstr ""
 msgid "Take this stream out of the picture."
 msgstr ""
 
+msgid "Take video from an app or camera over RTSP, RTMP or HTTP."
+msgstr ""
+
 msgid "Take video from an app or camera over RTSP, SRT, RTMP or HTTP."
 msgstr ""
 
@@ -7779,7 +7836,7 @@ msgstr ""
 msgid "That address is a recording, or a live stream that has ended. Telescope only plays live streams."
 msgstr ""
 
-msgid "That address is a web page. Enter the address of the video itself."
+msgid "That address is a web page. Enter the address of the video itself, which often ends in /video."
 msgstr ""
 
 #, python-brace-format
@@ -8176,6 +8233,15 @@ msgstr ""
 msgid "The microphone stopped."
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"The new version needs these permissions as well:\n"
+"\n"
+"{permissions}\n"
+"\n"
+"Version {version} stays on if you don't update."
+msgstr ""
+
 msgid "The numbers are about this camera while several stream."
 msgstr ""
 
@@ -8188,6 +8254,9 @@ msgid "The old link is gone, but the new links only work until Telescope closes 
 msgstr ""
 
 msgid "The older layout of that name is gone after this."
+msgstr ""
+
+msgid "The one in the preview"
 msgstr ""
 
 msgid "The phone already has a newer Telescope app."
@@ -8690,6 +8759,10 @@ msgstr ""
 msgid "These are the same for every layout."
 msgstr ""
 
+#, python-brace-format
+msgid "These can also name a camera that isn't in the preview: {cards}"
+msgstr ""
+
 #. framing guides drawn over the preview; "4 × 4" is a grid of four by four boxes
 msgid "Thirds"
 msgstr ""
@@ -8803,6 +8876,9 @@ msgid "This computer isn't on a network right now. Pair over USB."
 msgstr ""
 
 msgid "This computer was too slow for H.265"
+msgstr ""
+
+msgid "This computer's version of Telescope can't receive SRT. Add an RTMP stream instead."
 msgstr ""
 
 msgid "This counts for every camera."
@@ -9096,6 +9172,9 @@ msgstr ""
 msgid "Tungsten"
 msgstr ""
 
+msgid "Turn cameras on"
+msgstr ""
+
 msgid "Turn every filter off to see the picture without them."
 msgstr ""
 
@@ -9115,6 +9194,12 @@ msgid "Turn on Wireless debugging and keep the phone on the same network as this
 msgstr ""
 
 msgid "Turn on the phone mic first. With the camera off, the mic is all that streams."
+msgstr ""
+
+msgid "Turn the camera back on."
+msgstr ""
+
+msgid "Turn the camera off for every app. The sound carries on."
 msgstr ""
 
 msgid "Turn the effect off and set every slider back to default."
@@ -9326,7 +9411,15 @@ msgid "Update {name}"
 msgstr ""
 
 #, python-brace-format
+msgid "Update {plugin} to {version}?"
+msgstr ""
+
+#, python-brace-format
 msgid "Updated to {version} automatically. The new version runs after Telescope restarts."
+msgstr ""
+
+#, python-brace-format
+msgid "Updated to {version}. The new version runs after Telescope restarts."
 msgstr ""
 
 msgid "Updated. Close and reopen Telescope to finish."
@@ -9493,6 +9586,10 @@ msgstr ""
 #. keep the <a href="{url}"> link
 #, python-brace-format
 msgid "Version {version} is out. <a href=\"{url}\">Download it from the plugin's release page</a> and install it here."
+msgstr ""
+
+#, python-brace-format
+msgid "Version {version} needs new permissions and waits for you."
 msgstr ""
 
 msgid "Version, log, bug reports and help."
@@ -9709,6 +9806,12 @@ msgstr ""
 msgid "When no app uses the camera (only if Telescope started the stream)"
 msgstr ""
 
+msgid "When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away."
+msgstr ""
+
+msgid "When switched on, it can:"
+msgstr ""
+
 msgid "When the computer or the network can't carry every camera, the ones no app reads and small ones in a layout get smaller first."
 msgstr ""
 
@@ -9852,6 +9955,9 @@ msgid "Working..."
 msgstr ""
 
 msgid "Works away from home on a device that's signed in to your Tailscale."
+msgstr ""
+
+msgid "Works on this camera while the preview shows another one too"
 msgstr ""
 
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
@@ -10043,6 +10149,10 @@ msgid "Zoomed on this computer"
 msgstr ""
 
 msgid "Zoomed on this computer since this lens can't zoom"
+msgstr ""
+
+#. stands for a camera's name in a shortcut, when it has none any more
+msgid "a camera that's gone"
 msgstr ""
 
 msgid "a local socket"
@@ -10424,6 +10534,7 @@ msgctxt "search"
 msgid "mirror upside down"
 msgstr ""
 
+#. one word in a saved preset's summary, after the zoom: "1.5×, mirrored, 90°"
 msgid "mirrored"
 msgstr ""
 
@@ -10658,6 +10769,7 @@ msgstr ""
 msgid "the ISO"
 msgstr ""
 
+#. stands for a camera with no known name, inside another sentence
 msgid "the camera"
 msgstr ""
 
@@ -10679,6 +10791,7 @@ msgstr ""
 msgid "the phone plugged in over USB is a different one"
 msgstr ""
 
+#. fills {what} in "{camera} still shows {what}"
 msgid "the picture from before"
 msgstr ""
 
@@ -10742,6 +10855,7 @@ msgctxt "search"
 msgid "update upgrade new version release download install latest"
 msgstr ""
 
+#. in a saved preset's summary, after the zoom: "1.5×, upside down"
 msgid "upside down"
 msgstr ""
 
@@ -10833,6 +10947,11 @@ msgid "{camera} has an effect on that doesn't work with Cut out."
 msgstr ""
 
 #, python-brace-format
+msgid "{camera} isn't on"
+msgstr ""
+
+#. {what} is a layout's name, a kind of camera or "the picture from before"
+#, python-brace-format
 msgid "{camera} still shows {what}"
 msgstr ""
 
@@ -10923,6 +11042,10 @@ msgstr ""
 
 #, python-brace-format
 msgid "{keys} already does \"{action}\". Pick another key."
+msgstr ""
+
+#, python-brace-format
+msgid "{keys} stopped working in other apps. Look in Settings under Shortcuts."
 msgstr ""
 
 #, python-brace-format
@@ -11066,6 +11189,10 @@ msgid "{n} Mbps"
 msgstr ""
 
 #, python-brace-format
+msgid "{n} cameras are streaming, which is the most at once. Stop one of them first."
+msgstr ""
+
+#, python-brace-format
 msgid "{n} dBm"
 msgstr ""
 
@@ -11155,6 +11282,7 @@ msgstr ""
 msgid "{owner} is moving the zoom and pan"
 msgstr ""
 
+#. the name of a status bar number; {part} is one part of the computer's work
 #, python-brace-format
 msgid "{part}, load"
 msgstr ""
@@ -11347,6 +11475,15 @@ msgstr ""
 
 #, python-brace-format
 msgid "{value} (no longer available)"
+msgstr ""
+
+#, python-brace-format
+msgid "{what} ({camera})"
+msgstr ""
+
+#. {what} is what an action did ("Torch: on"), {camera} where, {missed} the camera that was asked for
+#, python-brace-format
+msgid "{what} ({camera}). {missed} isn't on."
 msgstr ""
 
 #, python-brace-format

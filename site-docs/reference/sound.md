@@ -46,8 +46,18 @@ Noise reduction{{ <button_icon name="denoise" /> }}
 Mute{{ <button_icon name="mic" /> }}
 : Sends silence without disconnecting. It's on the card and in the tray menu, and resets when Telescope restarts.
 
+  {% <upcoming version="5.5.0"> %}
+  **Mute** stays on after a restart, and works while the mic is off or the phone is reconnecting. The mic then comes on muted.
+  {% </upcoming> %}
+
 Mic only
 : The camera button{{ <button_icon name="camera" /> }} under the preview turns the camera off and keeps the mic. Apps see a waiting screen. Press it before starting and the button reads **Start mic only**. That's saved for the phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.
+
+  {% <upcoming version="5.5.0"> %}
+  It works for every kind of camera. With several cameras, a webcam or the mic off, every picture turns into the wait screen until you turn the camera back on. That includes cameras you start later, also after a restart.
+
+  With every picture off like that, an app that opens the camera sees the wait screen too. **Start mic only** is different: when an app starts that stream, the phone's camera comes on.
+  {% </upcoming> %}
 
 Tray icon
 : A red dot means the camera is live, a mic means the mic is, crossed out when muted.

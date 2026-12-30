@@ -376,8 +376,9 @@ fn white_balance_left_alone_keeps_the_persons_own_not_neutral() {
     assert!(!f.moved.white_balance, "{:?}", f.moved);
 }
 
-#[test]
-fn a_matrix_of_exposures_casts_and_haze_never_gets_worse_and_the_big_ones_move_clearly_towards_the_original() {
+telescope_core::shares!(a_matrix_of_exposures_casts_and_haze_never_gets_worse_and_the_big_ones_move_clearly_towards_the_original: a, b, c, d);
+
+fn a_matrix_of_exposures_casts_and_haze_never_gets_worse_and_the_big_ones_move_clearly_towards_the_original(share: telescope_core::testing::Share) {
     let by = |ev: f32, g: [f32; 3]| -> Camera {
         let k = 2f32.powf(ev);
         cast([g[0] * k, g[1] * k, g[2] * k])
@@ -397,7 +398,7 @@ fn a_matrix_of_exposures_casts_and_haze_never_gets_worse_and_the_big_ones_move_c
     ];
     for person in [true, false] {
         let scene = Scene { person, ..Scene::default() };
-        for (name, camera, clear) in &cases {
+        for (name, camera, clear) in share.of(&cases) {
             let r = recover(&scene, camera);
             report(&format!("{name} (person {person})"), &r);
             assert!(r.picture.1 <= r.picture.0 * 1.05 + 0.04, "{name} (person {person}) gets worse: {:?}", r.picture);

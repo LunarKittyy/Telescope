@@ -14,7 +14,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use crate::remote::{checked_params, why_missing, why_refused};
+use crate::remote::{camera_called, cameras, checked_params, place, run, why_missing, why_refused, CAMERA};
+use telescope_core::actions::about_one_camera;
 use telescope_core::event::Event;
 use telescope_core::host::{Host, PluginSettings, Poster};
 use telescope_core::i18n::{n_, tr, tr_ctx, Fields};
@@ -317,12 +318,13 @@ pub fn tools() -> Vec<Value> {
         tool("set", "Changes settings, by id, all at once so the camera shows no half-way steps. Every value is checked first and nothing changes unless all of them are fine. Changes show in the camera straight away, which matters in a live call, so make small steps. revert undoes them. Refused when the person has set Telescope to read only.",
              json!({"changes": {"type": "object", "description": "Setting id to new value, such as {\"colour_grading.contrast\": 1.1, \"colour_grading.on\": true}.", "additionalProperties": true}}),
              &["changes"], false),
-        tool("revert", "Puts back what set and run_action changed (including what an action switched that isn't a listed setting), as it was before this session's first change to each. A setting the person or another AI app has moved since is left as it is, even if it has the same value again. A change for a camera that isn't shown, or a plugin that is off, is kept for a later revert. Actions that change something that isn't a saved setting (a mute) are named in not_restored, because they can't be put back. Refused when Telescope is set to read only.",
+        tool("revert", "Puts back what set and run_action changed (including what an action switched that isn't a listed setting), as it was before this session's first change to each. A setting the person or another AI app has moved since is left as it is, even if it has the same value again. A change for a camera that isn't shown, or a plugin that is off, is kept for a later revert. Actions that change something that isn't a saved setting are named in not_restored, because they can't be put back. Refused when Telescope is set to read only.",
              json!({}), &[], false),
         tool("actions", "Lists the actions Telescope can run, like the ones keyboard shortcuts run, with what each takes. Starting or stopping the stream, switching the phone's camera and picking another phone are left to the person.",
              json!({}), &[], true),
         tool("run_action", "Runs one action from actions with its parameters. Refused when Telescope is set to read only.",
-             json!({"action": {"type": "string"}, "params": {"type": "object", "additionalProperties": true}}), &["action"], false),
+             json!({"action": {"type": "string"}, "params": {"type": "object", "additionalProperties": true},
+                    "camera": {"type": "string", "description": "The camera to run it on, by name or id, for the actions that say per_camera. Without it, the one in the preview. It has to be streaming."}}), &["action"], false),
     ]
 }
 
@@ -673,7 +675,7 @@ impl McpPlugin {
             "get" => self.get(host, args),
             "set" => self.set(host, session, args),
             "revert" => Ok(self.revert(host, session)),
-            "actions" => Ok(json!({"actions": list_actions(host)})),
+            "actions" => Ok(json!({"actions": list_actions(host), "cameras": cameras(host).into_iter().map(|(id, name)| json!({"id": id, "name": name})).collect::<Vec<_>>()})),
             "run_action" => self.run_action(host, session, args),
             other => Err(format!("There is no tool called {other:?}.")),
         };
@@ -1018,7 +1020,7 @@ impl McpPlugin {
             return Err(format!("Nothing was changed.\n{}", problems.join("\n")));
         }
         let source = host.focused_source_id();
-        let revs = self.journal_revisions(host);
+        let revs = self.journal_revisions(host, None);
         let before_all = all_configs(host);
         let mut applied: Vec<(String, Value)> = Vec::new();
         let mut done = Vec::new();
@@ -1059,9 +1061,9 @@ impl McpPlugin {
     }
 
     /// The revision of every setting the journal has a step for, as the host has them now: what a write is measured against, to see whether
-    /// somebody else moved the setting before it.
-    fn journal_revisions(&self, host: &dyn Host) -> HashMap<Slot, u64> {
-        self.journal.iter().map(|c| ((c.plugin.clone(), c.key.clone()), host.setting_revision(&c.plugin, &c.key))).collect()
+    /// somebody else moved the setting before it. `camera` is one that isn't in the preview.
+    fn journal_revisions(&self, host: &dyn Host, camera: Option<&str>) -> HashMap<Slot, u64> {
+        self.journal.iter().map(|c| ((c.plugin.clone(), c.key.clone()), revision(host, camera, &c.plugin, &c.key))).collect()
     }
 
     /// A set that went back whole moved its settings there and back again. The newest step on each of them is still the latest word on it, so it
@@ -1102,7 +1104,7 @@ impl McpPlugin {
             self.next_seq += 1;
             let seq = self.next_seq;
             let rev_before = revs.and_then(|(_, before)| before.get(&(plugin.clone(), key.clone())).copied());
-            let rev = revs.map(|(host, _)| host.setting_revision(&plugin, &key));
+            let rev = revs.map(|(host, _)| revision(host, source.as_deref().filter(|id| host.focused_source_id().as_deref() != Some(*id)), &plugin, &key));
             let latest = self.journal.iter().rposition(|c| c.plugin == plugin && c.key == key && c.source == source);
             let untouched = |c: &Change| c.session == session && c.now == was && (c.rev.is_none() || rev_before.is_none() || c.rev == rev_before);
             match latest.filter(|&i| untouched(&self.journal[i])) {
@@ -1187,7 +1189,9 @@ impl McpPlugin {
                 newest.insert(slot, c);
             }
         }
-        let edited: HashSet<Slot> = newest.into_iter().filter(|(_, c)| c.rev.is_some_and(|rev| rev != host.setting_revision(&c.plugin, &c.key))).map(|(slot, _)| slot).collect();
+        let shown = host.focused_source_id();
+        let now = |c: &Change| revision(host, c.source.as_deref().filter(|id| shown.as_deref() != Some(*id)), &c.plugin, &c.key);
+        let edited: HashSet<Slot> = newest.into_iter().filter(|(_, c)| c.rev.is_some_and(|rev| rev != now(c))).map(|(slot, _)| slot).collect();
         // The edit's own save may have gone out without the mark
         if edited != self.edited {
             self.edited = edited;
@@ -1262,19 +1266,38 @@ impl McpPlugin {
             Some(Value::Object(p)) => p.clone(),
             Some(_) => return Err("params has to be an object of name to value.".into()),
         };
-        let Some((plugin, action)) = host.shortcut_actions().into_iter().find(|(_, a)| a.id == id) else {
+        let wanted = match args.get("camera") {
+            None | Some(Value::Null) => String::new(),
+            Some(Value::String(_)) if !about_one_camera(id) => return Err(format!("{id} isn't for one camera, so it takes no camera.")),
+            Some(Value::String(name)) => camera_called(host, name)?,
+            Some(_) => return Err("camera has to be a camera's name or id.".into()),
+        };
+        let mut asked = given.clone();
+        asked.insert(CAMERA.into(), json!(wanted));
+        let found = host.shortcut_actions().into_iter().find(|(_, a)| a.id == id).map(|(plugin, a)| (Some(plugin), a));
+        let Some(place) = place(host, found, id, &asked, "") else {
             return Err(why_missing(host, id).unwrap_or_else(|| format!("There is no action called {id:?}. actions lists them.")));
         };
-        let params = Value::Object(checked_params(&action, &given, true)?);
-        let revs = self.journal_revisions(host);
-        let before = all_configs(host);
+        let place = place?;
+        let action = &place.action;
+        let params = place.with(checked_params(action, &given, true)?);
         let source = host.focused_source_id();
-        let Some(said) = host.run_action(&plugin, id, &params) else {
-            let why = why_refused(host, Some(&plugin), &action, &params);
-            return Err(why.unwrap_or_else(|| format!("{} can't be used right now (no device, or its control is off).", action.label)));
+        // What it moves on a camera that isn't in the preview is that camera's, and is told apart from what moved here
+        let elsewhere = place.camera_id().filter(|id| source.as_deref() != Some(*id)).map(String::from);
+        let revs = self.journal_revisions(host, None);
+        let revs_there = elsewhere.as_deref().map(|camera| self.journal_revisions(host, Some(camera)));
+        let before = all_configs(host);
+        let before_there = elsewhere.as_deref().map(|camera| configs_at(host, camera));
+        let Some(said) = run(host, &place, &params) else {
+            let why = why_refused(host, place.owner.as_deref(), action, &params);
+            return Err(why.map_or_else(|| format!("{} can't be used right now (no device, or its control is off).", action.label), |why| place.said(why)));
         };
         let moved = moves(host, &before, &all_configs(host));
-        let changed: Vec<Value> = moved.iter().map(|(plugin, key, was, now)| json!({"id": format!("{plugin}.{key}"), "was": was, "now": now})).collect();
+        let moved_there = match (&elsewhere, &before_there) {
+            (Some(camera), Some(before)) => moves(host, before, &configs_at(host, camera)),
+            _ => Vec::new(),
+        };
+        let changed: Vec<Value> = moved.iter().chain(&moved_there).map(|(plugin, key, was, now)| json!({"id": format!("{plugin}.{key}"), "was": was, "now": now})).collect();
         if changed.is_empty() {
             self.next_seq += 1;
             self.unrestored.push(Untracked { seq: self.next_seq, session, action: action.label.clone() });
@@ -1282,8 +1305,13 @@ impl McpPlugin {
             self.unrestored.drain(..extra);
         }
         self.remember_at(host, session, moved, source, &revs);
+        if let Some(revs) = &revs_there {
+            self.remember_at(host, session, moved_there, elsewhere.clone(), revs);
+        }
         if changed.is_empty() {
             Ok(json!({"said": said, "note": "No setting moved, so revert has nothing to put back for this action. It may have changed something that isn't a setting (a mute, Blur now), which revert can't put back, and its answer will say so. Anything it does later is not tracked."}))
+        } else if elsewhere.is_some() {
+            Ok(json!({"said": said, "changed": changed, "note": "revert puts the settings it moved back once that camera is in the preview. Anything it does later, or outside the settings, is not tracked."}))
         } else {
             Ok(json!({"said": said, "changed": changed, "note": "revert puts the settings it moved back. Anything it does later, or outside the settings (a mute, Blur now), is not tracked."}))
         }
@@ -1399,7 +1427,7 @@ fn unknown_ids(groups: &[PluginSettings], ids: &[String]) -> String {
 /// The actions as the tool lists them, without the ones left to the person.
 fn list_actions(host: &dyn Host) -> Vec<Value> {
     host.shortcut_actions().into_iter().filter(|(_, a)| !OUT_OF_REACH.contains(&a.id.as_str()))
-        .map(|(_, a)| json!({"id": a.id, "group": a.group, "label": a.label, "params": a.params, "current": a.current})).collect()
+        .map(|(_, a)| json!({"id": a.id, "group": a.group, "label": a.label, "params": a.params, "current": a.current, "per_camera": about_one_camera(&a.id)})).collect()
 }
 
 /// What every running plugin holds now, by plugin: its whole get_config(), not only the settings it declares, since an action can move what isn't
@@ -1410,6 +1438,19 @@ fn all_configs(host: &dyn Host) -> Vec<(String, Value)> {
     let mut seen = std::collections::HashSet::new();
     names.retain(|name| name != NAME && seen.insert(name.clone()));
     names.into_iter().filter_map(|name| host.plugin_config(&name).map(|config| (name, config))).collect()
+}
+
+/// How often a setting moved, on this camera or (None) on the one in the preview.
+fn revision(host: &dyn Host, camera: Option<&str>, plugin: &str, key: &str) -> u64 {
+    match camera {
+        Some(_) => host.setting_revision_at(camera, plugin, key),
+        None => host.setting_revision(plugin, key),
+    }
+}
+
+/// all_configs for a camera that isn't in the preview: the settings each camera has its own of.
+fn configs_at(host: &dyn Host, camera: &str) -> Vec<(String, Value)> {
+    all_configs(host).into_iter().filter_map(|(name, _)| host.config_at(camera, &name).map(|config| (name, config))).collect()
 }
 
 /// The MCP settings entry that starts `argv` (the command that starts Telescope) with `mcp` after its own words.

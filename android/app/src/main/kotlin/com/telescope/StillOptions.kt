@@ -113,7 +113,26 @@ object StillTiming {
 }
 
 // Base exposure for bracketing and long exposures: what the stream runs at (set by hand, or what auto exposure picked).
-data class StillExposure(val exposureNs: Long, val iso: Int)
+data class StillExposure(val exposureNs: Long, val iso: Int) {
+    companion object {
+        // What a frame on auto exposure got, for shots that set it by hand and so go without the boost
+        fun of(frame: HeldExposure) = StillExposure(frame.shutterNs, frame.effectiveIso)
+    }
+}
+
+// The picture a photo with the computer's own crop starts from: as the stream has it, whole from the lens zoomed in on, or whole from the only lens
+enum class WholePhoto {
+    AS_STREAMED, ACTIVE_LENS, ONLY_LENS;
+
+    companion object {
+        // lenses: the camera's own list of the lenses behind it, empty for a single one
+        fun of(ratio: Float, lensOfItsOwn: Boolean, lenses: Set<String>): WholePhoto = when {
+            lensOfItsOwn || ratio <= 1f -> AS_STREAMED
+            lenses.isEmpty() -> ONLY_LENS
+            else -> ACTIVE_LENS
+        }
+    }
+}
 
 // Reads POST /v1/still into a StillRequest, refusing what this lens can't do with a fixed code the desktop words.
 object StillOptions {
@@ -169,7 +188,7 @@ object StillOptions {
         val manualIso = params["iso"]?.toIntOrNull()
         val bracket = params["bracket_ev"]?.takeIf { it.isNotBlank() }?.split(',')?.map {
             it.trim().toDoubleOrNull()?.takeIf { ev -> ev.isFinite() && abs(ev) <= MAX_EV }
-                ?: return refuse("bad_option", "Bracketing steps are EV numbers between -6 and 6")
+                ?: return refuse("bad_option", "Bracketing steps are EV numbers between -${MAX_EV.toInt()} and ${MAX_EV.toInt()}")
         }
         val focusSteps = params["focus_steps"]?.toIntOrNull() ?: 0
         if (extension != null && (manualExposure != null || bracket != null || focusSteps > 0))

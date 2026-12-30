@@ -20,7 +20,7 @@ use telescope_core::i18n::{n_, tr};
 use telescope_core::media::{Codec, Media, OpenStop, VideoFeed};
 use telescope_core::names::clean_name;
 use telescope_core::plugin::ConfigRejected;
-use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
+use telescope_core::source::{ControlClient, Mends, SourceAbout, StreamSource, Trouble};
 use telescope_core::{Host, Plugin, PluginInfo, Value};
 
 /// Moblin's default; it listens on whichever port its `mobcam://localhost:PORT` stream URL names.
@@ -273,6 +273,10 @@ impl MobcamSource {
     }
 }
 
+fn wrong_codec() -> String {
+    tr("The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin.")
+}
+
 impl StreamSource for MobcamSource {
     fn id(&self) -> String {
         self.saved.as_ref().map_or_else(|| SOURCE_ID.into(), |s| s.id.clone())
@@ -302,7 +306,7 @@ impl StreamSource for MobcamSource {
         let mut problem = String::new();
         let opened = self.connect(open, &mut problem).and_then(|socket| feed::MobcamFeed::open(socket, open, self.sound(), self.limits));
         if matches!(&opened, Err(error) if error.contains(feed::UNSUPPORTED)) {
-            problem = tr("The phone needs to send 8-bit H.264 or H.265. Set the video codec to H.264/AVC in Moblin.");
+            problem = wrong_codec();
         }
         *self.problem.lock().unwrap_or_else(|e| e.into_inner()) = problem;
         let (codec, feed) = opened?;
@@ -320,6 +324,12 @@ impl StreamSource for MobcamSource {
 
     fn waiting_text(&self) -> String {
         self.problem.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn trouble(&self) -> Option<Trouble> {
+        // A cable, the app or the phone may be back in a moment
+        let person = |text: &str| text == wrong_codec() || text == cable::untrusted("Moblin");
+        Some(self.waiting_text()).filter(|text| !text.is_empty()).map(|text| Trouble { mends: if person(&text) { Mends::Person } else { Mends::Waiting }, text })
     }
 
     fn lost_hint(&self) -> String {

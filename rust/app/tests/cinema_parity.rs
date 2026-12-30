@@ -123,46 +123,64 @@ fn the_scopes_count_and_draw_as_python_does() {
     assert_eq!(checked, 20);
 }
 
-#[test]
-fn the_pixel_tools_mark_what_python_marks() {
+telescope_core::shares!(the_pixel_tools_mark_what_python_marks: a, b, c, d, e, f, g, h, i, j, k, l);
+
+fn the_pixel_tools_mark_what_python_marks(share: telescope_core::testing::Share) {
     let fx = fixture();
-    let mut checked = 0;
-    for (name, p) in fx["pictures"].as_object().unwrap() {
+    // One for each tool alone, then one for each of the looks
+    let checks: Vec<_> = fx["pictures"].as_object().unwrap().iter().flat_map(|picture| (0..3 + 9).map(move |what| (picture, what))).collect();
+    assert_eq!(checks.len(), 5 * 12);
+    for ((name, p), what) in share.of(checks) {
         let img = picture(n(&p["w"]) as usize, n(&p["h"]) as usize);
-        assert_eq!(crc32(&bgr(&false_colour(&img, None))), n(&p["false_colour"]) as u32, "{name}: false colour");
-        for (sensitivity, crc) in p["peaking"].as_object().unwrap() {
-            let mask = peaking_mask(&img, sensitivity.parse().unwrap());
-            assert_eq!(crc32(&mask_bytes(&mask)), n(crc) as u32, "{name}: peaking at {sensitivity}");
-            checked += 1;
-        }
-        for (key, crc) in p["zebra"].as_object().unwrap() {
-            let (level, phase) = key.split_once(':').unwrap();
-            let mask = zebra_mask(&img, level.parse().unwrap(), phase.parse().unwrap(), None);
-            assert_eq!(crc32(&mask_bytes(&mask)), n(crc) as u32, "{name}: zebras {key}");
-            checked += 1;
-        }
-        for case in p["tint"].as_array().unwrap() {
-            let look = look_of(&case["look"]);
-            let mut phase = 0;
-            for (call, crc) in case["crcs"].as_array().unwrap().iter().enumerate() {
-                let mut out = img.clone();
-                tint(&look, &mut out, &mut phase);
-                checked += 1;
-                if case["grown"] == Value::Bool(true) {
-                    // OpenCV's own bilinear resize is a level off in a few pixels and a mask's edge a pixel, so only the average colour has to agree
-                    let pixels = (out.w * out.h) as f64;
-                    for c in 0..3 {
-                        let mean = out.data.as_chunks::<3>().0.iter().map(|p| p[2 - c] as f64).sum::<f64>() / pixels;
-                        let want = case["means"][call][c].as_f64().unwrap();
-                        assert!((mean - want).abs() < 0.5, "{name}: the tools with {} (call {call}): mean {mean} vs {want}", case["look"]);
-                    }
-                    continue;
+        match what {
+            0 => assert_eq!(crc32(&bgr(&false_colour(&img, None))), n(&p["false_colour"]) as u32, "{name}: false colour"),
+            1 => {
+                let sensitivities = p["peaking"].as_object().unwrap();
+                assert_eq!(sensitivities.len(), 5);
+                for (sensitivity, crc) in sensitivities {
+                    let mask = peaking_mask(&img, sensitivity.parse().unwrap());
+                    assert_eq!(crc32(&mask_bytes(&mask)), n(crc) as u32, "{name}: peaking at {sensitivity}");
                 }
-                assert_eq!(crc32(&bgr(&out)), n(crc) as u32, "{name}: the tools with {} (call {call})", case["look"]);
+            }
+            2 => {
+                let zebras = p["zebra"].as_object().unwrap();
+                assert_eq!(zebras.len(), 9);
+                for (key, crc) in zebras {
+                    let (level, phase) = key.split_once(':').unwrap();
+                    let mask = zebra_mask(&img, level.parse().unwrap(), phase.parse().unwrap(), None);
+                    assert_eq!(crc32(&mask_bytes(&mask)), n(crc) as u32, "{name}: zebras {key}");
+                }
+            }
+            look => {
+                let cases = p["tint"].as_array().unwrap();
+                assert_eq!(cases.len(), 9);
+                tinted(name, &img, &cases[look - 3]);
             }
         }
     }
-    assert_eq!(checked, 5 * (5 + 9 + 27));
+}
+
+/// Three frames in a row with this look's tools on.
+fn tinted(name: &str, img: &Rgb, case: &Value) {
+    let look = look_of(&case["look"]);
+    let mut phase = 0;
+    let crcs = case["crcs"].as_array().unwrap();
+    assert_eq!(crcs.len(), 3);
+    for (call, crc) in crcs.iter().enumerate() {
+        let mut out = img.clone();
+        tint(&look, &mut out, &mut phase);
+        if case["grown"] == Value::Bool(true) {
+            // OpenCV's own bilinear resize is a level off in a few pixels and a mask's edge a pixel, so only the average colour has to agree
+            let pixels = (out.w * out.h) as f64;
+            for c in 0..3 {
+                let mean = out.data.as_chunks::<3>().0.iter().map(|p| p[2 - c] as f64).sum::<f64>() / pixels;
+                let want = case["means"][call][c].as_f64().unwrap();
+                assert!((mean - want).abs() < 0.5, "{name}: the tools with {} (call {call}): mean {mean} vs {want}", case["look"]);
+            }
+            continue;
+        }
+        assert_eq!(crc32(&bgr(&out)), n(crc) as u32, "{name}: the tools with {} (call {call})", case["look"]);
+    }
 }
 
 #[test]

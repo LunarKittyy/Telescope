@@ -59,6 +59,24 @@ fn the_count_is_what_the_model_found_not_the_steadied_one() {
     assert_eq!(found_in(&[person(0.3).to_value(), blank]), 1);
 }
 
+#[test]
+fn two_faces_on_what_the_model_takes_for_one_body_are_two_people() {
+    let mut rig = Rig::new();
+    rig.ui("control", vec![json!("on"), json!(1)]);
+    rig.see(1, 2.0);
+    assert!(!rig.plugin.active);
+    rig.host.faces.insert("phone".into(), 2);
+    rig.see(1, EVERY);
+    assert!(rig.plugin.active);
+    // One face, or none that can be seen, never makes two bodies fewer
+    rig.host.faces.insert("phone".into(), 1);
+    rig.see(2, OFF_S * 2.0);
+    assert!(rig.plugin.active);
+    rig.see(1, OFF_S * 2.0);
+    assert!(!rig.plugin.active);
+    assert!(rig.host.calls.iter().any(|c| c == "want_faces Privacy blur true"));
+}
+
 /// Stripes, so a blur shows: the left half and the right half can be checked apart.
 fn stripes() -> Rgb {
     let mut f = Rgb::new(640, 360);
@@ -679,7 +697,15 @@ fn keys_do_what_the_card_does() {
     rig.plugin.release_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "hold"}));
     assert!(!rig.plugin.controls.on("now"));
     rig.event(Event::PhonesChanged { count: 0 });
-    assert!(rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({})).is_none());
+    // Without a camera it's remembered for the one that comes, and only showing waits for one
+    assert_eq!(rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({})).unwrap(), "Blur now: on");
+    assert!(rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "off"})).is_none() && rig.plugin.active);
+    // A held key that never came up leaves the picture hidden
+    rig.event(Event::PhonesChanged { count: 1 });
+    rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "off"}));
+    rig.plugin.run_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "hold"}));
+    rig.plugin.release_action(&mut rig.host, "privacy_blur.now", &json!({"mode": "hold", "lost": true}));
+    assert!(rig.plugin.active);
 }
 
 #[test]

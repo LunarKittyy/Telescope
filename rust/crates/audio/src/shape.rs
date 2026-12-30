@@ -46,6 +46,8 @@ fn db_to_gain(db: f64) -> f32 {
 pub struct Controls {
     gain: AtomicU32,
     muted: AtomicBool,
+    /// Closed by a key before the window gets to it.
+    hush: std::sync::OnceLock<std::sync::Arc<telescope_core::hush::Hush>>,
     limit: AtomicBool,
     auto_level: AtomicBool,
     noise_reduction: AtomicBool,
@@ -59,6 +61,7 @@ impl Default for Controls {
         Controls {
             gain: AtomicU32::new(1f32.to_bits()),
             muted: AtomicBool::new(false),
+            hush: std::sync::OnceLock::new(),
             limit: AtomicBool::new(true),
             auto_level: AtomicBool::new(false),
             noise_reduction: AtomicBool::new(false),
@@ -81,7 +84,10 @@ impl Controls {
         self.muted.store(on, Ordering::Relaxed);
     }
     pub fn muted(&self) -> bool {
-        self.muted.load(Ordering::Relaxed)
+        self.muted.load(Ordering::Relaxed) || self.hush.get().is_some_and(|hush| hush.hushed())
+    }
+    pub fn follow(&self, hush: std::sync::Arc<telescope_core::hush::Hush>) {
+        let _ = self.hush.set(hush);
     }
     /// Squash peaks smoothly instead of letting gain clip them.
     pub fn set_limit(&self, on: bool) {

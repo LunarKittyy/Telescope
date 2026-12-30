@@ -110,6 +110,16 @@ Avoid: digital, supporter, customiser, sauver, initier, processer, délivrer, ch
 | Codes match | Codes identiques |
 | USB link | Liaison USB |
 | Network stream | Flux réseau |
+| Cameras | Caméras |
+| One picture | Image unique |
+| Overdrive | Overdrive |
+| Use what I picked | Utiliser mon choix |
+| Active cards | Cartes actives |
+| Edit buttons | Modifier les boutons |
+| Edit presets | Modifier les préréglages |
+| Start animation | Animation de démarrage |
+| Capture card | Carte de capture |
+| Warp | Warp |
 
 ## Framing speeds, slowest first (keep short)
 Escargot, Tortue, Pépère, Calme, Posé, Tonique, Vif, Rapide, Fusée, Éclair

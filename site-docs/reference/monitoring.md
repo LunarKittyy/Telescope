@@ -87,6 +87,8 @@ Adjustments
   With several cameras the list shows what changed on each one under its name. The buttons next to a camera's rows only affect that camera, except **Turn this off**, which is for every camera. **Use a fixed bitrate** and **Use what I picked** apply until you close Telescope, including after you switch cameras or restart the stream.
 
   When the computer or the network can't carry all your cameras, the least important ones get a lighter stream first. Those are the cameras that no app reads and after them the small ones in a layout. The main camera comes last and only when the computer is still too slow. You see a short pause in a camera each time its size changes.
+
+  When the computer can't keep up with Filters, Colour grading or most Fun pack effects, the phone draws them before it sends the picture. A warm phone, or one under 20% battery without a charger, gives them back to the computer. With Background on the computer draws them itself.
   {% </upcoming> %}
 
   {% <fold title="What it may change"> %}

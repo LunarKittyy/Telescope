@@ -570,6 +570,8 @@ pub trait PhoneControl: Send + Sync {
     fn get_state(&self) -> Option<Value>;
     /// The same without sending anything again, for a look before the phone has had time to take the settings in.
     fn peek_state(&self) -> Option<Value> { self.get_state() }
+    /// How long after a stream began its state is asked for. Tests hand in a shorter one.
+    fn state_after(&self) -> std::time::Duration { std::time::Duration::from_millis(1500) }
     /// The number of the last `camera` control queued (`switch` on the wire and in the frames' lens marks).
     fn switch_number(&self) -> Option<u32> { None }
     /// The same stream on a new route: its stream base ("https://host:port/v1").

@@ -35,8 +35,9 @@ impl Plugin for Controls {
 const WIDTH: f32 = 860.0;
 const HEIGHT: f32 = 640.0;
 
-#[test]
-fn typing_in_the_search_never_shows_a_frame_that_settles_differently() {
+telescope_core::shares!(typing_in_the_search_never_shows_a_frame_that_settles_differently: a, b, c, d);
+
+fn typing_in_the_search_never_shows_a_frame_that_settles_differently(share: telescope_core::testing::Share) {
     let rig = Rig::with("search-frames", |_, _| {
         vec![Box::new(Controls) as Box<dyn Plugin>, Box::new(ShortcutsPlugin::with_backend(RemoteActions::default(), Box::new(|_| None)))]
     });
@@ -58,8 +59,9 @@ fn typing_in_the_search_never_shows_a_frame_that_settles_differently() {
         ["a", "b", "c", "d", "e", "l", "m", "o", "r", "t", "u", "x", "z"][seed as usize % 13]
     };
     let mut found = Vec::new();
-    for at in 0..120 {
-        let key = letter();
+    let keys: Vec<_> = (0..120).map(|at| (at, letter())).collect();
+    // Each six start in an empty search
+    for &(at, key) in share.of(keys.chunks(6)).flatten() {
         win.ui.window().dispatch_event(WindowEvent::KeyPressed { text: key.into() });
         win.ui.window().dispatch_event(WindowEvent::KeyReleased { text: key.into() });
         rig.w.process();

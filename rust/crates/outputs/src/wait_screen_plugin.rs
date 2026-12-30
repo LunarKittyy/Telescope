@@ -596,7 +596,7 @@ impl WaitScreenPlugin {
             return;
         }
         self.show_extras(host);
-        if host.is_streaming() && host.is_camera_on() && !self.main_idle {
+        if host.is_streaming() && (host.is_camera_on() || host.is_camera_covered()) && !self.main_idle {
             return;
         }
         let (w, h) = self.size(host);

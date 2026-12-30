@@ -50,9 +50,9 @@ jobs:
             slice: --partition hash:2/2
           - part: start
             programs: --bin telescope-rs
-    # The checks after a merge go one at a time, to leave the machines to pull requests
+    # After a merge the Mac parts go one at a time in a line of their own: one can wait over an hour for a free Mac
     concurrency:
-      group: ${{ github.ref == 'refs/heads/master' && 'after-merge' || format('macos-{0}-{1}', github.run_id, matrix.part) }}
+      group: ${{ github.ref == 'refs/heads/master' && 'after-merge-macos' || format('macos-{0}-{1}', github.run_id, matrix.part) }}
       queue: max
     defaults:
       run:

@@ -12,7 +12,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use telescope_core::config::{ConfigFile, CONFIG_FILENAME};
 use telescope_core::event::Event;
-use telescope_core::frame::{Frame, FrameStep, PixelFormat};
+use telescope_core::frame::{Frame, FrameStage, FrameStep, PixelFormat};
 use telescope_core::host::Host;
 use telescope_core::link::{Link, PairingOffer, PhoneControl, PhoneSensors, PhoneSession, PhoneStatus, PhoneStills, Resolution, RoutePrefs, StreamFormat, StreamRequest, StreamTarget, Unreachable};
 use telescope_core::media::{Codec, FeedEnd, FeedStopper, FrameSlot, Packet, PacketTap, StagedStep, VideoFeed};
@@ -37,6 +37,8 @@ pub type Log = Arc<Mutex<Vec<String>>>;
 
 thread_local! {
     /// What Rig::seeded writes to the settings file before the window reads it.
+    /// The added plugins that couldn't start, for the next window and whoever loads its plugins.
+    pub static PROBLEMS: telescope_core::services::PluginProblems = Default::default();
     static SEED: std::cell::RefCell<Option<Value>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -64,6 +66,8 @@ pub struct Control {
     pub resent: AtomicU32,
     pub closed: AtomicBool,
     pub retargeted: Mutex<Vec<String>>,
+    /// Its state is asked for right after a stream began, for a test that waits for that.
+    pub asked_soon: AtomicBool,
     /// The lens and zoom commands numbered as the real client does, from 1.
     pub order: Mutex<(u64, CommandOrder)>,
 }
@@ -102,6 +106,9 @@ impl PhoneControl for Control {
         let answer = self.state.lock().unwrap().clone();
         self.answered.fetch_add(1, Ordering::SeqCst);
         answer
+    }
+    fn state_after(&self) -> Duration {
+        Duration::from_millis(if self.asked_soon.load(Ordering::SeqCst) { 100 } else { 1500 })
     }
     fn retarget(&self, stream_base: &str) {
         self.retargeted.lock().unwrap().push(stream_base.into());
@@ -237,6 +244,17 @@ impl FakeLink {
             phones.remove(id);
         }
         drop(phones);
+        self.release.notify_all();
+    }
+
+    /// Every wake and stop held up goes on.
+    fn let_go(&self) {
+        self.hold_after_progress.store(false, Ordering::SeqCst);
+        self.stops_hang.store(false, Ordering::SeqCst);
+        // A test that panicked may have poisoned these
+        let mut held = self.held.lock().unwrap_or_else(|e| e.into_inner());
+        self.held_phones.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        *held = false;
         self.release.notify_all();
     }
 
@@ -506,8 +524,23 @@ impl VideoWorker for FakeWorker {
         self.steps.lock().unwrap().push(steps.iter().map(|s| s.owner.clone()).collect());
         *self.staged.lock().unwrap() = steps;
     }
+    fn replace_owner_steps(&self, steps: telescope_shell::worker::OwnerSteps) {
+        let telescope_shell::worker::OwnerSteps { owner, steps, after } = steps;
+        let mut staged = self.staged.lock().unwrap();
+        staged.retain(|s| s.owner != owner);
+        for (stage, step) in steps {
+            let at = staged.iter().rposition(|s| s.stage < stage || s.stage == stage && (s.owner == owner || after.contains(&s.owner))).map_or(0, |i| i + 1);
+            staged.insert(at, StagedStep { owner: owner.clone(), stage, step });
+        }
+        self.steps.lock().unwrap().push(staged.iter().map(|s| s.owner.clone()).collect());
+    }
     fn set_colour(&self, steps: Vec<FrameStep>) {
         note(&self.log, format!("colour {}", steps.len()));
+        let mut staged = self.staged.lock().unwrap();
+        staged.retain(|s| s.stage != FrameStage::Colour || s.owner != "colour");
+        staged.sort_by_key(|s| s.stage);
+        let at = staged.iter().position(|s| s.stage >= FrameStage::Colour).unwrap_or(staged.len());
+        staged.splice(at..at, steps.into_iter().map(|step| StagedStep { owner: "colour".into(), stage: FrameStage::Colour, step }));
     }
     fn update_output(&self, width: Option<Option<u32>>, height: Option<Option<u32>>, fps: Option<u32>) {
         note(&self.log, format!("update_output {width:?} {height:?} {fps:?}"));
@@ -760,6 +793,8 @@ pub struct Rig {
 
 impl Drop for Rig {
     fn drop(&mut self) {
+        // Quitting would wait its longest for a phone the test still holds up
+        self.link.let_go();
         // Threads asking these phones about their state stop now, not on the next test's window
         // A test that panicked may have poisoned the lock, and a second panic here would abort the whole run
         self.link.controls.lock().unwrap_or_else(|e| e.into_inner()).values().for_each(|c| c.close());
@@ -872,7 +907,7 @@ impl Rig {
             link: link.clone(), media: Arc::new(telescope_media::FfmpegMedia), outputs: cameras.clone(), audio: None,
             notifier: Some(notes.clone()), autostart: None, 
             tray: has_tray.then(|| Mutex::new(Box::new(FakeTray(tray.clone())) as Box<dyn Tray>)), plugins: Box::new(Vec::new), vision: None,
-            plugin_problems: Default::default(), plugin_admin: None,
+            plugin_problems: PROBLEMS.with(|p| p.clone()), plugin_admin: None,
         });
         let heard: Log = Log::default();
         let w = window::build(ConfigFile::at(dir.join(CONFIG_FILENAME)), |bus| plugins(&link, &heard, bus), with_services.then_some(services), Some(options())).unwrap();
@@ -894,10 +929,7 @@ impl Rig {
 
     /// Lets what's in flight land, for checking that something didn't happen.
     pub fn pump(&self) {
-        for _ in 0..3 {
-            std::thread::sleep(Duration::from_millis(5));
-            offscreen::pump();
-        }
+        offscreen::land(Duration::from_millis(15));
     }
 
     /// Moves the clock on and lets what came due run.
@@ -1115,6 +1147,8 @@ pub struct FakeSource {
     pub slow_camera: bool,
     /// Photos its own camera takes (a DSLR).
     pub stills: Option<Arc<dyn telescope_core::source::SourceStills>>,
+    /// Why it gives no picture.
+    pub trouble: Mutex<Option<telescope_core::source::Trouble>>,
 }
 
 impl FakeSource {
@@ -1177,6 +1211,9 @@ impl StreamSource for FakeSource {
     }
     fn camera_limited(&self, _arrival: f32) -> bool {
         self.slow_camera
+    }
+    fn trouble(&self) -> Option<telescope_core::source::Trouble> {
+        self.trouble.lock().unwrap().clone()
     }
     fn stills(&self) -> Option<Arc<dyn telescope_core::source::SourceStills>> {
         self.stills.clone()

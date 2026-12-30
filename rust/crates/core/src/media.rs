@@ -4,7 +4,7 @@ use crate::frame::{Frame, FrameContext, FrameStage, FrameStep};
 use crate::host::{FrameStore, PacketStepFactory};
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -378,6 +378,8 @@ pub enum NetworkError {
     NoVideo,
     /// The camera refused the user name or password (RTSP 401 or 403).
     WrongLogin,
+    /// The camera answered that it has nothing at that path (RTSP 404).
+    NotFound,
     /// Another program already uses the port to listen on.
     PortInUse(u16),
     /// Anything else (English, for the log and bug reports).
@@ -504,6 +506,10 @@ pub trait Media: Send + Sync {
     fn decode_picture(&self, bytes: &[u8]) -> Result<Frame, String> {
         let _ = bytes;
         Err("pictures can't be read in this build".into())
+    }
+    /// Whether open_network_stream can read SRT, which not every FFmpeg is built with.
+    fn reads_srt(&self) -> bool {
+        true
     }
     /// The H.264 or H.265 of a network stream as Annex B access units, with its sound for `VideoFeed::send_sound_to`. A listening stream waits for its sender until `open` stops it.
     fn open_network_stream(&self, stream: &NetworkStream, open: &OpenStop, notes: &NetworkNotes) -> Result<(Codec, Box<dyn VideoFeed>), NetworkError> {
@@ -756,6 +762,8 @@ pub trait FramePipeline: Send {
     fn set_steps(&mut self, steps: Vec<StagedStep>);
     /// `owner`'s steps swapped for these, the others left as they are with what they hold.
     fn replace_steps(&mut self, _owner: &str, _stage: crate::frame::FrameStage, _steps: Vec<crate::frame::FrameStep>) {}
+    /// The same for an owner with steps at several stages, each going behind the ones of `after` in its stage.
+    fn replace_staged(&mut self, _owner: &str, _steps: Vec<(crate::frame::FrameStage, crate::frame::FrameStep)>, _after: &[String]) {}
     fn process(&mut self, frame: Frame, ctx: &dyn FrameContext) -> Frame;
     /// Keep a card picture when supported; existing pipelines still return their RAM frame.
     fn process_picture(&mut self, frame: Frame, ctx: &dyn FrameContext) -> PipelineFrame {
@@ -816,7 +824,7 @@ pub trait FramePipeline: Send {
     }
 }
 
-/// Goes with a stream's picture to whatever keeps it for a while before it leaves the app, which asks `ok` right before it sends it.
+/// Goes with a stream's picture to whatever keeps it for a while before it leaves the app, which sends it inside `let_out`.
 #[derive(Clone)]
 pub struct Leave {
     pub slot: Arc<dyn FrameSlot>,
@@ -829,7 +837,52 @@ pub struct Leave {
 impl Leave {
     /// Whether nothing began hiding since the picture was made.
     pub fn ok(&self) -> bool {
-        !self.slot.owes_hiding(Some(self.entered)) && self.layout.is_none_or(|at| at == self.slot.hidings())
+        !self.slot.owes_hiding(Some(self.entered)) && self.entered >= self.slot.leaves_from() && self.layout.is_none_or(|at| at == self.slot.hidings())
+    }
+
+    /// Runs `send` if the picture may still leave (None: nothing can hide it). What begins hiding meanwhile waits for it, so `send` only takes the picture out.
+    pub fn let_out<R>(leave: Option<&Leave>, send: impl FnOnce() -> R) -> Option<R> {
+        let _on_its_way = leave.and_then(|leave| leave.slot.sending());
+        leave.is_none_or(Leave::ok).then(send)
+    }
+}
+
+/// The pictures on their way out of the app, each from the last look for a hiding until it is out.
+#[derive(Default)]
+pub struct OnTheWay {
+    /// The next one's number, and the numbers of those under way.
+    pictures: Mutex<(u64, Vec<u64>)>,
+    gone: Condvar,
+}
+
+/// One of them, out once this is dropped.
+pub struct Sending<'a>(&'a OnTheWay, u64);
+
+impl OnTheWay {
+    pub fn enter(&self) -> Sending<'_> {
+        let mut pictures = self.pictures.lock().unwrap_or_else(PoisonError::into_inner);
+        let number = pictures.0;
+        pictures.0 += 1;
+        pictures.1.push(number);
+        Sending(self, number)
+    }
+
+    /// Waits for those under way now, `most` at the longest. One that isn't out by then hangs and is never waited for again.
+    pub fn wait(&self, most: Duration) {
+        let pictures = self.pictures.lock().unwrap_or_else(PoisonError::into_inner);
+        let next = pictures.0;
+        let (mut pictures, waited) = self.gone.wait_timeout_while(pictures, most, |p| p.1.iter().any(|n| *n < next)).unwrap_or_else(PoisonError::into_inner);
+        if waited.timed_out() {
+            log::warn!("Hiding went on without waiting for an output that hangs");
+            pictures.1.retain(|n| *n >= next);
+        }
+    }
+}
+
+impl Drop for Sending<'_> {
+    fn drop(&mut self) {
+        self.0.pictures.lock().unwrap_or_else(PoisonError::into_inner).1.retain(|n| *n != self.1);
+        self.0.gone.notify_all();
     }
 }
 
@@ -878,6 +931,18 @@ pub trait FrameSlot: Send + Sync {
     }
     /// Something began hiding in this stream, and its picture from before is out of reach (FrameStore::hidings).
     fn began_hiding(&self) {}
+    /// Held from the last look for a hiding until the picture is out: whatever begins hiding in any stream waits for that, so nothing clear goes out after it.
+    fn sending(&self) -> Option<Sending<'_>> {
+        None
+    }
+    /// Waits for the pictures on their way out now, a tenth of a second at most (OnTheWay::wait).
+    fn wait_for_sending(&self) {}
+    /// Steps that hide came into this stream with `epoch`: no picture made before it leaves any more (Leave::ok), and one on its way is out once this returns.
+    fn leave_only_from(&self, _epoch: u64) {}
+    /// The epoch last given to leave_only_from, 0 before any.
+    fn leaves_from(&self) -> u64 {
+        0
+    }
     /// FrameStore::hidings as this slot sees it.
     fn hidings(&self) -> u64 {
         0

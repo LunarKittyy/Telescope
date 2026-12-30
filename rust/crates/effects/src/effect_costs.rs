@@ -153,7 +153,7 @@ fn rows() -> Vec<(String, Box<dyn Fn() -> Vec<StagedStep>>)> {
     for cleanup in ["off", "contrast", "bw"] {
         out.push((format!("desk, {cleanup}"), Box::new(move || desk(cleanup))));
     }
-    for effect in ["clones", "cloak", "light", "slit", "stick", "webcam", "vhs", "crt", "ascii", "game_boy"] {
+    for effect in ["clones", "cloak", "light", "slit", "webcam", "vhs", "crt", "ascii", "game_boy"] {
         out.push((format!("fun, {effect}"), Box::new(move || fun(effect))));
     }
     let tag = || on(NameTagPlugin::new(), json!({"on": true, "name": "Robin Example", "second": "Somewhere", "size": "large"}));

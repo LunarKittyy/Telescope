@@ -33,16 +33,9 @@ impl LanDiscovery {
             Some(ServiceEvent::ServiceResolved(info)) => {
                 let Some(id) = info.get_property_val_str(TXT_ID).map(str::to_string) else { return };
                 let ips: Vec<String> = info.get_addresses_v4().iter().take(MAX_ADDRESSES).map(|a| a.to_string()).collect();
-                let name = phone_name(info.get_fullname());
-                if remember(&mut by_id.lock().unwrap(), id.clone(), name, ips) {
-                    by_name.insert(info.get_fullname().to_string(), id);
-                }
+                announced(&mut by_id.lock().unwrap(), &mut by_name, info.get_fullname(), id, ips);
             }
-            Some(ServiceEvent::ServiceRemoved(_, name)) => {
-                if let Some(id) = by_name.remove(&name) {
-                    by_id.lock().unwrap().remove(&id);
-                }
-            }
+            Some(ServiceEvent::ServiceRemoved(_, name)) => withdrawn(&mut by_id.lock().unwrap(), &mut by_name, &name),
             Some(_) => {}
             None => {
                 by_name.clear();
@@ -71,6 +64,23 @@ impl LanDiscovery {
             .collect();
         found.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.cmp(&b.id)));
         found
+    }
+}
+
+/// A service resolved: its phone is kept under the id it says now, not one it said before (the app was installed again).
+fn announced(phones: &mut Phones, by_name: &mut HashMap<String, String>, service: &str, id: String, ips: Vec<String>) {
+    if by_name.get(service).is_some_and(|before| *before != id) {
+        withdrawn(phones, by_name, service);
+    }
+    if remember(phones, id.clone(), phone_name(service), ips) {
+        by_name.insert(service.to_string(), id);
+    }
+}
+
+/// A service is gone, and its phone with it unless that announces itself under another name too ("Pixel (2)").
+fn withdrawn(phones: &mut Phones, by_name: &mut HashMap<String, String>, service: &str) {
+    if let Some(id) = by_name.remove(service).filter(|id| !by_name.values().any(|other| other == id)) {
+        phones.remove(&id);
     }
 }
 
@@ -113,6 +123,27 @@ mod tests {
         assert_eq!(phones.len(), MAX_PHONES);
         assert!(remember(&mut phones, "id7".into(), "New".into(), vec!["10.0.0.9".into()]));
         assert_eq!(phones["id7"], ("New".to_string(), vec!["10.0.0.9".to_string()]));
+    }
+
+    #[test]
+    fn a_phone_announced_under_a_new_name_stays_when_the_old_name_runs_out() {
+        let (mut phones, mut by_name) = (Phones::new(), HashMap::new());
+        let ip = || vec!["10.0.0.5".to_string()];
+        announced(&mut phones, &mut by_name, "Telescope Pixel._telescope._tcp.local.", "a".into(), ip());
+        announced(&mut phones, &mut by_name, "Telescope Pixel (2)._telescope._tcp.local.", "a".into(), ip());
+        withdrawn(&mut phones, &mut by_name, "Telescope Pixel._telescope._tcp.local.");
+        assert!(phones.contains_key("a"), "it still announces itself");
+        withdrawn(&mut phones, &mut by_name, "Telescope Pixel (2)._telescope._tcp.local.");
+        assert!(phones.is_empty());
+    }
+
+    #[test]
+    fn a_name_that_says_another_id_now_leaves_no_phone_behind_under_the_old_one() {
+        let (mut phones, mut by_name) = (Phones::new(), HashMap::new());
+        for id in ["old", "new"] {
+            announced(&mut phones, &mut by_name, "Telescope Pixel._telescope._tcp.local.", id.into(), vec!["10.0.0.5".into()]);
+        }
+        assert_eq!(phones.keys().collect::<Vec<_>>(), ["new"]);
     }
 
     #[test]

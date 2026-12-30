@@ -766,6 +766,38 @@ fn a_swap_and_restore_that_both_fail_keep_the_old_plugin() {
     assert!(kept[0].join(MANIFEST).is_file() && e.to_string().contains(&kept[0].to_string_lossy().into_owned()), "{e}");
 }
 
+#[test]
+fn an_install_cut_short_between_its_two_renames_is_put_right_at_the_next_start() {
+    for (unpacked, name) in [(true, "with the new version beside it"), (false, "after a move back that failed too")] {
+        let p = plugins();
+        example(&p.folder, "black_and_white");
+        p.set_enabled(&one(&p), true).unwrap();
+        let staging = make_staging(&p.folder).unwrap();
+        fs::rename(p.folder.join("black_and_white"), staging.join(".old")).unwrap();
+        if unpacked {
+            fs::create_dir(staging.join("black_and_white")).unwrap();
+        }
+        // One from another crash, with nothing to save, and one nobody can say the name of
+        fs::create_dir(p.folder.join(".adding-1-2-0")).unwrap();
+        fs::create_dir_all(p.folder.join(".adding-3-4-0/.old")).unwrap();
+        assert!(p.find_installed().is_empty(), "{name}");
+        p.finish_installs();
+        assert!(one(&p).enabled, "{name}");
+        assert_eq!(listing(&p.folder), [".adding-3-4-0", "black_and_white"], "{name}");
+    }
+}
+
+#[test]
+fn an_install_cut_short_after_its_renames_keeps_the_new_version() {
+    let p = plugins();
+    example(&p.folder, "black_and_white");
+    let staging = make_staging(&p.folder).unwrap();
+    fs::create_dir(staging.join(".old")).unwrap();
+    fs::write(staging.join(".old").join(MANIFEST), r#"{"name": "black_and_white"}"#).unwrap();
+    p.finish_installs();
+    assert_eq!((listing(&p.folder), one(&p).version), (vec!["black_and_white".to_string()], "1.0".to_string()));
+}
+
 fn eocd(entries: u16, directory_size: u32) -> Vec<u8> {
     let mut out = b"PK\x05\x06".to_vec();
     out.extend([0, 0, 0, 0]);

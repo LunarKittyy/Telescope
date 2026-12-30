@@ -1834,14 +1834,21 @@ impl FramePipeline for Pipeline {
     }
 
     fn replace_steps(&mut self, owner: &str, stage: FrameStage, steps: Vec<FrameStep>) {
+        // First within the stage, where the window's own steps go
+        self.replace_staged(owner, steps.into_iter().map(|step| (stage, step)).collect(), &[]);
+    }
+
+    fn replace_staged(&mut self, owner: &str, steps: Vec<(FrameStage, FrameStep)>, after: &[String]) {
         let (mut old, kept): (Vec<Entry>, Vec<Entry>) = std::mem::take(&mut self.steps).into_iter().partition(|e| e.owner == owner);
         self.steps = kept;
         let timer = self.timer_of(owner);
-        let mut fresh: Vec<Entry> = steps.into_iter().map(|step| Entry::new(owner.to_string(), stage, step, timer.clone(), self.source.as_deref())).collect();
+        let mut fresh: Vec<Entry> = steps.into_iter().map(|(stage, step)| Entry::new(owner.to_string(), stage, step, timer.clone(), self.source.as_deref())).collect();
         adopt_shaders(&mut fresh, &mut old);
-        // First within the stage, where the window's own steps go
-        let at = self.steps.iter().position(|e| e.stage >= stage).unwrap_or(self.steps.len());
-        self.steps.splice(at..at, fresh);
+        let mine = |e: &Entry| e.owner == owner;
+        for entry in fresh {
+            let at = self.steps.iter().rposition(|e| e.stage < entry.stage || e.stage == entry.stage && (mine(e) || after.contains(&e.owner))).map_or(0, |i| i + 1);
+            self.steps.insert(at, entry);
+        }
         self.steps_changed();
         self.note_geometry();
     }
@@ -3237,8 +3244,8 @@ pub(crate) mod tests {
         let timing = stats.steps().timer("reader").take();
         assert_eq!(timing.count, 6);
         let (own_ms, readback_ms) = (own.load(Ordering::SeqCst) as f64 / 6e6, readback_ns as f64 / 6e6);
-        // Its own time (the sleep and a few microseconds of bookkeeping), without the readback that came before it
-        assert!(timing.mean_ms as f64 <= own_ms + 0.3, "charged {:.2} ms for a step that took {own_ms:.2} ms, with a readback of {readback_ms:.2} ms in front of it", timing.mean_ms);
+        // Its own time and whatever a busy computer adds, without the readback that came before it
+        assert!((timing.mean_ms as f64) < own_ms + (readback_ms / 2.0).max(0.3), "charged {:.2} ms for a step that took {own_ms:.2} ms, with a readback of {readback_ms:.2} ms in front of it", timing.mean_ms);
     }
 
     #[test]

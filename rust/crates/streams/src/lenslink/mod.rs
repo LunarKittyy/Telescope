@@ -22,7 +22,7 @@ use telescope_core::i18n::{n_, tr, Fields};
 use telescope_core::media::{Codec, OpenStop, VideoFeed};
 use telescope_core::names::{clean_name, given_name};
 use telescope_core::plugin::ConfigRejected;
-use telescope_core::source::{ControlClient, SourceAbout, StreamSource};
+use telescope_core::source::{ControlClient, Mends, SourceAbout, StreamSource, Trouble};
 use telescope_core::{Host, Plugin, PluginInfo};
 
 pub const PORT: u16 = 9979;
@@ -549,6 +549,10 @@ impl LensLinkSource {
     }
 }
 
+fn wrong_codec() -> String {
+    tr("The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink.")
+}
+
 impl StreamSource for LensLinkSource {
     fn id(&self) -> String {
         self.id.clone()
@@ -591,7 +595,7 @@ impl StreamSource for LensLinkSource {
             feed::LensLinkFeed::open(socket, open, &self.mic, &self.control, self.target == Target::Usb, expected, self.times)
         });
         if matches!(&opened, Err(error) if error.ends_with(protocol::UNSUPPORTED)) {
-            problem = tr("The phone needs to send H.264 in standard colour. Turn off HEVC, HDR and Log in LensLink.");
+            problem = wrong_codec();
         }
         if matches!(&opened, Err(error) if error.ends_with(protocol::OTHER_PHONE)) {
             problem = tr("{phone} wasn't found on the network. Open LensLink on it. If you renamed the iPhone, add it again.").field("phone", self.name());
@@ -616,6 +620,12 @@ impl StreamSource for LensLinkSource {
 
     fn waiting_text(&self) -> String {
         locked(&self.problem).clone()
+    }
+
+    fn trouble(&self) -> Option<Trouble> {
+        // A cable, the app or the phone may be back in a moment
+        let person = |text: &str| text == wrong_codec() || text == cable::untrusted("LensLink");
+        Some(self.waiting_text()).filter(|text| !text.is_empty()).map(|text| Trouble { mends: if person(&text) { Mends::Person } else { Mends::Waiting }, text })
     }
 
     fn lost_hint(&self) -> String {

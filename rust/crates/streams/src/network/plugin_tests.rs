@@ -119,6 +119,19 @@ fn a_port_starts_at_the_usual_one_and_says_where_to_send_at_the_address_this_com
     assert_eq!(send_to(&host)[1], ("srt".into(), "9000".into(), "".into()), "no address, no line");
 }
 
+#[test]
+fn srt_is_only_offered_where_it_can_be_received_and_a_saved_one_stays_listed() {
+    let (mut p, mut host) = (NetworkStreamPlugin::new(tests::Scripted::without_srt(), None), FakeHost::new());
+    p.set_config(&json!({"streams": [{"id": "network:1", "protocol": "srt", "address": "9000"}, {"id": "network:2", "protocol": "rtmp", "address": "1935"}]})).unwrap();
+    p.setup(&mut host);
+    let offer = offered(&host);
+    assert_eq!(offer.choices.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["rtsp", "rtmp", "http"]);
+    assert_eq!(offer.sub, "RTSP, RTMP or HTTP");
+    assert!(!p.info().about.contains("SRT"));
+    assert_eq!(offer.sources.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["network:1", "network:2"]);
+    assert_eq!(offer.addressable, ["network:2"]);
+}
+
 fn changed(source_id: &str, address: &str) -> Event {
     Event::SourceAddressChanged { source_id: source_id.into(), address: address.into() }
 }

@@ -33,7 +33,7 @@ pub trait VideoOutput: Send {
     fn send_now(&mut self, frame: &Frame) -> Result<(), String> {
         self.send(frame)
     }
-    /// Goes with the next frame sent, for an output that passes frames on from a thread of its own: that thread asks `Leave::ok` right before each one leaves.
+    /// Goes with the next frame sent, which an output writes inside `Leave::let_out` once it is converted, on whatever thread that is: a slow one mustn't let a clear picture out after hiding stopped waiting for it.
     fn goes_with(&mut self, _leave: crate::media::Leave) {}
     fn size(&self) -> (u32, u32);
     /// The size to fit frames to now, when an app reading the camera has taken another one than it was opened at.

@@ -21,6 +21,18 @@ pub struct LensBox {
     pub y1: f32,
 }
 
+/// How one stream is doing (StreamStates).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct StreamState {
+    pub source_id: String,
+    /// "ok" while its pictures come, "warn" while something is wrong, "dim" otherwise.
+    pub kind: String,
+    /// That in a word or two: "Live", "Reconnecting".
+    pub word: String,
+    /// Why it gives no picture, "" when that isn't known.
+    pub text: String,
+}
+
 /// A StreamSource as the phone picker lists it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SourceName {
@@ -177,6 +189,8 @@ events! {
     "stream_stopped" => StreamStopped,
     /// A Start ended without a stream (the phone couldn't be reached or woken); no stream_started follows.
     "stream_start_failed" => StreamStartFailed,
+    /// How every stream is doing, sent whenever that changes. One that isn't in it doesn't stream.
+    "stream_states" => StreamStates { states: Vec<StreamState> },
     /// A Start began, before the phone is woken or the camera is ready; stream_started or stream_start_failed ends it.
     "stream_start_began" => StreamStartBegan,
     /// The phone of the Start under way is opening its camera, after stream_start_began.
@@ -344,6 +358,8 @@ events! {
     "remembered_sources" => RememberedSources { sources: Vec<RememberedSource> },
     /// Remove was clicked on one of remembered_sources in the phones list: its plugin forgets it.
     "forget_source_requested" => ForgetSourceRequested { source_id: String },
+    /// A camera was removed and its settings with it: nothing kept for it is needed any more.
+    "camera_forgotten" => CameraForgotten { source_id: String },
     /// The Add a source dialog was closed, with something added or not.
     "add_source_closed" => AddSourceClosed,
     /// What the preview draws changed between the shown stream's own camera picture and another or a combined one (shows_own: it draws its own): a pick under way was ended.
@@ -440,6 +456,17 @@ events! {
     "custom" => Custom { name: String, data: Value },
     /// A value in the host's registry (Host::share, read with Host::shared) was set, changed or removed. key is "<plugin>.<name>".
     "shared_changed" => SharedChanged { key: String },
+}
+
+impl Event {
+    /// Whether this can go to every plugin from a camera the panels don't show: it says which camera it is about, or is for one plugin alone.
+    pub fn names_a_camera(&self) -> bool {
+        if matches!(self, Event::Custom { .. } | Event::Posted { .. } | Event::RequestDone { .. } | Event::SettingsTouched { .. }) {
+            return true;
+        }
+        let fields = serde_json::to_value(self).unwrap_or_default();
+        fields["source_id"].as_str().is_some_and(|id| !id.is_empty())
+    }
 }
 
 #[cfg(test)]

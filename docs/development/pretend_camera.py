@@ -19,6 +19,7 @@ import struct
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
+from socketserver import TCPServer
 
 # ---- The camera API ----
 
@@ -403,13 +404,24 @@ def own_address():
             return "127.0.0.1"
 
 
+class OneAtATime(HTTPServer):
+    def server_bind(self):
+        """HTTPServer's own also asks the network for this computer's name, which can take a Mac over a minute."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+class Many(OneAtATime, ThreadingHTTPServer):
+    pass
+
+
 def serve(kind, port, name, key, pace):
     global PACE
     PACE, camera = pace, KINDS[kind]
     if name:
         camera.camera["name"] = name
     camera.key = key or camera.key
-    server = (HTTPServer if camera is Busy else ThreadingHTTPServer)(("", port), camera)
+    server = (OneAtATime if camera is Busy else Many)(("", port), camera)
     server.daemon_threads = True
     print(f"{kind.capitalize()} camera at http://{own_address()}:{server.server_address[1]}", flush=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()

@@ -643,6 +643,12 @@ pub(crate) fn settle(w: &std::rc::Rc<window::Window>) {
         if crate::offscreen::pump() {
             quiet = Instant::now();
             rest = quiet;
+        } else if crate::offscreen::all_asleep(AT_REST) {
+            w.process();
+            // Nothing comes any more, unless that started something
+            if !crate::offscreen::pump() && crate::offscreen::all_asleep(AT_REST) {
+                break;
+            }
         } else if crate::offscreen::others_at_work() != Some(false) {
             rest = Instant::now();
         }
@@ -832,6 +838,16 @@ const COLOURS: [[u8; 3]; 9] = [[92, 122, 150], [150, 118, 88], [104, 140, 104], 
 /// The row of tiles with streams of these names, each with a drawn picture; those past the four virtual cameras are sent on or in One picture.
 pub fn pretend_tiles(w: &std::rc::Rc<window::Window>, names: &[&str]) {
     w.pretend_tiles(names, &COLOURS);
+}
+
+/// The window while the camera is off for all of these, each tile with the wait screen (its size and RGB pixels) that goes out.
+pub fn cover_all_cameras(w: &std::rc::Rc<window::Window>, names: &[&str], (width, height, pixels): (u32, u32, &[u8])) {
+    show_live(w, "30", "7.8 Mbps");
+    show_several_cameras(w, names[0]);
+    w.show_streaming(names.len());
+    w.set_status("", "ok"); // it says the camera is off instead
+    let picture = slint::Image::from_rgb8(slint::SharedPixelBuffer::clone_from_slice(pixels, width, height));
+    w.pretend_tiles_with(names, vec![picture; names.len()], (&telescope_core::i18n::tr("Camera off"), "status_dim"));
 }
 
 /// Opens the Cameras window; 1 opens the second place's list, 2 has the first two places stream a drawn picture, 3 the first seven, 6 asks about more

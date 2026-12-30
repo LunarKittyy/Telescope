@@ -2441,12 +2441,17 @@ mod tests {
     // The request names no exposure: the shots take the video's manual shutter, which only the phone knows
     #[test]
     fn a_long_exposure_gets_the_time_the_phone_says_it_needs() {
-        for timings in [Timings { stall: Duration::from_millis(300), ..quick() }, Timings { longest: Duration::from_millis(300), ..quick() }] {
-            for (exposure_ms, code) in [(30_000, ""), (0, "timeout")] {
-                let (r, _, _) = timed(Phone { polls: 40, exposure_ms, ..Phone::default() }, timings, json!({"format": "jpeg"}), None);
-                assert_eq!((r.ok, r.code.as_str()), (code.is_empty(), code));
+        // A phone each, at the same time
+        std::thread::scope(|scope| {
+            for timings in [Timings { stall: Duration::from_millis(300), ..quick() }, Timings { longest: Duration::from_millis(300), ..quick() }] {
+                for (exposure_ms, code) in [(30_000, ""), (0, "timeout")] {
+                    scope.spawn(move || {
+                        let (r, _, _) = timed(Phone { polls: 40, exposure_ms, ..Phone::default() }, timings, json!({"format": "jpeg"}), None);
+                        assert_eq!((r.ok, r.code.as_str()), (code.is_empty(), code));
+                    });
+                }
             }
-        }
+        });
     }
 
     #[test]

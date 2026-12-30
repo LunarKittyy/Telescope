@@ -62,15 +62,10 @@ component Chip inherits Rectangle {
     background: Theme.stage.with-alpha(0.82);
     border-width: accent ? 1px : 0px;
     border-color: Theme.plugin-hue("streaming");
-    label := Text {
-        width: parent.width;
-        height: parent.height;
+    label := Word {
         text: root.text;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: accent ? Theme.accent-soft : Theme.ink;
+        ink: accent ? Theme.accent-soft : Theme.ink;
         horizontal-alignment: center;
-        vertical-alignment: center;
     }
 }
 
@@ -258,13 +253,10 @@ component SwatchRow inherits HorizontalLayout {
         touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
         Tip { says: root.label; detail: root.tip-detail; hover: touch.has-hover; focused: focus.has-focus && KeyFocus.keyboard; }
     }
-    Text {
+    Word {
         text: code;
         accessible-role: none;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: Theme.ink2;
-        vertical-alignment: center;
+        ink: Theme.ink2;
     }
 }
 
@@ -477,21 +469,17 @@ component LayoutLine inherits HeldRow {
                 accessible-role: none;
             }
         }
-        layout-name := Text {
+        layout-name := Word {
             horizontal-stretch: 1;
             min-width: 0px;
             text: layout.changed ? layout.name + " *" : layout.name;
-            font-family: Theme.font;
-            font-size: Theme.body;
             font-weight: Theme.w-label;
-            color: Theme.ink;
             overflow: elide;
-            vertical-alignment: center;
             accessible-role: none;
             if layout-name.preferred-width > layout-name.width + 0.5px: Tip { says: layout.name; inert: true; }
         }
         if caps.length > 0: VerticalLayout { alignment: center; KeyCaps { keys: root.caps; } }
-        if layout.on-now: Text { text: @tr("On now"); font-family: Theme.font; font-size: Theme.small; font-weight: Theme.w-value; color: Theme.ok; vertical-alignment: center; accessible-role: none; }
+        if layout.on-now: Word { text: @tr("On now"); font-size: Theme.small; font-weight: Theme.w-value; ink: Theme.ok; accessible-role: none; }
     }
 }
 
@@ -512,19 +500,16 @@ component StreamLine inherits HeldRow {
         padding-right: Theme.u(1);
         spacing: Theme.u(4);
         SourceIcon { y: (parent.height - self.height) / 2; named: stream.icon; system: stream.system; colour: stream.colour; off: !stream.streaming; width: Theme.icon-small; height: Theme.icon-small; }
-        Text {
+        Word {
             horizontal-stretch: 1;
             min-width: 0px;
             text: stream.text;
-            font-family: Theme.font;
-            font-size: Theme.body;
             font-weight: root.picked ? 600 : 400;
-            color: stream.streaming && stream.on ? Theme.ink : Theme.ink2;
+            ink: stream.streaming && stream.on ? Theme.ink : Theme.ink2;
             overflow: elide;
-            vertical-alignment: center;
             accessible-role: none;
         }
-        Text { text: stream.word; font-family: Theme.font; font-size: Theme.small; color: Theme.ink2; vertical-alignment: center; accessible-role: none; }
+        Word { text: stream.word; font-size: Theme.small; ink: Theme.ink2; accessible-role: none; }
         HorizontalLayout {
             spacing: 0px;
             if stream.on: VerticalLayout {
@@ -587,16 +572,12 @@ component PlaceField inherits Rectangle {
         committed(t) => { root.committed(t); }
         step(d) => { root.step(d); }
     }
-    Text {
+    Word {
         x: Theme.u(4);
         width: Theme.u(8);
-        height: parent.height;
         text: root.short;
         accessible-role: none;
-        font-family: Theme.font;
-        font-size: Theme.body;
-        color: Theme.ink2;
-        vertical-alignment: center;
+        ink: Theme.ink2;
     }
 }
 
@@ -621,6 +602,16 @@ export component CompositeEditor inherits Rectangle {
     in property <int> lost-at;
     // The sources that aren't used yet, then Add a source
     in property <[string]> add-items;
+    // The sliders' label column: wider only where a translated name needs it
+    property <length> label-w: max(Theme.u(36), label-names.preferred-width);
+    Rectangle {
+        width: 0px;
+        height: 0px;
+        opacity: 0;
+        label-names := VerticalLayout {
+            for word in [@tr("Zoom"), @tr("Corners"), @tr("Border"), @tr("Colour"), @tr("Cut out"), @tr("Red"), @tr("Green"), @tr("Blue")]: Text { text: word; font-family: Theme.font; font-size: Theme.body; font-weight: Theme.w-label; accessible-role: none; }
+        }
+    }
     in property <[string]> add-icons;
     in property <[string]> add-systems;
     in property <[string]> add-colours;
@@ -782,7 +773,7 @@ export component CompositeEditor inherits Rectangle {
             HorizontalLayout {
                 spacing: Theme.u(3);
                 height: Theme.u(16);
-                Text { text: @tr("Start from"); font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; }
+                Word { text: @tr("Start from"); ink: Theme.ink2; }
                 for label[i] in [@tr("Side by side"), @tr("Big and small"), @tr("Grid")]: Button {
                     text: label;
                     enabled: starts-enabled;
@@ -892,7 +883,7 @@ export component CompositeEditor inherits Rectangle {
                     icon: Icons.eye;
                     label: @tr("Show a layout as soon as it's clicked");
                     tip: @tr("Show a layout as soon as it's clicked");
-                    tip-detail: @tr("Off, a layout you click only opens for editing until you show it. Shortcuts and the main window always switch right away.");
+                    tip-detail: @tr("When off, clicking a layout only opens it for editing until you show it. Shortcuts and the main window always switch right away.");
                     hue: Theme.plugin-hue("streaming");
                     changed: pick-shows;
                     checked: root.pick-shows;
@@ -906,14 +897,14 @@ export component CompositeEditor inherits Rectangle {
                     icon: Icons.image;
                     if colour-target == "background": VerticalLayout {
                         for name[i] in [@tr("Red"), @tr("Green"), @tr("Blue")]: SliderRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             hue: Theme.plugin-hue("streaming");
                             label: name;
                             minimum: 0;
                             maximum: 255;
                             value: channels[i];
                             readout: channels[i];
-                            tip-detail: @tr("How much of it is in the colour, from 0 to 255.");
+                            tip-detail: @tr("How much of this colour is mixed in, from 0 to 255.");
                             moved(v) => { root.channel-moved(i, v); }
                         }
                     }
@@ -933,7 +924,7 @@ export component CompositeEditor inherits Rectangle {
                         colour: background-swatch;
                         clicked => { root.colour-clicked("background"); }
                     }
-                    if has-picture: shown-picture-name := Text { text: picture-name; min-width: 0px; font-family: Theme.font; font-size: Theme.body; color: Theme.ink2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; Tip { says: shown-picture-name.text; enabled: shown-picture-name.preferred-width > shown-picture-name.width; inert: true; } }
+                    if has-picture: shown-picture-name := Word { text: picture-name; min-width: 0px; ink: Theme.ink2; overflow: elide; horizontal-stretch: 1; Tip { says: shown-picture-name.text; enabled: shown-picture-name.preferred-width > shown-picture-name.width; inert: true; } }
                     Button { text: @tr("Picture"); accessible-label: @tr("Choose picture"); tip: @tr("Picture"); tip-detail: @tr("Show a picture from this computer behind the streams."); clicked => { root.picture-clicked(); } }
                     if has-picture: IconButton { raised: true; icon: Icons.x; label: @tr("No picture"); tip: @tr("No picture"); tip-detail: @tr("Show the plain colour behind the streams. The file isn't deleted."); clicked => { root.no-picture(); } }
                 }
@@ -959,7 +950,7 @@ export component CompositeEditor inherits Rectangle {
                     icon: Icons.bookmark;
                     has-action: true;
                     action-icon: Icons.plus;
-                    action-text: @tr("Save as new");
+                    action-text: @tr("layout" => "Save as new");
                     action-tip-detail: @tr("Your other layouts stay as they are.");
                     action-enabled: root.tiles.length > 0;
                     action => { root.save-clicked(); }
@@ -1003,7 +994,7 @@ export component CompositeEditor inherits Rectangle {
                             HorizontalLayout {
                                 padding-left: Theme.u(5);
                                 spacing: Theme.u(5);
-                                lost-text := Text { text: lost-deleted ? @tr("Deleted") + ": " + lost-name : @tr("Changes discarded"); horizontal-stretch: 1; min-width: 0px; font-family: Theme.font; font-size: Theme.body; color: Theme.faint; overflow: elide; vertical-alignment: center; if lost-text.preferred-width > lost-text.width + 0.5px: Tip { says: lost-text.text; inert: true; } }
+                                lost-text := Word { text: lost-deleted ? @tr("Deleted") + ": " + lost-name : @tr("Changes discarded"); horizontal-stretch: 1; min-width: 0px; ink: Theme.faint; overflow: elide; if lost-text.preferred-width > lost-text.width + 0.5px: Tip { says: lost-text.text; inert: true; } }
                                 VerticalLayout {
                                     alignment: center;
                                     Button { text: @tr("Undo"); accessible-label: lost-name != "" ? @tr("Undo") + ": " + lost-name : @tr("Undo"); tip: @tr("Undo"); tip-detail: @tr("You can do this until this window is closed."); has-icon: true; icon: Icons.reset; clicked => { root.undo-clicked(); } }
@@ -1103,7 +1094,7 @@ export component CompositeEditor inherits Rectangle {
                         follows: true;
                         enabled: add-enabled;
                         tip: @tr("Add a camera");
-                        tip-detail: add-enabled ? @tr("It needs no virtual camera of its own. While others stream it starts right away.") : @tr("Telescope runs nine cameras at once. Take one out first.");
+                        tip-detail: add-enabled ? @tr("It needs no virtual camera of its own. While others stream, it starts right away.") : @tr("Telescope runs nine cameras at once. Take one out first.");
                         picked(i) => { root.add-camera(i); }
                     }
                 }
@@ -1122,7 +1113,7 @@ export component CompositeEditor inherits Rectangle {
                     VerticalLayout {
                         spacing: Theme.u(2);
                         SliderRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             hue: Theme.plugin-hue("streaming");
                             label: @tr("Zoom");
                             tip-detail: @tr("Show a smaller part of this stream, larger.");
@@ -1136,7 +1127,7 @@ export component CompositeEditor inherits Rectangle {
                             moved(v) => { root.zoom-moved(v); }
                         }
                         SliderRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             hue: Theme.plugin-hue("streaming");
                             label: @tr("Corners");
                             maximum: radius-max;
@@ -1148,7 +1139,7 @@ export component CompositeEditor inherits Rectangle {
                             moved(v) => { root.radius-moved(v); }
                         }
                         SliderRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             hue: Theme.plugin-hue("streaming");
                             label: @tr("Border");
                             maximum: border-max;
@@ -1160,7 +1151,7 @@ export component CompositeEditor inherits Rectangle {
                             moved(v) => { root.border-moved(v); }
                         }
                         LabelRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             label: @tr("Colour");
                             SwatchRow {
                                 label: @tr("Border colour");
@@ -1175,20 +1166,20 @@ export component CompositeEditor inherits Rectangle {
                             lead: Theme.u(1);
                             VerticalLayout {
                                 for name[i] in [@tr("Red"), @tr("Green"), @tr("Blue")]: SliderRow {
-                                    label-width: Theme.u(36);
+                                    label-width: root.label-w;
                                     hue: Theme.plugin-hue("streaming");
                                     label: name;
                                     minimum: 0;
                                     maximum: 255;
                                     value: channels[i];
                                     readout: channels[i];
-                                    tip-detail: @tr("How much of it is in the colour, from 0 to 255.");
+                                    tip-detail: @tr("How much of this colour is mixed in, from 0 to 255.");
                                     moved(v) => { root.channel-moved(i, v); }
                                 }
                             }
                         }
                         LabelRow {
-                            label-width: Theme.u(36);
+                            label-width: root.label-w;
                             label: @tr("Cut out");
                             said: false;
                             HorizontalLayout {

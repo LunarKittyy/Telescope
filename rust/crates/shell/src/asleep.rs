@@ -120,13 +120,61 @@ fn put_away(window: &Rc<Window>, keep_card: bool) {
     if window.state.borrow().streams.streaming {
         PUT_OFF.set(true);
     } else if !keep_card && (crate::appearance::untold() || !window.ui.window().has_winit_window()) {
-        window.drop_painter();
-        window.ui.forget_textures();
-        CARD_GOES.get().iter().for_each(|goes| goes());
-        i_slint_core::graphics::wgpu_30::telescope_set_card(None);
-        CARD_GONE.set(true);
+        let_card_go(window);
     }
     (app_hooks().release_memory)();
+}
+
+fn let_card_go(window: &Window) {
+    window.drop_painter();
+    window.ui.forget_textures();
+    CARD_GOES.get().iter().for_each(|goes| goes());
+    i_slint_core::graphics::wgpu_30::telescope_set_card(None);
+    crate::preview::forget_lost_card();
+    CARD_GONE.set(true);
+}
+
+/// A card lost while no window was up is changed for a new one before the next opens. With one up its next frame finds out (`on_a_new_card`).
+fn let_lost_card_go(window: &Window) {
+    if !windows_over(window) && !window.ui.window().has_winit_window() && window.card_lost() {
+        log::warn!("The graphics card was lost while the window was hidden, so a new one is opened");
+        window.forget_picture();
+        let_card_go(window);
+    }
+}
+
+/// The graphics card was lost under the open windows: they go and come up again on a card that is opened anew. Whether there was one.
+pub fn on_a_new_card(window: &Rc<Window>) -> bool {
+    let main = window.ui.window();
+    let (shown, minimized) = (main.is_visible(), main.is_minimized());
+    if crate::settings::window().is_some_and(|s| !s.window().is_visible()) {
+        crate::settings::put_away();
+    }
+    let over: Vec<ComponentInstance> = window.windows_up().into_iter().chain(crate::settings::window()).collect();
+    // The native windows have to go with their hiding, on Windows too: what they draw with belongs to the lost card
+    #[cfg(not(target_os = "linux"))]
+    std::env::set_var(DROP_ON_HIDE, "1");
+    over.iter().chain(shown.then_some(&window.ui)).for_each(|ui| { let _ = ui.hide(); });
+    #[cfg(not(target_os = "linux"))]
+    std::env::remove_var(DROP_ON_HIDE);
+    window.forget_picture();
+    let_card_go(window);
+    if shown {
+        window.show_window();
+        if minimized {
+            window.ui.window().set_minimized(true);
+        }
+    } else {
+        bring_back(window, Instant::now());
+        NOTED.take();
+    }
+    for ui in &over {
+        let _ = ui.show();
+        crate::frame::dress(ui);
+    }
+    window.reattach_children();
+    window.paint_preview();
+    window.painter_on_card()
 }
 
 /// SLINT_DESTROY_WINDOW_ON_HIDE: hiding a window lets go of the native one and all it drew, which on Wayland is the only way to hide one.
@@ -209,6 +257,7 @@ pub(crate) fn wake(window: &Rc<Window>) {
     WAITING.with(|t| t.stop());
     PUT_OFF.set(false);
     drop_unseen(window);
+    let_lost_card_go(window);
     let started = Instant::now();
     // What's left of an opening that was hidden again before it was drawn
     NOTED.take();
@@ -256,6 +305,9 @@ pub(crate) fn drawing(ui: &ComponentInstance) {
 
 /// Before another window opens over a hidden one: that one works with this one's elements and card.
 pub(crate) fn ready(window: &Rc<Window>) {
+    if !window.ui.window().is_visible() {
+        let_lost_card_go(window);
+    }
     if !window.ui.window().is_visible() && (window.ui.is_asleep() || CARD_GONE.get()) {
         bring_back(window, Instant::now());
         NOTED.take();

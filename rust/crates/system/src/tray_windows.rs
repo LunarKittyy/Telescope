@@ -219,6 +219,8 @@ mod real {
         items: Vec<TrayItem>,
         tooltip: String,
         clicks: VecDeque<String>,
+        /// What the clicks the window hasn't come to yet have muted already.
+        closed: Vec<telescope_core::hush::Early>,
         wake: Option<Arc<dyn Fn() + Send + Sync>>,
         balloons: VecDeque<(String, String, bool)>,
         shows: TrayShows,
@@ -234,6 +236,7 @@ mod real {
     fn click(shared: &Shared, id: String) {
         let wake = {
             let mut st = locked(shared);
+            st.closed.extend(id.split_once('/').into_iter().flat_map(|(_, action)| telescope_core::hush::arrived(action, "toggle")));
             st.clicks.push_back(id);
             st.wake.clone()
         };
@@ -549,7 +552,12 @@ mod real {
         }
 
         fn poll_click(&mut self) -> Option<String> {
-            locked(&self.shared).clicks.pop_front()
+            let mut st = locked(&self.shared);
+            let next = st.clicks.pop_front();
+            if next.is_none() {
+                st.closed.clear();
+            }
+            next
         }
 
         fn set_wake(&mut self, wake: Arc<dyn Fn() + Send + Sync>) -> bool {

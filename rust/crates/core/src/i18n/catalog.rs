@@ -23,7 +23,10 @@ fn fits(english: &str, plural: &str, form: &str) -> bool {
     let mut allowed: Vec<(String, u8)> = fields(english).into_iter().chain(fields(plural)).map(|f| (f, 0)).collect();
     allowed.push(("n".into(), 0));
     let values: Vec<(&str, &dyn std::fmt::Display)> = allowed.iter().map(|(k, v)| (k.as_str(), v as &dyn std::fmt::Display)).collect();
-    super::fill(form, &values).is_ok()
+    // Slint's @tr has no named fields, so a text there fills in bare {}; asking for more than the English does would not compile
+    let bare = |text: &str| text.replace("{{", "").replace("}}", "").matches("{}").count();
+    let named = form.replace("{{", "").replace("}}", "").replace("{}", "");
+    bare(form) <= bare(english).max(bare(plural)) && super::fill(&named, &values).is_ok()
 }
 
 impl Catalog {

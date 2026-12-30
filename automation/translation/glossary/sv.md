@@ -107,6 +107,16 @@ Avoid: ladda ned, mick, endast, denna, detta, dessa, erhålla, tillhandahålla, 
 | Codes match | Koderna stämmer |
 | USB link | USB-länk |
 | Network stream | Nätverksström |
+| Cameras | Kameror |
+| One picture | En bild |
+| Overdrive | Overdrive |
+| Use what I picked | Använd det jag valde |
+| Active cards | Aktiva kort |
+| Edit buttons | Redigera knappar |
+| Edit presets | Redigera förinställningar |
+| Start animation | Startanimation |
+| Capture card | Insamlingskort |
+| Warp | Hyperrymd |
 
 ## Framing speeds, slowest first (keep short)
 Snigel, Slö, Maklig, Lugn, Sansad, Stadig, Rask, Snabb, Kvick, Blixt

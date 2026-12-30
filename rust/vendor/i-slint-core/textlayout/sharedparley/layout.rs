@@ -172,6 +172,11 @@ pub(super) fn layout(
     let mut para_y = 0.0;
     for para in paragraphs.iter_mut() {
         para.layout.break_all_lines(max_physical_width.map(|width| width.get()));
+        // Telescope patch: parley places a line by a width that can be short of its glyphs, so a narrower room keeps it in the box
+        let short = run_width(&para.layout) - para.layout.full_width();
+        if let Some(width) = max_physical_width.filter(|_| short > 0.01) {
+            para.layout.break_all_lines(Some(width.get() - short));
+        }
         para.layout.align(inputs.alignment, parley::AlignmentOptions::default());
 
         para.y = PhysicalLength::new(para_y);
@@ -205,7 +210,7 @@ pub(super) fn layout(
                         PhysicalLength::new(metrics.inline_min_coord + metrics.advance)
                     })
                     .fold(PhysicalLength::zero(), PhysicalLength::max),
-                _ => PhysicalLength::new(p.layout.full_width()),
+                _ => PhysicalLength::new(run_width(&p.layout).max(p.layout.full_width())),
             }
         })
         .fold(PhysicalLength::zero(), PhysicalLength::max);
@@ -239,6 +244,19 @@ pub(super) fn layout(
         line_breaking_inputs: inputs,
         broke_lines: true,
     }
+}
+
+/// Telescope patch: the widest line by its glyph runs; parley's own can leave out part of a cluster of several characters (Devanagari)
+fn run_width(layout: &parley::Layout<Brush>) -> f32 {
+    let line_width = |line: parley::Line<'_, Brush>| {
+        line.items()
+            .map(|item| match item {
+                parley::PositionedLayoutItem::GlyphRun(run) => run.advance(),
+                _ => 0.0,
+            })
+            .sum::<f32>()
+    };
+    layout.lines().map(line_width).fold(0.0, f32::max)
 }
 
 /// Where a `max-lines` limit cuts the text off: the (paragraph index, line index within that
@@ -380,16 +398,19 @@ impl Layout {
         )
     }
 
-    /// Whether a line of `paragraph` (with the metrics block range `block_min`..`block_max` in the
+    /// Whether a line of `paragraph` (with its metrics in the
     /// paragraph's local coordinates) falls within the box for `overflow: elide` with a height
     /// limit. Accounts for vertical alignment via `y_offset`, which is negative for bottom/center
     /// alignment. Without a height limit, or when not eliding, every line counts as within the box.
     pub(super) fn paragraph_line_within_box(
         &self,
         paragraph: &TextParagraph,
-        block_min: f32,
-        block_max: f32,
+        line: &parley::layout::LineMetrics,
     ) -> bool {
+        // Telescope patch: letters of a fallback font can be taller than the line, and the metrics count that in where the text's height doesn't
+        let overhang = (line.ascent + line.descent - line.line_height).max(0.0) / 2.0;
+        // A hundredth of a pixel, for the rounding of those sums
+        let (block_min, block_max) = (line.block_min_coord + overhang, line.block_max_coord - overhang - 0.01);
         match self.max_physical_height {
             Some(max_physical_height) if self.elision_info.is_some() => {
                 let para_y = self.y_offset + paragraph.y;
@@ -421,8 +442,7 @@ impl Layout {
                 .enumerate()
                 .rev()
                 .find(|(_, line)| {
-                    let m = line.metrics();
-                    self.paragraph_line_within_box(para, m.block_min_coord, m.block_max_coord)
+                    self.paragraph_line_within_box(para, line.metrics())
                 })
                 .map(|(li, _)| (pi, li))
         });

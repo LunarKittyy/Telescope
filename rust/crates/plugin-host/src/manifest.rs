@@ -1,6 +1,7 @@
 //! plugin.json: what a plugin is, read without running any of it.
 
 use serde_json::Value;
+use telescope_core::i18n::n_;
 use telescope_core::plugin::PluginInfo;
 
 pub const MANIFEST: &str = "plugin.json";
@@ -20,12 +21,17 @@ pub const NEEDS_TOO_MANY: &str = "\"needs\" in plugin.json lists more than 16 pl
 
 /// What a plugin may ask for in "permissions", and what each one lets it do. Everything else in the host API needs none.
 pub const PERMISSIONS: &[(&str, &str)] = &[
-    ("phone", "Change the phone's camera settings and take photos"),
-    ("streams", "Start and stop streams and change the virtual camera"),
-    ("app", "Quit or restart Telescope, show and hide its window"),
-    ("settings", "Read other plugins' settings, apply presets and move a phone's settings"),
-    ("notifications", "Show desktop notifications"),
+    ("phone", n_("Change the phone's camera settings and take photos")),
+    ("streams", n_("Start and stop streams and change the virtual camera")),
+    ("app", n_("Quit or restart Telescope and show or hide its window")),
+    ("settings", n_("Read other plugins' settings, apply presets and move a phone's settings")),
+    ("notifications", n_("Show desktop notifications")),
 ];
+
+/// These permissions with what each allows, in the person's language: the one place that puts them into words.
+pub fn in_words(permissions: &[String]) -> Vec<(String, String)> {
+    PERMISSIONS.iter().filter(|(id, _)| permissions.iter().any(|p| p == id)).map(|(id, what)| (id.to_string(), telescope_core::i18n::tr(what))).collect()
+}
 
 /// Manifest text as one plain line: no control or invisible format characters, capped (_text).
 pub fn text(value: Option<&Value>) -> String {
@@ -213,6 +219,18 @@ mod tests {
         assert_eq!(Manifest::new(json!({"main": "../x.lua"})).main(), None);
         assert_eq!(Manifest::new(json!({"main": "x.py"})).main(), None);
         assert_eq!(Manifest::new(json!({"permissions": ["phone", "root", "phone"]})).permissions(), ["phone"]);
+    }
+
+    #[test]
+    fn every_permission_a_call_needs_has_words_and_a_line_in_the_docs() {
+        let docs = include_str!("../../../../docs/development/writing-plugins.md");
+        let known: Vec<&str> = PERMISSIONS.iter().map(|(id, _)| *id).collect();
+        for m in crate::HOST_API {
+            assert!(m.permission.is_none_or(|p| known.contains(&p)), "host.{} needs a permission nobody is shown", m.name);
+        }
+        for (id, what) in PERMISSIONS {
+            assert!(!what.is_empty() && docs.contains(&format!("\n| `{id}` |")), "{id}");
+        }
     }
 
     #[test]

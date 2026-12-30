@@ -2,6 +2,7 @@
 
 import { Spoken } from "spoken.slint";
 import { Theme } from "../theme.slint";
+import { Word } from "word.slint";
 import { Reveal } from "folds.slint";
 import { FocusRing, TouchRing, Answers, KeyFocus } from "basics.slint";
 import { Tip } from "tip.slint";
@@ -468,16 +469,13 @@ export component Pad inherits Rectangle {
         height: Theme.u(11);
         border-radius: Theme.r-handle;
         background: Theme.card.with-alpha(0.78);
-        chip-text := Text {
+        chip-text := Word {
             x: Theme.u(4);
             width: parent.width - Theme.u(8);
-            height: parent.height;
             text: readout;
-            font-family: Theme.font;
             font-size: Theme.small;
             font-weight: Theme.w-value;
-            color: enabled ? Theme.ink : Theme.dis;
-            vertical-alignment: center;
+            ink: enabled ? Theme.ink : Theme.dis;
             overflow: elide;
             accessible-role: none;
         }

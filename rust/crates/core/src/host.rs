@@ -226,6 +226,10 @@ pub trait FrameStore: Send + Sync {
     fn pipeline_epoch(&self) -> u64 {
         0
     }
+    /// FrameSlot::sending for whatever sends pictures it made of several streams: held from the last look at pipeline_epoch until the picture is out.
+    fn sending(&self) -> Option<crate::media::Sending<'_>> {
+        None
+    }
     /// Whether a picture of source_id's stream, whose steps began under the pipeline epoch `entered` (FrameContext::entry_epoch), is from before a plugin
     /// began hiding something on it (Host::set_hiding), so it can still show that and mustn't go out as it is.
     fn owes_hiding(&self, _source_id: Option<&str>, _entered: u64) -> bool {
@@ -519,6 +523,14 @@ pub trait HostSettings {
     fn setting_revision(&self, _plugin: &str, _key: &str) -> u64 {
         0
     }
+    /// setting_revision for this camera, shown or not.
+    fn setting_revision_at(&self, _camera: Option<&str>, plugin: &str, key: &str) -> u64 {
+        self.setting_revision(plugin, key)
+    }
+    /// A plugin's settings for this camera, shown or not. None for a plugin whose settings are the same for every camera.
+    fn config_at(&self, _camera: &str, _plugin: &str) -> Option<Value> {
+        None
+    }
     /// The plugins that are running, as (name, title).
     fn running_plugins(&self) -> Vec<(String, String)> {
         Vec::new()
@@ -628,10 +640,18 @@ pub trait HostStreams {
     /// Move a running phone stream onto another route without a gap; false if it can't try now.
     fn hand_over_stream(&mut self, route: &RouteSpec, source_id: Option<&str>) -> bool;
     fn focused_source_id(&self) -> Option<String>;
+    /// The source that is picked, whose settings a device-local plugin has. While the panels move it is already the next one, and focused_source_id still the one they leave.
+    fn picked_source_id(&self) -> Option<String> {
+        self.focused_source_id()
+    }
     fn background_streams(&self) -> Vec<BackgroundStream>;
     /// Every camera that streams now, the shown one first.
     fn running_cameras(&self) -> Vec<RunningCamera> {
         Vec::new()
+    }
+    /// Whether this source streams or has streamed since Telescope started.
+    fn has_streamed(&self, source_id: &str) -> bool {
+        self.is_streaming_from(Some(source_id))
     }
     /// What a source is called now, streaming or not. None for one that isn't there.
     fn camera_name(&self, _source_id: &str) -> Option<String> {
@@ -678,7 +698,15 @@ pub trait HostStreams {
 pub trait HostCamera {
     fn is_camera_on(&self) -> bool;
     fn is_camera_off_auto(&self) -> bool;
-    /// Whether set_camera_on(false) would work now, and if not, why.
+    /// The camera is off for every picture that goes out, and the stream shown runs on under the wait screen.
+    fn is_camera_covered(&self) -> bool {
+        false
+    }
+    /// The same whether or not the phone's own camera is off as well. Only a person ends it.
+    fn is_every_camera_off(&self) -> bool {
+        self.is_camera_covered()
+    }
+    /// Whether the phone's own camera can go off now, and if not, why. set_camera_on(false) by hand then covers every picture.
     fn can_turn_camera_off(&self) -> (bool, String);
     fn set_camera_on(&mut self, on: bool, auto: bool);
 }
@@ -715,6 +743,10 @@ pub trait HostShell {
     fn switch_on_plugin(&mut self, _name: &str) {}
     /// Every plugin's actions, in registration order, as (plugin, action).
     fn shortcut_actions(&self) -> Vec<(String, crate::ui::ActionSpec)>;
+    /// One plugin's actions as they are on this camera, shown or not: its lenses, its presets, its ranges.
+    fn actions_at(&mut self, plugin: &str, _camera: &str) -> Vec<crate::ui::ActionSpec> {
+        self.shortcut_actions().into_iter().filter(|(p, _)| p == plugin).map(|(_, a)| a).collect()
+    }
     /// Runs another plugin's action as a key would (Shortcuts and `--action` use it): what to say about it, or None
     /// when it can't right now.
     fn run_action(&mut self, _plugin: &str, _id: &str, _params: &Value) -> Option<String> {
@@ -733,6 +765,12 @@ pub trait HostShell {
     fn tell(&mut self, _text: &str) {}
     /// The key held for another plugin's action came back up (Plugin::release_action).
     fn release_action(&mut self, _plugin: &str, _id: &str, _params: &Value) {}
+    /// Whether an action runs now for a camera the panels don't show, so nothing can be done on the preview.
+    fn is_elsewhere(&self) -> bool {
+        false
+    }
+    /// A file one of this plugin's copies couldn't wait for is there: another copy makes that camera's picture with it (Plugin::redo).
+    fn redo_elsewhere(&mut self, _camera: &str) {}
     /// Whether one of Telescope's windows is the one in front (QApplication.activeWindow()).
     fn window_active(&self) -> bool {
         false
@@ -826,6 +864,12 @@ pub trait HostVision {
     fn want_people(&mut self, owner: &str, on: bool);
     /// Whether the owner's people are enough as faces with shoulders (Auto framing at Head or Chest), so lighter effects can follow faces while every owner says so.
     fn want_heads(&mut self, _owner: &str, _on: bool) {}
+    /// While on, each look for people counts faces too (faces_seen): two people close together often are one body to the model.
+    fn want_faces(&mut self, _owner: &str, _on: bool) {}
+    /// How many faces every one of the last few looks at source_id's stream found, up to the one people_seen is about. 0 while nobody wants them or the pack can't.
+    fn faces_seen(&self, _source_id: &str) -> u32 {
+        0
+    }
     /// (Track records, how many people) on source_id's stream, as the last people_tracked said.
     fn tracked_people(&self, source_id: Option<&str>) -> (Vec<Value>, u32);
     /// Power-saving effects (Settings > Video): the models run less often. A host without vision ignores it.
@@ -954,10 +998,11 @@ pub trait HostSensors {
     fn sensors(&self) -> Arc<dyn SensorReader>;
 }
 
-/// The shown stream's H.264 before it's decoded.
+/// The H.264 of the picked source's stream (HostStreams::picked_source_id) before it's decoded.
 pub trait HostPackets {
-    /// Why the shown stream's packets can't be changed, or "" when they can.
+    /// Why that stream's packets can't be changed, or "" when they can.
     fn packets_problem(&self) -> String;
+    /// A step stays on its stream while the panels show another one.
     fn change_packets(&mut self, owner: &str, factory: Option<Arc<dyn PacketStepFactory>>);
 }
 

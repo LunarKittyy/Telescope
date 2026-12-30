@@ -56,6 +56,10 @@ Add a shortcut for **Mute**{{ <button_icon name="mic" /> }} and set **Does** to 
 
 Almost anything can have a key. Right-click a control in the main window and pick **Add keyboard shortcut…**. A key can raise exposure by 1 while another lowers it by 0.3, or toggle a switch.
 
+{% <upcoming version="5.5.0"> %}
+With several cameras, a shortcut can be for one of them. Pick it under **Camera** in the shortcut and the key works on that one, whichever camera is in the preview. **Mute** and **Privacy blur** don't have the list because they cover every camera.
+{% </upcoming> %}
+
 ## Use a Stream Deck {#stream-deck .step}
 
 Everything you can put on a key works from a Stream Deck button too.

@@ -1897,14 +1897,16 @@ fn a_saved_picture_on_a_drive_that_doesnt_answer_holds_nothing_up() {
     });
     let mut r = Rig::with(BackgroundPlugin::with_reader(reader), None, vision::READY);
     let late = answers.clone();
+    let (tell, told) = std::sync::mpsc::channel::<()>();
     let gives_up = std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(4));
+        let _ = told.recv_timeout(std::time::Duration::from_secs(4));
         late.store(true, std::sync::atomic::Ordering::SeqCst);
     });
     let began = std::time::Instant::now();
     r.plugin.set_config(&json!({"mode": "blur", "picture": "/away/beach.png"})).unwrap();
     assert!(began.elapsed() < std::time::Duration::from_secs(3), "waited {:?}", began.elapsed());
     assert!(r.plugin.picture.is_none() && r.plugin.picture_problem.is_empty(), "nothing is known yet");
+    tell.send(()).unwrap();
     gives_up.join().unwrap();
     r.settle();
     assert!(r.plugin.picture.is_some());

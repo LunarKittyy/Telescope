@@ -4,6 +4,7 @@
 //! streams that keep running and keeps the plugins that stay put (the mic) on one stream. It reaches the window only
 //! through FlowHost, so the tests drive it with a stand-in and no window.
 
+use crate::camera_cover::{CameraCover, OWNER};
 use crate::grid::Grid;
 use crate::session::{same, stream_label, Sessions, Source, SourceRef, StreamSession, Worker};
 use serde_json::Value;
@@ -24,6 +25,7 @@ pub const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
 pub const ENDED_BY_ITSELF: &str = "an error (the worker ended by itself)";
 pub const QUITTING: &str = "quitting";
 pub const SOURCE_GONE: &str = "its plugin source going away";
+pub const PHONE_GONE: &str = "the phone stopping or disconnecting";
 
 /// A stream hook to call on plugins.
 #[derive(Clone, Debug, PartialEq)]
@@ -94,12 +96,14 @@ pub trait FlowHost {
     fn show_stream(&mut self, source: &SourceRef);
     fn show_stopped(&mut self);
     fn show_camera_off(&mut self);
+    /// Every picture that goes out is covered from now on, or none is.
+    fn cover_cameras(&mut self, on: bool);
     fn refresh_tiles(&mut self);
     fn clear_pending_resolution(&mut self, source: &SourceRef);
     fn set_behind(&mut self, behind: bool, source: &SourceRef);
     fn save_profile(&mut self, source_id: Option<&str>, plugins: &[String]);
-    /// The panels leave a camera: switches a key is held for go back on it first.
-    fn let_go(&mut self) {}
+    /// The panels leave a camera for `next`: switches a key is held for go back on both first.
+    fn let_go(&mut self, _next: Option<&str>) {}
     fn apply_device_profile(&mut self, source_id: Option<&str>, plugins: &[String]);
     fn schedule_save(&mut self);
     /// The virtual camera's size from Setup, None for Auto.
@@ -134,9 +138,8 @@ pub trait FlowHost {
     fn new_worker(&mut self, source: &SourceRef, url: &str, params: (Option<u32>, Option<u32>, u32), live: bool,
                   canvas: (Option<u32>, Option<u32>)) -> Rc<dyn Worker>;
     fn end_worker(&mut self, worker: Rc<dyn Worker>);
-    /// The owners of the packet steps plugins asked for on the shown stream.
-    fn packet_steps(&self) -> Vec<String>;
-    fn ask_keyframe(&mut self, source: &SourceRef);
+    /// The owners of the packet steps plugins asked for on this source's stream.
+    fn packet_steps(&self, source_id: &str) -> Vec<String>;
     /// The panels leave source's stream, which carries on behind: its frame steps keep the settings the plugins have now
     /// (pipeline(live=False)), before the next stream's settings reach them.
     fn freeze_steps(&mut self, source: &SourceRef);
@@ -159,6 +162,10 @@ pub struct StreamFlow {
     pub again_all: bool,
     /// Source ids last started mic only by hand, which stay that way; shared with the window, which saves them.
     pub mic_only: Rc<RefCell<BTreeSet<String>>>,
+    /// The camera is off for every picture that goes out; shared with the window, which saves it.
+    pub cover: Rc<CameraCover>,
+    /// The streams the wait screen was last asked for over.
+    covered: RefCell<Vec<String>>,
     /// Source id: the banner action to tell once the panels show it, as it starts next to the others.
     befores: BTreeMap<String, (String, String)>,
     /// Cameras started while the extra virtual cameras were being set up, which go once those are there.
@@ -317,8 +324,8 @@ impl StreamFlow {
 
     /// The panels move to a source about to stream next to the others.
     fn show_next(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
-        if self.sessions.focus.as_ref().is_some_and(|f| f.camera_off()) {
-            self.set_camera_on(host, true, true); // one camera off is for the mic alone; with two it would just be confusing
+        if self.sessions.focus.as_ref().is_some_and(|f| f.camera_off() && f.state.borrow().camera_off_auto) {
+            self.set_camera_on(host, true, true); // the rule is for one camera. One somebody turned off stays off, whoever joins
         }
         self.move_focus(host, source); // its own settings first, so it starts with them
     }
@@ -352,11 +359,14 @@ impl StreamFlow {
         self.start_id = source.id.clone();
         host.forget_problem(source.id_str());
         let next_to_others = self.sessions.streams.iter().any(|s| !Rc::ptr_eq(s, &source));
-        if source.camera_off() && (next_to_others || !host.mic_enabled() || !source.kind.mic_alone()) {
+        let (auto, comes_back) = { let st = source.state.borrow(); (st.camera_off_auto, st.keep_slot.is_some()) };
+        // Only a new start of a camera alone needs a picture for want of a mic. One that comes back, or runs next to others, stays off, and so does one a hand turned off when it starts by itself
+        let needs_picture = if next_to_others { auto } else { (auto || interactive) && !comes_back && !host.mic_enabled() };
+        if source.camera_off() && (needs_picture || !source.kind.mic_alone()) {
             let mut st = source.state.borrow_mut();
             (st.camera_off, st.camera_off_auto) = (false, false);
             drop(st);
-            host.emit(Event::CameraOnChanged { on: true });
+            host.emit(Event::CameraOnChanged { on: !self.cover.on() });
         }
         host.clear_issue(&format!("stopped:{}", source.id_str()));
         self.decide_size(&source);
@@ -561,7 +571,7 @@ impl StreamFlow {
         }
         host.set_start_button(true);
         if source.camera_off() {
-            self.show_camera_off(host);
+            self.show_camera_off(host, source);
         } else {
             host.source_status(source, &tr("Connecting..."), "dim");
         }
@@ -612,7 +622,7 @@ impl StreamFlow {
     }
 
     /// Whether this source is starting, or is about to.
-    fn is_coming(&self, source_id: &str) -> bool {
+    pub(crate) fn is_coming(&self, source_id: &str) -> bool {
         self.sessions.is_waking(Some(source_id)) || self.sessions.restart_later.contains(source_id) || self.next_up().any(|id| id == source_id)
     }
 
@@ -649,9 +659,7 @@ impl StreamFlow {
         *self.opening.borrow_mut() = None;
         let live = same(&self.sessions.focus, source) || self.sessions.streams.is_empty();
         let worker = host.new_worker(source, url, params, live, canvas);
-        if live {
-            worker.set_packets(&host.packet_steps());
-        }
+        worker.set_packets(&host.packet_steps(source.id_str()));
         worker
     }
 
@@ -921,8 +929,12 @@ impl StreamFlow {
     /// Start streaming source_id next to what streams already, to a virtual camera of its own.
     pub fn add_stream(&mut self, host: &mut dyn FlowHost, source_id: &str) {
         let s = &self.sessions;
-        if s.is_starting() || s.streams.is_empty() || s.streams.len() as u32 >= MAX_STREAMS
-            || s.is_streaming_from(Some(source_id)) {
+        let runs = s.is_streaming_from(Some(source_id));
+        if s.is_starting() || s.streams.is_empty() || s.streams.len() as u32 >= MAX_STREAMS || runs {
+            if !runs && s.streams.len() as u32 >= MAX_STREAMS {
+                let text = tr("{n} cameras are streaming, which is the most at once. Stop one of them first.").field("n", MAX_STREAMS);
+                host.start_problem(Some(source_id), &tr("Couldn't start streaming"), &text);
+            }
             self.befores.remove(source_id);
             return;
         }
@@ -950,17 +962,14 @@ impl StreamFlow {
             return;
         }
         if let Some(old) = old {
-            host.let_go();
+            host.let_go(source.id.as_deref());
             if old.has_session() || same(&self.sessions.pending, &old) || host.source_there(old.id_str()) {
                 host.save_profile(old.id.as_deref(), &Self::followers(host)); // as it was, before the stop hooks, or set up while it started or waited
             }
             if let Some(session) = old.session() {
                 if let Some(worker) = &session.worker {
                     host.freeze_steps(&old);
-                    worker.set_pipeline(false);
-                    if worker.set_packets(&[]) {
-                        host.ask_keyframe(&old); // packet steps stay with the panels
-                    }
+                    worker.set_pipeline(false); // its packet steps stay on it
                 }
                 self.each_follower(host, Hook::FocusLost); // it streams on, behind
             }
@@ -983,9 +992,6 @@ impl StreamFlow {
         if let Some(session) = source.session() {
             if let Some(worker) = &session.worker {
                 worker.set_pipeline(true);
-                if worker.set_packets(&host.packet_steps()) {
-                    host.ask_keyframe(&source);
-                }
             }
             self.each_follower(host, Hook::FocusGained(info(&source, &session)));
             source.kind.refresh_state(&source, session.id);
@@ -1029,10 +1035,52 @@ impl StreamFlow {
         }
     }
 
-    /// Turns the camera off (the stream carries on with just the mic) or back on; before a start, picks what it starts
-    /// with. auto: Automatic streaming did it, not the person.
+    /// Whether the camera going off by hand takes covering every picture: the phone's own can't go off, or isn't the only one there is to see.
+    fn has_to_cover(&self, host: &mut dyn FlowHost, source: &SourceRef) -> bool {
+        let streams = &self.sessions.streams;
+        let others = if streams.is_empty() { self.grid.borrow().sources().iter().any(|id| id != source.id_str()) } else { streams.iter().any(|s| !Rc::ptr_eq(s, source) && !s.camera_off()) };
+        others || (!source.camera_off() && !self.can_turn_camera_off(host).0)
+    }
+
+    fn cover_all(&mut self, host: &mut dyn FlowHost, on: bool) {
+        if self.cover.on() == on {
+            if on && self.cover.held() {
+                self.cover.set(true); // a hand wants it off as well, which the next start keeps
+                host.schedule_save();
+            }
+            return;
+        }
+        log::info!("Camera {} for every picture", if on { "off" } else { "on" });
+        host.cover_cameras(on);
+        self.cover.set(on);
+        host.schedule_save();
+        self.ask_for_cover(host);
+        host.emit(Event::CameraOnChanged { on: !on });
+        match self.sessions.focus.clone().filter(|f| f.has_session()) {
+            Some(focus) => host.show_stream(&focus),
+            None => host.set_start_button(self.sessions.waking || !self.sessions.streams.is_empty()),
+        }
+    }
+
+    /// The wait screen over every stream there is, while the camera is off for all of them.
+    fn ask_for_cover(&self, host: &mut dyn FlowHost) {
+        let streams: Vec<String> = self.sessions.streams.iter().filter(|_| self.cover.on()).map(|s| s.id_str().to_string()).collect();
+        if *self.covered.borrow() != streams {
+            self.covered.replace(streams.clone());
+            host.emit(Event::StreamsCoverRequested { owner: OWNER.into(), streams, note: None });
+        }
+    }
+
+    /// Turns the camera off or back on. The only camera, a phone's, goes off and its stream carries on with the mic; otherwise every picture gets
+    /// covered. Before a start it's what that starts with. auto: Automatic streaming did it, not the person.
     pub fn set_camera_on(&mut self, host: &mut dyn FlowHost, on: bool, auto: bool) {
         let source = self.active_source(host);
+        // What a hand covered only a hand shows again, not an app that opens the camera or another one joining
+        if on && !auto {
+            self.cover_all(host, false);
+        } else if !on && !auto && self.has_to_cover(host, &source) {
+            return self.cover_all(host, true);
+        }
         if on && !auto {
             self.remember_mic_only(host, &source, false);
         }
@@ -1062,7 +1110,7 @@ impl StreamFlow {
             }
             None => host.set_start_button(self.sessions.waking),
         }
-        host.emit(Event::CameraOnChanged { on });
+        host.emit(Event::CameraOnChanged { on: on && !self.cover.on() });
     }
 
     pub fn camera_off_now(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
@@ -1079,9 +1127,7 @@ impl StreamFlow {
         host.clear_pending_resolution(source);
         host.set_behind(false, source);
         self.tell(host, source, Hook::CameraOff);
-        if same(&self.sessions.focus, source) {
-            self.show_camera_off(host);
-        }
+        self.show_camera_off(host, source);
     }
 
     fn camera_on_now(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
@@ -1106,13 +1152,20 @@ impl StreamFlow {
     /// With the camera off, the phone is back or the mic moved to another route.
     pub fn mic_reconnected(&mut self, host: &mut dyn FlowHost, source: &SourceRef) {
         self.stream_reconnected(host, source);
-        self.show_camera_off(host);
+        self.show_camera_off(host, source);
     }
 
-    fn show_camera_off(&self, host: &mut dyn FlowHost) {
-        let source = self.active_source(host);
-        host.show_camera_off();
-        host.source_status(&source, &tr("Streaming the mic, camera off"), "ok");
+    /// Says what a stream with its camera off still sends.
+    pub fn show_camera_off(&self, host: &mut dyn FlowHost, source: &SourceRef) {
+        let says = if host.mic_enabled() { tr("Streaming the mic, camera off") } else { tr("Camera and mic off") };
+        if same(&self.sessions.focus, source) {
+            host.show_camera_off();
+            host.source_status(source, &says, "ok");
+        } else {
+            // The status bar is the shown camera's
+            let mut st = source.state.borrow_mut();
+            (st.status, st.running) = ((says, "ok".into()), None);
+        }
         source.kind.watch_alive();
     }
 
@@ -1168,6 +1221,7 @@ impl StreamFlow {
     }
 
     pub fn streams_changed(&self, host: &mut dyn FlowHost) {
+        self.ask_for_cover(host);
         self.announce_idle_outputs(host, &[]);
         host.emit(Event::StreamsChanged { count: self.sessions.streams.len() as u32 });
         host.refresh_tiles();
@@ -1524,7 +1578,9 @@ impl StreamFlow {
         }
         let camera_was_off = source.camera_off();
         if !self.sessions.restarting {
-            let mic_only = self.remembers_mic_only(&source) && host.mic_enabled();
+            // One turned off by hand is still off when an automatic start brings back a stream nobody stopped
+            let by_hand = { let st = source.state.borrow(); st.camera_off && !st.camera_off_auto };
+            let mic_only = (self.remembers_mic_only(&source) && host.mic_enabled()) || (by_hand && [ENDED_BY_ITSELF, SOURCE_GONE, PHONE_GONE].contains(&why));
             self.sessions.canvas_restart = false; // stopped for real: a canvas resize under way doesn't start it again
             let mut st = source.state.borrow_mut();
             st.camera_off = mic_only; // a stream started mic only stays that way, any other starts with the camera on
@@ -1549,7 +1605,7 @@ impl StreamFlow {
         if !self.sessions.streams.is_empty() {
             // others carry on
             if shown {
-                host.let_go();
+                host.let_go(self.sessions.streams[0].id.as_deref());
                 host.save_profile(source.id.as_deref(), &Self::followers(host));
                 self.each_follower(host, Hook::StreamStop);
                 host.show_stopped();
@@ -1592,7 +1648,7 @@ impl StreamFlow {
         host.emit(Event::StreamStopped);
         self.each_plugin(host, Hook::StreamStop);
         if camera_was_off != source.camera_off() {
-            host.emit(Event::CameraOnChanged { on: camera_was_off });
+            host.emit(Event::CameraOnChanged { on: camera_was_off && !self.cover.on() });
         }
         self.streams_changed(host);
     }
@@ -1744,10 +1800,9 @@ mod tests {
         problems: Vec<String>,
         saved: Vec<(String, Vec<String>)>,
         applied: Vec<(String, Vec<String>)>,
-        packet_makers: Vec<String>,
+        packet_makers: Vec<(String, String)>,
         /// (source, how many device profiles had been applied) for each stream whose frame steps were frozen.
         frozen: Vec<(String, usize)>,
-        keyframes: Vec<String>,
         later: Vec<Later>,
         workers: Vec<Rc<FakeWorker>>,
         /// How many virtual cameras are set up, and who asked for more.
@@ -1855,6 +1910,9 @@ mod tests {
         fn show_stream(&mut self, _source: &SourceRef) {}
         fn show_stopped(&mut self) {}
         fn show_camera_off(&mut self) {}
+        fn cover_cameras(&mut self, on: bool) {
+            self.log.borrow_mut().push(format!("cover_cameras {on}"));
+        }
         fn refresh_tiles(&mut self) {}
         fn clear_pending_resolution(&mut self, _source: &SourceRef) {}
         fn set_behind(&mut self, behind: bool, source: &SourceRef) {
@@ -1907,11 +1965,8 @@ mod tests {
         fn end_worker(&mut self, worker: Rc<dyn Worker>) {
             self.fake(&worker).stopped.set(true);
         }
-        fn packet_steps(&self) -> Vec<String> {
-            self.packet_makers.clone()
-        }
-        fn ask_keyframe(&mut self, source: &SourceRef) {
-            self.keyframes.push(source.id_str().into());
+        fn packet_steps(&self, source_id: &str) -> Vec<String> {
+            self.packet_makers.iter().filter(|(source, _)| source == source_id).map(|(_, owner)| owner.clone()).collect()
         }
     }
 
@@ -1927,7 +1982,7 @@ mod tests {
         }
         let host = Host { log, plugins: vec![("camera".into(), true), ("mic".into(), false)], sources, stands,
                           selected: "a".into(), problems: vec![], saved: vec![], applied: vec![], packet_makers: vec![], frozen: vec![],
-                          keyframes: vec![], later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], setting_up: false, no_camera: false, camera_asked: vec![], steps: vec![], failed: vec![], unplugged: vec![], stand_in: None, opening: None, told: vec![] };
+                          later: vec![], workers: vec![], cameras: 4, slots_asked: vec![], setting_up: false, no_camera: false, camera_asked: vec![], steps: vec![], failed: vec![], unplugged: vec![], stand_in: None, opening: None, told: vec![] };
         (StreamFlow::new(), host)
     }
 
@@ -2387,17 +2442,17 @@ mod tests {
     }
 
     #[test]
-    fn packet_steps_follow_the_panels_and_the_stream_left_gets_a_keyframe() {
+    fn packet_steps_stay_on_their_own_stream_when_the_panels_move() {
         let (mut flow, mut host) = setup();
-        host.packet_makers = vec!["fun".into()];
+        host.packet_makers = vec![("a".into(), "fun".into())];
         two_streams(&mut flow, &mut host);
-        assert!(!host.worker("b").packets.borrow().is_empty() && host.worker("a").packets.borrow().is_empty());
-        assert_eq!(host.keyframes, ["a"]); // the panels moved to the new stream, which started with one anyway
-        host.keyframes.clear();
-        let a = host.sources["a"].clone();
-        flow.move_focus(&mut host, &a);
-        assert!(!host.worker("a").packets.borrow().is_empty() && host.worker("b").packets.borrow().is_empty());
-        assert_eq!(host.keyframes, ["b", "a"]);
+        let steps = |host: &Host| ["a", "b"].map(|id| host.worker(id).packets.borrow().len());
+        assert_eq!(steps(&host), [1, 0]);
+        for id in ["a", "b"] {
+            let source = host.sources[id].clone();
+            flow.move_focus(&mut host, &source);
+            assert_eq!(steps(&host), [1, 0]);
+        }
     }
 
     #[test]
@@ -3038,5 +3093,8 @@ mod tests {
         flow.start_next_to(&mut host, "cam10");
         assert_eq!(slots(&flow).len(), 9);
         assert_eq!(flow.small.len(), 5);
+        assert_eq!((host.problems.len(), host.failed.as_slice()), (1, ["cam10".to_string()].as_slice()), "it says why");
+        flow.start_next_to(&mut host, "cam9");
+        assert_eq!(host.problems.len(), 1, "one that streams has nothing to say");
     }
 }

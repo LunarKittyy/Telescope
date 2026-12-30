@@ -865,7 +865,11 @@ impl FramingPlugin {
             self.proportions.learn(&self.people, aspect);
             let now = (self.clock)();
             self.seen_at = Some(now);
+            let following = self.followed.is_some();
             self.follow_report(now, aspect);
+            if following && self.followed.is_none() {
+                self.show_following(host);
+            }
             self.remember(now, aspect);
         }
     }

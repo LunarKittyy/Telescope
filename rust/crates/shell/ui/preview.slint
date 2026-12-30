@@ -158,6 +158,9 @@ export component PreviewMarks {
                     background: #00000096;
                     border-radius: Theme.radius / 2;
                     label := Text {
+                        y: 0px;
+                        height: Theme.word-height(parent.height, self.font-size);
+                        vertical-alignment: center;
                         text: b.label;
                         color: white;
                         font-family: font;
@@ -235,7 +238,10 @@ export component PreviewPick {
             background: #000000aa;
             border-radius: Theme.r-handle;
             hint := Text {
+                y: 0px;
                 width: parent.width - 6px;
+                height: Theme.word-height(parent.height, self.font-size);
+                vertical-alignment: center;
                 text: pick-hint + (KeyFocus.keyboard ? " " + keys.key-hint : "");
                 accessible-role: none;
                 font-family: font;

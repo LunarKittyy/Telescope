@@ -1,7 +1,7 @@
 // The Presets window: the presets of the picked camera on the left and what is in the picked one on the right, a switch per card. The plugin keeps
 // everything it shows. In a narrow window the list goes over the rest.
 
-import { Theme, Icons, Icon, Button, IconButton, Switch, Tag, Tip, TextField, DialogFrame, DialogButtons, WindowBox, Status, Shortcuts, PickRow, PickList, FlickBar, FlickWheel, Reveal } from "@ui-kit/ui-kit.slint";
+import { Theme, Icons, Icon, Button, IconButton, Switch, Tag, Tip, TextField, DialogFrame, DialogButtons, WindowBox, Status, Shortcuts, PickRow, PickList, FlickBar, FlickWheel, Reveal, Word } from "@ui-kit/ui-kit.slint";
 
 // One card's part of a preset. `words` say what it saved.
 export struct PresetPart {
@@ -29,32 +29,22 @@ component PartRow inherits Rectangle {
         source: Icons.named(part.icon);
         tint: !root.enabled ? Theme.dis : part.on ? Theme.plugin-hue(part.group) : Theme.ink2;
     }
-    title := Text {
+    title := Word {
         x: Theme.icon + Theme.u(5);
-        y: -1phx;
         width: root.label-w - self.x - Theme.u(4);
-        height: parent.height;
         text: part.title;
-        font-family: Theme.font;
-        font-size: Theme.body;
         font-weight: Theme.w-label;
-        color: root.enabled ? Theme.ink : Theme.dis;
-        vertical-alignment: center;
+        ink: root.enabled ? Theme.ink : Theme.dis;
         overflow: elide;
         accessible-role: none;
         if title.preferred-width > title.width + 0.5px: Tip { says: part.title; inert: true; }
     }
-    words := Text {
+    words := Word {
         x: root.label-w;
-        y: -1phx;
         width: max(0px, switch.x - self.x - Theme.u(4));
-        height: parent.height;
         text: part.on ? part.words : @tr("Left as it is");
-        font-family: Theme.font;
-        font-size: Theme.body;
         font-weight: part.on ? Theme.w-value : Theme.w-label;
-        color: !root.enabled ? Theme.dis : part.on ? Theme.ink : Theme.ink2;
-        vertical-alignment: center;
+        ink: !root.enabled ? Theme.dis : part.on ? Theme.ink : Theme.ink2;
         overflow: elide;
         accessible-role: none;
         if words.preferred-width > words.width + 0.5px: Tip { says: words.text; inert: true; }
@@ -164,7 +154,7 @@ export component PresetsWindow inherits Rectangle {
                 x: Theme.stroke;
                 y: list.height + (root.rows.length > 0 ? Theme.u(3) : 0px);
                 width: root.list-w - 2 * Theme.stroke;
-                text: @tr("Save as new");
+                text: @tr("preset" => "Save as new");
                 has-icon: true;
                 icon: Icons.plus;
                 tip-detail: @tr("A preset of how everything is set now.");

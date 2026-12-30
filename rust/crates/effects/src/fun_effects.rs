@@ -22,9 +22,17 @@ const ASCII_RAMP: &str = " .:-=+*#%@";
 /// The effects that cut the person out of the picture.
 pub const EDGES: [&str; 2] = ["clones", "cloak"];
 /// The effects that use the empty room.
-pub const PLATE: [&str; 3] = ["clones", "cloak", "stick"];
+pub const PLATE: [&str; 2] = ["clones", "cloak"];
+/// Whether an effect has the empty room or the clones it can't do anything without.
+pub fn has_what_it_needs(look: &Look) -> bool {
+    match look.effect.as_str() {
+        "clones" => look.clones.is_some(),
+        "cloak" => look.plate.is_some(),
+        _ => true,
+    }
+}
 /// Every effect that works the picture over here (the other is datamosh, which changes packets).
-pub const EFFECTS: [&str; 10] = ["clones", "cloak", "light", "slit", "stick", "webcam", "vhs", "crt", "ascii", "game_boy"];
+pub const EFFECTS: [&str; 9] = ["clones", "cloak", "light", "slit", "webcam", "vhs", "crt", "ascii", "game_boy"];
 
 /// What the effects need, frozen (swapped whole from the card).
 #[derive(Clone)]
@@ -43,21 +51,16 @@ pub struct Look {
     pub spread: i64,
     /// Slit-scan bands run left to right instead of top to bottom
     pub across: bool,
-    /// The stick figure: ((x0, y0), (x1, y1)) 0..1 of the frame, and heads as ((x, y), r)
-    pub lines: Vec<((f64, f64), (f64, f64))>,
-    pub heads: Vec<((f64, f64), f64)>,
-    /// Bumped to start the effect afresh (Clear on light painting)
-    pub reset: u32,
 }
 
 impl Default for Look {
     fn default() -> Look {
-        Look { effect: "off".into(), plate: None, clones: None, edges: 3, fade: 5, brightness: 6, spread: 20, across: false, lines: Vec::new(), heads: Vec::new(), reset: 0 }
+        Look { effect: "off".into(), plate: None, clones: None, edges: 3, fade: 5, brightness: 6, spread: 20, across: false }
     }
 }
 
 /// Whether a picture of this shape can stand in for one at w x h: the same shape, not one stretching would only bend.
-fn fits(iw: usize, ih: usize, w: usize, h: usize) -> bool {
+pub(crate) fn fits(iw: usize, ih: usize, w: usize, h: usize) -> bool {
     (iw, ih) == (w, h) || (iw * h).abs_diff(ih * w) as f64 <= (iw * h).max(ih * w) as f64 * 0.01
 }
 
@@ -126,6 +129,11 @@ pub struct Clones {
 impl Clones {
     pub const MAX: usize = 8;
 
+    /// The same clones for a picture of w x h, which has the same shape.
+    pub fn at_size(&self, w: usize, h: usize) -> Clones {
+        Clones { picture: self.picture.linear_exact(w, h), mask: self.mask.linear_exact(w, h), count: self.count }
+    }
+
     pub fn add(clones: Option<&Clones>, frame: &Rgb, mask: &Gray) -> Clones {
         match clones {
             Some(c) if (c.picture.w, c.picture.h) == (frame.w, frame.h) => Clones { picture: compose(frame, mask, &c.picture), mask: c.mask.max(mask), count: c.count + 1 },
@@ -144,7 +152,6 @@ pub enum Effect {
     Cloak(PlateMask),
     Light(Light),
     Slit(Slit),
-    Stick(Option<StickPaper>),
     Webcam(Webcam),
     Vhs(Vhs),
     Crt(Option<Crt>),
@@ -159,7 +166,6 @@ impl Effect {
             "cloak" => Effect::Cloak(PlateMask::default()),
             "light" => Effect::Light(Light::default()),
             "slit" => Effect::Slit(Slit::default()),
-            "stick" => Effect::Stick(None),
             "webcam" => Effect::Webcam(Webcam::new()),
             "vhs" => Effect::Vhs(Vhs::new()),
             "crt" => Effect::Crt(None),
@@ -169,7 +175,7 @@ impl Effect {
         })
     }
 
-    /// The effects that need no RGB picture work on the frame's own data (VHS, ASCII, stick figure, light painting, slit-scan, 1998 webcam, Game Boy); None for the rest, frame untouched.
+    /// The effects that need no RGB picture work on the frame's own data (VHS, ASCII, light painting, slit-scan, 1998 webcam, Game Boy); None for the rest, frame untouched.
     pub fn run_frame(&mut self, frame: &mut Frame, look: &Look) -> Option<()> {
         let (w, h) = (frame.width as usize, frame.height as usize);
         match self {
@@ -179,7 +185,6 @@ impl Effect {
                 out.write_to(frame);
                 Some(())
             }
-            Effect::Stick(paper) => stick_figure(paper, w, h, look).write_over(frame).then_some(()),
             Effect::Webcam(c) => c.run_frame(frame).then_some(()),
             Effect::Light(light) => light.run_planes(frame, look),
             Effect::Slit(slit) => slit.run_planes(frame, look),
@@ -214,7 +219,6 @@ impl Effect {
             }
             Effect::Light(light) => light.run_rgb(frame, look),
             Effect::Slit(slit) => slit.run_rgb(frame, look),
-            Effect::Stick(paper) => stick_figure(paper, w, h, look).picture(),
             Effect::Webcam(c) => c.run(frame),
             Effect::Vhs(v) => v.run(frame),
             Effect::Crt(c) => {
@@ -377,74 +381,6 @@ pub(crate) fn band_rows<'a>(out: &mut [u8], ch: usize, source: &dyn Fn(usize) ->
             out[span.clone()].copy_from_slice(&src[span]);
         }
     }
-}
-
-// ── Stick figure ───────────────────────────────────────────────────────
-
-pub const PAPER: [u8; 3] = [240, 236, 232];
-pub const INK: [u8; 3] = [28, 32, 40];
-
-/// The stick figure's picture, kept while the size, the room and the lines stay the same.
-pub struct StickPaper {
-    size: (usize, usize),
-    plate: Option<Arc<Rgb>>,
-    lines: Vec<((f64, f64), (f64, f64))>,
-    heads: Vec<((f64, f64), f64)>,
-    drawn: Rgb,
-    /// The same picture in a frame's own format, for a step that writes it straight over the frame
-    packed: Option<Frame>,
-}
-
-impl StickPaper {
-    /// A picture of its own, as the effect hands out a picture a later stage may draw on.
-    fn picture(&self) -> Rgb {
-        let mut out = Rgb::scratch(self.drawn.w, self.drawn.h);
-        out.data.copy_from_slice(&self.drawn.data);
-        out
-    }
-
-    /// Puts the picture over frame in its format. False when this can't say how (a format Rgb doesn't know, or another size).
-    pub fn write_over(&mut self, frame: &mut Frame) -> bool {
-        let format = frame.format;
-        if (frame.width as usize, frame.height as usize) != self.size || !matches!(format, PixelFormat::I420 | PixelFormat::Nv12 | PixelFormat::Rgba | PixelFormat::Bgra) {
-            return false;
-        }
-        if self.packed.as_ref().is_none_or(|p| p.format != format) {
-            let mut packed = Frame::new(frame.width, frame.height, format, vec![0; format.size(frame.width, frame.height)]);
-            self.drawn.write_to(&mut packed);
-            self.packed = Some(packed);
-        }
-        let packed = self.packed.as_ref().unwrap();
-        let data = frame.data_mut();
-        if data.len() != packed.data.len() {
-            return false;
-        }
-        data.copy_from_slice(&packed.data);
-        true
-    }
-}
-
-pub fn stick_figure<'a>(paper: &'a mut Option<StickPaper>, w: usize, h: usize, look: &Look) -> &'a mut StickPaper {
-    let same_plate = |held: &Option<Arc<Rgb>>| match (held, &look.plate) {
-        (None, None) => true,
-        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-        _ => false,
-    };
-    if !paper.as_ref().is_some_and(|p| p.size == (w, h) && same_plate(&p.plate) && p.lines == look.lines && p.heads == look.heads) {
-        let mut out = fit(look.plate.as_deref(), w, h).map_or_else(|| Rgb::filled(w, h, PAPER), Cow::into_owned);
-        let thick = 3.max(h / 70) as i32;
-        let ink = [INK[0], INK[1], INK[2], 0];
-        let (fw, fh) = (w as f64, h as f64);
-        let mut canvas = Canvas { data: &mut out.data, w, h, channels: 3 };
-        for &((x0, y0), (x1, y1)) in &look.lines {
-            canvas.line(((x0 * fw) as i32, (y0 * fh) as i32), ((x1 * fw) as i32, (y1 * fh) as i32), ink, thick);
-        }
-        for &((x, y), r) in &look.heads {
-            canvas.circle(((x * fw) as i32, (y * fh) as i32), thick.max((r * fh) as i32), ink, thick);
-        }
-        *paper = Some(StickPaper { size: (w, h), plate: look.plate.clone(), lines: look.lines.clone(), heads: look.heads.clone(), drawn: out, packed: None });
-    }
-    paper.as_mut().unwrap()
 }
 
 // ── Randomness ─────────────────────────────────────────────────────────

@@ -459,6 +459,7 @@ impl CompositePlugin {
             };
             composite::crop_side(&pinned, side, if by { now + pct / 100.0 } else { pct / 100.0 })
         };
+        let new = composite::kept_inside(new);
         let index = self.editor.as_ref().map_or(-1, |e| e.selected);
         self.replace_tile(host, index, new);
     }
@@ -930,13 +931,13 @@ impl CompositePlugin {
             }
             "key" => self.nudge(host, text(0), flag(1)),
             "box-committed" => {
-                if let Some(px) = text(1).trim().trim_end_matches("px").trim().parse::<f64>().ok().filter(|v| v.is_finite()) {
+                if let Some(px) = text(1).trim().trim_end_matches("px").trim().replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite()) {
                     self.set_box(host, text(0), px, false);
                 }
             }
             "box-step" => self.set_box(host, text(0), number(1), true),
             "crop-committed" => {
-                if let Some(pct) = text(1).trim().trim_end_matches('%').trim().parse::<f64>().ok().filter(|v| v.is_finite()) {
+                if let Some(pct) = text(1).trim().trim_end_matches('%').trim().replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite()) {
                     self.set_crop(host, text(0), pct, false);
                 }
             }

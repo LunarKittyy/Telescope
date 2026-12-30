@@ -40,6 +40,7 @@ impl CpuStep for TagStep {
     }
 }
 
+#[derive(Clone)]
 pub struct NameTagPlugin {
     on: bool,
     spec: Spec,
@@ -189,6 +190,10 @@ impl Plugin for NameTagPlugin {
             device_local: true,
             ..Default::default()
         }
+    }
+
+    fn copy(&self, _camera: &str) -> Option<Box<dyn Plugin>> {
+        Some(Box::new(self.clone()))
     }
 
     fn setup(&mut self, host: &mut dyn Host) {

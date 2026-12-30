@@ -1256,6 +1256,10 @@ fn a_crop_a_photo_or_a_hold_keep_the_whole_picture() {
     p.on_event(&mut host, &Event::StillBusyChanged { source_id: "phone-a".into(), busy: true });
     p.on_event(&mut host, &Event::ViewTaken { owner: String::new() });
     assert!(resolutions(&host).is_empty(), "a photo or a stack belongs to one size");
+    let other = |busy| Event::StillBusyChanged { source_id: "phone-b".into(), busy };
+    p.on_event(&mut host, &other(true));
+    p.on_event(&mut host, &other(false));
+    assert!(resolutions(&host).is_empty(), "another camera's photo ending isn't this one's");
     p.on_event(&mut host, &Event::StreamSizeHeld { on: true });
     p.on_event(&mut host, &Event::StillBusyChanged { source_id: "phone-a".into(), busy: false });
     assert!(resolutions(&host).is_empty(), "held by the person");

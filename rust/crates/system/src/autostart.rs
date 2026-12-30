@@ -115,6 +115,8 @@ pub fn exec_arg(arg: &str) -> String {
 
 pub fn desktop_entry(command: &[String], menu: bool) -> String {
     let exec_line = command.iter().map(|a| exec_arg(a).replace('%', "%%")).collect::<Vec<_>>().join(" ");
+    // Read as any other text in the file first, which takes one backslash of each pair away
+    let exec_line = exec_line.replace('\\', "\\\\");
     let kind = if menu { "Categories=AudioVideo;Video;\nKeywords=webcam;camera;phone;android;\n" } else { "X-GNOME-Autostart-enabled=true\n" };
     format!(
         "[Desktop Entry]\nType=Application\nName=Telescope\nGenericName=Phone webcam\nComment=Phone camera as a webcam\n\
@@ -127,13 +129,18 @@ fn with_icon_file(entry: String, icon: &Path) -> String {
     entry.replace(&format!("Icon={APP_ID}\n"), &format!("Icon={}\n", icon.display()))
 }
 
+/// Whether the icon is missing, or empty as a full disk leaves it.
+fn no_icon(icon: &Path) -> bool {
+    !std::fs::metadata(icon).is_ok_and(|m| m.len() > 0)
+}
+
 /// Linux: points the app menu's entry at this copy, writing it only when it changed; save_icon writes the icon when it's missing. Returns whether it wrote.
 pub fn update_menu_entry(save_icon: impl FnOnce(&Path) -> bool, command: &[String], data: Option<&Path>) -> bool {
     let icon = icon_file(data);
     let text = with_icon_file(desktop_entry(command, true), &icon);
     let path = menu_file(data);
     let write = || -> std::io::Result<bool> {
-        if !icon.exists() {
+        if no_icon(&icon) {
             std::fs::create_dir_all(icon.parent().unwrap_or(Path::new(".")))?;
             save_icon(&icon);
         }
@@ -201,7 +208,7 @@ fn has_entry(app_id: &str, data: Option<&Path>) -> bool {
 /// which is where Wayland desktops look up a window's icon; a copy without its own gets a hidden one, and the icon it names.
 pub fn ensure_portal_entry(app_id: &str, command: &[String], data: Option<&Path>) -> bool {
     let icon = icon_file(data);
-    if !icon.exists() {
+    if no_icon(&icon) {
         let saved = std::fs::create_dir_all(icon.parent().unwrap_or(Path::new("."))).and_then(|_| std::fs::write(&icon, app_icon_png(256)));
         if let Err(e) = saved {
             log::info!("Couldn't save the app icon: {e}");
@@ -450,6 +457,7 @@ mod tests {
         assert_eq!(exec_arg("/usr/bin/python3"), "/usr/bin/python3");
         assert_eq!(exec_arg("/a b/\"x\"$y"), "\"/a b/\\\"x\\\"\\$y\"");
         assert!(desktop_entry(&argv(&["/x/100%", "--minimized"]), false).contains("100%%"));
+        assert!(desktop_entry(&argv(&["/home/me/a$b/telescope"]), true).contains(r#"Exec="/home/me/a\\$b/telescope""#));
     }
 
     #[cfg(windows)]
@@ -501,6 +509,9 @@ mod tests {
         assert!(update_menu_entry(save_icon, &argv(&["/elsewhere/start.sh"]), Some(&dir)));
         assert!(std::fs::read_to_string(dir.join("applications/telescope.desktop")).unwrap().contains("Exec=/elsewhere/start.sh\n"));
         assert_eq!(icons.borrow().len(), 1);
+        std::fs::write(&icons.borrow()[0], "").unwrap();
+        update_menu_entry(save_icon, &command, Some(&dir));
+        assert_eq!(icons.borrow().len(), 2, "an empty icon is written again");
     }
 
     #[test]

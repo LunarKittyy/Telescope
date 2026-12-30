@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/link/src/https.rs rust/crates/shell/src/parent.rs rust/crates/shell/src/covered.js rust/crates/link/src/adb.rs rust/crates/core/src/gpu_pick.rs rust/crates/core/src/socket.rs rust/crates/outputs/src/pipewire/ffi.rs; checked: 532e11545 -->
+<!-- covers: rust/crates/link/src/https.rs rust/crates/shell/src/parent.rs rust/crates/shell/src/covered.js rust/crates/link/src/adb.rs rust/crates/core/src/gpu_pick.rs rust/crates/core/src/socket.rs rust/crates/outputs/src/pipewire/ffi.rs; checked: 68d0870fd -->
 # Upstream bugs
 
 Bugs in Android, adb, winit or other dependencies that Telescope works around. Every line of a workaround carries the bug ID in a comment to let `git grep <ID>` find all of it even after the line numbers below drift.
@@ -43,6 +43,40 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Workaround:** the script Telescope gives KWin cuts a window that opens too big for the screen.
 - **Code:** `fit` in [`rust/crates/shell/src/covered.js`](../../rust/crates/shell/src/covered.js)
 - **Fixed when:** without `fit`, the main window on a 1440x900 Plasma screen ends above the panel.
+
+### Slint drops the last line of a wrapped text in a tall font
+
+- **Bug:** eliding text checks a line against the height of its letters, where the text's `preferred-height` adds up the line heights. A fallback font such as Noto Sans CJK has letters taller than the line. Seen in i-slint-core 1.18.1 with parley 0.11.1.
+- **Symptom:** a wrapped status or link in Japanese ended in "…" with its last line missing, in a box of exactly the height it asked for.
+- **Workaround:** `rust/vendor/i-slint-core` leaves that overhang out of the check (see its `PATCH.txt`).
+- **Code:** `paragraph_line_within_box` in [`rust/vendor/i-slint-core/textlayout/sharedparley/layout.rs`](../../rust/vendor/i-slint-core/textlayout/sharedparley/layout.rs)
+- **Fixed when:** `every_line_of_a_wrapped_text_shows_at_every_scale` passes without the change.
+
+### parley leaves part of a cluster out of a line's width
+
+- **Bug:** parley 0.11.1 can leave part of a cluster of several characters ("करें") out of the line's width.
+- **Symptom:** in Hindi, a text at its own preferred width lost its last word to the ellipsis, and a right-aligned or centred one stuck out of its box.
+- **Workaround:** `rust/vendor/i-slint-core` counts a line as wide as its glyph runs (see its `PATCH.txt`).
+- **Code:** `run_width` in [`rust/vendor/i-slint-core/textlayout/sharedparley/layout.rs`](../../rust/vendor/i-slint-core/textlayout/sharedparley/layout.rs)
+- **Fixed when:** `a_hindi_text_shows_whole_at_its_own_width` passes without the change.
+
+### The Slint interpreter works out every item's geometry again on each walk
+
+- **Bug:** in 1.18.1 it clones the geometry expression and builds a hash map from it every time it walks the item tree.
+- **Symptom:** walking the window took about 46 % of the window thread at 4K with every plugin loaded.
+- **Workaround:** `rust/vendor/slint-interpreter` borrows the expression and caches each item's rect until something it read changes. It has more changes than this one (see its `PATCH.txt`).
+- **Code:** `item_geometry` in `rust/vendor/slint-interpreter`
+- **Fixed when:** a Slint release does the same. Check the other changes in `PATCH.txt` too before dropping the copy.
+
+## femtovg
+
+### femtovg 0.27 compiles its pipelines again every frame
+
+- **Bug:** it drops every pipeline a flush didn't use, and a Slint frame flushes several times.
+- **Symptom:** 8.3 ms a frame for a still window, 1.9 ms with the fix.
+- **Workaround:** `rust/vendor/femtovg` doesn't drop them. It has more changes than this one (see its `PATCH.txt`).
+- **Code:** `rust/vendor/femtovg/src/renderer/wgpu.rs`
+- **Fixed when:** Slint moves to femtovg 0.28, which fixes this. The copy stays while `PATCH.txt` has changes that are still wanted.
 
 ## accesskit
 
@@ -115,6 +149,14 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Workaround:** a window that is setting itself up holds back what streams send the card. Every submission goes through `Gpu::submit`, which clippy checks. `rust/vendor/i-slint-core` runs the setup inside `alone_on_card` (see its `PATCH.txt`).
 - **Code:** `alone_on_card` in [`rust/crates/core/src/busy.rs`](../../rust/crates/core/src/busy.rs), [`rust/crates/media/src/gpu_turns.rs`](../../rust/crates/media/src/gpu_turns.rs)
 - **Fixed when:** a wgpu release has gfx-rs/wgpu#10296 and gfx-rs/wgpu#10675, both merged on trunk and missing from 30.0.2.
+
+### wgpu panics once the card is lost
+
+- **Bug:** after a driver reset wgpu 30 panics in `Device::poll`, in `create_buffer_init` and when a window goes whose last picture was never presented. It reports the loss as an error everywhere else.
+- **Symptom:** Telescope closed in the middle of a stream when the driver reset an older Intel chip (#908).
+- **Workaround:** polls go through `Gpu::tidy` and `Gpu::guarded`. `rust/vendor/femtovg` and `rust/vendor/wgpu-hal` no longer panic there (see each `PATCH.txt`). Slint then ends its event loop with an error, and `goes_on` in `window.rs` puts the windows on a new card and runs the loop again.
+- **Code:** `tidy` in [`rust/crates/media/src/gpu.rs`](../../rust/crates/media/src/gpu.rs), `on_a_new_card` in [`rust/crates/shell/src/asleep.rs`](../../rust/crates/shell/src/asleep.rs)
+- **Fixed when:** wgpu returns an error in all three. The part in `window.rs` goes once Slint recovers from a lost card.
 
 ### wgpu keeps every command buffer an encoder has used
 
