@@ -97,7 +97,7 @@ Those networks usually stop devices from talking to each other. Use a network yo
 
 Plug the phone in and click the **Pair** button with its name in the pairing window. It needs `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. [USB](@/reference/connection.md#usb) has the details.
 
-On Linux you can also click **Add a source**{{ <button_icon name="plus" /> }}, **Android**, then **Telescope app over USB**, which needs neither. Open Telescope on the phone when prompted.
+On Linux you can also click **Add a source**{{ <button_icon name="plus" /> }}, **Android**, then **Telescope app over USB**, which needs neither. You enter a password once. Open Telescope on the phone when prompted.
 
 {% <pictures> %}
 {{ <picture src="steps/pair-usb.webp" alt="The pairing window with a Pair button for the phone that's plugged in" /> }}
