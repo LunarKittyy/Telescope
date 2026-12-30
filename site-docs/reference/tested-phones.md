@@ -22,7 +22,7 @@ Phones differ in which lenses and controls the maker lets other apps use. **Yes*
 {% <fold title="What the columns and notes mean"> %}
 - **Lenses:** The ones in the lens picker.
 - **Auto zoom to telephoto:** Zooming on the **Auto** lens moves to the telephoto for a sharper picture.
-- **Frame rate:** The highest the phone offers on the main lens. Telescope goes up to 60.
+- **Frame rate:** The highest the phone offers on the main lens. Telescope goes up to 60, or 120 on a lens with Overdrive.
 - **Manual controls:** Exposure (ISO and shutter), white balance and focus on the main lens. Front cameras often have no focus to set.
 - **Light format:** Whether the phone's video encoder works for Light. Without it you get Heavy, which needs more bandwidth.
 - **Photos:** A normal photo from the main lens and whether RAW is offered. Full resolution mode can go bigger on some phones.
@@ -52,7 +52,7 @@ Android 16, tested with 3.1.0-nightly.374. Auto zoom, Light and the microphone w
 
 ## Xiaomi Poco M6 Pro (2312FPCA6G) {#poco-m6-pro}
 
-Android 16, tested with 3.4.0. Light and the microphone work. The ultrawide and macro lenses aren't given to other apps. Xiaomi's camera app records 60 fps at 1080p but other apps get 30 at most, because 60 and up is only a slow motion mode that Telescope doesn't use.
+Android 16, tested with 3.4.0. Light and the microphone work. The ultrawide and macro lenses aren't given to other apps. Xiaomi's camera app records 60 fps at 1080p but other apps get 30 at most, because 60 and up is only a slow motion mode, which Telescope uses with [Overdrive](@/reference/camera.md#resolution-and-fps) on.
 
 ## OnePlus 7 (GM1903) {#oneplus-7}
 

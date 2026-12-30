@@ -57,6 +57,10 @@ Telescope started with the default settings because the settings file was damage
 
 Your old settings are still there. The banner shows where the file was copied (`telescope_config.json.invalid-...`), in case you want to repair it.
 
+## "Your settings can't be saved" {#settings-save}
+
+What you change now is lost when Telescope closes. Check that the drive isn't full and that Telescope may write to the folder the banner names.
+
 ## "…didn't start after updating and is held back" {#held-back}
 
 The new version crashed before its window opened and Telescope went back to the old one. Click **Try again**. [Report it](@/troubleshooting/report-a-bug.md) if it happens twice.

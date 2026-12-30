@@ -47,7 +47,7 @@ checked = "48c6c1683"
 
 ## The frame rate is stuck at 30 with 60 picked {#sixty}
 
-Some phones keep their faster modes for their own camera app. They accept 60 and then give other apps 30. Telescope can't change that. Rates a lens doesn't offer at all are greyed out.
+Some phones keep their faster modes for their own camera app. They accept 60 and then give other apps 30. **Overdrive**, in Settings on the **Streaming**{{ <button_icon name="bolt" /> }} tab, can get 60 or 120 from the phone's slow motion mode instead, with [some limits](@/reference/camera.md#resolution-and-fps). Rates a lens doesn't offer at all are greyed out.
 
 To check, click **Copy** next to **Diagnostics** in **Updates & About**{{ <button_icon name="download" /> }} while streaming and look for the "Camera did" line. It reads 33.4 ms with range [60, 60] on these phones.
 
