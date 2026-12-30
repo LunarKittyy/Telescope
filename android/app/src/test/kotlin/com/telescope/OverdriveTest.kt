@@ -16,6 +16,13 @@ class OverdriveTest {
     private val with4k = modes(upTo120, 3840 to 2160) + modes(upTo240, 1920 to 1080, 1280 to 720)
 
     @Test
+    fun `the computer's effects stay off the phone only at the full rate of the mode`() {
+        assertFalse(Overdrive.takesGate(active = true, fps = 120))
+        assertTrue(Overdrive.takesGate(active = true, fps = 60))
+        assertTrue(Overdrive.takesGate(active = false, fps = 30))
+    }
+
+    @Test
     fun `a lens that stops at 30 gains 60 and 120, only at the mode's sizes`() {
         assertEquals(listOf(OverdriveSize(1280, 720, listOf(60, 120)), OverdriveSize(960, 540, listOf(60, 120))), Overdrive.offered(back720, 30))
         assertEquals(listOf(OverdriveSize(1280, 720, listOf(60, 120))), Overdrive.offered(modes(upTo120, 1280 to 720), 30))

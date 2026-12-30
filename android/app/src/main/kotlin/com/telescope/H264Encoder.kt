@@ -64,16 +64,17 @@ class H264Encoder(
             Attempt(Extra.values().toSet() - Extra.ENCODER_LATENCY - Extra.INTRA_REFRESH, Profile.HIGH),
             Attempt(Extra.values().toSet() - Extra.ENCODER_LATENCY - Extra.INTRA_REFRESH, Profile.BASELINE),
             Attempt(emptySet(), Profile.HIGH),
+            // Encoders that refuse a profile without a level refuse some of the extras too, so it's only worth a try without them
+            Attempt(emptySet(), Profile.HIGH, level = true),
             Attempt(emptySet(), Profile.BASELINE),
             Attempt(emptySet(), Profile.ANY),
         )
 
         // H.265 has one profile that every viewer takes: the same settings, each once, and last with a level
-        val H265_ATTEMPTS: List<Attempt> = ATTEMPTS.filter { it.profile == Profile.HIGH }.map { it.copy(profile = Profile.MAIN) } +
-            Attempt(emptySet(), Profile.MAIN, level = true)
+        val H265_ATTEMPTS: List<Attempt> = ATTEMPTS.filter { it.profile == Profile.HIGH }.map { it.copy(profile = Profile.MAIN) }
 
-        // H.265's levels in the Main tier, as its standard has them
-        private class Level(val code: Int, val pixels: Int, val pixelsPerSecond: Long, val bitrate: Int)
+        // A level of a standard: the largest picture and the most a second (H.264 counts both in blocks of 16 x 16), and the bitrate
+        private class Level(val code: Int, val picture: Int, val perSecond: Long, val bitrate: Int)
         private val H265_LEVELS = listOf(
             Level(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel3, 552_960, 16_588_800, 6_000_000),
             Level(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel31, 983_040, 33_177_600, 10_000_000),
@@ -83,11 +84,23 @@ class H264Encoder(
             Level(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel51, 8_912_896, 534_773_760, 40_000_000),
             Level(MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel52, 8_912_896, 1_069_547_520, 60_000_000),
         )
+        // The bitrates are High's, a quarter above Baseline's
+        private val H264_LEVELS = listOf(
+            Level(MediaCodecInfo.CodecProfileLevel.AVCLevel3, 1_620, 40_500, 12_500_000),
+            Level(MediaCodecInfo.CodecProfileLevel.AVCLevel31, 3_600, 108_000, 17_500_000),
+            Level(MediaCodecInfo.CodecProfileLevel.AVCLevel32, 5_120, 216_000, 25_000_000),
+            Level(MediaCodecInfo.CodecProfileLevel.AVCLevel4, 8_192, 245_760, 25_000_000),
+            Level(MediaCodecInfo.CodecProfileLevel.AVCLevel41, 8_192, 245_760, 62_500_000),
+            Level(MediaCodecInfo.CodecProfileLevel.AVCLevel42, 8_704, 522_240, 62_500_000),
+            Level(MediaCodecInfo.CodecProfileLevel.AVCLevel5, 22_080, 589_824, 168_750_000),
+            Level(MediaCodecInfo.CodecProfileLevel.AVCLevel51, 36_864, 983_040, 300_000_000),
+            Level(MediaCodecInfo.CodecProfileLevel.AVCLevel52, 36_864, 2_073_600, 300_000_000),
+        )
 
-        /** The lowest H.265 level a stream like this fits in, or the highest one. */
-        fun h265Level(width: Int, height: Int, fps: Int, bitrate: Int): Int {
-            val pixels = width * height
-            return (H265_LEVELS.firstOrNull { pixels <= it.pixels && pixels.toLong() * fps <= it.pixelsPerSecond && bitrate <= it.bitrate } ?: H265_LEVELS.last()).code
+        /** The lowest level of the format a stream like this fits in, or the highest one. */
+        fun level(format: LightFormat, width: Int, height: Int, fps: Int, bitrate: Int): Int {
+            val (levels, picture) = if (format == LightFormat.H265) H265_LEVELS to width * height else H264_LEVELS to (width + 15) / 16 * ((height + 15) / 16)
+            return (levels.firstOrNull { picture <= it.picture && picture.toLong() * fps <= it.perSecond && bitrate <= it.bitrate } ?: levels.last()).code
         }
 
         // Before Android 11 there is no KEY_LATENCY, so attempts that differ only by it are the same one and aren't tried twice
@@ -323,6 +336,7 @@ class H264Encoder(
             if (Extra.ENCODER_LATENCY in attempt.extras && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 setInteger(MediaFormat.KEY_LATENCY, 1)
             }
+            if (attempt.level) setInteger(MediaFormat.KEY_LEVEL, level(this@H264Encoder.format, width, height, fps, bitrate))
             // Baseline has no B-frames, so every packet can be shown as soon as it's decoded. Otherwise ask for none.
             when (attempt.profile) {
                 Profile.BASELINE -> setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
@@ -332,7 +346,6 @@ class H264Encoder(
                 }
                 Profile.MAIN -> {
                     setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.HEVCProfileMain)
-                    if (attempt.level) setInteger(MediaFormat.KEY_LEVEL, h265Level(width, height, fps, bitrate))
                     setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
                 }
                 Profile.ANY -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
