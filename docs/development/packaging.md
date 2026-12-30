@@ -37,9 +37,9 @@ On Windows `rust/tools/build_windows.ps1 -Channel nightly -Build 123 -Commit <sh
 
 A stamped build (channel `stable` or `nightly`) uses the real settings folder, where a `dev` build uses a profile of its own.
 
-Both scripts build a `stable` channel with Cargo's `release` profile (fat LTO and one codegen unit: the fastest program and the slowest build). `nightly` and `dev` use the `nightly` profile from `rust/Cargo.toml`, which keeps the rest of `release` with thin LTO and 16 codegen units. There Rust's own linker does the LTO, keeps the parts that didn't change in `target/lto-cache` (or `TELESCOPE_LTO_CACHE`) and folds identical code. That takes about a third off a build after a merge and 7% off the program, at the same speed. On Linux it needs the Rust from rustup, and with a distribution's the compiler does the LTO.
+Both scripts build a `stable` channel with Cargo's `release` profile (fat LTO and one codegen unit: the fastest program and the slowest build). `nightly` and `dev` use the `nightly` profile from `rust/Cargo.toml`, which keeps the rest of `release` with thin LTO and 16 codegen units. There Rust's own linker does the LTO and keeps the parts that didn't change in `target/lto-cache` (or `TELESCOPE_LTO_CACHE`). That takes about a third off a build after a merge. No build may fold identical code or data (`--icf`, `/opt:icf`), or Telescope crashes at the start with an added plugin. On Linux it needs the Rust from rustup, and with a distribution's the compiler does the LTO.
 
-`python rust/tools/check_package.py --version 4.2.0 --build 123 --channel nightly <folder, archive or AppImage>` is the package's smoke check. It also starts the package once with an empty profile, which on Linux needs a screen or `xvfb`.
+`python rust/tools/check_package.py --version 4.2.0 --build 123 --channel nightly <folder, archive or AppImage>` is the package's smoke check. It also starts the package twice with an empty profile, the second time with an added plugin. On Linux that needs a screen or `xvfb`.
 
 Both scripts end by running the packaged program with `save-windows`. It writes a fresh start's windows into `ui-kit/compiled` to save the first start from compiling them. If that fails the script stops. The check fails when a first start still compiles a window ("Saved windows" in `rust/crates/shell/README.md`).
 
