@@ -11,7 +11,7 @@ h1 = "Show paper or a whiteboard on a call"
 lede = "Point the camera at a page from any angle and viewers see it flat, as if they were looking straight at it."
 next = ["guides/several-cameras.md", "guides/presets-and-shortcuts.md", "reference/framing.md"]
 covers = ["rust/crates/effects/src/desk.rs"]
-checked = "cf78e81a2"
+checked = "cd7dcb73c"
 +++
 
 ## Point the camera {#aim .step}

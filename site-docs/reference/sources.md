@@ -13,7 +13,7 @@ describes = "5.5"
 meta = "Looking for steps? [Android on Linux](@/guides/phone-webcam-linux.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)."
 next = ["reference/layouts.md", "reference/camera.md", "reference/connection.md"]
 covers = ["rust/crates/link/src/browser", "rust/crates/link/web", "rust/crates/outputs/src/webcam*", "rust/crates/outputs/src/spout*", "rust/crates/shell/src/sources.rs", "rust/crates/streams"]
-checked = "be094aaaf"
+checked = "cd7dcb73c"
 +++
 
 You pick what to stream in the **source picker** at the top left of the window. **Add a source**{{ <button_icon name="plus" /> }} first shows a choice of what kind of source it is, then which way to add it. The **Sources**{{ <button_icon name="devices" /> }} tab in Settings lists what you have. You can rename, colour, hide and remove sources there.

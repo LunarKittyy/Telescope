@@ -13,7 +13,7 @@ describes = "5.5"
 meta = "Looking for steps? [Presets and shortcuts](@/guides/presets-and-shortcuts.md)."
 next = ["guides/presets-and-shortcuts.md", "reference/plugins.md", "reference/mcp.md"]
 covers = ["rust/crates/system/src", "rust/crates/shell/src"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Starting and hiding {#system}

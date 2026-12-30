@@ -11,7 +11,7 @@ h1 = "Use a phone from far away"
 lede = "A phone in another house or on mobile data can be your camera. Tailscale joins your devices into one private network. There's no server to set up and no port to open."
 next = ["guides/keep-the-phone-streaming.md", "reference/connection.md", "guides/several-cameras.md", "guides/things-to-try.md"]
 covers = ["rust/crates/link/src/net.rs", "rust/crates/link/src/pairing.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}

@@ -12,7 +12,7 @@ lede = "Change the colours while you stream and every app gets the graded pictur
 meta = "Set up [your camera](@/guides/_index.md) first and get a picture in the window."
 next = ["guides/look-better-on-calls.md", "guides/presets-and-shortcuts.md", "reference/colour.md"]
 covers = ["rust/crates/effects/src/colour_grading.rs", "rust/crates/effects/src/cube.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Get the camera right first {#camera .step}

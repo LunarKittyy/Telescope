@@ -11,7 +11,7 @@ h1 = "Use a webcam or camera"
 lede = "Cameras plugged into your computer work in Telescope like a phone does, with every effect. Pick the section for yours."
 next = ["guides/dslr-webcam.md", "guides/straighten-a-webcam.md", "guides/several-cameras.md", "reference/sources.md"]
 covers = ["rust/crates/outputs/src/webcam*"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}

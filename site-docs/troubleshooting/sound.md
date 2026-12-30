@@ -10,7 +10,7 @@ hint = "No microphone, echo or a thin voice"
 h1 = "No sound, or it sounds bad"
 lede = "Start with the microphone you picked in the other app. The phone's mic has its own name there."
 covers = ["rust/crates/audio/src"]
-checked = "a7504c7d0"
+checked = "cd7dcb73c"
 +++
 
 {% <first> %}

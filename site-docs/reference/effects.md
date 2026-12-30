@@ -12,7 +12,7 @@ lede = "Fun effects, looks and things drawn over the picture. Each one is off un
 describes = "5.5"
 next = ["reference/colour.md", "reference/photos.md", "guides/things-to-try.md"]
 covers = ["rust/crates/effects/src/fun_*", "rust/crates/effects/src/cinema*", "rust/crates/effects/src/mosh.rs", "rust/crates/effects/src/qr_reader*", "rust/crates/effects/src/notes*", "rust/crates/effects/src/name_tag*"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Fun pack {#fun-pack}

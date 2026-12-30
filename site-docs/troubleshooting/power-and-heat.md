@@ -10,7 +10,7 @@ hint = "Less heat, fan noise and battery use"
 h1 = "Hot, loud or low on battery"
 lede = "Give the phone and the computer less to do. Start with the effects."
 covers = ["rust/crates/effects/src"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <first> %}

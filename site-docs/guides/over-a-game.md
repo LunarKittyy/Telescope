@@ -11,7 +11,7 @@ h1 = "Put yourself over a game or your screen"
 lede = "Telescope cuts you out of the camera's picture and OBS lays you over a game, slides or the desktop. You don't need a green screen."
 next = ["guides/obs.md", "guides/background.md", "guides/several-cameras.md", "reference/sources.md"]
 covers = ["rust/crates/outputs/src/spout_send*", "rust/crates/effects/src/background.rs", "rust/crates/effects/src/composite_plugin.rs"]
-checked = "c1d20cc8e"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}

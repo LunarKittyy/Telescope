@@ -12,7 +12,7 @@ lede = "Let the people around you know you're on camera and check how the stream
 describes = "5.5"
 next = ["troubleshooting/lag-and-low-fps.md", "troubleshooting/report-a-bug.md", "reference/sound.md"]
 covers = ["rust/crates/effects/src/on_air*", "rust/crates/outputs/src/wait_screen*", "rust/crates/setup/src/adjustments.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## On Air sign {#on-air-sign}

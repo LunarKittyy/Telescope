@@ -13,7 +13,7 @@ describes = "5.5"
 meta = "Stuck? [Pairing fails](@/troubleshooting/pairing-fails.md)."
 next = ["guides/away-from-home.md", "reference/privacy.md", "troubleshooting/pairing-fails.md"]
 covers = ["rust/crates/link/src"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Pairing {#pairing}

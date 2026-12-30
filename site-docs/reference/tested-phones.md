@@ -12,7 +12,7 @@ lede = "Phones people have tried with Telescope and what each one could do. It n
 describes = "5.5"
 next = ["troubleshooting/missing-lenses-and-controls.md", "reference/camera.md"]
 covers = ["docs/device-compatibility.md"]
-checked = "6beabcc61"
+checked = "cd7dcb73c"
 +++
 
 ## The list {#list}

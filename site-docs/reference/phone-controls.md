@@ -12,7 +12,7 @@ lede = "Whoever holds the phone can change zoom, focus, exposure and white balan
 describes = "5.5"
 next = ["reference/camera.md", "guides/look-better-on-calls.md"]
 covers = ["android/app/src/main/kotlin/com/telescope/PreviewControlsView.kt", "android/app/src/main/kotlin/com/telescope/PhoneCameraControls.kt", "android/app/src/main/kotlin/com/telescope/CogPanel.kt", "rust/crates/effects/src/transforms.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Preview controls {#preview}

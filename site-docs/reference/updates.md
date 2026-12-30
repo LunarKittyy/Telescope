@@ -12,7 +12,7 @@ lede = "Both apps check for a new version at launch and once a day."
 describes = "5.5"
 next = ["troubleshooting/start-and-update.md", "reference/privacy.md"]
 covers = ["rust/crates/system/src/updates.rs", "android/app/src/main/kotlin/com/telescope/Updater.kt"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Stable and nightly {#channels}

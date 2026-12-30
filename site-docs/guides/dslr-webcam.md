@@ -11,7 +11,7 @@ h1 = "A DSLR or mirrorless camera as a webcam without a capture card"
 lede = "Telescope can take the picture from a camera over its USB cable. Newer cameras have a webcam mode for that and many older Nikon and Canon ones work through live view."
 next = ["guides/webcam-capture-card-dslr.md", "guides/pick-telescope-in-your-app.md", "guides/background.md", "reference/sources.md"]
 covers = ["rust/crates/outputs/src/webcam_capture*", "rust/crates/outputs/src/webcams*"]
-checked = "c1d20cc8e"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}
