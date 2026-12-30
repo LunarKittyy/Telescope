@@ -195,14 +195,16 @@ pub fn use_gpu_painter(factory: GpuPainterFactory) {
     let _ = GPU_PAINTER.set(factory);
 }
 
-/// The device features that let the stream's decoded pictures stay on the card (the same as media's `surface_features`, since the window's device is the one the streams use), and on Windows the cache that lets a window come back without compiling its shaders again.
+/// The device features that let the stream's decoded pictures stay on the card (the same as media's `surface_features`, since the window's device is the one the streams use), and for Intel on Windows the cache that brings a window back without compiling its shaders again. Other drivers keep their own, and NVIDIA's took 11 MB for nothing.
 fn surface_features(adapter: &wgpu::Adapter) -> wgpu::Features {
     let have = adapter.features();
     if cfg!(target_os = "linux") {
         have & (wgpu::Features::VULKAN_EXTERNAL_MEMORY_DMA_BUF | wgpu::Features::MAPPABLE_PRIMARY_BUFFERS)
     } else if cfg!(windows) {
-        let wanted = if adapter.get_info().backend == wgpu::Backend::Vulkan { wgpu::Features::TEXTURE_FORMAT_NV12 | wgpu::Features::VULKAN_EXTERNAL_MEMORY_WIN32 } else { wgpu::Features::TEXTURE_FORMAT_NV12 };
-        (if have.contains(wanted) { wanted } else { wgpu::Features::empty() }) | have & wgpu::Features::PIPELINE_CACHE
+        let info = adapter.get_info();
+        let compiled = if info.vendor == telescope_core::gpu_pick::VENDOR_INTEL { have & wgpu::Features::PIPELINE_CACHE } else { wgpu::Features::empty() };
+        let wanted = if info.backend == wgpu::Backend::Vulkan { wgpu::Features::TEXTURE_FORMAT_NV12 | wgpu::Features::VULKAN_EXTERNAL_MEMORY_WIN32 } else { wgpu::Features::TEXTURE_FORMAT_NV12 };
+        compiled | if have.contains(wanted) { wanted } else { wgpu::Features::empty() }
     } else {
         wgpu::Features::empty()
     }

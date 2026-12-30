@@ -41,6 +41,6 @@ Why: a driver that resets the card in the middle of a frame closed Telescope. Wi
 Drop it when femtovg or wgpu does the same.
 
 Eighth change, in src/renderer/wgpu.rs (search for COMPILED): a renderer that goes leaves what the driver compiled in memory (at most 8 MB), and the next one begins with it. Only on a device that was opened with
-wgpu's PIPELINE_CACHE, which crates/shell/src/preview.rs asks for on Windows.
+wgpu's PIPELINE_CACHE, which crates/shell/src/preview.rs asks for with Intel cards on Windows. NVIDIA's driver has a cache of its own: there it was no faster and took 11 MB more in the tray.
 
-Why: hiding the window lets go of its renderer, so every showing compiled all shaders again. Intel's Windows driver keeps nothing of its own between them, and the window took 1.5 s to appear.
+Why: hiding the window lets go of its renderer, so every showing compiled all shaders again. Intel's Windows driver keeps nothing of its own between them, and the window took 1.3 to 1.8 s to appear, 0.5 to 0.6 s with the patch (an older integrated chip).
