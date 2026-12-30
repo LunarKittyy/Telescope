@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/*/Cargo.toml rust/app/tests/architecture.rs rust/app/tests/plugin_removal.rs rust/crates/plugin-host/src rust/crates/core/src/plugin.rs rust/crates/core/src/snapshot.rs rust/app/build.rs rust/crates/plugin-host/tests/plugin_api.txt; checked: b4c238058 -->
+<!-- covers: rust/crates/*/Cargo.toml rust/app/tests/architecture.rs rust/app/tests/plugin_removal.rs rust/crates/plugin-host/src rust/crates/core/src/plugin.rs rust/crates/core/src/snapshot.rs rust/app/build.rs rust/crates/plugin-host/tests/plugin_api.txt; checked: 68d0870fd -->
 # How the desktop app is put together
 
 How the desktop app in `rust/` is split up and the rules behind that split, for people changing the code. [crates/shell/README.md](crates/shell/README.md) covers how the window is built and [docs/development/writing-plugins.md](../docs/development/writing-plugins.md) is the guide to writing a plugin. [docs/development/packaging.md](../docs/development/packaging.md#the-update-path) has the update path from the old Python app.
@@ -34,7 +34,7 @@ Crates only meet through traits in `core`. The shell never names `link` or `medi
 - go through `Host` for what the window already has, like the canvas size
 - move a plain shared helper into `core` or a module outside the plugins
 
-**Every plugin except Connection can be missing.** People switch plugins off and the app still has to start, stream and quit. If you need something another plugin provides, handle it not being there. `app/tests/plugin_removal.rs` starts the window with each optional plugin left out.
+**Every plugin except Connection can be missing.** People switch plugins off and the app still has to start, stream and quit. If you need something another plugin provides, handle it not being there. `app/tests/plugin_removal.rs` starts the window with optional plugins left out, each one alone on CI.
 
 **Added plugins can name what they need and share values.** An added plugin's `plugin.json` can list built-in plugins it can't work without under `needs` and doesn't start while one of them is off or stopped (checked before its code runs and again before the ready hooks). `PluginInfo::added` marks a plugin as added. Every built-in name is reserved. Built-in plugins have no `needs` list (`plugin_removal.rs` checks it). Added plugins share values with each other through the host's registry (`Host::share`, `Host::shared`, `Event::SharedChanged`). A value is plain JSON under the owner's name and goes when the owner stops (after its shutdown hook). Whatever reads it copes with it being gone.
 
@@ -160,7 +160,7 @@ On Windows the settings can be on a server that doesn't answer when Telescope st
 
 The file is versioned (3 today) and has `selected_device`, `plugin_configs` (each plugin's global settings, with Connection's paired phones among them), `devices` (the settings of each phone, for the plugins that are `device_local`) and `plugins` (which built-in ones are switched off and which added ones are on). Each top-level section is checked separately. A damaged one resets and the rest remain. A file that can't be read at all is saved as `.invalid-<time>` and the window shows a banner. Telescope then loads `telescope_config.json.good`, a copy each start makes of a readable file. Since the file contains the pairing tokens, the folder is 0700 and the file 0600 on Unix.
 
-`fixtures/configs` has nine settings files (real ones with all personal details swapped out and made-up ones for Windows, old versions, damaged sections and broken files), each with an `expected.json` recorded from the last Python app. `telescope-rs config-snapshot <folder>` prints what this app makes of one, and `app/tests/config_fixtures.rs` and `core/src/snapshot.rs` check every fixture. That one check covers upgrading, pairings, presets, shortcuts and broken files.
+`fixtures/configs` has settings files (real ones with all personal details swapped out and made-up ones for Windows, old versions, damaged sections and broken files), each with an `expected.json` of what the app should make of it (see its README). `telescope-rs config-snapshot <folder>` prints what this app makes of one, and `app/tests/config_fixtures.rs` and `core/src/snapshot.rs` check every fixture. That one check covers upgrading, pairings, presets, shortcuts and broken files.
 
 The window never waits for the settings file to be written. A save hands the settings to `ConfigFile`, whose own thread puts them into the file as it is by then. What another program changed meanwhile stays. Every load has them at once, also after a write that failed. Quitting waits for the last write (`settle_all`), and a test that reads the file itself calls `settle()` first.
 
@@ -191,7 +191,8 @@ The English is written in the code. `python tools/i18n.py extract` in `rust/` fi
 ## What the tests check
 
 - `app/tests/architecture.rs` checks that crates only meet through `core`, that no plugin uses another plugin or the window and that the pieces the window drives don't use it
-- `app/tests/plugin_removal.rs` checks that every optional plugin can be left out
+- It also checks that every build script lists what it depends on, that CI runs every test program, that tests make their folders with `telescope_core::testing::scratch_dir`, that words in a box sit on its middle (see `word-height` in the kit's `theme.slint`) and that only Background uses the mask that lets go of people
+- `app/tests/plugin_removal.rs` checks that every optional plugin can be left out. Without `TELESCOPE_FULL_SWEEPS=true` it leaves out half of them at a time
 - `app/tests/cards_with_a_phone.rs` checks that every optional plugin's card shows and its first switch works with the real Connection and saved phones (a plugin with no card for a phone goes in its `NO_CARD` list)
 - `app/tests/whats_on.rs` checks that every card can be an active card or is in `NOT_LISTED` with a reason and that switching off and on there loses nothing
 - `plugin-host/tests/lua.rs` checks that the plugin API only changes on purpose

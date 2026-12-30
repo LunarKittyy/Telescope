@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/link/src/https.rs rust/crates/shell/src/parent.rs rust/crates/shell/src/covered.js rust/crates/link/src/adb.rs rust/crates/core/src/gpu_pick.rs rust/crates/core/src/socket.rs rust/crates/outputs/src/pipewire/ffi.rs; checked: 532e11545 -->
+<!-- covers: rust/crates/link/src/https.rs rust/crates/shell/src/parent.rs rust/crates/shell/src/covered.js rust/crates/link/src/adb.rs rust/crates/core/src/gpu_pick.rs rust/crates/core/src/socket.rs rust/crates/outputs/src/pipewire/ffi.rs; checked: 68d0870fd -->
 # Upstream bugs
 
 Bugs in Android, adb, winit or other dependencies that Telescope works around. Every line of a workaround carries the bug ID in a comment to let `git grep <ID>` find all of it even after the line numbers below drift.
@@ -51,6 +51,32 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Workaround:** `rust/vendor/i-slint-core` leaves that overhang out of the check (see its `PATCH.txt`).
 - **Code:** `paragraph_line_within_box` in [`rust/vendor/i-slint-core/textlayout/sharedparley/layout.rs`](../../rust/vendor/i-slint-core/textlayout/sharedparley/layout.rs)
 - **Fixed when:** `every_line_of_a_wrapped_text_shows_at_every_scale` passes without the change.
+
+### parley leaves part of a cluster out of a line's width
+
+- **Bug:** parley 0.11.1 can leave part of a cluster of several characters ("करें") out of the line's width.
+- **Symptom:** in Hindi, a text at its own preferred width lost its last word to the ellipsis, and a right-aligned or centred one stuck out of its box.
+- **Workaround:** `rust/vendor/i-slint-core` counts a line as wide as its glyph runs (see its `PATCH.txt`).
+- **Code:** `run_width` in [`rust/vendor/i-slint-core/textlayout/sharedparley/layout.rs`](../../rust/vendor/i-slint-core/textlayout/sharedparley/layout.rs)
+- **Fixed when:** `a_hindi_text_shows_whole_at_its_own_width` passes without the change.
+
+### The Slint interpreter works out every item's geometry again on each walk
+
+- **Bug:** in 1.18.1 it clones the geometry expression and builds a hash map from it every time it walks the item tree.
+- **Symptom:** walking the window took about 46 % of the window thread at 4K with every plugin loaded.
+- **Workaround:** `rust/vendor/slint-interpreter` borrows the expression and caches each item's rect until something it read changes. It has more changes than this one (see its `PATCH.txt`).
+- **Code:** `item_geometry` in `rust/vendor/slint-interpreter`
+- **Fixed when:** a Slint release does the same. Check the other changes in `PATCH.txt` too before dropping the copy.
+
+## femtovg
+
+### femtovg 0.27 compiles its pipelines again every frame
+
+- **Bug:** it drops every pipeline a flush didn't use, and a Slint frame flushes several times.
+- **Symptom:** 8.3 ms a frame for a still window, 1.9 ms with the fix.
+- **Workaround:** `rust/vendor/femtovg` doesn't drop them. It has more changes than this one (see its `PATCH.txt`).
+- **Code:** `rust/vendor/femtovg/src/renderer/wgpu.rs`
+- **Fixed when:** Slint moves to femtovg 0.28, which fixes this. The copy stays while `PATCH.txt` has changes that are still wanted.
 
 ## accesskit
 

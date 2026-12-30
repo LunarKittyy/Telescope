@@ -1,9 +1,9 @@
-<!-- covers: rust/Cargo.toml rust/app/src/dev.rs rust/crates/media/build.rs android/build.gradle android/app/build.gradle rust/tools/build_windows.ps1 rust/tools/fake_phone.py rust/tools/measure.py rust/tools/stress rust/windows/virtualcamera rust/crates/outputs/src/wincam.rs rust/crates/link/src/aoa rust/crates/link/tests/page_harness.js rust/crates/streams/tests/lenslink .github/workflows/lenslink.yml; checked: c2558d614 -->
+<!-- covers: rust/Cargo.toml rust/app/src/dev.rs rust/crates/media/build.rs android/build.gradle android/app/build.gradle rust/tools/build_windows.ps1 rust/tools/fake_phone.py rust/tools/measure.py rust/tools/stress rust/windows/virtualcamera rust/crates/outputs/src/wincam.rs rust/crates/link/src/aoa rust/crates/link/tests/page_harness.js rust/crates/streams/tests/lenslink .github/workflows/lenslink.yml; checked: 68d0870fd -->
 # Building
 
 ## Build the Android app
 
-Needs JDK 21 and the Android SDK with `platform-tools`, `platforms;android-34` and `build-tools;34.0.0`.
+Needs JDK 21 and the Android SDK with `platform-tools` and `platforms;android-37.0`. Gradle downloads the build tools it needs once you have accepted the SDK licences.
 
 ```bash
 cd android
@@ -39,6 +39,8 @@ Windows needs MSVC and an FFmpeg build, see [Package the app](#package-the-app).
 The tests want `node` on the path, as the page of the Browser camera is checked in Node (`rust/crates/link/tests/page_harness.js`). They skip when it's missing and fail on CI (where `CI` is set).
 
 Most crates build the files in their `tests/` folder into one program, listed in `tests/all.rs`. A change then links that program once instead of once per file. A new test file needs a line there. To run one file, filter by its name: `cargo nextest run -p telescope-app stream_two::`.
+
+`app/tests/plugin_removal.rs` leaves half of the optional plugins out at a time, to be quick. CI sets `TELESCOPE_FULL_SWEEPS=true`, which leaves out each one alone.
 
 A test that needs a folder takes one from `telescope_core::testing::scratch_dir`. It is deleted when the test ends, passed or not. To look into a failure, set `TELESCOPE_KEEP_TEST_FOLDERS=1` and the folders stay in the temp folder as `telescope-test-*`.
 
