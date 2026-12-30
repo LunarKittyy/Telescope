@@ -150,6 +150,14 @@ When a release bumps the pinned version of a dependency listed here, check its e
 - **Code:** `alone_on_card` in [`rust/crates/core/src/busy.rs`](../../rust/crates/core/src/busy.rs), [`rust/crates/media/src/gpu_turns.rs`](../../rust/crates/media/src/gpu_turns.rs)
 - **Fixed when:** a wgpu release has gfx-rs/wgpu#10296 and gfx-rs/wgpu#10675, both merged on trunk and missing from 30.0.2.
 
+### wgpu panics once the card is lost
+
+- **Bug:** after a driver reset wgpu 30 panics in `Device::poll`, in `create_buffer_init` and when a window goes whose last picture was never presented. It reports the loss as an error everywhere else.
+- **Symptom:** Telescope closed in the middle of a stream when the driver reset an older Intel chip (#908).
+- **Workaround:** polls go through `Gpu::tidy` and `Gpu::guarded`. `rust/vendor/femtovg` and `rust/vendor/wgpu-hal` no longer panic there (see each `PATCH.txt`). Slint then ends its event loop with an error, and `goes_on` in `window.rs` puts the windows on a new card and runs the loop again.
+- **Code:** `tidy` in [`rust/crates/media/src/gpu.rs`](../../rust/crates/media/src/gpu.rs), `on_a_new_card` in [`rust/crates/shell/src/asleep.rs`](../../rust/crates/shell/src/asleep.rs)
+- **Fixed when:** wgpu returns an error in all three. The part in `window.rs` goes once Slint recovers from a lost card.
+
 ### wgpu keeps every command buffer an encoder has used
 
 - **Bug:** wgpu-hal's Vulkan backend allocates command buffers as they're needed and doesn't free them. wgpu reuses its encoders, and each one holds on to the most it has ever needed.

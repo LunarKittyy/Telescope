@@ -38,4 +38,8 @@ Eighth change, in src/vulkan/mod.rs, instance.rs, drm.rs, adapter.rs, device.rs 
 
 Why: the loader looked devices up under one lock and changed its lists of drivers and devices under another. A debug build of Telescope crashed when a window opened during a stream (docs/development/upstream-bugs.md, "The Vulkan loader crashes while a card is being looked for"). crates/media/tests/card_opened_meanwhile.rs crashes within a tenth of a second without it. No longer needed once every supported system has a loader from 1.4.350 on.
 
+Ninth change, in src/vulkan/swapchain/native.rs (search for "Telescope patch: a card lost"): a swapchain that goes while a picture of it was never presented leaves that picture's semaphores behind instead of panicking.
+
+Why: a card that is lost in the middle of a frame can't present it, and wgpu-core keeps the picture until the window goes. Closing that window, to open it again on a new card, closed Telescope. No longer needed once wgpu-core lets go of the picture of a lost device.
+
 Drop the folder and the [patch] in Cargo.toml once none of the changes is needed.
