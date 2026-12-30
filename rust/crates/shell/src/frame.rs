@@ -49,7 +49,8 @@ pub(crate) fn wait_until_shown(card: Option<&slint::wgpu_30::wgpu::Device>, long
     #[cfg(windows)]
     {
         if let Some(card) = card {
-            let _ = card.poll(slint::wgpu_30::wgpu::PollType::Wait { submission_index: None, timeout: Some(longest) });
+            // wgpu panics here when the card was lost
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| card.poll(slint::wgpu_30::wgpu::PollType::Wait { submission_index: None, timeout: Some(longest) })));
         }
         // SAFETY: takes nothing and only waits for the desktop's next picture
         let _ = unsafe { windows::Win32::Graphics::Dwm::DwmFlush() };

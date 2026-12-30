@@ -44,6 +44,11 @@ pub trait Painter {
         false
     }
 
+    /// As `lost`, asking the card itself: it may have been idle since.
+    fn lost_now(&self) -> bool {
+        self.lost()
+    }
+
     /// What the next paint puts on the picture, and whether it also reads a small copy of the untinted picture back for the scopes.
     /// Only a painter that is `on_card` takes any notice.
     fn set_tint(&mut self, _spec: Option<TintSpec>, _scope: bool) {}
@@ -71,6 +76,11 @@ pub trait TexturePainter {
     /// Whether the card was lost: nothing can be painted on it again.
     fn lost(&self) -> bool {
         false
+    }
+
+    /// As `lost`, asking the card itself.
+    fn lost_now(&self) -> bool {
+        self.lost()
     }
 
     /// Whether the tints and the scopes' copies are still the card's to make: not after paints it refused in a row, or a card too busy to
@@ -126,6 +136,10 @@ impl Painter for GpuPainter {
         self.painter.lost()
     }
 
+    fn lost_now(&self) -> bool {
+        self.painter.lost_now()
+    }
+
     fn set_tint(&mut self, spec: Option<TintSpec>, scope: bool) {
         self.tint = spec;
         self.painter.scope(scope);
@@ -142,6 +156,21 @@ impl Painter for GpuPainter {
     }
 }
 
+thread_local! {
+    /// The window's card was lost and its painter is already swapped for one without a card.
+    static CARD_LOST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the card the window draws on was lost.
+pub(crate) fn card_lost(painter: &Option<Box<dyn Painter>>) -> bool {
+    CARD_LOST.get() || painter.as_ref().is_some_and(|p| p.lost_now())
+}
+
+/// The lost card is let go of.
+pub(crate) fn forget_lost_card() {
+    CARD_LOST.set(false);
+}
+
 /// Swaps a painter whose card was lost for one that doesn't use a card (made by `make`), so the window goes on painting: left in place it would
 /// refuse every frame while the passes had already moved to the CPU's copy. What it had been told to tint with goes with it. True when swapped.
 pub(crate) fn replace_lost(painter: &mut Option<Box<dyn Painter>>, make: impl FnOnce() -> Option<Box<dyn Painter>>) -> bool {
@@ -151,6 +180,7 @@ pub(crate) fn replace_lost(painter: &mut Option<Box<dyn Painter>>, make: impl Fn
     match make() {
         Some(fresh) => {
             log::warn!("The graphics card was lost, so the preview is painted on the CPU now");
+            CARD_LOST.set(true);
             *painter = Some(fresh);
             true
         }

@@ -33,7 +33,7 @@ pub trait VideoOutput: Send {
     fn send_now(&mut self, frame: &Frame) -> Result<(), String> {
         self.send(frame)
     }
-    /// Goes with the next frame sent, for an output that passes frames on from a thread of its own: that thread sends each one inside `Leave::let_out`.
+    /// Goes with the next frame sent, which an output writes inside `Leave::let_out` once it is converted, on whatever thread that is: a slow one mustn't let a clear picture out after hiding stopped waiting for it.
     fn goes_with(&mut self, _leave: crate::media::Leave) {}
     fn size(&self) -> (u32, u32);
     /// The size to fit frames to now, when an app reading the camera has taken another one than it was opened at.
@@ -194,6 +194,9 @@ pub struct SetupStatus {
     /// Windows: UnityCapture is registered from the app's own folder, which an older Telescope did.
     #[serde(default)]
     pub in_app_folder: bool,
+    /// Windows: browsers can't tell the extra UnityCapture cameras from the main one, as an older Telescope set them up.
+    #[serde(default)]
+    pub paths_shared: bool,
     /// Windows: the Windows 11 camera could be installed here.
     #[serde(default)]
     pub installable: bool,

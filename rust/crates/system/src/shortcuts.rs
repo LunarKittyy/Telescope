@@ -67,6 +67,11 @@ impl Poster for AtOnce {
     }
 }
 
+/// What an `--action` request closes the moment it arrives.
+pub(crate) fn arrived(request: &Value) -> Vec<Early> {
+    hush::arrived(request["action"].as_str().unwrap_or(""), request["params"]["mode"].as_str().unwrap_or("toggle"))
+}
+
 /// Hands `--action` requests from the lock's thread to the plugin on the window's thread and waits for the answer
 /// (TelescopeWindow.run_remote_action).
 #[derive(Clone, Default)]
@@ -88,8 +93,7 @@ impl RemoteActions {
             r.next += 1;
             let id = r.next;
             r.waiting.insert(id, tx);
-            let mode = request["params"]["mode"].as_str().unwrap_or("toggle");
-            r.closed.insert(id, hush::arrived(request["action"].as_str().unwrap_or(""), mode));
+            r.closed.insert(id, arrived(&request));
             (poster, id)
         };
         poster.post(REMOTE, json!({"id": id, "request": request}));
@@ -444,7 +448,9 @@ impl ShortcutsPlugin {
         }
         self.sync_actions(host);
         let found = self.action(&binding.action).cloned();
-        let place = match place(host, found, &binding.action, &binding.params, &binding.camera_name) {
+        // The host only keeps names while streams are sent to other programs
+        let called = self.camera_name(camera_in(&binding.params), &binding.camera_name);
+        let place = match place(host, found, &binding.action, &binding.params, &called) {
             Some(Ok(place)) => place,
             nowhere => {
                 if !repeat {
@@ -3099,6 +3105,18 @@ mod tests {
         assert_eq!(plugin.press(&mut host, "a", Source::App, false, 0), None, "it was on, so it is the one that is meant");
         assert_eq!(host.told.last().unwrap(), "Torch: OnePlus isn't on");
         assert_eq!(ran(&host).len(), before);
+    }
+
+    #[test]
+    fn a_camera_that_was_renamed_is_refused_by_its_new_name() {
+        let mut binding = b("a", "F5", "transforms.zoom", json!({"camera": "old"}), false);
+        binding["camera_name"] = json!("Its first name");
+        let (mut plugin, mut host, _) = make(json!([binding]), false, false);
+        cameras_on(&mut host, &BOTH);
+        host.names.clear(); // as with nothing that sends streams to other programs
+        host.actions = vec![("transforms".into(), zoom())];
+        assert_eq!(plugin.press(&mut host, "a", Source::App, false, 0), None);
+        assert_eq!(host.told.last().unwrap(), "Zoom: Old phone isn't on");
     }
 
     #[test]

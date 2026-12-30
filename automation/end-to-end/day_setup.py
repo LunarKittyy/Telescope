@@ -237,11 +237,15 @@ class Setup:
     # Plugins
 
     def open_again(self) -> None:
-        """Telescope is opened again after it was quit."""
+        """Telescope is opened again after it was quit. A browser camera that was stopped stays stopped."""
+        stopped = self.page_stopped()
         self.desktop.start()
         self.told, self.streaming, self.started = [], False, self.at
         self.tall()
-        self.joins()
+        if stopped:
+            self.stays_stopped()
+        else:
+            self.joins()
 
     def starts(self, streams: bool) -> None:
         if streams:

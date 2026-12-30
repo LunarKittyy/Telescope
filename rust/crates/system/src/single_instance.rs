@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use telescope_core::hush::Early;
 use telescope_core::i18n::tr;
 
 /// The single-instance port (update_guard.INSTANCE_PORT) everywhere but Linux, which uses a per-user abstract Unix socket.
@@ -746,21 +747,26 @@ impl Drop for Place {
 fn serve_with(mut accept: impl FnMut() -> std::io::Result<Conn> + Send + 'static, on_raise: impl Fn() + Send + 'static,
               on_action: impl Fn(Value) -> Value + Send + 'static, on_mcp: Option<Box<McpOpen>>, control_key: Option<String>) {
     // An action waits for the window, up to seconds while it is busy. A new start asks for less long than that, so it isn't kept behind one
-    let (later, actions) = std::sync::mpsc::channel::<(Conn, Asked)>();
+    let (later, actions) = std::sync::mpsc::channel::<(Conn, Asked, Vec<Early>)>();
     let key = control_key.clone();
     std::thread::Builder::new().name("remote-actions".into()).spawn(move || {
-        for (mut conn, asked) in actions {
+        for (mut conn, asked, closed) in actions {
             answer_asked(&LEAVING, &mut conn, asked, &|| {}, Some(&on_action), None, key.as_deref());
+            drop(closed);
         }
     }).expect("couldn't start the remote actions thread");
     // Each connection is read on a thread of its own, so one that takes its time holds nobody up
     let (on_raise, on_mcp, waiting) = (Arc::new(Mutex::new(on_raise)), Arc::new(Mutex::new(on_mcp)), Waiting::default());
-    let answer = move |mut conn: Conn, place: Place, later: Sender<(Conn, Asked)>| {
+    let answer = move |mut conn: Conn, place: Place, later: Sender<(Conn, Asked, Vec<Early>)>| {
         let Some(asked) = read_asked(&mut conn) else { return };
         drop(place);
         let key = control_key.as_deref();
         match asked {
-            Asked::Action(Some(request)) if has_key(&request, key) => drop(later.send((conn, Asked::Action(Some(request))))),
+            Asked::Action(Some(request)) if has_key(&request, key) => {
+                // Mute and Blur now work at once, also behind an action the window takes seconds to get to
+                let closed = crate::shortcuts::arrived(&request);
+                drop(later.send((conn, Asked::Action(Some(request)), closed)));
+            }
             Asked::Mcp(line, after) => answer_mcp(&mut conn, &line, after, on_mcp.lock().unwrap_or_else(|e| e.into_inner()).as_deref(), key),
             asked => answer_asked(&LEAVING, &mut conn, asked, &|| on_raise.lock().unwrap_or_else(|e| e.into_inner())(), Some(&|_| Value::Null), None, key),
         }
@@ -1135,6 +1141,38 @@ mod tests {
         assert_eq!(run.says(b"other"), b"");
         assert_eq!(run.raises(), 0);
         assert_eq!(run.raise(), b"ok", "still listening");
+    }
+
+    #[test]
+    fn a_mute_behind_an_action_that_waits_for_the_window_works_at_once() {
+        let hush = Arc::new(telescope_core::hush::Hush::default());
+        telescope_core::hush::offer(&hush, &[("test.behind", "off")]);
+        let address = test_address("behind");
+        let Acquired::Lock(lock) = acquire(&address, Duration::ZERO) else { panic!("no lock") };
+        let key = control_key_path(&telescope_core::testing::scratch_dir("si-behind").join("telescope_config.json"));
+        let (busy, started) = std::sync::mpsc::channel();
+        let (free, window) = std::sync::mpsc::channel::<()>();
+        serve(move || lock.accept(), || {}, move |request| {
+            if request["action"] == "test.slow" {
+                busy.send(()).unwrap();
+                let _ = window.recv_timeout(Duration::from_secs(20));
+            }
+            json!({"ok": true, "text": ""})
+        }, write_control_key(&key));
+        let ask = |action: &'static str| {
+            let (address, key) = (address.clone(), key.clone());
+            std::thread::spawn(move || send_action_within(&address, &key, &json!({"action": action}), Duration::from_secs(20)))
+        };
+        let slow = ask("test.slow");
+        started.recv_timeout(Duration::from_secs(10)).unwrap();
+        let mute = ask("test.behind");
+        let end = Instant::now() + Duration::from_secs(10);
+        while !hush.hushed() && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(hush.hushed() && !mute.is_finished(), "closed while the window is still busy with the one before");
+        free.send(()).unwrap();
+        assert!(slow.join().unwrap().0 && mute.join().unwrap().0);
     }
 
     #[test]

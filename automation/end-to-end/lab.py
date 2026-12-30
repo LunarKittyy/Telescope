@@ -17,6 +17,8 @@ sys.path.append(str(HERE.parent / "smoothness"))  # last, it has a phone.py too
 from profiles import PROFILES  # noqa: E402
 
 COMPUTER, ROUTER = "10.99.0.1", "10.99.0.2"
+# What makes the apps draw on the processor
+SOFTWARE = {"VK_DRIVER_FILES": "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json", "LIBGL_ALWAYS_SOFTWARE": "1", "SLINT_WGPU_CPU": "1"}
 LINK, AIR = "phone0", "wifi0"  # the emulator's network device and the computer's, with wifi.py in between
 SCREEN = (1500, 1000)
 INSIDE = "TELESCOPE_LAB_INSIDE"
@@ -31,7 +33,7 @@ mount --rbind /dev {real}
 mount -t tmpfs -o mode=755 tmpfs /dev
 for node in {real}/*; do
   there=/dev/${{node##*/}}
-  case $there in {camera}) ;; /dev/video*|/dev/v4l*|/dev/snd|/dev/bus) continue ;; esac
+  case $there in {camera}) ;; /dev/video*|/dev/v4l*|/dev/snd|/dev/bus{hidden}) continue ;; esac
   if [ -L "$node" ]; then cp -P "$node" "$there"
   elif [ -d "$node" ]; then mkdir "$there"; mount --rbind "$node" "$there"
   else touch "$there"; mount --bind "$node" "$there"; fi
@@ -63,14 +65,15 @@ def run(*words, seconds: float = 30, **more) -> subprocess.CompletedProcess:
         raise Trouble(f"'{' '.join(map(str, words))}' took over {seconds:g} s") from None
 
 
-def enter(command: list, camera: str | None) -> int:
-    """Runs command in the closed room and gives its exit code. camera: the one real /dev/video node left visible."""
+def enter(command: list, camera: str | None, software: bool = False) -> int:
+    """Runs command in the closed room and gives its exit code. camera: the one real /dev/video node left visible. software: hides the graphics card."""
     # Emptied for the lab, so no phone on a cable, sound card, window or camera settings of this computer can be reached
     empty = [f for f in (f"/run/user/{os.getuid()}", "/sys/bus/usb/devices", "/sys/class/video4linux", "/tmp/.X11-unix", "/etc/modprobe.d", "/etc/modules-load.d") if Path(f).is_dir()]
-    script = "\n".join(["set -e", *(f"mount -t tmpfs tmpfs {f}" for f in empty), OWN_DEV.format(real=f"/run/user/{os.getuid()}/dev", camera=camera or "none"),
+    script = "\n".join(["set -e", *(f"mount -t tmpfs tmpfs {f}" for f in empty), OWN_DEV.format(real=f"/run/user/{os.getuid()}/dev", camera=camera or "none", hidden="|/dev/dri|/dev/kfd|/dev/nvidia*" if software else ""),
                         "hostname lab-computer", "ip link set lo up", 'exec "$@"'])
     # A clean environment, or what this terminal was started from reaches the apps
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "USER", "TERM", "TMPDIR", "PYTHONPATH", "ANDROID_HOME", "ANDROID_SDK_ROOT", "TELESCOPE_RIG_FOLDER")}
+    env |= SOFTWARE if software else {}
     # The room ends when this pipe does, so also when this process is killed
     alive, held = os.pipe()
     env[INSIDE] = str(alive)

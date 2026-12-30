@@ -851,6 +851,9 @@ msgstr "Przeglądarka na {system}"
 msgid "Browser warns the connection isn't private?"
 msgstr "Przeglądarka ostrzega, że połączenie nie jest prywatne?"
 
+msgid "Browsers can't tell the cameras apart"
+msgstr ""
+
 msgid "Bug reports"
 msgstr "Zgłoszenia błędów"
 
@@ -6211,6 +6214,9 @@ msgstr "Przywróć domyślne tło, rozmycie, krawędzie i wybór obrazu."
 
 msgid "Set the battery and temperature alerts back to default."
 msgstr "Przywróć domyślne powiadomienia o baterii i temperaturze."
+
+msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
+msgstr ""
 
 msgid "Set the focus for the photos."
 msgstr "Ustaw ostrość dla zdjęć."

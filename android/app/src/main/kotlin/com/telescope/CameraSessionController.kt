@@ -634,7 +634,7 @@ class CameraSessionController(
         checkSteps.run()
         val running = gate
         if (running != null) running.setSteps(list)
-        else if (list != null && encoder != null && !gateBroken && stepsAllowed) reopen("pictureSteps")
+        else if (list != null && encoder != null && !gateBroken && stepsAllowed && Overdrive.takesGate(overdriveActive, streamFps())) reopen("pictureSteps")
     }
 
     private fun gateFailed(e: Throwable) {
@@ -1457,7 +1457,7 @@ class CameraSessionController(
             try {
                 encoder = makeEncoder(LightFormat.H264, onH264)
                 overdriveProven = false
-                if (pictureSteps != null) addGate()
+                if (pictureSteps != null && Overdrive.takesGate(overdriveActive, streamFps())) addGate()
                 // An encoder known to ignore the cap gets a FrameGate straight away; Dynamic's step is then its job
                 if (overdriveActive) {
                     // One that is there for the effects thins out too, or it would draw pictures nobody gets

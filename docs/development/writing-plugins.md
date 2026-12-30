@@ -1,4 +1,4 @@
-<!-- covers: rust/crates/plugin-host/src rust/crates/plugin-host/tests/plugin_api.txt rust/crates/plugin-host/example-plugins rust/crates/plugin-host/tests/lua.rs; checked: b4c238058 -->
+<!-- covers: rust/crates/plugin-host/src rust/crates/plugin-host/tests/plugin_api.txt rust/crates/plugin-host/example-plugins rust/crates/plugin-host/tests/lua.rs; checked: 68d0870fd -->
 # Writing a plugin
 
 Plugins are written in Lua, with GPU shaders for whatever changes the picture. To switch plugins on and off or install ones other people made, see [Plugins](https://telescope.webcam/reference/plugins/). Plugins written in Python for the old Telescope (API 1) don't run any more.
@@ -35,6 +35,8 @@ cargo run -p telescope-plugin-host --bin check-plugin -- path/to/my_plugin
 ```
 
 It loads your plugin outside Telescope with a stand-in for the window, builds its card, compiles its shaders the way the GPU will, saves and restores its settings and takes it through a stream starting, dropping and stopping. Every problem gets a line with the file and line number it came from. It also gives you a note about your `repo` and `version` when update checks can't follow them.
+
+In a checkout, `cargo run -p telescope-app -- dev --keep --plugin path/to/my_plugin` in `rust/` starts a dev desktop with your plugin loaded and restarts it on every save (see [Building](building.md#try-a-change-without-touching-your-real-install)).
 
 Telescope loads a plugin you're working on straight from its folder when it runs with a dev profile (`TELESCOPE_DEV_PROFILE` set to a throwaway folder) and `TELESCOPE_DEV_PLUGINS` pointing at your plugin's folder. Several folders go in one variable separated like `PATH`. A plugin loaded that way is always on and remains on when you change its files.
 

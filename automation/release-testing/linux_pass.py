@@ -10,7 +10,6 @@ Needs ffmpeg on this computer.
 """
 
 import argparse
-import hashlib
 import json
 import shutil
 import signal
@@ -145,8 +144,8 @@ class Pass:
     def edit_config(self, plugin: str, **values):
         """Change a plugin's saved settings. The app must be closed."""
         text = self.m.run(f"cat {self.config} 2>/dev/null || true")
-        need(text, "the app wrote no settings file")
-        config = json.loads(text)
+        # A start that changed nothing leaves no file
+        config = json.loads(text or '{"version": 3, "plugin_configs": {}}')
         config["plugin_configs"].setdefault(plugin, {}).update(values)
         self.put_text(json.dumps(config, indent=2), f"{self.config_dir}/telescope_config.json")
 
@@ -355,7 +354,6 @@ def previous_set_up(t: Pass):
     t.m.put(t.previous / "Telescope-x86_64.AppImage", "pass/build/previous.AppImage")
     t.m.run(f"mkdir -p ~/Applications && cp ~/pass/build/previous.AppImage {APP} && chmod +x {APP}")
     t.start_app()
-    t.wait("the app wrote no settings file", f"test -f {t.config}", 30)
     t.quit_app()
     t.start_phone()
     t.add_phone()
@@ -363,16 +361,19 @@ def previous_set_up(t: Pass):
     t.ui("click", "Mirror")
     t.stream(first_time=True)
     t.camera_set_up = True
-    t.ui("click", "Stop streaming")
+    # Only streams if that release can talk to this checkout's stand-in phone
+    if t.has("Stop streaming"):
+        t.ui("click", "Stop streaming")
 
 
 @check("update", 6)
 def update_in_app(t: Pass):
-    """Updates & About, Check now, Update and restart. The app has to end up as exactly the build being tested."""
-    want = hashlib.sha256((t.build / "Telescope-x86_64.AppImage").read_bytes()).hexdigest()
-    channel = json.loads((t.build / "manifest.json").read_text()).get("channel")
+    """Updates & About, Check now, Update and restart. The app has to end up as the build being tested, or a newer one that came out since."""
+    want = json.loads((t.build / "manifest.json").read_text())
+    before = json.loads((t.previous / "manifest.json").read_text())["build"]
+    need(want["build"] > before, "the previous build isn't older than the one being tested")
     t.quit_app()
-    if channel == "nightly":
+    if want.get("channel") == "nightly":
         t.edit_config("updates", channel="nightly")  # the Channel dropdown, which can't be opened through accessibility
     t.start_app()
     t.ui("click", "Settings", timeout=30)
@@ -380,8 +381,8 @@ def update_in_app(t: Pass):
     t.ui("click", "Check now")
     need(t.has("Update and restart", timeout=60), "no update was offered")
     t.ui("click", "Update and restart")
-    t.wait("the AppImage wasn't replaced by the tested build (is the channel's newest a different one?)",
-           f"echo '{want}  '$HOME/Applications/Telescope-x86_64.AppImage | sha256sum -c --quiet", 240)
+    t.wait(f"the AppImage wasn't replaced by build {want['build']} or a newer one",
+           f"test $({APP} build-info | python3 -c 'import json, sys; print(json.load(sys.stdin)[\"build\"])') -ge {want['build']}", 240)
     time.sleep(5)
     t.wait("the app didn't come back after the update", "pgrep -x telescope-rs >/dev/null", 60)
     t.wait_window()

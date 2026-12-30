@@ -850,6 +850,9 @@ msgstr "{system} पर ब्राउज़र"
 msgid "Browser warns the connection isn't private?"
 msgstr "ब्राउज़र चेतावनी देता है कि कनेक्शन निजी नहीं है?"
 
+msgid "Browsers can't tell the cameras apart"
+msgstr ""
+
 msgid "Bug reports"
 msgstr "बग रिपोर्ट"
 
@@ -6198,6 +6201,9 @@ msgstr "बैकग्राउंड, ब्लर, किनारों औ�
 
 msgid "Set the battery and temperature alerts back to default."
 msgstr "बैटरी और तापमान अलर्ट वापस डिफ़ॉल्ट पर सेट करें."
+
+msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
+msgstr ""
 
 msgid "Set the focus for the photos."
 msgstr "फ़ोटो के लिए फ़ोकस सेट करें."

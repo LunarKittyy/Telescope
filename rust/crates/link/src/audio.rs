@@ -91,7 +91,7 @@ struct Udp {
 }
 
 impl Udp {
-    fn open(url: &str, auth: &PhoneAuth, stop: &StopHandle) -> Result<Udp, String> {
+    fn open(url: &str, auth: &PhoneAuth, stop: &StopHandle) -> Result<Udp, crate::https::Error> {
         let session = open_session(&format!("{url}.udp"), auth, OPEN_TIMEOUT, RECEIVE_BUFFER, &|a: Aborter| stop.watch(a))?;
         Ok(Udp { session, opened: Instant::now(), pieces: Pieces::default(), ready: VecDeque::new(), heard: None, said: None, buf: [0; 2048] })
     }
@@ -218,6 +218,8 @@ pub fn open_audio(url: &str, auth: &PhoneAuth) -> Result<AudioStream, String> {
     let udp = (!here && !SOUND_FAILED.has(&host)).then(|| Udp::open(url, auth, &stop));
     let way = match udp {
         Some(Ok(udp)) => Way::Udp(Box::new(udp)),
+        // The next try asks for UDP again, where a connection would last as long as the microphone is on
+        Some(Err(e)) if e.unreachable() => return Err(tr("Can't reach the phone's microphone.")),
         // A phone that won't give its microphone says why over the connection
         _ => Way::Connection(AudioStream::connection(url, auth, &stop)?),
     };

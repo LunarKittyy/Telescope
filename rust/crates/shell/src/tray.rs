@@ -224,7 +224,7 @@ impl Window {
     }
 
     /// The windows open under this one go back under it: on Wayland they left it when its toplevel went with the window's hiding.
-    fn reattach_children(&self) {
+    pub(crate) fn reattach_children(&self) {
         if let Some(settings) = crate::settings::window() {
             crate::parent::attach(&settings, &self.ui);
         }
@@ -401,6 +401,7 @@ impl Window {
 
     /// The one way the window ends its event loop. on_closing runs first, so a launch queued behind the quit isn't told it was shown.
     pub(crate) fn end_event_loop(&self) {
+        self.quitting.set(true);
         if let Some(closing) = self.opts.as_ref().and_then(|o| o.on_closing) {
             closing();
         }

@@ -7,7 +7,7 @@
 //! to answer, so tests run the real thing anywhere.
 
 use telescope_core::i18n::Fields;
-use crate::wincam::{MF_DLL, UC_NAME};
+use crate::wincam::{MF_DLL, UC_INSTANCES, UC_NAME};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -217,6 +217,16 @@ pub fn uc_install_script(src: &Path, digests: &[(String, String)], devices: u32,
     $dll = '"' + (Join-Path $dst $name) + '"'
     {unregister}$p = Start-Process $regsvr32 -ArgumentList '/s', {count}'"/i:UnityCaptureName={UC_NAME}"', $dll -Wait -PassThru
     if ($p.ExitCode -ne 0) {{ exit {EXIT_REGSVR32} }}
+}}
+# The filter gives every camera the same device path, which browsers tell cameras apart by. The main one keeps it, as sites remember it.
+foreach ($classes in 'SOFTWARE\Classes', 'SOFTWARE\Classes\WOW6432Node') {{
+    try {{
+        $cameras = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("$classes\{UC_INSTANCES}")
+        foreach ($id in $cameras.GetSubKeyNames()) {{
+            $camera = $cameras.OpenSubKey($id, $true)
+            if ($camera.GetValue('FriendlyName') -match '^{UC_NAME} #(\d+)$') {{ $camera.SetValue('DevicePath', "telescope:$($Matches[1])") }}
+        }}
+    }} catch {{ }}  # the cameras are in either way
 }}"#);
     admin_install_script(src, "UnityCapture", digests, &register)
 }
@@ -812,6 +822,18 @@ mod tests {
         let runs = fake.runs.borrow();
         assert!(!elevated_script(&runs[0]).contains("UnityCaptureDevices"));
         assert!(elevated_script(&runs[1]).contains("'/s', '/i:UnityCaptureDevices=4', '\"/i:UnityCaptureName=Telescope\"'"));
+    }
+
+    #[test]
+    fn every_extra_camera_gets_a_device_path_of_its_own_once_all_are_registered() {
+        let fake = with_dlls(fake());
+        register_unitycapture(&fake, 4, false, &|_| {});
+        let script = elevated_script(&fake.runs.borrow()[0]);
+        let paths = script.find(r#"'DevicePath', "telescope:$($Matches[1])""#).unwrap();
+        assert!(script.find("UnityCaptureName").unwrap() < paths && paths < script.rfind("exit 0").unwrap());
+        assert!(script.contains(r"'SOFTWARE\Classes', 'SOFTWARE\Classes\WOW6432Node'"), "32-bit apps have a list of their own");
+        assert!(script.contains(r"$classes\CLSID\{860BB310-5D01-11d0-BD3B-00A0C911CE86}\Instance"));
+        assert!(script.contains(r"-match '^Telescope #(\d+)$'"), "the main camera and other apps' cameras keep theirs");
     }
 
     #[test]

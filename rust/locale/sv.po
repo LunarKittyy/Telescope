@@ -849,6 +849,9 @@ msgstr "Webbläsare på {system}"
 msgid "Browser warns the connection isn't private?"
 msgstr "Varnar webbläsaren om att anslutningen inte är privat?"
 
+msgid "Browsers can't tell the cameras apart"
+msgstr ""
+
 msgid "Bug reports"
 msgstr "Felrapporter"
 
@@ -6197,6 +6200,9 @@ msgstr "Återställ bakgrund, oskärpa, kanter och bildval till standard."
 
 msgid "Set the battery and temperature alerts back to default."
 msgstr "Återställ batteri- och temperaturvarningar till standard."
+
+msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
+msgstr ""
 
 msgid "Set the focus for the photos."
 msgstr "Ställ in fokus för fotona."

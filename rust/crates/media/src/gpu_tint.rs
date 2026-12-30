@@ -640,6 +640,12 @@ impl CardPreview {
         self.gpu.is_lost()
     }
 
+    /// As is_lost, asking the card itself: a lost one says nothing until it's used again.
+    pub fn is_lost_now(&self) -> bool {
+        self.gpu.tidy();
+        self.gpu.is_lost()
+    }
+
     /// Whether the tints and the scopes' pictures are still the card's: not after it was lost, refused paints in a row, or was too busy to bring back scope pictures.
     pub fn on_card(&self) -> bool {
         !self.gpu.is_lost() && !self.refused.out() && !self.samples.gave_up()
