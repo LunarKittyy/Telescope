@@ -361,7 +361,9 @@ def previous_set_up(t: Pass):
     t.ui("click", "Mirror")
     t.stream(first_time=True)
     t.camera_set_up = True
-    t.ui("click", "Stop streaming")
+    # Only streams if that release can talk to this checkout's stand-in phone
+    if t.has("Stop streaming"):
+        t.ui("click", "Stop streaming")
 
 
 @check("update", 6)
