@@ -61,6 +61,10 @@ use super::Params;
 use super::Vertex;
 
 const PIPELINE_CACHE_CAPACITY: usize = 128;
+/// Telescope patch: what the driver compiled for the last renderer that went, so that the next one doesn't wait for it again
+static COMPILED: std::sync::Mutex<Vec<u8>> = std::sync::Mutex::new(Vec::new());
+/// Telescope patch: more than this isn't kept
+const MAX_COMPILED_BYTES: usize = 8 << 20;
 const UNIFORMARRAY_SIZE: usize = 14;
 const UNIFORM_BYTES: u64 = (UNIFORMARRAY_SIZE * 4 * 4) as u64;
 // A concave fill and a stencil stroke record two sets of params, every other command one.
@@ -293,6 +297,8 @@ pub struct WGPURenderer {
     viewport_bind_group_layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
     pipeline_cache: Rc<RefCell<HashMap<PipelineState, CachedPipeline>>>,
+    /// Telescope patch: the driver's own cache, on a device that was opened with it
+    compiled: Option<wgpu::PipelineCache>,
     /// Telescope patch: a flush that only cleared the screen, for the next one to begin with
     cleared: (Vec<super::Command>, Vec<super::Vertex>),
 }
@@ -324,6 +330,33 @@ fn rasterize_to_canvas(
         .map_err(|_| crate::ErrorKind::UnsupportedOperation)?;
 
     Ok(canvas)
+}
+
+/// Telescope patch: a cache that begins with what an earlier renderer compiled
+fn compiled_before(device: &wgpu::Device) -> Option<wgpu::PipelineCache> {
+    if !device.features().contains(wgpu::Features::PIPELINE_CACHE) {
+        return None;
+    }
+    let before = COMPILED.lock().unwrap_or_else(|e| e.into_inner());
+    let desc = wgpu::PipelineCacheDescriptor {
+        label: None,
+        data: (!before.is_empty()).then_some(before.as_slice()),
+        fallback: true,
+    };
+    // SAFETY: the bytes come from get_data in this process, and wgpu leaves out those of another card
+    Some(unsafe { device.create_pipeline_cache(&desc) })
+}
+
+/// Telescope patch
+impl Drop for WGPURenderer {
+    fn drop(&mut self) {
+        let Some(data) = self.compiled.as_ref().and_then(|cache| cache.get_data()) else { return };
+        let mut kept = COMPILED.lock().unwrap_or_else(|e| e.into_inner());
+        // A small window that goes after a big one compiled less
+        if data.len() > kept.len() && data.len() <= MAX_COMPILED_BYTES {
+            *kept = data;
+        }
+    }
 }
 
 impl WGPURenderer {
@@ -487,6 +520,7 @@ impl WGPURenderer {
         Self {
             bind_groups: Default::default(),
             cleared: Default::default(),
+            compiled: compiled_before(&device),
             device,
             queue,
 
@@ -637,6 +671,7 @@ impl Renderer for WGPURenderer {
             self.bind_group_layout.clone(),
             self.pipeline_layout.clone(),
             self.pipeline_cache.clone(),
+            self.compiled.clone(),
         );
 
         let mut current_render_target = RenderTarget::Screen;
@@ -1646,6 +1681,7 @@ impl PipelineState {
         device: &wgpu::Device,
         pipeline_layout: &wgpu::PipelineLayout,
         shader_module: &wgpu::ShaderModule,
+        compiled: Option<&wgpu::PipelineCache>,
     ) -> wgpu::RenderPipeline {
         let vertex_entry_point = if self.render_to_texture {
             "vs_main_texture"
@@ -1694,7 +1730,7 @@ impl PipelineState {
                 }),
             multisample: wgpu::MultisampleState::default(),
             multiview_mask: None,
-            cache: None,
+            cache: compiled,
         })
     }
 }
@@ -2065,6 +2101,7 @@ struct CommandToPipelineAndBindGroupMapper {
     bind_group_layout: wgpu::BindGroupLayout,
     pipeline_cache: Rc<RefCell<HashMap<PipelineState, CachedPipeline>>>,
     pipeline_layout: wgpu::PipelineLayout,
+    compiled: Option<wgpu::PipelineCache>,
 }
 
 impl CommandToPipelineAndBindGroupMapper {
@@ -2079,6 +2116,7 @@ impl CommandToPipelineAndBindGroupMapper {
         bind_group_layout: wgpu::BindGroupLayout,
         pipeline_layout: wgpu::PipelineLayout,
         pipeline_cache: Rc<RefCell<HashMap<PipelineState, CachedPipeline>>>,
+        compiled: Option<wgpu::PipelineCache>,
     ) -> Self {
         Self {
             device: device.clone(),
@@ -2095,6 +2133,7 @@ impl CommandToPipelineAndBindGroupMapper {
             bind_group_layout,
             pipeline_cache,
             pipeline_layout,
+            compiled,
         }
     }
 
@@ -2193,7 +2232,7 @@ impl CommandToPipelineAndBindGroupMapper {
         if render_pass_builder.current_pipeline_state.as_ref() != Some(&pipeline_state) {
             let mut pipeline_cache = self.pipeline_cache.borrow_mut();
             let render_pipeline = pipeline_cache.entry(pipeline_state.clone()).or_insert_with(|| {
-                let pipeline = pipeline_state.materialize(&self.device, &self.pipeline_layout, &self.shader_module);
+                let pipeline = pipeline_state.materialize(&self.device, &self.pipeline_layout, &self.shader_module, self.compiled.as_ref());
                 CachedPipeline {
                     pipeline,
                     accessed: false,
