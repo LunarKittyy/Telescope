@@ -55,9 +55,7 @@ The phone won't join
 
 Every camera shows the first one's picture in your browser
 : Happens on Windows 10 with cameras set up in Telescope 5.4.1 or older.
-  {% <upcoming version="5.5.0"> %}
   Open **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings and click **Reinstall** next to **Driver**. Then quit the browser fully, open it again and pick the camera once more.
-  {% </upcoming> %}
 {% </trouble> %}
 
 ## Arrange them {#arrange .step}
