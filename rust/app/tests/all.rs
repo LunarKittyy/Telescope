@@ -59,6 +59,7 @@ mod layouts_on_card;
 mod late_answers;
 mod lens_pick;
 mod long_names;
+mod lost_card;
 mod map_wheel_shots;
 mod mcp;
 mod mic_window;

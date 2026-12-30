@@ -451,7 +451,7 @@ impl Gpu {
 
     fn compose_unguarded(&self, scene: &Scene, size: (u32, u32), stamps: &Frame, mut own: Option<(&str, &mut Held)>, pictures: &[(String, PipelineFrame)], kept: &mut Composed) -> Result<Held, String> {
         // Lets go of the decoders' pictures the card is done with, also while nobody reads the result
-        let _ = self.device.poll(wgpu::PollType::Poll);
+        self.tidy();
         let largest = self.device.limits().max_texture_dimension_2d;
         if size.0 == 0 || size.1 == 0 || size.0.max(size.1) > largest {
             return Err(format!("the card can't draw a picture of {}x{}", size.0, size.1));

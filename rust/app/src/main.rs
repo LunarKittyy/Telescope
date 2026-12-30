@@ -451,6 +451,10 @@ impl telescope_shell::preview::TexturePainter for GpuPreview {
         self.0.is_lost()
     }
 
+    fn lost_now(&self) -> bool {
+        self.0.is_lost_now()
+    }
+
     fn on_card(&self) -> bool {
         self.0.on_card()
     }

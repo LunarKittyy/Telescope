@@ -389,6 +389,13 @@ pub fn rearm() {
     mark(&card);
 }
 
+/// The card was lost under the window and that can't be put right: the next start leaves it out, as if it had closed on it.
+pub fn blame() {
+    state().deferred = true;
+    rearm();
+    keep();
+}
+
 /// The window has shown (or the start failed with a message): the card didn't take the program down, so the marker goes.
 pub fn clear() {
     let mut state = state();
@@ -600,6 +607,12 @@ mod tests {
         clear();
         rearm();
         assert!(!folder.join(MARKER_FILE).exists());
+        // One lost for good long after the start is left out by the next one
+        begin_start(&folder);
+        mark(&card("L", "1"));
+        clear();
+        blame();
+        assert_eq!(begin_start(&folder), Some(card("L", "1")));
         // Looking for cards is marked as its own pseudo card, and skipped from then on
         begin_start(&folder);
         mark(&probe_card());

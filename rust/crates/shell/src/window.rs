@@ -92,6 +92,8 @@ pub struct Window {
     timers: RefCell<std::collections::BTreeMap<(String, String), slint::Timer>>,
     /// Draws the preview's frames: on Slint's device once it says which, else on the CPU (preview.rs).
     painter: RefCell<Option<Box<dyn crate::preview::Painter>>>,
+    /// The event loop was asked to end.
+    pub(crate) quitting: Cell<bool>,
     preview_timer: slint::Timer,
     /// The number of the frame the preview shows, so a frame isn't painted twice.
     painted: Cell<u64>,
@@ -698,6 +700,7 @@ pub fn build(file: ConfigFile, plugins: impl FnOnce(&BusSender) -> Vec<Box<dyn P
         streams: crate::streams::Streams::new(),
         timers: RefCell::default(),
         painter: RefCell::default(),
+        quitting: Cell::new(false),
         preview_timer: slint::Timer::default(),
         painted: Cell::new(0),
         tidied: Cell::new(std::time::Instant::now()),
@@ -2271,6 +2274,34 @@ impl Window {
         *self.painter.borrow_mut() = None;
     }
 
+    /// Whether the card the window draws on was lost.
+    pub fn card_lost(&self) -> bool {
+        crate::preview::card_lost(&self.painter.borrow())
+    }
+
+    pub(crate) fn painter_on_card(&self) -> bool {
+        self.painter.borrow().as_ref().is_some_and(|p| p.on_card())
+    }
+
+    /// Takes the preview's picture out of the windows, which may be on a card that is gone. The next paint puts one back.
+    pub(crate) fn forget_picture(&self) {
+        let blank = || SValue::Image(slint::Image::default());
+        if let Some(name) = self.card_property("preview", "frame") {
+            let _ = self.ui.set_property(&name, blank());
+        }
+        if let Some(p) = self.popout.borrow().as_ref() {
+            let _ = p.set_property("frame", blank());
+        }
+        self.painted.set(0);
+        self.layers_drawn.take();
+    }
+
+    /// The other windows that are up: the pop-out and the plugins' own.
+    pub(crate) fn windows_up(&self) -> Vec<ComponentInstance> {
+        let plugins = self.plugin_windows.borrow();
+        self.popout.borrow().iter().chain(plugins.iter().map(|(_, _, ui)| ui)).filter(|ui| ui.window().is_visible()).map(|ui| ui.clone_strong()).collect()
+    }
+
     /// The painter for a window without a card of its own.
     pub(crate) fn use_default_painter(&self) {
         if let Some(services) = &self.services {
@@ -2819,9 +2850,39 @@ impl Window {
         let _ = self.ui.set_property("streaming", SValue::Bool(true));
     }
 
+    /// The event loop ended by an error or a panic. Whether it can run again: when the graphics card was lost under the windows and they are up on a new one.
+    fn goes_on(self: &Rc<Self>, losses: &mut CardLosses, panicked: bool) -> After {
+        // Before a frame was drawn it's a start that failed, which has its own way out
+        if self.quitting.get() || !losses.drawn() {
+            return After::Ends;
+        }
+        // The thread that found the card lost may still be about to say so
+        let until = std::time::Instant::now() + Duration::from_millis(100);
+        while !self.card_lost() {
+            if std::time::Instant::now() > until {
+                return After::Ends;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if !panicked && losses.another(std::time::Instant::now()) {
+            log::warn!("The graphics card was lost, so the window is opened again on a new one");
+            if crate::asleep::on_a_new_card(self) {
+                return After::GoesOn;
+            }
+        }
+        log::error!("The graphics card was lost and the window can't go on with it, so Telescope starts again without it");
+        telescope_core::gpu_marker::blame();
+        if self.restart_with(self.is_streaming()) { After::Restarts } else { After::Ends }
+    }
+
     /// restart_app: the launcher starts a supervised copy again from its exit code; any other starts a new copy of itself,
     /// which waits for this one to let go.
     pub(crate) fn restart_app(&self) -> bool {
+        self.restart_with(false)
+    }
+
+    /// As restart_app; `stream` has the new copy start streaming.
+    fn restart_with(&self, stream: bool) -> bool {
         crate::next_start::stop();
         if telescope_core::dev_profile::supervised() {
             EXIT_CODE.store(restart_exit_code(self.is_streaming()), Ordering::SeqCst);
@@ -2830,6 +2891,9 @@ impl Window {
         }
         let again = telescope_core::system::start_command().and_then(|mut argv| {
             argv.push("--restarted".to_string());
+            if stream {
+                argv.push("--autostart".to_string());
+            }
             if self.state.borrow().shown == Some(false) {
                 argv.push("--minimized".to_string());
             }
@@ -2965,6 +3029,37 @@ fn banner_row(row: &crate::banners::Row, from: String) -> SValue {
     ]))
 }
 
+/// What becomes of a window whose event loop broke off.
+enum After {
+    GoesOn,
+    Restarts,
+    Ends,
+}
+
+/// How often the window's card was lost lately: one that keeps going isn't opened for ever.
+#[derive(Default)]
+struct CardLosses {
+    drawn: Rc<Cell<bool>>,
+    at: Vec<std::time::Instant>,
+}
+
+impl CardLosses {
+    const MOST: usize = 3;
+    const WITHIN: Duration = Duration::from_secs(10 * 60);
+
+    /// Whether the start is confirmed.
+    fn drawn(&self) -> bool {
+        self.drawn.get()
+    }
+
+    /// Notes one more. Whether the card is still worth opening again.
+    fn another(&mut self, now: std::time::Instant) -> bool {
+        self.at.retain(|at| now.duration_since(*at) < Self::WITHIN);
+        self.at.push(now);
+        self.at.len() <= Self::MOST
+    }
+}
+
 type BackendStep = Box<dyn FnOnce() -> Result<(), String>>;
 
 thread_local! {
@@ -3032,7 +3127,10 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     let t0 = std::env::var("TELESCOPE_T0").ok().and_then(|v| v.parse::<u64>().ok());
     let timed = std::cell::Cell::new(false);
     // The start is only confirmed once pictures have gone out, and until then a failure still ends in the start-up message
-    let start_confirmed = || {
+    let mut losses = CardLosses::default();
+    let drawn = losses.drawn.clone();
+    let start_confirmed = move || {
+        drawn.set(true);
         telescope_core::gpu_marker::confirmed();
         telescope_core::gpu_marker::clear();
         telescope_core::diagnostics::set_starting(false);
@@ -3047,6 +3145,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     let started = std::time::Instant::now();
     let first = Cell::new(true);
     let pace = crate::appearance::Pace::default();
+    let confirm_start = start_confirmed.clone();
     let noted = window.ui.window().set_rendering_notifier(move |state, api| {
         if !matches!(state, slint::RenderingState::AfterRendering) {
             return;
@@ -3071,7 +3170,7 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
                     ui.window().request_redraw();
                 }
             }
-            telescope_core::gpu_marker::Frame::Confirm => start_confirmed(),
+            telescope_core::gpu_marker::Frame::Confirm => confirm_start(),
             telescope_core::gpu_marker::Frame::Nothing => {}
         }
     });
@@ -3158,9 +3257,22 @@ pub fn run(services: Arc<Services>, opts: WindowOptions) -> Result<(), String> {
     // Building the cards' pages leaves freed memory behind
     (app_hooks().release_memory)();
     RUN.reached(Stage::Running);
-    let ended = slint::run_event_loop_until_quit();
+    let (ended, restarts) = loop {
+        let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(slint::run_event_loop_until_quit));
+        if matches!(ended, Ok(Ok(()))) {
+            break (Ok(()), false);
+        }
+        match (window.goes_on(&mut losses, ended.is_err()), ended) {
+            (After::GoesOn, _) => {}
+            (After::Restarts, _) => break (Ok(()), true),
+            (After::Ends, Ok(ended)) => break (ended, false),
+            (After::Ends, Err(panic)) => std::panic::resume_unwind(panic),
+        }
+    };
     drop(tray_timer);
-    if ended.is_ok() {
+    if restarts {
+        let _ = window.ui.hide();
+    } else if ended.is_ok() {
         // A normal end is no crash, also when the window never drew (it stayed in the tray)
         telescope_core::gpu_marker::clear();
         let _ = window.ui.hide();
@@ -3180,6 +3292,14 @@ mod popout_tests {
     fn a_save_that_keeps_failing_is_tried_less_and_less_often() {
         let waits: Vec<u64> = [0, 1, 2, 6, 7, 8, u32::MAX].map(|n| super::save_wait(n).as_millis() as u64).to_vec();
         assert_eq!(waits, [500, 1000, 2000, 32000, 60000, 60000, 60000]);
+    }
+
+    #[test]
+    fn a_card_that_keeps_getting_lost_is_given_up_on() {
+        let (mut losses, start) = (super::CardLosses::default(), std::time::Instant::now());
+        let mut at = |minutes: u64| losses.another(start + std::time::Duration::from_secs(minutes * 60));
+        assert_eq!([0, 1, 2, 3].map(&mut at), [true, true, true, false]);
+        assert!(at(60), "one an hour later is a new story");
     }
 
     #[test]
