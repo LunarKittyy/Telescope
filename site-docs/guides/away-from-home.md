@@ -42,7 +42,7 @@ Open Telescope on both. On the computer click **Add a source**{{ <button_icon na
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
-{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Scan the code outlined" caption="Tap this on the phone, then scan" /> }}
+{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Connect to your computer card with Scan the code outlined" caption="Tap this on the phone, then scan" /> }}
 {% </pictures> %}
 
 The code has all your computer's addresses in it, the Tailscale one too. Pairing works from anywhere. For a phone you're taking somewhere, do it before you leave with Tailscale connected on both.

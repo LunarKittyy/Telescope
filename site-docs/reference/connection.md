@@ -26,7 +26,7 @@ On the computer click **Add a source**{{ <button_icon name="plus" /> }}, pick **
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
-{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Scan the code outlined" caption="Tap this on the phone, then scan" /> }}
+{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Connect to your computer card with Scan the code outlined" caption="Tap this on the phone, then scan" /> }}
 {% </pictures> %}
 
 Several phones or computers

@@ -98,7 +98,7 @@ To pair from somewhere else, click **Add a source**{{ <button_icon name="plus" /
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
-{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}
+{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Connect to your computer card with Scan the code outlined" caption="Tap this on the phone, then scan" /> }}
 {% </pictures> %}
 
 Both have to be on the same Wi-Fi. Leave the window on the computer open until the phone is done. A **Firewall** line appears under the code if your computer's firewall is in the way. Click **Allow** there.

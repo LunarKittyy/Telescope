@@ -19,7 +19,7 @@ add("android-blocked", "window", "phone/a-blocked.png", (94, 1294, 1346, 1918), 
 add("android-allow-source", "panel", "phone/a-source-on.png", 0, 835, 1440, (42, 1302, 1424, 1498))
 add("android-install", "window", "phone/a-install.png", (94, 1317, 1346, 1893), 0, 1176, 1440, (1094, 1722, 1296, 1854), radius=112)
 add("phone-pairing-failed", "window", "phone/t-unreach.png", (122, 1036, 1318, 2176), 0, 940, 1440, radius=42)
-add("phone-pair-a-computer", "panel", "phone/t-battery.png", 0, 1135, 1440, (80, 1576, 1360, 1780), h=585)
+add("phone-pair-a-computer", "panel", "phone/unpaired.png", 0, 350, 1440, (80, 750, 1360, 968), h=585)
 
 # The settings on Windows in a narrow window, at 1920x1200 and 150 %
 add("driver-install", "panel", "windows/set-driver.png", 480, 150, 580, (850, 236, 1022, 304))
