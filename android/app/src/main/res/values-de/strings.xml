@@ -150,7 +150,7 @@
     <string name="camera_probe_revealed">Kameratest unter Diagnose freigeschaltet</string>
     <string name="camera_probe_title">Kameratest</string>
     <string name="probe_back_tooltip">Zurück zu den Einstellungen</string>
-    <string name="probe_guidance">Prüft Belichtung, Serienaufnahmen und Sitzungsgrenzen von Camera2 bei jedem Objektiv, zuerst das Hauptobjektiv. Dauert etwa 10 bis 15 Minuten. Lege das Smartphone auf einen Ständer und lass den Bildschirm an, bis der Test fertig ist.</string>
+    <string name="probe_guidance">Prüft Belichtung, Serienaufnahmen und Sitzungsgrenzen von Camera2 bei jedem Objektiv, zuerst das Hauptobjektiv. Dauert etwa 10 bis 15 Minuten. Lege das Smartphone auf einen Ständer und lass den Bildschirm eingeschaltet, bis der Test fertig ist.</string>
     <string name="probe_start">Test starten</string>
     <string name="probe_start_tooltip">Den Camera2-Test starten</string>
     <string name="probe_cancel_tooltip">Test stoppen und bisher gesammelte Ergebnisse behalten</string>

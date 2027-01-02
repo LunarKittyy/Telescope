@@ -150,7 +150,7 @@
     <string name="camera_probe_revealed">डायग्नोस्टिक्स के नीचे कैमरा जाँच खुल गई</string>
     <string name="camera_probe_title">कैमरा जाँच</string>
     <string name="probe_back_tooltip">सेटिंग्स पर वापस जाएँ</string>
-    <string name="probe_guidance">हर लेंस पर Camera2 के एक्सपोज़र, बर्स्ट और सेशन की सीमाएँ जाँचता है, पहले मुख्य लेंस. इसमें लगभग 10 से 15 मिनट लगते हैं. फ़ोन को स्टैंड पर रखें और जाँच पूरी होने तक स्क्रीन चालू रखें.</string>
+    <string name="probe_guidance">यह ऐप हर लेंस पर Camera2 के एक्सपोज़र, बर्स्ट और सेशन की सीमाएँ जाँचता है, पहले मुख्य लेंस. इसमें लगभग 10 से 15 मिनट लगते हैं. फ़ोन को स्टैंड पर रखें और जाँच पूरी होने तक स्क्रीन चालू रखें.</string>
     <string name="probe_start">जाँच शुरू करें</string>
     <string name="probe_start_tooltip">Camera2 जाँच शुरू करें</string>
     <string name="probe_cancel_tooltip">जाँच रोकें और अब तक के नतीजे रखें</string>

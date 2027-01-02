@@ -148,7 +148,7 @@
     <string name="camera_probe_revealed">Đã mở khóa Kiểm tra camera trong Chẩn đoán</string>
     <string name="camera_probe_title">Kiểm tra camera</string>
     <string name="probe_back_tooltip">Quay lại Cài đặt</string>
-    <string name="probe_guidance">Kiểm tra độ phơi sáng, chế độ chụp liên tiếp và giới hạn phiên của Camera2 trên mọi ống kính, ưu tiên ống kính chính. Mất khoảng 10 đến 15 phút. Hãy đặt điện thoại lên giá đỡ và giữ màn hình bật cho đến khi hoàn tất.</string>
+    <string name="probe_guidance">Kiểm tra độ phơi sáng, chụp liên tiếp và giới hạn phiên của Camera2 trên mọi ống kính, bắt đầu từ ống kính chính. Mất khoảng 10 đến 15 phút. Đặt điện thoại lên giá đỡ và giữ màn hình bật cho đến khi hoàn tất.</string>
     <string name="probe_start">Bắt đầu kiểm tra</string>
     <string name="probe_start_tooltip">Bắt đầu kiểm tra Camera2</string>
     <string name="probe_cancel_tooltip">Dừng kiểm tra và giữ lại kết quả đã thu thập</string>

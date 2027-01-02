@@ -150,7 +150,7 @@
     <string name="camera_probe_revealed">Kamera testi Tanılama altında açıldı</string>
     <string name="camera_probe_title">Kamera testi</string>
     <string name="probe_back_tooltip">Ayarlara dön</string>
-    <string name="probe_guidance">Her lens için Camera2 pozlama, seri çekim ve oturum sınırlarını test eder, ana lensten başlar. Yaklaşık 10 ila 15 dakika sürer. Telefonu bir standa koy ve test bitene kadar ekranı açık tut.</string>
+    <string name="probe_guidance">Ana lensten başlayarak her lens için Camera2 pozlama, seri çekim ve oturum sınırlarını test eder. Yaklaşık 10 ila 15 dakika sürer. Telefonu bir standa koy ve test bitene kadar ekranı açık tut.</string>
     <string name="probe_start">Testi başlat</string>
     <string name="probe_start_tooltip">Camera2 testini başlat</string>
     <string name="probe_cancel_tooltip">Testi durdur ve şimdiye kadar toplanan sonuçları tut</string>

@@ -154,7 +154,7 @@
     <string name="camera_probe_revealed">Проверка Camera2 открыта в разделе «Диагностика»</string>
     <string name="camera_probe_title">Проверка Camera2</string>
     <string name="probe_back_tooltip">Вернуться к настройкам</string>
-    <string name="probe_guidance">Проверяет ограничения Camera2 для экспозиции, серийной съемки и сессии на каждом объективе, начиная с основного. Занимает от 10 до 15 минут. Поставь телефон на подставку и не давай экрану погаснуть, пока проверка не закончится.</string>
+    <string name="probe_guidance">Проверяет ограничения Camera2 для экспозиции, серийной съемки и сессии на каждом объективе, начиная с основного. Занимает от 10 до 15 минут. Поставь телефон на подставку и держи экран включенным, пока проверка не закончится.</string>
     <string name="probe_start">Запустить проверку</string>
     <string name="probe_start_tooltip">Запустить проверку Camera2</string>
     <string name="probe_cancel_tooltip">Остановить проверку и сохранить уже собранные результаты</string>

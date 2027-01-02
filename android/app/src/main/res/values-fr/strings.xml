@@ -150,7 +150,7 @@
     <string name="camera_probe_revealed">Test de la caméra déverrouillé dans Diagnostic</string>
     <string name="camera_probe_title">Test de la caméra</string>
     <string name="probe_back_tooltip">Revenir aux paramètres</string>
-    <string name="probe_guidance">Teste l\'exposition, les rafales et les limites de session de Camera2 sur chaque objectif, en commençant par l\'objectif principal. Dure environ 10 à 15 minutes. Posez le téléphone sur un support et gardez l\'écran allumé jusqu\'à la fin.</string>
+    <string name="probe_guidance">Ce test vérifie l\'exposition, les rafales et les limites de session de Camera2 sur chaque objectif, en commençant par l\'objectif principal. Il dure environ 10 à 15 minutes. Posez le téléphone sur un support et gardez l\'écran allumé jusqu\'à la fin.</string>
     <string name="probe_start">Lancer le test</string>
     <string name="probe_start_tooltip">Lancer le test Camera2</string>
     <string name="probe_cancel_tooltip">Arrêter le test et garder les résultats déjà collectés</string>

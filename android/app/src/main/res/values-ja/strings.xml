@@ -148,7 +148,7 @@
     <string name="camera_probe_revealed">カメラ検査のロックが解除されました（「診断情報」内）</string>
     <string name="camera_probe_title">カメラ検査</string>
     <string name="probe_back_tooltip">設定に戻る</string>
-    <string name="probe_guidance">すべてのレンズでCamera2の露出、連写、セッション上限を検査します（メインのレンズから順に）。所要時間は約10～15分です。検査が終わるまで、スマートフォンをスタンドに置き、画面をオンのままにしてください。</string>
+    <string name="probe_guidance">すべてのレンズで Camera2 の露出、連写、セッション上限を検査します（メインのレンズから順に）。所要時間は約10～15分です。検査が終わるまで、スマートフォンをスタンドに置き、画面をオンのままにしてください。</string>
     <string name="probe_start">検査を開始</string>
     <string name="probe_start_tooltip">Camera2の検査を開始</string>
     <string name="probe_cancel_tooltip">検査を停止して、ここまでの結果を保持</string>
