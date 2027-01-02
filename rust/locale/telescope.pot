@@ -1769,9 +1769,6 @@ msgstr ""
 msgid "Cut out needs the Background or Chroma key plugin."
 msgstr ""
 
-msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
-msgstr ""
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr ""
 
@@ -2417,6 +2414,9 @@ msgstr ""
 msgid "Flash"
 msgstr ""
 
+msgid "Flickers the least but can mistake a bed or chair right next to you for you."
+msgstr ""
+
 msgid "Flip"
 msgstr ""
 
@@ -2481,6 +2481,9 @@ msgid "Follow one person"
 msgstr ""
 
 msgid "Follow your body"
+msgstr ""
+
+msgid "Follows hair best but takes about 40% of a CPU core."
 msgstr ""
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
@@ -3032,6 +3035,9 @@ msgstr ""
 msgid "How wide the picture is compared to its height."
 msgstr ""
 
+msgid "How you are told apart from the room."
+msgstr ""
+
 msgid "Hue"
 msgstr ""
 
@@ -3379,6 +3385,9 @@ msgid "Leave the names as they are."
 msgstr ""
 
 msgid "Leave without changing anything."
+msgstr ""
+
+msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
 msgstr ""
 
 msgid "Left"
@@ -5258,7 +5267,7 @@ msgstr ""
 msgid "Presets don't save or change this setting."
 msgstr ""
 
-msgid "Press Download under High quality cutout in Background to try again."
+msgid "Press Download on the Background card to try again."
 msgstr ""
 
 msgid "Press Set up to add it."
@@ -7259,6 +7268,9 @@ msgid "Stretch or squeeze the picture vertically."
 msgstr ""
 
 msgid "Stretch the sheet if it still looks squashed."
+msgstr ""
+
+msgid "Strict"
 msgstr ""
 
 msgid "Style"

@@ -67,7 +67,13 @@ High quality cutout
 It's for comfort, not privacy. It doesn't stop automatic photos from Phototrap or Stargazer.
 
 {% <upcoming version="5.5.0"> %}
-Background works without the vision download. Only **High quality cutout** needs its own. Up to the middle, **Edges** follows your own outline closely. Further up it turns into a wide soft one. A chair or sofa next to you that's still sharp gets blurred or replaced after standing still for about five seconds.
+Background works without the vision download. **Cutout** has three choices and replaces the High quality cutout switch:
+
+- **Steady** flickers the least. It can take a bed, pillow or chair right next to you for a part of you.
+- **Strict** leaves out more of the furniture but flickers more and sometimes misses a part of you, like a hand.
+- **High quality** follows hair best but needs its own download and more of the processor.
+
+Up to the middle, **Edges** follows your own outline closely. Further up it turns into a wide soft one. A chair or sofa next to you that's still sharp gets blurred or replaced after standing still for about five seconds.
 {% </upcoming> %}
 
 {% <fold title="What it looks like while it catches up"> %}

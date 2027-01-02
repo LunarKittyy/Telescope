@@ -101,7 +101,7 @@ fn the_card_and_the_processor_cut_the_same_person_out() {
         return;
     }
     // Late, both let the model look at every second picture and still follow the edges of every one
-    for (config, ctx) in [(json!({"mode": "blur"}), &Alone as &dyn FrameContext), (json!({"mode": "blur", "blur": 10, "edges": 0}), &Alone), (json!({"mode": "blur", "edges": 9, "cut_in": 4}), &Alone), (json!({"mode": "blur"}), &Late)] {
+    for (config, ctx) in [(json!({"mode": "blur"}), &Alone as &dyn FrameContext), (json!({"mode": "blur", "blur": 10, "edges": 0}), &Alone), (json!({"mode": "blur", "edges": 9, "cut_in": 4}), &Alone), (json!({"mode": "blur", "cutout": "strict"}), &Alone), (json!({"mode": "blur"}), &Late)] {
         let (mut card, mut cpu) = (pipeline(config.clone()), cpu_step(config.clone()));
         for number in 0..4 {
             let mut frame = portrait(1280, 720, number as f32 * 0.02, number);
@@ -128,6 +128,30 @@ fn the_person_is_there_in_the_very_first_frame_and_the_room_is_not() {
         of.iter().sum::<u64>() as f64 / of.len() as f64
     };
     assert!(mean(true) < 1.0 && mean(false) > 3.0, "the person moved {:.2} levels, the room {:.2}", mean(true), mean(false));
+}
+
+/// On the processor, which goes on with one answer while a picture stands still.
+#[test]
+fn another_cutout_takes_over_in_the_very_next_picture() {
+    let mut plugin = BackgroundPlugin::new();
+    let mut shown = |cutout: &str, number: u64| {
+        plugin.set_config(&json!({"mode": "blur", "blur": 10, "cutout": cutout})).unwrap();
+        let Some(FrameStep::Either(_, mut step)) = plugin.frame_step() else { panic!("Blur runs either way") };
+        let mut frame = portrait(1280, 720, 0.0, number);
+        step.process(&mut frame, &Alone);
+        frame
+    };
+    let fresh = |cutout: &str| {
+        let mut frame = portrait(1280, 720, 0.0, 0);
+        cpu_step(json!({"mode": "blur", "blur": 10, "cutout": cutout})).process(&mut frame, &Alone);
+        frame
+    };
+    let steady = shown("", 0);
+    assert_eq!(steady.data, fresh("").data);
+    let strict = shown("strict", 1);
+    assert_ne!(strict.data, steady.data);
+    assert!(apart(&strict, &fresh("strict")) < 0.2, "{:.3} levels from a stream that began with it", apart(&strict, &fresh("strict")));
+    assert!(apart(&shown("", 2), &steady) < 0.5);
 }
 
 /// The portrait as a camera turned by `way` quarter turns sees it, and who is where in it.
@@ -218,7 +242,7 @@ fn moving_the_sliders_never_flashes() {
         // Still, then moving, with a new setting on every third frame
         let frame = portrait(640, 360, number.saturating_sub(9) as f32 * 0.004, number);
         if number % 3 == 0 {
-            plugin.set_config(&json!({"mode": "blur", "blur": 5 + number / 6, "edges": number * 7 / 15, "cut_in": number / 5})).unwrap();
+            plugin.set_config(&json!({"mode": "blur", "blur": 5 + number / 6, "edges": number * 7 / 15, "cut_in": number / 5, "cutout": (["", "strict"][number as usize / 3 % 2])})).unwrap();
             pipe.set_steps(vec![StagedStep { owner: NAME.into(), stage: FrameStage::Background, step: plugin.frame_step().unwrap() }]);
         }
         let out = pipe.process(frame, &Alone);

@@ -1778,9 +1778,6 @@ msgstr "Solo persona"
 msgid "Cut out needs the Background or Chroma key plugin."
 msgstr "Solo persona richiede il plugin Sfondo o Chroma key."
 
-msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
-msgstr "Ritaglia capelli e contorni con maggiore precisione, usando circa il 40 % di un core della CPU."
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr "Ritagliati e condividi l'immagine con uno sfondo trasparente, per i programmi che possono sovrapporla a qualcos'altro."
 
@@ -2426,6 +2423,9 @@ msgstr "Soluzioni ai problemi più comuni"
 msgid "Flash"
 msgstr "Flash"
 
+msgid "Flickers the least but can mistake a bed or chair right next to you for you."
+msgstr ""
+
 msgid "Flip"
 msgstr "Capovolgi"
 
@@ -2491,6 +2491,9 @@ msgstr "Segui una persona"
 
 msgid "Follow your body"
 msgstr "Segui il corpo"
+
+msgid "Follows hair best but takes about 40% of a CPU core."
+msgstr ""
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Segue l'altezza dell'immagine e appare uguale a 720p e 4K."
@@ -3041,6 +3044,9 @@ msgstr "Come usare scrcpy via Wi-Fi"
 msgid "How wide the picture is compared to its height."
 msgstr "La larghezza dell'immagine rispetto all'altezza."
 
+msgid "How you are told apart from the room."
+msgstr ""
+
 msgid "Hue"
 msgstr "Tonalità"
 
@@ -3391,6 +3397,9 @@ msgstr "Lascia i nomi come sono."
 
 msgid "Leave without changing anything."
 msgstr "Esci senza cambiare nulla."
+
+msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
+msgstr ""
 
 msgid "Left"
 msgstr "Sinistra"
@@ -5269,8 +5278,8 @@ msgstr "Predefiniti"
 msgid "Presets don't save or change this setting."
 msgstr "I predefiniti non salvano né cambiano questa impostazione."
 
-msgid "Press Download under High quality cutout in Background to try again."
-msgstr "Premi Scarica sotto Ritaglio ad alta qualità in Sfondo per riprovare."
+msgid "Press Download on the Background card to try again."
+msgstr ""
 
 msgid "Press Set up to add it."
 msgstr "Premi Configura per aggiungerla."
@@ -7271,6 +7280,9 @@ msgstr "Allunga o comprime l'immagine in verticale."
 
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Allunga il foglio se sembra ancora schiacciato."
+
+msgid "Strict"
+msgstr ""
 
 msgid "Style"
 msgstr "Stile"
@@ -11981,6 +11993,9 @@ msgstr "∞"
 #~ msgid "Counts as low at this level, even while charging if it keeps dropping"
 #~ msgstr "Conta come bassa a questo livello, anche in carica se continua a scendere"
 
+#~ msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
+#~ msgstr "Ritaglia capelli e contorni con maggiore precisione, usando circa il 40 % di un core della CPU."
+
 #~ msgid "Cut the wait for the next tooltip to a short rest."
 #~ msgstr "Riduci l'attesa prima di ogni suggerimento a una breve pausa."
 
@@ -13077,6 +13092,9 @@ msgstr "∞"
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "I plugin aggiunti sono elencati insieme agli altri, contrassegnati come Aggiunto."
+
+#~ msgid "Press Download under High quality cutout in Background to try again."
+#~ msgstr "Premi Scarica sotto Ritaglio ad alta qualità in Sfondo per riprovare."
 
 #, python-brace-format
 #~ msgid "Press a key, with Ctrl, Alt, Shift or {meta} if you like."

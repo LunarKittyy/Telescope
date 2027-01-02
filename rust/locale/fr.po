@@ -1778,9 +1778,6 @@ msgstr "Détourer"
 msgid "Cut out needs the Background or Chroma key plugin."
 msgstr "Détourer nécessite le plugin Arrière-plan ou Chroma key."
 
-msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
-msgstr "Détourez vos cheveux et vos contours plus nettement, pour environ 40 % d'un cœur de processeur."
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr "Détourez-vous et partagez l'image avec un arrière-plan transparent, pour les programmes qui peuvent la superposer à autre chose."
 
@@ -2426,6 +2423,9 @@ msgstr "Solutions aux problèmes courants"
 msgid "Flash"
 msgstr "Flash"
 
+msgid "Flickers the least but can mistake a bed or chair right next to you for you."
+msgstr ""
+
 msgid "Flip"
 msgstr "Retourner"
 
@@ -2491,6 +2491,9 @@ msgstr "Suivre une personne"
 
 msgid "Follow your body"
 msgstr "Suivre votre corps"
+
+msgid "Follows hair best but takes about 40% of a CPU core."
+msgstr ""
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Suit la hauteur de l'image et reste identique en 720p et en 4K."
@@ -3041,6 +3044,9 @@ msgstr "Comment utiliser scrcpy en Wi-Fi"
 msgid "How wide the picture is compared to its height."
 msgstr "La largeur de l'image par rapport à sa hauteur."
 
+msgid "How you are told apart from the room."
+msgstr ""
+
 msgid "Hue"
 msgstr "Teinte"
 
@@ -3391,6 +3397,9 @@ msgstr "Gardez les noms tels quels."
 
 msgid "Leave without changing anything."
 msgstr "Quitter sans rien changer."
+
+msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
+msgstr ""
 
 msgid "Left"
 msgstr "Gauche"
@@ -5269,8 +5278,8 @@ msgstr "Préréglages"
 msgid "Presets don't save or change this setting."
 msgstr "Les préréglages n'enregistrent ni ne modifient ce réglage."
 
-msgid "Press Download under High quality cutout in Background to try again."
-msgstr "Appuyez sur Télécharger sous Détourage haute qualité dans Arrière-plan pour réessayer."
+msgid "Press Download on the Background card to try again."
+msgstr ""
 
 msgid "Press Set up to add it."
 msgstr "Appuyez sur Configurer pour l'ajouter."
@@ -7271,6 +7280,9 @@ msgstr "Étirer ou comprimer l'image verticalement."
 
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Étirer la feuille si elle semble encore écrasée."
+
+msgid "Strict"
+msgstr ""
 
 msgid "Style"
 msgstr "Style"
@@ -11981,6 +11993,9 @@ msgstr "∞"
 #~ msgid "Counts as low at this level, even while charging if it keeps dropping"
 #~ msgstr "Considéré comme faible à ce niveau, même en charge si le niveau continue de baisser"
 
+#~ msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
+#~ msgstr "Détourez vos cheveux et vos contours plus nettement, pour environ 40 % d'un cœur de processeur."
+
 #~ msgid "Cut the wait for the next tooltip to a short rest."
 #~ msgstr "Raccourcissez le délai avant l'info-bulle suivante à une courte pause."
 
@@ -13077,6 +13092,9 @@ msgstr "∞"
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "Les plugins que vous ajoutez sont répertoriés avec les autres, accompagnés de la mention Ajouté."
+
+#~ msgid "Press Download under High quality cutout in Background to try again."
+#~ msgstr "Appuyez sur Télécharger sous Détourage haute qualité dans Arrière-plan pour réessayer."
 
 #, python-brace-format
 #~ msgid "Press a key, with Ctrl, Alt, Shift or {meta} if you like."

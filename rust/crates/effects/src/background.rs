@@ -42,8 +42,19 @@ const BLUR_SMALL: usize = 8;
 const DEFAULT_BLUR: i64 = 6;
 const DEFAULT_EDGES: i64 = 3;
 const DEFAULT_CUT_IN: i64 = 0;
-/// What the High quality cutout costs next to the normal one, measured on a 1080p stream: a bit under half a core.
-const QUALITY_TIP: &str = n_("Cut out your hair and edges more cleanly, for about 40% of a CPU core.");
+/// What finds the person, in the card's order.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Cutout {
+    /// The model that goes by the pictures before too, so what it says hardly flickers.
+    #[default]
+    Steady,
+    /// The one that only goes by the picture itself and takes less furniture for a person.
+    Strict,
+    /// The vision service's slower one (the steady one while it isn't there), see FrameContext::person_mask_hq.
+    HighQuality,
+}
+
+const CUTOUTS: [Cutout; 3] = [Cutout::Steady, Cutout::Strict, Cutout::HighQuality];
 
 /// The frame blurred (strength 1..10), at an eighth of the size and scaled back up. With the person mask, the person is left out of the blur, so they don't smear into a dark halo around themselves.
 pub fn blurred(frame: &Rgb, strength: i64, mask: Option<&Gray>) -> Rgb {
@@ -165,8 +176,7 @@ struct Settings {
     picture: Option<Arc<Rgb>>,
     /// Where the picture comes from when it is one of ours: it may still be drawn, and a tall frame has one of its own.
     room: Option<Arc<RoomPicture>>,
-    /// The slower model's mask (the normal one while it isn't there), see FrameContext::person_mask_hq
-    high_quality: bool,
+    cutout: Cutout,
 }
 
 /// What replaces the room.
@@ -344,7 +354,7 @@ impl CpuStep for Step {
 
     /// The normal cutout is found on the card; the high quality one and a cut-out for another plugin still come from the vision service.
     fn card_person(&mut self, frame: &Frame, ctx: &dyn FrameContext) -> Option<(PersonCut, Vec<(String, Frame)>)> {
-        if self.settings.high_quality || self.wants_cut_out(frame, ctx) {
+        if self.settings.cutout == Cutout::HighQuality || self.wants_cut_out(frame, ctx) {
             return None;
         }
         self.fit_room(frame);
@@ -353,7 +363,7 @@ impl CpuStep for Step {
             (self.finder, self.covered, self.covered_yuv, self.derived, self.quarter, self.spares) = (None, None, None, None, None, Vec::new());
         }
         let room = self.card_room_picture((frame.width as usize, frame.height as usize)).map(|f| (ROOM_PICTURE.to_string(), f));
-        Some((person_cut(self.settings.edges, self.settings.cut_in), room.into_iter().collect()))
+        Some((self.settings.person_cut(), room.into_iter().collect()))
     }
 
     /// The cut-out for a stream that wants it, made on the CPU the way `run` makes it, since the card's blur never gives the frame one.
@@ -466,12 +476,14 @@ impl Step {
     }
 }
 
-/// The card's cut for the two sliders: up to the default Edges the border follows the picture, from crisp to natural, and past it it turns into the plain soft mask.
-fn person_cut(edges: i64, cut_in: i64) -> PersonCut {
-    let crisp = 0.2 * (1.0 - edges.min(DEFAULT_EDGES) as f32 / DEFAULT_EDGES as f32);
-    let soft = (edges - DEFAULT_EDGES).max(0) as f32 / (10 - DEFAULT_EDGES) as f32;
-    // Cut in counts pixels of the quarter-size mask, 480 across a 1080p picture
-    PersonCut { soft: soft * 0.9, pull_in: cut_in as f32 * 256.0 / 480.0, ramp: (0.15 + crisp, 0.85 - crisp) }
+impl Settings {
+    /// The card's cut for the two sliders: up to the default Edges the border follows the picture, from crisp to natural, and past it it turns into the plain soft mask.
+    fn person_cut(&self) -> PersonCut {
+        let crisp = 0.2 * (1.0 - self.edges.min(DEFAULT_EDGES) as f32 / DEFAULT_EDGES as f32);
+        let soft = (self.edges - DEFAULT_EDGES).max(0) as f32 / (10 - DEFAULT_EDGES) as f32;
+        // Cut in counts pixels of the quarter-size mask, 480 across a 1080p picture
+        PersonCut { soft: soft * 0.9, pull_in: self.cut_in as f32 * 256.0 / 480.0, ramp: (0.15 + crisp, 0.85 - crisp), plain: self.cutout == Cutout::Strict }
+    }
 }
 
 fn same_card_key(a: &CardKey, b: &CardKey) -> bool {
@@ -592,7 +604,7 @@ impl Step {
 
     /// The High quality cutout's last good mask at the requested size, mapped onto this frame while a fresh one is computed. None with it off, or while the vision service has nothing to give.
     fn better_mask_at(&self, frame: &Frame, ctx: &dyn FrameContext, (qw, qh): (usize, usize)) -> Option<Arc<Vec<u8>>> {
-        self.settings.high_quality.then(|| ctx.background_mask_at(frame, qw, qh, true)).flatten().filter(|m| m.len() == qw * qh)
+        (self.settings.cutout == Cutout::HighQuality).then(|| ctx.background_mask_at(frame, qw, qh, true)).flatten().filter(|m| m.len() == qw * qh)
     }
 
     /// The mask at the requested size: the High quality cutout's, or else this frame's own from the finder.
@@ -613,7 +625,7 @@ impl Step {
             let own = kept.iter().position(|(of, _)| of == source).map(|i| kept.swap_remove(i));
             self.finder = Some(own.unwrap_or_else(|| (source.to_string(), PersonFinder::default())));
         }
-        let cut = person_cut(self.settings.edges, self.settings.cut_in);
+        let cut = self.settings.person_cut();
         let (_, finder) = self.finder.as_mut()?;
         finder.find(picture, &cut, ctx.effort()).then_some(finder)
     }
@@ -760,7 +772,7 @@ pub struct BackgroundPlugin {
     blur: i64,
     edges: i64,
     cut_in: i64,
-    high_quality: bool,
+    cutout: Cutout,
     picture_path: String,
     picture: Option<Arc<Rgb>>,
     /// The one of ours that is chosen.
@@ -844,7 +856,7 @@ impl BackgroundPlugin {
             blur: DEFAULT_BLUR,
             edges: DEFAULT_EDGES,
             cut_in: DEFAULT_CUT_IN,
-            high_quality: false,
+            cutout: Cutout::Steady,
             picture_path: String::new(),
             picture: None,
             room: None,
@@ -894,7 +906,6 @@ impl BackgroundPlugin {
             "edges-tip": tr("How soft the edge around you is."),
             "cut-in-tip": tr("Pull the cutout's border in towards you."),
             "picture-choose-tip": tr("Pick the picture that goes behind you."),
-            "quality-tip": tr(QUALITY_TIP),
         })
     }
 
@@ -911,7 +922,7 @@ impl BackgroundPlugin {
             "picture-text": self.room.as_ref().map_or_else(|| file_name(&self.picture_path), |ours| tr(ours.room.name)),
             "has-picture": self.picture.is_some() || self.room.is_some(),
             "picture-problem": self.picture_problem,
-            "high-quality": self.high_quality,
+            "cutout": CUTOUTS.iter().position(|c| *c == self.cutout),
             "picture-tip": if self.room.is_some() { "" } else { self.picture_path.as_str() },
             "reset-shown": off_default(&self.get_config(), &BackgroundPlugin::new().get_config(), &[]),
         })
@@ -931,7 +942,7 @@ impl BackgroundPlugin {
         self.report_hiding(host);
         let mut props = self.all_props();
         if let Value::Object(p) = &mut props {
-            if let Value::Object(note) = vision_row::cutout_props(&*host, self.mode != 0 && self.high_quality) {
+            if let Value::Object(note) = vision_row::cutout_props(&*host, self.mode != 0 && self.cutout == Cutout::HighQuality) {
                 p.extend(note);
             }
             // The preview shows the blur only while it streams; until then the bubble does
@@ -1310,9 +1321,11 @@ impl Plugin for BackgroundPlugin {
                 self.cut_in = (n(0).round() as i64).clamp(0, 10);
                 self.changed(host);
             }
-            "high-quality-toggled" => {
-                self.high_quality = event.args.first().and_then(Value::as_bool).unwrap_or(false);
-                self.changed(host);
+            "cutout-picked" => {
+                if let Some(picked) = CUTOUTS.get(n(0) as usize) {
+                    self.cutout = *picked;
+                    self.changed(host);
+                }
             }
             "picture-clicked" => {
                 self.finding = None;
@@ -1412,7 +1425,7 @@ impl Plugin for BackgroundPlugin {
                 self.late.know(&self.picture_path, picture);
             }
         }
-        let settings = Settings { mode, blur: self.blur, edges: self.edges, cut_in: self.cut_in, picture: self.picture.clone(), room: self.room.clone(), high_quality: self.high_quality };
+        let settings = Settings { mode, blur: self.blur, edges: self.edges, cut_in: self.cut_in, picture: self.picture.clone(), room: self.room.clone(), cutout: self.cutout };
         if mode == 0 {
             // What was kept goes with the last step that uses it
             self.finders = Finders::default();
@@ -1447,14 +1460,16 @@ impl Plugin for BackgroundPlugin {
         cfg.insert("blur".into(), json!(self.blur));
         cfg.insert("edges".into(), json!(self.edges));
         cfg.insert("picture".into(), json!(self.picture_path));
-        // Only when set, like high_quality, so a settings file stays as it was until someone pulls the border in
+        // Only when set, like the cutout, so a settings file stays as it was until someone pulls the border in
         if self.cut_in != DEFAULT_CUT_IN {
             cfg.insert("cut_in".into(), json!(self.cut_in));
         }
-        // Only when it's on, so a settings file stays as the Python app wrote it until someone asks for the better cutout
-        if self.high_quality {
-            cfg.insert("high_quality".into(), json!(true));
-        }
+        // high_quality is the key from when it was a switch, which older versions still read
+        match self.cutout {
+            Cutout::Steady => None,
+            Cutout::Strict => cfg.insert("cutout".into(), json!("strict")),
+            Cutout::HighQuality => cfg.insert("high_quality".into(), json!(true)),
+        };
         Value::Object(cfg)
     }
 
@@ -1466,7 +1481,11 @@ impl Plugin for BackgroundPlugin {
         self.blur = clamped_int(cfg.get("blur").unwrap_or(&Value::Null), DEFAULT_BLUR, 1, 10);
         self.edges = clamped_int(cfg.get("edges").unwrap_or(&Value::Null), DEFAULT_EDGES, 0, 10);
         self.cut_in = clamped_int(cfg.get("cut_in").unwrap_or(&Value::Null), DEFAULT_CUT_IN, 0, 10);
-        self.high_quality = cfg.get("high_quality").and_then(Value::as_bool).unwrap_or(false);
+        self.cutout = match (cfg.get("high_quality").and_then(Value::as_bool), cfg.get("cutout").and_then(Value::as_str)) {
+            (Some(true), _) => Cutout::HighQuality,
+            (_, Some("strict")) => Cutout::Strict,
+            _ => Cutout::Steady,
+        };
         let picture = cfg.get("picture").and_then(Value::as_str).unwrap_or("").to_string();
         self.load_picture(&picture);
         // once, with the whole of it: the next hook with a host shows it
@@ -1483,7 +1502,12 @@ impl Plugin for BackgroundPlugin {
     }
 
     fn diagnostics(&self) -> Vec<(String, String)> {
-        let quality = if self.high_quality && self.mode != 0 { ", high quality cutout" } else { "" };
+        let quality = match self.cutout {
+            _ if self.mode == 0 => "",
+            Cutout::Steady => "",
+            Cutout::Strict => ", strict cutout",
+            Cutout::HighQuality => ", high quality cutout",
+        };
         vec![("Background".into(), format!("{}{quality}", self.mode_name()))]
     }
 }

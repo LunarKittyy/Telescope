@@ -1775,9 +1775,6 @@ msgstr "切り抜き"
 msgid "Cut out needs the Background or Chroma key plugin."
 msgstr "切り抜きには「背景」または「クロマキー」プラグインが必要です。"
 
-msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
-msgstr "約40%のCPUコア使用率で、髪の毛や輪郭をよりきれいに切り抜きます。"
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr "自分を切り抜き、背景を透明にした映像を共有します。ほかの映像に重ねられるプログラム向けです。"
 
@@ -2423,6 +2420,9 @@ msgstr "よくある問題の解決策"
 msgid "Flash"
 msgstr "フラッシュ"
 
+msgid "Flickers the least but can mistake a bed or chair right next to you for you."
+msgstr ""
+
 msgid "Flip"
 msgstr "反転"
 
@@ -2488,6 +2488,9 @@ msgstr "1人を追跡"
 
 msgid "Follow your body"
 msgstr "全身を追跡"
+
+msgid "Follows hair best but takes about 40% of a CPU core."
+msgstr ""
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "画像の高さに合わせ、720pでも4Kでも同じに見えます。"
@@ -3038,6 +3041,9 @@ msgstr "Wi-Fi経由のscrcpyの使い方"
 msgid "How wide the picture is compared to its height."
 msgstr "画像の高さに対する幅の比率です。"
 
+msgid "How you are told apart from the room."
+msgstr ""
+
 msgid "Hue"
 msgstr "色相"
 
@@ -3384,6 +3390,9 @@ msgstr "名前はそのままにします。"
 
 msgid "Leave without changing anything."
 msgstr "何も変更せずに終了します。"
+
+msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
+msgstr ""
 
 msgid "Left"
 msgstr "左"
@@ -5259,8 +5268,8 @@ msgstr "プリセット"
 msgid "Presets don't save or change this setting."
 msgstr "プリセットはこの設定を保存も変更もしません。"
 
-msgid "Press Download under High quality cutout in Background to try again."
-msgstr "もう一度試すには、「背景」の「高画質切り抜き」の下にある「ダウンロード」を押してください。"
+msgid "Press Download on the Background card to try again."
+msgstr ""
 
 msgid "Press Set up to add it."
 msgstr "追加するには「セットアップ」を押してください。"
@@ -7255,6 +7264,9 @@ msgstr "画像を垂直方向に伸縮します。"
 
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "用紙がまだ潰れて見える場合に引き伸ばします。"
+
+msgid "Strict"
+msgstr ""
 
 msgid "Style"
 msgstr "スタイル"
@@ -11953,6 +11965,9 @@ msgstr "∞"
 #~ msgid "Counts as low at this level, even while charging if it keeps dropping"
 #~ msgstr "このレベル以下をバッテリー低下と見なします（充電中でも残量が減り続けている場合を含みます）"
 
+#~ msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
+#~ msgstr "約40%のCPUコア使用率で、髪の毛や輪郭をよりきれいに切り抜きます。"
+
 #~ msgid "Cut the wait for the next tooltip to a short rest."
 #~ msgstr "次のツールチップまでの待ち時間を短くします。"
 
@@ -13048,6 +13063,9 @@ msgstr "∞"
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "追加したプラグインは「追加済み」の印が付いて他と一緒に一覧表示されます。"
+
+#~ msgid "Press Download under High quality cutout in Background to try again."
+#~ msgstr "もう一度試すには、「背景」の「高画質切り抜き」の下にある「ダウンロード」を押してください。"
 
 #, python-brace-format
 #~ msgid "Press a key, with Ctrl, Alt, Shift or {meta} if you like."

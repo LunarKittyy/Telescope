@@ -22,8 +22,7 @@ export component BackgroundCard inherits Card {
     in property <bool> has-picture;
     in property <string> picture-problem;
     in property <string> picture-choose-tip;
-    in property <bool> high-quality;
-    in property <string> quality-tip;
+    in property <int> cutout: 0;
     in property <string> cutout-text;
     in property <bool> cutout-download;
     in property <bool> cutout-failed;
@@ -43,7 +42,7 @@ export component BackgroundCard inherits Card {
     callback edges-moved(float);
     callback cut-in-moved(float);
     callback picture-clicked;
-    callback high-quality-toggled(bool);
+    callback cutout-picked(int);
     callback cutout-download-clicked;
     in property <bool> reset-shown;
     callback reset-clicked;
@@ -163,16 +162,25 @@ export component BackgroundCard inherits Card {
         }
         Unfolding {
             open: mode != 0;
-            SwitchRow {
+            RailRow {
                 icon: Icons.person;
-                label: @tr("High quality cutout");
-                tip: @tr("High quality cutout");
-                tip-detail: quality-tip;
+                label: @tr("Cutout");
+                tip-detail: @tr("How you are told apart from the room.");
                 hue: root.hue;
                 enabled: active;
-                changed: high-quality;
-                checked: high-quality;
-                toggled(v) => { root.high-quality-toggled(v); }
+                Segmented {
+                    hue: root.hue;
+                    horizontal-stretch: 1;
+                    items: [@tr("Steady"), @tr("Strict"), @tr("High quality")];
+                    disabled: [!active, !active, !active];
+                    has-icons: [false, false, false];
+                    icons: [Icons.person, Icons.person, Icons.person];
+                    label: @tr("Cutout");
+                    tips: [@tr("Steady"), @tr("Strict"), @tr("High quality")];
+                    tip-details: [@tr("Flickers the least but can mistake a bed or chair right next to you for you."), @tr("Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."), @tr("Follows hair best but takes about 40% of a CPU core.")];
+                    current: cutout;
+                    picked(i) => { root.cutout-picked(i); }
+                }
             }
         }
         VisionStatus {

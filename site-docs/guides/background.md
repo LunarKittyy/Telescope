@@ -39,7 +39,9 @@ Neither one is a privacy tool. The room can still show for a moment or at the ed
 **Edges**{{ <button_icon name="edges" /> }} makes the outline around you softer or harder.
 
 {% <upcoming version="5.5.0"> %}
-Background works without a download and takes far less of the processor on a computer with a graphics card. Hair and hands get a cleaner outline that keeps up when you move, lie down or turn the phone. Fewer holes show in your hands and hair and less of the room is left around you, also when you sit further away. The colour of the wall behind you shows far less in your hair. Keep the camera still for the best result.
+Background works without a download and takes far less of the processor on a computer with a graphics card. The outline flickers far less than before and follows you when you move, lie down or turn the phone. The colour of the wall behind you shows far less in your hair. Keep the camera still for the best result.
+
+If a bed, pillow or chair next to you stays sharp, set **Cutout** on the card to **Strict**. Less of the furniture shows then but the outline flickers more than with **Steady** and a hand can go missing. **High quality** in the same place replaces the High quality cutout switch.
 
 **Picture** has 18 backgrounds to pick from, like a bookshelf, a rainy window and northern lights. Pictures you open yourself stay in the same list, up to 15.
 {% </upcoming> %}
