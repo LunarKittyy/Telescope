@@ -25,9 +25,10 @@ done
 [ -n "$ffmpeg" ] || { echo "Pass --ffmpeg, a build from build_ffmpeg.sh" >&2; exit 2; }
 case $channel in stable|nightly|dev) ;; *) echo "The channel is stable, nightly or dev" >&2; exit 2 ;; esac
 
-# Only a stable release waits for the slowest, most optimised build (Cargo.toml's nightly profile)
+# Only a stable release waits for the slowest, most optimised build (Cargo.toml's nightly profile), and a nightly meant to try one
 profile=nightly
-[ "$channel" = stable ] && profile=release
+if [ "$channel" = stable ] || [ "${TELESCOPE_LIKE_RELEASE:-}" = true ]; then profile=release; fi
+rustc -V
 
 cd "$rust"
 # A nightly is optimised across crates by the linker, which keeps the parts that didn't change for the next build.

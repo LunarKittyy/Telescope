@@ -18,12 +18,17 @@ on:
       channel:
         type: string
         required: true
+      like_release:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 env:
   CARGO_TERM_COLOR: always
+  # A nightly built with the stable release's Cargo profile (package_linux.sh, build_windows.ps1)
+  TELESCOPE_LIKE_RELEASE: ${{ inputs.like_release || false }}
 
 jobs:
   # The small LGPL FFmpeg. Both come from the same recipe on the same old Ubuntu, Windows' through mingw
@@ -90,7 +95,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-          key: ${{ inputs.channel == 'stable' && 'stable' || 'nightly-2' }}
+          key: ${{ (inputs.channel == 'stable' || inputs.like_release) && 'stable' || 'nightly-2' }}
           # What the linker keeps of a nightly (package_linux.sh, build_windows.ps1)
           cache-directories: rust/target-lto
           # Nothing else can read what a pull request saves, and two of them push master's out of GitHub's 10 GB
@@ -142,7 +147,7 @@ jobs:
       - name: Name the kept crates
         id: name
         shell: bash
-        run: echo "name=package-windows-${{ inputs.channel == 'stable' && 'stable' || 'nightly' }}-$(rustc -vV | sha256sum | cut -c1-16)-$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
+        run: echo "name=package-windows-${{ (inputs.channel == 'stable' || inputs.like_release) && 'stable' || 'nightly' }}-$(rustc -vV | sha256sum | cut -c1-16)-$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache/restore@v6
         id: kept

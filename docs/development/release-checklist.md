@@ -15,7 +15,7 @@ That leaves a short pass on a real phone every release plus whatever sections ar
 ## Cutting a stable release
 
 1. Set `VERSION` to the new version (e.g. `3.1.0`) and merge that to `master`.
-2. Against that commit's nightly, run `windows_pass.py`, go through [Every release](#every-release), then run `python3 .github/checklist_due.py` and go through each section it lists.
+2. Build that commit's nightly like the release: `gh workflow run release.yml --ref master -f like_release=true`. Any merge after it brings back an ordinary nightly. Against it, run `windows_pass.py`, go through [Every release](#every-release), then run `python3 .github/checklist_due.py` and go through each section it lists.
 3. Tag it and push the tag: `git tag v3.1.0 <commit> && git push origin v3.1.0`.
 4. `release.yml` builds everything and publishes the release. A tag that doesn't match `VERSION` is refused.
 5. Run `python tools/old_home.py <VERSION>` in `rust/` and merge the file it adds. It holds settings as this release saves them and the tests check that later versions keep all of it.
