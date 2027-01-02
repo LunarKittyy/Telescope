@@ -720,7 +720,7 @@ impl Panel {
         let high = download_banner(
             &tr("Downloading the high quality cutout"),
             &fill(&tr("This one-time download (about {mb} MB) gives the Background cutout cleaner edges."), &[("mb", &cutout.size_mb.to_string())]),
-            &tr("Press Download under High quality cutout in Background to try again."), cutout.downloading, cutout.done, cutout.size, &cutout.error);
+            &tr("Press Download on the Background card to try again."), cutout.downloading, cutout.done, cutout.size, &cutout.error);
         // One banner at a time: a download under way wins over a failure, the vision pack over the cutout
         let running = |b: &Option<DownloadBanner>| b.as_ref().is_some_and(|b| b.error.is_empty());
         if running(&vision) || !running(&high) && vision.is_some() { vision } else { high }

@@ -852,7 +852,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "Przeglądarka ostrzega, że połączenie nie jest prywatne?"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "Przeglądarki nie potrafią rozróżnić kamer"
 
 msgid "Bug reports"
 msgstr "Zgłoszenia błędów"
@@ -1781,9 +1781,6 @@ msgstr "Wytnij"
 msgid "Cut out needs the Background or Chroma key plugin."
 msgstr "Wytnij wymaga wtyczki Tło albo Chroma key."
 
-msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
-msgstr "Dokładniej wycina włosy i krawędzie, zużywając około 40 % rdzenia procesora."
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr "Wytnij sylwetkę i udostępnij obraz z przezroczystym tłem, dla programów, które mogą nałożyć go na inny obraz."
 
@@ -2429,6 +2426,9 @@ msgstr "Rozwiązania typowych problemów"
 msgid "Flash"
 msgstr "Lampa błyskowa"
 
+msgid "Flickers the least but can mistake a bed or chair right next to you for you."
+msgstr "Migocze najmniej, ale może pomylić z tobą łóżko lub krzesło tuż obok."
+
 msgid "Flip"
 msgstr "Odwróć"
 
@@ -2494,6 +2494,9 @@ msgstr "Śledź jedną osobę"
 
 msgid "Follow your body"
 msgstr "Śledź swoje ciało"
+
+msgid "Follows hair best but takes about 40% of a CPU core."
+msgstr "Najlepiej śledzi włosy, ale zajmuje około 40% rdzenia procesora."
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Podąża za wysokością obrazu i wygląda tak samo w 720p i 4K."
@@ -3044,6 +3047,9 @@ msgstr "Jak użyć scrcpy przez Wi-Fi"
 msgid "How wide the picture is compared to its height."
 msgstr "Szerokość obrazu w stosunku do jego wysokości."
 
+msgid "How you are told apart from the room."
+msgstr "Sposób odróżniania cię od pokoju."
+
 msgid "Hue"
 msgstr "Odcień"
 
@@ -3398,6 +3404,9 @@ msgstr "Zostaw nazwy bez zmian."
 
 msgid "Leave without changing anything."
 msgstr "Wyjdź bez zmieniania czegokolwiek."
+
+msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
+msgstr "Pomija więcej mebli tuż obok, ale migocze bardziej i czasem gubi część ciebie."
 
 msgid "Left"
 msgstr "Lewa"
@@ -5279,8 +5288,8 @@ msgstr "Profile"
 msgid "Presets don't save or change this setting."
 msgstr "Profile nie zapisują ani nie zmieniają tego ustawienia."
 
-msgid "Press Download under High quality cutout in Background to try again."
-msgstr "Kliknij Pobierz pod pozycją Wycinanie wysokiej jakości w sekcji Tło, aby spróbować ponownie."
+msgid "Press Download on the Background card to try again."
+msgstr "Naciśnij Pobierz na karcie Tło, aby spróbować ponownie."
 
 msgid "Press Set up to add it."
 msgstr "Naciśnij Skonfiguruj, aby to dodać."
@@ -6216,7 +6225,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "Przywróć domyślne powiadomienia o baterii i temperaturze."
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "Skonfiguruj kamery ponownie, żeby przeglądarki mogły je rozróżnić (Windows raz poprosi o dostęp administratora)."
 
 msgid "Set the focus for the photos."
 msgstr "Ustaw ostrość dla zdjęć."
@@ -6998,6 +7007,10 @@ msgstr "Stan"
 msgid "Steady"
 msgstr "Stabilny"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Stabilne"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Krok"
@@ -7287,6 +7300,10 @@ msgstr "Rozciągnij lub ściśnij obraz w pionie."
 
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Rozciągnij kartkę, jeśli nadal wygląda na spłaszczoną."
+
+msgctxt "cutout"
+msgid "Strict"
+msgstr "Ścisłe"
 
 msgid "Style"
 msgstr "Styl"
@@ -12009,6 +12026,9 @@ msgstr "∞"
 #~ msgid "Counts as low at this level, even while charging if it keeps dropping"
 #~ msgstr "Uznawana za niską przy tym poziomie, nawet podczas ładowania, jeśli poziom nadal spada"
 
+#~ msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
+#~ msgstr "Dokładniej wycina włosy i krawędzie, zużywając około 40 % rdzenia procesora."
+
 #~ msgid "Cut the wait for the next tooltip to a short rest."
 #~ msgstr "Skróć oczekiwanie na następną podpowiedź do krótkiej pauzy."
 
@@ -13106,6 +13126,9 @@ msgstr "∞"
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "Dodane wtyczki znajdują się na liście z pozostałymi i są oznaczone jako Dodana."
+
+#~ msgid "Press Download under High quality cutout in Background to try again."
+#~ msgstr "Kliknij Pobierz pod pozycją Wycinanie wysokiej jakości w sekcji Tło, aby spróbować ponownie."
 
 #, python-brace-format
 #~ msgid "Press a key, with Ctrl, Alt, Shift or {meta} if you like."

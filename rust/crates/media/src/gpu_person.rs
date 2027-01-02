@@ -59,7 +59,8 @@ pub(super) struct PersonKit {
     /// What happens to the mask after the model, in order, each with where its settings start.
     after: Vec<(wgpu::ComputePipeline, u32)>,
     whole_room: wgpu::ComputePipeline,
-    net_group: wgpu::BindGroup,
+    /// The layers with the model's own weights, and with the plain one's.
+    net_groups: [wgpu::BindGroup; 2],
     picture_layout: wgpu::BindGroupLayout,
     data: wgpu::Buffer,
     /// What one picture took when the kit was checked.
@@ -447,22 +448,25 @@ impl PersonKit {
             buffer.unmap();
             buffer
         };
-        let weights: Vec<u8> = net.weights.iter().flatten().flat_map(|v| v.to_le_bytes()).collect();
-        let (weights, settings) = (filled("person weights", wgpu::BufferUsages::STORAGE, &weights), filled("person layers", wgpu::BufferUsages::UNIFORM, &settings));
+        let settings = filled("person layers", wgpu::BufferUsages::UNIFORM, &settings);
         let data = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("person data"),
             size: ((net.room + WORK * PIXELS + sums_room(net)) * 16) as u64,
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
-        let net_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("person net"),
-            layout: &net_layout,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: data.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 1, resource: weights.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &settings, offset: 0, size: std::num::NonZeroU64::new(64) }) },
-            ],
+        let net_groups = [false, true].map(|plain| {
+            let weights: Vec<u8> = Net::of(plain).weights.iter().flatten().flat_map(|v| v.to_le_bytes()).collect();
+            let weights = filled("person weights", wgpu::BufferUsages::STORAGE, &weights);
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("person net"),
+                layout: &net_layout,
+                entries: &[
+                    wgpu::BindGroupEntry { binding: 0, resource: data.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 1, resource: weights.as_entire_binding() },
+                    wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &settings, offset: 0, size: std::num::NonZeroU64::new(64) }) },
+                ],
+            })
         });
         let (lines, put_right) = (make("lines"), make("put_right"));
         // Each round puts the mask right by the picture's edges and leaves it in the other of two pictures, mend in the first; then the edge itself is drawn
@@ -475,7 +479,7 @@ impl PersonKit {
         after.extend([("mend", back), ("pull_in", there)].map(|(entry, turn)| (make(entry), turn)));
         after.push((lines, back));
         after.extend(["lines_down", "beside", "carry"].map(|entry| (make(entry), back)));
-        Ok(PersonKit { layers, look: make("look"), answer: (make("answer"), turn(ROUNDS + 1)), learn: [("look_round", Over::Room), ("light", Over::Once), ("others", Over::Room), ("same_room", Over::Once), ("learn", Over::Room)].map(|(entry, over)| (make(entry), over)), stand: [("stands", Over::Cells), ("stand_light", Over::Once), ("stirs", Over::Cells), ("nobody_there", Over::Once)].map(|(entry, over)| (make(entry), over)), let_go: [("let_go_room", Over::Room), ("let_go_mask", Over::View)].map(|(entry, over)| (make(entry), over)), certain: make("certain"), after, whole_room: make("whole_room"), net_group, picture_layout, data, took: std::time::Duration::ZERO })
+        Ok(PersonKit { layers, look: make("look"), answer: (make("answer"), turn(ROUNDS + 1)), learn: [("look_round", Over::Room), ("light", Over::Once), ("others", Over::Room), ("same_room", Over::Once), ("learn", Over::Room)].map(|(entry, over)| (make(entry), over)), stand: [("stands", Over::Cells), ("stand_light", Over::Once), ("stirs", Over::Cells), ("nobody_there", Over::Once)].map(|(entry, over)| (make(entry), over)), let_go: [("let_go_room", Over::Room), ("let_go_mask", Over::View)].map(|(entry, over)| (make(entry), over)), certain: make("certain"), after, whole_room: make("whole_room"), net_groups, picture_layout, data, took: std::time::Duration::ZERO })
     }
 
     pub(super) fn state(&self, gpu: &Gpu, size: (u32, u32)) -> PersonState {
@@ -576,11 +580,12 @@ impl PersonKit {
             })
         };
         let groups = [group(&own, &state.settings[0]), if whole_too { group(&whole, &state.settings[1]) } else { group(&own, &state.settings[0]) }];
+        let net_group = &self.net_groups[usize::from(cut.plain)];
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("person"), timestamp_writes: None });
         // The whole picture first: what it leaves in kept the view's run writes over, all but its word
         for (settings, group) in [(&whole, &groups[1]), (&own, &groups[0])].into_iter().skip(usize::from(!whole_too)) {
             let (across, down) = settings.view.grid;
-            pass.set_bind_group(0, &self.net_group, &[0]);
+            pass.set_bind_group(0, net_group, &[0]);
             pass.set_bind_group(1, group, &[]);
             pass.set_pipeline(&self.look);
             pass.dispatch_workgroups(across as u32 / 8, down as u32 / 8, 1);
@@ -588,18 +593,18 @@ impl PersonKit {
             let shape = SHAPES.iter().position(|s| *s == stood).unwrap_or(0);
             for (pipeline, at, [x, y, z]) in self.layers[shape].iter().filter(|_| !state.skipped) {
                 pass.set_pipeline(pipeline);
-                pass.set_bind_group(0, &self.net_group, &[*at]);
+                pass.set_bind_group(0, net_group, &[*at]);
                 pass.dispatch_workgroups(*x, *y, *z);
             }
             if heard {
                 pass.set_pipeline(&self.certain);
-                pass.set_bind_group(0, &self.net_group, &[self.layers[shape].last().map_or(0, |last| last.1)]);
+                pass.set_bind_group(0, net_group, &[self.layers[shape].last().map_or(0, |last| last.1)]);
                 pass.dispatch_workgroups(1, 1, 1);
             }
         }
         let (across, down) = view.grid;
         pass.set_pipeline(&self.answer.0);
-        pass.set_bind_group(0, &self.net_group, &[self.answer.1]);
+        pass.set_bind_group(0, net_group, &[self.answer.1]);
         pass.dispatch_workgroups(across as u32 / 8, down as u32 / 8, 1);
         // The last picture's mask is no word on this one's room
         let told = self.learn.iter().chain(&self.stand).chain(self.let_go.iter().filter(|_| gone.is_some()));
@@ -615,7 +620,7 @@ impl PersonKit {
         }
         for (pipeline, at) in &self.after {
             pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, &self.net_group, &[*at]);
+            pass.set_bind_group(0, net_group, &[*at]);
             pass.dispatch_workgroups(across as u32 / 8, down as u32 / 8, 1);
         }
         let (across, down) = View::whole((w, h)).grid;
