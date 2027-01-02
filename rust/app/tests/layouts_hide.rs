@@ -503,30 +503,69 @@ fn an_app_held_up_while_a_stream_on_the_card_hides_never_flashes_dark() {
     an_app_held_up_never_flashes_dark(true);
 }
 
+/// How long a thread takes here to wake up and copy some pictures, over and over while a test runs: a busy computer does both later.
+struct Pace(Arc<Mutex<Vec<(Instant, Duration)>>>, Arc<AtomicBool>);
+
+impl Pace {
+    fn start() -> Pace {
+        let pace = Pace(Arc::default(), Arc::default());
+        let (beats, over) = (pace.0.clone(), pace.1.clone());
+        std::thread::spawn(move || {
+            while !over.load(Ordering::SeqCst) {
+                let began = Instant::now();
+                std::thread::sleep(Duration::from_millis(1));
+                (0..120).for_each(|_| drop(std::hint::black_box(Frame::dark(SIZE.0, SIZE.1, PixelFormat::I420))));
+                beats.lock().unwrap().push((began, began.elapsed()));
+            }
+        });
+        pace
+    }
+
+    /// By how much the slowest beat of a stretch of time took longer than the quickest one of the test.
+    fn lost(&self, from: Instant, to: Instant) -> Duration {
+        // The beat that was under way at its end counts too
+        wait_for("the next beat", || self.0.lock().unwrap().last().is_some_and(|(began, _)| *began > to));
+        let beats = self.0.lock().unwrap();
+        let slowest = beats.iter().filter(|(began, took)| *began <= to && *began + *took >= from).map(|(_, took)| *took).max().unwrap_or_default();
+        slowest.saturating_sub(beats.iter().map(|(_, took)| *took).min().unwrap_or_default())
+    }
+}
+
+impl Drop for Pace {
+    fn drop(&mut self) {
+        self.1.store(true, Ordering::SeqCst);
+    }
+}
+
+/// How long hiding may take to reach a camera where a thread lost this much time: it goes through about four, and always sooner than any wait of its own ends (worker.rs's LAYOUT_WAIT is the shortest at 500 ms).
+fn in_time(lost: Duration) -> Duration {
+    (Duration::from_millis(40) + lost * 4).min(Duration::from_millis(400))
+}
+
 /// An app opens a camera nobody read right after hiding came on: what the camera holds is hidden or dark by then, and stays so.
 fn an_unread_camera_holds_nothing_clear(camera: usize, i: usize, waiting: bool) {
     let Some(mut rig) = Rig::new(waiting) else { return };
-    let mut held = Vec::new();
+    let (mut held, pace) = (Vec::new(), Pace::start());
     for round in 0..3 {
         rig.read(camera, false);
         std::thread::sleep(Duration::from_millis(2400 + round * 130));
         assert!(rig.cameras[camera].shows(i), "the camera holds a clear picture before");
         let then = rig.hide(i, waiting);
         wait_for("a hidden picture", || !rig.cameras[camera].shows(i));
-        held.push(rig.cameras[camera].sent.lock().unwrap().iter().find(|(at, ..)| *at > then).map_or(Duration::ZERO, |(at, ..)| *at - then));
+        let took = rig.cameras[camera].sent.lock().unwrap().iter().find(|(at, ..)| *at > then).map_or(Duration::ZERO, |(at, ..)| *at - then);
         rig.read(camera, true);
         std::thread::sleep(Duration::from_millis(150));
         assert_eq!(rig.cameras[camera].clear_after(i, then).0, 0, "camera {camera}, stream {i}, waiting {waiting}: a clear picture after hiding");
+        held.push((took, in_time(pace.lost(then - Duration::from_secs(1), then + took))));
         rig.cues[i].store(false, Ordering::SeqCst);
         if waiting {
             rig.show(i, waiting);
         }
         wait_for("the clear picture", || rig.cameras[camera].shows(i));
     }
-    held.sort();
-    eprintln!("camera {camera}, stream {i}, waiting {waiting}: nothing clear {held:?} after hiding");
-    // The middle round: a busy computer can hold up one of them
-    assert!(held[1] < Duration::from_millis(40), "the camera went on holding the clear picture for {held:?}");
+    eprintln!("camera {camera}, stream {i}, waiting {waiting}: nothing clear after hiding, and the limits: {held:?}");
+    // Two of three: a busy computer can hold up one of them
+    assert!(held.iter().filter(|(took, limit)| took < limit).count() >= 2, "the camera went on holding the clear picture for longer than its limit: {held:?}");
 }
 
 #[test]

@@ -154,6 +154,44 @@ fn another_cutout_takes_over_in_the_very_next_picture() {
     assert!(apart(&shown("", 2), &steady) < 0.5);
 }
 
+#[test]
+fn the_card_changes_the_cutout_at_once_and_never_shows_the_room() {
+    if !card_finds_people() {
+        return;
+    }
+    let (_, mask) = crate::peek::sample_scene(1280, 720);
+    for look in [json!({"mode": "blur", "blur": 10}), json!({"mode": "picture", "picture": "200"})] {
+        let with = |cutout: &str| {
+            let mut config = look.clone();
+            config["cutout"] = json!(cutout);
+            let mut plugin = BackgroundPlugin::with_reader(Arc::new(|grey: &str| Ok(Frame::new(64, 36, PixelFormat::Rgba, vec![grey.parse().unwrap(); 64 * 36 * 4]))));
+            plugin.set_config(&config).unwrap();
+            vec![StagedStep { owner: NAME.into(), stage: FrameStage::Background, step: plugin.frame_step().unwrap() }]
+        };
+        let [mut changing, mut steady, mut strict] = ["", "", "strict"].map(|cutout| {
+            let mut pipe = Pipeline::with_balance(Arc::new(Balance::pinned_to(Place::Card)));
+            pipe.set_steps(with(cutout));
+            pipe
+        });
+        for number in 0..40u64 {
+            let now_strict = number / 4 % 2 == 1;
+            if number % 4 == 0 {
+                changing.set_steps(with(if now_strict { "strict" } else { "" }));
+            }
+            let mut frame = portrait(1280, 720, (number as f32 * 0.3).sin().abs() * 0.01, number);
+            // All within a second, before a second look can come in
+            frame.time_ns = number * 20_000_000;
+            let (out, steady, strict) = (changing.process(frame.clone(), &Alone), steady.process(frame.clone(), &Alone), strict.process(frame.clone(), &Alone));
+            let room = moved(&out, &frame, &mask.data).1;
+            assert!(room > 3.0, "{look} picture {number}: the room is only {room:.2} levels from the camera's");
+            let (from_steady, from_strict) = (apart(&out, &steady), apart(&out, &strict));
+            assert!(from_steady < 1.0, "{look} picture {number}: {from_steady:.3} levels from a stream without changes");
+            // Steady goes on from what was found before, which Strict makes nothing of here
+            assert_eq!(from_strict < 0.002, now_strict, "{look} picture {number}: {from_strict:.4} levels from Strict's, strict {now_strict}");
+        }
+    }
+}
+
 /// The portrait as a camera turned by `way` quarter turns sees it, and who is where in it.
 fn turned(way: usize) -> (Frame, Vec<u8>) {
     const SCENE: (usize, usize) = (1024, 576);
