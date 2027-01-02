@@ -10,7 +10,7 @@ hint = "A missing package, Secure Boot or another app"
 h1 = "The virtual camera won't load"
 lede = "Telescope shows “Couldn't set up the virtual camera” on Linux. The text under it names the reason."
 covers = ["rust/crates/outputs/src/linux_setup.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <first> %}
@@ -118,21 +118,11 @@ If the setup checklist shows **Blocked by Secure Boot**, that means the same thi
 
 ## "Virtual camera is set up differently" {#differently}
 
-Another app, often OBS's own virtual camera, loaded the module with other settings and Telescope can't add its camera next to that one. It needs `v4l2loopback-ctl` for that. On Debian, Ubuntu and Arch, install `v4l2loopback-utils` and click **Start streaming**{{ <button_icon name="play" /> }} again.
-
-You can also close the other app, click **Unload** under **Virtual camera & phone**{{ <button_icon name="phone" /> }} in Settings (or run `sudo modprobe -r v4l2loopback`), then click **Start streaming**{{ <button_icon name="play" /> }} again.
-
-{% <pictures> %}
-{{ <picture src="steps/module-unload.webp" alt="The Virtual camera card in settings with Unload marked" /> }}
-{% </pictures> %}
-
-{% <upcoming version="5.5.0"> %}
-You don't need `v4l2loopback-utils` or **Unload** for this any more. Close every app that uses a virtual camera, then click **Try again**.
+Another app, often OBS's own virtual camera, loaded the module with other settings. Close every app that uses a virtual camera, then click **Try again**.
 
 **"The v4l2loopback on this computer can only change its cameras while nothing uses them."** Ubuntu 24.04, Mint 22 and other distros with v4l2loopback 0.12 can't add or remove a camera while the module runs. Telescope loads the module again for that, which only works while no app has a virtual camera open. Stop all streams, close the apps the message names and try again.
 
 To avoid that, pick all your cameras before you start the first stream. The extra virtual cameras are then set up with it.
-{% </upcoming> %}
 
 ## "Failed: still in use" when you change the canvas size {#in-use}
 
@@ -150,7 +140,7 @@ Restart the computer after it.
 
 ## "Another app is already sending its picture" {#taken}
 
-Only one program can send a picture to a virtual camera at a time. Stop the one that has it, for example OBS with its virtual camera on **Telescope** or Telescope of another person who is signed in too.
+Only one program can send a picture to a virtual camera at a time. Stop the one that has it, for example OBS with its virtual camera on **Telescope** or a Telescope that someone else who is signed in has open.
 
 ## The camera is gone after a restart {#after-restart}
 

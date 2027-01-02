@@ -12,13 +12,13 @@ lede = "A few minutes on light and camera settings does more than any effect. Ge
 meta = "No picture yet? Start with [Linux](@/guides/phone-webcam-linux.md), [Windows](@/guides/phone-webcam-windows.md) or [iPhone](@/guides/iphone-webcam.md)."
 next = ["guides/background.md", "guides/colour-grading.md", "guides/phone-microphone.md", "reference/camera.md"]
 covers = ["rust/crates/effects/src/face_exposure.rs", "rust/crates/effects/src/filters.rs", "rust/crates/shell/src/plugins/camera_control.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Put the phone in a good place {#place .step}
 
 - Wipe the lens. A greasy one makes everything hazy.
-- Hold it at eye height, about an arm's length away, on a tripod or a clip.
+- Put it on a tripod or a clip at eye height, about an arm's length away.
 - Turn so the window or lamp is in front of you or a bit to one side, never behind you.
 
 {% <pictures> %}

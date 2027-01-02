@@ -12,7 +12,7 @@ lede = "Change the colours while you stream and every app gets the graded pictur
 meta = "Set up [your camera](@/guides/_index.md) first and get a picture in the window."
 next = ["guides/look-better-on-calls.md", "guides/presets-and-shortcuts.md", "reference/colour.md"]
 covers = ["rust/crates/effects/src/colour_grading.rs", "rust/crates/effects/src/cube.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Get the camera right first {#camera .step}
@@ -21,13 +21,13 @@ Set exposure and white balance under **Camera** so the picture is neither too da
 
 ## Switch Colour grading on {#switch-on .step}
 
-To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Colour grading** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
+Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Colour grading** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
 
 {{ <shot src="grading-poster.webp" alt="The Colour grading card with its four colour wheels next to the picture" /> }}
 
 ## Try Auto {#auto .step}
 
-While streaming, press **Auto**{{ <button_icon name="sparkle" /> }} at the top of the card. The colours are worked out from about a second of the picture. The first time, Telescope shows a prompt to download the part that finds faces, for natural skin.
+While streaming, press **Auto**{{ <button_icon name="sparkle" /> }} at the top of the card. The colours are worked out from about a second of the picture. The first time, Telescope shows a prompt to download the part that finds faces. It uses that to keep skin looking natural.
 
 {% <trouble> %}
 The button reads **Looks fine**

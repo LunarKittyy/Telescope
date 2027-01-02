@@ -11,7 +11,7 @@ h1 = "Things to try"
 lede = "Ideas that don't come to mind first, from a phone on the other side of the world to a camera pointed at the night sky. Each one is a few steps."
 next = ["guides/presets-and-shortcuts.md", "guides/several-cameras.md", "reference/plugins.md"]
 covers = ["rust/crates/effects/src/stargazer*", "rust/crates/effects/src/phototrap*", "rust/crates/effects/src/photos*", "rust/crates/effects/src/desk*", "rust/crates/effects/src/notes*", "rust/crates/effects/src/cinema*", "rust/crates/effects/src/qr_reader*", "rust/crates/effects/src/stereo_plugin*", "rust/crates/system/src/mcp*.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}
@@ -120,12 +120,8 @@ The teleprompter puts your text on the phone's screen right under the front came
 Two phones become one 3D picture, for red/cyan glasses or a headset. It's a Lab plugin, and two phones of the same model work best.
 
 1. Switch on **3D** under **Streaming** and click **Restart now**.
-2. Start one phone, then click the plus button{{ <button_icon name="plus" /> }} next to **Stop** and add the second.
+2. Start one phone, then open **Cameras**{{ <button_icon name="grid" /> }} and click an empty place to add the second.
 3. Turn on the switch on the **3D** card and pick a **Look**. **Swap eyes** fixes a picture that looks inside out.
-
-{% <upcoming version="5.5.0"> %}
-**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Click an empty place in it to add the second phone.
-{% </upcoming> %}
 
 The controls for lining the phones up are in [3D from two phones](@/reference/layouts.md#3d-from-two-phones).
 
@@ -133,7 +129,7 @@ The controls for lining the phones up are in [3D from two phones](@/reference/la
 
 ### Switch between you and a whiteboard {#switch-between-you-and-a-whiteboard}
 
-Save one scene with you talking and another with the whiteboard behind you, cut out and straightened.
+Save one preset with you talking and another that shows only the whiteboard, straightened.
 
 1. Switch on **Desk and document mode** under **Camera** and click **Restart now**.
 2. Start the stream, set up the picture for talking, click **Presets**{{ <button_icon name="bookmark" /> }} and save it as "Talking".
@@ -145,7 +141,7 @@ Save one scene with you talking and another with the whiteboard behind you, cut 
 {{ <picture src="steps/desk-mark.webp" alt="The Desk mode card with the Mark the sheet button outlined" /> }}
 {% </pictures> %}
 
-With two cameras, put Desk mode on the board's one and combine them in [one picture](@/guides/several-cameras.md).
+With two cameras, put Desk mode on the one that sees the board and combine them in [one picture](@/guides/several-cameras.md).
 
 ### Stand in front of your game or slides {#stand-in-front-of-your-game}
 
@@ -157,11 +153,7 @@ Their camera shows up in your OBS looking much sharper than a screen-captured vi
 
 ### Use a friend's iPhone as a second camera {#use-a-friends-iphone-as-a-second-camera}
 
-Nothing to install on their phone. Click the plus button{{ <button_icon name="plus" /> }} next to **Stop**, pick **Browser camera**, and let them scan the code and tap **Start**. Their browser warns that the connection isn't private the first time, which is [expected](@/guides/iphone-webcam.md#open). Each device that joins gets its own virtual camera.
-
-{% <upcoming version="5.5.0"> %}
-**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Click an empty place there and pick **Browser camera** for each friend. A second device that scans the same code takes over that camera. Press **New link** on the card when the evening's over, as their link works until then.
-{% </upcoming> %}
+Nothing to install on their phone. Open **Cameras**{{ <button_icon name="grid" /> }}, click an empty place, pick **Browser camera** and let them scan the code and tap **Start**. Their browser warns that the connection isn't private the first time, which is [expected](@/guides/iphone-webcam.md#open). Do the same for each friend, since a second device that scans the same code takes over that camera. Their link works until you press **New link** on the card. Do that when you're done.
 
 ### Let an AI app set your colours {#ask-an-ai-app-to-tune-your-look}
 
@@ -169,13 +161,9 @@ With the MCP server, an AI app can look at Telescope and change its settings.
 
 1. Switch on **MCP server** under **Extras** and click **Restart now**.
 2. Add Telescope to the AI app's MCP settings, as shown in [MCP server](@/reference/mcp.md).
-3. Describe what you want. The right half of the **MCP**{{ <button_icon name="plug" /> }} button in the header bar undoes the AI's changes.
+3. Describe what you want. The right half of the **MCP**{{ <button_icon name="robot" /> }} button in the header bar undoes the AI's changes.
 
-{% <upcoming version="5.5.0"> %}
-The **MCP** button and its tab show a robot{{ <button_icon name="robot" /> }} instead of the plug.
-{% </upcoming> %}
-
-To let it look but not touch, set **Access** to **Read only** on the **MCP**{{ <button_icon name="plug" /> }} tab in settings.
+To let it look but not touch, set **Access** to **Read only** on the **MCP**{{ <button_icon name="robot" /> }} tab in settings.
 
 ## Odd jobs {#odd-jobs}
 

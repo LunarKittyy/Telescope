@@ -8,9 +8,9 @@ nav = "No sound, or it sounds bad"
 group = "While streaming"
 hint = "No microphone, echo or a thin voice"
 h1 = "No sound, or it sounds bad"
-lede = "Start with the microphone you picked in the other app. The phone's mic has its own name there."
+lede = "Start with the microphone you picked in the other app. The phone's mic is called **Telescope Microphone** there on Linux and **CABLE Output** on Windows."
 covers = ["rust/crates/audio/src"]
-checked = "a7504c7d0"
+checked = "cd7dcb73c"
 +++
 
 {% <first> %}
@@ -27,11 +27,7 @@ In your call app choose **Telescope Microphone**. It's only there while the mic 
 {% <tab key="windows" name="Windows"> %}
 In your call app choose **CABLE Output**.
 
-Not in the list? Windows needs the free [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) for it. Click **Install VB-Cable** on the **Microphone** card, confirm the admin prompt and restart the computer. Then switch the mic off and on again in Telescope.
-
-{% <upcoming version="5.5.0"> %}
-After the admin prompt, click **Install Driver** in the setup. Restart the computer only if the card still shows **VB-Cable required** a few seconds later.
-{% </upcoming> %}
+Not in the list? Windows needs the free [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) for it. Click **Install VB-Cable** on the **Microphone** card and confirm the admin prompt. Then click **Install Driver** in the setup. Restart the computer only if the card still shows **VB-Cable required** a few seconds later.
 
 {% <pictures> %}
 {{ <picture src="steps/mic-windows.webp" alt="A call app's microphone menu with CABLE Output picked" caption="In the call app" /> }}

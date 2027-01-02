@@ -11,7 +11,7 @@ h1 = "Your phone as a microphone on Linux and Windows"
 lede = "Telescope sends the phone's mic to your computer, where Discord, Zoom, OBS and other apps can pick it. The camera can be on or off."
 next = ["guides/pick-telescope-in-your-app.md", "guides/keep-the-phone-streaming.md", "reference/sound.md"]
 covers = ["rust/crates/audio/src", "android/app/src/main/kotlin/com/telescope/AudioStreamer.kt"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}
@@ -28,11 +28,7 @@ checked = "48c6c1683"
 Most desktops need nothing extra. Telescope makes its own microphone called **Telescope Microphone**.
 {% </tab> %}
 {% <tab key="windows" name="Windows"> %}
-Windows needs a virtual cable to carry the sound. On the Microphone card press **Install VB-Cable**. Telescope downloads VB-Audio's own setup and opens it. Windows shows an admin prompt and VB-Audio's setup prompts you to restart. Restart, then switch the microphone off and on again in Telescope.
-
-{% <upcoming version="5.5.0"> %}
-The admin prompt names **Windows PowerShell**, which opens the setup. Click **Yes**, then **Install Driver** in VB-Audio's setup and wait a few seconds for the microphone to start. You don't have to restart, unless the card still shows **VB-Cable required** after that.
-{% </upcoming> %}
+Windows needs a virtual cable to carry the sound. On the Microphone card press **Install VB-Cable**. Telescope downloads VB-Audio's own setup and opens it. Windows shows an admin prompt that names **Windows PowerShell**, which opens the setup. Click **Yes**, then **Install Driver** in VB-Audio's setup and wait a few seconds for the microphone to start. Restart the computer only if the card still shows **VB-Cable required** after that.
 
 {% <pictures> %}
 {{ <picture src="steps/mic-install-cable.webp" alt="The Microphone card saying VB-Cable required, with the Install VB-Cable button outlined" /> }}
@@ -88,4 +84,4 @@ The app doesn't list the microphone
 
 ## Want only the mic? {#mic-only .step}
 
-Click the camera button{{ <button_icon name="camera" /> }} under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**. That's saved for the phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.
+Click the camera button{{ <button_icon name="camera" /> }} under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**. That's saved for the phone until you turn the camera back on. If the stream starts by itself because an app opened the Telescope camera, the phone's camera is on.

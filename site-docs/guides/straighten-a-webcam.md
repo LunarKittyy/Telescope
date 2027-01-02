@@ -11,7 +11,7 @@ h1 = "Rotate or straighten a webcam picture"
 lede = "For a webcam that hangs upside down, stands crooked or shows too much of the room. The other apps get the corrected picture. It works the same with a phone."
 next = ["guides/look-better-on-calls.md", "guides/desk-and-whiteboard.md", "reference/camera.md", "reference/framing.md"]
 covers = ["rust/crates/effects/src/transforms.rs", "rust/crates/effects/src/desk.rs", "rust/crates/effects/src/sheet.rs"]
-checked = "c1d20cc8e"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}

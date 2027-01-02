@@ -26,22 +26,17 @@ groups = []
 
 ## Where Telescope is different {#different}
 
-- **Your lenses.** Pick the ultra-wide, main or telephoto yourself, if your phone makes it available to other apps. Zooming in switches to the telephoto once your framing fits inside it, and the picture gets sharper instead of blurrier.
+- **Your lenses.** Pick the ultra-wide, main or telephoto yourself, if your phone makes it available to other apps. When you zoom in far enough, it switches to the telephoto and the picture gets sharper instead of blurrier.
 - **Manual control** of ISO, shutter, focus, white balance and noise reduction from the computer, while it streams.
 - **Use only what you need.** Switch off the rest and you have a webcam with automatic exposure and focus. Auto framing, chroma key and colour grading are there for tinkering, and plugins can add more.
-- **Up to four cameras at once** from phones, tablets or laptops, each as a separate webcam.
+- **Up to nine cameras at once** from phones, tablets or laptops. Four can be separate webcams and the rest go into one picture or to programs such as OBS.
 - **Private.** Video goes straight from the phone to the computer, encrypted. There's no account and the apps don't track you. They only go online to look for updates or to fetch an extra part you ask for.
-- **Made on Linux.** The phone's mic appears as Telescope Microphone, with nothing extra to install on most desktops.
-
-{% <upcoming version="5.5.0"> %}
-Up to nine cameras can run at once. The fifth to ninth have no virtual camera of their own and go into one picture or to programs such as OBS.
-{% </upcoming> %}
+- **Phone mic on Linux.** It appears as Telescope Microphone, with nothing extra to install on most desktops.
 
 ## Where the others win {#others}
 
-- **iPhone app and macOS.** Telescope's phone app is Android only and the desktop app runs on Windows and Linux. An iPhone can stream [with the LensLink app or from its browser](@/guides/iphone-webcam.md), with fewer camera controls on the computer than an Android phone.
+- **iPhone app and macOS.** Telescope's phone app is Android only and the desktop app runs on Windows and Linux. An iPhone can stream [with the LensLink app or from a page in the browser](@/guides/iphone-webcam.md), with fewer camera controls on the computer than an Android phone.
 - **Tested on more phones.** They've been around for years and an unusual phone is more likely to work first time with them.
-- **Camo's free version** has manual controls, every lens and all frame rates, with no watermark or ads.
 
 Something here out of date or wrong? [Open an issue](https://github.com/LunarKittyy/Telescope/issues) and I'll fix it.
 

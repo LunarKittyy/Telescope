@@ -12,7 +12,7 @@ lede = "Telescope makes the phone's camera show up as a normal webcam in Discord
 meta = "Not your setup? [Windows](@/guides/phone-webcam-windows.md), [iPhone](@/guides/iphone-webcam.md) or [a webcam or DSLR](@/guides/webcam-capture-card-dslr.md)"
 next = ["guides/look-better-on-calls.md", "guides/keep-the-phone-streaming.md", "guides/phone-microphone.md", "reference/camera.md"]
 covers = ["tools/install.sh", "rust/crates/outputs/src/linux_setup.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}
@@ -111,7 +111,7 @@ The app isn't from the Play Store. Android shows a prompt before installing it. 
 
 {% <trouble> %}
 I have an iPhone
-: Use [the LensLink app or its browser](@/guides/iphone-webcam.md) instead.
+: Use [the LensLink app or the iPhone's browser](@/guides/iphone-webcam.md) instead.
 
 I can't install apps on this phone
 : With Android 12 or newer it can stream over a cable without the app. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
@@ -122,17 +122,15 @@ Android won't install it
 
 ## Pair the phone with the computer {#pair .step}
 
-On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. A second code shows up. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. Otherwise open Telescope on the phone, tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it from there. The phone's own camera app can't read this one.
+The checklist Telescope opens with shows a pairing code under **Connect your phone**. Open Telescope on the phone, tap **Scan the code**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it. The phone's own camera app can't read this one.
 
-{% <upcoming version="5.5.0"> %}
-With no phone paired yet, the checklist already shows the code under **Connect your phone** and you can skip the clicks on the computer. On a phone with no computer paired, the button is called **Scan the code**.
-{% </upcoming> %}
+To pair without the checklist, click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. A phone that already has a computer paired shows **Pair a computer** instead of **Scan the code**.
 
-{{ <howto name="pair-a-phone" alt="Pairing from the first screen. Add a source is clicked on the computer and a code appears. Pair a computer is tapped in the phone app and the phone scans the code. The computer then shows it's paired." /> }}
+{{ <howto name="pair-a-phone" alt="Pairing from the first screen. Add a source is clicked on the computer and a code appears. Scan the code is tapped in the phone app and the phone scans the code. The computer then shows it's paired." /> }}
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
-{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}
+{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Connect to your computer card with Scan the code outlined" caption="Tap this on the phone, then scan" /> }}
 {% </pictures> %}
 
 Both have to be on the same Wi-Fi for this. Leave the window on the computer open until the phone is done.
@@ -147,11 +145,7 @@ I want to use a cable
 
 ## Start streaming {#start .step}
 
-Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The first time, a password prompt appears to switch the virtual camera on. Leave **Also switch it on at every startup** ticked to only do that once.
-
-{% <upcoming version="5.5.0"> %}
-When you start from the setup checklist there's no box to tick. You enter your password and the camera then switches on at every startup. To turn that off, switch off **Load when the computer starts** under **Virtual camera & phone** in Settings.
-{% </upcoming> %}
+Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The first time, a password prompt appears to load the virtual camera, the webcam your apps see. That doesn't turn on your phone's camera. If you see **Also switch it on at every startup**, leave it ticked. The virtual camera then loads whenever the computer starts and you don't need the password again. To stop that, switch off **Load when the computer starts** under **Virtual camera & phone** in Settings.
 
 {% <pictures> %}
 {{ <picture src="steps/start-streaming.webp" alt="The top right of the window with Start streaming outlined" /> }}

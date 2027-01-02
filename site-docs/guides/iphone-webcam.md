@@ -1,17 +1,17 @@
 +++
 title = "Use an iPhone as a webcam on Linux or Windows: Telescope"
-description = "Use an iPhone or iPad as a webcam on Linux or Windows with the free LensLink app or from its browser. iOS, Safari, USB cable."
+description = "Use an iPhone or iPad as a webcam on Linux or Windows with the free LensLink app or from a page in the browser. iOS, Safari, USB cable."
 weight = 3
 
 [extra]
 nav = "iPhone or iPad"
 group = "Set up"
-hint = "With the free LensLink app or from its browser"
+hint = "With the free LensLink app or a page in the browser"
 h1 = "Your iPhone as a webcam"
 lede = "There's no Telescope app for iPhone. Use a free camera app called LensLink or stream from the browser."
 next = ["guides/pick-telescope-in-your-app.md", "guides/several-cameras.md", "guides/look-better-on-calls.md", "reference/sources.md"]
 covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}
@@ -36,7 +36,7 @@ Install it and set up the virtual camera, which is what other apps see as a webc
 | **Connection** | Wi-Fi or USB cable | Wi-Fi |
 | **Lens and exposure** | In the app | Automatic, with a button for the front or back camera |
 
-Try LensLink first. Somebody else makes the app and Telescope's support for it is an early version that may change. If it gives you trouble, use the browser. Both can send the phone's sound too.
+Try LensLink first. It gives you control over the lens and exposure and works over a cable. Somebody else makes the app and Telescope's support for it is an early version that may change. If it gives you trouble, use the browser. Both can send the phone's sound too.
 
 ## With the LensLink app {#lenslink}
 
@@ -47,15 +47,13 @@ Try LensLink first. Somebody else makes the app and Telescope's support for it i
 
 LensLink has its own controls for the lens, zoom and exposure.
 
-{% <upcoming version="5.5.0"> %}
-You can also change the lens, exposure, white balance, focus and resolution from Telescope, as far as your iPhone and LensLink version allow. [What you can change](@/reference/sources.md#lenslink).
+You can also change the lens, exposure, white balance, focus and resolution from Telescope, as far as your iPhone and LensLink version allow. The [sources page](@/reference/sources.md#lenslink) lists what you can change.
 
 Start the camera in LensLink to stream right away. Or tap **Arm Remote Start** and leave LensLink open on the screen. Start and Stop in Telescope then turn the camera on and off.
-{% </upcoming> %}
 
 {% <trouble> %}
 The iPhone isn't in the list
-: Check that LensLink is open with its camera running and that both are on the same network. The iPhone also has to allow **Local Network** for LensLink in its Settings. If it doesn't, type the iPhone's IP address.
+: Check that LensLink is open with its camera running and that both are on the same network. The iPhone also has to allow **Local Network** for LensLink in its Settings. If it still isn't listed, type the iPhone's IP address instead.
 
 It doesn't show up on the cable
 : Unlock the iPhone and use a cable that carries data. LensLink has to be open on the screen. Windows needs Apple Devices or iTunes for this and Linux needs `usbmuxd`.
@@ -106,9 +104,7 @@ Tap **Start** on the page and let it use the camera and microphone. Telescope st
 
 Leave the page open with the screen on. Switching apps or locking the phone pauses the camera. The page then shows that capture is paused, with a **Resume** button. Open the page again and tap it. If the picture keeps stopping, turn off Low Power Mode and set Auto-Lock to a longer time in the iPhone's Settings. [The browser camera doesn't work](@/troubleshooting/browser-camera.md#locked) has the steps.
 
-{% <upcoming version="5.5.0"> %}
 **Bookmark it.** Each camera has its own link, which works after Telescope restarts. On the card press **Copy**{{ <button_icon name="copy" /> }} next to **Link**, send it to the iPhone, open it and bookmark it. Safari may show the certificate warning once more, since this can be a different address from the one in the code. Anyone who has the link can send video to your computer.
-{% </upcoming> %}
 
 ### What you can do from the page {#page}
 
@@ -116,14 +112,13 @@ Black screen
 : Turns the page black while the camera carries on, which saves battery on OLED screens. Double tap to get the page back. An iPhone plays a black video in its own player instead, and closing the player returns you to the page.
 
 Light
-: Gives you a white screen to light your face with the front camera. The flash works if the browser allows it.
+: Turns the screen white to light your face while you use the front camera. The flash works if the browser allows it.
 
 Flip camera
 : Switches between the front and back camera.
 
-{% <upcoming version="5.5.0"> %}
-**Zoom.** A slider under the picture, if the browser lets the page zoom that camera.
-{% </upcoming> %}
+Zoom
+: A slider under the picture, if the browser lets the page zoom that camera.
 
 ### What you don't get {#limits}
 
@@ -135,8 +130,5 @@ Choose **Telescope** as the camera in Discord, Zoom, OBS or whatever you're usin
 
 ## If you already stream with Moblin {#moblin}
 
-[Moblin](https://github.com/eerimoq/moblin) 34.2137.0 or newer can send its picture to Telescope over a USB cable, without sound. This is an early version too. Choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **Moblin**. The [sources page](@/reference/sources.md#moblin) has the Moblin settings it needs and the way without a cable.
+[Moblin](https://github.com/eerimoq/moblin) 34.2137.0 or newer can send its picture to Telescope over a USB cable, with sound for the **Microphone** card. This is an early version too. Choose **Add a source**{{ <button_icon name="plus" /> }}, then **iPhone and iPad** and **Moblin**. The [sources page](@/reference/sources.md#moblin) has the Moblin settings it needs and the way without a cable.
 
-{% <upcoming version="5.5.0"> %}
-You can use its sound with the **Microphone** card.
-{% </upcoming> %}

@@ -6,12 +6,12 @@ weight = 4
 [extra]
 nav = "Another laptop or tablet"
 group = "Set up"
-hint = "Stream from its browser with nothing to install on it"
+hint = "Open a page in its browser with nothing to install on it"
 h1 = "Another laptop or tablet as a webcam"
 lede = "Anything with a camera and an up-to-date browser can stream to Telescope. There's nothing to install on it."
 next = ["guides/pick-telescope-in-your-app.md", "guides/several-cameras.md", "reference/sources.md"]
 covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}
@@ -54,11 +54,9 @@ Press **Start** on the page and let it use the camera and microphone.
 
 Leave the page open with the screen on. Resolution (480p to 1080p) and frame rate (15 to 30) are on the **Browser camera** card in Telescope.
 
-{% <upcoming version="5.5.0"> %}
 To use it again later, open the **Link** from the card on that device and bookmark it. It still works after a restart of Telescope and connects as the same camera with its settings. Anyone who has it can send video to your computer.
 
-If the browser can zoom that camera, the page has a **Zoom** slider under the picture. The browser may ask to let the page move the camera, which covers zoom.
-{% </upcoming> %}
+If the browser can zoom that camera, the page has a **Zoom** slider under the picture. The browser may ask whether the page can move the camera. Allow it because zoom is part of that permission.
 
 ## Pick Telescope in your app {#pick .step}
 

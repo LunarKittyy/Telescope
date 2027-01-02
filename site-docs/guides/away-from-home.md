@@ -11,7 +11,7 @@ h1 = "Use a phone from far away"
 lede = "A phone in another house or on mobile data can be your camera. Tailscale joins your devices into one private network. There's no server to set up and no port to open."
 next = ["guides/keep-the-phone-streaming.md", "reference/connection.md", "guides/several-cameras.md", "guides/things-to-try.md"]
 covers = ["rust/crates/link/src/net.rs", "rust/crates/link/src/pairing.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}
@@ -38,15 +38,11 @@ Install Tailscale on the computer and the phone and sign in. Each gets an addres
 
 ## Pair {#pair .step}
 
-Open Telescope on both. On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. On the phone tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} and scan the code.
-
-{% <upcoming version="5.5.0"> %}
-While the phone has no computer paired, the button is called **Scan the code**.
-{% </upcoming> %}
+Open Telescope on both. On the computer click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. On the phone tap **Scan the code**{{ <button_icon name="qr_scan" app="phone" /> }} and point it at the code on the computer. A phone that already has a computer paired shows **Pair a computer** there.
 
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
-{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}
+{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Connect to your computer card with Scan the code outlined" caption="Tap this on the phone, then scan" /> }}
 {% </pictures> %}
 
 The code has all your computer's addresses in it, the Tailscale one too. Pairing works from anywhere. For a phone you're taking somewhere, do it before you leave with Tailscale connected on both.
@@ -72,7 +68,7 @@ Click **Start streaming**{{ <button_icon name="play" /> }}. Telescope has to be 
 
 {% <trouble> %}
 "Can't reach the phone"
-: Tailscale has to be connected on the phone. Android can stop it to save battery. Set its battery use to unrestricted in Android's app settings, and see [keeping the phone streaming](@/guides/keep-the-phone-streaming.md) for Telescope's own.
+: Tailscale has to be connected on the phone. Android can stop it to save battery. Set its battery use to unrestricted in Android's app settings. Do the same for Telescope, as shown in [Keep the phone streaming](@/guides/keep-the-phone-streaming.md).
 
 The picture lags or drops
 : Set **Bitrate** on the **Stream output** card to **Dynamic**, then try a lower **Resolution**. The next step shows whether the connection is slow because of a relay.
@@ -98,4 +94,4 @@ Look at several answers. The first few can be relayed while Tailscale is looking
 ## Things to do with it {#ideas}
 
 - **A friend as a guest.** Their phone becomes a camera in your OBS and looks sharper than a captured video call. Share your computer with them in Tailscale and have them share the phone with you. None of your other devices are shared that way. The pairing code works like a password. Only show it to the person who should scan it.
-- **Showing someone something.** Pair your phone with their Telescope and use your camera.
+- **Your phone as their camera.** Pair your phone with Telescope on their computer and your camera shows up there.

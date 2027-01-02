@@ -10,7 +10,7 @@ hint = "The phone can't reach the computer"
 h1 = "Pairing fails"
 lede = "You scan the code and the phone shows “Couldn't reach your computer.”, or nothing happens."
 covers = ["rust/crates/link/src/firewall.rs", "rust/crates/link/src/pairing.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <first> %}
@@ -68,17 +68,13 @@ Adding a phone under **Found on your network** works with these ports closed, an
 
 ## The code won't scan, or "That's not a Telescope pairing code." {#wrong-code}
 
-Scan it from inside the Telescope phone app, with **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }}. The phone's own camera app can't read the pairing code.
+Scan it from inside the Telescope phone app, with **Scan the code**{{ <button_icon name="qr_scan" app="phone" /> }} (**Pair a computer** once a computer is paired). The phone's own camera app can't read the pairing code.
 
-{% <upcoming version="5.5.0"> %}
-While the phone has no computer paired, the button is called **Scan the code**. While the computer has no phone paired, the setup checklist also shows the pairing code, under **Connect your phone**.
-{% </upcoming> %}
-
-Telescope's setup checklist has another code under **Scan to download**. That one only gets you the app. The pairing code shows up when you click **Add a source**{{ <button_icon name="plus" /> }} and pick **Android**, then **Telescope app**.
+Telescope's setup checklist has another code under **Scan to download**. That one only gets you the app. The pairing code is under **Connect your phone** while no phone is paired, and also shows up when you click **Add a source**{{ <button_icon name="plus" /> }} and pick **Android**, then **Telescope app**.
 
 {% <pictures> %}
 {{ <picture src="steps/code-download.webp" alt="The Get set up checklist with the Scan to download code and the Add a source button under it" caption="This code only downloads the app" /> }}
-{{ <picture src="steps/code-pairing.webp" alt="The pairing window with a large code and the words In the phone app, tap Pair a computer" caption="This is the one to scan" /> }}
+{{ <picture src="steps/code-pairing.webp" alt="The pairing window with a large code and the words Scan this in the phone app" caption="This is the one to scan" /> }}
 {% </pictures> %}
 
 ## "This code is from a different Telescope version." {#versions}
@@ -100,6 +96,8 @@ Those networks usually stop devices from talking to each other. Use a network yo
 ## Pair over a cable instead {#usb}
 
 Plug the phone in and click the **Pair** button with its name in the pairing window. It needs `adb` on the computer and [USB debugging](@/guides/usb-debugging.md) on the phone. [USB](@/reference/connection.md#usb) has the details.
+
+On Linux you can also click **Add a source**{{ <button_icon name="plus" /> }}, **Android**, then **Telescope app over USB**, which needs neither. You enter a password once. Open Telescope on the phone when prompted.
 
 {% <pictures> %}
 {{ <picture src="steps/pair-usb.webp" alt="The pairing window with a Pair button for the phone that's plugged in" /> }}

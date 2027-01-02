@@ -10,7 +10,7 @@ hint = "What your phone shares with other apps"
 h1 = "Which lenses and controls your phone shares"
 lede = "Phone makers decide which lenses and controls other apps get. Telescope shows everything your phone shares with it."
 covers = ["docs/device-compatibility.md", "android/app/src/main/kotlin/com/telescope"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <first> %}
@@ -39,20 +39,16 @@ Brightness
 : Only works while **Exposure** is on **Auto**.
 
 Hold
-: This lens can't lock the automatic exposure, focus or white balance.
+: Greyed out when the lens can't lock the automatic exposure, focus or white balance.
 
 Zoom and Pan on the **Transforms** card
 : Auto framing is moving them. Switch it off on its card to use your own zoom and pan.
-
-## Everything in the phone's Preview is greyed out {#preview}
-
-The computer has an older Telescope that doesn't accept changes from the phone. Update it to the same version.
 
 ## A webcam isn't in the list {#webcam-list}
 
 - **Webcams** has to be on in **Plugins**{{ <button_icon name="plug" /> }}, and the camera has to work in another app.
 - On Linux your user needs access to `/dev/video*`, usually through the `video` group.
-- A camera that only offers H.264, or another format Telescope can't read, is left out. So are virtual cameras, like OBS Virtual Camera.
+- A camera that only offers H.264, or another format Telescope can't read, is left out. So are virtual cameras, except OBS Virtual Camera on Linux while OBS sends to it.
 - On Windows a camera that only newer-style (Media Foundation) apps can open, like a phone through Phone Link, isn't listed either.
 
 You may have hidden it too. Open Settings{{ <button_icon name="sliders" /> }}, go to **Sources** and click the crossed-out eye{{ <button_icon name="eye_off" /> }} next to the webcam.

@@ -9,10 +9,10 @@ group = "Picture"
 hint = "Fun pack, Cinema tools, QR codes and name tags"
 h1 = "Effects and overlays"
 lede = "Fun effects, looks and things drawn over the picture. Each one is off until you switch it on in Settings, under **Plugins**. Press **Restart now** afterwards."
-describes = "5.4"
+describes = "5.5"
 next = ["reference/colour.md", "reference/photos.md", "guides/things-to-try.md"]
 covers = ["rust/crates/effects/src/fun_*", "rust/crates/effects/src/cinema*", "rust/crates/effects/src/mosh.rs", "rust/crates/effects/src/qr_reader*", "rust/crates/effects/src/notes*", "rust/crates/effects/src/name_tag*"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Fun pack {#fun-pack}
@@ -33,9 +33,6 @@ Light painting
 Slit-scan
 : Each band of the picture shows a little later than the one before, which bends anything that moves. **Spread** sets how many frames that covers.
 
-Stick figure
-: Draws you as a stick figure on the empty room, or on paper. Needs the vision download.
-
 Retro looks
 : **Game Boy**, **1998 webcam**, **VHS**, **CRT** and **ASCII**, with no settings.
 
@@ -48,13 +45,9 @@ Datamosh
 
 The shot of the empty room isn't saved. Take it again after the phone moves.
 
-{% <upcoming version="5.5.0"> %}
-An effect stays on its camera when you select another one. Each camera has its own empty room, clones and light trails. The empty room and the clones also stay when the stream restarts, until you close Telescope.
+An effect stays on its camera when you select another one. Each camera has its own shot of the empty room, its own clones and its own light trails. The empty room and the clones also stay when the stream restarts, until you close Telescope.
 
 After you zoom or flip the picture, the empty room and the clones no longer match it and aren't used. They work again when you go back to the old view.
-
-**Stick figure** has been removed.
-{% </upcoming> %}
 
 ## Cinema tools {#cinema-tools}
 

@@ -11,7 +11,7 @@ h1 = "A DSLR or mirrorless camera as a webcam without a capture card"
 lede = "Telescope can take the picture from a camera over its USB cable. Newer cameras have a webcam mode for that and many older Nikon and Canon ones work through live view."
 next = ["guides/webcam-capture-card-dslr.md", "guides/pick-telescope-in-your-app.md", "guides/background.md", "reference/sources.md"]
 covers = ["rust/crates/outputs/src/webcam_capture*", "rust/crates/outputs/src/webcams*"]
-checked = "c1d20cc8e"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}
@@ -24,7 +24,7 @@ checked = "c1d20cc8e"
 
 ## See if your camera has a webcam mode {#webcam-mode .step}
 
-Look for a USB setting in the camera's menu. Sony calls it **USB Streaming** and Fujifilm **USB Webcam**. Other makes have their own names for it.
+Look for a USB setting in the camera's menu. Sony calls it **USB Streaming** and Fujifilm **USB Webcam**. On other makes, look for a similar name.
 
 If it's there, switch it on. The picture is sharper that way and any make works, on Linux and Windows.
 
@@ -70,4 +70,4 @@ Drag the focus slider towards **Near** or **Far**, or press **Focus** to let the
 
 You can also [take photos from the computer](@/guides/things-to-try.md#take-photos-with-a-dslr-from-your-computer).
 
-Tried one on Windows? [Reports are welcome](https://github.com/LunarKittyy/Telescope/discussions/categories/q-a).
+If you've used a DSLR on Windows, [tell me how it went](https://github.com/LunarKittyy/Telescope/discussions/categories/q-a).

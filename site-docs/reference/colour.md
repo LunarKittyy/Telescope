@@ -9,11 +9,11 @@ group = "Picture"
 hint = "Wheels, curves, LUTs and filters"
 h1 = "Colour grading and filters"
 lede = "Everything that changes the look of the picture."
-describes = "5.4"
+describes = "5.5"
 meta = "Looking for steps? [Colour grade your picture](@/guides/colour-grading.md) has them."
 next = ["guides/colour-grading.md", "reference/effects.md", "reference/camera.md"]
 covers = ["rust/crates/effects/src/colour_grading.rs", "rust/crates/effects/src/cube.rs", "rust/crates/effects/src/filters.rs"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Colour grading {#colour-grading}

@@ -9,16 +9,16 @@ group = "System"
 hint = "Setting up v4l2loopback by hand"
 h1 = "Virtual camera on Linux"
 lede = "The AppImage, the camera module, adb and the USB link. The setup checklist covers this for most people."
-describes = "5.4"
+describes = "5.5"
 meta = "Looking for steps? [Use your phone as a webcam on Linux](@/guides/phone-webcam-linux.md)."
 next = ["troubleshooting/virtual-camera-wont-load.md", "reference/connection.md", "guides/phone-webcam-linux.md"]
 covers = ["rust/crates/outputs/src/linux_setup.rs", "rust/crates/link/src/adb.rs", "rust/crates/link/src/aoa"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## The AppImage {#appimage}
 
-`Telescope-x86_64.AppImage` needs Ubuntu 22.04, Debian 12, Fedora 36 or newer, and `libfuse2` doesn't need to be installed. Make it executable with `chmod +x`, or in your file manager's Properties.
+`Telescope-x86_64.AppImage` needs Ubuntu 22.04, Debian 12, Fedora 36 or newer. You don't have to install `libfuse2`. Make it executable with `chmod +x`, or in your file manager's Properties.
 
 Put it in a folder you can write to, like `~/Applications`. Updating replaces the file there and removes the old one once the new one has started. In a folder you can't write to, **Update** opens the download page.
 
@@ -35,11 +35,7 @@ Telescope loads and unloads `v4l2loopback` but doesn't install it.
 | Nobara | `v4l2loopback` |
 | Fedora | `v4l2loopback` from [RPM Fusion](https://rpmfusion.org/) |
 
-Telescope loads the module when you start streaming. A password dialog appears with **Also switch it on at every startup** ticked. If your desktop has no password dialog (pkexec or a polkit agent), Telescope shows the command to run with a **Copy**{{ <button_icon name="copy" /> }} button.
-
-{% <upcoming version="5.5.0"> %}
-While the setup checklist is up there's no box to tick. It asks for your password and sets the camera to load at every startup.
-{% </upcoming> %}
+Telescope loads the module when you start streaming. A password dialog appears with **Also switch it on at every startup** ticked. From the setup checklist there's no box to tick and the camera is set to load at every startup. If your desktop has no password dialog (pkexec or a polkit agent), Telescope shows the command to run with a **Copy**{{ <button_icon name="copy" /> }} button.
 
 Secure Boot can block the module. See [Secure Boot](@/troubleshooting/virtual-camera-wont-load.md#secure-boot).
 
@@ -81,9 +77,9 @@ sudo pacman -S android-tools     # Arch
 
 ## The direct USB link {#usb-link}
 
-Telescope can talk to a phone with USB debugging off over USB itself, through Android's accessory mode. A phone with USB debugging on goes through `adb` instead, and Telescope leaves it in its usual USB mode for adb. The direct link needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, only adb works.
+Telescope can talk to a phone with [USB debugging](@/guides/usb-debugging.md) off over USB itself, through Android's accessory mode. A phone with USB debugging on goes through `adb` instead, and Telescope leaves it in its usual USB mode for adb. The direct link needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, only adb works.
 
-It works without [USB debugging](@/guides/usb-debugging.md). Click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and then **Telescope app over USB**. Open Telescope on the phone when prompted and accept. After that the phone connects every time it's plugged in.
+Click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and then **Telescope app over USB**. Open Telescope on the phone when prompted and accept. After that the phone connects every time it's plugged in.
 
 Linux has to allow it once. The dialog includes it in a step called **Just one more step**, with a password prompt. You can also click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <button_icon name="phone" /> }}. The password prompt that loads the camera can write the rule too. If neither has happened, a banner with **Set up** shows once when your paired phone is on the cable.
 

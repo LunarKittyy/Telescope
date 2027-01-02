@@ -10,7 +10,7 @@ hint = "When the picture can't keep up"
 h1 = "Lag, freezes or a low frame rate"
 lede = "Slow Wi-Fi is behind most of it. Try these from the top."
 covers = ["rust/crates/link/src", "rust/crates/media/src"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <first> %}
@@ -39,11 +39,7 @@ checked = "48c6c1683"
 
 ## Light freezes for a moment now and then on Wi-Fi {#udp}
 
-Try **Dynamic** bitrate or USB first. Then try **UDP on Wi-Fi** in Settings, on the **Streaming**{{ <button_icon name="bolt" /> }} tab. It's experimental. It skips lost packets instead of waiting for them, and on some networks it stutters more.
-
-{% <upcoming version="5.5.0"> %}
-**UDP on Wi-Fi** is on by default with the bitrate on **Auto** or **Dynamic**. If Light still freezes, switch it off and compare.
-{% </upcoming> %}
+**UDP on Wi-Fi**, in Settings on the **Streaming**{{ <button_icon name="bolt" /> }} tab, is on by default with the bitrate on **Auto** or **Dynamic**. It skips lost packets instead of waiting for them, and on some networks that stutters more. If Light freezes, try **Dynamic** bitrate or USB first, then the other UDP setting.
 
 {% <pictures> %}
 {{ <picture src="steps/udp-switch.webp" alt="The Streaming settings with the UDP on Wi-Fi switch outlined" /> }}
@@ -51,7 +47,7 @@ Try **Dynamic** bitrate or USB first. Then try **UDP on Wi-Fi** in Settings, on 
 
 ## The frame rate is stuck at 30 with 60 picked {#sixty}
 
-Some phones keep their faster modes for their own camera app. They accept 60 and then give other apps 30. Telescope can't change that. Rates a lens doesn't offer at all are greyed out.
+Some phones keep their faster modes for their own camera app. They accept 60 and then give other apps 30. **Overdrive**, in Settings on the **Streaming**{{ <button_icon name="bolt" /> }} tab, can get 60 or 120 from the phone's slow motion mode instead, with [some limits](@/reference/camera.md#resolution-and-fps). Rates a lens doesn't offer at all are greyed out.
 
 To check, click **Copy** next to **Diagnostics** in **Updates & About**{{ <button_icon name="download" /> }} while streaming and look for the "Camera did" line. It reads 33.4 ms with range [60, 60] on these phones.
 
@@ -69,11 +65,9 @@ Background and Auto framing cost the most. Switch off the one you don't need, or
 
 **Adjusting** in the header bar means Telescope is holding something back to run smoothly. Click it to see what and why.
 
-{% <upcoming version="5.5.0"> %}
 **Lighter stream** in that list means the computer couldn't keep up with the resolution or FPS you picked. **Use what I picked** sends them anyway until you close Telescope.
 
 With **for the main camera** next to it, the computer or the network can't carry all your cameras and this one is less important. Stop a camera you don't need or connect a phone with a cable to make some room.
-{% </upcoming> %}
 
 ## A webcam is choppy {#webcam}
 

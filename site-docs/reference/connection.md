@@ -9,28 +9,24 @@ group = "System"
 hint = "USB, Wi-Fi and what a firewall has to allow"
 h1 = "Connection, network and ports"
 lede = "How phones connect, what the computer listens on and how to open a firewall."
-describes = "5.4"
+describes = "5.5"
 meta = "Stuck? [Pairing fails](@/troubleshooting/pairing-fails.md)."
 next = ["guides/away-from-home.md", "reference/privacy.md", "troubleshooting/pairing-fails.md"]
 covers = ["rust/crates/link/src"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Pairing {#pairing}
 
 On the computer click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and then **Telescope app**. Then either:
 
-- **QR code:** tap **Pair a computer**{{ <button_icon name="qr_scan" app="phone" /> }} in the phone app and scan it. Telescope listens for this only while the window is open, on port 7479 by default.
+- **QR code:** tap **Scan the code**{{ <button_icon name="qr_scan" app="phone" /> }} in the phone app (**Pair a computer** once it has a computer paired) and scan it. Telescope listens for this only while the window is open, on port 7479 by default. While the computer has no phone paired, the setup checklist shows the code too and the port is open for it.
 - **Cable:** plug the phone in. A plugged-in phone pairs without a click while Telescope is open on it. You can also click the **Pair** button with its name.
 - **No code:** open Telescope on the phone and it shows up at the top under **Found on your network**, above the QR code. Click **Add** and check that both show the same six digits. Then click **Codes match** on the computer and tap **Accept** on the phone. You can ask again 10 seconds after a declined or missed request, or 2 minutes after three in a row.
 
-{% <upcoming version="5.5.0"> %}
-The button in the phone app is called **Scan the code** while it has no computer paired. While the computer has no phone paired, the setup checklist shows the code too and port 7479 is open for it.
-{% </upcoming> %}
-
 {% <pictures> %}
 {{ <picture src="steps/code-pairing.webp" alt="The pairing code on the computer" caption="The code on the computer" /> }}
-{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Pairing card with Pair a computer outlined" caption="Tap this on the phone, then scan" /> }}
+{{ <picture src="steps/phone-pair-a-computer.webp" alt="The phone app's Connect to your computer card with Scan the code outlined" caption="Tap this on the phone, then scan" /> }}
 {% </pictures> %}
 
 Several phones or computers
@@ -43,7 +39,7 @@ Removing a phone
 : **Remove** deletes the phone and its settings after asking. A phone that dropped the pairing or was reinstalled gets its old settings back when you pair it again, as long as it's still in the list. A computer you remove on the phone stays removed, also with the cable in, until you pair it again. If you remove a phone that's plugged in, it's only added again once you unplug it and plug it back in.
 
 A browser camera or webcam you picked
-: Telescope picks it again at the next start. You see a phone until it turns up. Picking something else cancels that.
+: Telescope picks it again at the next start. Until it turns up, one of your phones is selected instead. Picking something else cancels that.
 
 The question mark button{{ <button_icon name="help" /> }} on the **Connection** card opens the setup checklist again.
 
@@ -80,13 +76,11 @@ On Linux there's a second way over the cable for a phone with USB debugging off,
 {{ <picture src="steps/ports.webp" alt="The phone with ports 7480, 8080 and 7483, and the computer with ports 7479, 7481, 7482, 7483 and 7484" caption="Both listen on 7483" /> }}
 {% </pictures> %}
 
-If 7481 is taken, Browser camera uses another free port and its link shows which. Its video also uses random UDP ports.
+If 7481 is taken, Browser camera uses another free port, which the code and the links on the card show until 7481 is free again. Bookmarks still point to 7481. Its video also uses random UDP ports.
 
-{% <upcoming version="5.5.0"> %}
 On Wi-Fi the phone's microphone uses a random UDP port too. If a firewall blocks it, the sound comes through 8080 like the video, with more dropouts on a bad connection.
 
-A Browser camera link no longer changes, and 7481 is also open once one is in use. If the port is taken, the code and the links on the card show another one for as long as that lasts. Your bookmarks still point to 7481 and work again when it's free. If the computer doesn't answer for its `.local` name, Telescope does that on port 5353 UDP while Browser camera is there.
-{% </upcoming> %}
+A Browser camera link stays the same. Once one is in use, 7481 is open too. If the computer doesn't answer for its `.local` name, Telescope does that on port 5353 UDP while Browser camera is there.
 
 If 7479 is taken, pairing uses another port that's only in the QR code. Allow Telescope itself in the firewall then instead of a port.
 
@@ -134,7 +128,7 @@ sudo ufw allow from 192.168.1.0/24 to any port 7483 proto udp
 {% </tabs> %}
 
 {% <fold title="You opened ports 8765 to 8768 for an older Telescope"> %}
-Swap them for 7479 to 7482. Leave 8765 open on the computer and 8766 on the phone if you still use an old version on one side. The message that asks you to update goes over those two.
+Swap them for 7479 to 7482.
 {% </fold> %}
 
 When Telescope finds a firewall in the way itself, it shows a **Firewall** line under the pairing code, with an **Allow** button on Windows or a command to copy on Linux. **Allow** adds a rule for Telescope on your local network only and removes rules that block it.

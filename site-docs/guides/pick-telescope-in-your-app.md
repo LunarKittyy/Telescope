@@ -11,7 +11,7 @@ h1 = "Pick Telescope in your app"
 lede = "Start the stream in Telescope first. Then choose Telescope as the camera (and as the microphone for the phone's mic)."
 next = ["guides/look-better-on-calls.md", "guides/phone-microphone.md", "guides/obs.md", "troubleshooting/not-in-camera-list.md"]
 covers = ["rust/crates/outputs/src"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 {% <needs> %}
@@ -59,7 +59,7 @@ Add a **Video Capture Device** source and pick Telescope as the device.
 {{ <picture src="steps/obs-device.webp" alt="The source's properties in OBS with Telescope (Windows Virtual Camera) outlined as the device" caption="The device to pick" /> }}
 {% </pictures> %}
 
-[Telescope with OBS](@/guides/obs.md) has every step, and a see-through background.
+[Telescope with OBS](@/guides/obs.md) shows every step and how to get a see-through background.
 
 ## Calls in a browser {#browser}
 

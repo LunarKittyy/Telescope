@@ -9,22 +9,16 @@ group = "Sources and outputs"
 hint = "One picture, its layouts and 3D from two phones"
 h1 = "Several cameras and 3D"
 lede = "Running more than one camera, putting them in one picture and making 3D from two phones."
-describes = "5.4"
+describes = "5.5"
 meta = "Looking for steps? [Several cameras in one picture](@/guides/several-cameras.md)."
 next = ["guides/several-cameras.md", "reference/sources.md", "guides/presets-and-shortcuts.md"]
 covers = ["rust/crates/shell/src/extra_cameras.rs", "rust/crates/effects/src/composite*", "rust/crates/effects/src/compositor*", "rust/crates/effects/src/stereo*"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Several cameras at once {#several-cameras-at-once}
 
-Click the plus button{{ <button_icon name="plus" /> }} next to **Stop** while streaming to add another phone, browser camera or webcam, up to four.
-
-{% <upcoming version="5.5.0"> %}
-**Cameras**{{ <button_icon name="grid" /> }} replaces the plus button. Pick a source for each virtual camera there and press **Start streaming** to start them all.
-
-Up to nine cameras can run. The [fifth to ninth](@/guides/several-cameras.md) have no virtual camera of their own.
-{% </upcoming> %}
+Click **Cameras**{{ <button_icon name="grid" /> }} to pick a source for each virtual camera, then press **Start streaming** to start them all. Up to nine cameras can run. The [fifth to ninth](@/guides/several-cameras.md) have no virtual camera of their own.
 
 Virtual cameras
 : **Telescope** and **Telescope #2** to **#4**, one each. Adding them needs your password (Linux) or permission (Windows) once. A phone gets the same one as last time if it's free.
@@ -43,22 +37,17 @@ Microphone
 : One stream has it at a time, the first one started. To move it, click another tile and turn on **Phone mic**.
 
 Limits
-: With more than one stream there's no mic-only mode, the canvas size can't change and automatic stopping waits until all of them have stopped. Extra cameras use the **Canvas size** under **Video** (1920x1080 on Auto), with black bars for other shapes.
+: With more than one stream the canvas size can't change and automatic stopping waits until all of them have stopped. Extra cameras use the **Canvas size** under **Video** (1920x1080 on Auto), with black bars for other shapes.
 
 ## Several cameras in one picture {#several-cameras-in-one-picture}
 
-For apps that only take one camera. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Several cameras in one picture** (under **Streaming**) and click **Restart now**. The switch on the **One picture** card turns it on and **Edit picture**{{ <button_icon name="pencil" /> }} opens the editor with a live preview.
-
-{% <upcoming version="5.5.0"> %}
-The card has no switch any more. In the **Cameras** window, pick **Several cameras in one picture** for **Telescope** to turn it on and a camera to turn it off. The pencil{{ <button_icon name="pencil" /> }} there opens the editor.
-{% </upcoming> %}
+For apps that only take one camera. In Settings, under **Plugins**{{ <button_icon name="plug" /> }}, switch on **Several cameras in one picture** (under **Streaming**) and click **Restart now**. In the **Cameras** window, pick **Several cameras in one picture** for **Telescope** to turn it on and a camera to turn it off. The pencil{{ <button_icon name="pencil" /> }} there opens the editor with a live preview.
 
 Where it goes
 : Out on the **Telescope** camera, whichever stream is using it. The other streams also go to their own cameras, for OBS scenes that use them one by one.
 
-{% <upcoming version="5.5.0"> %}
-A camera can also be only in the picture. It uses no virtual camera and stops when the picture is turned off, unless you have the editor open.
-{% </upcoming> %}
+Only in the picture
+: A camera can be only in the picture. It uses no virtual camera and stops when the picture is turned off, unless you have the editor open.
 
 Needs
 : At least two of its streams running, or one with **Cut out** on. One that drops leaves the picture after 3 seconds and rejoins when it reconnects.
@@ -69,9 +58,7 @@ Pauses
 Size and frame rate
 : The canvas size, at the frame rate of the stream on **Telescope**.
 
-{% <upcoming version="5.5.0"> %}
-A layout can have nine cameras. **Grid** adds columns as it fills up. A version before 5.5 only shows the first four of a layout.
-{% </upcoming> %}
+A layout can have nine cameras. **Grid** adds columns as it fills up.
 
 ### The editor {#editor}
 
@@ -93,29 +80,23 @@ Picked stream
 Looks
 : Each stream can have a border and rounded corners, over a background colour or picture. **Cut out** shows only the person, using that stream's Background or Chroma key. Until there's a cut-out, the tile shows nothing. If it stays empty, look at the One picture card for the reason.
 
-{% <upcoming version="5.5.0"> %}
 The Streams list also has the cameras that aren't running, with the virtual camera each one uses or **Only here**. **Add a camera** adds up to nine in all. The trash button{{ <button_icon name="trash" /> }} on a camera that is only here and hidden stops it.
-{% </upcoming> %}
 
 ### Layouts and transitions {#layouts}
 
-In the editor, **Start from** lays out the running streams **Side by side**, **Big and small** or in a **Grid**. **Save as** saves a layout under a name, for you to pick on the card. A keyboard shortcut can switch to one, and a preset brings back the layout it was saved with without changing your saved ones. Choose **Leave the layout** in the preset to keep the current one.
+In the editor, **Start from** lays out the running streams **Side by side**, **Big and small** or in a **Grid**. **Save as new** saves a layout under a name, for you to pick on the card. A keyboard shortcut can switch to one.
 
-{% <upcoming version="5.5.0"> %}
-A new preset leaves the layout as it is. To have it bring one back, switch **Several cameras in one picture** on for it in **Edit presets**.
+A new preset leaves the layout as it is. To have it bring one back, switch **Several cameras in one picture** on for it in **Edit presets**. That doesn't change your saved layouts.
 
 If a camera is already streaming, a preset, shortcut or layout you pick also starts the other cameras in that layout. Cameras that are off or unplugged are left out. You can see which in the **Cameras** window.
-{% </upcoming> %}
 
 Switching layouts plays the **Transition** from the card. **Length** is 0.1 to 3 seconds and **Easing** is **Springy**, **Smooth**, **Bouncy** or **Even**.
 
-{% <upcoming version="5.5.0"> %}
-Everything about layouts is in the editor. Clicking a layout opens it there, and **Show on Telescope** puts it on. Changes to the layout marked **On now** are seen at once. **Update** saves your changes. Clicking that layout again, or opening another one, drops them. **Undo** brings dropped changes and deleted layouts back until you close the window. Drag the rows to set the order the next and previous shortcuts follow.
+Clicking a layout opens it in the editor and **Show on Telescope** puts it on. Changes to the layout marked **On now** are seen at once. **Update** saves your changes. Clicking that layout again, or opening another one, drops them. **Undo** brings dropped changes and deleted layouts back until you close the window. Drag the rows to set the order the next and previous shortcuts follow.
 
 **Show a layout as soon as it's clicked** makes a click switch the picture right away.
 
 While the picture is on, the preview in the main window shows it, whichever camera you pick there. The cards still change the camera you picked.
-{% </upcoming> %}
 
 {% <fold title="What each transition does"> %}
 - **Glide** moves tiles that are in both layouts to their new places while the rest fade.
@@ -129,7 +110,7 @@ With **Motion** set to Reduced under **General** in Settings, every transition i
 
 ### Auto director {#auto-director}
 
-Switches layouts as people move. It's off by default.
+Switches layouts as people move. It's off by default. It only goes by what the cameras see, not by sound.
 
 Needs
 : Two saved layouts and the download that finds people.
@@ -141,7 +122,7 @@ Returns
 : To the layout you picked, after 6 seconds without hands. Switches are at least 5 seconds apart.
 
 You take over
-: By picking a layout or opening the editor. It doesn't listen to audio.
+: By picking a layout or opening the editor.
 
 ## 3D from two phones {#3d-from-two-phones}
 
@@ -154,7 +135,7 @@ Swap eyes
 : Fixes a picture that looks inside out.
 
 Sync
-: Pictures are paired by when they were taken. The card reads **In sync**, **Rough sync** or **Not synced** (an older phone app, a webcam or the browser camera, where the newest pictures are used). If one stream stalls, you get the other phone flat and the card reads **Waiting**.
+: Pictures are paired by when they were taken. The card reads **In sync**, **Rough sync** or **Not synced** (a webcam or the browser camera, where the newest pictures are used). If one stream stalls, you get the other phone flat and the card reads **Waiting**.
 
 Fine tune
 : Sliders to line the pictures up. Double-click one to reset it.

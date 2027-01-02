@@ -37,12 +37,12 @@ These steps are for an Android phone. There are also guides [for iPhones](https:
 1. **Get the desktop app.**
    - **Windows:** run `TelescopeSetup.exe`. It isn't signed yet. When **Windows protected your PC** comes up, click **More info**, then **Run anyway**. ([Windows guide](https://telescope.webcam/guides/phone-webcam-windows/))
    - **Linux:** install `v4l2loopback` from your distro for the virtual camera. Then allow `Telescope-x86_64.AppImage` to run as a program (in its Properties or with `chmod +x`) and open it. ([Linux guide](https://telescope.webcam/guides/phone-webcam-linux/) with the commands for your distro)
-2. **Follow the checklist it opens with.** It sets up the virtual camera, puts the phone app on your phone with a QR code and pairs the two. You need to allow installs from your browser. Tap **More details**, then **Install anyway** if Play Protect warns you. ([More about the Android app](https://telescope.webcam/download/#android))
-3. **Pick Telescope as the camera** in Discord, Zoom, OBS or another app. Quit and reopen an app that was already running. ([Not in the list?](https://telescope.webcam/troubleshooting/not-in-camera-list/))
+2. **Follow the checklist it opens with.** Scan the first code with your phone's camera to get the phone app, then the second one from inside the app to pair. Android asks you to allow installs from your browser. Tap **More details**, then **Install anyway** if Play Protect warns you. ([More about the Android app](https://telescope.webcam/download/#android)) The virtual camera gets set up along the way. Windows asks for permission once and Linux asks for your password when you first start streaming.
+3. **Click Start streaming and pick Telescope as the camera** in Discord, Zoom, OBS or another app. Quit and reopen an app that was already running. ([Not in the list?](https://telescope.webcam/troubleshooting/not-in-camera-list/))
 
 ## More than a webcam
 
-Run up to four cameras at once, each as a separate webcam. Switch between [the lenses your phone shares with other apps](https://telescope.webcam/troubleshooting/missing-lenses-and-controls/) and change exposure, focus and zoom from the computer or from Preview on the phone. The phone's mic can be your microphone too, over USB or Wi-Fi like the picture.
+Run up to nine cameras at once, four as separate webcams or all in one picture. IP cameras work too. Switch between [the lenses your phone shares with other apps](https://telescope.webcam/troubleshooting/missing-lenses-and-controls/) and change exposure, focus and zoom from the computer or from Preview on the phone. If your phone films at 120 fps but only gives apps 30, **Overdrive** can unlock the faster rates. The phone's mic can be your microphone too, over USB or Wi-Fi like the picture.
 
 <table>
   <tr>
@@ -84,7 +84,7 @@ Yes, if it can use a webcam. Telescope is listed there as an ordinary camera and
 <details>
 <summary><b>I have an iPhone or a Mac.</b></summary>
 
-The phone app is Android only. An iPhone works [with the free LensLink app or from its browser](https://telescope.webcam/guides/iphone-webcam/).
+The phone app is Android only. On an iPhone, use [the free LensLink app or a page in the browser](https://telescope.webcam/guides/iphone-webcam/).
 
 The desktop app on macOS is a very early alpha, work in progress. There's no download and other apps can't use it as a camera yet ([running it from source](docs/development/building.md#macos)). If you're a developer or like to tinker and have a Mac, you can [work on it with me](https://telescope.webcam/help-out/#mac).
 </details>

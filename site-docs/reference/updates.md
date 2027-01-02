@@ -9,10 +9,10 @@ group = "The app"
 hint = "How both apps update"
 h1 = "Updates"
 lede = "Both apps check for a new version at launch and once a day."
-describes = "5.4"
+describes = "5.5"
 next = ["troubleshooting/start-and-update.md", "reference/privacy.md"]
 covers = ["rust/crates/system/src/updates.rs", "android/app/src/main/kotlin/com/telescope/Updater.kt"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Stable and nightly {#channels}
@@ -43,8 +43,6 @@ If the phone is behind the computer, the **Connection** card on the computer sho
 
 The phone and the computer need the same version. Both show a notice when they differ. It clears once they match, even while streaming.
 
-{% <upcoming version="5.5.0"> %}
-5.5.0 can't connect to an older version. After updating one app, update the other one too and streaming works again. You don't have to pair again.
-{% </upcoming> %}
+5.5.0 and newer can't connect to anything older. After updating one app, update the other one too and streaming works again. You don't have to pair again.
 
 The notice names the older side if both are stable or both nightly. With one of each it can't tell which is older and only shows that they differ.

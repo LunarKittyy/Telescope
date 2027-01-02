@@ -11,7 +11,7 @@ h1 = "Show paper or a whiteboard on a call"
 lede = "Point the camera at a page from any angle and viewers see it flat, as if they were looking straight at it."
 next = ["guides/several-cameras.md", "guides/presets-and-shortcuts.md", "reference/framing.md"]
 covers = ["rust/crates/effects/src/desk.rs"]
-checked = "cf78e81a2"
+checked = "cd7dcb73c"
 +++
 
 ## Point the camera {#aim .step}
@@ -20,7 +20,7 @@ Put the phone or camera where it sees the whole sheet or board. An angle is fine
 
 ## Switch Desk and document mode on {#switch-on .step}
 
-To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Desk and document mode** under **Camera** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
+Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Desk and document mode** under **Camera** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
 
 ## Mark the sheet {#mark .step}
 

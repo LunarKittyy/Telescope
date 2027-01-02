@@ -22,7 +22,7 @@ checked = "cf78e81a2"
 
 ## Where DroidCam is the better pick {#droidcam}
 
-- **A native iPhone app.** Telescope's phone app is Android only. An iPhone can stream [with the LensLink app or from its browser](@/guides/iphone-webcam.md), with less control.
+- **A native iPhone app.** Telescope's phone app is Android only. An iPhone can stream [with the LensLink app or from a page in the browser](@/guides/iphone-webcam.md), with less control.
 - **A Mac.** DroidCam works there through its OBS plugin. Telescope on macOS is a very early alpha, work in progress.
 - **OBS only setups.** Its plugin puts the phone straight into OBS as a source, up to 4K.
 - **A long history.** It's one of the original phone webcam apps and has millions of downloads.
@@ -31,16 +31,12 @@ checked = "cf78e81a2"
 
 - Free full resolution without a watermark, plus free manual exposure, focus and white balance
 - [Colour grading](@/guides/colour-grading.md), [background blur](@/guides/background.md), a green screen key and other effects on the computer
-- Up to [four cameras](@/guides/several-cameras.md), which can also be webcams, capture cards or older DSLRs
+- Up to [nine cameras](@/guides/several-cameras.md) at once: phones, webcams, capture cards or older DSLRs. Four can each show up as their own camera in your apps. The rest go into one picture or to programs such as OBS
 - Public source code for the phone app as well as the computer app (AGPL-3.0). DroidCam publishes its computer apps and OBS plugin.
-
-{% <upcoming version="5.5.0"> %}
-Up to nine cameras can run at once. The fifth to ninth have no virtual camera of their own and go into one picture or to programs such as OBS.
-{% </upcoming> %}
 
 ## Switching over {#switch}
 
-Follow [Linux](@/guides/phone-webcam-linux.md), [Windows](@/guides/phone-webcam-windows.md) or [iPhone](@/guides/iphone-webcam.md). In your apps pick **Telescope** as the camera instead of the DroidCam one.
+Follow the setup guide for [Linux](@/guides/phone-webcam-linux.md), [Windows](@/guides/phone-webcam-windows.md) or [iPhone](@/guides/iphone-webcam.md). In your apps pick **Telescope** as the camera instead of the DroidCam one.
 
 ## Where this comes from {#sources}
 

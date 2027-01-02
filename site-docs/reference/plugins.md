@@ -9,10 +9,10 @@ group = "The app"
 hint = "Switch parts on and off or add your own"
 h1 = "Plugins"
 lede = "Most of Telescope is plugins. Switch off what you don't use, switch on the extras or add ones other people made."
-describes = "5.4"
+describes = "5.5"
 next = ["guides/things-to-try.md", "reference/desktop-app.md"]
 covers = ["rust/crates/shell/src/plugins_tab.rs", "rust/crates/core/src/plugin_admin.rs", "rust/crates/plugin-host/src"]
-checked = "48c6c1683"
+checked = "cd7dcb73c"
 +++
 
 ## Switching plugins on and off {#switching-plugins-on-and-off}
@@ -72,11 +72,9 @@ Shared plugins come as a `.zip` file.
 
 **A plugin is a script that runs inside Telescope.** It can't open files, start programs or use the network, but it can change what your camera shows, control your phone and show notifications. Only install ones from someone you trust.
 
-{% <upcoming version="5.5.0"> %}
 The Plugins tab lists what an added plugin is allowed to do, like taking photos or stopping a stream. The list is under its name while the plugin is off and in its tooltip once it's on.
 
 A plugin's card can't open web pages or read your clipboard. Links from a plugin are buttons in a banner that you press.
-{% </upcoming> %}
 
 Updating
 : Install the new `.zip` the same way. Telescope shows a prompt before replacing the old one, keeps its settings and leaves the new version off until you decide to trust it.
@@ -87,9 +85,7 @@ Changed files
 A plugin that won't start
 : Telescope starts without it and shows a banner. Its tile shows what went wrong. It's in the diagnostics too, under **Updates & About** in settings.
 
-  {% <upcoming version="5.5.0"> %}
   If the plugin hides part of the picture, every camera is off until you click **Turn cameras on**. That happens at each start until the plugin works again, or you switch it off or remove it.
-  {% </upcoming> %}
 
 Vision pack files
 : **Install** also takes the vision download's `.zip` files (`Telescope-vision-…` or `Telescope-matting-…`). They aren't plugins and get installed in the background.
@@ -104,11 +100,9 @@ A plugin that gives a link to its source shows it next to its author. For plugin
 {% <fold title="Installing plugin updates without asking"> %}
 **Install updates without asking**, under **Added plugins**, installs new versions of the plugins you've switched on and switches them on again before you've seen them. Whoever controls a plugin's repository, including anyone who gets into the author's account, can then run new code on your computer. It's off by default and Telescope asks before turning it on. Leave it off unless you trust everyone behind your plugins.
 
-The new version runs from the next start, and the bar at the bottom counts it. Each release gets one try. If it fails or turns out to be a different plugin, Telescope doesn't try it again until the next release.
+The new version runs the next time Telescope starts. Each release gets one try. If it fails or turns out to be a different plugin, Telescope doesn't try it again until the next release.
 
-{% <upcoming version="5.5.0"> %}
 A new version that needs permissions the old one didn't have waits for you, and the old one stays on. Click **Review update** next to the plugin to see the new permissions.
-{% </upcoming> %}
 {% </fold> %}
 
 ## When a plugin crashes {#when-a-plugin-crashes}
