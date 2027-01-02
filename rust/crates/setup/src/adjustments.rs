@@ -524,21 +524,21 @@ fn row_tip_of(kind: Kind) -> String {
 /// A button's (icon, name, tooltip sentence).
 fn override_text(kind: Kind, o: Override) -> (&'static str, String, String) {
     match o {
-        Override::KeepFull => ("sparkle", tr("Use full quality"), tr("Runs effects at full quality until you close Telescope, even while frames run late.")),
+        Override::KeepFull => ("sparkle", tr("Use full quality"), tr("Run effects at full quality until you close Telescope, even while frames run late.")),
         Override::KeepBodies => ("framing", tr("Follow your body"), tr("Auto framing follows your body until you close Telescope, even while effects are lighter.")),
-        Override::KeepOnCard => ("chip", tr("Use graphics card"), tr("Runs effects on the graphics card until you close Telescope, even while it is busy.")),
-        Override::FixedBitrate => ("lock", tr("Use a fixed bitrate"), tr("Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection.")),
+        Override::KeepOnCard => ("chip", tr("Use graphics card"), tr("Run effects on the graphics card until you close Telescope, even while it is busy.")),
+        Override::FixedBitrate => ("lock", tr("Use a fixed bitrate"), tr("Make the phone send at a steady bitrate until you close Telescope, even on a slow connection.")),
         Override::OpenVideoSettings => ("sliders", tr("Open Video settings"), tr("Hardware acceleration is set there.")),
-        Override::TurnOffPower => ("power", tr("Turn this off"), tr("Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings.")),
-        Override::KeepPickedSize if matches!(kind, Kind::Lighter | Kind::ForMain) => ("lock", tr("Use what I picked"), tr("Sends the size and frame rate you picked until you close Telescope, even while frames run late.")),
-        Override::KeepPickedSize => ("lock", tr("Use the size I picked"), tr("Sends the size you picked until you close Telescope, even while frames run late.")),
-        Override::TryH265 => ("repeat", tr("Try again"), tr("Uses H.265 with this phone again within a few seconds.")),
+        Override::TurnOffPower => ("power", tr("Turn this off"), tr("Keep effects at full quality even when the computer is saving power. The setting is under Video in Settings.")),
+        Override::KeepPickedSize if matches!(kind, Kind::Lighter | Kind::ForMain) => ("lock", tr("Use what I picked"), tr("Send the size and frame rate you picked until you close Telescope, even while frames run late.")),
+        Override::KeepPickedSize => ("lock", tr("Use the size I picked"), tr("Send the size you picked until you close Telescope, even while frames run late.")),
+        Override::TryH265 => ("repeat", tr("Try again"), tr("Switch this phone back to H.265. It takes a few seconds.")),
         Override::TurnOff => ("power", tr("Turn this off"), match kind {
-            Kind::Effects => tr("Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."),
-            Kind::Heads => tr("Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."),
-            Kind::Balance => tr("Stops Telescope moving effects to the processor when the graphics card is busy, until you switch it back on under Video in Settings."),
-            Kind::StreamSize | Kind::Lighter | Kind::ForMain => tr("Stops Telescope asking phones for a smaller picture or a lower frame rate, until you switch it back on under Video in Settings."),
-            _ => tr("Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."),
+            Kind::Effects => tr("Keep effects at full quality even when frames run late. The setting is under Video in Settings."),
+            Kind::Heads => tr("Have Auto framing follow your body even while effects are lighter. The setting is under Video in Settings."),
+            Kind::Balance => tr("Keep effects on the graphics card even when it's busy. The setting is under Video in Settings."),
+            Kind::StreamSize | Kind::Lighter | Kind::ForMain => tr("Keep the picture size and frame rate you picked for your phones. The setting is under Video in Settings."),
+            _ => tr("Keep the bitrate and frame rate you picked. The setting is under Video in Settings."),
         }),
     }
 }
@@ -1057,7 +1057,7 @@ impl Plugin for AdjustmentsPlugin {
         PluginInfo {
             name: NAME.into(),
             title: n_("Adjustments").into(),
-            about: n_("Lists the changes Telescope makes for a smoother stream, with a button to undo each one.").into(),
+            about: n_("See what Telescope changed for a smoother stream and undo what you don't want.").into(),
             when_off: n_("Telescope still lowers effects, frame rate and bitrate as before.").into(),
             category: "extras".into(),
             cards_like: "streaming".into(),

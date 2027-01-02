@@ -101,7 +101,7 @@ With Photos
 : **Photos** is how many to take and **Every** the shortest time between them. **No wait** takes the next as soon as one is stacked. **Customise camera** sets shutter and ISO, starting at 10 s and ISO 800, and focus. Focus needs an up-to-date phone app and isn't available on a DSLR.
 
 Show the stack on the camera
-: Sends the stack to other apps instead of the live picture.
+: Send the stack to other apps instead of the live picture.
 
 Start and Stop
 : What's stacked is still there after stopping. A lucky run stopped early needs at least 3 good frames.

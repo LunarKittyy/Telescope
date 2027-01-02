@@ -177,7 +177,7 @@ export component UpdatesSettings inherits Card {
             current: channel;
             enabled: !busy;
             tip: @tr("Nightly");
-            tip-detail: @tr("Built from every change. Gets fixes first but is less tested.");
+            tip-detail: @tr("Built from every change. You get fixes first but it's less tested.");
             picked(i) => { root.channel-picked(i); }
         }
     }

@@ -206,7 +206,7 @@ impl Onboarding {
         } else if !self.vcam_checked {
             step("Virtual camera", tr("Checking…"), "status_dim", false, String::new(), false)
         } else if self.vcam_ready && self.linux && self.vcam.installed {
-            tipped(step("Virtual camera", tr("Installed. Asks for your password once."), "status_dim", true, String::new(), false),
+            tipped(step("Virtual camera", tr("Installed. Your password is needed once."), "status_dim", true, String::new(), false),
                    tr("It switches on with your first picture and at every startup after that, which needs your password once."))
         } else if self.vcam_ready {
             step("Virtual camera", tr("Installed."), "status_dim", true, String::new(), false)
@@ -791,7 +791,7 @@ mod tests {
     fn linux_tells_installed_from_loaded_from_blocked() {
         let mut env = Env::new();
         linux_vcam(&mut env, VcamState { ready: true, installed: true, ..Default::default() });
-        assert_eq!((env.step(0)["text"].as_str(), env.step(0)["done"].as_bool()), (Some("Installed. Asks for your password once."), Some(true)));
+        assert_eq!((env.step(0)["text"].as_str(), env.step(0)["done"].as_bool()), (Some("Installed. Your password is needed once."), Some(true)));
         assert!(env.step(0)["tip"].as_str().unwrap().contains("password"), "the first stream loads it");
         let command = "sudo mokutil --import /var/lib/dkms/mok.pub";
         linux_vcam(&mut env, VcamState { secure_boot: "not_enrolled".into(), command: command.into(), ..Default::default() });

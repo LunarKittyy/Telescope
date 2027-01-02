@@ -217,7 +217,7 @@ export component PresetsWindow inherits Rectangle {
                         text: root.can-undo ? @tr("Undo update") : @tr("Update");
                         enabled: root.can-update || root.can-undo;
                         tip: self.text;
-                        tip-detail: root.can-undo ? @tr("Gives the preset its settings from before the update.") : root.can-update ? @tr("Save how everything is set now in this preset, for the cards that are on.") : @tr("Nothing has changed since it was saved.");
+                        tip-detail: root.can-undo ? @tr("Go back to the settings the preset had before the update.") : root.can-update ? @tr("Save how everything is set now in this preset, for the cards that are on.") : @tr("Nothing has changed since it was saved.");
                         clicked => { root.update-or-undo(); }
                     }
                     if root.tools: IconButton {
@@ -232,7 +232,7 @@ export component PresetsWindow inherits Rectangle {
                         icon: Icons.keyboard;
                         label: @tr("Keyboard shortcut");
                         tip: @tr("Keyboard shortcut");
-                        tip-detail: @tr("Opens it in Settings.");
+                        tip-detail: @tr("Set a shortcut for this preset in Settings.");
                         tip-keys: Shortcuts.choice-chips("presets.apply", root.name, Shortcuts.version);
                         clicked => { Shortcuts.open-for("presets.apply", root.name); }
                     }
