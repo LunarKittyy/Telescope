@@ -68,7 +68,7 @@ Click **Start streaming**{{ <button_icon name="play" /> }}. Telescope has to be 
 
 {% <trouble> %}
 "Can't reach the phone"
-: Tailscale has to be connected on the phone. Android can stop it to save battery. Set its battery use to unrestricted in Android's app settings, and see [keeping the phone streaming](@/guides/keep-the-phone-streaming.md) for Telescope's own.
+: Tailscale has to be connected on the phone. Android can stop it to save battery. Set its battery use to unrestricted in Android's app settings. Do the same for Telescope, as shown in [Keep the phone streaming](@/guides/keep-the-phone-streaming.md).
 
 The picture lags or drops
 : Set **Bitrate** on the **Stream output** card to **Dynamic**, then try a lower **Resolution**. The next step shows whether the connection is slow because of a relay.
@@ -94,4 +94,4 @@ Look at several answers. The first few can be relayed while Tailscale is looking
 ## Things to do with it {#ideas}
 
 - **A friend as a guest.** Their phone becomes a camera in your OBS and looks sharper than a captured video call. Share your computer with them in Tailscale and have them share the phone with you. None of your other devices are shared that way. The pairing code works like a password. Only show it to the person who should scan it.
-- **Showing someone something.** Pair your phone with their Telescope and use your camera.
+- **Your phone as their camera.** Pair your phone with Telescope on their computer and your camera shows up there.

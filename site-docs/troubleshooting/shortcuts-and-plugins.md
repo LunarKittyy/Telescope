@@ -43,7 +43,7 @@ Windows gives the key to the other program, even with Telescope in front. Pick a
 Keys that work everywhere go through your desktop. Not every desktop has that.
 
 Plasma, GNOME or Hyprland
-: It works on Plasma 5.27, GNOME 48 and Hyprland or newer. The desktop shows its prompt once and you may have declined it. On Plasma click **Open** next to **Desktop shortcut settings** to set the key.
+: It works on Plasma 5.27 or newer, GNOME 48 or newer and Hyprland. The desktop shows its prompt once and you may have declined it. On Plasma click **Open** next to **Desktop shortcut settings** to set the key.
 
 {% <pictures> %}
 {{ <picture src="steps/shortcut-open.webp" alt="The Keyboard shortcuts page with the Open button outlined" /> }}
@@ -68,7 +68,7 @@ Background works on any processor.
 
 ## "MediaPipe didn't load on this computer." {#mediapipe}
 
-On Linux a graphics library can be missing too. If the diagnostics (**Copy** in **Updates & About**{{ <button_icon name="download" /> }}) show `libEGL.so.1 missing` or `libGLESv2.so.2 missing`, install `libegl1` and `libgles2` (Debian, Ubuntu) or `libglvnd-egl` and `libglvnd-gles` (Fedora), then restart Telescope.
+On Linux a graphics library may be missing. If the diagnostics (**Copy** in **Updates & About**{{ <button_icon name="download" /> }}) show `libEGL.so.1 missing` or `libGLESv2.so.2 missing`, install `libegl1` and `libgles2` (Debian, Ubuntu) or `libglvnd-egl` and `libglvnd-gles` (Fedora), then restart Telescope.
 
 ## A plugin you added won't switch on {#added}
 

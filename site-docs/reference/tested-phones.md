@@ -17,7 +17,7 @@ checked = "cd7dcb73c"
 
 ## The list {#list}
 
-Phones differ in which lenses and controls the maker lets other apps use. **Yes** means it worked, **Partly** means with limits (explained underneath), and **Not known** means nobody has checked yet.
+Phones differ in which lenses and controls the maker lets other apps use. **Yes** means it worked. If nobody has streamed with the phone yet, it means the phone reports it. **Partly** means with limits (explained underneath) and **Not known** means nobody has checked yet.
 
 {% <fold title="What the columns and notes mean"> %}
 - **Lenses:** The ones in the lens picker.

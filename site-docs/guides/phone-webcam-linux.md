@@ -111,7 +111,7 @@ The app isn't from the Play Store. Android shows a prompt before installing it. 
 
 {% <trouble> %}
 I have an iPhone
-: Use [the LensLink app or its browser](@/guides/iphone-webcam.md) instead.
+: Use [the LensLink app or the iPhone's browser](@/guides/iphone-webcam.md) instead.
 
 I can't install apps on this phone
 : With Android 12 or newer it can stream over a cable without the app. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
@@ -124,7 +124,7 @@ Android won't install it
 
 The checklist Telescope opens with shows a pairing code under **Connect your phone**. Open Telescope on the phone, tap **Scan the code**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it. The phone's own camera app can't read this one.
 
-To pair from somewhere else, click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. A phone that already has a computer paired shows **Pair a computer** instead of **Scan the code**.
+To pair without the checklist, click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. A phone that already has a computer paired shows **Pair a computer** instead of **Scan the code**.
 
 {{ <howto name="pair-a-phone" alt="Pairing from the first screen. Add a source is clicked on the computer and a code appears. Scan the code is tapped in the phone app and the phone scans the code. The computer then shows it's paired." /> }}
 
@@ -145,7 +145,7 @@ I want to use a cable
 
 ## Start streaming {#start .step}
 
-Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The first time, a password prompt appears to switch the virtual camera on. From the setup checklist, the camera is then switched on at every startup. To turn that off, switch off **Load when the computer starts** under **Virtual camera & phone** in Settings. Elsewhere, leave **Also switch it on at every startup** ticked to only do that once.
+Click **Start streaming**{{ <button_icon name="play" /> }} at the top right. The first time, a password prompt appears to load the virtual camera, the webcam your apps see. That doesn't turn on your phone's camera. If you see **Also switch it on at every startup**, leave it ticked. The virtual camera then loads whenever the computer starts and you don't need the password again. To stop that, switch off **Load when the computer starts** under **Virtual camera & phone** in Settings.
 
 {% <pictures> %}
 {{ <picture src="steps/start-streaming.webp" alt="The top right of the window with Start streaming outlined" /> }}

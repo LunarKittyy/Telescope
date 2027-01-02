@@ -1,12 +1,12 @@
 +++
 title = "Use Telescope with OBS"
-description = "Use Telescope in OBS as a webcam or a video source. Spout, PipeWire, Flatpak."
+description = "Use Telescope in OBS as a webcam or send the picture straight to OBS. Spout, PipeWire, Flatpak."
 weight = 8
 
 [extra]
 nav = "Telescope with OBS"
 group = "Set up"
-hint = "As a webcam or as a video source"
+hint = "As a webcam or straight into OBS"
 h1 = "Telescope with OBS"
 lede = "Add Telescope to a scene as a webcam. There's also a way to hand OBS the picture directly."
 next = ["guides/several-cameras.md", "guides/phone-microphone.md", "reference/sources.md", "troubleshooting/not-in-camera-list.md"]
@@ -56,7 +56,7 @@ With [several cameras](@/guides/several-cameras.md) running, each has its own de
 
 ## Send the picture straight to OBS {#spout-send}
 
-OBS can also take the picture as a video source. It can be see-through behind you, to [put yourself over a game or your screen](@/guides/over-a-game.md).
+OBS can also get the picture without the webcam in between. The background can then be see-through, which lets you [put yourself over a game or your screen](@/guides/over-a-game.md).
 
 1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Switch on **Spout send** (**PipeWire output** on Linux) under **Streaming**, then click **Restart now**.
 2. Start the stream and switch on **Share this stream** on that card.

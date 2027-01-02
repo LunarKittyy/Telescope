@@ -39,7 +39,7 @@ Removing a phone
 : **Remove** deletes the phone and its settings after asking. A phone that dropped the pairing or was reinstalled gets its old settings back when you pair it again, as long as it's still in the list. A computer you remove on the phone stays removed, also with the cable in, until you pair it again. If you remove a phone that's plugged in, it's only added again once you unplug it and plug it back in.
 
 A browser camera or webcam you picked
-: Telescope picks it again at the next start. You see a phone until it turns up. Picking something else cancels that.
+: Telescope picks it again at the next start. Until it turns up, one of your phones is selected instead. Picking something else cancels that.
 
 The question mark button{{ <button_icon name="help" /> }} on the **Connection** card opens the setup checklist again.
 

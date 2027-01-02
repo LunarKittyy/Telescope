@@ -84,4 +84,4 @@ The app doesn't list the microphone
 
 ## Want only the mic? {#mic-only .step}
 
-Click the camera button{{ <button_icon name="camera" /> }} under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**. That's saved for the phone until you turn the camera back on. If an app opening the camera starts the stream, the camera is on.
+Click the camera button{{ <button_icon name="camera" /> }} under the preview to turn the phone's camera off. The sound carries on and apps see a waiting screen. If you press it before starting, the big button reads **Start mic only**. That's saved for the phone until you turn the camera back on. If the stream starts by itself because an app opened the Telescope camera, the phone's camera is on.

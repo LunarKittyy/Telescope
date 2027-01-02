@@ -100,4 +100,4 @@ Flip upside down
 Any way
 : Turns it upright at every quarter turn. The picture changes shape while you stream.
 
-It follows gravity, however you held the phone when you started. A flat phone leaves the last turn in place. A rotation you pick yourself is added on top.
+It follows gravity, however you held the phone when you started. When the phone lies flat, the picture stays the way it was turned last. A rotation you pick yourself is added on top.

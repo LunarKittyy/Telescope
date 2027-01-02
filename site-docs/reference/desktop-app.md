@@ -98,11 +98,11 @@ The **Keyboard shortcuts**{{ <button_icon name="keyboard" /> }} tab in Settings 
 
 Each shortcut has its own settings. One key can raise exposure by 1 while another lowers it by 0.3. A switch can toggle or work only while the key is held, like **Mute** as push to talk.
 
-With two or more cameras, shortcuts for the camera, its picture and its effects also have a **Camera** list. **The one in the preview** follows whichever camera is in the preview. A camera you pick there has to be streaming. If it hasn't streamed since Telescope started and only one other camera does, simple ones like the torch or exposure run on that camera and the status bar names it.
+With two or more cameras, shortcuts for the camera, its picture and its effects also have a **Camera** list. With **The one in the preview**, the shortcut changes the camera you have in the preview when you press it. A camera you pick there has to be streaming. If it hasn't streamed since Telescope started and only one other camera does, simple ones like the torch or exposure run on that camera and the status bar names it.
 
 **Notify when one runs** shows a quick confirmation while Telescope is in the background. It's off by default.
 
-Shortcuts also work while another app is in front:
+Whether shortcuts also work while another app is in front depends on your system:
 
 | System | How |
 |---|---|
@@ -142,4 +142,4 @@ The **General**{{ <button_icon name="sliders" /> }} tab has **Higher contrast**,
 
 ## Plugins and MCP {#plugins}
 
-Most of the app is plugins: see [plugins](@/reference/plugins.md). An AI app can read and change settings through the [MCP server](@/reference/mcp.md).
+You can switch off parts of Telescope you don't use and add ones other people made: see [plugins](@/reference/plugins.md). An AI app can read and change settings through the [MCP server](@/reference/mcp.md).

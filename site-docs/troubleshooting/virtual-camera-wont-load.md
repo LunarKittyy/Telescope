@@ -140,7 +140,7 @@ Restart the computer after it.
 
 ## "Another app is already sending its picture" {#taken}
 
-Only one program can send a picture to a virtual camera at a time. Stop the one that has it, for example OBS with its virtual camera on **Telescope** or Telescope of another person who is signed in too.
+Only one program can send a picture to a virtual camera at a time. Stop the one that has it, for example OBS with its virtual camera on **Telescope** or a Telescope that someone else who is signed in has open.
 
 ## The camera is gone after a restart {#after-restart}
 

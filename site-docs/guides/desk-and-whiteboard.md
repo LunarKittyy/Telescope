@@ -20,7 +20,7 @@ Put the phone or camera where it sees the whole sheet or board. An angle is fine
 
 ## Switch Desk and document mode on {#switch-on .step}
 
-To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Desk and document mode** under **Camera** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
+Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Desk and document mode** under **Camera** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
 
 ## Mark the sheet {#mark .step}
 

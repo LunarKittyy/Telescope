@@ -22,7 +22,7 @@ An earlier Telescope is usually still running without a window. Restart the comp
 {{ <picture src="steps/end-task.webp" alt="A list of running programs with TelescopeDesktop picked and End task outlined" caption="Task Manager on Windows" /> }}
 {% </pictures> %}
 
-If you see the message again, another program is using port 47823. Telescope needs that one to run only once.
+If you see the message again, another program is using port 47823. Close that program. Telescope uses the port to make sure only one copy of it runs.
 
 On Linux, opening Telescope again closes the stuck one after 90 seconds. Until then you see a "Telescope is still starting" notification.
 {% </first> %}

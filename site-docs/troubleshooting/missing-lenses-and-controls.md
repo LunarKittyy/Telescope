@@ -39,7 +39,7 @@ Brightness
 : Only works while **Exposure** is on **Auto**.
 
 Hold
-: This lens can't lock the automatic exposure, focus or white balance.
+: Greyed out when the lens can't lock the automatic exposure, focus or white balance.
 
 Zoom and Pan on the **Transforms** card
 : Auto framing is moving them. Switch it off on its card to use your own zoom and pan.

@@ -24,9 +24,9 @@ A source you haven't named is called by what Telescope can find out about it, li
 
 ## Phone with the Telescope app {#android}
 
-An Android 8 or newer phone, over Wi-Fi, USB or [away from home](@/guides/away-from-home.md). This is the source with the most controls: lenses, exposure, focus, zoom, the mic and photos. See [Camera and quality](@/reference/camera.md) and [pairing](@/reference/connection.md).
+An Android 8 or newer phone, over Wi-Fi or USB. It also works [away from home](@/guides/away-from-home.md). This is the source with the most controls: lenses, exposure, focus, zoom, the mic and photos. See [Camera and quality](@/reference/camera.md) and [pairing](@/reference/connection.md).
 
-Pick **Android**, then **Telescope app**. Phones with Telescope open on your network show up at the top under **Found on your network** with an **Add** button, above the QR code. Pairing that way shows the same six-digit code on both screens. **Telescope app over USB** is for the cable without USB debugging, on Linux only. Open Telescope on the phone when it asks and accept. After that it connects every time the phone is plugged in. [The USB link](@/reference/linux.md#usb-link) has the catch. The name phones show for your computer is under **This computer** on the **Sources**{{ <button_icon name="devices" /> }} tab in Settings.
+Pick **Android**, then **Telescope app**. Phones with Telescope open on your network show up at the top under **Found on your network** with an **Add** button, above the QR code. Pairing that way shows the same six-digit code on both screens. **Telescope app over USB** is for the cable without USB debugging, on Linux only. Open Telescope on the phone when it asks and accept. After that it connects every time the phone is plugged in. The phone's file transfer doesn't work while Telescope uses the cable this way. [The USB link](@/reference/linux.md#usb-link) explains how to get it back. The name phones show for your computer is under **This computer** on the **Sources**{{ <button_icon name="devices" /> }} tab in Settings.
 
 {% <pictures> %}
 {{ <picture src="steps/add-source-phone.webp" alt="The Android step of Add a source with Telescope app outlined" /> }}
@@ -84,7 +84,7 @@ Big sizes
 : Larger sizes often arrive compressed (MJPEG), because a USB 2 webcam can't usually fit raw 1080p at 30 fps through the cable.
 
 Unplugging
-: A camera unplugged while streaming stays put. Apps see the wait screen until it's back. An idle one disappears from the source picker.
+: A camera unplugged while streaming stays in the source picker. Apps see the wait screen until it's back. An idle one disappears from the source picker.
 
 In use elsewhere
 : On Linux only one app can have a webcam at a time, and Windows sometimes shares it. The **Connection** card reports it, with the other app's name if it can tell, and Telescope starts as soon as it's free.
@@ -101,7 +101,7 @@ Not listed
 
 ### DSLR live view {#dslr-live-view}
 
-Linux has everything it needs built in. Windows uses its own camera driver, for Nikon and Canon cameras in PTP mode.
+It uses what Linux and Windows already have. On Windows it works with Nikon and Canon cameras in PTP mode.
 
 Picture
 : Small, about 640x426 at 30 fps on one older DSLR.
@@ -164,11 +164,11 @@ The **Stream output** card has resolution, frame rate and a **Quality** choice o
 
 If you tap **Arm Remote Start** in LensLink, Start in Telescope turns the camera on and Stop turns it off.
 
-LensLink has to send H.264 in standard colour. Turn off HEVC, HDR and Log if Telescope shows a message about the format. To hide it, switch off **LensLink Camera** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
+LensLink has to send H.264 in standard colour. Turn off HEVC, HDR and Log if Telescope shows a message about the format. If you don't use LensLink, switch off **LensLink Camera** in Settings, under **Plugins**{{ <button_icon name="plug" /> }}.
 
 ## iPhone with Moblin {#moblin}
 
-For an iPhone you already stream with.
+For people who already stream with the Moblin app on their iPhone.
 
 Telescope receives the Mobcam stream of [Moblin](https://github.com/eerimoq/moblin) over a USB cable. It's a Lab plugin and may change. You get the picture and the sound, without camera controls. Mobcam needs Moblin 34.2137.0 or newer.
 
@@ -183,7 +183,7 @@ Moblin's sound works with the **Microphone** card, in time with the picture. Its
 
 ## Network stream {#network-stream}
 
-For video that an app or IP camera sends over the network by RTSP, SRT, RTMP or HTTP, such as most IP cameras, Larix or Moblin. It's a Lab plugin. Choose **Add a source**{{ <button_icon name="plus" /> }}, **Network stream** and then the kind of stream.
+For video from most IP cameras and apps like Larix or Moblin, sent over the network by RTSP, SRT, RTMP or HTTP. It's a Lab plugin. Choose **Add a source**{{ <button_icon name="plus" /> }}, **Network stream** and then the kind of stream.
 
 {{ <howto name="add-a-network-stream" alt="Adding an RTSP camera. The plus in Connection is clicked and Network stream is picked. The camera's address is typed and Add is clicked. The camera shows up in the list." /> }}
 
@@ -199,7 +199,7 @@ RTMP
 HTTP
 : A live stream with an `http://` or `https://` address, like `http://192.168.1.20:8080/video`. HLS (`.m3u8`), MPEG-TS, FLV, MP4 and Matroska streams work, and so does MJPEG from IP Webcam, ESP32 camera boards, OctoPrint and older IP cameras. A user name and password go in the address as `user:password@` and are saved like RTSP's. `https://` works if the certificate is trusted.
 
-Encrypted streams don't work and there are no photos. Camera settings are only there for cameras with the camera API, described below. A firewall has to let the SRT or RTMP port through, which only listens while the source is streaming. Rename, hide or remove it in the **Sources**{{ <button_icon name="devices" /> }} tab.
+RTSP, SRT and RTMP streams only work unencrypted. There are no photos. Camera settings are only there for cameras with the camera API, described below. A firewall has to let the SRT or RTMP port through, which only listens while the source is streaming. Rename, hide or remove it in the **Sources**{{ <button_icon name="devices" /> }} tab.
 
 HLS comes in parts and is usually a few seconds behind, or about one second with low-latency HLS. If it has several qualities, Telescope picks the one that fits your canvas size. An address that answers with one JPEG each time, like an ESP32 board's `/capture`, is asked for a new picture 5 times a second. Recordings and encrypted streams don't play.
 
@@ -215,7 +215,7 @@ If you build or program a camera yourself, like an ESP32 board, give it [Telesco
 
 ## Android through scrcpy {#android-through-scrcpy}
 
-The camera and mic of an Android 12 or newer phone without the Telescope app on it, over USB or Wi-Fi with USB debugging on. Under **Add a source** pick **Android**, then **scrcpy**. It puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone while streaming. It isn't marked Lab, but Plugins tags it **Limited** because some things will never work.
+The camera and mic of an Android 12 or newer phone without the Telescope app on it, over USB or Wi-Fi with USB debugging on. Under **Add a source** pick **Android**, then **scrcpy**. It puts [scrcpy](https://github.com/Genymobile/scrcpy)'s small server on the phone while streaming. Plugins tags it **Limited** because it can't offer exposure, focus or photos.
 
 **Over USB:**
 

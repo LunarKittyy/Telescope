@@ -18,7 +18,7 @@ checked = "cd7dcb73c"
 
 ## The AppImage {#appimage}
 
-`Telescope-x86_64.AppImage` needs Ubuntu 22.04, Debian 12, Fedora 36 or newer, and `libfuse2` doesn't need to be installed. Make it executable with `chmod +x`, or in your file manager's Properties.
+`Telescope-x86_64.AppImage` needs Ubuntu 22.04, Debian 12, Fedora 36 or newer. You don't have to install `libfuse2`. Make it executable with `chmod +x`, or in your file manager's Properties.
 
 Put it in a folder you can write to, like `~/Applications`. Updating replaces the file there and removes the old one once the new one has started. In a folder you can't write to, **Update** opens the download page.
 
@@ -77,9 +77,9 @@ sudo pacman -S android-tools     # Arch
 
 ## The direct USB link {#usb-link}
 
-Telescope can talk to a phone with USB debugging off over USB itself, through Android's accessory mode. A phone with USB debugging on goes through `adb` instead, and Telescope leaves it in its usual USB mode for adb. The direct link needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, only adb works.
+Telescope can talk to a phone with [USB debugging](@/guides/usb-debugging.md) off over USB itself, through Android's accessory mode. A phone with USB debugging on goes through `adb` instead, and Telescope leaves it in its usual USB mode for adb. The direct link needs a one-time udev rule that gives the phone only to the person logged in at the computer. Over SSH with nobody at the desk, only adb works.
 
-It works without [USB debugging](@/guides/usb-debugging.md). Click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and then **Telescope app over USB**. Open Telescope on the phone when prompted and accept. After that the phone connects every time it's plugged in.
+Click **Add a source**{{ <button_icon name="plus" /> }}, pick **Android** and then **Telescope app over USB**. Open Telescope on the phone when prompted and accept. After that the phone connects every time it's plugged in.
 
 Linux has to allow it once. The dialog includes it in a step called **Just one more step**, with a password prompt. You can also click **Set up** on the **USB link** row under **Virtual camera & phone**{{ <button_icon name="phone" /> }}. The password prompt that loads the camera can write the rule too. If neither has happened, a banner with **Set up** shows once when your paired phone is on the cable.
 

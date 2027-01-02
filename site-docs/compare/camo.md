@@ -22,9 +22,8 @@ checked = "cf78e81a2"
 
 ## Where Camo is the better pick {#camo}
 
-- **A Mac or an iPhone.** Camo has native apps for both. Telescope's phone app is only for Android. An iPhone needs [the LensLink app or its browser](@/guides/iphone-webcam.md), with fewer camera controls on the computer than an Android phone. macOS is a very early alpha, work in progress.
+- **A Mac or an iPhone.** Camo has native apps for both. Telescope's phone app is only for Android. An iPhone needs [the LensLink app or a page in the browser](@/guides/iphone-webcam.md), with fewer camera controls on the computer than an Android phone. macOS is a very early alpha, work in progress.
 - **Scenes.** Its scene editor, ready-made scenes, overlays and in-app recording go further than Telescope's [name tag](@/reference/effects.md#name-tag).
-- **A generous free tier.** Background blur and replace, all the phone's lenses and manual controls are free there too.
 
 ## What Telescope adds {#telescope}
 
@@ -35,7 +34,7 @@ checked = "cf78e81a2"
 
 ## Switching over {#switch}
 
-Follow [Linux](@/guides/phone-webcam-linux.md), [Windows](@/guides/phone-webcam-windows.md) or [iPhone](@/guides/iphone-webcam.md). In your apps pick **Telescope** as the camera instead of Camo.
+Follow the setup guide for [Linux](@/guides/phone-webcam-linux.md), [Windows](@/guides/phone-webcam-windows.md) or [iPhone](@/guides/iphone-webcam.md). In your apps pick **Telescope** as the camera instead of Camo.
 
 ## Where this comes from {#sources}
 

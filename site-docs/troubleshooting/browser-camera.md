@@ -8,7 +8,7 @@ nav = "Browser camera"
 group = "Features"
 hint = "The page won't load or the video won't start"
 h1 = "The browser camera doesn't work"
-lede = "For an iPhone, an iPad or anything else that streams from its browser."
+lede = "For when you use the camera of an iPhone, iPad, other phone, tablet or laptop through a web page."
 covers = ["rust/crates/link/web", "rust/crates/link/src/browser"]
 checked = "cd7dcb73c"
 +++

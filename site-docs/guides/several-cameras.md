@@ -50,8 +50,8 @@ A row of small tiles shows every stream and where it goes. Click a tile to get t
 OBS can also get each camera [as its own video source](@/guides/obs.md#spout-send), without the extra virtual cameras. Use **PipeWire output** on Linux or **Spout send** on Windows and switch on **Share this stream** for each camera.
 
 {% <trouble> %}
-The phone won't join
-: It needs to be paired first. A webcam that another app is using can't start either.
+A camera won't start
+: A phone needs to be paired first. A webcam can't start while another app is using it.
 
 Every camera shows the first one's picture in your browser
 : Happens on Windows 10 with cameras set up in Telescope 5.4.1 or older.

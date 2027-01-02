@@ -18,7 +18,7 @@ checked = "cd7dcb73c"
 ## Pick the way that fits {#pick .step}
 
 **Background**
-: Needs nothing but your camera. Blurs the room or puts a picture there. Edges and hair are good (better with High quality). It works the computer harder and can need a download.
+: Needs nothing but your camera. Blurs the room or puts a picture there. Edges and hair are good (better with High quality). It works the computer harder and only High quality needs a download.
 
 **Chroma key**
 : Needs a green or blue screen. Swaps the screen for a colour or a picture. Edges are sharper if the screen is lit evenly, it's much easier on the computer and there's nothing to download.
@@ -27,7 +27,7 @@ Neither one is a privacy tool. The room can still show for a moment or at the ed
 
 ## Background: switch it on {#background .step}
 
-1. To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Background** under **Look**.
+1. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Background** under **Look**.
 2. Press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
 3. On the Background card pick **Blur** or **Picture**. For a picture, choose a PNG, JPEG, WebP or BMP file.
 
@@ -43,7 +43,7 @@ Background works without a download. The outline follows your hair and hands and
 
 {% <trouble> %}
 My hair or hands get cut off
-: Switch on **High quality cutout** on the card. It's a second download (about 22 MB on Linux, 18 MB on Windows) and uses more of the processor. Better light on you also helps.
+: Switch on **High quality cutout** on the card. It's a download (about 22 MB on Linux, 18 MB on Windows) and uses more of the processor. Better light on you also helps.
 
 **High quality cutout** won't download
 : The download is only for 64-bit Intel and AMD computers.
@@ -52,7 +52,7 @@ My hair or hands get cut off
 ## Or use a green screen {#chroma-key .step}
 
 1. Hang the screen and light it as evenly as you can.
-2. To switch it on, click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Chroma key** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
+2. Click the settings button{{ <button_icon name="sliders" /> }} next to **Start streaming** and open **Plugins**{{ <button_icon name="plug" /> }}. Turn on **Chroma key** under **Look** then press **Restart now** in the bar at the bottom. A running stream stops for a few seconds.
 3. Under **Screen** pick **Green** or **Blue**. If your screen is another shade, pick **Picked** and click the screen in the preview.
 4. Choose a **Colour** or a **Picture** to go behind you.
 5. Raise **Tolerance**{{ <button_icon name="sliders" /> }} until the creases disappear. Lower it if bits of you vanish. **Spill**{{ <button_icon name="tint" /> }} takes the green glow off your skin.

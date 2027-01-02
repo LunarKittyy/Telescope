@@ -100,7 +100,7 @@ A plugin that gives a link to its source shows it next to its author. For plugin
 {% <fold title="Installing plugin updates without asking"> %}
 **Install updates without asking**, under **Added plugins**, installs new versions of the plugins you've switched on and switches them on again before you've seen them. Whoever controls a plugin's repository, including anyone who gets into the author's account, can then run new code on your computer. It's off by default and Telescope asks before turning it on. Leave it off unless you trust everyone behind your plugins.
 
-The new version runs from the next start, and the bar at the bottom counts it. Each release gets one try. If it fails or turns out to be a different plugin, Telescope doesn't try it again until the next release.
+The new version runs the next time Telescope starts. Each release gets one try. If it fails or turns out to be a different plugin, Telescope doesn't try it again until the next release.
 
 A new version that needs permissions the old one didn't have waits for you, and the old one stays on. Click **Review update** next to the plugin to see the new permissions.
 {% </fold> %}

@@ -94,7 +94,7 @@ Adjustments
   - **Dynamic** lowers the bitrate or frame rate.
   - A hot phone lowers its frame rate.
   - Video decoding moves back to the processor.
-  - The phone sends a smaller picture than the camera can use anyway, such as 4K into a 1080p camera. Your choice stays saved.
+  - If the phone's picture is bigger than the virtual camera can use, such as 4K into a 1080p camera, the phone sends a smaller one. Your choice stays saved.
   {% </fold> %}
 
   {% <fold title="The falling behind banner"> %}

@@ -137,7 +137,7 @@ Canvas size
 
 ## Format and bandwidth {#format-and-bandwidth}
 
-Leave this on **Light** unless you have a reason to change it.
+Leave this on **Light**. **Heavy** is for sharper fast motion and needs USB or strong Wi-Fi.
 
 | Format | Good for | Needs |
 |---|---|---|

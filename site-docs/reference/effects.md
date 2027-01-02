@@ -45,7 +45,7 @@ Datamosh
 
 The shot of the empty room isn't saved. Take it again after the phone moves.
 
-An effect stays on its camera when you select another one. Each camera has its own empty room, clones and light trails. The empty room and the clones also stay when the stream restarts, until you close Telescope.
+An effect stays on its camera when you select another one. Each camera has its own shot of the empty room, its own clones and its own light trails. The empty room and the clones also stay when the stream restarts, until you close Telescope.
 
 After you zoom or flip the picture, the empty room and the clones no longer match it and aren't used. They work again when you go back to the old view.
 

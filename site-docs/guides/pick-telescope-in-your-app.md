@@ -59,7 +59,7 @@ Add a **Video Capture Device** source and pick Telescope as the device.
 {{ <picture src="steps/obs-device.webp" alt="The source's properties in OBS with Telescope (Windows Virtual Camera) outlined as the device" caption="The device to pick" /> }}
 {% </pictures> %}
 
-[Telescope with OBS](@/guides/obs.md) has every step, and a see-through background.
+[Telescope with OBS](@/guides/obs.md) shows every step and how to get a see-through background.
 
 ## Calls in a browser {#browser}
 

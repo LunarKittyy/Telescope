@@ -75,7 +75,7 @@ The app isn't from the Play Store. Android shows a prompt before installing it. 
 
 {% <trouble> %}
 I have an iPhone
-: Use [the LensLink app or its browser](@/guides/iphone-webcam.md) instead.
+: Use [the LensLink app or the iPhone's browser](@/guides/iphone-webcam.md) instead.
 
 I can't install apps on this phone
 : With Android 12 or newer it can stream over a cable without the app. [USB debugging](@/guides/usb-debugging.md) has to be on. You get the picture and the mic without the phone's camera controls.
@@ -88,7 +88,7 @@ Android won't install it
 
 The checklist Telescope opens with shows a pairing code under **Connect your phone**. Open Telescope on the phone, tap **Scan the code**{{ <button_icon name="qr_scan" app="phone" /> }} and scan it. The phone's own camera app can't read this one.
 
-To pair from somewhere else, click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. A phone that already has a computer paired shows **Pair a computer** instead of **Scan the code**.
+To pair without the checklist, click **Add a source**{{ <button_icon name="plus" /> }}, then **Android** and **Telescope app**. If the phone has Telescope open on the same Wi-Fi it's also listed at the top under **Found on your network**, with an **Add** button. A phone that already has a computer paired shows **Pair a computer** instead of **Scan the code**.
 
 {{ <howto name="pair-a-phone" alt="Pairing from the first screen. Add a source is clicked on the computer and a code appears. Scan the code is tapped in the phone app and the phone scans the code. The computer then shows it's paired." /> }}
 

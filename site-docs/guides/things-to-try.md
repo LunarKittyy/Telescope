@@ -129,7 +129,7 @@ The controls for lining the phones up are in [3D from two phones](@/reference/la
 
 ### Switch between you and a whiteboard {#switch-between-you-and-a-whiteboard}
 
-Save one scene with you talking and another with the whiteboard behind you, cut out and straightened.
+Save one preset with you talking and another that shows only the whiteboard, straightened.
 
 1. Switch on **Desk and document mode** under **Camera** and click **Restart now**.
 2. Start the stream, set up the picture for talking, click **Presets**{{ <button_icon name="bookmark" /> }} and save it as "Talking".
@@ -141,7 +141,7 @@ Save one scene with you talking and another with the whiteboard behind you, cut 
 {{ <picture src="steps/desk-mark.webp" alt="The Desk mode card with the Mark the sheet button outlined" /> }}
 {% </pictures> %}
 
-With two cameras, put Desk mode on the board's one and combine them in [one picture](@/guides/several-cameras.md).
+With two cameras, put Desk mode on the one that sees the board and combine them in [one picture](@/guides/several-cameras.md).
 
 ### Stand in front of your game or slides {#stand-in-front-of-your-game}
 
@@ -153,7 +153,7 @@ Their camera shows up in your OBS looking much sharper than a screen-captured vi
 
 ### Use a friend's iPhone as a second camera {#use-a-friends-iphone-as-a-second-camera}
 
-Nothing to install on their phone. Open **Cameras**{{ <button_icon name="grid" /> }}, click an empty place, pick **Browser camera** and let them scan the code and tap **Start**. Their browser warns that the connection isn't private the first time, which is [expected](@/guides/iphone-webcam.md#open). Do the same for each friend, since a second device that scans the same code takes over that camera. Press **New link** on the card when the evening's over, as their link works until then.
+Nothing to install on their phone. Open **Cameras**{{ <button_icon name="grid" /> }}, click an empty place, pick **Browser camera** and let them scan the code and tap **Start**. Their browser warns that the connection isn't private the first time, which is [expected](@/guides/iphone-webcam.md#open). Do the same for each friend, since a second device that scans the same code takes over that camera. Their link works until you press **New link** on the card. Do that when you're done.
 
 ### Let an AI app set your colours {#ask-an-ai-app-to-tune-your-look}
 

@@ -60,7 +60,7 @@ Pick **Spout2 Capture**. Choose the sender called **Telescope** with your camera
 
 {% <trouble> %}
 My room is still there
-: On Windows, check **Composite mode**. Then check that the source isn't the **Telescope** webcam and that **Background** is on in Plugins. Colour effects are fine. A [layout with several cameras](@/guides/several-cameras.md) fills the background in.
+: On Windows, check **Composite mode**. Then check that the source isn't the **Telescope** webcam and that **Background** is on in Plugins. A [layout with several cameras](@/guides/several-cameras.md) also fills the background in. Colour effects don't.
 
 Telescope isn't listed in OBS
 : It's only there while the stream runs with **Share this stream** on. If you use the Flatpak on Linux, see [OBS as a Flatpak](@/reference/linux.md#flatpak).

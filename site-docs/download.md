@@ -61,7 +61,7 @@ If Play Protect warns you, tap **More details**, then **Install anyway**. See [A
 
 ## Devices without the app {#browser}
 
-An iPhone or iPad works [with the free LensLink app or from its browser](@/guides/iphone-webcam.md). Another laptop or a tablet [streams from its browser](@/guides/laptop-tablet-webcam.md) with nothing to install.
+On an iPhone or iPad, use [the free LensLink app or a page in the browser](@/guides/iphone-webcam.md). On another laptop or a tablet, you [open a page in the browser](@/guides/laptop-tablet-webcam.md) and there's nothing to install.
 
 ## macOS {#macos}
 

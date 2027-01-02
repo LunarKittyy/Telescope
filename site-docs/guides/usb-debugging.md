@@ -6,9 +6,9 @@ weight = 5
 [extra]
 nav = "Turn on USB debugging"
 group = "Set up"
-hint = "What a cable needs, on any Android phone"
+hint = "For using the phone over a cable"
 h1 = "Turn on USB debugging"
-lede = "Turn on USB debugging to use Telescope with your phone over a cable. It takes about a minute and you only do it once."
+lede = "These steps let Telescope use your phone over a cable. They take about a minute and you only do them once."
 next = ["reference/connection.md", "guides/phone-webcam-windows.md", "guides/phone-webcam-linux.md"]
 covers = ["rust/crates/link/src/adb.rs"]
 checked = "cd7dcb73c"

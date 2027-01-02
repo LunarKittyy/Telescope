@@ -8,7 +8,7 @@ nav = "No sound, or it sounds bad"
 group = "While streaming"
 hint = "No microphone, echo or a thin voice"
 h1 = "No sound, or it sounds bad"
-lede = "Start with the microphone you picked in the other app. The phone's mic has its own name there."
+lede = "Start with the microphone you picked in the other app. The phone's mic is called **Telescope Microphone** there on Linux and **CABLE Output** on Windows."
 covers = ["rust/crates/audio/src"]
 checked = "cd7dcb73c"
 +++

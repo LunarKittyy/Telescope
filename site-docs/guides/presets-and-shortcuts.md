@@ -46,7 +46,7 @@ Add a shortcut for **Mute**{{ <button_icon name="mic" /> }} and set **Does** to 
 
 ## Set other controls {#more .step}
 
-Almost anything can have a key. Right-click a control in the main window and pick **Add keyboard shortcut…**. A key can raise exposure by 1 while another lowers it by 0.3, or toggle a switch.
+Almost anything can have a key. Right-click a control in the main window and pick **Add keyboard shortcut…**. One key can raise exposure and another can lower it, by the amount you set. A key can also toggle a switch.
 
 With several cameras, a shortcut can be for one of them. Pick it under **Camera** in the shortcut and the key works on that one, whichever camera is in the preview. **Mute** and **Privacy blur** don't have the list because they cover every camera.
 
