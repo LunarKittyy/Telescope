@@ -72,7 +72,7 @@ Sí. Todas las funciones y todas las resoluciones, sin marcas de agua ni anuncio
 <details>
 <summary><b>¿Mi video pasa por el servidor de alguien?</b></summary>
 
-No. Va directo del teléfono a tu computadora, por USB o por tu propia red, cifrado con TLS. No necesita cuenta ni nube. Úsalo solo en una red de confianza o activa **`Solo local - USB`** en la app de Android. En [Privacidad](https://telescope.webcam/reference/privacy/) está la lista de cosas para las que las apps se conectan a Internet.
+No. Va directo del teléfono a tu computadora, por USB o por tu propia red, cifrado con TLS. No necesita cuenta ni nube. Úsalo solo en una red de confianza o activa **Solo local - USB** en la app de Android. En [Privacidad](https://telescope.webcam/reference/privacy/) está la lista de cosas para las que las apps se conectan a Internet.
 </details>
 
 <details>
