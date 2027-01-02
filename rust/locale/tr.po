@@ -851,7 +851,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "Tarayıcı bağlantının gizli olmadığı uyarısı mı veriyor?"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "Tarayıcılar kameraları birbirinden ayıramıyor"
 
 msgid "Bug reports"
 msgstr "Hata raporları"
@@ -1778,9 +1778,6 @@ msgstr "Kesip çıkar"
 msgid "Cut out needs the Background or Chroma key plugin."
 msgstr "Kesip çıkar, Arka plan ya da Chroma key eklentisi gerektirir."
 
-msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
-msgstr "Yaklaşık %40 CPU çekirdeği kullanımıyla saçlarını ve kenarları daha temiz kırp."
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr "Kendini kesip çıkar ve görüntüyü şeffaf arka planla paylaş; bir şeyin üzerine koyabilen programlar için."
 
@@ -2426,6 +2423,9 @@ msgstr "Yaygın sorunlar için çözümler"
 msgid "Flash"
 msgstr "Flaş"
 
+msgid "Flickers the least but can mistake a bed or chair right next to you for you."
+msgstr "En az titrer ama hemen yanındaki yatağı ya da sandalyeyi seninle karıştırabilir."
+
 msgid "Flip"
 msgstr "Ters çevir"
 
@@ -2491,6 +2491,9 @@ msgstr "Bir kişiyi takip et"
 
 msgid "Follow your body"
 msgstr "Vücudunu takip et"
+
+msgid "Follows hair best but takes about 40% of a CPU core."
+msgstr "Saçı en iyi takip eder ama bir CPU çekirdeğinin yaklaşık %40'ını kullanır."
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Resmin yüksekliğini takip eder ve 720p ile 4K'da aynı görünür."
@@ -3041,6 +3044,9 @@ msgstr "Wi-Fi üzerinden scrcpy kullanım kılavuzu"
 msgid "How wide the picture is compared to its height."
 msgstr "Görüntünün yüksekliğine göre ne kadar geniş olduğu."
 
+msgid "How you are told apart from the room."
+msgstr "Odadan böyle ayrılırsın."
+
 msgid "Hue"
 msgstr "Renk tonu"
 
@@ -3391,6 +3397,9 @@ msgstr "İsimleri olduğu gibi bırak."
 
 msgid "Leave without changing anything."
 msgstr "Hiçbir şeyi değiştirmeden çık."
+
+msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
+msgstr "Yanındaki mobilyaları daha fazla dışarıda bırakır ama daha çok titrer ve bazen vücudunun bir kısmını kaçırır."
 
 msgid "Left"
 msgstr "Sol"
@@ -5269,8 +5278,8 @@ msgstr "Ön ayarlar"
 msgid "Presets don't save or change this setting."
 msgstr "Ön ayarlar bu ayarı kaydetmez ya da değiştirmez."
 
-msgid "Press Download under High quality cutout in Background to try again."
-msgstr "Tekrar denemek için Arka plan içindeki Yüksek kaliteli kırpma altındaki İndir'e bas."
+msgid "Press Download on the Background card to try again."
+msgstr "Tekrar denemek için Arka plan kartında İndir'e bas."
 
 msgid "Press Set up to add it."
 msgstr "Eklemek için Kur'a bas."
@@ -6203,7 +6212,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "Pil ve sıcaklık uyarılarını varsayılana sıfırla."
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "Tarayıcıların ayırt edebilmesi için kameraları yeniden kur (Windows bir kez yönetici erişimi ister)."
 
 msgid "Set the focus for the photos."
 msgstr "Fotoğraflar için odağı ayarla."
@@ -6983,6 +6992,10 @@ msgstr "Durum"
 msgid "Steady"
 msgstr "Seri"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Kararlı"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Adım at"
@@ -7271,6 +7284,10 @@ msgstr "Görüntüyü dikey olarak esnet veya sıkıştır."
 
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Kağıt hala basık görünüyorsa esnet."
+
+msgctxt "cutout"
+msgid "Strict"
+msgstr "Sıkı"
 
 msgid "Style"
 msgstr "Stil"
@@ -11981,6 +11998,9 @@ msgstr "∞"
 #~ msgid "Counts as low at this level, even while charging if it keeps dropping"
 #~ msgstr "Şarj olurken bile düşmeye devam ediyorsa bu seviyede düşük sayılır"
 
+#~ msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
+#~ msgstr "Yaklaşık %40 CPU çekirdeği kullanımıyla saçlarını ve kenarları daha temiz kırp."
+
 #~ msgid "Cut the wait for the next tooltip to a short rest."
 #~ msgstr "Sonraki ipucundan önceki beklemeyi kısa tut."
 
@@ -13077,6 +13097,9 @@ msgstr "∞"
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "Eklediğin eklentiler, Eklendi olarak işaretlenerek diğerleriyle birlikte listelenir."
+
+#~ msgid "Press Download under High quality cutout in Background to try again."
+#~ msgstr "Tekrar denemek için Arka plan içindeki Yüksek kaliteli kırpma altındaki İndir'e bas."
 
 #, python-brace-format
 #~ msgid "Press a key, with Ctrl, Alt, Shift or {meta} if you like."

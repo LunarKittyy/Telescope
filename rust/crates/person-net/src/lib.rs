@@ -195,6 +195,11 @@ impl Net {
         NET.get_or_init(|| Net::build(PLAIN, 3))
     }
 
+    /// The plain one, or the one the app goes by otherwise.
+    pub fn of(plain: bool) -> &'static Net {
+        if plain { Net::plain() } else { Net::shared() }
+    }
+
     /// The net of these weights, whose first layer takes the first `given` of the numbers a pixel.
     fn build(halves: &'static [u8], given: usize) -> Net {
         use Act::{HardSwish, Relu};

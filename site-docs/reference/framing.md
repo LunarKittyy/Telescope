@@ -50,7 +50,7 @@ If people walk past each other and it can't tell who's who, it drops your pick. 
 
 ## Background {#background}
 
-Blurs the room behind you or puts a picture there. It's under **Look** and works without a download. Only **High quality cutout** needs its own. If a chair or sofa next to you stays sharp at first, it gets blurred or replaced after about five seconds.
+Blurs the room behind you or puts a picture there. It's under **Look** and works without a download. Only the **High quality** cutout needs its own. If a chair or sofa next to you stays sharp at first, it gets blurred or replaced after about five seconds.
 
 Blur or Picture
 : **Picture** takes a PNG, JPEG, WebP or BMP file.
@@ -61,8 +61,10 @@ Edges{{ <button_icon name="edges" /> }}
 Cut-in{{ <button_icon name="cut_in" /> }}
 : Pulls the outline in towards you, to trim a rim of room around you.
 
-High quality cutout
-: A slower cutout that follows hair and edges much better and is steady where nothing moves. It uses more of the processor, about 40% of one core on a 1080p stream, and needs its own download (about 25 MB on Linux, 20 MB on Windows). Until it's ready the normal one is used. **Remove download** under People deletes it.
+Cutout
+: **Steady** flickers the least. It can take a bed, pillow or chair right next to you for a part of you.
+: **Strict** leaves out more of the furniture but flickers more and sometimes misses a part of you, like a hand.
+: **High quality** is slower but follows hair and edges much better and is steady where nothing moves. It uses more of the processor, about 40% of one core on a 1080p stream, and needs its own download (about 22 MB on Linux, 18 MB on Windows). Until it's ready the normal one is used. **Remove download** under People deletes it.
 
 Don't rely on Background for privacy. Phototrap and Stargazer still take their automatic photos while it's on.
 

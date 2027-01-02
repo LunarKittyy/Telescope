@@ -852,7 +852,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "Браузер предупреждает, что подключение не защищено?"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "Браузеры не могут отличить камеры друг от друга"
 
 msgid "Bug reports"
 msgstr "Отчеты об ошибках"
@@ -1781,9 +1781,6 @@ msgstr "Вырезать"
 msgid "Cut out needs the Background or Chroma key plugin."
 msgstr "Для «Вырезать» нужен плагин «Фон» или «Хромакей»."
 
-msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
-msgstr "Вырезает волосы и контуры точнее, используя около 40 % одного ядра процессора."
-
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr "Вырежи себя из кадра и передавай картинку с прозрачным фоном для программ, которые умеют накладывать её на другое изображение."
 
@@ -2429,6 +2426,9 @@ msgstr "Решения частых проблем"
 msgid "Flash"
 msgstr "Вспышка"
 
+msgid "Flickers the least but can mistake a bed or chair right next to you for you."
+msgstr "Меньше всего мерцает, но может принять кровать или стул рядом с тобой за тебя."
+
 msgid "Flip"
 msgstr "Перевернуть"
 
@@ -2494,6 +2494,9 @@ msgstr "Следить за одним человеком"
 
 msgid "Follow your body"
 msgstr "Следовать за телом"
+
+msgid "Follows hair best but takes about 40% of a CPU core."
+msgstr "Лучше всего отслеживает волосы, но занимает около 40 % одного ядра процессора."
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Следует за высотой картинки и одинаково выглядит в 720p и 4K."
@@ -3044,6 +3047,9 @@ msgstr "Как пользоваться scrcpy по Wi-Fi"
 msgid "How wide the picture is compared to its height."
 msgstr "Ширина картинки по отношению к ее высоте."
 
+msgid "How you are told apart from the room."
+msgstr "Так тебя отделяют от комнаты."
+
 msgid "Hue"
 msgstr "Оттенок"
 
@@ -3398,6 +3404,9 @@ msgstr "Оставить имена как есть."
 
 msgid "Leave without changing anything."
 msgstr "Выйти без изменений."
+
+msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
+msgstr "Вырезает больше мебели рядом с тобой, но сильнее мерцает и иногда упускает часть тебя."
 
 msgid "Left"
 msgstr "Слева"
@@ -5279,8 +5288,8 @@ msgstr "Пресеты"
 msgid "Presets don't save or change this setting."
 msgstr "Пресеты не сохраняют и не меняют эту настройку."
 
-msgid "Press Download under High quality cutout in Background to try again."
-msgstr "Нажми «Скачать» под пунктом «Улучшенное вырезание» в плагине «Размытие фона», чтобы попробовать снова."
+msgid "Press Download on the Background card to try again."
+msgstr "Нажми «Скачать» на карточке «Фон», чтобы попробовать ещё раз."
 
 msgid "Press Set up to add it."
 msgstr "Нажми «Настроить», чтобы добавить."
@@ -6216,7 +6225,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "Сбросить оповещения об аккумуляторе и температуре к значениям по умолчанию."
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "Настрой камеры заново, чтобы браузеры могли их различать (Windows один раз попросит права администратора)."
 
 msgid "Set the focus for the photos."
 msgstr "Задать фокус для снимков."
@@ -6998,6 +7007,10 @@ msgstr "Статус"
 msgid "Steady"
 msgstr "Бодро"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Стабильная"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Шагнуть"
@@ -7287,6 +7300,10 @@ msgstr "Растянуть или сжать картинку по вертик�
 
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Растянуть лист, если он все еще кажется сплюснутым."
+
+msgctxt "cutout"
+msgid "Strict"
+msgstr "Строгая"
 
 msgid "Style"
 msgstr "Стиль"
@@ -12009,6 +12026,9 @@ msgstr "∞"
 #~ msgid "Counts as low at this level, even while charging if it keeps dropping"
 #~ msgstr "Считается низким при таком уровне, даже во время зарядки, если заряд продолжает падать"
 
+#~ msgid "Cut out your hair and edges more cleanly, for about 40% of a CPU core."
+#~ msgstr "Вырезает волосы и контуры точнее, используя около 40 % одного ядра процессора."
+
 #~ msgid "Cut the wait for the next tooltip to a short rest."
 #~ msgstr "Сокращать ожидание следующей подсказки до короткой паузы."
 
@@ -13106,6 +13126,9 @@ msgstr "∞"
 
 #~ msgid "Plugins you add are listed with the others, marked Added."
 #~ msgstr "Добавленные тобой плагины отображаются в общем списке с отметкой «Добавлен»."
+
+#~ msgid "Press Download under High quality cutout in Background to try again."
+#~ msgstr "Нажми «Скачать» под пунктом «Улучшенное вырезание» в плагине «Размытие фона», чтобы попробовать снова."
 
 #, python-brace-format
 #~ msgid "Press a key, with Ctrl, Alt, Shift or {meta} if you like."

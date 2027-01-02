@@ -113,11 +113,13 @@ pub struct PersonCut {
     pub pull_in: f32,
     /// How sure it has to be of a pixel before any of it shows, and from where on all of it does.
     pub ramp: (f32, f32),
+    /// Found by the model that only goes by the picture itself (person_net's Net::plain).
+    pub plain: bool,
 }
 
 impl Default for PersonCut {
     fn default() -> PersonCut {
-        PersonCut { soft: 0.0, pull_in: 0.0, ramp: (0.15, 0.85) }
+        PersonCut { soft: 0.0, pull_in: 0.0, ramp: (0.15, 0.85), plain: false }
     }
 }
 

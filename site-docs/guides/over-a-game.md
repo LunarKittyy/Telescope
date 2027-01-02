@@ -66,7 +66,7 @@ Telescope isn't listed in OBS
 : It's only there while the stream runs with **Share this stream** on. If you use the Flatpak on Linux, see [OBS as a Flatpak](@/reference/linux.md#flatpak).
 
 My hair or hands are cut off
-: Switch on **High quality cutout** on the **Background** card. More light on you helps too.
+: Set **Cutout** on the **Background** card to **High quality**. More light on you helps too.
 {% </trouble> %}
 
 ## Show it in a call {#call}

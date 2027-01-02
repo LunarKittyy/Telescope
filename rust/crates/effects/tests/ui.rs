@@ -123,7 +123,7 @@ fn the_cards_have_what_their_plugins_use() {
     let mut qr = QrReaderPlugin::new();
     cards.add(&qr.card().expect("a card").ui, &["switch-toggled-by-hand", "notify-toggled", "copy-clicked"]);
     let mut background = BackgroundPlugin::new();
-    cards.add(&background.card().expect("a card").ui, &["mode-picked", "blur-moved", "edges-moved", "cut-in-moved", "picture-clicked", "high-quality-toggled", "cutout-download-clicked", "reset-clicked"]);
+    cards.add(&background.card().expect("a card").ui, &["mode-picked", "blur-moved", "edges-moved", "cut-in-moved", "picture-clicked", "cutout-picked", "cutout-download-clicked", "reset-clicked"]);
     let mut privacy = PrivacyBlurPlugin::new();
     cards.add(&privacy.card().expect("a card").ui, &["control", "download-clicked", "reset-clicked"]);
     let mut filters = telescope_effects::filters::FiltersPlugin::new();

@@ -114,9 +114,9 @@ impl Rig {
     /// process_frame: the frame after the step as it is now, with the rig's mask, which the High quality cutout takes from the service.
     fn process(&mut self, rgb: &Rgb) -> Rgb {
         let mut frame = frame_of(rgb);
-        let asked = std::mem::replace(&mut self.plugin.high_quality, true);
+        let asked = std::mem::replace(&mut self.plugin.cutout, Cutout::HighQuality);
         let step = self.plugin.frame_step();
-        self.plugin.high_quality = asked;
+        self.plugin.cutout = asked;
         if let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = step {
             step.process(&mut frame, &self.ctx);
         }
@@ -710,7 +710,7 @@ impl FrameContext for Held {
 
 fn step_in(mode: &str, blur: i64, edges: i64) -> Step {
     let mode = MODES.iter().position(|(k, _)| *k == mode).unwrap();
-    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, room: None, high_quality: true }, finder: None, finders: Finders::default(), wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None, on_card: 0 }
+    Step { settings: Settings { mode, blur, edges, cut_in: 0, picture: None, room: None, cutout: Cutout::HighQuality }, finder: None, finders: Finders::default(), wanted: Wanted::default(), covered: None, spares: Vec::new(), covered_yuv: None, derived: None, quarter: None, card: CardPictures::default(), card_alpha: Weak::new(), card_mask: None, card_room: None, on_card: 0 }
 }
 
 fn varied_mask(w: usize, h: usize, seed: usize) -> Gray {
@@ -1218,23 +1218,30 @@ fn right_mask(w: usize, h: usize) -> Gray {
 }
 
 #[test]
-fn the_high_quality_cutout_is_off_unless_asked_for_and_kept_in_the_settings_only_when_on() {
+fn the_steady_cutout_is_used_unless_another_is_picked_and_only_that_is_kept_in_the_settings() {
     let mut rig = Rig::new(None, vision::READY);
-    assert_eq!(rig.shown("high-quality"), json!(false));
+    assert_eq!(rig.shown("cutout"), json!(0));
     assert_eq!(rig.plugin.get_config(), json!({"mode": "off", "blur": 6, "edges": 3, "picture": ""}));
     rig.set_mode("blur");
-    rig.ui("high-quality-toggled", vec![json!(true)]);
-    assert_eq!(rig.shown("high-quality"), json!(true));
+    rig.ui("cutout-picked", vec![json!(2)]);
+    assert_eq!(rig.shown("cutout"), json!(2));
     assert_eq!(rig.plugin.get_config()["high_quality"], json!(true));
     // a saved setting, a preset and a damaged value
     let saved = rig.plugin.get_config();
     let mut other = Rig::new(None, vision::READY);
     other.plugin.set_config(&saved).unwrap();
-    assert!(other.plugin.high_quality);
+    assert_eq!(other.plugin.cutout, Cutout::HighQuality);
     other.plugin.set_config(&json!({"mode": "blur", "high_quality": "yes"})).unwrap();
-    assert!(!other.plugin.high_quality);
-    rig.ui("high-quality-toggled", vec![json!(false)]);
-    assert!(rig.plugin.get_config().get("high_quality").is_none());
+    assert_eq!(other.plugin.cutout, Cutout::Steady);
+    rig.ui("cutout-picked", vec![json!(1)]);
+    let strict = rig.plugin.get_config();
+    assert_eq!((&strict["cutout"], strict.get("high_quality")), (&json!("strict"), None));
+    other.plugin.set_config(&strict).unwrap();
+    assert_eq!(other.plugin.cutout, Cutout::Strict);
+    other.plugin.set_config(&json!({"mode": "blur", "cutout": "of a later version"})).unwrap();
+    assert_eq!(other.plugin.cutout, Cutout::Steady);
+    rig.ui("cutout-picked", vec![json!(0)]);
+    assert_eq!(rig.plugin.get_config(), json!({"mode": "blur", "blur": 6, "edges": 3, "picture": ""}));
     assert!(rig.host.calls.iter().filter(|c| *c == "refresh_frame_step").count() >= 3, "each change reaches the stream");
 }
 
@@ -1255,7 +1262,7 @@ fn the_frame_step_asks_for_the_high_quality_mask_only_with_it_switched_on() {
     };
     run(&mut rig);
     assert_eq!(ctx.2.get(), (0, 0), "the normal cutout asks the service for nothing");
-    rig.ui("high-quality-toggled", vec![json!(true)]);
+    rig.ui("cutout-picked", vec![json!(2)]);
     let better = run(&mut rig);
     assert_eq!(ctx.2.get(), (0, 1), "the normal one isn't asked for as well");
     assert_eq!(column(&better, 44, 64), column(&frame, 44, 64));
@@ -1280,7 +1287,7 @@ fn a_service_with_no_high_quality_model_gives_the_normal_mask() {
     rig.set_mode("blur");
     rig.ui("edges-moved", vec![json!(0)]);
     let before = rig.process(&stripes(64, 36));
-    rig.ui("high-quality-toggled", vec![json!(true)]);
+    rig.ui("cutout-picked", vec![json!(2)]);
     assert_eq!(rig.process(&stripes(64, 36)), before);
     assert_eq!(rig.ctx.1.get(), 2);
 }
@@ -1291,7 +1298,7 @@ fn the_high_quality_cutout_is_the_normal_one_while_the_service_has_nothing_to_gi
     let nothing = Ctx(None, Default::default());
     let run = |high: bool| {
         let mut step = step_in("blur", 6, 3);
-        step.settings.high_quality = high;
+        step.settings.cutout = if high { Cutout::HighQuality } else { Cutout::Steady };
         let mut out = i420_of(&scene);
         step.process(&mut out, &nothing);
         out
@@ -1308,11 +1315,10 @@ fn the_card_offers_the_cutouts_download_and_says_the_normal_one_is_used_meanwhil
     rig.host.matting_pack = VisionPack { available: true, size_mb: 26, ..VisionPack::default() };
     rig.set_mode("blur");
     rig.ui("edges-moved", vec![json!(0)]);
-    assert_eq!(rig.shown("cutout-text"), json!(""), "nothing while the switch is off");
-    rig.ui("high-quality-toggled", vec![json!(true)]);
+    assert_eq!(rig.shown("cutout-text"), json!(""), "nothing while another one is picked");
+    rig.ui("cutout-picked", vec![json!(2)]);
     assert_eq!(rig.shown("cutout-text"), json!("One-time download required (about 26 MB). Until then the normal cutout is used."));
     assert_eq!(rig.shown("cutout-download"), json!(true));
-    assert!(rig.shown("quality-tip").as_str().unwrap().contains("40% of a CPU core"));
     // the picture is not held up meanwhile
     let out = rig.process(&stripes(64, 36));
     assert_eq!(column(&out, 0, 20), column(&stripes(64, 36), 0, 20));
@@ -1451,7 +1457,7 @@ fn background_settings_refreshes_keep_frames_non_black_without_a_new_mask() {
     let mut rig = Rig::new(Some(half_mask(64, 36)), vision::READY);
     rig.set_mode("blur");
     let source = Rgb::filled(64, 36, [80, 120, 180]);
-    for (callback, value) in [("blur-moved", json!(8)), ("edges-moved", json!(7)), ("cut-in-moved", json!(2)), ("high-quality-toggled", json!(true)), ("mode-picked", json!(2))] {
+    for (callback, value) in [("blur-moved", json!(8)), ("edges-moved", json!(7)), ("cut-in-moved", json!(2)), ("cutout-picked", json!(1)), ("mode-picked", json!(2))] {
         rig.ui(callback, vec![value]);
         let Some(FrameStep::Cpu(mut step) | FrameStep::Either(_, mut step)) = rig.plugin.frame_step() else { panic!("Background step") };
         assert!(!step.hides(), "{callback}: Background must not trigger a pipeline blackout");
@@ -1877,7 +1883,7 @@ fn what_only_the_processor_s_way_uses_is_let_go_after_a_while_on_the_card() {
     let picture = Frame::new(320, 180, PixelFormat::I420, data);
     let nobody_asked = Held(Arc::new(half_mask(320, 180).data.clone()).into());
     let mut step = step_in("blur", 4, 3);
-    step.settings.high_quality = false;
+    step.settings.cutout = Cutout::Steady;
     step.process(&mut picture.clone(), &nobody_asked);
     (1..CARD_FOR_A_WHILE).for_each(|_| assert!(step.card_person(&picture, &nobody_asked).is_some()));
     assert!(step.finder.is_some(), "kept for a card that is only free for a moment");

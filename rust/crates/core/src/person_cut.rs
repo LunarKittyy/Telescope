@@ -5,7 +5,7 @@ use crate::image::{keep_bytes, over_bands, resize_area, resize_linear_fixed, sma
 use crate::avx2_too;
 use std::borrow::Cow;
 use std::ops::Range;
-use crate::person_net::{grid, Aware, Runner, HEIGHT, SHAPES, WIDTH};
+use crate::person_net::{grid, Aware, Net, Runner, HEIGHT, SHAPES, WIDTH};
 use crate::person_room::{room_size, Room};
 use crate::second_look::{cells, Look, Said, SecondLook, Stood, WaySaid, GONE, STIRRED};
 
@@ -664,6 +664,11 @@ impl PersonFinder {
         self.now.0 = small;
         let before = self.at.replace((frame.time_ns, size, *cut));
         let same_view = self.view == Some(view);
+        if before.is_some_and(|(.., by)| by.plain) != cut.plain {
+            // The other model has its say at once
+            self.runner = Runner::of(Net::of(cut.plain));
+            self.used = u32::MAX / 2;
+        }
         match (self.view.replace(view), before_this) {
             // Another view: what is kept of the last picture as this one would have had it
             (Some(old), Some(quarter)) if old != view && before.is_some_and(|(_, of, _)| of == size) => {
