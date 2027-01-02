@@ -1252,8 +1252,8 @@ fn the_usb_row_says_what_the_link_may_do_and_the_button_goes_by_telescopes_own_r
         assert!(props["usb-detail"].as_str().unwrap().contains(tip), "{what}: {}", props["usb-detail"]);
         assert_eq!(props["usb-button"], json!(if rule { "Remove" } else { "Set up" }), "{what}");
         assert!(r.plugin.panel.usb_enabled, "{what}");
-        // Another rule that already opens the cable makes "without it adb is used" untrue
-        assert_eq!(props["usb-tip"].as_str().unwrap().contains("Without it"), rule || access != Some(Allowed), "{what}: {}", props["usb-tip"]);
+        // Another rule that already opens the cable makes "instead of through adb" untrue
+        assert_eq!(props["usb-tip"].as_str().unwrap().contains("instead of through adb"), rule || access != Some(Allowed), "{what}: {}", props["usb-tip"]);
     }
 }
 

@@ -238,7 +238,7 @@ export component BrowserCameraCard inherits Card {
         if away-short != "": RailRow {
             icon: Icons.broadcast;
             label: @tr("Tailscale");
-            tip: @tr("Works away from home on a device that's signed in to your Tailscale.");
+            tip: @tr("You can use this link away from home on a device that's signed in to your Tailscale.");
             named: true;
             hue: root.hue;
             HorizontalLayout {
@@ -248,7 +248,7 @@ export component BrowserCameraCard inherits Card {
                     icon: Icons.copy;
                     label: @tr("Copy the Tailscale link");
                     tip: @tr("Copy");
-                    tip-detail: @tr("Works away from home on a device that's signed in to your Tailscale.");
+                    tip-detail: @tr("You can use this link away from home on a device that's signed in to your Tailscale.");
                     clicked => { root.copy-away(); }
                 }
             }

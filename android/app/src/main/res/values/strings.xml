@@ -204,7 +204,7 @@
     <string name="camera_probe_revealed">Camera probe unlocked under Diagnostics</string>
     <string name="camera_probe_title">Camera probe</string>
     <string name="probe_back_tooltip">Return to Settings</string>
-    <string name="probe_guidance">Tests Camera2 exposure, burst and session limits on every lens, main lens first. Takes about 10 to 15 minutes. Put the phone on a stand and keep the screen on until it finishes.</string>
+    <string name="probe_guidance">This tests Camera2 exposure, burst and session limits on every lens, main lens first. It takes about 10 to 15 minutes. Put the phone on a stand and keep the screen on until it finishes.</string>
     <string name="probe_start">Start probe</string>
     <string name="probe_start_tooltip">Start the Camera2 probe</string>
     <string name="probe_cancel_tooltip">Stop the probe and keep results collected so far</string>

@@ -464,11 +464,11 @@ impl SetupPlugin {
             "v4l-text": p.v4l.text, "v4l-kind": p.v4l.kind, "v4l-command": p.v4l_command,
             "load-tip": if p.usb_rule { tr(SUDO_NEEDS) } else { format!("{} {}", tr(SUDO_NEEDS), tr("This also sets up the USB link if it is missing.")) },
             "usb-text": p.usb.text, "usb-detail": p.usb_detail, "usb-kind": p.usb.kind, "usb-button": p.usb_button, "usb-enabled": p.usb_enabled, "usb-command": p.usb_command,
-            // "Without it adb is used" isn't so where another rule already allows the cable
+            // "instead of through adb" isn't so where another rule already allows the cable
             "usb-tip": if !p.usb_rule && p.usb_access == Some(CableAccess::Allowed) { tr("Your password is required.") } else {
-                format!("{} {}", tr("Lets Telescope use the USB cable directly instead of adb. Without it adb is used."), tr("Your password is required.")) },
+                format!("{} {}", tr("Let Telescope use the USB cable directly instead of through adb."), tr("Your password is required.")) },
             "all-shown": p.all_shown, "all-enabled": p.all_enabled, "all-text": p.all.text, "all-kind": p.all.kind, "all-command": p.all_command,
-            "all-tip": format!("{} {}", tr("Unloads the virtual cameras and removes the files that load them at startup and the USB link."), tr("Your password is required.")),
+            "all-tip": format!("{} {}", tr("Unload the virtual cameras, then remove the USB link and the files that load the cameras at startup."), tr("Your password is required.")),
             "persist-checked": p.persist_checked, "persist-enabled": p.persist_enabled,
             "persist-text": persist.text, "persist-kind": persist.kind, "persist-command": p.persist_command,
             "persist-tip": format!("{} {}", tr("Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."), tr("Your password (pkexec or sudo) is required.")),

@@ -798,7 +798,7 @@ impl Window {
         let status = if picture.on && !picture.unseen && !out && self.streams.flow.borrow().sessions.streams.iter().any(|s| s.has_session()) {
             tr(NO_CARRIER)
         } else if picture.on && !picture.unseen {
-            (if out { tr("On {camera} now") } else { tr("Goes to {camera} once you stream") }).field("camera", &camera)
+            (if out { tr("On {camera} now") } else { tr("Will be on {camera} when you stream") }).field("camera", &camera)
         } else if !out {
             tr("Not on {camera} yet").field("camera", &camera)
         } else {

@@ -407,7 +407,7 @@ impl SpoutSendPlugin {
                     Problem::Send => n_("The sender stopped. It tries again with the next picture."),
                     Problem::Format => n_("This picture can't be shared."),
                 })),
-                State::Idle => ("status_dim", tr("Shares as {name} while this stream runs").field("name", &entry.name)),
+                State::Idle => ("status_dim", tr("Shared as {name} while this stream runs").field("name", &entry.name)),
             },
         };
         json!({

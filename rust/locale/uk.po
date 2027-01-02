@@ -209,6 +209,9 @@ msgstr "Додавайте картки й функції та вимикайт�
 msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, or go below 0 to soften it."
 msgstr "Додає контраст середнім деталям, щоб плоска картинка виглядала об'ємнішою; значення нижче 0 пом'якшують її."
 
+msgid "Add every frame together and leave out what only shows once, like satellites and noise. For faint things."
+msgstr ""
+
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "Додає динамічне зерно, найпомітніше в середніх тонах, як на плівці."
 
@@ -259,12 +262,6 @@ msgstr "Адреса"
 
 msgid "Address to send to"
 msgstr "Адреса для надсилання"
-
-msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
-msgstr "Складає кожен кадр, відкидаючи те, що виникає лише раз, наприклад супутники та шум. Для слабких об'єктів."
-
-msgid "Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light."
-msgstr "Додає до «Кадрів/с» у «Вихідному потоці» частоти з режиму повільної зйомки телефону. Вони більше витрачають живлення, нагрівають телефон, виглядають зернистіше за слабкого освітлення та блокують ручну експозицію, баланс білого й фокус. Лише з форматом «Легкий»."
 
 #, python-brace-format
 msgid "Adjusting · {n}"
@@ -857,8 +854,8 @@ msgstr "Браузери не відрізняють камери одну ві�
 msgid "Bug reports"
 msgstr "Звіти про помилки"
 
-msgid "Built from every change. Gets fixes first but is less tested."
-msgstr "Збирається з кожної зміни. Першим отримує виправлення, але менш протестований."
+msgid "Built from every change. You get fixes first but it's less tested."
+msgstr ""
 
 msgid "Burst"
 msgstr "Серія"
@@ -1371,6 +1368,9 @@ msgstr "Кольоровий"
 msgid "Combine the running streams into one picture."
 msgstr "Об'єднати активні потоки в одну картинку."
 
+msgid "Combine this camera with others in one picture."
+msgstr ""
+
 msgid "Comfortable"
 msgstr "Просторний"
 
@@ -1784,6 +1784,9 @@ msgstr "«Вирізати» потребує плагіна «Фон» або �
 msgid "Cut yourself out and share the picture with a see-through background, for programs that can lay it over something."
 msgstr "Вирізайте себе з кадру та передавайте картинку з прозорим фоном для програм, які вміють накладати її на інше зображення."
 
+msgid "Cut yourself out with the least flicker. A bed or chair right next to you can stay in the picture."
+msgstr ""
+
 msgid "Cut-in"
 msgstr "Звуження меж"
 
@@ -2060,6 +2063,9 @@ msgstr "Знову намалюйте зображення тут. Інші до
 
 msgid "Draw the skeleton MediaPipe finds on the preview only."
 msgstr "Малювати скелет, який знаходить MediaPipe, лише в попередньому перегляді."
+
+msgid "Draw the stars as lines by keeping the brightest pixels of one frame every few seconds."
+msgstr ""
 
 msgid "Draw zone"
 msgstr "Намалювати зону"
@@ -2426,9 +2432,6 @@ msgstr "Вирішення поширених проблем"
 msgid "Flash"
 msgstr "Спалах"
 
-msgid "Flickers the least but can mistake a bed or chair right next to you for you."
-msgstr "Мерехтить найменше, але може прийняти ліжко чи стілець поруч із тобою за тебе."
-
 msgid "Flip"
 msgstr "Перевернути"
 
@@ -2495,12 +2498,6 @@ msgstr "Стежити за однією людиною"
 msgid "Follow your body"
 msgstr "Стежити за тілом"
 
-msgid "Follows hair best but takes about 40% of a CPU core."
-msgstr "Найкраще відстежує волосся, але займає близько 40 % одного ядра процесора."
-
-msgid "Follows the height of the picture and looks the same at 720p and 4K."
-msgstr "Слідує за висотою зображення і однаково виглядає при 720p та 4K."
-
 msgid "For Android through scrcpy over Wi-Fi"
 msgstr "Для Android: scrcpy через Wi-Fi"
 
@@ -2566,10 +2563,6 @@ msgstr "Кадрування"
 
 msgid "Framing by face"
 msgstr "Кадрування за обличчям"
-
-#, python-brace-format
-msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
-msgstr "Звільняє близько {mb} МБ. Увімкнення додаткового плагіна завантажить файли знову."
 
 msgid "From now on it connects when you plug it in."
 msgstr "Відтепер він підключається, коли ви його вставляєте."
@@ -2655,6 +2648,9 @@ msgstr "Займіть місце. Клон фіксується після ко
 msgid "Get set up"
 msgstr "Початок роботи"
 
+msgid "Get the cleanest cutout, hair included. It takes about 40% of a CPU core."
+msgstr ""
+
 msgid "Getting adb from Google…"
 msgstr "Отримання adb від Google…"
 
@@ -2666,9 +2662,6 @@ msgstr "Надати кожній картці в головному вікні 
 
 msgid "Give the box the stream's original shape again, without cropping or stretching."
 msgstr "Повернути рамці початкові пропорції потоку без обрізання чи розтягування."
-
-msgid "Gives the preset its settings from before the update."
-msgstr "Повертає пресету налаштування, які були до оновлення."
 
 msgid "Glide"
 msgstr "Ковзання"
@@ -2691,6 +2684,9 @@ msgstr "Повернутися на один рядок назад."
 msgid "Go back to metering the exposure on your face."
 msgstr "Повернутися до вимірювання експозиції за вашим обличчям."
 
+msgid "Go back to the settings the preset had before the update."
+msgstr ""
+
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "У Moblin натисніть «Вийти Етер» для Mobcam-трансляції на порту 7790 (mobcam://localhost:7790)"
 
@@ -2702,10 +2698,6 @@ msgstr "Перейти до картки"
 
 msgid "Go to the next line."
 msgstr "Перейти до наступного рядка."
-
-#, python-brace-format
-msgid "Goes to {camera} once you stream"
-msgstr "Піде на {camera}, щойно ви почнете трансляцію"
 
 msgid "Going off air"
 msgstr "Вихід з ефіру"
@@ -2798,6 +2790,9 @@ msgstr "Апаратне прискорення налаштовується т�
 
 msgid "Hardware acceleration, power saving, zoom range and the virtual camera's size."
 msgstr "Апаратне прискорення, енергозбереження, діапазон масштабу та розмір віртуальної камери."
+
+msgid "Have Auto framing follow your body even while effects are lighter. The setting is under Video in Settings."
+msgstr ""
 
 #. keep these short, they sit in the slider's narrow readout column
 msgid "Head"
@@ -3178,11 +3173,11 @@ msgstr "Встановлено"
 msgid "Installed."
 msgstr "Встановлено."
 
-msgid "Installed. Asks for your password once."
-msgstr "Встановлено. Потрібен пароль один раз."
-
 msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "Встановлено. Відкрийте Telescope на телефоні для наступного кроку."
+
+msgid "Installed. Your password is needed once."
+msgstr ""
 
 msgid "Installing over USB needs adb. Click Get adb under Virtual camera above."
 msgstr "Для встановлення через USB потрібен adb. Натисніть «Отримати adb» у розділі «Віртуальна камера» вище."
@@ -3252,6 +3247,13 @@ msgstr[0] "Потрібен {plugins}, він вимкнений."
 msgstr[1] "Потрібні {plugins}, вони вимкнені."
 msgstr[2] "Потрібні {plugins}, вони вимкнені."
 
+#, python-brace-format
+msgid "It needs {plugins}, which is switched off. Switch it on too."
+msgid_plural "It needs {plugins}, which are switched off. Switch them on too."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
 msgstr[0] "Вона зіткнулася з помилкою і вимкнена, доки Telescope не перезапуститься."
@@ -3275,6 +3277,9 @@ msgstr "Вона вмикається разом із першим зображ�
 
 msgid "It uses the person cut-out of Background or Chroma key. While neither is on for a stream, Background blurs it."
 msgstr "Вирізати використовує виріз людини з «Фон» або «Хромакей». Поки жоден із них не увімкнено для потоку, «Фон» розмиває його."
+
+msgid "It works on this camera even while the preview shows another one"
+msgstr ""
 
 msgid "It's how you stop and how you see that you're live."
 msgstr "Так можна зупинити трансляцію і побачити, що ви в ефірі."
@@ -3318,11 +3323,23 @@ msgstr "Ще один крок"
 msgid "Just the cable, no USB debugging"
 msgstr "Лише кабель, без налагодження USB"
 
+msgid "Keep effects at full quality even when frames run late. The setting is under Video in Settings."
+msgstr ""
+
+msgid "Keep effects at full quality even when the computer is saving power. The setting is under Video in Settings."
+msgstr ""
+
+msgid "Keep effects on the graphics card even when it's busy. The setting is under Video in Settings."
+msgstr ""
+
 msgid "Keep loud sounds from clipping"
 msgstr "Запобігати спотворенню гучних звуків"
 
 msgid "Keep the background, blur it or replace it with a picture."
 msgstr "Залишити фон, розмити його або замінити картинкою."
+
+msgid "Keep the bitrate and frame rate you picked. The setting is under Video in Settings."
+msgstr ""
 
 msgid "Keep the black level from changing as the light changes."
 msgstr "Утримувати рівень чорного незмінним за зміни освітлення."
@@ -3332,6 +3349,9 @@ msgstr "Тримати спалах камери увімкненим як св�
 
 msgid "Keep the picture as it is when the phone is turned."
 msgstr "Не повертати картинку, коли телефон повертають."
+
+msgid "Keep the picture size and frame rate you picked for your phones. The setting is under Video in Settings."
+msgstr ""
 
 msgid "Keep this copy where it is"
 msgstr "Залишити цю копію там, де вона є"
@@ -3399,14 +3419,14 @@ msgstr "Нахилятися"
 msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "Не зачіпати деталі, менші за це значення, для збереження гладкості шкіри та стін."
 
+msgid "Leave out more of the furniture next to you. The cutout flickers more and can lose a hand or a piece of clothing."
+msgstr ""
+
 msgid "Leave the names as they are."
 msgstr "Залиште назви як є."
 
 msgid "Leave without changing anything."
 msgstr "Вийти без змін."
-
-msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
-msgstr "Вирізає більше меблів поруч із тобою, але мерехтить сильніше і іноді втрачає частину тебе."
 
 msgid "Left"
 msgstr "Зліва"
@@ -3459,6 +3479,12 @@ msgstr "Вужчий діапазон забезпечує точніше нал
 msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate while frames run late or the network can't carry every camera."
 msgstr "Дозволити Telescope просити телефон про менше зображення або нижчу частоту кадрів, коли кадри відстають або мережа не тягне всі камери."
 
+msgid "Let Telescope use the USB cable directly instead of through adb."
+msgstr ""
+
+msgid "Let Telescope use the USB cable without adb"
+msgstr ""
+
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "Дозволити ШІ-додатку читати й змінювати налаштування Telescope."
 
@@ -3491,12 +3517,6 @@ msgstr "Дозволити веб-камері вибрати або задат�
 
 msgid "Let this stream be moved and changed again."
 msgstr "Дозволити знову переміщувати та змінювати цю трансляцію."
-
-msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
-msgstr "Дозволяє Telescope використовувати USB-кабель напряму, без adb. Без нього використовується adb."
-
-msgid "Lets Telescope use the USB cable without adb"
-msgstr "Дозволяє Telescope використовувати USB-кабель без adb"
 
 #. the sheet's shape: worked out from its corners, a paper size, square, or stretched over the picture
 msgid "Letter"
@@ -3603,9 +3623,6 @@ msgstr "Отримано список дій"
 #, python-brace-format
 msgid "Listed the {plugin} settings"
 msgstr "Отримано список налаштувань «{plugin}»"
-
-msgid "Lists the changes Telescope makes for a smoother stream, with a button to undo each one."
-msgstr "Список змін, які Telescope вносить для плавнішої трансляції, з кнопкою скасування кожної."
 
 msgid "Live"
 msgstr "Наживо"
@@ -3804,6 +3821,9 @@ msgstr "Зробити мікрофон браузера гучнішим або
 msgid "Make the phone mic louder or quieter for other apps. The range is in Advanced."
 msgstr "Зробити мікрофон телефону гучнішим або тихішим для інших програм. Діапазон у «Розширених»."
 
+msgid "Make the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+msgstr ""
+
 msgid "Make the picture brighter or darker than automatic exposure does."
 msgstr "Зробити зображення світлішим або темнішим, ніж це робить автоматична експозиція."
 
@@ -3824,9 +3844,6 @@ msgstr "Зробити написи на аркуші виразнішими."
 
 msgid "Make the writing stand out"
 msgstr "Зробити текст виразнішим"
-
-msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
-msgstr "Телефон надсилатиме зі сталим бітрейтом, доки ви не закриєте Telescope, навіть на повільному з'єднанні."
 
 msgid "Manual"
 msgstr "Вручну"
@@ -4075,25 +4092,8 @@ msgstr "Майже пересвічено"
 msgid "Need help?"
 msgstr "Потрібна допомога?"
 
-#, python-brace-format
-msgid "Needs a plugin called {plugins}, which this version of Telescope doesn't have."
-msgid_plural "Needs plugins called {plugins}, which this version of Telescope doesn't have."
-msgstr[0] "Потрібен плагін {plugins}, якого немає в цій версії Telescope."
-msgstr[1] "Потрібні плагіни {plugins}, яких немає в цій версії Telescope."
-msgstr[2] "Потрібні плагіни {plugins}, яких немає в цій версії Telescope."
-
 msgid "Needs attention"
 msgstr "Потребує уваги"
-
-msgid "Needs no permissions"
-msgstr "Не потребує дозволів"
-
-#, python-brace-format
-msgid "Needs {plugins}, which is switched off. Switch it on too."
-msgid_plural "Needs {plugins}, which are switched off. Switch them on too."
-msgstr[0] "Потрібен {plugins}, він вимкнений. Увімкніть і його."
-msgstr[1] "Потрібні {plugins}, вони вимкнені. Увімкніть і їх."
-msgstr[2] "Потрібні {plugins}, вони вимкнені. Увімкніть і їх."
 
 msgid "Nerd"
 msgstr "Для ґіків"
@@ -4211,6 +4211,9 @@ msgstr "Немає мікрофона"
 #, python-brace-format
 msgid "No microphone: {problem}"
 msgstr "Немає мікрофона: {problem}"
+
+msgid "No permissions needed"
+msgstr ""
 
 msgid "No phone"
 msgstr "Немає телефону"
@@ -4753,12 +4756,6 @@ msgstr "Відкрийте табличку у браузері на планш�
 
 msgid "Opening the image…"
 msgstr "Відкривається зображення…"
-
-msgid "Opens it in Settings."
-msgstr "Відкриває в налаштуваннях."
-
-msgid "Opens its editor with this camera in it."
-msgstr "Відкриває редактор із цією камерою."
 
 msgid "Option"
 msgstr "Варіант"
@@ -5868,11 +5865,11 @@ msgstr "Округлість"
 msgid "Run"
 msgstr "Старт"
 
-msgid "Runs effects at full quality until you close Telescope, even while frames run late."
-msgstr "Ефекти працюють у повній якості, доки ви не закриєте Telescope, навіть коли кадри відстають."
+msgid "Run effects at full quality until you close Telescope, even while frames run late."
+msgstr ""
 
-msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
-msgstr "Ефекти працюють на відеокарті, доки ви не закриєте Telescope, навіть коли вона зайнята."
+msgid "Run effects on the graphics card until you close Telescope, even while it is busy."
+msgstr ""
 
 #, python-brace-format
 msgid "SRT stream on port {port}"
@@ -6085,6 +6082,9 @@ msgstr "Дивіться живе зображення посередині ві
 msgid "See the new permissions this update needs before it's installed."
 msgstr "Перегляньте нові дозволи, які потрібні цьому оновленню, перш ніж його встановити."
 
+msgid "See what Telescope changed for a smoother stream and undo what you don't want."
+msgstr ""
+
 msgid "Select APK"
 msgstr "Вибрати APK"
 
@@ -6127,6 +6127,15 @@ msgstr "Надіслати запит зараз, щоб перевірити й
 msgid "Send the script to the phone first"
 msgstr "Спочатку надіслати скрипт на телефон"
 
+msgid "Send the size and frame rate you picked until you close Telescope, even while frames run late."
+msgstr ""
+
+msgid "Send the size you picked until you close Telescope, even while frames run late."
+msgstr ""
+
+msgid "Send the stack to the virtual camera in place of the live picture, refreshed about once a second."
+msgstr ""
+
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Передавати відео через Wi-Fi за допомогою UDP, який пропускає втрачені пакети замість того, щоб очікувати на них"
 
@@ -6144,15 +6153,6 @@ msgstr "Відправник не працює"
 
 msgid "Sending…"
 msgstr "Надсилання…"
-
-msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
-msgstr "Надсилає обраний розмір і частоту кадрів, доки ви не закриєте Telescope, навіть коли кадри відстають."
-
-msgid "Sends the size you picked until you close Telescope, even while frames run late."
-msgstr "Надсилає обраний розмір, доки ви не закриєте Telescope, навіть коли кадри відстають."
-
-msgid "Sends the stack to the virtual camera in place of the live picture, refreshed about once a second."
-msgstr "Надсилає результат стекінгу у віртуальну камеру замість живої картинки, оновлюється приблизно раз на секунду."
 
 msgid "Sensitivity"
 msgstr "Чутливість"
@@ -6172,6 +6172,9 @@ msgstr "Якщо «Анімація запуску» має значення «�
 
 msgid "Set White balance to Manual to use this"
 msgstr "Щоб скористатися цим, переведіть «Баланс білого» в ручний режим"
+
+msgid "Set a shortcut for this preset in Settings."
+msgstr ""
 
 msgid "Set every camera setting except the lens back to default."
 msgstr "Скинути всі налаштування камери, крім об'єктива, до значень за замовчуванням."
@@ -6193,6 +6196,9 @@ msgstr "Скинути перевертання, поворот, масштаб,
 
 msgid "Set hardware acceleration, power saving, zoom range and canvas size back to default. The canvas size changes when you press Apply."
 msgstr "Скинути апаратне прискорення, енергозбереження, діапазон масштабування та розмір полотна до значень за замовчуванням. Розмір полотна зміниться після натискання кнопки «Застосувати»."
+
+msgid "Set how big it is in the picture. It looks the same at 720p and 4K."
+msgstr ""
 
 msgid "Set how coarse the film grain is."
 msgstr "Встановлює розмір зернистості плівки."
@@ -6405,12 +6411,12 @@ msgstr "Передавати цю трансляцію"
 msgid "Share this stream's picture with other programs on this computer, such as OBS."
 msgstr "Передавати картинку цієї трансляції іншим програмам на цьому комп'ютері, наприклад OBS."
 
+#, python-brace-format
+msgid "Shared as {name} while this stream runs"
+msgstr ""
+
 msgid "Shared through PipeWire"
 msgstr "Спільний доступ через PipeWire"
-
-#, python-brace-format
-msgid "Shares as {name} while this stream runs"
-msgstr "Передається як {name}, поки працює ця трансляція"
 
 msgid "Sharing now"
 msgstr "Передається зараз"
@@ -6812,6 +6818,9 @@ msgstr "Складає кадри з телефона, закріпленого 
 msgid "Stack frames from a telescope into a sharper moon or planet, a faint sky or star trails."
 msgstr "Складає кадри з телескопа у різкіший Місяць чи планету, глибоке небо або зоряні сліди."
 
+msgid "Stack only the sharpest frames of a burst. For the moon and planets. It needs the video."
+msgstr ""
+
 msgid "Stack photos the camera takes one after the other, with a shutter speed and ISO of your own. For faint things the video can't show."
 msgstr "Складає знімки, які камера робить один за одним, з вашими витримкою та ISO. Для слабких об'єктів, яких не видно на відео."
 
@@ -6848,9 +6857,6 @@ msgid_plural "Stacking the sharpest {n} frames"
 msgstr[0] "Складаємо {n} найрізкіший кадр"
 msgstr[1] "Складаємо {n} найрізкіші кадри"
 msgstr[2] "Складаємо {n} найрізкіших кадрів"
-
-msgid "Stacks only the sharpest frames of a burst. For the moon and planets. It needs the video."
-msgstr "Складає лише найрізкіші кадри серії. Для Місяця й планет. Потрібне відео."
 
 msgid "Standard"
 msgstr "Стандартний"
@@ -7133,27 +7139,6 @@ msgstr "Зупинено. «Скинути» почне новий стекін�
 msgid "Stops"
 msgstr "Ступені"
 
-msgid "Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."
-msgstr "Автокадрування перестає стежити за обличчям, щоб заощадити ресурси, доки ви знову не ввімкнете це в розділі «Відео» в налаштуваннях."
-
-msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
-msgstr "«Динамічний» перестає знижувати бітрейт або частоту кадрів, доки ви знову не ввімкнете це в розділі «Відео» в налаштуваннях."
-
-msgid "Stops Telescope asking phones for a smaller picture or a lower frame rate, until you switch it back on under Video in Settings."
-msgstr "Telescope більше не просить телефони про менше зображення чи нижчу частоту кадрів, доки ви знову не увімкнете це в розділі «Відео» в налаштуваннях."
-
-msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
-msgstr "Telescope перестає полегшувати ефекти, коли кадри відстають, доки ви знову не ввімкнете це в розділі «Відео» в налаштуваннях."
-
-msgid "Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings."
-msgstr "Telescope перестає полегшувати ефекти, коли комп'ютер економить енергію, доки ви знову не ввімкнете це в розділі «Відео» в налаштуваннях."
-
-msgid "Stops Telescope moving effects to the processor when the graphics card is busy, until you switch it back on under Video in Settings."
-msgstr "Telescope перестає переносити ефекти на процесор, коли відеокарта зайнята, доки ви знову не ввімкнете це в розділі «Відео» в налаштуваннях."
-
-msgid "Stops every stream you have running."
-msgstr "Зупиняє всі запущені трансляції."
-
 msgid "Straighten a sheet of paper you mark on the preview and optionally make the writing on it stand out."
 msgstr "Вирівнюйте аркуш паперу, позначений на попередньому перегляді, і за бажанням робіть текст на ньому чіткішим."
 
@@ -7321,17 +7306,17 @@ msgstr "Замінюйте зелений або синій екран поза�
 msgid "Swap eyes"
 msgstr "Поміняти очі місцями"
 
+msgid "Swap position and size with the stream you pick."
+msgstr ""
+
 msgid "Swap which phone is the left eye and which is the right if the 3D looks inside out."
 msgstr "Поміняйте місцями телефони для лівого й правого ока, якщо 3D-зображення здається вивернутим навиворіт."
 
-msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest."
-msgstr "Перемикає між збереженими макетами, коли люди рухаються. Піднята рука в полі зору іншого потоку викликає макет, який показує цей потік найбільшим."
-
-msgid "Swaps position and size with the stream you pick."
-msgstr "Міняє місцями положення та розмір із вибраною трансляцією."
-
 msgid "Switch back on"
 msgstr "Увімкнути знову"
+
+msgid "Switch between your saved layouts as people move. Hold a hand in view of another stream to show the layout where that stream is biggest."
+msgstr ""
 
 msgid "Switch effects off here without looking for their cards."
 msgstr "Вимикайте ефекти тут, не шукаючи їхніх карток."
@@ -7367,6 +7352,9 @@ msgstr "Увімкнути {plugin}?"
 
 msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Вимкнути необов'язкові вбудовані плагіни та увімкнути решту."
+
+msgid "Switch this phone back to H.265. It takes a few seconds."
+msgstr ""
 
 msgid "Switch to Auto"
 msgstr "Перемкнути на Авто"
@@ -7408,9 +7396,6 @@ msgid_plural "Switches are back as they were. {n} other changes still need a res
 msgstr[0] "Перемикачі повернуто до попереднього стану. {n} інша зміна все ще потребує перезапуску"
 msgstr[1] "Перемикачі повернуто до попереднього стану. {n} інші зміни все ще потребують перезапуску"
 msgstr[2] "Перемикачі повернуто до попереднього стану. {n} інших змін все ще потребують перезапуску"
-
-msgid "Switches the lens outlines and skeleton off."
-msgstr "Вимикає обведення об'єктивів і скелет."
 
 msgid "Switching layouts"
 msgstr "Перемикання макетів"
@@ -7484,9 +7469,6 @@ msgstr "Приймати відео з додатка або камери чер
 #, python-brace-format
 msgid "Take {name} out"
 msgstr "Вилучити {name}"
-
-msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
-msgstr "Бере найяскравіше значення кадру кожні кілька секунд, через це зорі малюються лініями."
 
 msgid "Taking a picture"
 msgstr "Робимо знімок"
@@ -8371,6 +8353,9 @@ msgstr ""
 "\n"
 "Натисніть «Додати джерело», щоб підключити його знову."
 
+msgid "The phone gets warmer, dim light looks grainier and you can't set exposure, white balance or focus. It only works with Light."
+msgstr ""
+
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
 msgstr "Телефон нагрівся та знизив частоту кадрів до {fps} fps."
@@ -8986,6 +8971,9 @@ msgstr "Це графічне середовище не підтримує гл�
 msgid "This doesn't work on this computer's processor."
 msgstr "Ця функція не працює на процесорі цього комп'ютера."
 
+msgid "This ends the stream of every camera, not only the one you see."
+msgstr ""
+
 msgid "This file doesn't contain adb.exe."
 msgstr "Цей файл не містить adb.exe."
 
@@ -8998,6 +8986,10 @@ msgstr "Цей файл завеликий для LUT, який Telescope мож
 
 msgid "This file wasn't used while the vision pack is downloading or installing. Try again when it's done."
 msgstr "Цей файл не використовувався, доки завантажується або встановлюється пакет Vision. Спробуйте знову, коли процес завершиться."
+
+#, python-brace-format
+msgid "This frees about {mb} MB. Switching on an optional plugin downloads the files again."
+msgstr ""
 
 msgid "This is a source checkout. Update Telescope with git."
 msgstr "Це робоча копія вихідного коду. Оновіть Telescope за допомогою git."
@@ -9273,6 +9265,9 @@ msgstr "Вимкніть усі фільтри, щоб побачити карт
 msgid "Turn off"
 msgstr "Вимкнути"
 
+msgid "Turn off the lens outlines and skeleton."
+msgstr ""
+
 msgid "Turn on"
 msgstr "Увімкнути"
 
@@ -9438,15 +9433,15 @@ msgstr "Невідома причина"
 msgid "Unload"
 msgstr "Вивантажити"
 
+msgid "Unload the virtual cameras, then remove the USB link and the files that load the cameras at startup."
+msgstr ""
+
 #, python-brace-format
 msgid "Unloaded - {message}"
 msgstr "Вивантажено - {message}"
 
 msgid "Unloading..."
 msgstr "Вивантаження..."
-
-msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
-msgstr "Вивантажує віртуальні камери та вилучає файли, які завантажують їх під час запуску, а також USB-з'єднання."
 
 #, python-brace-format
 msgid "Unlock {phone}. When it asks to open Telescope, tick Always open and tap OK."
@@ -9622,9 +9617,6 @@ msgstr "Використовувати масштаб"
 #, python-brace-format
 msgid "Use {phone} over the cable?"
 msgstr "Використати {phone} через кабель?"
-
-msgid "Uses H.265 with this phone again within a few seconds."
-msgstr "Знову використовує H.265 з цим телефоном за кілька секунд."
 
 msgid "Using adb"
 msgstr "Використовує adb"
@@ -9989,6 +9981,10 @@ msgid "Width"
 msgstr "Ширина"
 
 #, python-brace-format
+msgid "Will be on {camera} when you stream"
+msgstr ""
+
+#, python-brace-format
 msgid "Will output on {camera} once the stream there sends a picture."
 msgstr "Виводитиметься на {camera}, щойно трансляція почне передавати картинку."
 
@@ -10046,12 +10042,6 @@ msgstr "Визначити пропорції за кутами."
 msgid "Working..."
 msgstr "Виконується..."
 
-msgid "Works away from home on a device that's signed in to your Tailscale."
-msgstr "Працює поза домом на пристрої, що ввійшов у ваш Tailscale."
-
-msgid "Works on this camera while the preview shows another one too"
-msgstr "Працює на цій камері, поки попередній перегляд показує й іншу"
-
 msgid "Write the setting to /etc/modprobe.d/ and /etc/modules-load.d/ so the module loads after a reboot."
 msgstr "Записати параметр у /etc/modprobe.d/ та /etc/modules-load.d/, щоб модуль завантажувався після перезавантаження."
 
@@ -10102,6 +10092,9 @@ msgstr "Це можна скасувати, доки вікно не закри�
 
 msgid "You can undo it until you close this window."
 msgstr "Це можна скасувати, доки ви не закриєте вікно."
+
+msgid "You can use this link away from home on a device that's signed in to your Tailscale."
+msgstr ""
 
 #, python-brace-format
 msgid "You don't have permission to use {device}. Run {command} in a terminal, then restart the computer."
@@ -11687,6 +11680,12 @@ msgstr "∞"
 #~ msgid "Add, rename or remove the phones you've paired."
 #~ msgstr "Додати, перейменувати або вилучити телефони, з якими створено пару."
 
+#~ msgid "Adds every frame and leaves out what only shows once, like satellites and noise. For faint things."
+#~ msgstr "Складає кожен кадр, відкидаючи те, що виникає лише раз, наприклад супутники та шум. Для слабких об'єктів."
+
+#~ msgid "Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light."
+#~ msgstr "Додає до «Кадрів/с» у «Вихідному потоці» частоти з режиму повільної зйомки телефону. Вони більше витрачають живлення, нагрівають телефон, виглядають зернистіше за слабкого освітлення та блокують ручну експозицію, баланс білого й фокус. Лише з форматом «Легкий»."
+
 #~ msgid "All the way right is Dynamic, which adjusts to what your connection can handle."
 #~ msgstr "Крайній праворуч - «Динамічний», який адаптується до можливостей вашого підключення."
 
@@ -11835,6 +11834,9 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Builds PyAV {version} against your system's FFmpeg, in a minute or two"
 #~ msgstr "Збирає PyAV {version} із системним FFmpeg за хвилину чи дві"
+
+#~ msgid "Built from every change. Gets fixes first but is less tested."
+#~ msgstr "Збирається з кожної зміни. Першим отримує виправлення, але менш протестований."
 
 #~ msgid ""
 #~ "Camera off\n"
@@ -12158,11 +12160,20 @@ msgstr "∞"
 #~ msgid "Fixes for common problems, and where to ask if yours isn't there."
 #~ msgstr "Вирішення поширених проблем і де запитати, якщо вашої там немає."
 
+#~ msgid "Flickers the least but can mistake a bed or chair right next to you for you."
+#~ msgstr "Мерехтить найменше, але може прийняти ліжко чи стілець поруч із тобою за тебе."
+
 #~ msgid "Focus peaking, zebras, false colour, scopes, framing guides and a level on the preview, for judging focus, exposure, framing and a straight horizon."
 #~ msgstr "Фокус-пікінг, зебра, хибні кольори, відеоскопи, напрямні кадрування та рівень на попередньому перегляді для оцінки фокуса, експозиції, кадрування й рівного горизонту."
 
 #~ msgid "Follow you with the zoom and pan"
 #~ msgstr "Стежити за вами за допомогою масштабування та панорамування"
+
+#~ msgid "Follows hair best but takes about 40% of a CPU core."
+#~ msgstr "Найкраще відстежує волосся, але займає близько 40 % одного ядра процесора."
+
+#~ msgid "Follows the height of the picture and looks the same at 720p and 4K."
+#~ msgstr "Слідує за висотою зображення і однаково виглядає при 720p та 4K."
 
 #~ msgid "Forget this device."
 #~ msgstr "Забути цей пристрій."
@@ -12176,6 +12187,10 @@ msgstr "∞"
 #~ msgid "Frames between one end of the picture and the other"
 #~ msgstr "Кількість кадрів між одним краєм зображення та іншим"
 
+#, python-brace-format
+#~ msgid "Frees about {mb} MB. Switching on an optional plugin downloads the files again."
+#~ msgstr "Звільняє близько {mb} МБ. Увімкнення додаткового плагіна завантажить файли знову."
+
 #~ msgid "From the next start"
 #~ msgstr "З наступного запуску"
 
@@ -12184,6 +12199,9 @@ msgstr "∞"
 
 #~ msgid "Getting ready… The first start after installing can take a minute."
 #~ msgstr "Підготовка… Перший запуск після встановлення може тривати хвилину."
+
+#~ msgid "Gives the preset its settings from before the update."
+#~ msgstr "Повертає пресету налаштування, які були до оновлення."
 
 #~ msgid "Global shortcuts aren't available on this desktop, so these work inside Telescope. For keys that work everywhere, bind a shortcut's Copy command line in your desktop's keyboard settings."
 #~ msgstr "Глобальні комбінації клавіш недоступні в цьому графічному середовищі, тому вони працюють лише у Telescope. Щоб клавіші діяли усюди, прив'яжіть скопійовану команду в налаштуваннях клавіатури вашого графічного середовища."
@@ -12221,6 +12239,10 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Goes out on {camera}."
 #~ msgstr "Виводиться на {camera}."
+
+#, python-brace-format
+#~ msgid "Goes to {camera} once you stream"
+#~ msgstr "Піде на {camera}, щойно ви почнете трансляцію"
 
 #~ msgid "Going back to the Python version didn't work because it didn't start, so this version is back."
 #~ msgstr "Не вдалося повернутися до версії на Python, бо вона не запустилася, тому відновлено цю версію."
@@ -12367,6 +12389,9 @@ msgstr "∞"
 
 #~ msgid "Installed, but it won't load"
 #~ msgstr "Встановлено, але не завантажується"
+
+#~ msgid "Installed. Asks for your password once."
+#~ msgstr "Встановлено. Потрібен пароль один раз."
 
 #~ msgid "Installed. If Discord, Zoom or a similar app was already open, quit it fully (closing the window isn't enough if it's still in the tray) and open it again to see the camera."
 #~ msgstr "Встановлено. Якщо Discord, Zoom або схожий додаток уже відкрито, вийдіть із нього повністю (закрити вікно недостатньо, якщо він усе ще в області сповіщень) і відкрийте знову, щоб побачити камеру."
@@ -12572,6 +12597,9 @@ msgstr "∞"
 #~ msgid "Leave the layout"
 #~ msgstr "Залишити поточний макет"
 
+#~ msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
+#~ msgstr "Вирізає більше меблів поруч із тобою, але мерехтить сильніше і іноді втрачає частину тебе."
+
 #~ msgid "Left of the line the preview shows the picture without the grade (apps always get it graded)"
 #~ msgstr "Ліворуч від лінії попередній перегляд показує зображення без корекції (програми завжди отримують його скоригованим)"
 
@@ -12602,6 +12630,12 @@ msgstr "∞"
 #~ msgid "Let the phone set the white balance or set it yourself."
 #~ msgstr "Дозволити телефону визначати баланс білого або задати його вручну."
 
+#~ msgid "Lets Telescope use the USB cable directly instead of adb. Without it adb is used."
+#~ msgstr "Дозволяє Telescope використовувати USB-кабель напряму, без adb. Без нього використовується adb."
+
+#~ msgid "Lets Telescope use the USB cable without adb"
+#~ msgstr "Дозволяє Telescope використовувати USB-кабель без adb"
+
 #~ msgid "Lets an AI app such as Claude Desktop look at Telescope and change its settings, through a command that opens no network port."
 #~ msgstr "Дозволяє ШІ-додатку, наприклад Claude Desktop, переглядати та змінювати налаштування Telescope через команду без відкриття мережевого порту."
 
@@ -12619,6 +12653,9 @@ msgstr "∞"
 
 #~ msgid "Lines to help frame the shot"
 #~ msgstr "Лінії, які допомагають у кадруванні"
+
+#~ msgid "Lists the changes Telescope makes for a smoother stream, with a button to undo each one."
+#~ msgstr "Список змін, які Telescope вносить для плавнішої трансляції, з кнопкою скасування кожної."
 
 #, python-brace-format
 #~ msgid "Loaded from {folder} by dev_desktop.py. Telescope restarts by itself when you save one of its files."
@@ -12680,6 +12717,9 @@ msgstr "∞"
 #~ msgid "Makes the phone mic louder or quieter for other apps. The range is in Advanced."
 #~ msgstr "Робить мікрофон телефону гучнішим або тихішим для інших програм. Діапазон налаштовується в розділі «Розширені налаштування»."
 
+#~ msgid "Makes the phone send at a steady bitrate until you close Telescope, even on a slow connection."
+#~ msgstr "Телефон надсилатиме зі сталим бітрейтом, доки ви не закриєте Telescope, навіть на повільному з'єднанні."
+
 #~ msgid "Makes the phone send at a steady bitrate until you close Telescope, in place of Dynamic."
 #~ msgstr "Телефон надсилатиме відео зі сталим бітрейтом, доки ви не закриєте Telescope, замість «Динамічного»."
 
@@ -12736,11 +12776,21 @@ msgstr "∞"
 #~ msgstr "Потребує одноразового завантаження (приблизно {mb} МБ)."
 
 #, python-brace-format
+#~ msgid "Needs a plugin called {plugins}, which this version of Telescope doesn't have."
+#~ msgid_plural "Needs plugins called {plugins}, which this version of Telescope doesn't have."
+#~ msgstr[0] "Потрібен плагін {plugins}, якого немає в цій версії Telescope."
+#~ msgstr[1] "Потрібні плагіни {plugins}, яких немає в цій версії Telescope."
+#~ msgstr[2] "Потрібні плагіни {plugins}, яких немає в цій версії Telescope."
+
+#, python-brace-format
 #~ msgid "Needs adb, which Telescope can <a href=\"{link}\">get from Google</a>. Wi-Fi works without it."
 #~ msgstr "Потрібен adb, який Telescope може <a href=\"{link}\">отримати від Google</a>. Wi-Fi працює й без нього."
 
 #~ msgid "Needs adb, which isn't installed. Wi-Fi works without it."
 #~ msgstr "Потрібен adb, який не встановлено. Wi-Fi працює й без нього."
+
+#~ msgid "Needs no permissions"
+#~ msgstr "Не потребує дозволів"
 
 #~ msgid "Needs pairing again"
 #~ msgstr "Потрібно знову створити пару"
@@ -12773,6 +12823,13 @@ msgstr "∞"
 #, python-brace-format
 #~ msgid "Needs {needs}. Your distro has them."
 #~ msgstr "Потрібно {needs}. Вони є у вашому дистрибутиві."
+
+#, python-brace-format
+#~ msgid "Needs {plugins}, which is switched off. Switch it on too."
+#~ msgid_plural "Needs {plugins}, which are switched off. Switch them on too."
+#~ msgstr[0] "Потрібен {plugins}, він вимкнений. Увімкніть і його."
+#~ msgstr[1] "Потрібні {plugins}, вони вимкнені. Увімкніть і їх."
+#~ msgstr[2] "Потрібні {plugins}, вони вимкнені. Увімкніть і їх."
 
 #, python-brace-format
 #~ msgid "Needs {tools} (in pulseaudio-utils; PipeWire systems use it too)."
@@ -12987,6 +13044,12 @@ msgstr "∞"
 
 #~ msgid "Opening Telescope when you sign in, and Automatic streaming."
 #~ msgstr "Відкриття Telescope під час входу в систему та автоматична трансляція."
+
+#~ msgid "Opens it in Settings."
+#~ msgstr "Відкриває в налаштуваннях."
+
+#~ msgid "Opens its editor with this camera in it."
+#~ msgstr "Відкриває редактор із цією камерою."
 
 #~ msgid "Optical image stabilization"
 #~ msgstr "Оптична стабілізація зображення"
@@ -13286,6 +13349,12 @@ msgstr "∞"
 #~ msgid "Roll the right picture a little when one phone is tilted against the other."
 #~ msgstr "Трохи поверніть праву картинку, якщо один телефон нахилений відносно іншого."
 
+#~ msgid "Runs effects at full quality until you close Telescope, even while frames run late."
+#~ msgstr "Ефекти працюють у повній якості, доки ви не закриєте Telescope, навіть коли кадри відстають."
+
+#~ msgid "Runs effects on the graphics card until you close Telescope, even while it is busy."
+#~ msgstr "Ефекти працюють на відеокарті, доки ви не закриєте Telescope, навіть коли вона зайнята."
+
 #~ msgid "SRT stream"
 #~ msgstr "Потік SRT"
 
@@ -13361,6 +13430,15 @@ msgstr "∞"
 #~ msgid "Sends a request each time you go on or off air, for a smart home hub or anything else that takes one."
 #~ msgstr "Надсилає запит щоразу, коли ви виходите в ефір або з ефіру, для хаба розумного дому чи будь-чого іншого, що його приймає."
 
+#~ msgid "Sends the size and frame rate you picked until you close Telescope, even while frames run late."
+#~ msgstr "Надсилає обраний розмір і частоту кадрів, доки ви не закриєте Telescope, навіть коли кадри відстають."
+
+#~ msgid "Sends the size you picked until you close Telescope, even while frames run late."
+#~ msgstr "Надсилає обраний розмір, доки ви не закриєте Telescope, навіть коли кадри відстають."
+
+#~ msgid "Sends the stack to the virtual camera in place of the live picture, refreshed about once a second."
+#~ msgstr "Надсилає результат стекінгу у віртуальну камеру замість живої картинки, оновлюється приблизно раз на секунду."
+
 #~ msgid "Set flip, rotation, zoom, pan and stretch back to default."
 #~ msgstr "Скинути віддзеркалення, поворот, масштаб, панорамування та розтягнення до початкових."
 
@@ -13387,6 +13465,10 @@ msgstr "∞"
 
 #~ msgid "Shadows: colour and level, with white staying put"
 #~ msgstr "Тіні: колір і рівень, білий залишається незмінним"
+
+#, python-brace-format
+#~ msgid "Shares as {name} while this stream runs"
+#~ msgstr "Передається як {name}, поки працює ця трансляція"
 
 #~ msgid "Sharper, more data"
 #~ msgstr "Чіткіше, більше трафіку"
@@ -13461,6 +13543,9 @@ msgstr "∞"
 
 #~ msgid "Stabilization"
 #~ msgstr "Стабілізація"
+
+#~ msgid "Stacks only the sharpest frames of a burst. For the moon and planets. It needs the video."
+#~ msgstr "Складає лише найрізкіші кадри серії. Для Місяця й планет. Потрібне відео."
 
 #~ msgid "Start Telescope again in the language you picked"
 #~ msgstr "Запустити Telescope знову вибраною мовою"
@@ -13548,8 +13633,29 @@ msgstr "∞"
 #~ msgid "Stopped streaming to let it cool down."
 #~ msgstr "Трансляцію зупинено, щоб телефон охолонув."
 
+#~ msgid "Stops Auto framing following your face to save effort, until you switch it back on under Video in Settings."
+#~ msgstr "Автокадрування перестає стежити за обличчям, щоб заощадити ресурси, доки ви знову не ввімкнете це в розділі «Відео» в налаштуваннях."
+
+#~ msgid "Stops Dynamic lowering the bitrate or frame rate, until you switch it back on under Video in Settings."
+#~ msgstr "«Динамічний» перестає знижувати бітрейт або частоту кадрів, доки ви знову не ввімкнете це в розділі «Відео» в налаштуваннях."
+
+#~ msgid "Stops Telescope asking phones for a smaller picture or a lower frame rate, until you switch it back on under Video in Settings."
+#~ msgstr "Telescope більше не просить телефони про менше зображення чи нижчу частоту кадрів, доки ви знову не увімкнете це в розділі «Відео» в налаштуваннях."
+
 #~ msgid "Stops Telescope asking the phone for a smaller picture when frames run late, until you switch it back on under Video in Settings."
 #~ msgstr "Telescope перестає просити в телефона менше зображення, коли кадри відстають, доки ви знову не ввімкнете це в розділі «Відео» в налаштуваннях."
+
+#~ msgid "Stops Telescope lightening effects when frames run late, until you switch it back on under Video in Settings."
+#~ msgstr "Telescope перестає полегшувати ефекти, коли кадри відстають, доки ви знову не ввімкнете це в розділі «Відео» в налаштуваннях."
+
+#~ msgid "Stops Telescope lightening effects when the computer is saving power, until you switch it back on under Video in Settings."
+#~ msgstr "Telescope перестає полегшувати ефекти, коли комп'ютер економить енергію, доки ви знову не ввімкнете це в розділі «Відео» в налаштуваннях."
+
+#~ msgid "Stops Telescope moving effects to the processor when the graphics card is busy, until you switch it back on under Video in Settings."
+#~ msgstr "Telescope перестає переносити ефекти на процесор, коли відеокарта зайнята, доки ви знову не ввімкнете це в розділі «Відео» в налаштуваннях."
+
+#~ msgid "Stops every stream you have running."
+#~ msgstr "Зупиняє всі запущені трансляції."
 
 #~ msgid "Straighten the sheet you marked"
 #~ msgstr "Вирівняти позначений аркуш"
@@ -13617,8 +13723,14 @@ msgstr "∞"
 #~ msgid "Swaps a green or blue screen behind you for a colour or a picture, with no download."
 #~ msgstr "Замінює зелений або синій екран позаду вас на колір чи картинку, без завантажень."
 
+#~ msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest."
+#~ msgstr "Перемикає між збереженими макетами, коли люди рухаються. Піднята рука в полі зору іншого потоку викликає макет, який показує цей потік найбільшим."
+
 #~ msgid "Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest. The layout you picked is shown again after the hands leave."
 #~ msgstr "Перемикає збережені макети, коли люди рухаються. Руки, підняті в кадрі іншої трансляції, викликають макет, у якому ця трансляція показана найбільшою. Обраний макет знову показується, коли руки опускаються."
+
+#~ msgid "Swaps position and size with the stream you pick."
+#~ msgstr "Міняє місцями положення та розмір із вибраною трансляцією."
 
 #~ msgid "Switch every built-in plugin back on"
 #~ msgstr "Увімкнути знову всі вбудовані плагіни"
@@ -13643,6 +13755,9 @@ msgstr "∞"
 
 #~ msgid "Switches the lens outlines and skeleton off and stops smoothing."
 #~ msgstr "Вимикає контури об'єктива та скелет і зупиняє згладжування."
+
+#~ msgid "Switches the lens outlines and skeleton off."
+#~ msgstr "Вимикає обведення об'єктивів і скелет."
 
 #~ msgid "Switching it off removes the Adjusting list, the Automatic adjustments settings and the falling behind banner. Telescope still lowers effects, frame rate and bitrate as before."
 #~ msgstr "Після вимкнення зникнуть список «Коригується», налаштування автоматичних коригувань і банер про відставання. Telescope, як і раніше, знижуватиме ефекти, частоту кадрів і бітрейт."
@@ -13680,6 +13795,9 @@ msgstr "∞"
 
 #~ msgid "Takes out typing, fans and room hiss."
 #~ msgstr "Прибирає стукіт клавіш, шум вентиляторів і шипіння в кімнаті."
+
+#~ msgid "Takes the brightest value of one frame every few seconds, which draws the stars as lines."
+#~ msgstr "Бере найяскравіше значення кадру кожні кілька секунд, через це зорі малюються лініями."
 
 #~ msgid "Takes the screen's colour out of your edges and skin"
 #~ msgstr "Прибирає колір екрана з ваших контурів і шкіри"
@@ -14196,6 +14314,9 @@ msgstr "∞"
 #~ msgid "USB only"
 #~ msgstr "Лише USB"
 
+#~ msgid "Unloads the virtual cameras and removes the files that load them at startup and the USB link."
+#~ msgstr "Вивантажує віртуальні камери та вилучає файли, які завантажують їх під час запуску, а також USB-з'єднання."
+
 #~ msgid "Unpin from the bottom bar"
 #~ msgstr "Відкріпити з нижньої панелі"
 
@@ -14251,6 +14372,9 @@ msgstr "∞"
 
 #~ msgid "Use the standard one"
 #~ msgstr "Використовувати стандартний"
+
+#~ msgid "Uses H.265 with this phone again within a few seconds."
+#~ msgstr "Знову використовує H.265 з цим телефоном за кілька секунд."
 
 #~ msgid "Uses less of the processor and battery while Background or Auto framing is on. They follow quick moves a little later."
 #~ msgstr "Споживає менше ресурсів процесора та батареї, коли ввімкнено розмиття фону або автокадрування. Вони реагують на швидкі рухи з невеликою затримкою."
@@ -14588,8 +14712,14 @@ msgstr "∞"
 #~ msgid "Without the plugin, what it added to Telescope is gone. Its settings are saved for when you switch it back on."
 #~ msgstr "Без плагіна все, що він додавав до Telescope, зникає. Його налаштування збережуться на випадок, коли ви знову його ввімкнете."
 
+#~ msgid "Works away from home on a device that's signed in to your Tailscale."
+#~ msgstr "Працює поза домом на пристрої, що ввійшов у ваш Tailscale."
+
 #~ msgid "Works on an iPhone or anything else with a browser and there's nothing to install."
 #~ msgstr "Працює на iPhone або будь-якому іншому пристрої з браузером, і не потрібно нічого встановлювати."
+
+#~ msgid "Works on this camera while the preview shows another one too"
+#~ msgstr "Працює на цій камері, поки попередній перегляд показує й іншу"
 
 #~ msgid "Yellow means the limiter is holding loud peaks down and red means the sound clipped (click to clear)."
 #~ msgstr "Жовтий означає, що лімітер стримує гучні піки, а червоний означає перевантаження звуку (клацніть, щоб скинути)."

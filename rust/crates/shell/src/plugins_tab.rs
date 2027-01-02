@@ -107,7 +107,7 @@ impl Tile {
     /// What an added plugin is allowed to do as one text for its tooltip, "" for a built-in one.
     pub fn can(&self) -> String {
         if self.asks.is_empty() {
-            return if self.added { tr("Needs no permissions") } else { String::new() };
+            return if self.added { tr("No permissions needed") } else { String::new() };
         }
         fill(&tr("It can:\n{permissions}"), &[("permissions", &listed(&self.asks))])
     }
@@ -770,7 +770,7 @@ impl Panel {
             }
             Request::RemovePack => Step::Ask(question(
                 tr("Remove the download?"),
-                fill(&tr("Frees about {mb} MB. Switching on an optional plugin downloads the files again."), &[("mb", &self.download.size_mb().to_string())]),
+                fill(&tr("This frees about {mb} MB. Switching on an optional plugin downloads the files again."), &[("mb", &self.download.size_mb().to_string())]),
                 tr("Remove"), false), Commit::RemovePack),
             Request::Install { path } => self.install(path, false),
             Request::CheckUpdates(on) => Step::Done(self.commit(Commit::Updates { key: CHECK_UPDATES, on })),
@@ -816,11 +816,11 @@ impl Panel {
         }
         let mut parts = Vec::new();
         if !gone.is_empty() {
-            parts.push(trn("Needs {plugins}, which is switched off. Switch it on too.", "Needs {plugins}, which are switched off. Switch them on too.", gone.len())
+            parts.push(trn("It needs {plugins}, which is switched off. Switch it on too.", "It needs {plugins}, which are switched off. Switch them on too.", gone.len())
                 .field("plugins", crate::texts::and_list(&gone)));
         }
         if !unknown.is_empty() {
-            parts.push(trn("Needs a plugin called {plugins}, which this version of Telescope doesn't have.", "Needs plugins called {plugins}, which this version of Telescope doesn't have.", unknown.len())
+            parts.push(trn("It needs a plugin called {plugins}, which this version of Telescope doesn't have.", "It needs plugins called {plugins}, which this version of Telescope doesn't have.", unknown.len())
                 .field("plugins", crate::texts::and_list(&unknown)));
         }
         parts.join(" ")
@@ -1146,7 +1146,7 @@ mod tests {
         panel.commit(commit);
         panel.refresh();
         let tile = panel.shown("", Filter::All).into_iter().flat_map(|(g, _)| g.tiles).find(|t| t.name == "trap").unwrap();
-        assert_eq!(tile.note, "Needs Photos, which is switched off. Switch it on too.");
+        assert_eq!(tile.note, "It needs Photos, which is switched off. Switch it on too.");
     }
 
     #[test]
@@ -1162,8 +1162,8 @@ mod tests {
         panel.blocked = ["trap", "ghost"].map(String::from).into();
         panel.refresh();
         let note = |panel: &Panel, name: &str| panel.shown("", Filter::All).into_iter().flat_map(|(g, _)| g.tiles).find(|t| t.name == name).unwrap().note;
-        assert_eq!(note(&panel, "trap"), "Needs Photos, which is switched off. Switch it on too.");
-        assert_eq!(note(&panel, "ghost"), "Needs a plugin called warp_drive, which this version of Telescope doesn't have.");
+        assert_eq!(note(&panel, "trap"), "It needs Photos, which is switched off. Switch it on too.");
+        assert_eq!(note(&panel, "ghost"), "It needs a plugin called warp_drive, which this version of Telescope doesn't have.");
         assert_eq!(panel.pending_changes(), 0, "a blocker is no switch waiting for a restart");
         // Photos on: the restart now starts it
         admin.off.lock().unwrap().clear();
@@ -1177,7 +1177,7 @@ mod tests {
         admin.off.lock().unwrap().insert("photos".into());
         let panel = Panel::new(vec![PluginInfo { title: "Photos".into(), ..builtin("photos") }], BTreeSet::new(), BTreeMap::new(), admin, Box::new(NoVision));
         assert_eq!(panel.pending_changes(), 1);
-        assert_eq!(note(&panel, "fresh"), "Needs Photos, which is switched off. Switch it on too.");
+        assert_eq!(note(&panel, "fresh"), "It needs Photos, which is switched off. Switch it on too.");
     }
 
     #[test]

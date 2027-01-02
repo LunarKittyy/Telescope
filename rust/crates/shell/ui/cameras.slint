@@ -215,7 +215,7 @@ component PlaceTile inherits Rectangle {
     // Nine in a small window: no room for sentences or for more than one button, and taking a camera out and picking again does what the others do
     property <bool> tight: self.width < Theme.u(110);
     property <string> send-detail: place.sender-off ? @tr("Off in Plugins. This opens the switch for it.") : @tr("OBS and other programs on this computer get it as a source of its own.");
-    property <string> join-detail: place.picture-off ? @tr("Off in Plugins. This opens the switch for it.") : @tr("Opens its editor with this camera in it.");
+    property <string> join-detail: place.picture-off ? @tr("Off in Plugins. This opens the switch for it.") : @tr("Combine this camera with others in one picture.");
     accessible-role: groupbox;
     accessible-label: place.output;
     accessible-description: place.filled ? (place.state != "" ? place.name + ", " + place.state : place.name) + (place.missing != "" ? ". " + place.missing : "") : @tr("Nothing picked");

@@ -290,3 +290,39 @@ fn the_template_has_nothing_the_code_lacks() {
     assert!(wrong.is_empty(), "plurals the template doesn't have:\n{}", wrong.join("\n"));
     assert!(missing.is_empty(), "{} texts in the template that the code doesn't have, run `python tools/i18n.py extract` in rust/:\n{}", missing.len(), missing.join("\n"));
 }
+
+/// Words with an s at the end that may open a sentence, because they aren't a verb there. Any other one fails the test below.
+const OPENERS: &[&str] = &[
+    "Address", "Always", "Apps", "Bookmarks", "Browsers", "Cameras", "Canvas", "Codes", "Devices", "Diagnostics", "Dots", "Effects", "Focus",
+    "Frames", "Graphics", "Hands", "Images", "Is", "Its", "Lens", "Less", "Lines", "Phones", "Photos", "Pictures", "Plugins", "Presets", "Press", "Previous",
+    "Pronouns", "Results", "Settings", "Shortcuts", "Stats", "Streams", "This", "Webcams", "Windows", "Yes", "Zebras",
+];
+
+/// Whole sentences that open with a word that could be a verb and isn't one, or a status.
+const SENTENCES: &[&str] = &[
+    "Changes discarded", "Fixes for the common problems", "Looks fine", "Needs attention", "Updates & About",
+    "Switches are back as they were.",
+];
+
+// "Leaves out the furniture" makes the reader work out who does it: a tooltip says what to use the control for ("Leave out the furniture")
+// or names what does it ("It leaves out the furniture")
+#[test]
+fn no_sentence_starts_with_a_verb_without_a_subject() {
+    let template = std::fs::read_to_string(root().join("locale/telescope.pot")).unwrap();
+    let (entries, _) = po::read_po(&template).unwrap();
+    let phone = std::fs::read_to_string(root().join("../android/app/src/main/res/values/strings.xml")).unwrap();
+    let phone = ["string", "item"].into_iter().flat_map(|tag| phone.split(&format!("<{tag} ")).skip(1).filter_map(|t| Some(t.split_once('>')?.1.split_once("</")?.0.replace("\\n", "\n"))).collect::<Vec<_>>());
+    let texts: Vec<String> = entries.iter().flat_map(|e| [e.msgid.clone(), e.plural.clone()]).chain(phone).collect();
+    assert!(texts.len() > 3000, "found only {} texts, so the scan is wrong", texts.len());
+    let mut bad = BTreeSet::new();
+    for text in &texts {
+        for sentence in text.replace(". ", ".\n").replace("! ", "!\n").replace("? ", "?\n").replace(": ", ":\n").lines().map(str::trim) {
+            let Some((first, _)) = sentence.split_once(' ') else { continue };
+            let word = first.starts_with(|c: char| c.is_ascii_uppercase()) && first.ends_with('s') && first[1..].chars().all(|c| c.is_ascii_lowercase());
+            if word && !OPENERS.contains(&first) && !SENTENCES.contains(&sentence) {
+                bad.insert(sentence.to_string());
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} sentences start with a verb nobody is the subject of. Use the imperative or name who does it:\n{}", bad.len(), Vec::from_iter(bad).join("\n"));
+}

@@ -39,7 +39,7 @@ pub const DEFAULT_SIZE: (u32, u32) = (1920, 1080);
 const STALE_NS: u64 = (STALE_S * 1e9) as u64;
 /// How long the picture's cameras may take to start before the one it was put on over goes away without them.
 const KEEP_NS: u64 = 10_000_000_000;
-const DIRECTOR_TIP: &str = n_("Swaps between your saved layouts as people move. Hands held in view of another stream bring in the layout that shows that stream biggest.");
+const DIRECTOR_TIP: &str = n_("Switch between your saved layouts as people move. Hold a hand in view of another stream to show the layout where that stream is biggest.");
 
 /// A layout deleted in the editor and the place it had in the list, or changes that weren't saved (no place).
 struct Lost {

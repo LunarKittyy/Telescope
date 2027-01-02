@@ -162,7 +162,7 @@ export component VirtualCameraSettings inherits Card {
         RailRow {
             icon: Icons.usb;
             label: @tr("USB link");
-            tip: @tr("Lets Telescope use the USB cable without adb");
+            tip: @tr("Let Telescope use the USB cable without adb");
             tip-detail: root.usb-tip;
             named: true;
             hue: root.hue;
@@ -501,7 +501,7 @@ export component FrameRateSettings inherits Card {
         icon: Icons.timer;
         label: @tr("Overdrive");
         tip: @tr("60 or 120 fps on phones that only give apps 30");
-        tip-detail: @tr("Adds the rates of the phone's slow motion mode to Frame rate in Stream output. They take more power, warm the phone up, look grainier in dim light and lock manual exposure, white balance and focus. Only with Light.");
+        tip-detail: @tr("The phone gets warmer, dim light looks grainier and you can't set exposure, white balance or focus. It only works with Light.");
         keywords: @tr("search" => "overdrive 120 fps 60 fps slow motion slow-mo high speed frame rate smooth");
         hue: root.hue;
         checked <=> root.overdrive;

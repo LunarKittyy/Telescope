@@ -2846,7 +2846,7 @@ impl Window {
         self.set("start-text", if many { tr("Stop all streams") } else { tr("Stop streaming") });
         self.set("start-short", if many { tr("Stop all") } else { tr("Stop") });
         self.set("start-tip", if many { tr("Stop all streams") } else { String::new() });
-        self.set("start-tip-detail", if many { tr("Stops every stream you have running.") } else { String::new() });
+        self.set("start-tip-detail", if many { tr("This ends the stream of every camera, not only the one you see.") } else { String::new() });
         let _ = self.ui.set_property("streaming", SValue::Bool(true));
     }
 

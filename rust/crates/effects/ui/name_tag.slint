@@ -161,7 +161,7 @@ export component NameTagCard inherits Card {
     RailRow {
         icon: Icons.text-size;
         label: @tr("Size");
-        tip-detail: @tr("Follows the height of the picture and looks the same at 720p and 4K.");
+        tip-detail: @tr("Set how big it is in the picture. It looks the same at 720p and 4K.");
         hue: root.hue;
         changed: size-current != 1;
         sizes := PictureSegmented {

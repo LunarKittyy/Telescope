@@ -1111,7 +1111,7 @@ impl ShortcutsPlugin {
         let cameras = if action.is_some() { self.camera_choices(e) } else { Vec::new() };
         if let Some(at) = cameras.iter().position(|(id, _)| id == camera_in(&e.params)) {
             let items: Vec<&str> = cameras.iter().map(|(_, name)| name.as_str()).collect();
-            params.push(json!({"label": tr("Camera"), "tip": tr("Works on this camera while the preview shows another one too"), "number": false, "items": items, "current": at, "text": "", "unit": "",
+            params.push(json!({"label": tr("Camera"), "tip": tr("It works on this camera even while the preview shows another one"), "number": false, "items": items, "current": at, "text": "", "unit": "",
                                "shown": true, "at": action.map_or(0, |a| a.params.len())}));
         }
         let (problem, blocking) = self.editor_problem(e);

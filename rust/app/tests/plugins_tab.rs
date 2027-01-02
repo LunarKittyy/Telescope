@@ -544,7 +544,7 @@ fn check_permissions_shown(on: bool) {
         assert_eq!(labelled(&s.ui, text).len(), usize::from(!on), "{text}");
     }
     let can = tooltip_permissions(&s.ui);
-    assert_eq!((can["Extra"].as_str(), can["Plain"].as_str(), can["Presets"].as_str()), (format!("It can:\n• {}", words.join("\n• ")).as_str(), "Needs no permissions", ""));
+    assert_eq!((can["Extra"].as_str(), can["Plain"].as_str(), can["Presets"].as_str()), (format!("It can:\n• {}", words.join("\n• ")).as_str(), "No permissions needed", ""));
     settings::forget();
 }
 
