@@ -7007,6 +7007,10 @@ msgstr "Статус"
 msgid "Steady"
 msgstr "Бодро"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Стабильная"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Шагнуть"
@@ -7297,8 +7301,9 @@ msgstr "Растянуть или сжать картинку по вертик�
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Растянуть лист, если он все еще кажется сплюснутым."
 
+msgctxt "cutout"
 msgid "Strict"
-msgstr "Строгий"
+msgstr "Строгая"
 
 msgid "Style"
 msgstr "Стиль"

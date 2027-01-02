@@ -6977,6 +6977,10 @@ msgstr "状態"
 msgid "Steady"
 msgstr "しっかり"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "安定"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "一歩"
@@ -7265,8 +7269,9 @@ msgstr "画像を垂直方向に伸縮します。"
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "用紙がまだ潰れて見える場合に引き伸ばします。"
 
+msgctxt "cutout"
 msgid "Strict"
-msgstr "厳密"
+msgstr "厳しめ"
 
 msgid "Style"
 msgstr "スタイル"

@@ -6977,6 +6977,10 @@ msgstr "状态"
 msgid "Steady"
 msgstr "稳健"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "稳定"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "迈步"
@@ -7265,6 +7269,7 @@ msgstr "垂直拉伸或压缩画面。"
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "如果纸张看起来仍有压扁变形，可手动拉伸。"
 
+msgctxt "cutout"
 msgid "Strict"
 msgstr "严格"
 

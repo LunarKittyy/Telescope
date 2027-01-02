@@ -3048,7 +3048,7 @@ msgid "How wide the picture is compared to its height."
 msgstr "Szerokość obrazu w stosunku do jego wysokości."
 
 msgid "How you are told apart from the room."
-msgstr "Tak jesteś odróżniany od pokoju."
+msgstr "Sposób odróżniania cię od pokoju."
 
 msgid "Hue"
 msgstr "Odcień"
@@ -7007,6 +7007,10 @@ msgstr "Stan"
 msgid "Steady"
 msgstr "Stabilny"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Stabilne"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Krok"
@@ -7297,8 +7301,9 @@ msgstr "Rozciągnij lub ściśnij obraz w pionie."
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Rozciągnij kartkę, jeśli nadal wygląda na spłaszczoną."
 
+msgctxt "cutout"
 msgid "Strict"
-msgstr "Ścisły"
+msgstr "Ścisłe"
 
 msgid "Style"
 msgstr "Styl"

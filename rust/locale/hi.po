@@ -6992,6 +6992,10 @@ msgstr "स्थिति"
 msgid "Steady"
 msgstr "स्थिर"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "स्थिर"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "कदम"
@@ -7281,6 +7285,7 @@ msgstr "तस्वीर को खड़े रूप में खींच�
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "अगर पन्ना अभी भी दबा हुआ लगे तो उसे खींचें."
 
+msgctxt "cutout"
 msgid "Strict"
 msgstr "सख़्त"
 

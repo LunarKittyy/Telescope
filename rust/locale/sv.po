@@ -6991,6 +6991,10 @@ msgstr "Status"
 msgid "Steady"
 msgstr "Stadig"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Stabilt"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Kliva"
@@ -7280,6 +7284,7 @@ msgstr "Sträck ut eller tryck ihop bilden lodrätt."
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Sträck ut arket om det fortfarande ser ihoptryckt ut."
 
+msgctxt "cutout"
 msgid "Strict"
 msgstr "Strikt"
 

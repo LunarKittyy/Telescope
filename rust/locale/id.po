@@ -6977,6 +6977,10 @@ msgstr "Status"
 msgid "Steady"
 msgstr "Mantap"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Stabil"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Langkah"
@@ -7265,6 +7269,7 @@ msgstr "Regangkan atau sempitkan gambar secara vertikal."
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Regangkan lembar jika masih tampak gepeng."
 
+msgctxt "cutout"
 msgid "Strict"
 msgstr "Ketat"
 

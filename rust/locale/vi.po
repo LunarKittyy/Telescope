@@ -6977,6 +6977,10 @@ msgstr "Trạng thái"
 msgid "Steady"
 msgstr "Đều tay"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Ổn định"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Bước chân"
@@ -7265,8 +7269,9 @@ msgstr "Kéo giãn hoặc bóp hẹp ảnh theo chiều dọc."
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Kéo giãn tờ giấy nếu trông vẫn bị bẹp."
 
+msgctxt "cutout"
 msgid "Strict"
-msgstr "Nghiêm"
+msgstr "Chặt"
 
 msgid "Style"
 msgstr "Kiểu"

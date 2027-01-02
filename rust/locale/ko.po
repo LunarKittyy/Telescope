@@ -6977,6 +6977,10 @@ msgstr "상태"
 msgid "Steady"
 msgstr "안정"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "안정"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "한 걸음"
@@ -7265,6 +7269,7 @@ msgstr "화면을 세로로 늘리거나 좁혀요."
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "용지가 여전히 납작해 보이면 늘려 보세요."
 
+msgctxt "cutout"
 msgid "Strict"
 msgstr "엄격"
 
