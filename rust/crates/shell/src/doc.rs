@@ -958,7 +958,7 @@ const BODY_BOTTOM: &str = r#"        }
         dragged(id, what, x) => { root.edit-dragged(id, what, x); }
         nudged(id, right) => { root.edit-nudged(id, right); }
         show-all => { root.edit-show-all(); }
-        reorder => { root.open-card-order(); }
+        reorder => { CardOrder.open(); }
         done => { root.edit-done(); }
     }
     // Last, so a tooltip draws over everything
