@@ -133,6 +133,19 @@ fn a_card_says_its_own_title_for_the_dialog() {
 }
 
 #[test]
+fn reorder_cards_in_edit_buttons_opens_the_dialog_with_its_cards() {
+    let (w, _) = build("card-order-edit-buttons");
+    w.edit_buttons();
+    telescope_shell::offscreen::skip(std::time::Duration::from_millis(500));
+    w.process();
+    ElementHandle::find_by_accessible_label(&w.ui, "Reorder cards").next().expect("the button").invoke_accessible_default_action();
+    telescope_shell::offscreen::skip(std::time::Duration::from_millis(500));
+    w.process();
+    assert_eq!(rows(&w), [("one".into(), 0.0, 0.0), ("two".into(), 0.0, 1.0), ("three".into(), 1.0, 0.0)]);
+    strip(&w, "One");
+}
+
+#[test]
 fn settings_has_a_row_search_finds_that_opens_the_dialog() {
     let (w, _) = build("card-order-settings");
     telescope_shell::settings::open(&w, "general");
