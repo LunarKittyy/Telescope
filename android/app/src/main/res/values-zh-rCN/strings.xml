@@ -148,7 +148,7 @@
     <string name="camera_probe_revealed">相机检测已在诊断信息下解锁</string>
     <string name="camera_probe_title">相机检测</string>
     <string name="probe_back_tooltip">返回设置</string>
-    <string name="probe_guidance">在每个镜头上测试 Camera2 的曝光、连拍和会话限制，主镜头优先。大约需要 10 到 15 分钟。请把手机放在支架上，并保持屏幕亮着，直到检测完成。</string>
+    <string name="probe_guidance">在每个镜头上测试 Camera2 的曝光、连拍和会话限制，主摄优先。大约需要 10 到 15 分钟。请把手机放在支架上，并保持屏幕亮着，直到测试完成。</string>
     <string name="probe_start">开始检测</string>
     <string name="probe_start_tooltip">开始 Camera2 检测</string>
     <string name="probe_cancel_tooltip">停止检测，并保留目前已收集的结果</string>

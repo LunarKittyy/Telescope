@@ -209,7 +209,7 @@ msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, o
 msgstr "Öka kontrasten i mellanstora detaljer så att en platt bild ser mindre platt ut, eller gå under 0 för att mjuka upp den."
 
 msgid "Add every frame together and leave out what only shows once, like satellites and noise. For faint things."
-msgstr ""
+msgstr "Lägg ihop varje bildruta och utelämna det som bara syns en gång, som satelliter och brus. För svaga objekt."
 
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "Lägg till korn som rör sig i varje bildruta och är starkast i mellantonerna, precis som på film."
@@ -853,7 +853,7 @@ msgid "Bug reports"
 msgstr "Felrapporter"
 
 msgid "Built from every change. You get fixes first but it's less tested."
-msgstr ""
+msgstr "Byggs av varje ändring. Du får fixarna först men den är mindre testad."
 
 msgid "Burst"
 msgstr "Serietagning"
@@ -1367,7 +1367,7 @@ msgid "Combine the running streams into one picture."
 msgstr "Kombinera de aktiva strömmarna till en bild."
 
 msgid "Combine this camera with others in one picture."
-msgstr ""
+msgstr "Kombinera den här kameran med andra i en bild."
 
 msgid "Comfortable"
 msgstr "Luftig"
@@ -1781,7 +1781,7 @@ msgid "Cut yourself out and share the picture with a see-through background, for
 msgstr "Klipp ut dig själv och dela bilden med en genomskinlig bakgrund, för program som kan lägga den över något."
 
 msgid "Cut yourself out with the least flicker. A bed or chair right next to you can stay in the picture."
-msgstr ""
+msgstr "Klipp ut dig själv med minst flimmer. En säng eller stol precis bredvid dig kan stanna kvar i bilden."
 
 msgid "Cut-in"
 msgstr "Indrag"
@@ -2061,7 +2061,7 @@ msgid "Draw the skeleton MediaPipe finds on the preview only."
 msgstr "Rita skelettet som MediaPipe hittar bara i förhandsvisningen."
 
 msgid "Draw the stars as lines by keeping the brightest pixels of one frame every few seconds."
-msgstr ""
+msgstr "Rita stjärnorna som linjer genom att behålla de ljusaste pixlarna i en bildruta med några sekunders mellanrum."
 
 msgid "Draw zone"
 msgstr "Rita zon"
@@ -2645,7 +2645,7 @@ msgid "Get set up"
 msgstr "Kom igång"
 
 msgid "Get the cleanest cutout, hair included. It takes about 40% of a CPU core."
-msgstr ""
+msgstr "Få den renaste utklippningen, inklusive hår. Den tar cirka 40 % av en processorkärna."
 
 msgid "Getting adb from Google…"
 msgstr "Hämtar adb från Google…"
@@ -2681,7 +2681,7 @@ msgid "Go back to metering the exposure on your face."
 msgstr "Återgå till att mäta exponeringen mot ditt ansikte."
 
 msgid "Go back to the settings the preset had before the update."
-msgstr ""
+msgstr "Gå tillbaka till de inställningar som förinställningen hade före uppdateringen."
 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Tryck på Gå Live i Moblin med en Mobcam-ström på port 7790 (mobcam://localhost:7790)"
@@ -2788,7 +2788,7 @@ msgid "Hardware acceleration, power saving, zoom range and the virtual camera's 
 msgstr "Hårdvaruacceleration, energisparläge, zoomomfång och den virtuella kamerans storlek."
 
 msgid "Have Auto framing follow your body even while effects are lighter. The setting is under Video in Settings."
-msgstr ""
+msgstr "Låt Automatisk inramning följa din kropp även när effekterna är lättare. Inställningen finns under Video i Inställningar."
 
 #. keep these short, they sit in the slider's narrow readout column
 msgid "Head"
@@ -3173,7 +3173,7 @@ msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "Installerad. Öppna Telescope på telefonen för nästa steg."
 
 msgid "Installed. Your password is needed once."
-msgstr ""
+msgstr "Installerad. Ditt lösenord behövs en gång."
 
 msgid "Installing over USB needs adb. Click Get adb under Virtual camera above."
 msgstr "Installation via USB behöver adb. Klicka på Hämta adb under Virtuell kamera ovan."
@@ -3243,8 +3243,8 @@ msgstr[1] "Det behöver {plugins}, som är avstängda."
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off. Switch it on too."
 msgid_plural "It needs {plugins}, which are switched off. Switch them on too."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Det behöver {plugins}, som är avstängt. Slå på det också."
+msgstr[1] "Det behöver {plugins}, som är avstängda. Slå på dem också."
 
 msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
@@ -3270,7 +3270,7 @@ msgid "It uses the person cut-out of Background or Chroma key. While neither is 
 msgstr "Den använder personutklippet från Bakgrund eller Chroma key. Medan ingen av dem är på för en ström gör Bakgrund den suddig."
 
 msgid "It works on this camera even while the preview shows another one"
-msgstr ""
+msgstr "Fungerar på den här kameran även när förhandsvisningen visar en annan"
 
 msgid "It's how you stop and how you see that you're live."
 msgstr "Det är så du stoppar och ser att du är live."
@@ -3315,13 +3315,13 @@ msgid "Just the cable, no USB debugging"
 msgstr "Bara kabeln, utan USB-felsökning"
 
 msgid "Keep effects at full quality even when frames run late. The setting is under Video in Settings."
-msgstr ""
+msgstr "Behåll effekterna i full kvalitet även när bildrutorna släpar. Inställningen finns under Video i Inställningar."
 
 msgid "Keep effects at full quality even when the computer is saving power. The setting is under Video in Settings."
-msgstr ""
+msgstr "Behåll effekterna i full kvalitet även när datorn sparar ström. Inställningen finns under Video i Inställningar."
 
 msgid "Keep effects on the graphics card even when it's busy. The setting is under Video in Settings."
-msgstr ""
+msgstr "Behåll effekterna på grafikkortet även när det är upptaget. Inställningen finns under Video i Inställningar."
 
 msgid "Keep loud sounds from clipping"
 msgstr "Förhindra att starka ljud klipper"
@@ -3330,7 +3330,7 @@ msgid "Keep the background, blur it or replace it with a picture."
 msgstr "Behåll bakgrunden, gör den oskarp eller ersätt den med en bild."
 
 msgid "Keep the bitrate and frame rate you picked. The setting is under Video in Settings."
-msgstr ""
+msgstr "Behåll bithastigheten och bildfrekvensen du valde. Inställningen finns under Video i Inställningar."
 
 msgid "Keep the black level from changing as the light changes."
 msgstr "Håll svärtan från att ändras när ljuset skiftar."
@@ -3342,7 +3342,7 @@ msgid "Keep the picture as it is when the phone is turned."
 msgstr "Behåll bilden som den är när telefonen vrids."
 
 msgid "Keep the picture size and frame rate you picked for your phones. The setting is under Video in Settings."
-msgstr ""
+msgstr "Behåll bildstorleken och bildfrekvensen du valde för dina telefoner. Inställningen finns under Video i Inställningar."
 
 msgid "Keep this copy where it is"
 msgstr "Behåll den här kopian där den är"
@@ -3411,7 +3411,7 @@ msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "Lämna detaljer som är mindre än så här orörda för slät hud och släta väggar."
 
 msgid "Leave out more of the furniture next to you. The cutout flickers more and can lose a hand or a piece of clothing."
-msgstr ""
+msgstr "Lämna bort mer av möblerna bredvid dig. Utklippningen flimrar mer och kan tappa en hand eller en bit kläder."
 
 msgid "Leave the names as they are."
 msgstr "Lämna namnen som de är."
@@ -3471,10 +3471,10 @@ msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate whi
 msgstr "Låt Telescope be en telefon om en mindre bild eller en lägre bildfrekvens medan bildrutorna kommer för sent eller nätverket inte klarar alla kameror."
 
 msgid "Let Telescope use the USB cable directly instead of through adb."
-msgstr ""
+msgstr "Låt Telescope använda USB-kabeln direkt i stället för adb."
 
 msgid "Let Telescope use the USB cable without adb"
-msgstr ""
+msgstr "Låt Telescope använda USB-kabeln utan adb"
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "Låt en AI-app läsa och ändra Telescopes inställningar."
@@ -3813,7 +3813,7 @@ msgid "Make the phone mic louder or quieter for other apps. The range is in Adva
 msgstr "Gör telefonmikrofonen högre eller lägre för andra appar. Omfånget finns under Avancerat."
 
 msgid "Make the phone send at a steady bitrate until you close Telescope, even on a slow connection."
-msgstr ""
+msgstr "Gör att telefonen skickar med en jämn bithastighet tills du stänger Telescope, även på en långsam anslutning."
 
 msgid "Make the picture brighter or darker than automatic exposure does."
 msgstr "Gör bilden ljusare eller mörkare än automatisk exponering gör."
@@ -4203,7 +4203,7 @@ msgid "No microphone: {problem}"
 msgstr "Ingen mikrofon: {problem}"
 
 msgid "No permissions needed"
-msgstr ""
+msgstr "Inga behörigheter behövs"
 
 msgid "No phone"
 msgstr "Ingen telefon"
@@ -5855,10 +5855,10 @@ msgid "Run"
 msgstr "Kör"
 
 msgid "Run effects at full quality until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "Kör effekter i full kvalitet tills du stänger Telescope, även när bildrutor släpar."
 
 msgid "Run effects on the graphics card until you close Telescope, even while it is busy."
-msgstr ""
+msgstr "Kör effekter på grafikkortet tills du stänger Telescope, även när det är upptaget."
 
 #, python-brace-format
 msgid "SRT stream on port {port}"
@@ -6070,7 +6070,7 @@ msgid "See the new permissions this update needs before it's installed."
 msgstr "Se de nya behörigheter som uppdateringen kräver innan den installeras."
 
 msgid "See what Telescope changed for a smoother stream and undo what you don't want."
-msgstr ""
+msgstr "Se vad Telescope ändrade för en jämnare strömning och ångra det du inte vill ha."
 
 msgid "Select APK"
 msgstr "Välj APK"
@@ -6115,13 +6115,13 @@ msgid "Send the script to the phone first"
 msgstr "Skicka skriptet till telefonen först"
 
 msgid "Send the size and frame rate you picked until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "Skicka storleken och bildfrekvensen du valde tills du stänger Telescope, även när bildrutorna släpar."
 
 msgid "Send the size you picked until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "Skicka den storlek du valde tills du stänger Telescope, även när bildrutorna släpar."
 
 msgid "Send the stack to the virtual camera in place of the live picture, refreshed about once a second."
-msgstr ""
+msgstr "Skicka stapeln till den virtuella kameran i stället för den levande bilden, uppdaterad ungefär en gång i sekunden."
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Skicka videon via Wi-Fi med UDP, vilket hoppar över förlorade paket istället för att vänta på dem"
@@ -6161,7 +6161,7 @@ msgid "Set White balance to Manual to use this"
 msgstr "Ställ Vitbalans på Manuell för att använda det här"
 
 msgid "Set a shortcut for this preset in Settings."
-msgstr ""
+msgstr "Ställ in ett kortkommando för den här förinställningen i Inställningar."
 
 msgid "Set every camera setting except the lens back to default."
 msgstr "Återställ alla kamerainställningar utom objektivet till standard."
@@ -6185,7 +6185,7 @@ msgid "Set hardware acceleration, power saving, zoom range and canvas size back 
 msgstr "Återställ hårdvaruacceleration, energisparläge, zoomintervall och bildytans storlek till standard. Bildytans storlek ändras när du trycker på Verkställ."
 
 msgid "Set how big it is in the picture. It looks the same at 720p and 4K."
-msgstr ""
+msgstr "Ställ in hur stor den är i bilden. Den ser likadan ut i 720p och 4K."
 
 msgid "Set how coarse the film grain is."
 msgstr "Ställ in hur grovt filmkornet är."
@@ -6400,7 +6400,7 @@ msgstr "Dela den här strömmens bild med andra program på den här datorn, til
 
 #, python-brace-format
 msgid "Shared as {name} while this stream runs"
-msgstr ""
+msgstr "Delas som {name} medan den här strömmen körs"
 
 msgid "Shared through PipeWire"
 msgstr "Delas via PipeWire"
@@ -6806,7 +6806,7 @@ msgid "Stack frames from a telescope into a sharper moon or planet, a faint sky 
 msgstr "Stapla bildrutor från ett teleskop till en skarpare måne eller planet, en svag himmel eller stjärnspår."
 
 msgid "Stack only the sharpest frames of a burst. For the moon and planets. It needs the video."
-msgstr ""
+msgstr "Stapla bara de skarpaste bildrutorna i en serie. För månen och planeterna. Kräver videon."
 
 msgid "Stack photos the camera takes one after the other, with a shutter speed and ISO of your own. For faint things the video can't show."
 msgstr "Stapla foton som kameran tar efter varandra, med en egen slutartid och ISO. För svaga saker som videon inte kan visa."
@@ -7291,7 +7291,7 @@ msgid "Swap eyes"
 msgstr "Växla ögon"
 
 msgid "Swap position and size with the stream you pick."
-msgstr ""
+msgstr "Byt plats och storlek med strömmen du väljer."
 
 msgid "Swap which phone is the left eye and which is the right if the 3D looks inside out."
 msgstr "Växla vilken telefon som är vänster öga och vilken som är höger om 3D-bilden ser ut och in."
@@ -7300,7 +7300,7 @@ msgid "Switch back on"
 msgstr "Slå på igen"
 
 msgid "Switch between your saved layouts as people move. Hold a hand in view of another stream to show the layout where that stream is biggest."
-msgstr ""
+msgstr "Byt mellan dina sparade layouter när folk rör sig. Håll en hand i synfältet för en annan ström för att visa layouten där den strömmen är störst."
 
 msgid "Switch effects off here without looking for their cards."
 msgstr "Stäng av effekter här utan att leta efter deras kort."
@@ -7338,7 +7338,7 @@ msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Stäng av de valfria inbyggda tilläggen och slå på resten."
 
 msgid "Switch this phone back to H.265. It takes a few seconds."
-msgstr ""
+msgstr "Byt tillbaka den här telefonen till H.265. Det tar några sekunder."
 
 msgid "Switch to Auto"
 msgstr "Byt till Auto"
@@ -8337,7 +8337,7 @@ msgstr ""
 "Klicka på Lägg till en källa för att parkoppla den igen."
 
 msgid "The phone gets warmer, dim light looks grainier and you can't set exposure, white balance or focus. It only works with Light."
-msgstr ""
+msgstr "Telefonen blir varmare, svagt ljus blir brusigare och du kan inte ställa in exponering, vitbalans eller fokus. Det fungerar bara med Lätt."
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -8954,7 +8954,7 @@ msgid "This doesn't work on this computer's processor."
 msgstr "Det här fungerar inte på den här datorns processor."
 
 msgid "This ends the stream of every camera, not only the one you see."
-msgstr ""
+msgstr "Det här stoppar strömmen för varje kamera, inte bara den du ser."
 
 msgid "This file doesn't contain adb.exe."
 msgstr "Den här filen innehåller inte adb.exe."
@@ -8971,7 +8971,7 @@ msgstr "Den här filen användes inte medan Vision-paketet laddas ner eller inst
 
 #, python-brace-format
 msgid "This frees about {mb} MB. Switching on an optional plugin downloads the files again."
-msgstr ""
+msgstr "Det här frigör cirka {mb} MB. Om du slår på ett valfritt tillägg laddas filerna ner igen."
 
 msgid "This is a source checkout. Update Telescope with git."
 msgstr "Det här är en källkodsutcheckning. Uppdatera Telescope med git."
@@ -9248,7 +9248,7 @@ msgid "Turn off"
 msgstr "Stäng av"
 
 msgid "Turn off the lens outlines and skeleton."
-msgstr ""
+msgstr "Stäng av objektivmarkeringarna och skelettet."
 
 msgid "Turn on"
 msgstr "Slå på"
@@ -9416,7 +9416,7 @@ msgid "Unload"
 msgstr "Ladda ur"
 
 msgid "Unload the virtual cameras, then remove the USB link and the files that load the cameras at startup."
-msgstr ""
+msgstr "Ladda ur de virtuella kamerorna och ta sedan bort USB-länken och filerna som laddar kamerorna vid uppstart."
 
 #, python-brace-format
 msgid "Unloaded - {message}"
@@ -9964,7 +9964,7 @@ msgstr "Bredd"
 
 #, python-brace-format
 msgid "Will be on {camera} when you stream"
-msgstr ""
+msgstr "Hamnar på {camera} när du strömmar"
 
 #, python-brace-format
 msgid "Will output on {camera} once the stream there sends a picture."
@@ -10076,7 +10076,7 @@ msgid "You can undo it until you close this window."
 msgstr "Du kan ångra det tills du stänger det här fönstret."
 
 msgid "You can use this link away from home on a device that's signed in to your Tailscale."
-msgstr ""
+msgstr "Du kan använda den här länken utanför hemmet på en enhet som är inloggad på din Tailscale."
 
 #, python-brace-format
 msgid "You don't have permission to use {device}. Run {command} in a terminal, then restart the computer."

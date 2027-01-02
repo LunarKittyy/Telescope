@@ -154,7 +154,7 @@
     <string name="camera_probe_revealed">Test kamery odblokowany w sekcji Diagnostyka</string>
     <string name="camera_probe_title">Test kamery</string>
     <string name="probe_back_tooltip">Wróć do ustawień</string>
-    <string name="probe_guidance">Sprawdza limity Camera2 dla ekspozycji, serii zdjęć i sesji na każdym obiektywie, zaczynając od głównego. Trwa od 10 do 15 minut. Ustaw telefon na statywie i trzymaj ekran włączony, aż test się skończy.</string>
+    <string name="probe_guidance">Sprawdza limity Camera2 dla ekspozycji, serii zdjęć i sesji na każdym obiektywie, zaczynając od głównego. Trwa około 10 do 15 minut. Ustaw telefon na statywie i trzymaj ekran włączony, aż test się skończy.</string>
     <string name="probe_start">Rozpocznij test</string>
     <string name="probe_start_tooltip">Rozpocznij test Camera2</string>
     <string name="probe_cancel_tooltip">Zatrzymaj test i zachowaj dotychczasowe wyniki</string>

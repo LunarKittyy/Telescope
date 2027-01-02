@@ -150,7 +150,7 @@
     <string name="camera_probe_revealed">Prueba de cámara desbloqueada en Diagnóstico</string>
     <string name="camera_probe_title">Prueba de cámara</string>
     <string name="probe_back_tooltip">Volver a Configuración</string>
-    <string name="probe_guidance">Prueba la exposición, las ráfagas y los límites de sesión de Camera2 en cada lente, empezando por el principal. Tarda entre 10 y 15 minutos. Pon el teléfono en un soporte y mantén la pantalla encendida hasta que termine.</string>
+    <string name="probe_guidance">Esto prueba la exposición, las ráfagas y los límites de sesión de Camera2 en cada lente, empezando por el lente principal. Tarda entre 10 y 15 minutos. Pon el teléfono en un soporte y mantén la pantalla encendida hasta que termine.</string>
     <string name="probe_start">Iniciar prueba</string>
     <string name="probe_start_tooltip">Iniciar la prueba de Camera2</string>
     <string name="probe_cancel_tooltip">Detener la prueba y conservar los resultados reunidos hasta ahora</string>

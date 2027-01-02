@@ -210,7 +210,7 @@ msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, o
 msgstr "중간 크기 디테일에 대비를 더해 밋밋한 화면을 입체적으로 만들거나, 0 아래로 내려 부드럽게 만들어요."
 
 msgid "Add every frame together and leave out what only shows once, like satellites and noise. For faint things."
-msgstr ""
+msgstr "모든 프레임을 더하고, 위성이나 노이즈처럼 한 번만 보이는 것은 빼요. 희미한 대상에 좋아요."
 
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "실제 필름처럼 매 프레임 움직이며 중간 톤에서 가장 두드러지는 그레인을 추가해요."
@@ -853,7 +853,7 @@ msgid "Bug reports"
 msgstr "버그 신고"
 
 msgid "Built from every change. You get fixes first but it's less tested."
-msgstr ""
+msgstr "모든 변경 사항마다 빌드돼요. 수정 사항을 가장 먼저 받지만 테스트가 덜 돼요."
 
 msgid "Burst"
 msgstr "연사"
@@ -1367,7 +1367,7 @@ msgid "Combine the running streams into one picture."
 msgstr "실행 중인 스트림들을 하나의 화면으로 합쳐요."
 
 msgid "Combine this camera with others in one picture."
-msgstr ""
+msgstr "이 카메라를 다른 카메라들과 한 화면에 합쳐요."
 
 msgid "Comfortable"
 msgstr "여유 있게"
@@ -1779,7 +1779,7 @@ msgid "Cut yourself out and share the picture with a see-through background, for
 msgstr "내 모습만 잘라내 배경을 투명하게 해서 화면을 공유해요. 화면을 다른 것 위에 겹칠 수 있는 프로그램용이에요."
 
 msgid "Cut yourself out with the least flicker. A bed or chair right next to you can stay in the picture."
-msgstr ""
+msgstr "가장 덜 깜빡이게 나만 오려 내요. 바로 옆 침대나 의자가 화면에 남을 수 있어요."
 
 msgid "Cut-in"
 msgstr "경계 축소"
@@ -2059,7 +2059,7 @@ msgid "Draw the skeleton MediaPipe finds on the preview only."
 msgstr "MediaPipe가 찾은 골격을 미리보기에만 그려요."
 
 msgid "Draw the stars as lines by keeping the brightest pixels of one frame every few seconds."
-msgstr ""
+msgstr "몇 초마다 한 프레임에서 가장 밝은 픽셀만 남겨서, 별을 선으로 그려요."
 
 msgid "Draw zone"
 msgstr "영역 그리기"
@@ -2643,7 +2643,7 @@ msgid "Get set up"
 msgstr "시작하기"
 
 msgid "Get the cleanest cutout, hair included. It takes about 40% of a CPU core."
-msgstr ""
+msgstr "머리카락까지 가장 깔끔하게 오려 내요. CPU 코어의 약 40%를 써요."
 
 msgid "Getting adb from Google…"
 msgstr "Google에서 adb 다운로드 중…"
@@ -2679,7 +2679,7 @@ msgid "Go back to metering the exposure on your face."
 msgstr "얼굴 기준 노출 측광으로 돌아가요."
 
 msgid "Go back to the settings the preset had before the update."
-msgstr ""
+msgstr "업데이트 전 프리셋의 설정으로 되돌려요."
 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Moblin에서 포트 7790번 Mobcam 스트림을 만들고 방송 시작을 누르세요 (mobcam://localhost:7790)"
@@ -2786,7 +2786,7 @@ msgid "Hardware acceleration, power saving, zoom range and the virtual camera's 
 msgstr "하드웨어 가속, 절전, 줌 범위 및 가상 카메라 크기예요."
 
 msgid "Have Auto framing follow your body even while effects are lighter. The setting is under Video in Settings."
-msgstr ""
+msgstr "효과가 가벼워져도 자동 프레이밍이 몸을 계속 따라가게 해요. 설정의 비디오에 있어요."
 
 #. keep these short, they sit in the slider's narrow readout column
 msgid "Head"
@@ -3171,7 +3171,7 @@ msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "설치되었어요. 다음 단계를 위해 휴대폰에서 Telescope를 여세요."
 
 msgid "Installed. Your password is needed once."
-msgstr ""
+msgstr "설치했어요. 비밀번호는 한 번만 필요해요."
 
 msgid "Installing over USB needs adb. Click Get adb under Virtual camera above."
 msgstr "USB로 설치하려면 adb가 필요해요. 위의 가상 카메라 항목에서 'adb 설치'를 누르세요."
@@ -3238,7 +3238,7 @@ msgstr[0] "{plugins}이(가) 필요하지만 꺼져 있어요."
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off. Switch it on too."
 msgid_plural "It needs {plugins}, which are switched off. Switch them on too."
-msgstr[0] ""
+msgstr[0] "{plugins}이(가) 필요하지만 꺼져 있어요. 이것도 켜 주세요."
 
 msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
@@ -3263,7 +3263,7 @@ msgid "It uses the person cut-out of Background or Chroma key. While neither is 
 msgstr "배경 또는 크로마키의 사람 잘라내기를 써요. 둘 다 스트림에서 꺼져 있으면 배경 흐림 효과가 적용돼요."
 
 msgid "It works on this camera even while the preview shows another one"
-msgstr ""
+msgstr "미리보기가 다른 카메라를 보여 주는 중에도 이 카메라에서 작동해요"
 
 msgid "It's how you stop and how you see that you're live."
 msgstr "이걸로 멈추고, 라이브 중인지도 확인해요."
@@ -3308,13 +3308,13 @@ msgid "Just the cable, no USB debugging"
 msgstr "케이블만, USB 디버깅 없이"
 
 msgid "Keep effects at full quality even when frames run late. The setting is under Video in Settings."
-msgstr ""
+msgstr "프레임이 늦어져도 효과를 최고 품질로 유지해요. 설정의 비디오에 있어요."
 
 msgid "Keep effects at full quality even when the computer is saving power. The setting is under Video in Settings."
-msgstr ""
+msgstr "컴퓨터가 절전 중이어도 효과를 최고 품질로 유지해요. 설정의 비디오에 있어요."
 
 msgid "Keep effects on the graphics card even when it's busy. The setting is under Video in Settings."
-msgstr ""
+msgstr "그래픽 카드가 바빠도 효과를 그래픽 카드에서 유지해요. 설정의 비디오에 있어요."
 
 msgid "Keep loud sounds from clipping"
 msgstr "큰 소리로 인한 클리핑 방지"
@@ -3323,7 +3323,7 @@ msgid "Keep the background, blur it or replace it with a picture."
 msgstr "배경을 유지하거나 흐리게 하고, 또는 사진으로 바꿔요."
 
 msgid "Keep the bitrate and frame rate you picked. The setting is under Video in Settings."
-msgstr ""
+msgstr "고른 비트레이트와 프레임 레이트를 유지해요. 설정의 비디오에 있어요."
 
 msgid "Keep the black level from changing as the light changes."
 msgstr "조명이 바뀌어도 블랙 레벨이 변하지 않게 유지해요."
@@ -3335,7 +3335,7 @@ msgid "Keep the picture as it is when the phone is turned."
 msgstr "휴대폰을 돌려도 화면은 그대로 둬요."
 
 msgid "Keep the picture size and frame rate you picked for your phones. The setting is under Video in Settings."
-msgstr ""
+msgstr "휴대폰에 고른 화면 크기와 프레임 레이트를 유지해요. 설정의 비디오에 있어요."
 
 msgid "Keep this copy where it is"
 msgstr "현재 위치에 그대로 유지"
@@ -3404,7 +3404,7 @@ msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "매끄러운 피부와 벽면을 위해 이보다 작은 디테일은 그대로 유지해요."
 
 msgid "Leave out more of the furniture next to you. The cutout flickers more and can lose a hand or a piece of clothing."
-msgstr ""
+msgstr "바로 옆 가구를 더 많이 제외해요. 오려 낸 부분이 더 많이 깜빡이고, 손이나 옷 일부를 놓칠 수 있어요."
 
 msgid "Leave the names as they are."
 msgstr "이름은 그대로 두세요."
@@ -3464,10 +3464,10 @@ msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate whi
 msgstr "프레임이 늦거나 네트워크가 모든 카메라를 감당하지 못할 때, Telescope가 휴대폰에 더 작은 화면이나 낮은 프레임 레이트를 요청하도록 허용해요."
 
 msgid "Let Telescope use the USB cable directly instead of through adb."
-msgstr ""
+msgstr "adb 대신 Telescope가 USB 케이블을 직접 쓰게 해요."
 
 msgid "Let Telescope use the USB cable without adb"
-msgstr ""
+msgstr "adb 없이 Telescope가 USB 케이블을 쓰게 해요"
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "AI 앱이 Telescope의 설정을 읽고 변경할 수 있게 허용해요."
@@ -3806,7 +3806,7 @@ msgid "Make the phone mic louder or quieter for other apps. The range is in Adva
 msgstr "다른 앱에 전달되는 휴대폰 마이크 소리를 키우거나 줄여요. 범위는 고급에 있어요."
 
 msgid "Make the phone send at a steady bitrate until you close Telescope, even on a slow connection."
-msgstr ""
+msgstr "느린 연결에서도 Telescope를 닫을 때까지 휴대폰이 일정한 비트레이트로 보내게 해요."
 
 msgid "Make the picture brighter or darker than automatic exposure does."
 msgstr "자동 노출보다 화면을 더 밝거나 어둡게 해 보세요."
@@ -4195,7 +4195,7 @@ msgid "No microphone: {problem}"
 msgstr "마이크 없음: {problem}"
 
 msgid "No permissions needed"
-msgstr ""
+msgstr "권한 필요 없음"
 
 msgid "No phone"
 msgstr "휴대폰 없음"
@@ -5846,10 +5846,10 @@ msgid "Run"
 msgstr "실행"
 
 msgid "Run effects at full quality until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "프레임이 늦어도 Telescope를 닫을 때까지 효과를 최고 품질로 실행해요."
 
 msgid "Run effects on the graphics card until you close Telescope, even while it is busy."
-msgstr ""
+msgstr "그래픽 카드가 바빠도 Telescope를 닫을 때까지 효과를 그래픽 카드에서 실행해요."
 
 #, python-brace-format
 msgid "SRT stream on port {port}"
@@ -6059,7 +6059,7 @@ msgid "See the new permissions this update needs before it's installed."
 msgstr "설치하기 전에 이 업데이트에 필요한 새 권한을 확인해 보세요."
 
 msgid "See what Telescope changed for a smoother stream and undo what you don't want."
-msgstr ""
+msgstr "스트림을 더 부드럽게 하려고 Telescope가 바꾼 내용을 확인하고, 원하지 않는 변경은 되돌려요."
 
 msgid "Select APK"
 msgstr "APK 선택"
@@ -6104,13 +6104,13 @@ msgid "Send the script to the phone first"
 msgstr "먼저 스크립트를 휴대폰으로 보내세요"
 
 msgid "Send the size and frame rate you picked until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "프레임이 늦어도 Telescope를 닫을 때까지 고른 크기와 프레임 레이트로 보내요."
 
 msgid "Send the size you picked until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "프레임이 늦어도 Telescope를 닫을 때까지 고른 크기로 보내요."
 
 msgid "Send the stack to the virtual camera in place of the live picture, refreshed about once a second."
-msgstr ""
+msgstr "실시간 화면 대신 스택을 가상 카메라로 보내며, 약 1초마다 새로고침해요."
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "손실된 패킷을 기다리는 대신 건너뛰는 UDP를 사용하여 Wi-Fi로 비디오 전송"
@@ -6150,7 +6150,7 @@ msgid "Set White balance to Manual to use this"
 msgstr "사용하려면 화이트 밸런스를 수동으로 설정하세요"
 
 msgid "Set a shortcut for this preset in Settings."
-msgstr ""
+msgstr "설정에서 이 프리셋의 단축키를 지정해요."
 
 msgid "Set every camera setting except the lens back to default."
 msgstr "렌즈를 제외한 모든 카메라 설정을 기본값으로 다시 설정해요."
@@ -6174,7 +6174,7 @@ msgid "Set hardware acceleration, power saving, zoom range and canvas size back 
 msgstr "하드웨어 가속, 절전 모드, 줌 범위 및 캔버스 크기를 기본값으로 다시 설정해요. 캔버스 크기는 적용을 누르면 변경돼요."
 
 msgid "Set how big it is in the picture. It looks the same at 720p and 4K."
-msgstr ""
+msgstr "화면에서 얼마나 크게 보일지 정해요. 720p와 4K에서 같아 보여요."
 
 msgid "Set how coarse the film grain is."
 msgstr "필름 그레인의 거칠기를 설정해요."
@@ -6389,7 +6389,7 @@ msgstr "이 컴퓨터의 OBS 같은 다른 프로그램과 이 스트림의 화�
 
 #, python-brace-format
 msgid "Shared as {name} while this stream runs"
-msgstr ""
+msgstr "이 스트림이 실행되는 동안 {name}(으)로 공유돼요"
 
 msgid "Shared through PipeWire"
 msgstr "PipeWire로 공유 중"
@@ -6795,7 +6795,7 @@ msgid "Stack frames from a telescope into a sharper moon or planet, a faint sky 
 msgstr "망원경의 프레임을 쌓으면 더 선명한 달이나 행성, 희미한 하늘 또는 별 궤적을 얻을 수 있어요."
 
 msgid "Stack only the sharpest frames of a burst. For the moon and planets. It needs the video."
-msgstr ""
+msgstr "연사에서 가장 선명한 프레임만 쌓아요. 달과 행성용이에요. 영상이 필요해요."
 
 msgid "Stack photos the camera takes one after the other, with a shutter speed and ISO of your own. For faint things the video can't show."
 msgstr "카메라가 연달아 찍는 사진을, 직접 정한 셔터 속도와 ISO로 쌓아요. 영상으로는 보이지 않는 희미한 대상에 좋아요."
@@ -7277,7 +7277,7 @@ msgid "Swap eyes"
 msgstr "좌우 눈 바꾸기"
 
 msgid "Swap position and size with the stream you pick."
-msgstr ""
+msgstr "고른 스트림과 위치와 크기를 맞바꿔요."
 
 msgid "Swap which phone is the left eye and which is the right if the 3D looks inside out."
 msgstr "3D가 안팎으로 뒤집혀 보이면 왼쪽 눈과 오른쪽 눈으로 사용할 휴대폰을 서로 바꾸세요."
@@ -7286,7 +7286,7 @@ msgid "Switch back on"
 msgstr "다시 켜기"
 
 msgid "Switch between your saved layouts as people move. Hold a hand in view of another stream to show the layout where that stream is biggest."
-msgstr ""
+msgstr "사람이 움직이면 저장한 레이아웃을 전환해요. 다른 스트림 화면에 손을 들고 있으면, 그 스트림이 가장 크게 보이는 레이아웃으로 바꿔요."
 
 msgid "Switch effects off here without looking for their cards."
 msgstr "카드를 찾지 않고 여기서 효과를 끌 수 있어요."
@@ -7324,7 +7324,7 @@ msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "선택적 기본 제공 플러그인은 끄고 나머지는 켜요."
 
 msgid "Switch this phone back to H.265. It takes a few seconds."
-msgstr ""
+msgstr "이 휴대폰을 다시 H.265로 전환해요. 몇 초 걸려요."
 
 msgid "Switch to Auto"
 msgstr "자동으로 전환"
@@ -8322,7 +8322,7 @@ msgstr ""
 "'소스 추가'를 눌러 다시 페어링하세요."
 
 msgid "The phone gets warmer, dim light looks grainier and you can't set exposure, white balance or focus. It only works with Light."
-msgstr ""
+msgstr "휴대폰이 더 따뜻해지고, 어두운 곳에서 노이즈가 더 많이 보이며, 노출, 화이트 밸런스, 초점을 정할 수 없어요. 가볍게 형식에서만 작동해요."
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -8938,7 +8938,7 @@ msgid "This doesn't work on this computer's processor."
 msgstr "이 컴퓨터의 프로세서에서는 이 기능을 쓸 수 없어요."
 
 msgid "This ends the stream of every camera, not only the one you see."
-msgstr ""
+msgstr "지금 보고 있는 카메라뿐 아니라 모든 카메라의 스트림이 끝나요."
 
 msgid "This file doesn't contain adb.exe."
 msgstr "이 파일에 adb.exe가 포함되어 있지 않아요."
@@ -8955,7 +8955,7 @@ msgstr "Vision 팩을 다운로드하거나 설치하는 동안에는 이 파일
 
 #, python-brace-format
 msgid "This frees about {mb} MB. Switching on an optional plugin downloads the files again."
-msgstr ""
+msgstr "약 {mb} MB의 공간을 확보해요. 선택 플러그인을 켜면 파일을 다시 다운로드해요."
 
 msgid "This is a source checkout. Update Telescope with git."
 msgstr "소스 코드를 체크아웃한 환경이에요. git을 사용하여 Telescope를 업데이트하세요."
@@ -9232,7 +9232,7 @@ msgid "Turn off"
 msgstr "끄기"
 
 msgid "Turn off the lens outlines and skeleton."
-msgstr ""
+msgstr "렌즈 윤곽선과 골격을 꺼요."
 
 msgid "Turn on"
 msgstr "켜기"
@@ -9400,7 +9400,7 @@ msgid "Unload"
 msgstr "언로드"
 
 msgid "Unload the virtual cameras, then remove the USB link and the files that load the cameras at startup."
-msgstr ""
+msgstr "가상 카메라를 언로드한 다음, USB 직결과 시작할 때 카메라를 로드하는 파일을 제거해요."
 
 #, python-brace-format
 msgid "Unloaded - {message}"
@@ -9948,7 +9948,7 @@ msgstr "너비"
 
 #, python-brace-format
 msgid "Will be on {camera} when you stream"
-msgstr ""
+msgstr "스트리밍할 때 {camera}에 나와요"
 
 #, python-brace-format
 msgid "Will output on {camera} once the stream there sends a picture."
@@ -10060,7 +10060,7 @@ msgid "You can undo it until you close this window."
 msgstr "이 창을 닫을 때까지 실행 취소할 수 있어요."
 
 msgid "You can use this link away from home on a device that's signed in to your Tailscale."
-msgstr ""
+msgstr "Tailscale에 로그인된 기기에서는 집 밖에서도 이 링크를 쓸 수 있어요."
 
 #, python-brace-format
 msgid "You don't have permission to use {device}. Run {command} in a terminal, then restart the computer."

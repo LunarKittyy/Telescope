@@ -148,7 +148,7 @@
     <string name="camera_probe_revealed">Pemeriksaan kamera terbuka di bawah Diagnostik</string>
     <string name="camera_probe_title">Pemeriksaan kamera</string>
     <string name="probe_back_tooltip">Kembali ke Pengaturan</string>
-    <string name="probe_guidance">Menguji batas eksposur, burst, dan sesi Camera2 di setiap lensa, lensa utama lebih dulu. Butuh sekitar 10 sampai 15 menit. Letakkan ponsel di dudukan dan biarkan layar tetap menyala sampai selesai.</string>
+    <string name="probe_guidance">Ini menguji batas eksposur, burst, dan sesi Camera2 di setiap lensa, lensa utama lebih dulu. Butuh sekitar 10 sampai 15 menit. Letakkan ponsel di dudukan dan biarkan layar tetap menyala sampai selesai.</string>
     <string name="probe_start">Mulai pemeriksaan</string>
     <string name="probe_start_tooltip">Mulai pemeriksaan Camera2</string>
     <string name="probe_cancel_tooltip">Hentikan pemeriksaan dan simpan hasil yang sudah terkumpul</string>

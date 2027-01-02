@@ -210,7 +210,7 @@ msgid "Add contrast to the mid-sized detail so a flat picture looks less flat, o
 msgstr "Thêm độ tương phản cho các chi tiết kích thước trung bình để ảnh bớt phẳng hơn, hoặc giảm xuống dưới 0 để làm mềm ảnh."
 
 msgid "Add every frame together and leave out what only shows once, like satellites and noise. For faint things."
-msgstr ""
+msgstr "Cộng dồn mọi khung hình và bỏ qua những gì chỉ xuất hiện một lần, như vệ tinh và nhiễu. Dùng cho các vật thể mờ."
 
 msgid "Add grain that moves every frame and is strongest in the mid-tones, like film."
 msgstr "Thêm hạt chuyển động theo từng khung hình, rõ nhất ở vùng trung gian, giống như hạt phim."
@@ -853,7 +853,7 @@ msgid "Bug reports"
 msgstr "Báo cáo lỗi"
 
 msgid "Built from every change. You get fixes first but it's less tested."
-msgstr ""
+msgstr "Được tạo từ mọi thay đổi. Bạn nhận bản sửa lỗi trước nhưng ít được kiểm thử hơn."
 
 msgid "Burst"
 msgstr "Liên tục"
@@ -1367,7 +1367,7 @@ msgid "Combine the running streams into one picture."
 msgstr "Ghép các luồng phát đang chạy thành một ảnh."
 
 msgid "Combine this camera with others in one picture."
-msgstr ""
+msgstr "Kết hợp camera này với các camera khác trong một khung hình."
 
 msgid "Comfortable"
 msgstr "Rộng rãi"
@@ -1779,7 +1779,7 @@ msgid "Cut yourself out and share the picture with a see-through background, for
 msgstr "Tách bạn ra khỏi nền và chia sẻ hình ảnh với nền trong suốt, dành cho các chương trình có thể đặt hình ảnh này lên trên nội dung khác."
 
 msgid "Cut yourself out with the least flicker. A bed or chair right next to you can stay in the picture."
-msgstr ""
+msgstr "Tách bạn ra khỏi nền, ít nhấp nháy nhất. Giường hoặc ghế ngay cạnh bạn có thể vẫn nằm trong hình."
 
 msgid "Cut-in"
 msgstr "Thu viền"
@@ -2059,7 +2059,7 @@ msgid "Draw the skeleton MediaPipe finds on the preview only."
 msgstr "Vẽ khung xương mà MediaPipe nhận diện, chỉ trên xem trước."
 
 msgid "Draw the stars as lines by keeping the brightest pixels of one frame every few seconds."
-msgstr ""
+msgstr "Vẽ các ngôi sao thành các đường vạch bằng cách giữ các điểm ảnh sáng nhất của một khung hình mỗi vài giây."
 
 msgid "Draw zone"
 msgstr "Vẽ vùng"
@@ -2643,7 +2643,7 @@ msgid "Get set up"
 msgstr "Bắt đầu thiết lập"
 
 msgid "Get the cleanest cutout, hair included. It takes about 40% of a CPU core."
-msgstr ""
+msgstr "Tách nền sạch nhất, kể cả tóc. Tốn khoảng 40 % một nhân CPU."
 
 msgid "Getting adb from Google…"
 msgstr "Đang lấy adb từ Google…"
@@ -2679,7 +2679,7 @@ msgid "Go back to metering the exposure on your face."
 msgstr "Quay lại đo độ phơi sáng trên khuôn mặt của bạn."
 
 msgid "Go back to the settings the preset had before the update."
-msgstr ""
+msgstr "Quay lại các thiết lập của cài đặt sẵn này trước khi cập nhật."
 
 msgid "Go live in Moblin with a Mobcam stream on port 7790 (mobcam://localhost:7790)"
 msgstr "Bấm Bắt đầu phát trực tiếp trong Moblin với luồng Mobcam ở cổng 7790 (mobcam://localhost:7790)"
@@ -2786,7 +2786,7 @@ msgid "Hardware acceleration, power saving, zoom range and the virtual camera's 
 msgstr "Tăng tốc phần cứng, tiết kiệm năng lượng, phạm vi thu phóng và kích thước camera ảo."
 
 msgid "Have Auto framing follow your body even while effects are lighter. The setting is under Video in Settings."
-msgstr ""
+msgstr "Cho Căn khung tự động theo cơ thể bạn, ngay cả khi hiệu ứng đang được giảm bớt. Cài đặt này nằm trong mục Video của Cài đặt."
 
 #. keep these short, they sit in the slider's narrow readout column
 msgid "Head"
@@ -3171,7 +3171,7 @@ msgid "Installed. Open Telescope on the phone for the next step."
 msgstr "Đã cài đặt. Mở Telescope trên điện thoại để chuyển sang bước tiếp theo."
 
 msgid "Installed. Your password is needed once."
-msgstr ""
+msgstr "Đã cài đặt. Cần mật khẩu của bạn một lần."
 
 msgid "Installing over USB needs adb. Click Get adb under Virtual camera above."
 msgstr "Cài đặt qua USB cần có adb. Nhấn Tải adb bên dưới Camera ảo ở trên."
@@ -3238,7 +3238,7 @@ msgstr[0] "Cần {plugins}, đang bị tắt."
 #, python-brace-format
 msgid "It needs {plugins}, which is switched off. Switch it on too."
 msgid_plural "It needs {plugins}, which are switched off. Switch them on too."
-msgstr[0] ""
+msgstr[0] "Cần {plugins}, đang bị tắt. Hãy bật luôn."
 
 msgid "It ran into an error and is off until Telescope restarts."
 msgid_plural "They ran into errors and are off until Telescope restarts."
@@ -3263,7 +3263,7 @@ msgid "It uses the person cut-out of Background or Chroma key. While neither is 
 msgstr "Nó dùng vùng cắt người của Nền hoặc Chroma key. Khi cả hai đều không bật cho luồng phát, Nền sẽ làm mờ nó."
 
 msgid "It works on this camera even while the preview shows another one"
-msgstr ""
+msgstr "Hoạt động với camera này ngay cả khi xem trước đang hiển thị camera khác"
 
 msgid "It's how you stop and how you see that you're live."
 msgstr "Đó là cách bạn dừng và cũng là cách bạn thấy mình đang phát trực tiếp."
@@ -3308,13 +3308,13 @@ msgid "Just the cable, no USB debugging"
 msgstr "Chỉ cáp, không gỡ lỗi USB"
 
 msgid "Keep effects at full quality even when frames run late. The setting is under Video in Settings."
-msgstr ""
+msgstr "Giữ hiệu ứng ở chất lượng đầy đủ ngay cả khi khung hình bị trễ. Cài đặt này nằm trong mục Video của Cài đặt."
 
 msgid "Keep effects at full quality even when the computer is saving power. The setting is under Video in Settings."
-msgstr ""
+msgstr "Giữ hiệu ứng ở chất lượng đầy đủ ngay cả khi máy tính đang tiết kiệm năng lượng. Cài đặt này nằm trong mục Video của Cài đặt."
 
 msgid "Keep effects on the graphics card even when it's busy. The setting is under Video in Settings."
-msgstr ""
+msgstr "Giữ hiệu ứng trên card đồ họa ngay cả khi card đang bận. Cài đặt này nằm trong mục Video của Cài đặt."
 
 msgid "Keep loud sounds from clipping"
 msgstr "Tránh cho âm thanh lớn bị vỡ tiếng"
@@ -3323,7 +3323,7 @@ msgid "Keep the background, blur it or replace it with a picture."
 msgstr "Giữ nguyên nền, làm mờ hoặc thay bằng một ảnh."
 
 msgid "Keep the bitrate and frame rate you picked. The setting is under Video in Settings."
-msgstr ""
+msgstr "Giữ tốc độ bit và tốc độ khung hình bạn đã chọn. Cài đặt này nằm trong mục Video của Cài đặt."
 
 msgid "Keep the black level from changing as the light changes."
 msgstr "Giữ mức màu đen không đổi khi ánh sáng thay đổi."
@@ -3335,7 +3335,7 @@ msgid "Keep the picture as it is when the phone is turned."
 msgstr "Giữ nguyên hình ảnh khi điện thoại được xoay."
 
 msgid "Keep the picture size and frame rate you picked for your phones. The setting is under Video in Settings."
-msgstr ""
+msgstr "Giữ kích thước hình và tốc độ khung hình bạn đã chọn cho điện thoại. Cài đặt này nằm trong mục Video của Cài đặt."
 
 msgid "Keep this copy where it is"
 msgstr "Giữ bản sao này ở vị trí hiện tại"
@@ -3404,7 +3404,7 @@ msgid "Leave detail smaller than this alone for smooth skin and walls."
 msgstr "Bỏ qua các chi tiết nhỏ hơn ngưỡng này để giữ cho da và tường được mịn màng."
 
 msgid "Leave out more of the furniture next to you. The cutout flickers more and can lose a hand or a piece of clothing."
-msgstr ""
+msgstr "Bỏ qua nhiều đồ nội thất hơn ngay cạnh bạn. Phần tách nền nhấp nháy nhiều hơn và có thể mất một bàn tay hoặc một phần quần áo."
 
 msgid "Leave the names as they are."
 msgstr "Giữ nguyên tên."
@@ -3464,10 +3464,10 @@ msgid "Let Telescope ask a phone for a smaller picture or a lower frame rate whi
 msgstr "Cho Telescope yêu cầu điện thoại gửi hình nhỏ hơn hoặc tốc độ khung thấp hơn khi khung hình bị trễ hoặc mạng không đủ tải mọi camera."
 
 msgid "Let Telescope use the USB cable directly instead of through adb."
-msgstr ""
+msgstr "Cho phép Telescope dùng trực tiếp cáp USB thay vì qua adb."
 
 msgid "Let Telescope use the USB cable without adb"
-msgstr ""
+msgstr "Cho phép Telescope dùng cáp USB mà không cần adb"
 
 msgid "Let an AI app read and change Telescope's settings."
 msgstr "Cho phép ứng dụng AI đọc và thay đổi cài đặt của Telescope."
@@ -3806,7 +3806,7 @@ msgid "Make the phone mic louder or quieter for other apps. The range is in Adva
 msgstr "Làm mic điện thoại to hoặc nhỏ hơn cho các ứng dụng khác. Phạm vi chỉnh ở mục Nâng cao."
 
 msgid "Make the phone send at a steady bitrate until you close Telescope, even on a slow connection."
-msgstr ""
+msgstr "Cho điện thoại gửi với tốc độ bit ổn định cho đến khi bạn đóng Telescope, kể cả khi kết nối chậm."
 
 msgid "Make the picture brighter or darker than automatic exposure does."
 msgstr "Làm hình sáng hơn hoặc tối hơn so với độ phơi sáng tự động."
@@ -4195,7 +4195,7 @@ msgid "No microphone: {problem}"
 msgstr "Không có micrô: {problem}"
 
 msgid "No permissions needed"
-msgstr ""
+msgstr "Không cần quyền"
 
 msgid "No phone"
 msgstr "Không có máy"
@@ -5846,10 +5846,10 @@ msgid "Run"
 msgstr "Chạy"
 
 msgid "Run effects at full quality until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "Chạy hiệu ứng ở chất lượng đầy đủ cho đến khi bạn đóng Telescope, ngay cả khi khung hình bị trễ."
 
 msgid "Run effects on the graphics card until you close Telescope, even while it is busy."
-msgstr ""
+msgstr "Chạy hiệu ứng trên card đồ họa cho đến khi bạn đóng Telescope, ngay cả khi card đang bận."
 
 #, python-brace-format
 msgid "SRT stream on port {port}"
@@ -6059,7 +6059,7 @@ msgid "See the new permissions this update needs before it's installed."
 msgstr "Xem các quyền mới mà bản cập nhật này cần trước khi nó được cài."
 
 msgid "See what Telescope changed for a smoother stream and undo what you don't want."
-msgstr ""
+msgstr "Xem những thay đổi Telescope đã làm để luồng phát mượt hơn, và hoàn tác những thay đổi bạn không muốn."
 
 msgid "Select APK"
 msgstr "Chọn APK"
@@ -6104,13 +6104,13 @@ msgid "Send the script to the phone first"
 msgstr "Gửi tập lệnh tới điện thoại trước"
 
 msgid "Send the size and frame rate you picked until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "Gửi kích thước và tốc độ khung hình bạn đã chọn cho đến khi bạn đóng Telescope, ngay cả khi khung hình bị trễ."
 
 msgid "Send the size you picked until you close Telescope, even while frames run late."
-msgstr ""
+msgstr "Gửi kích thước bạn đã chọn cho đến khi bạn đóng Telescope, ngay cả khi khung hình bị trễ."
 
 msgid "Send the stack to the virtual camera in place of the live picture, refreshed about once a second."
-msgstr ""
+msgstr "Gửi chồng ghép đến camera ảo thay cho hình trực tiếp, làm mới khoảng mỗi giây một lần."
 
 msgid "Send the video over Wi-Fi with UDP, which skips lost packets instead of waiting for them"
 msgstr "Gửi video qua Wi-Fi bằng giao thức UDP, bỏ qua các gói tin bị mất thay vì chờ đợi chúng"
@@ -6150,7 +6150,7 @@ msgid "Set White balance to Manual to use this"
 msgstr "Đặt Cân bằng trắng thành Thủ công để dùng mục này"
 
 msgid "Set a shortcut for this preset in Settings."
-msgstr ""
+msgstr "Đặt phím tắt cho cài đặt sẵn này trong Cài đặt."
 
 msgid "Set every camera setting except the lens back to default."
 msgstr "Đặt lại mọi cài đặt camera ngoại trừ ống kính về mặc định."
@@ -6174,7 +6174,7 @@ msgid "Set hardware acceleration, power saving, zoom range and canvas size back 
 msgstr "Đặt lại tính năng tăng tốc phần cứng, tiết kiệm pin, phạm vi thu phóng và kích thước khung vẽ về mặc định. Kích thước khung vẽ sẽ thay đổi khi bạn nhấn Áp dụng."
 
 msgid "Set how big it is in the picture. It looks the same at 720p and 4K."
-msgstr ""
+msgstr "Đặt kích thước trong hình. Trông giống nhau ở 720p và 4K."
 
 msgid "Set how coarse the film grain is."
 msgstr "Đặt độ thô của hạt phim."
@@ -6389,7 +6389,7 @@ msgstr "Chia sẻ hình ảnh của luồng này với các chương trình khá
 
 #, python-brace-format
 msgid "Shared as {name} while this stream runs"
-msgstr ""
+msgstr "Đang chia sẻ dưới tên {name} khi luồng này đang chạy"
 
 msgid "Shared through PipeWire"
 msgstr "Được chia sẻ qua PipeWire"
@@ -6795,7 +6795,7 @@ msgid "Stack frames from a telescope into a sharper moon or planet, a faint sky 
 msgstr "Xếp chồng khung hình từ kính thiên văn thành mặt trăng hoặc hành tinh sắc nét hơn, bầu trời mờ, hoặc vệt sao."
 
 msgid "Stack only the sharpest frames of a burst. For the moon and planets. It needs the video."
-msgstr ""
+msgstr "Chỉ chồng ghép các khung hình nét nhất trong một loạt chụp. Dành cho mặt trăng và hành tinh. Cần video."
 
 msgid "Stack photos the camera takes one after the other, with a shutter speed and ISO of your own. For faint things the video can't show."
 msgstr "Xếp chồng các ảnh mà camera chụp liên tiếp, với tốc độ màn trập và ISO do bạn chọn. Dành cho các vật thể mờ mà video không thể hiển thị."
@@ -7277,7 +7277,7 @@ msgid "Swap eyes"
 msgstr "Đổi bên mắt"
 
 msgid "Swap position and size with the stream you pick."
-msgstr ""
+msgstr "Hoán đổi vị trí và kích thước với luồng bạn chọn."
 
 msgid "Swap which phone is the left eye and which is the right if the 3D looks inside out."
 msgstr "Đổi vị trí điện thoại cho mắt trái và mắt phải nếu hiệu ứng 3D bị đảo ngược chiều sâu."
@@ -7286,7 +7286,7 @@ msgid "Switch back on"
 msgstr "Bật lại"
 
 msgid "Switch between your saved layouts as people move. Hold a hand in view of another stream to show the layout where that stream is biggest."
-msgstr ""
+msgstr "Tự chuyển giữa các bố cục đã lưu khi mọi người di chuyển. Giơ tay trong khung hình của luồng khác để hiển thị bố cục mà luồng đó lớn nhất."
 
 msgid "Switch effects off here without looking for their cards."
 msgstr "Tắt hiệu ứng ở đây mà không cần tìm thẻ của chúng."
@@ -7324,7 +7324,7 @@ msgid "Switch the optional built-in plugins off and the rest on."
 msgstr "Tắt các tiện ích bổ sung tích hợp sẵn tùy chọn và bật phần còn lại."
 
 msgid "Switch this phone back to H.265. It takes a few seconds."
-msgstr ""
+msgstr "Chuyển điện thoại này về H.265. Mất vài giây."
 
 msgid "Switch to Auto"
 msgstr "Chuyển sang Tự động"
@@ -8322,7 +8322,7 @@ msgstr ""
 "Nhấn Thêm nguồn để ghép nối lại."
 
 msgid "The phone gets warmer, dim light looks grainier and you can't set exposure, white balance or focus. It only works with Light."
-msgstr ""
+msgstr "Điện thoại nóng lên, cảnh thiếu sáng nhiễu hơn và bạn không thể đặt độ phơi sáng, cân bằng trắng hay lấy nét. Chỉ dùng với Nhẹ."
 
 #, python-brace-format
 msgid "The phone got hot and lowered the frame rate to {fps} fps."
@@ -8938,7 +8938,7 @@ msgid "This doesn't work on this computer's processor."
 msgstr "Tính năng này không hoạt động trên bộ xử lý của máy tính này."
 
 msgid "This ends the stream of every camera, not only the one you see."
-msgstr ""
+msgstr "Việc này dừng luồng phát của mọi camera, không chỉ camera bạn đang xem."
 
 msgid "This file doesn't contain adb.exe."
 msgstr "Tệp này không chứa adb.exe."
@@ -8955,7 +8955,7 @@ msgstr "Tệp này không được dùng trong khi gói thị giác đang tải 
 
 #, python-brace-format
 msgid "This frees about {mb} MB. Switching on an optional plugin downloads the files again."
-msgstr ""
+msgstr "Giải phóng khoảng {mb} MB. Bật một tiện ích bổ sung tùy chọn sẽ tải về lại các tệp."
 
 msgid "This is a source checkout. Update Telescope with git."
 msgstr "Đây là mã nguồn lấy từ kho lưu trữ. Hãy cập nhật Telescope bằng git."
@@ -9232,7 +9232,7 @@ msgid "Turn off"
 msgstr "Tắt"
 
 msgid "Turn off the lens outlines and skeleton."
-msgstr ""
+msgstr "Tắt viền ống kính và khung xương."
 
 msgid "Turn on"
 msgstr "Bật"
@@ -9400,7 +9400,7 @@ msgid "Unload"
 msgstr "Gỡ nạp"
 
 msgid "Unload the virtual cameras, then remove the USB link and the files that load the cameras at startup."
-msgstr ""
+msgstr "Gỡ nạp các camera ảo, rồi xóa liên kết USB và các tệp tự nạp camera khi khởi động."
 
 #, python-brace-format
 msgid "Unloaded - {message}"
@@ -9948,7 +9948,7 @@ msgstr "Chiều rộng"
 
 #, python-brace-format
 msgid "Will be on {camera} when you stream"
-msgstr ""
+msgstr "Sẽ chuyển đến {camera} khi bạn truyền phát"
 
 #, python-brace-format
 msgid "Will output on {camera} once the stream there sends a picture."
@@ -10060,7 +10060,7 @@ msgid "You can undo it until you close this window."
 msgstr "Bạn có thể hoàn tác cho tới khi bạn đóng cửa sổ này."
 
 msgid "You can use this link away from home on a device that's signed in to your Tailscale."
-msgstr ""
+msgstr "Bạn có thể dùng liên kết này khi ở ngoài nhà trên thiết bị đã đăng nhập vào Tailscale của bạn."
 
 #, python-brace-format
 msgid "You don't have permission to use {device}. Run {command} in a terminal, then restart the computer."
