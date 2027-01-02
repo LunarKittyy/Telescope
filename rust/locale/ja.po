@@ -850,7 +850,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "ブラウザーで接続がプライベートではないと警告されますか？"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "ブラウザーはカメラを区別できません"
 
 msgid "Bug reports"
 msgstr "バグ報告"
@@ -2421,7 +2421,7 @@ msgid "Flash"
 msgstr "フラッシュ"
 
 msgid "Flickers the least but can mistake a bed or chair right next to you for you."
-msgstr ""
+msgstr "ちらつきは最も少ないですが、すぐ横のベッドや椅子を人と間違えることがあります。"
 
 msgid "Flip"
 msgstr "反転"
@@ -2490,7 +2490,7 @@ msgid "Follow your body"
 msgstr "全身を追跡"
 
 msgid "Follows hair best but takes about 40% of a CPU core."
-msgstr ""
+msgstr "髪の毛を最もよく追従しますが、CPUコア約40%を使います。"
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "画像の高さに合わせ、720pでも4Kでも同じに見えます。"
@@ -3042,7 +3042,7 @@ msgid "How wide the picture is compared to its height."
 msgstr "画像の高さに対する幅の比率です。"
 
 msgid "How you are told apart from the room."
-msgstr ""
+msgstr "部屋から人物をどう区別するかです。"
 
 msgid "Hue"
 msgstr "色相"
@@ -3392,7 +3392,7 @@ msgid "Leave without changing anything."
 msgstr "何も変更せずに終了します。"
 
 msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
-msgstr ""
+msgstr "すぐ横の家具をより多く除外しますが、ちらつきが増え、あなたの一部を逃すこともあります。"
 
 msgid "Left"
 msgstr "左"
@@ -5269,7 +5269,7 @@ msgid "Presets don't save or change this setting."
 msgstr "プリセットはこの設定を保存も変更もしません。"
 
 msgid "Press Download on the Background card to try again."
-msgstr ""
+msgstr "もう一度試すには、「背景」カードで「ダウンロード」を押してください。"
 
 msgid "Press Set up to add it."
 msgstr "追加するには「セットアップ」を押してください。"
@@ -6199,7 +6199,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "バッテリーと温度のアラートをデフォルトに戻します。"
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "カメラを設定し直すと、ブラウザーがカメラを区別できるようになります（Windowsで一度、管理者権限を求められます）。"
 
 msgid "Set the focus for the photos."
 msgstr "写真のフォーカスを設定します。"
@@ -7266,7 +7266,7 @@ msgid "Stretch the sheet if it still looks squashed."
 msgstr "用紙がまだ潰れて見える場合に引き伸ばします。"
 
 msgid "Strict"
-msgstr ""
+msgstr "厳密"
 
 msgid "Style"
 msgstr "スタイル"

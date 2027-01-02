@@ -850,7 +850,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "Varnar webbläsaren om att anslutningen inte är privat?"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "Webbläsare kan inte skilja kamerorna åt"
 
 msgid "Bug reports"
 msgstr "Felrapporter"
@@ -2423,7 +2423,7 @@ msgid "Flash"
 msgstr "Blixt"
 
 msgid "Flickers the least but can mistake a bed or chair right next to you for you."
-msgstr ""
+msgstr "Flimrar minst men kan förväxla en säng eller stol precis bredvid dig med dig."
 
 msgid "Flip"
 msgstr "Vänd"
@@ -2492,7 +2492,7 @@ msgid "Follow your body"
 msgstr "Följ din kropp"
 
 msgid "Follows hair best but takes about 40% of a CPU core."
-msgstr ""
+msgstr "Följer hår bäst men tar cirka 40 % av en processorkärna."
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Följer bildens höjd och ser likadan ut i 720p och 4K."
@@ -3044,7 +3044,7 @@ msgid "How wide the picture is compared to its height."
 msgstr "Hur bred bilden är i förhållande till höjden."
 
 msgid "How you are told apart from the room."
-msgstr ""
+msgstr "Så skiljs du från rummet."
 
 msgid "Hue"
 msgstr "Nyans"
@@ -3398,7 +3398,7 @@ msgid "Leave without changing anything."
 msgstr "Lämna utan att ändra något."
 
 msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
-msgstr ""
+msgstr "Lämnar bort mer av möblerna bredvid dig men flimrar mer och missar ibland en del av dig."
 
 msgid "Left"
 msgstr "Vänster"
@@ -5278,7 +5278,7 @@ msgid "Presets don't save or change this setting."
 msgstr "Förinställningar sparar eller ändrar inte den här inställningen."
 
 msgid "Press Download on the Background card to try again."
-msgstr ""
+msgstr "Tryck på Ladda ner på kortet Bakgrund för att försöka igen."
 
 msgid "Press Set up to add it."
 msgstr "Tryck på Ställ in för att lägga till den."
@@ -6211,7 +6211,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "Återställ batteri- och temperaturvarningar till standard."
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "Ställ in kamerorna igen så att webbläsare kan skilja dem åt (Windows frågar en gång efter administratörsåtkomst)."
 
 msgid "Set the focus for the photos."
 msgstr "Ställ in fokus för fotona."
@@ -7281,7 +7281,7 @@ msgid "Stretch the sheet if it still looks squashed."
 msgstr "Sträck ut arket om det fortfarande ser ihoptryckt ut."
 
 msgid "Strict"
-msgstr ""
+msgstr "Strikt"
 
 msgid "Style"
 msgstr "Stil"

@@ -851,7 +851,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "Il browser avvisa che la connessione non è privata?"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "I browser non riescono a distinguere le fotocamere"
 
 msgid "Bug reports"
 msgstr "Segnalazioni di bug"
@@ -2424,7 +2424,7 @@ msgid "Flash"
 msgstr "Flash"
 
 msgid "Flickers the least but can mistake a bed or chair right next to you for you."
-msgstr ""
+msgstr "Sfarfalla il meno possibile, ma può scambiare per te un letto o una sedia proprio accanto a te."
 
 msgid "Flip"
 msgstr "Capovolgi"
@@ -2493,7 +2493,7 @@ msgid "Follow your body"
 msgstr "Segui il corpo"
 
 msgid "Follows hair best but takes about 40% of a CPU core."
-msgstr ""
+msgstr "Segue meglio i capelli, ma usa circa il 40% di un core della CPU."
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Segue l'altezza dell'immagine e appare uguale a 720p e 4K."
@@ -3045,7 +3045,7 @@ msgid "How wide the picture is compared to its height."
 msgstr "La larghezza dell'immagine rispetto all'altezza."
 
 msgid "How you are told apart from the room."
-msgstr ""
+msgstr "Come ti separa dalla stanza."
 
 msgid "Hue"
 msgstr "Tonalità"
@@ -3399,7 +3399,7 @@ msgid "Leave without changing anything."
 msgstr "Esci senza cambiare nulla."
 
 msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
-msgstr ""
+msgstr "Esclude più mobili accanto a te, ma sfarfalla di più e a volte non include una parte di te."
 
 msgid "Left"
 msgstr "Sinistra"
@@ -5279,7 +5279,7 @@ msgid "Presets don't save or change this setting."
 msgstr "I predefiniti non salvano né cambiano questa impostazione."
 
 msgid "Press Download on the Background card to try again."
-msgstr ""
+msgstr "Premi Scarica sulla scheda Sfondo per riprovare."
 
 msgid "Press Set up to add it."
 msgstr "Premi Configura per aggiungerla."
@@ -6212,7 +6212,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "Reimposta gli avvisi di batteria e temperatura sui valori predefiniti."
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "Configura di nuovo le fotocamere perché i browser possano distinguerle (Windows chiede i privilegi di amministratore una volta)."
 
 msgid "Set the focus for the photos."
 msgstr "Imposta la messa a fuoco per le foto."
@@ -7282,7 +7282,7 @@ msgid "Stretch the sheet if it still looks squashed."
 msgstr "Allunga il foglio se sembra ancora schiacciato."
 
 msgid "Strict"
-msgstr ""
+msgstr "Rigido"
 
 msgid "Style"
 msgstr "Stile"

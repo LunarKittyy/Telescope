@@ -850,7 +850,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "브라우저에서 연결이 비공개로 설정되어 있지 않다고 경고하나요?"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "브라우저가 카메라를 구별하지 못해요"
 
 msgid "Bug reports"
 msgstr "버그 신고"
@@ -2421,7 +2421,7 @@ msgid "Flash"
 msgstr "플래시"
 
 msgid "Flickers the least but can mistake a bed or chair right next to you for you."
-msgstr ""
+msgstr "가장 덜 깜빡이지만, 바로 옆 침대나 의자를 나로 착각할 수 있어요."
 
 msgid "Flip"
 msgstr "반전"
@@ -2490,7 +2490,7 @@ msgid "Follow your body"
 msgstr "전신 따라가기"
 
 msgid "Follows hair best but takes about 40% of a CPU core."
-msgstr ""
+msgstr "머리카락을 가장 잘 따라가지만, CPU 코어의 약 40%를 써요."
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "화면의 높이를 따라가고, 720p와 4K에서 같아 보여요."
@@ -3042,7 +3042,7 @@ msgid "How wide the picture is compared to its height."
 msgstr "세로 대비 가로의 비율이에요."
 
 msgid "How you are told apart from the room."
-msgstr ""
+msgstr "방에서 나를 구분하는 방식이에요."
 
 msgid "Hue"
 msgstr "색조"
@@ -3392,7 +3392,7 @@ msgid "Leave without changing anything."
 msgstr "아무것도 바꾸지 않고 나가요."
 
 msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
-msgstr ""
+msgstr "바로 옆 가구를 더 많이 제외하지만, 더 많이 깜빡이고 가끔 나의 일부를 놓쳐요."
 
 msgid "Left"
 msgstr "왼쪽"
@@ -5269,7 +5269,7 @@ msgid "Presets don't save or change this setting."
 msgstr "프리셋은 이 설정을 저장하거나 바꾸지 않아요."
 
 msgid "Press Download on the Background card to try again."
-msgstr ""
+msgstr "배경 카드에서 다운로드를 눌러 다시 시도하세요."
 
 msgid "Press Set up to add it."
 msgstr "추가하려면 설정하기를 눌러 보세요."
@@ -6199,7 +6199,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "배터리 및 온도 알림을 기본값으로 다시 설정해요."
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "브라우저가 구별할 수 있도록 카메라를 다시 설정하세요 (Windows가 관리자 권한을 한 번 요청해요)."
 
 msgid "Set the focus for the photos."
 msgstr "사진의 초점을 설정해요."
@@ -7266,7 +7266,7 @@ msgid "Stretch the sheet if it still looks squashed."
 msgstr "용지가 여전히 납작해 보이면 늘려 보세요."
 
 msgid "Strict"
-msgstr ""
+msgstr "엄격"
 
 msgid "Style"
 msgstr "스타일"

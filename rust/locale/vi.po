@@ -850,7 +850,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "Trình duyệt cảnh báo kết nối không riêng tư?"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "Trình duyệt không phân biệt được các camera"
 
 msgid "Bug reports"
 msgstr "Báo cáo lỗi"
@@ -2421,7 +2421,7 @@ msgid "Flash"
 msgstr "Đèn flash"
 
 msgid "Flickers the least but can mistake a bed or chair right next to you for you."
-msgstr ""
+msgstr "Ít nhấp nháy nhất nhưng có thể nhầm giường hoặc ghế ngay cạnh bạn thành bạn."
 
 msgid "Flip"
 msgstr "Lật"
@@ -2490,7 +2490,7 @@ msgid "Follow your body"
 msgstr "Theo dõi cơ thể"
 
 msgid "Follows hair best but takes about 40% of a CPU core."
-msgstr ""
+msgstr "Bám tóc tốt nhất nhưng tốn khoảng 40% một nhân CPU."
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Theo chiều cao của hình và trông giống nhau ở 720p và 4K."
@@ -3042,7 +3042,7 @@ msgid "How wide the picture is compared to its height."
 msgstr "Độ rộng của ảnh so với chiều cao."
 
 msgid "How you are told apart from the room."
-msgstr ""
+msgstr "Cách bạn được tách khỏi phòng."
 
 msgid "Hue"
 msgstr "Sắc độ"
@@ -3392,7 +3392,7 @@ msgid "Leave without changing anything."
 msgstr "Thoát mà không thay đổi gì."
 
 msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
-msgstr ""
+msgstr "Loại bỏ nhiều đồ nội thất hơn ngay cạnh bạn, nhưng nhấp nháy nhiều hơn và đôi khi bỏ sót một phần của bạn."
 
 msgid "Left"
 msgstr "Trái"
@@ -5269,7 +5269,7 @@ msgid "Presets don't save or change this setting."
 msgstr "Cài đặt sẵn không lưu hay thay đổi cài đặt này."
 
 msgid "Press Download on the Background card to try again."
-msgstr ""
+msgstr "Nhấn Tải về trên thẻ Nền để thử lại."
 
 msgid "Press Set up to add it."
 msgstr "Nhấn Thiết lập để thêm nó."
@@ -6199,7 +6199,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "Đặt lại cảnh báo pin và nhiệt độ về mặc định."
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "Cài đặt lại camera để trình duyệt có thể phân biệt chúng (Windows hỏi quyền quản trị một lần)."
 
 msgid "Set the focus for the photos."
 msgstr "Đặt lấy nét cho các ảnh."
@@ -7266,7 +7266,7 @@ msgid "Stretch the sheet if it still looks squashed."
 msgstr "Kéo giãn tờ giấy nếu trông vẫn bị bẹp."
 
 msgid "Strict"
-msgstr ""
+msgstr "Nghiêm"
 
 msgid "Style"
 msgstr "Kiểu"
