@@ -851,7 +851,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "Tarayıcı bağlantının gizli olmadığı uyarısı mı veriyor?"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "Tarayıcılar kameraları birbirinden ayıramıyor"
 
 msgid "Bug reports"
 msgstr "Hata raporları"
@@ -2424,7 +2424,7 @@ msgid "Flash"
 msgstr "Flaş"
 
 msgid "Flickers the least but can mistake a bed or chair right next to you for you."
-msgstr ""
+msgstr "En az titrer ama hemen yanındaki yatağı ya da sandalyeyi seninle karıştırabilir."
 
 msgid "Flip"
 msgstr "Ters çevir"
@@ -2493,7 +2493,7 @@ msgid "Follow your body"
 msgstr "Vücudunu takip et"
 
 msgid "Follows hair best but takes about 40% of a CPU core."
-msgstr ""
+msgstr "Saçı en iyi takip eder ama bir CPU çekirdeğinin yaklaşık %40'ını kullanır."
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Resmin yüksekliğini takip eder ve 720p ile 4K'da aynı görünür."
@@ -3045,7 +3045,7 @@ msgid "How wide the picture is compared to its height."
 msgstr "Görüntünün yüksekliğine göre ne kadar geniş olduğu."
 
 msgid "How you are told apart from the room."
-msgstr ""
+msgstr "Odadan böyle ayrılırsın."
 
 msgid "Hue"
 msgstr "Renk tonu"
@@ -3399,7 +3399,7 @@ msgid "Leave without changing anything."
 msgstr "Hiçbir şeyi değiştirmeden çık."
 
 msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
-msgstr ""
+msgstr "Yanındaki mobilyaları daha fazla dışarıda bırakır ama daha çok titrer ve bazen vücudunun bir kısmını kaçırır."
 
 msgid "Left"
 msgstr "Sol"
@@ -5279,7 +5279,7 @@ msgid "Presets don't save or change this setting."
 msgstr "Ön ayarlar bu ayarı kaydetmez ya da değiştirmez."
 
 msgid "Press Download on the Background card to try again."
-msgstr ""
+msgstr "Tekrar denemek için Arka plan kartında İndir'e bas."
 
 msgid "Press Set up to add it."
 msgstr "Eklemek için Kur'a bas."
@@ -6212,7 +6212,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "Pil ve sıcaklık uyarılarını varsayılana sıfırla."
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "Tarayıcıların ayırt edebilmesi için kameraları yeniden kur (Windows bir kez yönetici erişimi ister)."
 
 msgid "Set the focus for the photos."
 msgstr "Fotoğraflar için odağı ayarla."
@@ -6992,6 +6992,10 @@ msgstr "Durum"
 msgid "Steady"
 msgstr "Seri"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Kararlı"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Adım at"
@@ -7281,8 +7285,9 @@ msgstr "Görüntüyü dikey olarak esnet veya sıkıştır."
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Kağıt hala basık görünüyorsa esnet."
 
+msgctxt "cutout"
 msgid "Strict"
-msgstr ""
+msgstr "Sıkı"
 
 msgid "Style"
 msgstr "Stil"

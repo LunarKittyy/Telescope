@@ -850,7 +850,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "Browser memperingatkan bahwa koneksi tidak privat?"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "Browser tidak bisa membedakan kamera"
 
 msgid "Bug reports"
 msgstr "Laporan bug"
@@ -2421,7 +2421,7 @@ msgid "Flash"
 msgstr "Flash"
 
 msgid "Flickers the least but can mistake a bed or chair right next to you for you."
-msgstr ""
+msgstr "Paling sedikit berkedip, tapi bisa menganggap kasur atau kursi di dekat Anda sebagai Anda."
 
 msgid "Flip"
 msgstr "Balik"
@@ -2490,7 +2490,7 @@ msgid "Follow your body"
 msgstr "Ikuti tubuh Anda"
 
 msgid "Follows hair best but takes about 40% of a CPU core."
-msgstr ""
+msgstr "Paling baik mengikuti rambut, tapi memakan sekitar 40% satu inti CPU."
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Mengikuti tinggi gambar dan terlihat sama di 720p dan 4K."
@@ -3042,7 +3042,7 @@ msgid "How wide the picture is compared to its height."
 msgstr "Seberapa lebar gambar dibandingkan dengan tingginya."
 
 msgid "How you are told apart from the room."
-msgstr ""
+msgstr "Cara Anda dipisahkan dari ruangan."
 
 msgid "Hue"
 msgstr "Rona"
@@ -3392,7 +3392,7 @@ msgid "Leave without changing anything."
 msgstr "Tutup tanpa mengubah apa pun."
 
 msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
-msgstr ""
+msgstr "Menyisihkan lebih banyak perabot di dekat Anda, tapi lebih sering berkedip dan kadang melewatkan sebagian dari Anda."
 
 msgid "Left"
 msgstr "Kiri"
@@ -5269,7 +5269,7 @@ msgid "Presets don't save or change this setting."
 msgstr "Preset tidak menyimpan atau mengubah pengaturan ini."
 
 msgid "Press Download on the Background card to try again."
-msgstr ""
+msgstr "Tekan Unduh di kartu Latar belakang untuk mencoba lagi."
 
 msgid "Press Set up to add it."
 msgstr "Tekan Siapkan untuk menambahkannya."
@@ -6199,7 +6199,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "Kembalikan peringatan baterai dan suhu ke default."
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "Atur ulang kamera agar browser bisa membedakannya (Windows meminta akses admin sekali)."
 
 msgid "Set the focus for the photos."
 msgstr "Atur fokus untuk foto."
@@ -6977,6 +6977,10 @@ msgstr "Status"
 msgid "Steady"
 msgstr "Mantap"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Stabil"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Langkah"
@@ -7265,8 +7269,9 @@ msgstr "Regangkan atau sempitkan gambar secara vertikal."
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Regangkan lembar jika masih tampak gepeng."
 
+msgctxt "cutout"
 msgid "Strict"
-msgstr ""
+msgstr "Ketat"
 
 msgid "Style"
 msgstr "Gaya"

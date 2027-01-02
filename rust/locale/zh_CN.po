@@ -850,7 +850,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "浏览器警告连接不是私密连接？"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "浏览器分不清这些摄像头"
 
 msgid "Bug reports"
 msgstr "问题报告"
@@ -2421,7 +2421,7 @@ msgid "Flash"
 msgstr "闪光灯"
 
 msgid "Flickers the least but can mistake a bed or chair right next to you for you."
-msgstr ""
+msgstr "最不闪烁，但可能把你旁边的床或椅子误认为你。"
 
 msgid "Flip"
 msgstr "翻转"
@@ -2490,7 +2490,7 @@ msgid "Follow your body"
 msgstr "跟随身体"
 
 msgid "Follows hair best but takes about 40% of a CPU core."
-msgstr ""
+msgstr "最能跟随头发，但会占用约40%的一个CPU核心。"
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "随画面高度调整，在 720p 和 4K 下效果相同。"
@@ -3042,7 +3042,7 @@ msgid "How wide the picture is compared to its height."
 msgstr "画面的宽度与高度之比。"
 
 msgid "How you are told apart from the room."
-msgstr ""
+msgstr "这是如何把你和房间区分开的方式。"
 
 msgid "Hue"
 msgstr "色调"
@@ -3392,7 +3392,7 @@ msgid "Leave without changing anything."
 msgstr "不做任何更改，直接离开。"
 
 msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
-msgstr ""
+msgstr "会排除你旁边更多的家具，但闪烁更多，有时会漏掉你的一部分。"
 
 msgid "Left"
 msgstr "左"
@@ -5269,7 +5269,7 @@ msgid "Presets don't save or change this setting."
 msgstr "预设不会保存或更改此设置。"
 
 msgid "Press Download on the Background card to try again."
-msgstr ""
+msgstr "在“背景”卡片上点“下载”来重试。"
 
 msgid "Press Set up to add it."
 msgstr "点击“配置”即可添加它。"
@@ -6199,7 +6199,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "将电池和温度提醒恢复为默认值。"
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "重新设置摄像头，让浏览器能够区分它们（Windows 会要求一次管理员权限）。"
 
 msgid "Set the focus for the photos."
 msgstr "设置照片的对焦。"
@@ -6977,6 +6977,10 @@ msgstr "状态"
 msgid "Steady"
 msgstr "稳健"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "稳定"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "迈步"
@@ -7265,8 +7269,9 @@ msgstr "垂直拉伸或压缩画面。"
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "如果纸张看起来仍有压扁变形，可手动拉伸。"
 
+msgctxt "cutout"
 msgid "Strict"
-msgstr ""
+msgstr "严格"
 
 msgid "Style"
 msgstr "样式"

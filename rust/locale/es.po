@@ -851,7 +851,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "¿El navegador advierte que la conexión no es privada?"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "Los navegadores no pueden distinguir las cámaras"
 
 msgid "Bug reports"
 msgstr "Reportes de errores"
@@ -2424,7 +2424,7 @@ msgid "Flash"
 msgstr "Flash"
 
 msgid "Flickers the least but can mistake a bed or chair right next to you for you."
-msgstr ""
+msgstr "Parpadea lo menos, pero puede confundir con tu persona una cama o una silla justo a tu lado."
 
 msgid "Flip"
 msgstr "Voltear"
@@ -2493,7 +2493,7 @@ msgid "Follow your body"
 msgstr "Seguir tu cuerpo"
 
 msgid "Follows hair best but takes about 40% of a CPU core."
-msgstr ""
+msgstr "Sigue mejor el pelo, pero usa alrededor del 40 % de un núcleo de CPU."
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Sigue la altura de la imagen y se ve igual en 720p y 4K."
@@ -3045,7 +3045,7 @@ msgid "How wide the picture is compared to its height."
 msgstr "El ancho de la imagen en comparación con su altura."
 
 msgid "How you are told apart from the room."
-msgstr ""
+msgstr "Así te separa del resto de la habitación."
 
 msgid "Hue"
 msgstr "Tono"
@@ -3399,7 +3399,7 @@ msgid "Leave without changing anything."
 msgstr "Salir sin cambiar nada."
 
 msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
-msgstr ""
+msgstr "Deja fuera más muebles junto a ti, pero parpadea más y a veces se le escapa una parte de ti."
 
 msgid "Left"
 msgstr "Izquierda"
@@ -5279,7 +5279,7 @@ msgid "Presets don't save or change this setting."
 msgstr "Los ajustes preestablecidos no guardan ni cambian este ajuste."
 
 msgid "Press Download on the Background card to try again."
-msgstr ""
+msgstr "Pulsa Descargar en la tarjeta Fondo para intentarlo de nuevo."
 
 msgid "Press Set up to add it."
 msgstr "Pulsa Configurar para agregarlo."
@@ -6212,7 +6212,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "Restablece las alertas de batería y temperatura a los valores predeterminados."
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "Vuelve a configurar las cámaras para que los navegadores las distingan (Windows pide acceso de administrador una vez)."
 
 msgid "Set the focus for the photos."
 msgstr "Define el enfoque de las fotos."
@@ -6992,6 +6992,10 @@ msgstr "Estado"
 msgid "Steady"
 msgstr "Firme"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Estable"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Dar un paso"
@@ -7281,8 +7285,9 @@ msgstr "Estira o comprime la imagen verticalmente."
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Estira la hoja si todavía se ve achatada."
 
+msgctxt "cutout"
 msgid "Strict"
-msgstr ""
+msgstr "Estricto"
 
 msgid "Style"
 msgstr "Estilo"

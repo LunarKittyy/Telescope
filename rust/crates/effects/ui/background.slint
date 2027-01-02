@@ -171,12 +171,12 @@ export component BackgroundCard inherits Card {
                 Segmented {
                     hue: root.hue;
                     horizontal-stretch: 1;
-                    items: [@tr("Steady"), @tr("Strict"), @tr("High quality")];
+                    items: [@tr("cutout" => "Steady"), @tr("cutout" => "Strict"), @tr("High quality")];
                     disabled: [!active, !active, !active];
                     has-icons: [false, false, false];
                     icons: [Icons.person, Icons.person, Icons.person];
                     label: @tr("Cutout");
-                    tips: [@tr("Steady"), @tr("Strict"), @tr("High quality")];
+                    tips: [@tr("cutout" => "Steady"), @tr("cutout" => "Strict"), @tr("High quality")];
                     tip-details: [@tr("Flickers the least but can mistake a bed or chair right next to you for you."), @tr("Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."), @tr("Follows hair best but takes about 40% of a CPU core.")];
                     current: cutout;
                     picked(i) => { root.cutout-picked(i); }

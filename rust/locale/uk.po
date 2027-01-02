@@ -852,7 +852,7 @@ msgid "Browser warns the connection isn't private?"
 msgstr "Браузер попереджає, що з'єднання не є приватним?"
 
 msgid "Browsers can't tell the cameras apart"
-msgstr ""
+msgstr "Браузери не відрізняють камери одну від одної"
 
 msgid "Bug reports"
 msgstr "Звіти про помилки"
@@ -2427,7 +2427,7 @@ msgid "Flash"
 msgstr "Спалах"
 
 msgid "Flickers the least but can mistake a bed or chair right next to you for you."
-msgstr ""
+msgstr "Мерехтить найменше, але може прийняти ліжко чи стілець поруч із тобою за тебе."
 
 msgid "Flip"
 msgstr "Перевернути"
@@ -2496,7 +2496,7 @@ msgid "Follow your body"
 msgstr "Стежити за тілом"
 
 msgid "Follows hair best but takes about 40% of a CPU core."
-msgstr ""
+msgstr "Найкраще відстежує волосся, але займає близько 40 % одного ядра процесора."
 
 msgid "Follows the height of the picture and looks the same at 720p and 4K."
 msgstr "Слідує за висотою зображення і однаково виглядає при 720p та 4K."
@@ -3048,7 +3048,7 @@ msgid "How wide the picture is compared to its height."
 msgstr "Ширина картинки порівняно з її висотою."
 
 msgid "How you are told apart from the room."
-msgstr ""
+msgstr "Так тебе відокремлюють від кімнати."
 
 msgid "Hue"
 msgstr "Відтінок"
@@ -3406,7 +3406,7 @@ msgid "Leave without changing anything."
 msgstr "Вийти без змін."
 
 msgid "Leaves out more of the furniture next to you but flickers more and sometimes misses a part of you."
-msgstr ""
+msgstr "Вирізає більше меблів поруч із тобою, але мерехтить сильніше і іноді втрачає частину тебе."
 
 msgid "Left"
 msgstr "Зліва"
@@ -5289,7 +5289,7 @@ msgid "Presets don't save or change this setting."
 msgstr "Пресети не зберігають і не змінюють це налаштування."
 
 msgid "Press Download on the Background card to try again."
-msgstr ""
+msgstr "Натисни «Завантажити» на картці «Фон», щоб спробувати знову."
 
 msgid "Press Set up to add it."
 msgstr "Натисніть «Налаштувати», щоб додати його."
@@ -6225,7 +6225,7 @@ msgid "Set the battery and temperature alerts back to default."
 msgstr "Скинути сповіщення про акумулятор і температуру до значень за замовчуванням."
 
 msgid "Set the cameras up again so browsers can tell them apart (Windows asks for admin access once)."
-msgstr ""
+msgstr "Налаштуй камери знову, щоб браузери могли їх відрізняти (Windows один раз попросить доступ адміністратора)."
 
 msgid "Set the focus for the photos."
 msgstr "Задати фокус для знімків."
@@ -7007,6 +7007,10 @@ msgstr "Статус"
 msgid "Steady"
 msgstr "Впевнено"
 
+msgctxt "cutout"
+msgid "Steady"
+msgstr "Стабільна"
+
 #. Room to move, what you can do before the framing follows: off, fidget, shift in your seat, lean over, take a step, move around. Keep them short
 msgid "Step"
 msgstr "Крокувати"
@@ -7297,8 +7301,9 @@ msgstr "Розтягнути або стиснути картинку по ве�
 msgid "Stretch the sheet if it still looks squashed."
 msgstr "Розтягніть аркуш, якщо він усе ще здається стиснутим."
 
+msgctxt "cutout"
 msgid "Strict"
-msgstr ""
+msgstr "Сувора"
 
 msgid "Style"
 msgstr "Стиль"
